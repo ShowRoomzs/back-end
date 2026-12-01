@@ -31,12 +31,17 @@ import showroomz.domain.member.seller.entity.Seller;
 import showroomz.domain.member.seller.entity.SellerApplication;
 import showroomz.domain.member.seller.repository.SellerApplicationRepository;
 import showroomz.domain.order.service.FreeShippingPolicy;
+import showroomz.domain.terms.service.TermsConsentRecorder;
+import showroomz.domain.terms.type.TermsConsentContext;
+import showroomz.domain.terms.type.TermsTarget;
+import showroomz.domain.terms.type.TermsType;
 import showroomz.global.config.properties.AppProperties;
 import showroomz.global.error.exception.BusinessException;
 import showroomz.global.error.exception.ErrorCode;
 
 import java.time.LocalDateTime;
 import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 
@@ -54,6 +59,7 @@ public class SellerService {
     private final AuthTokenProvider tokenProvider;
     private final AppProperties appProperties;
     private final SellerRefreshTokenRepository adminRefreshTokenRepository;
+    private final TermsConsentRecorder termsConsentRecorder;
 
     private final static long THREE_DAYS_MSEC = 259200000;
     private final static long REGISTER_TOKEN_EXPIRY_MSEC = 5 * 60 * 1000;
@@ -95,6 +101,7 @@ public class SellerService {
         mapBusinessAndTermsInfo(admin, request);
 
         Seller savedAdmin = adminRepository.save(admin);
+        recordBrandConsents(savedAdmin, now);
 
         // 5. Market 엔티티 생성 및 URL 자동 할당
         marketService.createMarket(savedAdmin, request.getMarketName(), request.getCsNumber());
@@ -186,6 +193,7 @@ public class SellerService {
         seller.setModifiedAt(LocalDateTime.now());
 
         mapBusinessAndTermsInfo(seller, request);
+        recordBrandConsents(seller, seller.getModifiedAt());
 
         // Market 정보 업데이트
         market.setMarketName(request.getMarketName());
@@ -195,6 +203,15 @@ public class SellerService {
         createPendingApplication(seller, request.getMarketName(), request.getCsNumber());
 
         return Map.of("message", "재가입 신청이 완료되었습니다. 관리자 승인 후 로그인이 가능합니다.");
+    }
+
+    /** 브랜드 가입 동의 — 시행 중인 문서 id · 버전을 남긴다(통합 요청 C2). 운영정책도 필수 동의로 기록한다(2026-12-01 결정). */
+    private void recordBrandConsents(Seller seller, LocalDateTime at) {
+        Map<TermsType, Boolean> consents = new LinkedHashMap<>();
+        consents.put(TermsType.TERMS_OF_SERVICE, seller.getAgreeTermsOfService());
+        consents.put(TermsType.OPERATION_POLICY, seller.getAgreeOperationPolicy());
+        consents.put(TermsType.PRIVACY_POLICY, seller.getAgreePrivacyPolicy());
+        termsConsentRecorder.record(TermsTarget.BRAND, seller.getId(), TermsConsentContext.BRAND_SIGNUP, null, consents, at);
     }
 
     private void createPendingApplication(Seller seller, String marketName, String csNumber) {

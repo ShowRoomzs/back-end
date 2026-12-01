@@ -318,7 +318,10 @@ public class AdminOrderQueryService {
                         group.getTrackingAlert() == null ? null : group.getTrackingAlert().getLabel(),
                         group.getLastTrackingAt(), lastTrackingLabel, group.getReturnDetectedAt(),
                         group.getReturnCompletedAt(), group.getDeliveredAt(),
-                        group.getDeliveredSource() == null ? null : group.getDeliveredSource().getLabel()),
+                        group.getDeliveredSource() == null ? null : group.getDeliveredSource().getLabel(),
+                        groupBuy == null ? null : groupBuy.getEndedAt(),
+                        (int) latestFirst.stream()
+                                .filter(h -> h.getEventType() == FulfillmentEventType.DELIVERED_AT_CORRECTED).count()),
                 purchaseConfirm,
                 group.getCancelledAt() == null ? null : new AdminOrderDto.Cancel(group.getCancelledAt(),
                         group.getCancelType() == null ? null : group.getCancelType().getLabel(),

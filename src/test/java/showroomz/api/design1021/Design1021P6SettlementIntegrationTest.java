@@ -125,6 +125,30 @@ class Design1021P6SettlementIntegrationTest extends SettlementTestSupport {
     }
 
     @Test
+    @DisplayName("통합 요청 C7 — 브랜드가 조정을 요청하면 스튜디오 홈 할 일에 정산 조정 응답 카드(내 차례) · 철회되면 사라진다")
+    void studioHomeAdjustmentRespondTodo() throws Exception {
+        Settlement s = seedSettlement("겨울 크림 공구", 1_000_000, SettlementStatus.REVIEWING);
+        JsonNode requested = json(sellerPost("/v1/seller/settlements/" + s.getId() + "/adjustment",
+                Map.of("rewardAmount", 80_000, "reason", "샘플 미도착")).andExpect(status().isCreated()));
+        long adjustmentId = requested.get("adjustmentId").asLong();
+        var adjustment = adjustmentRepository.findById(adjustmentId).orElseThrow();
+
+        String card = "$.todos[?(@.kind == 'SETTLEMENT_ADJUSTMENT_RESPOND')]";
+        creatorGet("/v1/creator/home").andExpect(status().isOk())
+                .andExpect(jsonPath(card + ".target.type").value(org.hamcrest.Matchers.contains("THREAD")))
+                .andExpect(jsonPath(card + ".target.id").value(org.hamcrest.Matchers.contains(
+                        adjustment.getThreadId().intValue())))
+                .andExpect(jsonPath(card + ".extra.adjustmentId").value(org.hamcrest.Matchers.contains((int) adjustmentId)))
+                .andExpect(jsonPath(card + ".extra.proposedAmount").value(org.hamcrest.Matchers.contains(80_000)))
+                .andExpect(jsonPath(card + ".dueLabel").value(org.hamcrest.Matchers.contains(
+                        org.hamcrest.Matchers.startsWith("합의 기한 "))));
+
+        sellerPost("/v1/seller/settlement-adjustments/" + adjustmentId + "/withdraw", Map.of()).andExpect(status().isOk());
+        creatorGet("/v1/creator/home").andExpect(status().isOk())
+                .andExpect(jsonPath(card).isEmpty());
+    }
+
+    @Test
     @DisplayName("기-14 요청 철회 — 요청자만 · 원래 금액 확정(WITHDRAWN) · 상대가 반대한 뒤에도 협의 중 · 기한 전이면 철회(2026-11-10)")
     void withdrawAdjustment() throws Exception {
         Settlement s = seedSettlement("가을 크림 공구", 1_000_000, SettlementStatus.REVIEWING);

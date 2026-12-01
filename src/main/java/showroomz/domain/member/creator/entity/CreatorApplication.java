@@ -96,6 +96,22 @@ public class CreatorApplication extends BaseTimeEntity {
     @Column(name = "personal_data_purged_at")
     private LocalDateTime personalDataPurgedAt;
 
+    /**
+     * 신청 때 받은 동의(통합 요청 C1) — 소비자 계정 동의({@code users} 동의 열)와 따로 둔다. 문서 id · 버전은 {@code terms_consent}
+     * (context = CREATOR_APPLICATION · ref = 이 신청)에 있다. V236 이전 신청은 비어 있다. 반려 정보 파기 때 함께 지운다.
+     */
+    @Column(name = "agree_terms_of_service")
+    private Boolean agreeTermsOfService;
+
+    @Column(name = "agree_operation_policy")
+    private Boolean agreeOperationPolicy;
+
+    @Column(name = "agree_privacy_policy")
+    private Boolean agreePrivacyPolicy;
+
+    @Column(name = "agree_marketing")
+    private Boolean agreeMarketing;
+
     public static CreatorApplication createApplication(
             Users user,
             SnsType snsType,
@@ -118,6 +134,14 @@ public class CreatorApplication extends BaseTimeEntity {
                 .phoneNumber(phoneNumber)
                 .status(CreatorApplicationStatus.PENDING)
                 .build();
+    }
+
+    /** 신청 동의 저장(통합 요청 C1) — 소비자 계정 동의 열은 건드리지 않는다. */
+    public void recordAgreements(boolean termsOfService, boolean operationPolicy, boolean privacyPolicy, boolean marketing) {
+        this.agreeTermsOfService = termsOfService;
+        this.agreeOperationPolicy = operationPolicy;
+        this.agreePrivacyPolicy = privacyPolicy;
+        this.agreeMarketing = marketing;
     }
 
     /** 반려 통지 메일 결과 — 성공 true · 실패 false · 기록 없음 null(이 기록 이전 반려 · 업무 이메일 없음 · 발송 중). */
@@ -146,9 +170,13 @@ public class CreatorApplication extends BaseTimeEntity {
     }
 
     /**
-     * 반려 정보 파기(보관 기간 경과 · 배치): 실명·생년월일·팔로워 수·업무용 이메일 삭제, 연락처는 일방향 해시만 보존
+     * 반려 정보 파기(보관 기간 경과 · 배치): 실명·생년월일·팔로워 수·업무용 이메일 · 신청 동의 삭제, 연락처는 일방향 해시만 보존
      */
     public void purgePersonalData(String phoneNumberHash, LocalDateTime now) {
+        this.agreeTermsOfService = null;
+        this.agreeOperationPolicy = null;
+        this.agreePrivacyPolicy = null;
+        this.agreeMarketing = null;
         this.realName = null;
         this.birthday = null;
         this.followerCount = null;

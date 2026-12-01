@@ -20,6 +20,9 @@ import showroomz.domain.groupbuy.repository.GroupBuyRepository;
 import showroomz.domain.groupbuy.type.GroupBuyPostStatus;
 import showroomz.domain.groupbuy.type.GroupBuyStatus;
 import showroomz.domain.member.creator.entity.Creator;
+import showroomz.domain.settlement.adjustment.service.SettlementAdjustmentReader;
+import showroomz.domain.settlement.adjustment.type.AdjustmentTurn;
+import showroomz.domain.settlement.adjustment.type.SettlementParty;
 import showroomz.domain.settlement.entity.Settlement;
 import showroomz.domain.settlement.entity.SettlementTaxDocument;
 import showroomz.domain.settlement.repository.SettlementTaxDocumentRepository;
@@ -60,6 +63,7 @@ public class CreatorHomeTodoBuilder {
     static final String GROUP_BUY_POST_RESUBMIT = "GROUP_BUY_POST_RESUBMIT";
     static final String GROUP_BUY_POST_HIDDEN_FIX = "GROUP_BUY_POST_HIDDEN_FIX";
     static final String CONNECTION_REQUESTS = "CONNECTION_REQUESTS";
+    static final String SETTLEMENT_ADJUSTMENT_RESPOND = "SETTLEMENT_ADJUSTMENT_RESPOND";
     static final String EXTENSION_ACCEPT_BLOCKED = "연장 수락은 정지 해제 후 할 수 있어요";
     /** 게시물 할 일을 볼 공구 — 작성 · 재등록은 준비중, 숨김 수정은 준비완료 · 진행중(공구 GNB 배지 판정과 같다). */
     static final EnumSet<GroupBuyStatus> POST_TODO_STATUSES =
@@ -72,6 +76,7 @@ public class CreatorHomeTodoBuilder {
     private final GroupBuyPostRepository groupBuyPostRepository;
     private final ConnectionRepository connectionRepository;
     private final MemberProperties memberProperties;
+    private final SettlementAdjustmentReader adjustmentReader;
 
     public List<CreatorHomeDto.Todo> build(Creator creator, LocalDateTime now) {
         boolean suspended = creator.isSuspended();
@@ -86,6 +91,9 @@ public class CreatorHomeTodoBuilder {
             dated.add(new Dated(request.getGroupBuy().getEndAt(), extensionRespond(request, suspended)));
         }
         postTodos(creator.getId(), suspended && memberProperties.getSanction().isBlockGroupBuyPost(), dated, undated);
+        for (Dated adjustment : adjustmentResponds(creator.getId())) {
+            dated.add(adjustment);
+        }
 
         dated.sort(Comparator.comparing(Dated::sortKey, Comparator.nullsLast(Comparator.naturalOrder())));
         dated.forEach(d -> todos.add(d.todo()));
@@ -162,6 +170,46 @@ public class CreatorHomeTodoBuilder {
                 "응답 기한 " + KstDates.toKst(groupBuy.getEndAt()).format(MONTH_DAY), "연장 요청 응답 · " + groupBuy.getContract().getTitle(),
                 brandName + " 브랜드가 " + request.getExtensionDays() + "일 연장을 요청했어요 · 공구 종료 전에 응답해 주세요",
                 "응답하기", new CreatorHomeDto.Target("GROUP_BUY", groupBuy.getId()), null, extra);
+    }
+
+    // ------------------------------------------------------------------ 정산 조정 응답(통합 요청 C7)
+
+    /**
+     * 내가 당사자이고 내 차례(MY_TURN)인 열린 조정마다 한 장 — 합의 기한(개설 + 10영업일)을 넘기면 원래 금액으로 확정된다. 정지 중에도
+     * 보이고 막지 않는다(진행 중 정산을 지키는 일).
+     */
+    private List<Dated> adjustmentResponds(Long creatorId) {
+        List<SettlementAdjustmentReader.AdjustmentSummary> mine = adjustmentReader.findOpenByCreatorId(creatorId).stream()
+                .filter(a -> SettlementAdjustmentReader.turnFor(a, SettlementParty.CREATOR) == AdjustmentTurn.MY_TURN)
+                .toList();
+        if (mine.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, GroupBuy> groupBuys = groupBuyRepository.findAllById(
+                        mine.stream().map(SettlementAdjustmentReader.AdjustmentSummary::groupBuyId).distinct().toList())
+                .stream().collect(Collectors.toMap(GroupBuy::getId, Function.identity()));
+        List<Dated> cards = new ArrayList<>();
+        for (SettlementAdjustmentReader.AdjustmentSummary a : mine) {
+            GroupBuy groupBuy = groupBuys.get(a.groupBuyId());
+            String groupBuyName = groupBuy == null || groupBuy.getContract() == null ? a.settlementNumber()
+                    : groupBuy.getContract().getTitle();
+            String brandName = groupBuy == null || groupBuy.getMarket() == null ? null : groupBuy.getMarket().getMarketName();
+            Long proposed = a.latestProposal() == null ? null : a.latestProposal().rewardAmount();
+            Map<String, Object> extra = new LinkedHashMap<>();
+            extra.put("adjustmentId", a.adjustmentId());
+            extra.put("settlementId", a.settlementId());
+            extra.put("groupBuyName", groupBuyName);
+            extra.put("brandName", brandName);
+            extra.put("proposedAmount", proposed);
+            extra.put("originalAmount", a.originalRewardAmount());
+            String description = (brandName == null ? "브랜드" : brandName + " 브랜드")
+                    + (proposed == null ? "가 정산 조정을 요청했어요" : String.format("가 리워드 %,d원을 제안했어요", proposed))
+                    + " · 기한 안에 합의하지 않으면 원래 금액으로 확정돼요";
+            cards.add(new Dated(a.deadlineAt(), new CreatorHomeDto.Todo(SETTLEMENT_ADJUSTMENT_RESPOND, a.deadlineAt(),
+                    "합의 기한 " + KstDates.toKst(a.deadlineAt()).format(MONTH_DAY), "정산 조정 응답 · " + groupBuyName,
+                    description, "응답하기", new CreatorHomeDto.Target("THREAD", a.threadId()), null, extra)));
+        }
+        return cards;
     }
 
     // ------------------------------------------------------------------ 공구 게시물

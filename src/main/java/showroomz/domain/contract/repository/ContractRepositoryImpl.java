@@ -42,6 +42,44 @@ public class ContractRepositoryImpl implements ContractRepositoryCustom {
         QContract contract = QContract.contract;
         QCreator creator = QCreator.creator;
 
+        BooleanBuilder where = sellerWhere(contract, marketId, tab, keyword, startDate, endDate);
+
+        List<Contract> content = queryFactory
+                .selectFrom(contract)
+                .leftJoin(contract.creator, creator).fetchJoin()
+                .where(where)
+                .orderBy(orderOf(sort, contract))
+                .offset(pageable.getOffset())
+                .limit(pageable.getPageSize())
+                .fetch();
+
+        Long total = queryFactory
+                .select(contract.count())
+                .from(contract)
+                .leftJoin(contract.creator, creator)
+                .where(where)
+                .fetchOne();
+
+        return new PageImpl<>(content, pageable, total == null ? 0L : total);
+    }
+
+    @Override
+    public List<Long> findOrderedIdsForSeller(Long marketId, ContractTab tab, String keyword, LocalDate startDate,
+                                              LocalDate endDate, ContractSortType sort) {
+        QContract contract = QContract.contract;
+        QCreator creator = QCreator.creator;
+        return queryFactory
+                .select(contract.id)
+                .from(contract)
+                .leftJoin(contract.creator, creator)
+                .where(sellerWhere(contract, marketId, tab, keyword, startDate, endDate))
+                .orderBy(orderOf(sort, contract))
+                .fetch();
+    }
+
+    /** 파트너 계약 목록 조건 — 목록과 상세 이전 · 다음이 같은 식을 쓴다. */
+    private static BooleanBuilder sellerWhere(QContract contract, Long marketId, ContractTab tab, String keyword,
+                                              LocalDate startDate, LocalDate endDate) {
         BooleanBuilder where = new BooleanBuilder();
         where.and(contract.market.id.eq(marketId));
         where.and(contract.deletedAt.isNull());
@@ -65,24 +103,7 @@ public class ContractRepositoryImpl implements ContractRepositoryCustom {
         if (endDate != null) {
             where.and(contract.groupBuyStartAt.loe(KstDates.at(endDate, LocalTime.MAX)));
         }
-
-        List<Contract> content = queryFactory
-                .selectFrom(contract)
-                .leftJoin(contract.creator, creator).fetchJoin()
-                .where(where)
-                .orderBy(orderOf(sort, contract))
-                .offset(pageable.getOffset())
-                .limit(pageable.getPageSize())
-                .fetch();
-
-        Long total = queryFactory
-                .select(contract.count())
-                .from(contract)
-                .leftJoin(contract.creator, creator)
-                .where(where)
-                .fetchOne();
-
-        return new PageImpl<>(content, pageable, total == null ? 0L : total);
+        return where;
     }
 
     /**

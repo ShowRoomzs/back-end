@@ -67,7 +67,7 @@ class Design1021SanctionDetailIntegrationTest extends SettlementTestSupport {
     // ------------------------------------------------------------------ 7-2 이의 신청 기한
 
     @Test
-    @DisplayName("이의 신청 기한 = 통지 + 3영업일 23:59:59 — 금요일 통지는 수요일 · 토요일 통지는 다음 영업일(월)부터 세어 목요일")
+    @DisplayName("이의 신청 기한 — 브랜드는 통지 + 3영업일 23:59:59(금요일 통지는 수요일) · 소비자는 통지일 + 7일(달력일 · 토요일 통지는 다음 주 토요일 · 2026-11-29)")
     void appealDeadlineCountsBusinessDays() {
         LocalDateTime friday = LocalDateTime.of(2026, 11, 6, 10, 0);
         BrandSanction brandSanction = inTransaction(() -> brandSanctionService.suspend(brand.marketId(),
@@ -79,7 +79,7 @@ class Design1021SanctionDetailIntegrationTest extends SettlementTestSupport {
         LocalDateTime saturday = LocalDateTime.of(2026, 11, 7, 10, 0);
         UserSanction userSanction = inTransaction(() -> userSanctionService.suspend(consumer.getId(),
                 UserSuspensionReason.ABUSIVE_LANGUAGE, null, null, operator.getId(), "운영자", saturday));
-        assertThat(userSanction.getAppealDeadlineAt()).isEqualTo(LocalDateTime.of(2026, 11, 12, 23, 59, 59));
+        assertThat(userSanction.getAppealDeadlineAt()).isEqualTo(LocalDateTime.of(2026, 11, 14, 23, 59, 59));
         assertThat(userSanction.getEndsOn()).isNull();
 
         String payload = jdbc.queryForObject("SELECT card_payload FROM message WHERE message_id = ?", String.class,
@@ -313,13 +313,27 @@ class Design1021SanctionDetailIntegrationTest extends SettlementTestSupport {
                 .andExpect(jsonPath("$.rail.currentStatus.suspension.term.autoReleaseAt").doesNotExist())
                 .andExpect(jsonPath("$.rail.currentStatus.suspension.term.periodDays").doesNotExist());
 
+        // 소비자는 종료일 필수(소비자 약관 제31조 · 2026-11-29 수정 요청 2) — 기간 없는 정지는 400.
         adminPost("/v1/admin/users/" + consumer.getId() + "/suspend", Map.of("reason", "RETURN_ABUSE"))
-                .andExpect(status().isOk());
+                .andExpect(status().isBadRequest());
         adminGet("/v1/admin/users/" + consumer.getId()).andExpect(status().isOk())
-                .andExpect(jsonPath("$.statusCard.sanction.term.appealDeadlineAt").isNotEmpty())
-                .andExpect(jsonPath("$.statusCard.sanction.term.endsOn").doesNotExist())
-                .andExpect(jsonPath("$.statusCard.sanction.term.autoReleaseAt").doesNotExist())
-                .andExpect(jsonPath("$.statusCard.sanction.term.periodDays").doesNotExist());
+                .andExpect(jsonPath("$.statusCard.sanction").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("[2026-11-29 수정 요청 1] 소비자 이의 신청 기한 — 통지일 + 7일 23:59:59(달력일) · 「통지 후 7일」 · 영업일 수는 null")
+    void consumerAppealDeadlineIsSevenCalendarDays() throws Exception {
+        LocalDate today = showroomz.global.utils.KstDates.today();
+        adminPost("/v1/admin/users/" + consumer.getId() + "/suspend",
+                Map.of("reason", "RETURN_ABUSE", "endsOn", today.plusDays(3).toString())).andExpect(status().isOk());
+        String deadline = showroomz.global.utils.KstDates.endOfDay(today.plusDays(7)).toString();
+        adminGet("/v1/admin/users/" + consumer.getId()).andExpect(status().isOk())
+                .andExpect(jsonPath("$.statusCard.sanction.term.appealDeadlineAt").value(org.hamcrest.Matchers.startsWith(
+                        deadline.substring(0, 16))))
+                .andExpect(jsonPath("$.statusCard.sanction.term.appealDays").value(7))
+                .andExpect(jsonPath("$.statusCard.sanction.term.appealDayUnit").value("CALENDAR_DAY"))
+                .andExpect(jsonPath("$.statusCard.sanction.term.appealPeriodLabel").value("통지 후 7일"))
+                .andExpect(jsonPath("$.statusCard.sanction.term.appealBusinessDays").doesNotExist());
     }
 
     // ------------------------------------------------------------------ 56 B1 운영팀 채널 정지 카드의 기간

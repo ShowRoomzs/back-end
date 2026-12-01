@@ -24,6 +24,10 @@ import showroomz.domain.member.creator.repository.CreatorApplicationRepository;
 import showroomz.domain.member.creator.type.CreatorApplicationStatus;
 import showroomz.domain.member.seller.entity.Seller;
 import showroomz.domain.member.user.entity.Users;
+import showroomz.domain.terms.service.TermsConsentRecorder;
+import showroomz.domain.terms.type.TermsConsentContext;
+import showroomz.domain.terms.type.TermsTarget;
+import showroomz.domain.terms.type.TermsType;
 import showroomz.global.dto.PagingRequest;
 import showroomz.global.error.exception.BusinessException;
 import showroomz.global.error.exception.ErrorCode;
@@ -31,9 +35,14 @@ import showroomz.global.service.MailService;
 import showroomz.domain.settlement.service.AfterCommit;
 import showroomz.global.utils.KstDates;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.Period;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -41,12 +50,16 @@ import java.util.List;
 @Transactional(readOnly = true)
 public class CreatorApplicationService {
 
+    /** 크리에이터 신청 최소 나이(만) — 통합 요청 B1. */
+    public static final int CREATOR_MIN_AGE = 19;
+
     private final CreatorApplicationRepository creatorApplicationRepository;
     private final UserRepository userRepository;
     private final CreatorRepository creatorRepository;
     private final MailService mailService;
     private final CreatorApplicationHistoryRepository applicationHistoryRepository;
     private final SellerRepository sellerRepository;
+    private final TermsConsentRecorder termsConsentRecorder;
 
     @Transactional
     public void apply(Long userId, CreatorApplicationRequest request) {
@@ -64,6 +77,7 @@ public class CreatorApplicationService {
         }
 
         validateReapplyCooldown(userId);
+        validateMinimumAge(user.getBirthday(), KstDates.today());
 
         CreatorApplication application = CreatorApplication.createApplication(
                 user,
@@ -78,11 +92,38 @@ public class CreatorApplicationService {
                 user.getPhoneNumber()
         );
 
-        user.setServiceAgree(Boolean.TRUE.equals(request.getAgreeTermsOfService()));
-        user.setPrivacyAgree(Boolean.TRUE.equals(request.getAgreePrivacyPolicy()));
-        user.setMarketingAgree(Boolean.TRUE.equals(request.getAgreeMarketingPolicy()));
-
+        // 신청 동의는 신청 행에 따로 둔다(통합 요청 C1) — 소비자 계정 동의(users 동의 열 · 광고성 수신)를 덮어쓰지 않는다.
+        boolean marketing = Boolean.TRUE.equals(request.getAgreeMarketingPolicy());
+        application.recordAgreements(true, true, true, marketing);
         creatorApplicationRepository.save(application);
+
+        // 동의 시점에 시행 중인 문서 id · 버전(통합 요청 C2) — 운영정책도 필수 동의로 남긴다.
+        Map<TermsType, Boolean> choices = new LinkedHashMap<>();
+        choices.put(TermsType.TERMS_OF_SERVICE, true);
+        choices.put(TermsType.OPERATION_POLICY, true);
+        choices.put(TermsType.PRIVACY_POLICY, true);
+        choices.put(TermsType.MARKETING_CONSENT, marketing);
+        termsConsentRecorder.record(TermsTarget.INFLUENCER, userId, TermsConsentContext.CREATOR_APPLICATION,
+                application.getId(), choices, LocalDateTime.now());
+    }
+
+    /**
+     * 만 19세 이상만 신청할 수 있다(통합 요청 B1) — 생일(PASS 본인인증 값) 기준 한국 날짜. 생일이 없는 계정(본인인증 없이 가입)은
+     * 막지 않는다(2026-12-01 결정 · 어드민 심사에 맡긴다). 형식이 깨진 값도 같다.
+     */
+    static void validateMinimumAge(String birthday, LocalDate today) {
+        if (birthday == null || birthday.isBlank()) {
+            return;
+        }
+        LocalDate born;
+        try {
+            born = LocalDate.parse(birthday.strip());
+        } catch (DateTimeParseException e) {
+            return;
+        }
+        if (Period.between(born, today).getYears() < CREATOR_MIN_AGE) {
+            throw new BusinessException(ErrorCode.CREATOR_APPLICATION_UNDER_AGE);
+        }
     }
 
     public MyCreatorApplicationResponse getMyRejectedApplication(Long userId) {
@@ -175,18 +216,23 @@ public class CreatorApplicationService {
                 .noticeSent(application.noticeSent())
                 .personalDataPurgeDueAt(application.getPersonalDataPurgeDueAt())
                 .personalDataPurgedAt(application.getPersonalDataPurgedAt())
+                .reapplyAvailableOn(application.getStatus() == CreatorApplicationStatus.REJECTED
+                        ? KstDates.toKstDate(application.resolveReapplyAvailableAt()) : null)
                 .name(rejected ? null : application.getRealName())
                 .birthday(rejected ? null : application.getBirthday())
                 .phoneNumber(rejected ? null : application.getPhoneNumber())
                 .phoneNumberHash(rejected ? application.getPhoneNumber() : null)
                 .verificationMethod(CreatorApplicationDetailResponse.VERIFICATION_METHOD_PASS)
                 .verificationMethodLabel(CreatorApplicationDetailResponse.VERIFICATION_METHOD_PASS_LABEL)
+                .identityVerifiedAt(rejected ? null : user.getIdentityVerifiedAt())
                 .snsType(application.getSnsType())
                 .channelUrl(application.getChannelUrl())
                 .accountId(application.getAccountId())
                 .followerCount(application.getFollowerCount())
                 .businessEmail(application.getBusinessEmail())
-                .marketingAgree(rejected ? null : user.isMarketingAgree())
+                // 신청 때 받은 마케팅 동의(통합 요청 C1) — V236 이전 신청은 따로 저장되지 않아 소비자 계정 값으로 보인다.
+                .marketingAgree(rejected ? null : application.getAgreeMarketing() != null
+                        ? application.getAgreeMarketing() : user.isMarketingAgree())
                 .processingHistory(buildProcessingHistory(application))
                 .build();
     }

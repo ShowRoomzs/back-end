@@ -148,9 +148,37 @@ public class SellerContractQueryService {
 
     /** 상세(B2a~B8) — 조건·서명·상태·이력을 한 번에 내린다. */
     public ContractDetailResponse getContract(String sellerEmail, Long contractId) {
+        return getContract(sellerEmail, contractId, null, null, null, null, null);
+    }
+
+    /**
+     * 상세 + 목록 기준 이전 · 다음(통합 요청 D3) — 목록 조건(tab · keyword · 기간 · sort)이 하나라도 오면 같은 조건 · 정렬로 앞뒤 1건씩
+     * 이웃을 고른다(공구 상세와 같은 방식). 조건이 없으면 navigation 은 비어 있다.
+     */
+    public ContractDetailResponse getContract(String sellerEmail, Long contractId, ContractTab tab, String keyword,
+                                              LocalDate startDate, LocalDate endDate, ContractSortType sort) {
         Market market = accessGuard.resolveMarket(sellerEmail);
         Contract contract = accessGuard.loadOwned(contractId, market);
-        return detailAssembler.assemble(contract);
+        return detailAssembler.assemble(contract,
+                navigation(market.getId(), contractId, tab, keyword, startDate, endDate, sort));
+    }
+
+    private ContractDetailResponse.Navigation navigation(Long marketId, Long contractId, ContractTab tab, String keyword,
+                                                         LocalDate startDate, LocalDate endDate, ContractSortType sort) {
+        boolean hasListContext = tab != null || sort != null || startDate != null || endDate != null
+                || (keyword != null && !keyword.isBlank());
+        if (!hasListContext) {
+            return ContractDetailResponse.Navigation.NONE;
+        }
+        List<Long> ids = contractRepository.findOrderedIdsForSeller(marketId, tab == null ? ContractTab.ALL : tab,
+                keyword, startDate, endDate, sort == null ? ContractSortType.CREATED_DESC : sort);
+        int index = ids.indexOf(contractId);
+        if (index < 0) {
+            // 현재 계약이 목록 조건에 맞지 않는다(그 사이 탭이 바뀌는 전이) — 근거 없는 이웃을 지어내지 않는다.
+            return ContractDetailResponse.Navigation.NONE;
+        }
+        return new ContractDetailResponse.Navigation(index > 0 ? ids.get(index - 1) : null,
+                index < ids.size() - 1 ? ids.get(index + 1) : null);
     }
 
     /**

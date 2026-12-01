@@ -25,7 +25,8 @@ public record PolicyValuesResponse(
         int adjustmentDeadlineBusinessDays,
         @Schema(description = "고정비 입금 기한 N영업일 — 정책값 미정이면 null", nullable = true)
         Integer fixedFeePaymentBusinessDays,
-        @Schema(description = "계정 이용 정지 이의 신청 기한 — 통지 + N영업일(member.sanction.appeal-business-days)", example = "3")
+        @Schema(description = "계정 이용 정지 이의 신청 기한(브랜드 · 인플루언서) — 통지 + N영업일(member.sanction.appeal-business-days). "
+                + "소비자는 userSanctionAppealDays", example = "3")
         int sanctionAppealBusinessDays,
         @Schema(description = "계정 이용 정지 소명 검토 N영업일 — 정책값 미정이면 null(member.sanction.appeal-review-business-days)",
                 nullable = true)
@@ -36,5 +37,8 @@ public record PolicyValuesResponse(
         @Schema(description = "인플루언서 정산 계좌 확인 N영업일 — 정책값 미정이면 null", nullable = true)
         Integer creatorAccountReviewBusinessDays,
         @Schema(description = "공구 노출 중지 소명 기한 — 통지 + N영업일(groupbuy.suspension.appeal-business-days)", example = "3")
-        int groupBuySuspensionAppealBusinessDays) {
+        int groupBuySuspensionAppealBusinessDays,
+        @Schema(description = "소비자 계정 이용 정지 이의 신청 기한 — 통지받은 날부터 N일(달력일 · member.sanction.user-appeal-days · "
+                + "소비자 약관 제32조①) · 문구 「통지 후 N일」", example = "7")
+        int userSanctionAppealDays) {
 }

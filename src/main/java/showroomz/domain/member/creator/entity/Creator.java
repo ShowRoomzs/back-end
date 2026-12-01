@@ -155,6 +155,13 @@ public class Creator extends BaseTimeEntity {
     @Column(name = "PRIVACY_PURGED_AT")
     private LocalDateTime privacyPurgedAt;
 
+    /**
+     * 정산 정보 보존 기간 경과 파기 시각(2026-11-29 수정 요청 4 · 개인정보 처리방침 4장) — 탈퇴 + 5년. 주민등록번호 암호문 · 정산 계좌 ·
+     * 통장 사본을 지운다. 비어 있으면 아직 보존 중이다.
+     */
+    @Column(name = "settlement_data_purged_at")
+    private LocalDateTime settlementDataPurgedAt;
+
     public void linkPgPartner(String externalId, String ref, String env, String provider, String status, String accountHash,
                               LocalDateTime at) {
         this.pgPartnerId = externalId;
@@ -384,6 +391,21 @@ public class Creator extends BaseTimeEntity {
         this.connectionCode = null;
         this.connectionCodeIssuedAt = null;
         this.privacyPurgedAt = now;
+    }
+
+    /**
+     * 정산 정보 보존 기간 경과 파기(탈퇴 + 5년 · 2026-11-29 수정 요청 4) — 탈퇴 때 보존한 주민등록번호 암호문 · 마스킹과, 남아 있다면
+     * 정산 계좌 · 통장 사본까지 지운다. 사업자등록번호 · 쇼룸 표시 정보는 범위 밖이다.
+     */
+    public void purgeSettlementData(LocalDateTime now) {
+        this.residentRegistrationNumberEnc = null;
+        this.residentRegistrationNumberMasked = null;
+        this.bankName = null;
+        this.accountNumber = null;
+        this.bankbookImageUrl = null;
+        this.bankbookFileName = null;
+        this.bankbookSubmittedAt = null;
+        this.settlementDataPurgedAt = now;
     }
 
     /** §13-6 — 연결코드는 쇼룸별 고정(영구) 발급, 인플루언서가 원하면 재발급 가능(값 자체는 애플리케이션에서 생성해 전달). */

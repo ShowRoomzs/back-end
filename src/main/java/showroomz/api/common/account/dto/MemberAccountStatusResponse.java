@@ -36,19 +36,41 @@ public record MemberAccountStatusResponse(
             java.time.LocalDate endsOn,
             @Schema(description = "자동 해제 시각 = 종료일 다음 날 00:00", nullable = true) LocalDateTime autoReleaseAt,
             @Schema(description = "정지 기간(일) — 시작일 · 종료일 포함", example = "7", nullable = true) Integer periodDays,
-            @Schema(description = "이의 신청 기한 — 통지 + N영업일 23:59:59(기한 뒤에도 접수한다)", nullable = true)
+            @Schema(description = "이의 신청 기한 — 브랜드 · 인플루언서는 통지 + N영업일 23:59:59 · 소비자는 통지일 + 7일 23:59:59"
+                    + "(기한 뒤에도 접수한다)", nullable = true)
             LocalDateTime appealDeadlineAt,
             @Schema(description = "소명 검토 N영업일 — [정책값 미정]이면 null", nullable = true) Integer appealReviewBusinessDays,
-            @Schema(description = "이의 신청 기한 영업일 수 — 「통지 후 N영업일 이내」 문구(member.sanction.appeal-business-days)",
-                    example = "3") int appealBusinessDays
+            @Schema(description = "이의 신청 기한 영업일 수 — 브랜드 · 인플루언서 「통지 후 N영업일 이내」(member.sanction.appeal-business-days). "
+                    + "소비자는 달력일이라 null — appealDays · appealPeriodLabel 을 쓴다", example = "3", nullable = true)
+            Integer appealBusinessDays,
+            @Schema(description = "이의 신청 기한 일수 — appealDayUnit 단위(소비자 7 · 브랜드 · 인플루언서 = appealBusinessDays)", example = "7")
+            int appealDays,
+            @Schema(description = "CALENDAR_DAY(소비자 · 통지받은 날부터 N일) · BUSINESS_DAY(브랜드 · 인플루언서)", example = "CALENDAR_DAY")
+            String appealDayUnit,
+            @Schema(description = "기한 문구 — 「통지 후 7일」 · 「통지 후 3영업일」", example = "통지 후 7일") String appealPeriodLabel
     ) {
+        /** 브랜드 · 인플루언서 — 통지 + N영업일. */
         public static Term of(java.time.LocalDate endsOn, LocalDateTime suspendedAt, LocalDateTime appealDeadlineAt,
                               showroomz.domain.member.common.service.SanctionTermPolicy policy) {
+            int days = policy.appealBusinessDays();
             return new Term(endsOn, showroomz.domain.member.common.service.SanctionTermPolicy.autoReleaseAt(endsOn),
                     showroomz.domain.member.common.service.SanctionTermPolicy.periodDays(suspendedAt, endsOn),
-                    appealDeadlineAt, policy.appealReviewBusinessDays(), policy.appealBusinessDays());
+                    appealDeadlineAt, policy.appealReviewBusinessDays(), days, days, BUSINESS_DAY,
+                    "통지 후 " + days + "영업일");
+        }
+
+        /** 소비자 — 통지받은 날부터 N일(소비자 약관 제32조① · 2026-11-29 수정 요청 1). */
+        public static Term ofUser(java.time.LocalDate endsOn, LocalDateTime suspendedAt, LocalDateTime appealDeadlineAt,
+                                  showroomz.domain.member.common.service.SanctionTermPolicy policy) {
+            int days = policy.userAppealDays();
+            return new Term(endsOn, showroomz.domain.member.common.service.SanctionTermPolicy.autoReleaseAt(endsOn),
+                    showroomz.domain.member.common.service.SanctionTermPolicy.periodDays(suspendedAt, endsOn),
+                    appealDeadlineAt, policy.appealReviewBusinessDays(), null, days, CALENDAR_DAY, "통지 후 " + days + "일");
         }
     }
+
+    public static final String BUSINESS_DAY = "BUSINESS_DAY";
+    public static final String CALENDAR_DAY = "CALENDAR_DAY";
 
     public static String blankToNull(String value) {
         return value == null || value.isBlank() ? null : value.strip();

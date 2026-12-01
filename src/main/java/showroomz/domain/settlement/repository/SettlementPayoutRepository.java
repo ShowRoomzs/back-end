@@ -371,4 +371,11 @@ public interface SettlementPayoutRepository extends JpaRepository<SettlementPayo
             + "AND d.clawbackId IS NULL "
             + "AND d.status <> showroomz.domain.settlement.type.TaxDocumentStatus.VERIFIED")
     boolean existsBlockedByUnverifiedTaxInvoice(@Param("creatorId") Long creatorId);
+
+    /** 인플루언서 정산 정보 보존 기간 경과 파기(탈퇴 + 5년 · 2026-11-29 수정 요청 4) — 인플루언서 몫 행의 계좌 스냅샷(암호문 · 예금주). */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE SettlementPayout p SET p.accountNumberEnc = NULL, p.accountHolder = NULL "
+            + "WHERE p.payee = showroomz.domain.settlement.type.SettlementPayee.CREATOR "
+            + "AND p.settlementId IN (SELECT s.id FROM Settlement s WHERE s.creator.id = :creatorId)")
+    int purgeCreatorAccountSnapshots(@Param("creatorId") Long creatorId);
 }

@@ -28,6 +28,9 @@ public interface SettlementAdjustmentRepository extends JpaRepository<Settlement
 
     Optional<SettlementAdjustment> findByThreadId(Long threadId);
 
+    /** 스튜디오 홈 할 일(통합 요청 C7) — 그 인플루언서가 당사자인 상태별 조정. */
+    List<SettlementAdjustment> findByCreatorIdAndStatusOrderByDeadlineAtAscIdAsc(Long creatorId, AdjustmentStatus status);
+
     List<SettlementAdjustment> findByThreadIdIn(Collection<Long> threadIds);
 
     /** 커맨드 진입 잠금 — 「제안 두 개가 동시에 seq 2를 받는」 경합을 선검사 단계에서 정리한다(2절). */

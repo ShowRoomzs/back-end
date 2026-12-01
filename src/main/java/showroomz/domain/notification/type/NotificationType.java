@@ -19,7 +19,11 @@ public enum NotificationType {
     ORDER_CONFIRM_D1("주문", false),
     CANCEL_REQUEST_APPROVED("주문", false),
     CANCEL_REQUEST_REJECTED("주문", false),
+    /** 배송 추적 정지 — 재발송 · 환불 선택이 열렸다(통합 요청 C5 · 1021 기-15). 할 일 기한 = 선택 기한(배송완료 미확인 자동 구매확정). */
+    ORDER_STALL_CHOICE_OPENED("주문", false),
     CLAIM_COLLECT_INVOICE_NEEDED("반품·교환", false),
+    /** 회수 송장 미등록 — 등록 기한이 지나 반품 · 교환 신청이 자동 취소됐다(통합 요청 C6). */
+    CLAIM_INVOICE_EXPIRED("반품·교환", false),
     CLAIM_RESHIP_FEE_NEEDED("반품·교환", false),
     CLAIM_INSPECTION_PASSED("반품·교환", false),
     CLAIM_INSPECTION_REJECTED("반품·교환", false),

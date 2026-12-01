@@ -44,6 +44,11 @@ public class ContractDetailAssembler {
     private final showroomz.domain.contract.repository.ContractDraftSubmissionRepository draftSubmissionRepository;
 
     public ContractDetailResponse assemble(Contract contract) {
+        return assemble(contract, ContractDetailResponse.Navigation.NONE);
+    }
+
+    /** 상세 + 목록 기준 이전 · 다음(통합 요청 D3). */
+    public ContractDetailResponse assemble(Contract contract, ContractDetailResponse.Navigation navigation) {
         ContractStatus status = contract.getStatus();
 
         return new ContractDetailResponse(
@@ -75,7 +80,8 @@ public class ContractDetailAssembler {
                 contract.getEstablishedAt(),
                 terminationRequest(contract),
                 draftApprovals(contract),
-                draftSubmissions(contract));
+                draftSubmissions(contract),
+                navigation == null ? ContractDetailResponse.Navigation.NONE : navigation);
     }
 
     /** 사전 검수 초안 제출(B-13) — 세 서피스가 같은 모양을 쓴다. */

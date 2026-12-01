@@ -31,6 +31,8 @@ public class SettlementProperties {
     private int payoutRetryLimit = 3;
 
     private BigDecimal pgFeeRate = new BigDecimal("0.03");
+    /** PG 수수료 요율이 잠정값인가 — PG 계약 요율이 확정되면 false(어드민 정산 상세 pgFee.provisional · 어-19). */
+    private boolean pgFeeRateProvisional = true;
     /** 베타 0% — 0원이어도 행을 남긴다. */
     private BigDecimal platformFeeRate = new BigDecimal("0.00");
     /** 정상 요율 — 표시용(파트너 분해 「정상 2%」). */

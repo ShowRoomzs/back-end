@@ -264,7 +264,8 @@ class ConsumerSanctionEdgeIntegrationTest extends IntegrationTestSupport {
 
     private ResultActions suspend(Users target) throws Exception {
         return mockMvc.perform(post(ADMIN + "/" + target.getId() + "/suspend").contentType(MediaType.APPLICATION_JSON)
-                .header(HttpHeaders.AUTHORIZATION, adminToken).content("{\"reason\":\"ABUSIVE_LANGUAGE\"}"));
+                .header(HttpHeaders.AUTHORIZATION, adminToken).content("{\"reason\":\"ABUSIVE_LANGUAGE\",\"endsOn\":\""
+                        + showroomz.global.utils.KstDates.today().plusDays(7) + "\"}"));
     }
 
     private ResultActions updateInquiry(long inquiryId, String body) throws Exception {

@@ -63,4 +63,13 @@ public interface CreatorRepository extends JpaRepository<Creator, Long> {
     List<Long> findIdsByAccountVerificationStatus(
             @Param("status") showroomz.domain.member.creator.type.CreatorAccountVerificationStatus status,
             org.springframework.data.domain.Pageable pageable);
+
+    /** 정산 정보 보존 기간 경과(2026-11-29 수정 요청 4) — 탈퇴 ∧ 탈퇴 시각 ≤ 기준 ∧ 아직 파기 전. 탈퇴 오래된 순. */
+    @org.springframework.data.jpa.repository.Query("SELECT c.id FROM Creator c "
+            + "WHERE c.status = showroomz.domain.member.creator.type.CreatorStatus.WITHDRAWN "
+            + "AND c.withdrawnAt IS NOT NULL AND c.withdrawnAt <= :withdrawnBefore AND c.settlementDataPurgedAt IS NULL "
+            + "ORDER BY c.withdrawnAt ASC, c.id ASC")
+    java.util.List<Long> findIdsToPurgeSettlementData(
+            @org.springframework.data.repository.query.Param("withdrawnBefore") java.time.LocalDateTime withdrawnBefore,
+            org.springframework.data.domain.Pageable pageable);
 }

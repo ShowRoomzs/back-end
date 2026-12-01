@@ -59,6 +59,7 @@ public class OrderAssembler {
     private final PortOnePaymentGateway gateway;
     private final OrderProperties orderProperties;
     private final ShipDuePolicy shipDuePolicy;
+    private final showroomz.global.payment.portone.PortOneProperties portOneProperties;
 
     public OrderDto.CreateOrderResponse toCreateResponse(Order order, Payment payment) {
         Users user = order.getUser();
@@ -72,6 +73,7 @@ public class OrderAssembler {
                 .payMethod(gateway.payMethodCode(payment.getMethod()))
                 .cardCompany(PortOneCodes.cardCompany(payment.getCardIssuer()))
                 .easyPayProvider(PortOneCodes.easyPayProvider(payment.getEasyPayProvider()))
+                .cardInstallmentFixedMonth(portOneProperties.cardInstallmentFixedMonth(payment.getMethod()))
                 .customer(OrderDto.Customer.builder()
                         .fullName(order.getRecipientName() != null ? order.getRecipientName()
                                 : user.getName() != null ? user.getName() : user.getNickname())

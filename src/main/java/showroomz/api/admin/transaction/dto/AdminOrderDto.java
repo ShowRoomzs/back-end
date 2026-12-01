@@ -320,7 +320,12 @@ public final class AdminOrderDto {
             @Schema(nullable = true) LocalDateTime returnDetectedAt,
             @Schema(nullable = true) LocalDateTime returnCompletedAt,
             @Schema(nullable = true) LocalDateTime deliveredAt,
-            @Schema(description = "배송완료 출처 — 자동 확인 · 운영자 정정", nullable = true) String deliveredSourceLabel
+            @Schema(description = "배송완료 출처 — 자동 확인 · 운영자 정정", nullable = true) String deliveredSourceLabel,
+            @Schema(description = "공구 마감 시각(어-12) — 실제 종결 시각(기간 종료 · 조기 마감 · 중단). 발송 기한의 기산점. 공구 진행 중 · 공구 주문이 아니면 null",
+                    nullable = true) LocalDateTime groupBuyClosedAt,
+            @Schema(description = "배송완료일 이의 처리 건수(어-13) — 소비자 수령일 이의로 운영자가 배송완료일을 정정한 횟수(B3 · 이력 DELIVERED_AT_CORRECTED). "
+                    + "반려 이의(disputeCount)와 별개. 이의 접수만 하고 정정하지 않은 건은 기록이 없어 세지 않는다", example = "0")
+            int deliveredAtDisputeCount
     ) {
     }
 

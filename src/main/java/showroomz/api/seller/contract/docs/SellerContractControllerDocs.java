@@ -202,7 +202,16 @@ public interface SellerContractControllerDocs {
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     ResponseEntity<ContractDetailResponse> getContract(
-            @Parameter(description = "계약 ID", example = "128") @PathVariable Long contractId);
+            @Parameter(description = "계약 ID", example = "128") @PathVariable Long contractId,
+            @Parameter(description = "목록 조건 — 상태 탭. 목록 조건을 하나라도 보내면 같은 조건 · 정렬로 navigation(이전 · 다음 계약 id)을 채운다(통합 요청 D3)",
+                    example = "REVIEW") @RequestParam(required = false) ContractTab tab,
+            @Parameter(description = "목록 조건 — 공구명 · 상대 쇼룸명 부분 검색") @RequestParam(required = false) String keyword,
+            @Parameter(description = "목록 조건 — 공구 기간 조회 시작일(yyyy-MM-dd)")
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @Parameter(description = "목록 조건 — 공구 기간 조회 종료일(yyyy-MM-dd)")
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
+            @Parameter(description = "목록 조건 — 정렬 CREATED_DESC(기본) / START_AT_ASC")
+            @RequestParam(required = false) ContractSortType sort);
 
     @Operation(
             summary = "계약 문서 다운로드",

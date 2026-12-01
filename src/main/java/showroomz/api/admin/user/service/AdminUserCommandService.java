@@ -31,8 +31,11 @@ public class AdminUserCommandService {
     private final AdminOperatorResolver operators;
     private final AdminUserStatusCardAssembler statusCards;
     private final AdminUserHistoryReader historyReader;
+    private final showroomz.domain.member.common.service.SanctionTermPolicy termPolicy;
 
     public StatusResult suspend(Long userId, Long operatorId, SuspendRequest request) {
+        // 종료일 필수(소비자 약관 제31조 · 2026-11-29 수정 요청 2) — 기간 없는 정지는 받지 않는다.
+        termPolicy.requireUserEndsOn(request.endsOn(), LocalDateTime.now());
         String operatorName = operators.operatorName(operatorId);
         sanctionService.suspend(userId, request.reason(), request.reasonDetail(), request.endsOn(), operatorId,
                 operatorName, LocalDateTime.now());

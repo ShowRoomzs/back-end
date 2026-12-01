@@ -17,7 +17,9 @@ import java.time.temporal.ChronoUnit;
  *
  * <ul>
  *   <li>시작일은 오늘 고정 · 종료일(포함)은 오늘 이상 — 다음 날 00:00 에 시스템이 해제한다. 종료일이 없으면 기간 없는 정지(수동 해제).</li>
- *   <li>이의 신청 기한 = 통지 + N영업일 23:59:59({@code member.sanction.appeal-business-days}) — 표시용 · 기한 뒤에도 접수한다(14절 Q20).</li>
+ *   <li>이의 신청 기한(브랜드 · 인플루언서) = 통지 + N영업일 23:59:59({@code member.sanction.appeal-business-days}) — 표시용 · 기한 뒤에도 접수한다(14절 Q20).</li>
+ *   <li>소비자 이의 신청 기한 = 통지받은 날부터 N일 — 통지일 + N일 23:59:59({@code member.sanction.user-appeal-days} · 소비자 약관 제32조①).</li>
+ *   <li>소비자 정지는 종료일이 필수다(소비자 약관 제31조 · 2026-11-29 수정 요청 2) — {@link #requireUserEndsOn}.</li>
  * </ul>
  */
 @Component
@@ -35,7 +37,25 @@ public class SanctionTermPolicy {
         return endsOn;
     }
 
-    /** 이의 신청 기한 — 통지가 비영업일이면 다음 영업일을 기산일로 + N영업일의 끝(한국 날짜 23:59:59 · 서버 시각). */
+    /** 소비자 정지 종료일 — 비어 있으면 400(기간 없는 정지 불가 · 소비자 약관 제31조). 오늘보다 앞이면 400. */
+    public LocalDate requireUserEndsOn(LocalDate endsOn, LocalDateTime now) {
+        if (endsOn == null) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE, "정지 종료일을 선택해 주세요.");
+        }
+        return requireEndsOn(endsOn, now);
+    }
+
+    /** 소비자 이의 신청 기한 — 통지받은 날(한국 날짜)부터 N일 · 첫날 불산입 → 통지일 + N일의 끝(23:59:59 · 서버 시각). */
+    public LocalDateTime userAppealDeadline(LocalDateTime now) {
+        return KstDates.endOfDay(KstDates.today(now).plusDays(properties.getSanction().getUserAppealDays()));
+    }
+
+    /** 소비자 이의 신청 기한 일수({@code member.sanction.user-appeal-days}) — 「통지 후 N일」. */
+    public int userAppealDays() {
+        return properties.getSanction().getUserAppealDays();
+    }
+
+    /** 이의 신청 기한(브랜드 · 인플루언서) — 통지가 비영업일이면 다음 영업일을 기산일로 + N영업일의 끝(한국 날짜 23:59:59 · 서버 시각). */
     public LocalDateTime appealDeadline(LocalDateTime now) {
         LocalDate base = KstDates.today(now);
         while (!businessCalendar.isBusinessDay(base)) {

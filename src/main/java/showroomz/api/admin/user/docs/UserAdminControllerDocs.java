@@ -172,9 +172,10 @@ public interface UserAdminControllerDocs {
                     "- **해제 사유 3종** — 상세 입력란이 없어 `detailRequired`는 모두 false 입니다. `TERM_ENDED`(제재 기간 종료)를 운영자도 고를 수 있습니다 — " +
                     "브랜드 · 인플루언서 해제 사유에는 없는 값입니다(D18). 정지 기간이 끝난 정지는 시스템이 같은 사유로 자동 해제합니다.\n" +
                     "- **마스킹 해제 사유 4종** — 정형 사유만입니다. 「기타」 · 상세 사유가 없습니다(이 4종을 벗어나는 열람은 하지 않는다).\n" +
-                    "- **`suspensionTerm`** — 정지 모달 미리보기(1021 7-2): 「이의 신청 기한 · 통지 후 `appealBusinessDays`영업일 이상 · " +
-                    "`appealDeadlineAt`까지」(응답 시각 기준 · 공휴일 반영) · 「소명 검토 · 접수 후 `appealReviewBusinessDays`영업일」" +
-                    "(미정이면 null → 「[정책값 미정]」). 저장 값은 정지 응답의 `term.appealDeadlineAt` 입니다. 브랜드 · 인플루언서와 같은 모양입니다.\n\n" +
+                    "- **`suspensionTerm`** — 정지 모달 미리보기: 「이의 신청 기한 · `appealPeriodLabel`(통지 후 7일) · `appealDeadlineAt`까지」 — " +
+                    "소비자는 통지받은 날부터 7일(달력일 · 소비자 약관 제32조① · 2026-11-29)이라 `appealDayUnit=CALENDAR_DAY` · `appealBusinessDays=null` 입니다. " +
+                    "「소명 검토 · 접수 후 `appealReviewBusinessDays`영업일」(미정이면 null → 「[정책값 미정]」). 저장 값은 정지 응답의 `term.appealDeadlineAt` 입니다.\n" +
+                    "- **정지 종료일 필수** — 정지 요청(`POST …/suspend`)의 `endsOn` 이 비면 400 `INVALID_INPUT_VALUE`(소비자 약관 제31조).\n\n" +
                     "**권한:** ADMIN"
     )
     @ApiResponses(value = {
@@ -200,7 +201,8 @@ public interface UserAdminControllerDocs {
                                     "    { \"code\": \"PAYMENT_RETURN_DISPUTE\", \"label\": \"결제·반품 분쟁\", \"detailRequired\": false, \"holdsPayout\": null },\n" +
                                     "    { \"code\": \"INVESTIGATION_COOPERATION\", \"label\": \"수사기관 협조\", \"detailRequired\": false, \"holdsPayout\": null }\n" +
                                     "  ],\n" +
-                                    "  \"suspensionTerm\": { \"appealBusinessDays\": 3, \"appealDeadlineAt\": \"2026-10-22T23:59:59\", \"appealReviewBusinessDays\": null }\n" +
+                                    "  \"suspensionTerm\": { \"appealBusinessDays\": null, \"appealDeadlineAt\": \"2026-10-22T23:59:59\", \"appealReviewBusinessDays\": null, " +
+                                    "\"appealDays\": 7, \"appealDayUnit\": \"CALENDAR_DAY\", \"appealPeriodLabel\": \"통지 후 7일\" }\n" +
                                     "}"))),
             @ApiResponse(responseCode = "401", description = "인증 실패",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))),

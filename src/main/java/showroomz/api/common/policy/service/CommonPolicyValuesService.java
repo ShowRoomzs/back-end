@@ -33,6 +33,7 @@ public class CommonPolicyValuesService {
                 memberProperties.getSanction().getAppealReviewBusinessDays(),
                 orderProperties.getCancelRequestRespondBusinessDays(),
                 null, // 정산 계좌 확인 — 설정 없음(1021 17-2)
-                groupBuyProperties.getSuspension().getAppealBusinessDays());
+                groupBuyProperties.getSuspension().getAppealBusinessDays(),
+                memberProperties.getSanction().getUserAppealDays());
     }
 }

@@ -72,6 +72,28 @@ public class AdminSettlementQueryService {
     private final SettlementStatementExcel statementExcel;
     private final AdminEvidenceRows evidenceRows;
     private final AdminClawbackRows clawbackRows;
+    private final showroomz.domain.settlement.repository.SettlementTaxDocumentRepository taxDocumentRepository;
+    private final showroomz.domain.settlement.service.SettlementTaxDocumentService taxDocumentService;
+
+    /**
+     * 증빙 [보기](어-23) — 그 정산의 문서 파일 스트림(유형 무관 · 인플루언서 세금계산서 · 브랜드 세금계산서 · 원천징수영수증). 다른 정산의
+     * 문서는 404 · 파일이 없으면 409. 파트너 다운로드(GET /v1/seller/settlements/{id}/tax-documents/{documentId}/download)와 같은 응답.
+     */
+    @org.springframework.transaction.annotation.Transactional(readOnly = true)
+    public showroomz.api.common.settlement.dto.SettlementFile downloadTaxDocument(Long settlementId, Long documentId) {
+        Settlement s = settlementRepository.findById(settlementId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.SETTLEMENT_NOT_FOUND));
+        showroomz.domain.settlement.entity.SettlementTaxDocument document = taxDocumentRepository.findById(documentId)
+                .filter(d -> d.getSettlementId().equals(s.getId()))
+                .orElseThrow(() -> new BusinessException(ErrorCode.SETTLEMENT_NOT_FOUND));
+        if (!document.hasFile()) {
+            throw new BusinessException(ErrorCode.SETTLEMENT_TAX_INVOICE_NOT_ISSUED, "등록된 증빙 파일이 없습니다.");
+        }
+        String filename = document.getFileName() != null ? document.getFileName()
+                : "%s_%s.pdf".formatted(document.getType().getLabel(), s.getSettlementNumber());
+        return new showroomz.api.common.settlement.dto.SettlementFile(filename,
+                showroomz.api.common.settlement.dto.SettlementFile.PDF, taxDocumentService.readFile(document));
+    }
 
     // ------------------------------------------------------------------ 7-1 · 7-2 목록
 
@@ -92,13 +114,13 @@ public class AdminSettlementQueryService {
         AdminSettlementTab target = tab == null ? AdminSettlementTab.ALL : tab;
         Pageable pageable = pageable(paging);
         if (target == AdminSettlementTab.EVIDENCE) {
-            return evidence(pageable);
+            return evidence(pageable, sort == AdminSettlementSort.EVIDENCE_TYPE);
         }
         if (target == AdminSettlementTab.CLAWBACK) {
             return clawbacks(keyword, pageable);
         }
         SettlementAdminSort order = target.getFixedSort() != null ? target.getFixedSort()
-                : (sort == null ? AdminSettlementSort.SCHEDULE_DESC : sort).getDomainSort();
+                : (sort == null || sort.getDomainSort() == null ? AdminSettlementSort.SCHEDULE_DESC : sort).getDomainSort();
         Page<Settlement> page = settlementRepository.searchForAdmin(target.getStatuses(), keyword, marketId, creatorId, order, pageable);
         List<Long> ids = page.getContent().stream().map(Settlement::getId).toList();
         Map<Long, Map<SettlementPayee, SettlementPayout>> payouts = views.payoutsOf(ids);
@@ -214,7 +236,8 @@ public class AdminSettlementQueryService {
             case ADJUSTING -> new AdminSettlementDto.Toolbar(
                     settlementRepository.totalsForAdmin(EnumSet.of(SettlementStatus.ADJUSTING), keyword)
                             .confirmedSalesAmount(),
-                    adjustmentRepository.findEarliestOpenDeadline(), null, null, null, null, null, null, null, null);
+                    adjustmentRepository.findEarliestOpenDeadline(), null, null, null, null, null, null, null, null,
+                    null, null, null);
             case PAYOUT_FAILED -> failedToolbar();
             default -> null;
         };
@@ -237,19 +260,20 @@ public class AdminSettlementQueryService {
         counts.forEach((payee, count) -> labels.add(payee.getLabel() + " " + count));
         Long elapsed = earliest == null ? null : ChronoUnit.DAYS.between(KstDates.toKstDate(earliest), KstDates.today());
         return new AdminSettlementDto.Toolbar(null, null, amount, labels.isEmpty() ? null : String.join(" · ", labels),
-                elapsed, null, null, null, null, null);
+                elapsed, null, null, null, null, null, counts, null, null);
     }
 
     /** 증빙 탭 — 행 = 문서 1건 · 기한 이른순 · 툴바 건수 · 운영자 조치(확인 대기 + 발행 대기) · 지급을 막는 건. */
-    private AdminSettlementDto.ListResponse<AdminSettlementDto.EvidenceItem> evidence(Pageable pageable) {
-        AdminEvidenceRows.Rows rows = evidenceRows.build();
+    private AdminSettlementDto.ListResponse<AdminSettlementDto.EvidenceItem> evidence(Pageable pageable, boolean byType) {
+        AdminEvidenceRows.Rows rows = evidenceRows.build(byType);
         List<AdminSettlementDto.EvidenceItem> all = rows.items();
         int from = (int) Math.min(pageable.getOffset(), all.size());
         int to = Math.min(from + pageable.getPageSize(), all.size());
         Page<AdminSettlementDto.EvidenceItem> page = new PageImpl<>(all.subList(from, to), pageable, all.size());
         return new AdminSettlementDto.ListResponse<>(page.getContent(), new PaginationInfo(page), null,
                 new AdminSettlementDto.Toolbar(null, null, null, null, null, (long) all.size(),
-                        rows.operatorActionCount(), rows.payoutBlockedCount(), null, null));
+                        rows.operatorActionCount(), rows.payoutBlockedCount(), null, null, null,
+                        rows.verifyPendingCount(), rows.issuePendingCount()));
     }
 
     /** 차감 탭 — 행 = 차감 번호 1건 · 발생일 최신순 · 툴바 건수 · 미회수 건수 · 미회수 금액. */
@@ -262,7 +286,7 @@ public class AdminSettlementQueryService {
         Page<AdminSettlementDto.ClawbackItem> page = new PageImpl<>(all.subList(from, to), pageable, all.size());
         return new AdminSettlementDto.ListResponse<>(page.getContent(), new PaginationInfo(page), null,
                 new AdminSettlementDto.Toolbar(null, null, null, null, null, (long) all.size(), null, null,
-                        rows.unrecoverableCount(), rows.unrecoverableAmount()));
+                        rows.unrecoverableCount(), rows.unrecoverableAmount(), null, null, null));
     }
 
     private static Pageable pageable(PagingRequest paging) {

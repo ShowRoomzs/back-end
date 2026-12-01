@@ -296,6 +296,11 @@ class OrderClaimServiceIntegrationTest extends SellerOrderTestSupport {
             });
             assertThat(claimService.expireInvoice(result.collectionId(), after)).isZero();
             assertThat(claimService.findCollectionIdsWithExpiredInvoice(after, 10)).isEmpty();
+
+            // 통합 요청 C6 — 소비자 알림(반품·교환 · THUMB · 클레임 대상) · 회수 묶음당 한 번
+            assertThat(jdbc.queryForList("SELECT target_type FROM notification WHERE recipient_type = 'USER' "
+                    + "AND recipient_id = ? AND type = 'CLAIM_INVOICE_EXPIRED'", String.class,
+                    consumer.getId())).containsExactly("CLAIM");
         }
 
         @Test

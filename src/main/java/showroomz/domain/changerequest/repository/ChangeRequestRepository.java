@@ -115,4 +115,16 @@ public interface ChangeRequestRepository extends JpaRepository<ChangeRequest, Lo
 
     List<ChangeRequest> findByCreator_IdAndStatusInOrderByProcessedAtDescIdDesc(Long creatorId,
                                                                                Collection<ChangeRequestStatus> statuses);
+
+    /**
+     * 인플루언서 정산 정보 보존 기간 경과 파기(탈퇴 + 5년 · 2026-11-29 수정 요청 4) — 그 인플루언서 요청 행의 주민등록번호 · 계좌 암호문 ·
+     * 예금주. 계좌 변경 요청의 증빙(통장 사본)은 경로를 비운다(열은 NOT NULL).
+     */
+    @org.springframework.data.jpa.repository.Modifying(flushAutomatically = true, clearAutomatically = true)
+    @org.springframework.data.jpa.repository.Query("UPDATE ChangeRequest r SET r.residentNumberEnc = NULL, r.accountNumberEnc = NULL, "
+            + "r.accountHolderName = NULL, "
+            + "r.evidenceFileUrl = CASE WHEN r.type = showroomz.domain.changerequest.type.ChangeRequestType.CREATOR_ACCOUNT "
+            + "THEN '' ELSE r.evidenceFileUrl END "
+            + "WHERE r.creator.id = :creatorId")
+    int purgeCreatorSettlementData(@org.springframework.data.repository.query.Param("creatorId") Long creatorId);
 }

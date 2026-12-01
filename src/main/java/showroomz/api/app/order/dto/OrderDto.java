@@ -315,6 +315,10 @@ public class OrderDto {
         private String cardCompany;
         @Schema(description = "포트원 easyPayProvider — 간편결제일 때. SDK 요청에는 easyPay: { easyPayProvider } 로 넣는다", nullable = true)
         private String easyPayProvider;
+        @Schema(description = "카드 고정 할부 개월 — 1 이면 일시불만(할부 선택 불가 · 2026-11-26 통합 요청 A2 · 이니시스 카드사 심사 중). "
+                + "SDK 요청에는 card: { installment: { monthOption: { fixedMonth } } } 로 넣는다. null 이면 넣지 않는다(구매자 선택)",
+                nullable = true, example = "1")
+        private Integer cardInstallmentFixedMonth;
         private Customer customer;
     }
 

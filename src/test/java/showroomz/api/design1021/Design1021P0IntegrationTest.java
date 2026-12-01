@@ -47,7 +47,7 @@ class Design1021P0IntegrationTest extends SettlementTestSupport {
                 .andExpect(jsonPath("$.name").value("쇼룸즈"))
                 .andExpect(jsonPath("$.representative").value("소병서"))
                 .andExpect(jsonPath("$.registrationNumber").value("791-12-03353"))
-                .andExpect(jsonPath("$.mailOrderReportNumber").value(nullValue()))
+                .andExpect(jsonPath("$.mailOrderReportNumber").value("제2026-용인수지-3777호"))
                 .andExpect(jsonPath("$.privacyOfficer.name").value("소병서"))
                 .andExpect(jsonPath("$.customerService.phone").value(nullValue()))
                 .andExpect(jsonPath("$.copyright").value("© 2026 Showroomz"));

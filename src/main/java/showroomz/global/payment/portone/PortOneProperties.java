@@ -37,6 +37,17 @@ public class PortOneProperties {
 
     private int readTimeoutMillis = 10_000;
 
+    /**
+     * 카드 할부 허용(2026-11-26 통합 요청 A2) — 이니시스 카드사 심사 기간에는 할부가 안 돼 꺼 둔다. 끄면 카드 결제창 재료에
+     * {@code cardInstallmentFixedMonth = 1}(1개월 = 일시불 · 포트원 V2 {@code card.installment.monthOption.fixedMonth})을 싣는다.
+     */
+    private boolean cardInstallmentEnabled = false;
+
+    /** 카드 결제창의 고정 할부 개월 — 할부를 막으면 1(일시불), 허용이면 null(구매자 선택). 카드가 아니면 null. */
+    public Integer cardInstallmentFixedMonth(showroomz.domain.payment.type.PaymentMethod method) {
+        return method == showroomz.domain.payment.type.PaymentMethod.CARD && !cardInstallmentEnabled ? 1 : null;
+    }
+
     private ChannelKeys channelKeys = new ChannelKeys();
 
     private Identity identity = new Identity();

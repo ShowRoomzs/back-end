@@ -75,7 +75,8 @@ public class InquiryHandlingDeadlineService {
                 .actorType(NotificationActorType.OPERATOR)
                 .title("문의하신 내용을 확인하고 있어요 · " + KstDates.toKst(resultDueAt(inquiry)).format(DAY)
                         + "까지 처리 결과를 알려 드릴게요")
-                .emphasis("처리 중")
+                // 굵은 글씨는 title 안의 말이어야 한다(통합 요청 D2) — 예전 「처리 중」은 제목에 없었다.
+                .emphasis("확인하고 있어요")
                 .imageKind(NotificationImageKind.ICON)
                 .targetType(NotificationTargetType.INQUIRY).targetId(inquiry.getId()).targetSub("ONE_TO_ONE").build());
         inquiry.markProgressNoticed(now);

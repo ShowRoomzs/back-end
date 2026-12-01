@@ -12,6 +12,10 @@ import showroomz.domain.notification.type.NotificationActorType;
 import showroomz.domain.notification.service.NotificationPublisher;
 import showroomz.domain.notification.service.NotificationCommand;
 import showroomz.domain.member.user.type.NotificationToggle;
+import showroomz.domain.terms.service.TermsConsentRecorder;
+import showroomz.domain.terms.type.TermsConsentContext;
+import showroomz.domain.terms.type.TermsTarget;
+import showroomz.domain.terms.type.TermsType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -42,6 +46,7 @@ public class SettingService {
     private final UserConsentHistoryRepository userConsentHistoryRepository;
     private final IdentityVerificationService identityVerificationService;
     private final NotificationPublisher notificationPublisher;
+    private final TermsConsentRecorder termsConsentRecorder;
 
     private static final DateTimeFormatter CONSENT_AT = DateTimeFormatter.ofPattern("yyyy.MM.dd HH:mm");
 
@@ -110,6 +115,11 @@ public class SettingService {
                         .agreed(on)
                         .build());
                 results.add(toggle.getLabel() + (on ? " 수신에 동의" : " 수신을 철회"));
+                // 「혜택 · 이벤트」는 마케팅 동의 문서의 동의 · 철회다 — 시행 중인 문서 · 버전을 함께 남긴다(통합 요청 C2).
+                if (toggle == NotificationToggle.BENEFIT) {
+                    termsConsentRecorder.record(TermsTarget.USER, user.getId(), TermsConsentContext.MARKETING_SETTING, null,
+                            Map.of(TermsType.MARKETING_CONSENT, on), now);
+                }
             }
         }
         // 처리 결과 통지(정보통신망법 §50 ④ · C15 「처리 결과를 알림으로 알려드려요」) — 한 번에 바꾼 토글은 한 건으로.

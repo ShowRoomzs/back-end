@@ -60,11 +60,13 @@ public class ClaimPaymentService {
     private final PortOnePaymentGateway gateway;
     private final OrderProperties orderProperties;
     private final TransactionTemplate transaction;
+    private final showroomz.global.payment.portone.PortOneProperties portOneProperties;
 
     public ClaimPaymentService(OrderClaimPaymentRepository paymentRepository,
                                OrderClaimChargeRepository chargeRepository, OrderClaimRepository claimRepository,
                                OrderClaimService claimService, PortOnePaymentGateway gateway,
-                               OrderProperties orderProperties, PlatformTransactionManager transactionManager) {
+                               OrderProperties orderProperties, PlatformTransactionManager transactionManager,
+                               showroomz.global.payment.portone.PortOneProperties portOneProperties) {
         this.paymentRepository = paymentRepository;
         this.chargeRepository = chargeRepository;
         this.claimRepository = claimRepository;
@@ -72,6 +74,7 @@ public class ClaimPaymentService {
         this.gateway = gateway;
         this.orderProperties = orderProperties;
         this.transaction = new TransactionTemplate(transactionManager);
+        this.portOneProperties = portOneProperties;
     }
 
     private record Opened(String paymentId, int amount, String channelKey, PaymentMethod method,
@@ -141,6 +144,7 @@ public class ClaimPaymentService {
                 .payMethod(gateway.payMethodCode(opened.method()))
                 .cardCompany(PortOneCodes.cardCompany(opened.cardIssuer()))
                 .easyPayProvider(PortOneCodes.easyPayProvider(opened.easyPayProvider()))
+                .cardInstallmentFixedMonth(portOneProperties.cardInstallmentFixedMonth(opened.method()))
                 .customer(OrderDto.Customer.builder()
                         .fullName(opened.customerName()).phoneNumber(opened.customerPhone()).build())
                 .build();

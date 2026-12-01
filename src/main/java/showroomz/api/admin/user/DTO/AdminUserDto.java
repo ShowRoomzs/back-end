@@ -36,8 +36,8 @@ public class AdminUserDto {
     public record SuspendRequest(
             @NotNull @Schema(description = "정지 사유 6종", example = "ABUSIVE_LANGUAGE") UserSuspensionReason reason,
             @Size(max = 500) @Schema(description = "상세 사유 — 기타(OTHER)일 때만 필수 · 앱에 노출되지 않는다") String reasonDetail,
-            @Schema(description = "정지 종료일(포함 · 오늘 이상) — 다음 날 00:00 자동 해제(1021 기-02). 비우면 기간 없는 정지(수동 해제)",
-                    example = "2026-10-29", nullable = true) java.time.LocalDate endsOn) {
+            @Schema(description = "정지 종료일(포함 · 오늘 이상) — 필수(소비자 약관 제31조 · 비우면 400). 다음 날 00:00 자동 해제(1021 기-02)",
+                    example = "2026-10-29") java.time.LocalDate endsOn) {
     }
 
     @Schema(description = "정지 해제 요청 — 사유 필수 · 상세 사유란 없음(§25-4)")
@@ -295,7 +295,7 @@ public class AdminUserDto {
             showroomz.domain.terms.type.TermsType termsType,
             @Schema(description = "약관 문서 이름 — 동의 시각에 시행 중이던 문서. 문서가 없으면 유형 이름", example = "이용 약관")
             String termsName,
-            @Schema(description = "동의 시각에 시행 중이던 버전 — 동의 기록에 버전이 없어 시행일로 파생한다. 찾을 수 없으면 null",
+            @Schema(description = "동의 시각에 시행 중이던 버전 — 동의 기록(terms_consent)의 버전. 기록 이전 가입자는 시행일로 파생한다. 찾을 수 없으면 null",
                     example = "v1.2", nullable = true)
             String version,
             @Schema(description = "현재 동의 상태 — 마케팅은 철회하면 false") boolean agreed,
