@@ -86,6 +86,7 @@ import java.lang.annotation.Target;
                 // 서명 기한 경과 불성립 배치(2026-11-10)는 끄고 서비스를 직접 부른다.
                 "contract.signature-expiry-scheduler-enabled=false",
                 "member.creator-application.purge-scheduler-enabled=false",
+                "member.rejection-hash.purge-scheduler-enabled=false",
                 "member.creator-settlement-purge.scheduler-enabled=false",
                 "contract.draft-deemed-approval-scheduler-enabled=false",
                 "message.retention-purge-scheduler-enabled=false",

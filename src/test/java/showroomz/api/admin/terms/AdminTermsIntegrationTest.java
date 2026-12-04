@@ -8,7 +8,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import showroomz.domain.member.seller.entity.Seller;
+import showroomz.domain.terms.entity.TermsDocument;
+import showroomz.domain.terms.entity.TermsVersion;
+import showroomz.domain.terms.repository.TermsDocumentRepository;
+import showroomz.domain.terms.repository.TermsVersionRepository;
 import showroomz.domain.terms.service.TermsEffectuationService;
+import showroomz.domain.terms.type.TermsTarget;
+import showroomz.domain.terms.type.TermsType;
 import showroomz.support.IntegrationTestSupport;
 
 import java.time.LocalDate;
@@ -30,6 +36,12 @@ class AdminTermsIntegrationTest extends IntegrationTestSupport {
 
     @Autowired
     private TermsEffectuationService termsEffectuationService;
+
+    @Autowired
+    private TermsDocumentRepository termsDocumentRepository;
+
+    @Autowired
+    private TermsVersionRepository termsVersionRepository;
 
     private Seller operator;
     private String opsToken;
@@ -169,7 +181,81 @@ class AdminTermsIntegrationTest extends IntegrationTestSupport {
         mockMvc.perform(get("/v1/common/terms/{documentId}", documentId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.version").value("v2.0"))
-                .andExpect(jsonPath("$.content").value("제1조(목적) 개정 원문"));
+                // 태그 없는 일반 텍스트는 줄마다 <p> 로 감싸 HTML 로 저장한다(12-03 수정요청 D-1)
+                .andExpect(jsonPath("$.content").value("<p>제1조(목적) 개정 원문</p>"))
+                .andExpect(jsonPath("$.contentFormat").value("HTML"));
+    }
+
+    @Test
+    @DisplayName("본문 HTML — 허용 태그만 남기고 속성 · 링크 · script 를 지운 값이 저장되고, 미리보기는 저장될 값과 같다(12-03 D-1 · D-3)")
+    void sanitizesHtmlContent() throws Exception {
+        String raw = "<h2 style=\"color:red\">제1조(목적)</h2>"
+                + "<p onclick=\"steal()\">이 약관은 <a href=\"https://evil.test\">쇼룸즈</a>의 <strong>서비스</strong>를 정한다.<br>둘째 줄</p>"
+                + "<table class=\"x\"><thead><tr><th>항목</th><th>보유 기간</th></tr></thead>"
+                + "<tbody><tr><td>이메일</td><td>탈퇴 시까지</td></tr></tbody></table>"
+                + "<ul><li>하나</li></ul><script>alert(1)</script><style>p{}</style><img src=x onerror=alert(1)>";
+        String expected = "<h2>제1조(목적)</h2>"
+                + "<p>이 약관은 쇼룸즈의 <strong>서비스</strong>를 정한다.<br>둘째 줄</p>"
+                + "<table><tr><th>항목</th><th>보유 기간</th></tr><tr><td>이메일</td><td>탈퇴 시까지</td></tr></table>"
+                + "<ul><li>하나</li></ul>";
+
+        mockMvc.perform(post("/v1/admin/terms/content-preview")
+                        .header(HttpHeaders.AUTHORIZATION, opsToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(Map.of("content", raw))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").value(expected))
+                .andExpect(jsonPath("$.contentFormat").value("HTML"));
+
+        Long documentId = registerDocument(raw);
+        mockMvc.perform(get("/v1/admin/terms/{documentId}", documentId)
+                        .header(HttpHeaders.AUTHORIZATION, opsToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").value(expected))
+                .andExpect(jsonPath("$.contentFormat").value("HTML"));
+
+        termsEffectuationService.effectuateDueVersions(FIRST_EFFECTIVE_DATE);
+        mockMvc.perform(get("/v1/common/terms/{documentId}", documentId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").value(expected))
+                .andExpect(jsonPath("$.contentFormat").value("HTML"));
+    }
+
+    @Test
+    @DisplayName("정리 뒤 보이는 글자가 없는 본문은 미리보기 · 등록 모두 400")
+    void rejectsContentBlankAfterSanitizing() throws Exception {
+        String scriptOnly = "<script>alert(1)</script><p onclick=\"x()\"></p>";
+        mockMvc.perform(post("/v1/admin/terms/content-preview")
+                        .header(HttpHeaders.AUTHORIZATION, opsToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(Map.of("content", scriptOnly))))
+                .andExpect(status().isBadRequest());
+
+        Map<String, Object> request = documentRequest(scriptOnly);
+        mockMvc.perform(post("/v1/admin/terms")
+                        .header(HttpHeaders.AUTHORIZATION, opsToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(request)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("HTML 저장 이전 버전(형식 미지정)은 TEXT 로 내려 화면이 글자 그대로 그린다(12-03 D-2)")
+    void legacyVersionIsText() throws Exception {
+        TermsDocument document = termsDocumentRepository.save(TermsDocument.builder()
+                .name("기존 약관").type(TermsType.TERMS_OF_SERVICE).target(TermsTarget.USER).registeredBy(operator.getId()).build());
+        TermsVersion legacy = termsVersionRepository.save(TermsVersion.builder()
+                .document(document).versionNumber("1.0").effectiveDate(LocalDate.now())
+                .content("제1조 <목적>\n제2조").registeredBy(operator.getId()).build());
+        inTransaction(() -> {
+            termsVersionRepository.findById(legacy.getId()).orElseThrow().takeEffect();
+            return null;
+        });
+
+        mockMvc.perform(get("/v1/common/terms/{documentId}", document.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").value("제1조 <목적>\n제2조"))
+                .andExpect(jsonPath("$.contentFormat").value("TEXT"));
     }
 
     @Test
@@ -217,12 +303,21 @@ class AdminTermsIntegrationTest extends IntegrationTestSupport {
     }
 
     private Long registerDocument() throws Exception {
+        return registerDocument("제1조(목적) 최초 원문");
+    }
+
+    private Map<String, Object> documentRequest(String content) {
         Map<String, Object> request = new LinkedHashMap<>();
         request.put("name", "소비자 이용약관");
         request.put("type", "TERMS_OF_SERVICE");
         request.put("target", "USER");
         request.put("effectiveDate", FIRST_EFFECTIVE_DATE.toString());
-        request.put("content", "제1조(목적) 최초 원문");
+        request.put("content", content);
+        return request;
+    }
+
+    private Long registerDocument(String content) throws Exception {
+        Map<String, Object> request = documentRequest(content);
 
         String location = mockMvc.perform(post("/v1/admin/terms")
                         .header(HttpHeaders.AUTHORIZATION, opsToken)

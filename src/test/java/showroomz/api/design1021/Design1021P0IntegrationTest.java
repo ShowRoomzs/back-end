@@ -108,7 +108,8 @@ class Design1021P0IntegrationTest extends SettlementTestSupport {
         assertThat(applicationService.getMyRejectedApplication(applicant.getId()).getRejectReason())
                 .isEqualTo("채널 운영 기준 미충족");
         adminGet(base).andExpect(jsonPath("$.name").isNotEmpty())
-                .andExpect(jsonPath("$.phoneNumberHash").doesNotExist());
+                .andExpect(jsonPath("$.phoneNumberHash").doesNotExist())
+                .andExpect(jsonPath("$.previousRejections").isEmpty());
 
         // 보관 기간 전에는 파기하지 않고, 지나면 실명 · 업무 이메일을 지우고 연락처는 해시만 남긴다.
         LocalDateTime due = saved.getPersonalDataPurgeDueAt();
@@ -121,8 +122,10 @@ class Design1021P0IntegrationTest extends SettlementTestSupport {
         assertThat(purged.getBusinessEmail()).isNull();
         assertThat(purged.getRealName()).isNull();
         assertThat(purged.getPersonalDataPurgedAt()).isEqualTo(due.plusMinutes(1));
+        assertThat(purged.getPhoneNumber()).isEqualTo(showroomz.global.utils.BusinessRegistrationNumberHasher.hash("01011112222"));
+        // 해시 원문은 어드민에 내리지 않는다 — 이전 반려 이력 표시로 대체(12-03 수정요청 A-5)
         adminGet(base).andExpect(jsonPath("$.name").doesNotExist())
-                .andExpect(jsonPath("$.phoneNumberHash").isNotEmpty());
+                .andExpect(jsonPath("$.phoneNumberHash").doesNotExist());
     }
 
     @Test

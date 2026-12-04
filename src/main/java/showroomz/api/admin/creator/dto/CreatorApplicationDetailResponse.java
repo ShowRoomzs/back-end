@@ -96,8 +96,9 @@ public class CreatorApplicationDetailResponse {
     @Schema(description = "연락처 (회원가입 시 본인인증 결과, 반려 정보 파기 뒤 null)", example = "010-1234-5678")
     private String phoneNumber;
 
-    @Schema(description = "연락처 일방향 해시 (반려 정보 파기 뒤에만)", example = "a3f9c210...")
-    private String phoneNumberHash;
+    @Schema(description = "이전 반려 이력(12-03 수정요청 A-2) — 같은 연락처로 반려된 이전 신청, 최근 반려 순. 없으면 빈 배열. "
+            + "참고용이다(신청을 막지 않는다). 반려 + 1년이 지난 반려는 해시가 지워져 나오지 않는다")
+    private java.util.List<showroomz.api.admin.common.PreviousRejection> previousRejections;
 
     @Schema(description = "인증 수단 코드 (현재 PASS만 예정)", example = "PASS")
     private String verificationMethod;

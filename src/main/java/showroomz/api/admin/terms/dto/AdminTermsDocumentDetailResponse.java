@@ -54,6 +54,10 @@ public class AdminTermsDocumentDetailResponse {
     @Schema(description = "시행 원문 — 표시 버전의 본문. 조회 전용이며 수정 API가 없다")
     private String content;
 
+    @Schema(description = "본문 형식(12-03 수정요청 D-2) — HTML: 허용 태그만 남긴 HTML · TEXT: 일반 텍스트(HTML 저장 이전 버전, 줄바꿈을 살려 표시)",
+            example = "HTML", nullable = true)
+    private showroomz.domain.terms.type.TermsContentFormat contentFormat;
+
     @Schema(description = "보관 중인 과거 버전 수 — 동의 기록이 참조하므로 삭제하지 않는다", example = "2")
     private long pastVersionCount;
 

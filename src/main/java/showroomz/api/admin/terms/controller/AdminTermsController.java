@@ -13,6 +13,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import showroomz.api.admin.terms.docs.AdminTermsControllerDocs;
+import showroomz.api.admin.terms.dto.AdminTermsContentPreviewRequest;
+import showroomz.api.admin.terms.dto.AdminTermsContentPreviewResponse;
 import showroomz.api.admin.terms.dto.AdminTermsDocumentDetailResponse;
 import showroomz.api.admin.terms.dto.AdminTermsDocumentRegisterRequest;
 import showroomz.api.admin.terms.dto.AdminTermsListRequest;
@@ -46,6 +48,13 @@ public class AdminTermsController implements AdminTermsControllerDocs {
             @AuthenticationPrincipal UserPrincipal principal) {
         Long documentId = adminTermsService.registerDocument(request, requireOperatorId(principal));
         return ResponseEntity.created(URI.create("/v1/admin/terms/" + documentId)).build();
+    }
+
+    @Override
+    @PostMapping("/content-preview")
+    public ResponseEntity<AdminTermsContentPreviewResponse> previewContent(
+            @Valid @RequestBody AdminTermsContentPreviewRequest request) {
+        return ResponseEntity.ok(adminTermsService.previewContent(request));
     }
 
     @Override

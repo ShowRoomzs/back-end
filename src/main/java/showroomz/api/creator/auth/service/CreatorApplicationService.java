@@ -4,12 +4,14 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import showroomz.api.admin.common.PreviousRejection;
 import showroomz.api.admin.creator.dto.CreatorApplicationDetailResponse;
 import showroomz.api.admin.creator.dto.CreatorApplicationDetailResponse.ProcessingHistoryItem;
 import showroomz.api.admin.creator.dto.CreatorApplicationListResponse;
 import showroomz.api.admin.creator.dto.CreatorApplicationRejectRequest;
 import showroomz.api.admin.creator.dto.CreatorApplicationResponse;
 import showroomz.api.admin.creator.dto.CreatorApplicationSearchCondition;
+import showroomz.api.admin.creator.type.CreatorRejectionReasonType;
 import showroomz.api.app.auth.entity.RoleType;
 import showroomz.api.app.user.repository.UserRepository;
 import showroomz.api.creator.auth.DTO.CreatorApplicationRequest;
@@ -33,6 +35,7 @@ import showroomz.global.error.exception.BusinessException;
 import showroomz.global.error.exception.ErrorCode;
 import showroomz.global.service.MailService;
 import showroomz.domain.settlement.service.AfterCommit;
+import showroomz.global.utils.BusinessRegistrationNumberHasher;
 import showroomz.global.utils.KstDates;
 
 import java.time.LocalDate;
@@ -41,8 +44,10 @@ import java.time.Period;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -221,7 +226,7 @@ public class CreatorApplicationService {
                 .name(rejected ? null : application.getRealName())
                 .birthday(rejected ? null : application.getBirthday())
                 .phoneNumber(rejected ? null : application.getPhoneNumber())
-                .phoneNumberHash(rejected ? application.getPhoneNumber() : null)
+                .previousRejections(previousRejections(application))
                 .verificationMethod(CreatorApplicationDetailResponse.VERIFICATION_METHOD_PASS)
                 .verificationMethodLabel(CreatorApplicationDetailResponse.VERIFICATION_METHOD_PASS_LABEL)
                 .identityVerifiedAt(rejected ? null : user.getIdentityVerifiedAt())
@@ -235,6 +240,31 @@ public class CreatorApplicationService {
                         ? application.getAgreeMarketing() : user.isMarketingAgree())
                 .processingHistory(buildProcessingHistory(application))
                 .build();
+    }
+
+    /**
+     * 이전 반려 이력(12-03 수정요청 A-1 · A-2) — 같은 연락처로 반려된 다른 신청. 이 신청이 파기 전이면 연락처 원문과 그 해시를,
+     * 파기 뒤면 남은 해시를 키로 쓴다(파기 전 반려 행은 원문, 파기 뒤 행은 해시를 들고 있다). 참고 표시만 하고 막지 않는다.
+     */
+    private List<PreviousRejection> previousRejections(CreatorApplication application) {
+        String phone = application.getPhoneNumber();
+        if (phone == null || phone.isBlank()) {
+            return List.of();
+        }
+        Set<String> keys = new LinkedHashSet<>();
+        keys.add(phone);
+        if (!application.isPersonalDataPurged()) {
+            keys.add(BusinessRegistrationNumberHasher.hash(phone));
+        }
+        return creatorApplicationRepository.findRejectedByPhoneKeys(keys, application.getId()).stream()
+                .map(previous -> new PreviousRejection(
+                        previous.getId(),
+                        previous.getProcessedAt(),
+                        previous.getRejectReasonType(),
+                        CreatorRejectionReasonType.fromCode(previous.getRejectReasonType())
+                                .map(CreatorRejectionReasonType::getDescription).orElse(previous.getRejectReason()),
+                        previous.getRejectReasonDetail()))
+                .toList();
     }
 
     private List<ProcessingHistoryItem> buildProcessingHistory(CreatorApplication application) {
