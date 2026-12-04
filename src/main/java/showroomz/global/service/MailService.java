@@ -351,6 +351,35 @@ public class MailService {
         return memberName == null || memberName.isBlank() ? audience.label + " 담당자" : memberName;
     }
 
+    /**
+     * 반려 상품 재발송비 미결제 고지(12-03_1 수정요청 C · 약관 제24조③) — 앱 알림과 같은 회차에 보낸다. 「마지막 고지일부터 3개월이 지나면
+     * 폐기될 수 있음」 문구가 본문에 반드시 들어간다(약관이 요구하는 고지 내용).
+     */
+    @Async
+    public void sendClaimStorageNotice(String to, String productName, int seq, int amount, LocalDateTime notifiedAt,
+                                       int storageMonths) {
+        String safeProduct = HtmlUtils.htmlEscape(productName);
+        String when = KstDates.toKst(notifiedAt).format(SELLER_MAIL_DATETIME);
+        String subject = "[SHOWROOMZ] 반려 상품 재발송비 미결제 안내 (" + seq + "회차)";
+        String text = String.format("""
+                <html>
+                <body style="font-family: sans-serif; line-height: 1.6; color: #222;">
+                    <p>안녕하세요, SHOWROOMZ입니다.</p>
+                    <p>검수에서 반려된 <strong>%s</strong>의 재발송비 %,d원이 결제 기한까지 결제되지 않았습니다.</p>
+                    <p><strong>■ 고지 정보</strong><br/>
+                    고지 회차: %d회차<br/>
+                    고지 일시: %s</p>
+                    <p><strong>■ 안내</strong><br/>
+                    SHOWROOMZ 앱의 반품·교환 상세에서 재발송비를 결제하시면 상품을 다시 보내 드립니다.<br/>
+                    <strong>마지막 고지일부터 %d개월이 지나면 상품이 폐기될 수 있습니다.</strong></p>
+                    <p>감사합니다.<br/>%s 드림</p>
+                </body>
+                </html>
+                """,
+                safeProduct, amount, seq, when, storageMonths, OPS_TEAM);
+        sendEmail(to, subject, text);
+    }
+
     private void sendEmail(String to, String subject, String text) {
         try {
             MimeMessage mimeMessage = javaMailSender.createMimeMessage();

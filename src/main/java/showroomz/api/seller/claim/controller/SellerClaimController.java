@@ -106,6 +106,12 @@ public class SellerClaimController implements SellerClaimControllerDocs {
         return ResponseEntity.ok(commandService.reject(getCurrentSellerEmail(), claimId, request));
     }
 
+    @Override
+    @PostMapping("/{claimId}/dispose")
+    public ResponseEntity<SellerClaimDetailResponse> dispose(@PathVariable Long claimId) {
+        return ResponseEntity.ok(commandService.dispose(getCurrentSellerEmail(), claimId));
+    }
+
     // ── 재발송 ──────────────────────────────────────────────────────────────
 
     @Override

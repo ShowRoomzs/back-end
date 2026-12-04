@@ -15,17 +15,13 @@ import showroomz.domain.order.type.RefundTaskStatus;
 import showroomz.domain.settlement.entity.Settlement;
 import showroomz.domain.settlement.entity.SettlementClawback;
 import showroomz.domain.settlement.entity.SettlementItem;
-import showroomz.domain.settlement.entity.SettlementTaxDocument;
 import showroomz.domain.settlement.repository.SettlementClawbackRepository;
 import showroomz.domain.settlement.repository.SettlementItemRepository;
 import showroomz.domain.settlement.repository.SettlementRepository;
-import showroomz.domain.settlement.repository.SettlementTaxDocumentRepository;
 import showroomz.domain.settlement.type.ClawbackSide;
 import showroomz.domain.settlement.type.ClawbackStatus;
 import showroomz.domain.settlement.type.ClawbackUnrecoverableReason;
 import showroomz.domain.settlement.type.SettlementEventType;
-import showroomz.domain.settlement.type.TaxDocumentStatus;
-import showroomz.domain.settlement.type.TaxDocumentType;
 import showroomz.global.error.exception.BusinessException;
 import showroomz.global.error.exception.ErrorCode;
 
@@ -42,10 +38,14 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * 차감(클로백 · 44 어드민 설계서 6절) — 발생(6-1) · 반영(2-5 · 6-2) · 미회수(3-6) · 수정세금계산서(6-4).
+ * 차감(클로백 · 44 어드민 설계서 6절) — 발생(6-1) · 반영(2-5 · 6-2) · 미회수(3-6).
  *
- * <p>측별로 독립 회수한다 — 브랜드 측은 같은 마켓의 다음 정산, 인플루언서 측은 같은 인플루언서의 다음 정산(0-8). 회수된 돈은 플랫폼
- * 몫으로 간다(환불은 플랫폼이 먼저 집행했다). 이미 생성된 정산의 금액은 고치지 않는다(스냅샷).
+ * <p><b>브랜드 측만 만든다</b>(12-03_1 수정요청 G · 2026-12-04 대표 결정) — 지급 후 환불이 생겨도 인플루언서 리워드는 차감하지 않고,
+ * 리워드 몫까지 같은 마켓의 다음 정산에서 뺀다(파트너센터 약관 제23조⑦ · 쇼룸 스튜디오 약관 제21조⑥ · 계약서 제6조⑤ v1.2).
+ * 회수된 돈은 플랫폼 몫으로 간다(환불은 플랫폼이 먼저 집행했다). 이미 생성된 정산의 금액은 고치지 않는다(스냅샷).
+ *
+ * <p>결정 전에 만들어진 인플루언서 측 {@code PENDING} 행은 처리 방법이 따로 정해질 때까지 그대로 둔다 — 다음 정산에 반영하지 않는다
+ * ({@link #pendingFor}). 이미 반영된 옛 행의 합의 이월({@link #carryOverAfterAgreement}) · 미회수 표시는 그대로 둔다.
  */
 @Slf4j
 @Service
@@ -63,7 +63,6 @@ public class SettlementClawbackService implements SettlementClawbackLedger {
     private final SettlementClawbackRepository clawbackRepository;
     private final SettlementItemRepository itemRepository;
     private final SettlementRepository settlementRepository;
-    private final SettlementTaxDocumentRepository documentRepository;
     private final OrderRefundTaskRepository refundTaskRepository;
     private final OrderClaimRepository claimRepository;
     private final SettlementNumberGenerator numberGenerator;
@@ -89,12 +88,11 @@ public class SettlementClawbackService implements SettlementClawbackLedger {
     // ------------------------------------------------------------------ 6-1 발생
 
     /**
-     * 환불 집행 완료 뒤(별도 트랜잭션) — 이미 생성된 정산의 항목이면 측별 2행 · {@code CLW-NNNN}. 정산이 아직 없으면 아무것도 하지 않는다
-     * (생성 시 배송 예외 · 반품 차감으로 잡힌다). 같은 큐 행으로 두 번 불려도 한 번만 만든다.
+     * 환불 집행 완료 뒤(별도 트랜잭션) — 이미 생성된 정산의 항목이면 브랜드 측 1행 · {@code CLW-NNNN}. 정산이 아직 없으면 아무것도 하지
+     * 않는다(생성 시 배송 예외 · 반품 차감으로 잡힌다). 같은 큐 행으로 두 번 불려도 한 번만 만든다.
      *
      * <pre>
-     * CREATOR 행 = 단위 리워드 × 환불 수량
-     * BRAND 행   = 환불 상품 금액분 − CREATOR 행 − floor(CREATOR 행 × 리워드 부가세율)
+     * BRAND 행 = 환불 상품 금액분 − floor(× PG 수수료율) − floor(× 플랫폼 수수료율)   ← 리워드를 빼지 않는다(G-2)
      * </pre>
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -107,46 +105,33 @@ public class SettlementClawbackService implements SettlementClawbackLedger {
             return List.of();
         }
         Split split = split(task);
-        if (split == null) {
+        if (split == null || split.brandAmount() <= 0) {
             return List.of();
         }
         Target target = split.target();
         Settlement origin = split.origin();
-        long creatorAmount = split.creatorAmount();
         long brandAmount = split.brandAmount();
         String number = numberGenerator.nextClawbackNumber();
         String reason = task.getReasonCode() == null || task.getSource() == RefundTaskSource.CLAIM_RETURN_PASSED
                 ? null : task.getReasonCode().name();
-        List<SettlementClawback> created = new ArrayList<>();
-        for (ClawbackSide side : List.of(ClawbackSide.BRAND, ClawbackSide.CREATOR)) {
-            long amount = side == ClawbackSide.BRAND ? brandAmount : creatorAmount;
-            if (amount <= 0) {
-                continue;
-            }
-            created.add(clawbackRepository.save(SettlementClawback.builder()
-                    .clawbackNumber(number).seq(1).side(side).originSettlementId(origin.getId())
-                    .orderId(target.orderId()).deliveryGroupId(target.deliveryGroupId())
-                    .orderProductId(target.orderProductId()).refundTaskId(refundTaskId).reason(reason)
-                    .refundAmount(target.refundAmount()).amount(amount).marketId(origin.getMarketId())
-                    .creatorId(origin.getCreatorId()).createdAt(now)
-                    .build()));
-        }
-        if (created.isEmpty()) {
-            return created;
-        }
+        SettlementClawback created = clawbackRepository.save(SettlementClawback.builder()
+                .clawbackNumber(number).seq(1).side(ClawbackSide.BRAND).originSettlementId(origin.getId())
+                .orderId(target.orderId()).deliveryGroupId(target.deliveryGroupId())
+                .orderProductId(target.orderProductId()).refundTaskId(refundTaskId).reason(reason)
+                .refundAmount(target.refundAmount()).amount(brandAmount).marketId(origin.getMarketId())
+                .creatorId(origin.getCreatorId()).createdAt(now)
+                .build());
         historyRecorder.recordBySystem(origin.getId(), SettlementEventType.CLAWBACK_REGISTERED,
-                "차감 발생 · %s · %s · 브랜드 −%,d · 인플루언서 −%,d".formatted(number, reasonLabel(reason), brandAmount,
-                        creatorAmount), now);
+                "차감 발생 · %s · %s · 브랜드 −%,d".formatted(number, reasonLabel(reason), brandAmount), now);
         Long originId = origin.getId();
         AfterCommit.run(() -> notifier.clawbackRegistered(originId, number));
-        log.info("정산 차감 발생 - {} · refundTaskId: {} · 브랜드 {} · 인플루언서 {}", number, refundTaskId, brandAmount,
-                creatorAmount);
-        return created;
+        log.info("정산 차감 발생 - {} · refundTaskId: {} · 브랜드 {}", number, refundTaskId, brandAmount);
+        return List.of(created);
     }
 
     /**
      * 06c M1 「클로백(다음 정산 차감)」 예정액(46 수정계획 5-1) — 집행 전에 {@link #register}와 <b>같은 식</b>으로 계산만 한다. 차감 대상
-     * 출처가 아니거나 · 이미 끝난 환불(완료 · 철회)이거나 · 이미 차감 행이 있거나 · 정산 항목이 없으면 null.
+     * 출처가 아니거나 · 이미 끝난 환불(완료 · 철회)이거나 · 이미 차감 행이 있거나 · 정산 항목이 없으면 null. 인플루언서 측은 항상 0이다.
      */
     @Override
     @Transactional(readOnly = true)
@@ -163,12 +148,12 @@ public class SettlementClawbackService implements SettlementClawbackLedger {
         if (split == null || recalculationPolicy.isRecalculable(split.origin())) {
             return null;
         }
-        return new ClawbackAmounts(split.brandAmount(), split.creatorAmount());
+        return new ClawbackAmounts(split.brandAmount(), 0);
     }
 
     /**
-     * 측별 차감액 — CREATOR = 단위 리워드 × 환불 수량, BRAND = 환불 상품 금액분 − CREATOR − floor(CREATOR × 리워드 부가세율).
-     * 정산 항목이 없거나 환불분이 0이면 null.
+     * 브랜드 측 차감액 = 환불 상품 금액분 − PG 수수료 − 플랫폼 수수료(그 정산의 요율 스냅샷 · 12-03_1 G-2). 회사가 환급받는 결제 ·
+     * 플랫폼 수수료만 빼고, 인플루언서에게 이미 지급된 리워드 몫은 브랜드가 부담한다. 정산 항목이 없거나 환불분이 0이면 null.
      */
     private Split split(OrderRefundTask task) {
         Target target = task.getSourceId() != null ? claimTarget(task) : groupTarget(task);
@@ -177,22 +162,13 @@ public class SettlementClawbackService implements SettlementClawbackLedger {
         }
         Settlement origin = settlementRepository.findById(target.settlementId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.SETTLEMENT_NOT_FOUND));
-        // 합의로 리워드가 바뀌었으면 그 비율로 — 인플루언서가 실제로 받은 몫만 회수한다(1021 기-13).
-        long creatorAmount = target.creatorAmount();
-        if (origin.getOriginalRewardAmount() > 0 && origin.getRewardAmount() != origin.getOriginalRewardAmount()) {
-            creatorAmount = BigDecimal.valueOf(creatorAmount).multiply(BigDecimal.valueOf(origin.getRewardAmount()))
-                    .divide(BigDecimal.valueOf(origin.getOriginalRewardAmount()), 0, RoundingMode.DOWN).longValue();
-        }
-        // 부가세 포함 정산(2026-11-10)은 브랜드가 따로 낸 리워드 부가세가 없다 — 역산에서 뺄 부가세가 없다.
-        long creatorVat = origin.isRewardVatInclusive() ? 0 : floor(creatorAmount, origin.getRewardVatRate());
-        // 브랜드 몫은 원래 지급액 역산 — 환불분에서 그 정산의 PG · 플랫폼 수수료(요율 스냅샷)를 뺀 실수령분만 회수한다(1021 기-13 【잠정】).
         long refund = target.refundAmount();
         long brandAmount = Math.max(0, refund - floor(refund, origin.getPgFeeRate())
-                - floor(refund, origin.getPlatformFeeRate()) - creatorAmount - creatorVat);
-        return new Split(target, origin, brandAmount, creatorAmount);
+                - floor(refund, origin.getPlatformFeeRate()));
+        return new Split(target, origin, brandAmount);
     }
 
-    private record Split(Target target, Settlement origin, long brandAmount, long creatorAmount) {
+    private record Split(Target target, Settlement origin, long brandAmount) {
     }
 
     private static long floor(long amount, BigDecimal rate) {
@@ -213,7 +189,7 @@ public class SettlementClawbackService implements SettlementClawbackLedger {
     }
 
     private record Target(Long settlementId, Long orderId, Long deliveryGroupId, Long orderProductId,
-                          long refundAmount, long creatorAmount) {
+                          long refundAmount) {
     }
 
     /** 클레임에 묶인 환불 — 큐 행 → 클레임 → 주문 항목. */
@@ -230,12 +206,12 @@ public class SettlementClawbackService implements SettlementClawbackLedger {
         long refund = Math.min(task.getRefundAmount() == null ? 0 : task.getRefundAmount(),
                 item.getUnitPrice() * quantity);
         return new Target(item.getSettlementId(), item.getOrderId(), item.getDeliveryGroupId(),
-                item.getOrderProductId(), refund, item.getUnitReward() * quantity);
+                item.getOrderProductId(), refund);
     }
 
     /**
      * 클레임 없는 운영자 사유 환불(06a B5) — 금액을 하위주문 항목에 정산 반영액 순서대로 나눈다(생성의 배송 예외 처리와 같은 규칙).
-     * 단가 단위로 다 빠진 수량만큼 리워드를 회수하고 남는 금액은 배송비분이라 뺀다.
+     * 항목 반영액을 넘는 금액은 배송비분이라 뺀다.
      */
     private Target groupTarget(OrderRefundTask task) {
         List<SettlementItem> items = itemRepository.findByDeliveryGroupId(task.getDeliveryGroup().getId()).stream()
@@ -245,7 +221,6 @@ public class SettlementClawbackService implements SettlementClawbackLedger {
         }
         long remaining = task.getRefundAmount() == null ? 0 : task.getRefundAmount();
         long refund = 0;
-        long creator = 0;
         SettlementItem first = null;
         for (SettlementItem item : items) {
             if (remaining <= 0) {
@@ -255,8 +230,6 @@ public class SettlementClawbackService implements SettlementClawbackLedger {
                 continue;
             }
             long allocated = Math.min(remaining, item.getSettledAmount());
-            long units = item.getUnitPrice() <= 0 ? 0 : Math.min(item.getSettledQuantity(), allocated / item.getUnitPrice());
-            creator += item.getUnitReward() * units;
             refund += allocated;
             remaining -= allocated;
             first = first == null ? item : first;
@@ -265,7 +238,7 @@ public class SettlementClawbackService implements SettlementClawbackLedger {
             return null;
         }
         return new Target(first.getSettlementId(), first.getOrderId(), first.getDeliveryGroupId(),
-                first.getOrderProductId(), refund, creator);
+                first.getOrderProductId(), refund);
     }
 
     // ------------------------------------------------------------------ 2-5 · 6-2 반영
@@ -273,24 +246,23 @@ public class SettlementClawbackService implements SettlementClawbackLedger {
     @Override
     @Transactional(readOnly = true)
     public Pending pendingFor(Long marketId, Long creatorId) {
+        // 리워드 차감은 항상 0이다(12-03_1 G-1) — 결정 전에 생긴 인플루언서 측 PENDING 행도 반영하지 않는다(처리 방법 별도 결정 · G-4).
         long brand = clawbackRepository.findPendingBrand(marketId).stream().mapToLong(SettlementClawback::getAmount).sum();
-        long reward = clawbackRepository.findPendingCreator(creatorId).stream().mapToLong(SettlementClawback::getAmount)
-                .sum();
-        return brand == 0 && reward == 0 ? Pending.NONE : new Pending(brand, reward);
+        return brand == 0 ? Pending.NONE : new Pending(brand, 0);
     }
 
     /**
-     * 생성 트랜잭션 안에서 — 측별로 오래된 행부터 반영 금액만큼 {@code APPLIED}. 다 못 뺀 행은 반영분으로 줄이고 남은 금액을 같은 번호
-     * seq + 1 행으로 넘긴다. 손대지 못한 행은 PENDING 그대로다. 브랜드 측 반영 건마다 수정세금계산서 발행 대기 행.
+     * 생성 트랜잭션 안에서 — 브랜드 측 행을 오래된 것부터 반영 금액만큼 {@code APPLIED}. 다 못 뺀 행은 반영분으로 줄이고 남은 금액을 같은
+     * 번호 seq + 1 행으로 넘긴다. 손대지 못한 행은 PENDING 그대로다.
+     *
+     * <p>리워드를 돌려받지 않으므로 리워드분 수정세금계산서(마이너스 발행)도 만들지 않는다(12-03_1 G-3) — 플랫폼 → 브랜드 리워드 청구는
+     * 그대로 선다.
      */
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void applyTo(Settlement settlement, SettlementAmounts amounts, LocalDateTime now) {
-        List<Applied> applied = new ArrayList<>();
-        applied.addAll(applySide(clawbackRepository.findPendingBrand(settlement.getMarketId()),
-                amounts.brandClawbackAmount(), settlement.getId(), now));
-        applied.addAll(applySide(clawbackRepository.findPendingCreator(settlement.getCreatorId()),
-                amounts.rewardClawbackAmount(), settlement.getId(), now));
+        List<Applied> applied = applySide(clawbackRepository.findPendingBrand(settlement.getMarketId()),
+                amounts.brandClawbackAmount(), settlement.getId(), now);
         if (applied.isEmpty()) {
             return;
         }
@@ -301,11 +273,6 @@ public class SettlementClawbackService implements SettlementClawbackLedger {
                 reasonLabel(rows.get(0).row().getReason()), rows.stream().mapToLong(Applied::amount).sum())));
         historyRecorder.recordBySystem(settlement.getId(), SettlementEventType.CLAWBACK_APPLIED,
                 String.join(" / ", details), now);
-        for (Applied part : applied) {
-            if (part.row().getSide() == ClawbackSide.BRAND) {
-                createCredit(settlement, part.row(), now);
-            }
-        }
     }
 
     /** 반영한 차감 행과 반영 금액 — 조건부 UPDATE 뒤의 엔티티는 영속성 컨텍스트에서 옛 값이라 반영 금액을 따로 든다. */
@@ -334,34 +301,8 @@ public class SettlementClawbackService implements SettlementClawbackLedger {
     }
 
     /**
-     * 수정세금계산서(6-4) — 환불된 리워드분의 마이너스 발행 대기. 원 정산의 리워드 부가세율로 이 차감의 리워드분(인플루언서 측 행 합 ·
-     * 이월 포함)과 부가세를 음수로 둔다. 리워드분이 없으면(리워드 0) 만들지 않는다.
-     */
-    private void createCredit(Settlement settlement, SettlementClawback brandRow, LocalDateTime now) {
-        long reward = clawbackRepository.sumAmount(brandRow.getClawbackNumber(), ClawbackSide.CREATOR);
-        if (reward <= 0) {
-            return;
-        }
-        Settlement origin = settlementRepository.findById(brandRow.getOriginSettlementId()).orElse(settlement);
-        long supply = reward;
-        long vat;
-        if (origin.isRewardVatInclusive()) {
-            // 리워드 = 부가세 포함(2026-11-10) — 환불된 리워드분 안에서 공급가 · 부가세를 나눈다.
-            vat = SettlementCalculator.includedVat(reward, origin.getRewardVatRate());
-            supply = reward - vat;
-        } else {
-            vat = BigDecimal.valueOf(reward).multiply(origin.getRewardVatRate()).setScale(0, RoundingMode.DOWN)
-                    .longValue();
-        }
-        SettlementTaxDocument credit = SettlementTaxDocument.create(settlement.getId(),
-                TaxDocumentType.BRAND_TAX_INVOICE_CREDIT, TaxDocumentStatus.PENDING_ISSUE, -supply, -vat,
-                settlement.getMarket().getMarketName(), null, null, null, now);
-        documentRepository.save(credit.withClawback(brandRow.getId()));
-    }
-
-    /**
      * 합의로 리워드가 이미 반영된 인플루언서 측 차감보다 작아졌다(4-3) — 넘친 만큼을 이 정산에 반영된 행에서 줄이고(최근 행부터) 같은 번호
-     * seq + 1 PENDING 행으로 넘긴다.
+     * seq + 1 PENDING 행으로 넘긴다. 12-03_1 G 이후에는 인플루언서 측 반영이 없어, 결정 전에 반영된 정산에서만 일어난다.
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void carryOverAfterAgreement(Long settlementId, long carryover, LocalDateTime now) {

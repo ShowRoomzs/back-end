@@ -73,6 +73,7 @@ import java.lang.annotation.Target;
                 // 회수 송장 미등록 자동 취소 배치(매시)도 끄고 서비스를 직접 부른다.
                 "order.claim.invoice-expiry-scheduler-enabled=false",
                 "order.claim.payment-reconcile-scheduler-enabled=false",
+                "order.claim.storage-notice-scheduler-enabled=false",
                 // 환불 재시도 배치(10분)도 끄고 서비스를 직접 부른다(1009 기획 수정본 2절). 취소 요청 자동 승인은 폐지됐다(2026-11-10).
                 "order.refund-retry-scheduler-enabled=false",
                 "order.overdue-notice-scheduler-enabled=false",

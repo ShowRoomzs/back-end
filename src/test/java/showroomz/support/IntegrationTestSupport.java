@@ -98,6 +98,11 @@ public abstract class IntegrationTestSupport {
     }
 
     /** 실제 로그인 토큰과 같은 방식으로 서명한다 — 인증 필터·권한 규칙까지 함께 검증하려는 의도다. */
+    /** 클레임의 마켓 — 브랜드 범위로만 받는 도메인 진입점(폐기 기록 등)을 테스트가 직접 부를 때. */
+    protected Long claimMarketId(Long claimId) {
+        return jdbcTemplate.queryForObject("SELECT market_id FROM order_claim WHERE claim_id = ?", Long.class, claimId);
+    }
+
     protected String sellerToken(Seller seller) {
         return bearerToken(seller.getEmail(), RoleType.SELLER, seller.getId());
     }

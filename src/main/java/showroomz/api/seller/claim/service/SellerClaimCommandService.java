@@ -71,6 +71,16 @@ public class SellerClaimCommandService {
         return queryService.getClaim(sellerEmail, claimId);
     }
 
+    /**
+     * 보관 기간 만료 후 폐기 기록(12-03_1 수정요청 C-2) — 반려 보류 · 미결제 고지 2회 이상 · 마지막 고지일 + 3개월 경과일 때만. 기록하면
+     * 반려가 「폐기」로 종결되고 미결제 재발송비 청구가 소멸한다.
+     */
+    public SellerClaimDetailResponse dispose(String sellerEmail, Long claimId) {
+        SellerScope scope = accessGuard.resolve(sellerEmail);
+        claimService.disposeAfterStorage(claimId, scope.market().getId(), scope.sellerId(), LocalDateTime.now());
+        return queryService.getClaim(sellerEmail, claimId);
+    }
+
     /** 검수 반려 — 단건 · 제출 = 즉시 확정 · 6항목(1009 기획 수정본 5-b). */
     public SellerClaimDetailResponse reject(String sellerEmail, Long claimId, SellerClaimRejectRequest request) {
         SellerScope scope = accessGuard.resolve(sellerEmail);

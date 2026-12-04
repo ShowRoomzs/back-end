@@ -577,7 +577,7 @@ class OrderClaimCycleScenarioIntegrationTest extends OrderFlowTestSupport {
         deliverReship(paidLater, reshipInvoice);
         assertThat(claimRow(paidLater)).containsEntry("result", "REJECTED").containsEntry("disposed_at", null);
 
-        claimService.disposeAfterStorage(disposed, 1L, now);
+        claimService.disposeAfterStorage(disposed, claimMarketId(disposed), 1L, now);
         assertThat(claimRow(disposed).get("disposed_at")).isNotNull();
         assertThat(chargeStatus(disposed)).isEqualTo("VOID");
         userGet(USER_CLAIMS + "/" + disposed).andExpect(jsonPath("$.items[0].phase").value("REJECTED_DISPOSED"));

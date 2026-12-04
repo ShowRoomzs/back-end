@@ -106,7 +106,7 @@ public record SellerClaimListItem(
             @Schema(description = "미결제 고지 횟수", example = "2") int noticeCount,
             @Schema(description = "최종 고지 시각", nullable = true) LocalDateTime lastNoticeAt,
             @Schema(description = "보관 기한 — 고지 2회 미만이면 null(기한 미정)", nullable = true) LocalDateTime storageDueAt,
-            @Schema(description = "NOTICE_PENDING 고지 부족 · STORING 보관 중 · EXPIRED 기한 경과 · 약관 반영 후 처리(폐기 경로 없음)", example = "STORING")
+            @Schema(description = "NOTICE_PENDING 고지 부족 · STORING 보관 중 · EXPIRED 기한 경과 · 폐기 기록 가능(POST /{claimId}/dispose)", example = "STORING")
             StoragePhase phase
     ) {
     }
@@ -125,7 +125,8 @@ public record SellerClaimListItem(
     public record Actions(
             @Schema(description = "입고 확인") boolean canConfirmReceipt,
             @Schema(description = "검수 통과 / 반려") boolean canInspect,
-            @Schema(description = "재발송 송장 등록") boolean canRegisterReshipment
+            @Schema(description = "재발송 송장 등록") boolean canRegisterReshipment,
+            @Schema(description = "폐기 완료 기록 — 반려 보류 · 보관 기한 경과(storage.phase = EXPIRED)") boolean canDispose
     ) {
     }
 

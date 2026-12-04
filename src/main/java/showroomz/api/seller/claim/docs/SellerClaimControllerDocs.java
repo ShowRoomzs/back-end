@@ -378,7 +378,7 @@ public interface SellerClaimControllerDocs {
                     **반려 뒤 흐름** — 반려된 상품은 소비자에게 돌려보낸다. 재발송 배송비는 소비자 부담이다(브랜드 귀책 인정이면 0원)
                     - 같은 박스에 통과된 반품이 있으면 그 환불액에서 빼고 → 바로 「재발송 대기」
                     - 교환 요청 때 낸 배송비가 있으면 그것으로 충당하고 → 바로 「재발송 대기」
-                    - 둘 다 아니면 소비자 결제를 기다린다 → 「반려 보류」(결제 기한 14일 · 이후 미결제 고지 · 약관 반영 전 폐기 없음)
+                    - 둘 다 아니면 소비자 결제를 기다린다 → 「반려 보류」(결제 기한 14일 · 이후 미결제 고지 2회 · 마지막 고지 + 3개월 보관 뒤 브랜드가 폐기 기록)
                     - 같은 박스에 판정이 남은 건이 있으면 위 정산은 그 판정이 끝날 때 정해진다(그때까지 「반려 보류」)
                     - 교환 반려면 잡아 둔 새 옵션 재고가 반려 수량만큼 원복된다
                     - **반려는 구매확정 정지를 푼다** — 진행 중 클레임이 남지 않으면 남은 일수부터 다시 센다
@@ -424,6 +424,40 @@ public interface SellerClaimControllerDocs {
     ResponseEntity<SellerClaimDetailResponse> rejectInspection(
             @Parameter(description = "클레임 id", example = "3021") @PathVariable Long claimId,
             @RequestBody SellerClaimRejectRequest request);
+
+    @Operation(
+            summary = "반려 상품 폐기 기록 (보관 기간 만료 후)",
+            description = """
+                    반려 보류 상품의 보관 기간이 끝난 뒤 브랜드가 **폐기를 기록**해 건을 종결한다(약관 제24조 · 12-03_1 수정요청 C-2). 본문 없음.
+
+                    **흐름** — 반려 → 재발송비 결제 기한(판정 종료 + 14일) → 미결제 고지(앱 알림 + 이메일 · 7일 간격 · 2회) →
+                    마지막 고지일 + 3개월 보관 → 이 API로 폐기 기록
+                    - 목록 · 상세의 `storage.phase` 가 `EXPIRED`(기한 경과)일 때만 받는다 — 화면은 이때 「폐기 완료 기록」 버튼을 연다
+                    - 기한이 지나도 자동으로 닫지 않는다. 폐기 기록 전에는 소비자가 재발송비를 결제할 수 있다(결제하면 재발송 대기로 간다)
+                    - 기록하면 `COMPLETED` · 결과 `REJECTED` · `result.rejectionEnd = DISPOSED` · `result.disposedAt`. 같은 박스에 보류 중인
+                      다른 반려 상품이 없으면 미결제 재발송비 청구가 소멸한다. 이력 `DISPOSED`(처리자 = 브랜드)
+                    - 소비자 앱에는 「보관 기간이 끝났어요」(`REJECTED_DISPOSED`)로 보인다
+
+                    **검사 순서:** 클레임 소유(404) → 반려 보류 · 고지 2회 이상 · 보관 기한 경과(409)
+                    """)
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "폐기 기록 — 갱신된 상세"),
+            @ApiResponse(responseCode = "404", description = "CLAIM_NOT_FOUND — 없는 클레임이거나 내 브랜드 것이 아님",
+                    content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                            schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "409", description = "CLAIM_STORAGE_NOT_EXPIRED — 반려 보류가 아니거나 · 고지 2회 미만 · "
+                    + "보관 기한 전(가드를 계산한 뒤 고지가 더해져 기한이 밀린 경우 포함)",
+                    content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                            schema = @Schema(implementation = ErrorResponse.class),
+                            examples = @ExampleObject(name = "기한 전", value = """
+                                    {
+                                      "code": "CLAIM_STORAGE_NOT_EXPIRED",
+                                      "message": "보관 기한이 지나지 않아 폐기 처리할 수 없습니다."
+                                    }
+                                    """)))
+    })
+    ResponseEntity<SellerClaimDetailResponse> dispose(
+            @Parameter(description = "클레임 id", example = "3021") @PathVariable Long claimId);
 
     // ── 재발송 송장 ─────────────────────────────────────────────────────────
 

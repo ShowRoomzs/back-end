@@ -74,10 +74,8 @@ class SettlementScenarioIntegrationTest extends SettlementTestSupport {
     private static final LocalDate PAYOUT_DUE = LocalDate.of(2026, 10, 12);
     private static final String APPROVAL = "20261007-41000012-38475920";
     private static final byte[] PDF = "%PDF-1.4 scenario".getBytes(StandardCharsets.US_ASCII);
-    /** 크림 27,200 · 리워드 12% → 단위 리워드 3,264 · 부가세 326 · 브랜드 측 27,200 − 3,264 − 326. */
-    private static final long CREAM_REWARD = 3_264;
-    /** 브랜드 측은 원래 지급액 역산(1021 기-13) — 환불분 − PG 수수료 floor(27,200 × 3%) − 플랫폼 수수료(베타 0%) − 리워드 − 부가세. */
-    private static final long CREAM_BRAND = 27_200 - 816 - 3_264 - 326;
+    /** 브랜드 측 차감 = 환불분 − PG 수수료 floor(27,200 × 3%) − 플랫폼 수수료(베타 0%). 리워드는 차감하지 않는다(12-03_1 G). */
+    private static final long CREAM_BRAND = 27_200 - 816;
 
     @Autowired private SettlementTaxDocumentRepository documentRepository;
     @Autowired private SettlementClawbackRepository clawbackRepository;
@@ -411,7 +409,7 @@ class SettlementScenarioIntegrationTest extends SettlementTestSupport {
     // ================================================================== E2E-6
 
     @Test
-    @DisplayName("E2E-6 차감 — 지급 완료 정산 → 확정 후 하자 환불(06a → 06c) → 다음 공구 정산에 측별 반영 · 수정세금계산서 → M5 · 파트너 다운로드")
+    @DisplayName("E2E-6 차감 — 지급 완료 정산 → 확정 후 하자 환불(06a → 06c) → 다음 공구 정산에 브랜드 측 반영 · 리워드 차감 · 수정세금계산서 없음")
     void clawbackAcrossSettlements() throws Exception {
         readyToPay();
         OrderDeliveryGroup creamGroup = confirmedGroup(creamVariant, 1);
@@ -422,53 +420,38 @@ class SettlementScenarioIntegrationTest extends SettlementTestSupport {
         assertThat(first.getStatus()).isEqualTo(SettlementStatus.PAID);
         long firstBrandPayout = first.getBrandPayoutAmount();
 
-        // ① 06a B5 → 06c 집행 — 지급 끝난 정산은 고치지 않고 CLW-0001 2행 · 06a / 06c 정산 블록.
+        // ① 06a B5 → 06c 집행 — 지급 끝난 정산은 고치지 않고 CLW-0001 브랜드 1행 · 06a / 06c 정산 블록.
         Long taskId = operatorRefund(creamGroup, "POST_CONFIRM_DEFECT", 27_200);
         assertThat(settlement(first.getId()).getBrandPayoutAmount()).isEqualTo(firstBrandPayout);
         assertThat(clawbackRepository.findByRefundTaskIdOrderByIdAsc(taskId))
                 .extracting(SettlementClawback::getClawbackNumber, SettlementClawback::getSide, SettlementClawback::getStatus)
-                .containsExactly(tuple("CLW-0001", ClawbackSide.BRAND, ClawbackStatus.PENDING),
-                        tuple("CLW-0001", ClawbackSide.CREATOR, ClawbackStatus.PENDING));
+                .containsExactly(tuple("CLW-0001", ClawbackSide.BRAND, ClawbackStatus.PENDING));
         adminGet(ADMIN_ORDERS + "/" + creamGroup.getOrder().getId())
-                .andExpect(jsonPath("$.groups[0].settlement.clawbacks.length()").value(2));
+                .andExpect(jsonPath("$.groups[0].settlement.clawbacks.length()").value(1));
         adminGet(ADMIN_REFUNDS + "/" + taskId).andExpect(jsonPath("$.settlement.clawback.clawbackNumber").value("CLW-0001"))
                 .andExpect(jsonPath("$.settlement.clawback.status").value("PENDING"));
 
-        // ② 다음 공구(같은 브랜드 · 같은 인플루언서 · 크림 2) — 측별 전액 반영 · 수정세금계산서 발행 대기 · 세 서피스 차감 블록.
+        // ② 다음 공구(같은 브랜드 · 같은 인플루언서 · 크림 2) — 브랜드 측 전액 반영 · 리워드는 그대로 · 수정세금계산서 없음.
         openNextGroupBuy(creator);
         confirmedGroup(creamVariant, 2);
         endGroupBuy();
         Settlement next = confirm(generatedNow());
         assertThat(next.getBrandClawbackAmount()).isEqualTo(CREAM_BRAND);
-        assertThat(next.getRewardClawbackAmount()).isEqualTo(CREAM_REWARD);
-        assertThat(next.getRewardAfterClawback()).isEqualTo(next.getRewardAmount() - CREAM_REWARD);
+        assertThat(next.getRewardClawbackAmount()).isZero();
+        assertThat(next.getRewardAfterClawback()).isEqualTo(next.getRewardAmount());
         assertThat(clawbackRepository.findByRefundTaskIdOrderByIdAsc(taskId)).extracting(SettlementClawback::getStatus)
                 .containsOnly(ClawbackStatus.APPLIED);
-        SettlementTaxDocument credit = documentRepository.findBySettlementIdOrderByIdAsc(next.getId()).stream()
-                .filter(d -> d.getType() == TaxDocumentType.BRAND_TAX_INVOICE_CREDIT).findFirst().orElseThrow();
-        assertThat(credit.getStatus()).isEqualTo(TaxDocumentStatus.PENDING_ISSUE);
-        assertThat(credit.getSupplyAmount()).isEqualTo(-CREAM_REWARD);
+        assertThat(documentRepository.findBySettlementIdOrderByIdAsc(next.getId()))
+                .noneMatch(d -> d.getType() == TaxDocumentType.BRAND_TAX_INVOICE_CREDIT);
         Surfaces nextSurfaces = surfaces(next);
         nextSurfaces.assertSameNumbers(next);
         assertThat(nextSurfaces.admin().at("/clawbacksApplied/0/clawbackNumber").asText()).isEqualTo("CLW-0001");
         assertThat(nextSurfaces.admin().at("/clawbacksApplied/0/originSettlementNumber").asText())
                 .isEqualTo(first.getSettlementNumber());
         assertThat(nextSurfaces.partner().at("/breakdown/clawbacks/0/amount").asLong()).isEqualTo(CREAM_BRAND);
-        assertThat(nextSurfaces.partner().at("/breakdown/clawbacks/0/creditInvoiceStatus").asText())
-                .isEqualTo("PENDING_ISSUE");
-        assertThat(nextSurfaces.studio().at("/clawbacks/0/amount").asLong()).isEqualTo(CREAM_REWARD);
-        assertThat(nextSurfaces.studio().at("/breakdown/rewardAfterClawback").asLong())
-                .isEqualTo(next.getRewardAmount() - CREAM_REWARD);
+        assertThat(nextSurfaces.studio().at("/clawbacks")).isEmpty();
+        assertThat(nextSurfaces.studio().at("/breakdown/rewardAfterClawback").asLong()).isEqualTo(next.getRewardAmount());
         adminGet(ADMIN_REFUNDS + "/" + taskId).andExpect(jsonPath("$.settlement.clawback.status").value("APPLIED"));
-
-        // ③ M5(수정세금계산서) → ISSUED · 파트너 다운로드 = 업로드 바이트.
-        issue(next, credit.getId()).andExpect(status().isOk());
-        assertThat(documentRepository.findById(credit.getId()).orElseThrow().getStatus())
-                .isEqualTo(TaxDocumentStatus.ISSUED);
-        assertThat(sellerGet(PARTNER + "/" + next.getId() + "/tax-documents/" + credit.getId() + "/download")
-                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray()).isEqualTo(PDF);
-        assertThat(json(sellerGet(PARTNER + "/" + next.getId())).at("/breakdown/clawbacks/0/creditInvoiceStatus").asText())
-                .isEqualTo("ISSUED");
     }
 
     // ------------------------------------------------------------------ 보조

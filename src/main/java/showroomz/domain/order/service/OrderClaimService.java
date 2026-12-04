@@ -1378,13 +1378,13 @@ public class OrderClaimService {
     }
 
     /**
-     * 보관 기간 만료 후 폐기 기록(어드민) — 가드는 <b>고지 2회 이상 · 보관 기한 경과</b>다. 기한이 지나면 「폐기할 수
-     * 있다」이지 「폐기된다」가 아니라, 배치가 기계적으로 닫지 않고 이 기록이 종결을 만든다(대상이 소비자 소유물이다).
-     * 가드를 계산한 뒤 고지가 더해져 기한이 밀렸으면 받지 않는다.
+     * 보관 기간 만료 후 폐기 기록(브랜드 · 12-03_1 수정요청 C-2) — 가드는 <b>고지 2회 이상 · 보관 기한 경과</b>다. 기한이 지나면 「폐기할 수
+     * 있다」이지 「폐기된다」가 아니라, 배치가 기계적으로 닫지 않고 물건을 가진 브랜드의 이 기록이 종결을 만든다(대상이 소비자 소유물이다).
+     * 가드를 계산한 뒤 고지가 더해져 기한이 밀렸으면 받지 않는다. 자기 마켓의 클레임만 — 아니면 404.
      */
     @Transactional
-    public void disposeAfterStorage(Long claimId, Long adminId, LocalDateTime now) {
-        OrderClaim claim = claimRepository.findById(claimId)
+    public void disposeAfterStorage(Long claimId, Long marketId, Long sellerId, LocalDateTime now) {
+        OrderClaim claim = claimRepository.findOwned(claimId, marketId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.CLAIM_NOT_FOUND));
         Long collectionId = claim.getCollection().getId();
         int noticeCount = claim.getNoticeCount();
@@ -1404,7 +1404,7 @@ public class OrderClaimService {
         if (claimRepository.dispose(claimId, noticeCount, now) != 1) {
             throw new BusinessException(ErrorCode.CLAIM_STORAGE_NOT_EXPIRED);
         }
-        appendHistory(claimId, ClaimEventType.DISPOSED, FulfillmentActorType.ADMIN, adminId, null, now);
+        appendHistory(claimId, ClaimEventType.DISPOSED, FulfillmentActorType.SELLER, sellerId, null, now);
     }
 
     /** 반려 이의 인용 결과 — 편입한 환불 큐 · 서버가 계산한 환불액(운영자 입력 없음). */

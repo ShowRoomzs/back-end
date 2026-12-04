@@ -84,7 +84,7 @@ class ClaimPaymentEdgeIntegrationTest extends ClaimTestSupport {
         claimService.recordStorageNotice(claimId, "PUSH", FulfillmentActorType.ADMIN, 1L, now.minusMonths(5));
         claimService.recordStorageNotice(claimId, "PUSH", FulfillmentActorType.ADMIN, 1L, now.minusMonths(4));
         String paymentId = openReshipFee(claimId);
-        claimService.disposeAfterStorage(claimId, 1L, now);
+        claimService.disposeAfterStorage(claimId, claimMarketId(claimId), 1L, now);
 
         completeClaimPayment(paymentId).andExpect(jsonPath("$.paymentStatus").value("CANCELLED"));
 

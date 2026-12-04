@@ -41,7 +41,7 @@ public interface CreatorSettlementControllerDocs {
 
                     **행 필드**
                     - `rewardRateLabel` — 「15%」 · 상품마다 다르면 「상품별」
-                    - `rewardClawbackAmount` — 이전 회차 환불의 회수(있으면 「차감 −6,150원」 보조줄)
+                    - `rewardClawbackAmount` — 이전 회차 환불의 회수. **2026-12-04 이후 리워드는 차감하지 않아 새 정산은 항상 0**(브랜드가 부담 · 그 전 정산의 기록만 0이 아닐 수 있다)
                     - `withholdingAmount`(비사업자) · `creatorVatAmount`(사업자) · `creatorPayoutAmount`(실지급액)
                     - `payoutDate` · `payoutDateKind` — **내 행**의 지급 예정일(`SCHEDULED` 「10.12 예정」) · 지급일(`PAID` 「09.02」).
                       정산 확인 중 · 조정 협의 · 보류 · 지급 확인 중이면 둘 다 null
@@ -106,7 +106,7 @@ public interface CreatorSettlementControllerDocs {
                     | `timeline` | `payoutDueDate` 는 **내 행** 기준 — 사업자 발행 전 · 정산 확인 중 · 조정 협의면 null. `payoutDueNote` 는 아래 |
                     | `review` | 정산 확인 중에서만 — `canRequestAdjustment`(마감 전 ∧ 협의 없음) · `requestDeadlineAt` · `maxRewardAmount`(조정 상한 · 10원 절사). 그 외 null |
                     | `breakdown` | 확정 거래액까지(브랜드 축 상단) + 인플루언서 축. PG · 플랫폼 수수료 · 브랜드 수취액은 내리지 않는다. `rewardRates` — 상품별 리워드율 |
-                    | `clawbacks` | 이 정산에서 회수한 이전 회차 환불(인플루언서 측) — 없으면 [] |
+                    | `clawbacks` | 이 정산에서 회수한 이전 회차 환불(인플루언서 측) — 없으면 []. 리워드 차감 폐지(2026-12-04) 뒤 새 정산은 항상 [] |
                     | `payouts` | 3자 분배(내 행 첫 줄) — 아래 「분배 행」 |
                     | `payment` | 내 계좌(**뒤 6자리**) · 지시 후엔 지급 시점 스냅샷 · 예금주는 실명. 계좌가 없으면(온보딩 미완료) null |
                     | `adjustment` | 조정 내역 — 협의가 없으면 null. 차례(`turn`)는 **나 기준** |

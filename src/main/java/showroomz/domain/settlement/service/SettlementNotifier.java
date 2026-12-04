@@ -193,13 +193,10 @@ public class SettlementNotifier {
     /** 차감 발생 — 해당 측 「다음 정산에서 {amount}원이 차감됩니다」(§41-7 사전 고지). */
     @Transactional(readOnly = true)
     public void clawbackRegistered(Long originSettlementId, String clawbackNumber) {
-        stub("BOTH", "CLAWBACK_REGISTERED:" + clawbackNumber, originSettlementId);
-        load(originSettlementId, s -> {
-            toBrand(s, NotificationType.CLAWBACK_APPLIED, NotificationActorType.SYSTEM, null,
-                    "「" + title(s) + "」 구매확정 후 환불이 생겨 다음 정산에서 차감됩니다");
-            toCreator(s, NotificationType.CLAWBACK_APPLIED, NotificationActorType.PLATFORM, null,
-                    title(s) + " 공구에서 구매확정 후 환불이 생겨 다음 정산 리워드에서 차감돼요");
-        });
+        // 인플루언서 리워드는 차감하지 않는다(12-03_1 G-3) — 브랜드에게만 알린다.
+        stub("BRAND", "CLAWBACK_REGISTERED:" + clawbackNumber, originSettlementId);
+        load(originSettlementId, s -> toBrand(s, NotificationType.CLAWBACK_APPLIED, NotificationActorType.SYSTEM, null,
+                "「" + title(s) + "」 구매확정 후 환불이 생겨 다음 정산에서 차감됩니다"));
     }
 
     // ------------------------------------------------------------------ 조정 협의(이슈 스레드 설계서 8-2)

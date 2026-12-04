@@ -181,6 +181,15 @@ public class OrderProperties {
         /** 보관 기간 — 최종 고지일 + N개월. */
         private int storageMonths = 3;
 
+        /**
+         * 미결제 고지 간격 — 직전 고지 + N일이 지나면 다음 회차를 보낸다(12-03_1 수정요청 C). 1회차는 결제 기한이 지난 뒤 첫 배치에서 나가고,
+         * {@link #storageRequiredNotices}회를 채우면 멈춘다(보관 기한이 더 밀리지 않게).
+         */
+        private int storageNoticeIntervalDays = 7;
+
+        /** 반려 상품 재발송비 미결제 고지 배치(매일 10시) 가동 여부. */
+        private boolean storageNoticeSchedulerEnabled = true;
+
         /** 소비자 상세 내용 글자 수 상한. */
         private int detailMaxLength = 250;
 

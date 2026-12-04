@@ -72,7 +72,7 @@ class Design1021P6SettlementIntegrationTest extends SettlementTestSupport {
     }
 
     @Test
-    @DisplayName("기-13 클로백 — 브랜드 몫은 PG 수수료를 뺀 실수령분만 · 합의로 바뀐 리워드는 그 비율로 회수")
+    @DisplayName("기-13 클로백 → 12-03_1 G — 브랜드 측만 · 환불분에서 PG · 플랫폼 수수료만 뺀다(합의로 리워드가 바뀌어도 리워드는 차감 없음)")
     void clawbackReverseAndAgreementRatio() {
         OrderDeliveryGroup cream = confirmedGroup(creamVariant, 1);
         confirmedGroup(serumVariant, 1);
@@ -85,13 +85,9 @@ class Design1021P6SettlementIntegrationTest extends SettlementTestSupport {
         Long refundTaskId = operatorRefund(cream, "POST_CONFIRM_DEFECT", CREAM_PRICE);
 
         List<SettlementClawback> rows = clawbackRepository.findByRefundTaskIdOrderByIdAsc(refundTaskId);
-        long unitReward = 3_264;   // 크림 27,200 × 12%
-        long creator = unitReward * (original / 2) / original;
-        long creatorVat = creator / 10;
-        long brand = CREAM_PRICE - CREAM_PRICE * 3 / 100 - creator - creatorVat;
+        long brand = CREAM_PRICE - CREAM_PRICE * 3 / 100;   // 플랫폼 수수료 베타 0%
         assertThat(rows).extracting(SettlementClawback::getSide, SettlementClawback::getAmount)
-                .containsExactly(org.assertj.core.groups.Tuple.tuple(ClawbackSide.BRAND, brand),
-                        org.assertj.core.groups.Tuple.tuple(ClawbackSide.CREATOR, creator));
+                .containsExactly(org.assertj.core.groups.Tuple.tuple(ClawbackSide.BRAND, brand));
     }
 
     @Test

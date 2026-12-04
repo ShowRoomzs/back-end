@@ -141,11 +141,11 @@ class ClaimAdminEntryIntegrationTest extends ClaimTestSupport {
             claimService.recordStorageNotice(claimId, "PUSH", FulfillmentActorType.ADMIN, 1L, now.minusMonths(4));
         }
 
-        claimService.disposeAfterStorage(request.claimIds().get(0), 1L, now);
+        claimService.disposeAfterStorage(request.claimIds().get(0), claimMarketId(request.claimIds().get(0)), 1L, now);
         assertThat(chargeStatusOf(request.claimIds().get(0))).isEqualTo("PENDING");
         assertThat(claimStatus(request.claimIds().get(1))).isEqualTo("REJECT_HOLD");
 
-        claimService.disposeAfterStorage(request.claimIds().get(1), 1L, now);
+        claimService.disposeAfterStorage(request.claimIds().get(1), claimMarketId(request.claimIds().get(1)), 1L, now);
         assertThat(chargeStatusOf(request.claimIds().get(1))).isEqualTo("VOID");
     }
 
@@ -158,7 +158,7 @@ class ClaimAdminEntryIntegrationTest extends ClaimTestSupport {
         claimService.recordStorageNotice(claimId, "PUSH", FulfillmentActorType.ADMIN, 1L, now.minusMonths(4));
         claimService.recordStorageNotice(claimId, "PUSH", FulfillmentActorType.ADMIN, 1L, now.minusDays(1));
 
-        assertThatThrownBy(() -> claimService.disposeAfterStorage(claimId, 1L, now))
+        assertThatThrownBy(() -> claimService.disposeAfterStorage(claimId, claimMarketId(claimId), 1L, now))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.CLAIM_STORAGE_NOT_EXPIRED));
         assertThat(claimRow(claimId)).containsEntry("status", "REJECT_HOLD").containsEntry("notice_count", 3);

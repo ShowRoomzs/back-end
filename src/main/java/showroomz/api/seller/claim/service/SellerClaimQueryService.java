@@ -231,7 +231,8 @@ public class SellerClaimQueryService {
                         status == ClaimStatus.RECEIVED, status == ClaimStatus.RECEIVED,
                         status == ClaimStatus.RESHIP_READY, status == ClaimStatus.RESHIPPING,
                         status == ClaimStatus.RECEIVED
-                                && collection.getFeeBearer() == showroomz.domain.order.type.ClaimFeeBearer.SELLER),
+                                && collection.getFeeBearer() == showroomz.domain.order.type.ClaimFeeBearer.SELLER,
+                        assembler.canDispose(claim, now)),
                 reshipFeeCharged,
                 inspection(collection, charges),
                 PREVIEW_STATUSES.contains(status) ? freightPreview(group) : null);

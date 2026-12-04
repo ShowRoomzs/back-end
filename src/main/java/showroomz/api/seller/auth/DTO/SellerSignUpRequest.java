@@ -60,7 +60,9 @@ public class SellerSignUpRequest {
 
     // 4. 사업자 정보
     @NotBlank(message = "사업자 구분을 선택해주세요.")
-    @Schema(description = "사업자 구분 (일반과세자 / 간이과세자 / 면세사업자 / 법인 사업자)", example = "일반과세자")
+    // 파트너센터 약관 v1.1 제7조② — 입점 자격은 법인 · 일반과세 · 간이과세 사업자뿐이다(12-03_1 수정요청 E). 면세사업자는 받지 않는다.
+    @Pattern(regexp = "^(?!.*면세)[\\s\\S]*$", message = "면세사업자는 입점할 수 없습니다.")
+    @Schema(description = "사업자 구분 (일반과세자 / 간이과세자 / 법인 사업자) — 면세사업자는 400", example = "일반과세자")
     private String businessType;
 
     @NotBlank(message = "대표자명을 입력해주세요.")

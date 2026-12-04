@@ -25,6 +25,8 @@ public enum NotificationType {
     /** 회수 송장 미등록 — 등록 기한이 지나 반품 · 교환 신청이 자동 취소됐다(통합 요청 C6). */
     CLAIM_INVOICE_EXPIRED("반품·교환", false),
     CLAIM_RESHIP_FEE_NEEDED("반품·교환", false),
+    /** 반려 상품 재발송비 미결제 고지(12-03_1 수정요청 C · 약관 제24조③) — 회차마다 1건. 「마지막 고지일부터 3개월이 지나면 폐기될 수 있음」. */
+    CLAIM_STORAGE_NOTICE("반품·교환", false),
     CLAIM_INSPECTION_PASSED("반품·교환", false),
     CLAIM_INSPECTION_REJECTED("반품·교환", false),
     /** 운임 환급 초과분 계좌 송금 완료(1021 설계서 4-5) — 「계좌로 N원을 송금했어요」. */

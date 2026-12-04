@@ -6,6 +6,6 @@ public enum StoragePhase {
     NOTICE_PENDING,
     /** 보관 중. */
     STORING,
-    /** 기한 경과 — 약관 반영 후 처리. 폐기 API 는 없다(§38-1 #5 · 도메인 진입점만 보존). */
+    /** 기한 경과 — 브랜드가 폐기를 기록할 수 있다(12-03_1 수정요청 C-2 · 파트너센터 {@code POST /v1/seller/claims/{id}/dispose}). 자동 종결은 없다. */
     EXPIRED
 }

@@ -60,6 +60,7 @@ class SellerClaimReshipIntegrationTest extends SellerOrderTestSupport {
     private static final String USER_CLAIMS = "/v1/user/claims";
 
     @Autowired private OrderClaimService claimService;
+    @Autowired private showroomz.domain.order.service.ClaimStorageNoticeService storageNoticeService;
 
     // ------------------------------------------------------------------ 교환 재발송(#7)
 
@@ -457,7 +458,7 @@ class SellerClaimReshipIntegrationTest extends SellerOrderTestSupport {
         userPost(USER_CLAIMS + "/" + claimId + "/reship-fee/payments", Map.of("method", "CARD", "cardIssuer", "SHINHAN"))
                 .andExpect(status().isOk());
 
-        claimService.disposeAfterStorage(claimId, 1L, now.plusMonths(2));
+        claimService.disposeAfterStorage(claimId, claimMarketId(claimId), 1L, now.plusMonths(2));
 
         assertThat(claimRow(claimId)).containsEntry("status", "COMPLETED").containsEntry("result", "REJECTED");
         assertThat(claimRow(claimId).get("disposed_at")).isNotNull();
@@ -472,8 +473,81 @@ class SellerClaimReshipIntegrationTest extends SellerOrderTestSupport {
                 now)).isInstanceOf(BusinessException.class);
     }
 
+    @Test
+    @DisplayName("12-03_1 C — 결제 기한이 지나면 미결제 고지(앱 알림 + 이메일 · 3개월 폐기 문구) · 7일 간격 · 2회에서 멈춘다 · 회차마다 일시 · 채널 기록")
+    void unpaidStorageNoticeBatch() throws Exception {
+        Long claimId = received(returnClaim(deliveredGroup()));
+        sellerPost(CLAIMS + "/" + claimId + "/inspection/reject", rejectBody()).andExpect(status().isOk());
+        Long collectionId = jdbc.queryForObject("SELECT collection_id FROM order_claim WHERE claim_id = ?", Long.class,
+                claimId);
+        jdbc.update("UPDATE users SET email = 'buyer@example.com' WHERE user_id = "
+                + "(SELECT user_id FROM order_claim WHERE claim_id = ?)", claimId);
+        LocalDateTime now = LocalDateTime.now().withNano(0);
+
+        // 결제 기한 전 — 후보도 아니고 고지도 없다.
+        assertThat(jdbc.queryForObject("SELECT due_at FROM order_claim_charge", LocalDateTime.class)).isAfter(now);
+        assertThat(storageNoticeService.findCandidateCollectionIds(now, 100)).doesNotContain(collectionId);
+        assertThat(storageNoticeService.noticeCollection(collectionId, now)).isZero();
+
+        // 결제 기한 경과 → 1회차.
+        jdbc.update("UPDATE order_claim_charge SET due_at = ?", now.minusDays(1));
+        assertThat(storageNoticeService.findCandidateCollectionIds(now, 100)).contains(collectionId);
+        assertThat(storageNoticeService.noticeCollection(collectionId, now)).isEqualTo(1);
+        assertThat(jdbc.queryForList("SELECT seq, channel FROM order_claim_notice WHERE claim_id = ? ORDER BY seq",
+                claimId)).singleElement().satisfies(row -> {
+                    assertThat(((Number) row.get("seq")).intValue()).isEqualTo(1);
+                    assertThat(row.get("channel")).isEqualTo("APP_PUSH+EMAIL");
+                });
+        assertThat(jdbc.queryForList("SELECT title FROM notification WHERE type = 'CLAIM_STORAGE_NOTICE'", String.class))
+                .singleElement().asString().contains("마지막 고지일부터 3개월이 지나면 폐기될 수 있어요");
+        org.mockito.Mockito.verify(mailService).sendClaimStorageNotice(org.mockito.ArgumentMatchers.eq("buyer@example.com"),
+                org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.eq(1),
+                org.mockito.ArgumentMatchers.anyInt(), org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.eq(3));
+        sellerGet(CLAIMS + "/" + claimId).andExpect(jsonPath("$.notices", hasSize(1)))
+                .andExpect(jsonPath("$.notices[0].channel").value("APP_PUSH+EMAIL"));
+
+        // 간격(7일) 전에는 다음 회차가 없다 → 7일 뒤 2회차 → 필요 횟수(2)를 채우면 멈춘다.
+        assertThat(storageNoticeService.noticeCollection(collectionId, now.plusDays(6))).isZero();
+        assertThat(storageNoticeService.noticeCollection(collectionId, now.plusDays(7))).isEqualTo(1);
+        assertThat(storageNoticeService.noticeCollection(collectionId, now.plusDays(30))).isZero();
+        assertThat(count("order_claim_notice")).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notification WHERE type = 'CLAIM_STORAGE_NOTICE'",
+                Integer.class)).isEqualTo(2);
+        sellerGet(CLAIMS + "/" + claimId).andExpect(jsonPath("$.summary.storage.noticeCount").value(2))
+                .andExpect(jsonPath("$.summary.storage.phase").value("STORING"))
+                .andExpect(jsonPath("$.actions.canDispose").value(false));
+    }
+
+    @Test
+    @DisplayName("12-03_1 C-2 — 브랜드 폐기 기록 API: 보관 기한 전 409 · 기한 경과면 폐기로 종결(처리자 브랜드)")
+    void sellerDisposesAfterStorage() throws Exception {
+        Long claimId = received(returnClaim(deliveredGroup()));
+        sellerPost(CLAIMS + "/" + claimId + "/inspection/reject", rejectBody()).andExpect(status().isOk());
+        LocalDateTime now = LocalDateTime.now().withNano(0);
+
+        sellerPost(CLAIMS + "/" + claimId + "/dispose", Map.of()).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CLAIM_STORAGE_NOT_EXPIRED"));
+
+        claimService.recordStorageNotice(claimId, "APP_PUSH", FulfillmentActorType.SYSTEM, null, now.minusMonths(5));
+        claimService.recordStorageNotice(claimId, "APP_PUSH", FulfillmentActorType.SYSTEM, null, now.minusMonths(4));
+        sellerGet(CLAIMS + "/" + claimId).andExpect(jsonPath("$.summary.storage.phase").value("EXPIRED"))
+                .andExpect(jsonPath("$.actions.canDispose").value(true));
+
+        sellerPost(CLAIMS + "/" + claimId + "/dispose", Map.of()).andExpect(status().isOk())
+                .andExpect(jsonPath("$.result.rejectionEnd").value("DISPOSED"))
+                .andExpect(jsonPath("$.result.disposedAt").isNotEmpty())
+                .andExpect(jsonPath("$.actions.canDispose").value(false));
+        assertThat(claimRow(claimId)).containsEntry("status", "COMPLETED").containsEntry("result", "REJECTED");
+        assertThat(jdbc.queryForObject("SELECT status FROM order_claim_charge", String.class)).isEqualTo("VOID");
+        assertThat(jdbc.queryForObject("SELECT actor_type FROM order_claim_history WHERE claim_id = ? "
+                + "AND event_type = 'DISPOSED'", String.class, claimId)).isEqualTo("SELLER");
+        // 이미 종결된 건은 다시 받지 않는다.
+        sellerPost(CLAIMS + "/" + claimId + "/dispose", Map.of()).andExpect(status().isConflict());
+    }
+
     private void assertDisposeBlocked(Long claimId, LocalDateTime now) {
-        assertThatThrownBy(() -> claimService.disposeAfterStorage(claimId, 1L, now))
+        assertThatThrownBy(() -> claimService.disposeAfterStorage(claimId, claimMarketId(claimId), 1L, now))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.CLAIM_STORAGE_NOT_EXPIRED));
         assertThat(claimRow(claimId)).containsEntry("status", "REJECT_HOLD");

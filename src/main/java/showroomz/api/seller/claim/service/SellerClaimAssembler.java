@@ -8,6 +8,7 @@ import showroomz.domain.order.entity.OrderClaimCharge;
 import showroomz.domain.order.entity.OrderClaimCollection;
 import showroomz.domain.order.entity.OrderProduct;
 import showroomz.domain.order.service.ClaimStoragePolicy;
+import showroomz.domain.order.type.StoragePhase;
 import showroomz.domain.order.type.ClaimOpenedBy;
 import showroomz.domain.order.type.ClaimChargeType;
 import showroomz.domain.order.type.ClaimFeeBearer;
@@ -121,7 +122,7 @@ public class SellerClaimAssembler {
                 amount(claim, product),
                 claim.getCompletedAt(),
                 new SellerClaimListItem.Actions(canConfirmReceipt(status), status == ClaimStatus.RECEIVED,
-                        status == ClaimStatus.RESHIP_READY),
+                        status == ClaimStatus.RESHIP_READY, canDispose(claim, now)),
                 orderItems(boxClaims, groupItems),
                 "%d개 항목 중 %d개 신청".formatted(groupItems.size(), boxClaims.size()));
     }
@@ -130,6 +131,12 @@ public class SellerClaimAssembler {
     boolean canConfirmReceipt(ClaimStatus status) {
         return status == ClaimStatus.ARRIVED
                 || (status == ClaimStatus.COLLECTING && orderProperties.getClaim().isReceiveBeforeArrival());
+    }
+
+    /** 폐기 기록 가능 — 반려 보류 · 보관 기한 경과(12-03_1 수정요청 C-2). 도메인 가드({@code disposeAfterStorage})와 같은 판정. */
+    boolean canDispose(OrderClaim claim, LocalDateTime now) {
+        return claim.getStatus() == ClaimStatus.REJECT_HOLD
+                && storagePolicy.phase(claim.getNoticeCount(), claim.getLastNoticeAt(), now) == StoragePhase.EXPIRED;
     }
 
     /** 기한 ①(회수 대기 방치 — 소비자 미발송) · 기한 ②(검수 — 브랜드 귀책). 「경과」 열과 섞지 않는다. */

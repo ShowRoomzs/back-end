@@ -148,7 +148,8 @@ public record SellerClaimDetailResponse(
             boolean canReject,
             boolean canRegisterReshipment,
             boolean canUpdateReshipment,
-            @Schema(description = "[사유 번복] 가능 — 입고 확인 뒤 · 착불(브랜드 귀책)로 신청한 건(1021 설계서 4-4)") boolean canOverturn
+            @Schema(description = "[사유 번복] 가능 — 입고 확인 뒤 · 착불(브랜드 귀책)로 신청한 건(1021 설계서 4-4)") boolean canOverturn,
+            @Schema(description = "[폐기 완료 기록] 가능 — 반려 보류 · 보관 기한 경과(POST /{claimId}/dispose · 12-03_1 C-2)") boolean canDispose
     ) {
     }
 }
