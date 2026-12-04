@@ -50,10 +50,12 @@ class SellerOrderPreparationIntegrationTest extends SellerOrderTestSupport {
 
     private static final List<String> ALL_COLUMNS = List.of(
             "QUANTITY", "PRODUCT_NAME", "ORDER_NUMBER", "SUB_ORDER_NUMBER", "RECIPIENT", "PHONE", "ZIP_CODE",
-            "ADDRESS", "OPTION", "DELIVERY_MEMO", "GROUP_BUY_NAME", "ORDERED_AT", "PAID_AMOUNT");
+            "ADDRESS", "OPTION", "DELIVERY_MEMO", "GROUP_BUY_NAME", "ORDERED_AT", "PAID_AMOUNT",
+            "BASE_ADDRESS", "DETAIL_ADDRESS", "PRODUCT_SUMMARY");
     private static final List<String> ALL_HEADERS = List.of(
             "수량", "상품명", "주문번호", "하위주문번호", "수취인", "연락처", "우편번호",
-            "주소", "옵션", "배송 요청사항", "공구명", "주문일시", "결제금액");
+            "전체주소", "옵션", "배송 요청사항", "공구명", "주문일시", "결제금액",
+            "주소", "상세주소", "상품정보");
     private static final List<String> BASIC_EIGHT = List.of(
             "ORDER_NUMBER", "RECIPIENT", "PHONE", "ZIP_CODE", "ADDRESS", "PRODUCT_NAME", "OPTION", "QUANTITY");
 
@@ -156,6 +158,11 @@ class SellerOrderPreparationIntegrationTest extends SellerOrderTestSupport {
             OrderDeliveryGroup twoItems = paidTwoItemGroup();
             OrderDeliveryGroup single = paidGroup();
             OrderProduct cream = itemOf(twoItems, creamVariant);
+            OrderProduct serum = itemOf(twoItems, serumVariant);
+            var order = twoItems.getOrder();
+            // 상품정보는 항목 id 순(발주서 항목 조회 순서)
+            String summary = cream.getId() < serum.getId()
+                    ? summaryPart(cream) + ", " + summaryPart(serum) : summaryPart(serum) + ", " + summaryPart(cream);
 
             byte[] file = downloadPurchaseOrder(Map.of(
                     "deliveryGroupIds", List.of(twoItems.getId(), single.getId()),
@@ -176,10 +183,14 @@ class SellerOrderPreparationIntegrationTest extends SellerOrderTestSupport {
                     cream.getOptionName() == null ? "" : cream.getOptionName(), "문 앞에 놓아주세요",
                     "글로우 크림 앵콜 공구",
                     twoItems.getOrder().getPaidAt().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")),
-                    String.valueOf(CREAM_PRICE));
-            // 같은 하위주문의 세럼 행도 수취인·주소를 반복한다.
+                    String.valueOf(CREAM_PRICE),
+                    nullToEmpty(order.getAddress()), nullToEmpty(order.getDetailAddress()), summary);
+            // 같은 하위주문의 세럼 행도 수취인·주소·상품정보를 반복한다.
             assertThat(rowOf(sheet, orderNumberOf(twoItems), "글로우 세럼 30ml"))
-                    .contains("김수민", "서울 강남구 테헤란로 000 쇼룸타워 12층", String.valueOf(SERUM_PRICE));
+                    .contains("김수민", "서울 강남구 테헤란로 000 쇼룸타워 12층", String.valueOf(SERUM_PRICE), summary);
+            // 한 항목짜리 하위주문은 자기 항목만.
+            assertThat(rowOf(sheet, orderNumberOf(single), "글로우 크림 50ml").get(15))
+                    .isEqualTo(summaryPart(itemOf(single, creamVariant)));
             // 발주서 = 준비 시작(34 설계서 3-1) — 실린 하위주문은 전부 상품준비중이다.
             assertThat(reload(twoItems).getFulfillmentStatus()).isEqualTo(FulfillmentStatus.PREPARING);
             assertThat(reload(single).getFulfillmentStatus()).isEqualTo(FulfillmentStatus.PREPARING);
@@ -338,15 +349,19 @@ class SellerOrderPreparationIntegrationTest extends SellerOrderTestSupport {
     class Template {
 
         @Test
-        @DisplayName("저장된 구성이 없으면 기본 8종 · 선택 가능 컬럼 13종(기본/추가 구분)")
+        @DisplayName("저장된 구성이 없으면 기본 8종 · 선택 가능 컬럼 16종(기본/추가 구분)")
         void defaultsToBasicEight() throws Exception {
             sellerGet(SELLER_ORDERS + "/purchase-order/template")
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.columns", contains(BASIC_EIGHT.toArray())))
-                    .andExpect(jsonPath("$.available.length()").value(13))
+                    .andExpect(jsonPath("$.available.length()").value(16))
                     .andExpect(jsonPath("$.available[?(@.code == 'ORDER_NUMBER')].basic", contains(true)))
                     .andExpect(jsonPath("$.available[?(@.code == 'SUB_ORDER_NUMBER')].basic", contains(false)))
-                    .andExpect(jsonPath("$.available[?(@.code == 'DELIVERY_MEMO')].header", contains("배송 요청사항")));
+                    .andExpect(jsonPath("$.available[?(@.code == 'DELIVERY_MEMO')].header", contains("배송 요청사항")))
+                    .andExpect(jsonPath("$.available[?(@.code == 'ADDRESS')].header", contains("전체주소")))
+                    .andExpect(jsonPath("$.available[?(@.code == 'BASE_ADDRESS')].header", contains("주소")))
+                    .andExpect(jsonPath("$.available[?(@.code == 'DETAIL_ADDRESS')].basic", contains(false)))
+                    .andExpect(jsonPath("$.available[?(@.code == 'PRODUCT_SUMMARY')].header", contains("상품정보")));
         }
 
         @Test
@@ -634,6 +649,16 @@ class SellerOrderPreparationIntegrationTest extends SellerOrderTestSupport {
         return sheet.stream()
                 .filter(row -> row.contains(orderNumber) && row.contains(productName))
                 .findFirst().orElseThrow(() -> new AssertionError(orderNumber + " / " + productName + " 행이 없다"));
+    }
+
+    /** 상품정보 칸의 항목 하나 — 「상품명 [옵션] - 수량개」, 옵션이 없으면 대괄호 없이. */
+    private static String summaryPart(OrderProduct item) {
+        String option = item.getOptionName() == null || item.getOptionName().isBlank() ? "" : " [" + item.getOptionName() + "]";
+        return item.getProductName() + option + " - " + item.getQuantity() + "개";
+    }
+
+    private static String nullToEmpty(String value) {
+        return value == null ? "" : value;
     }
 
     private static ResultMatcher skippedCode(Long deliveryGroupId, String code) {

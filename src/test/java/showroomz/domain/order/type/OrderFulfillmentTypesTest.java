@@ -78,9 +78,9 @@ class OrderFulfillmentTypesTest {
     }
 
     @Test
-    @DisplayName("발주서 컬럼 13종 · 기본 8종 — 「소비자 요청 배송일」은 없다(시안 정정 #21)")
+    @DisplayName("발주서 컬럼 16종 · 기본 8종 — 「소비자 요청 배송일」은 없다(시안 정정 #21)")
     void purchaseOrderColumns() {
-        assertThat(PurchaseOrderColumn.values()).hasSize(13);
+        assertThat(PurchaseOrderColumn.values()).hasSize(16);
         assertThat(Arrays.stream(PurchaseOrderColumn.values()).filter(PurchaseOrderColumn::isBasic))
                 .containsExactly(PurchaseOrderColumn.ORDER_NUMBER, PurchaseOrderColumn.RECIPIENT,
                         PurchaseOrderColumn.PHONE, PurchaseOrderColumn.ZIP_CODE, PurchaseOrderColumn.ADDRESS,

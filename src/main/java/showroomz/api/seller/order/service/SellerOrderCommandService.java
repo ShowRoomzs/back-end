@@ -192,14 +192,20 @@ public class SellerOrderCommandService {
             var order = group.getOrder();
             String address = (order.getAddress() == null ? "" : order.getAddress())
                     + (order.getDetailAddress() == null ? "" : " " + order.getDetailAddress());
-            for (OrderProduct item : itemsByGroup.getOrDefault(group.getId(), List.of())) {
-                if (item.getStatus() == OrderProductStatus.CANCELLED) {
-                    continue; // 취소 항목은 발송하지 않는다
-                }
+            // 취소 항목은 발송하지 않는다 — 행에서도 상품정보 칸에서도 뺀다
+            List<OrderProduct> shipping = itemsByGroup.getOrDefault(group.getId(), List.of()).stream()
+                    .filter(item -> item.getStatus() != OrderProductStatus.CANCELLED)
+                    .toList();
+            String productSummary = PurchaseOrderExcelWriter.productSummary(shipping.stream()
+                    .map(item -> new PurchaseOrderExcelWriter.SummaryItem(
+                            item.getProductName(), item.getOptionName(), item.getQuantity()))
+                    .toList());
+            for (OrderProduct item : shipping) {
                 lines.add(new PurchaseOrderExcelWriter.Line(
                         row.orderNumber(), group.getSubOrderNumber(), order.getRecipientName(),
                         order.getRecipientPhone(), order.getZipCode(), address.trim(),
-                        item.getProductName(), item.getOptionName(), item.getQuantity(),
+                        order.getAddress(), order.getDetailAddress(),
+                        item.getProductName(), item.getOptionName(), item.getQuantity(), productSummary,
                         order.getDeliveryMemo(), row.groupBuyTitle(), row.paidAt(),
                         item.getPrice() * item.getQuantity()));
             }

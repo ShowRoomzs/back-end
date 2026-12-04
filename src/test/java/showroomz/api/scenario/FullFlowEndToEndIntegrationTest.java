@@ -321,7 +321,7 @@ class FullFlowEndToEndIntegrationTest extends AdminContractTestSupport {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsByteArray();
         List<List<String>> sheet = readSheet(purchaseOrder);
-        assertThat(sheet.get(0)).containsExactly("주문번호", "수취인", "연락처", "우편번호", "주소", "상품명", "옵션", "수량");
+        assertThat(sheet.get(0)).containsExactly("주문번호", "수취인", "연락처", "우편번호", "전체주소", "상품명", "옵션", "수량");
         assertThat(sheet).hasSize(2);
         assertThat(sheet.get(1).get(0)).isEqualTo(group.getOrder().getOrderNumber());
         assertThat(sheet.get(1).get(1)).isEqualTo("김수민");

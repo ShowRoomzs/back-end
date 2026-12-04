@@ -17,10 +17,15 @@ public enum PurchaseOrderColumn {
     RECIPIENT("수취인", true),
     PHONE("연락처", true),
     ZIP_CODE("우편번호", true),
-    ADDRESS("주소", true),
+    /** 기본주소 + 상세주소 한 칸 — 헤더는 「전체주소」, 칸을 나눠 받는 택배사 양식은 아래 두 컬럼을 쓴다. */
+    ADDRESS("전체주소", true),
+    BASE_ADDRESS("주소", false),
+    DETAIL_ADDRESS("상세주소", false),
     PRODUCT_NAME("상품명", true),
     OPTION("옵션", true),
     QUANTITY("수량", true),
+    /** 같은 하위주문의 항목 전부를 한 칸으로 — 「상품명 [옵션] - 수량개」를 「, 」로 잇는다. 행마다 같은 값이 반복된다. */
+    PRODUCT_SUMMARY("상품정보", false),
     DELIVERY_MEMO("배송 요청사항", false),
     GROUP_BUY_NAME("공구명", false),
     ORDERED_AT("주문일시", false),
