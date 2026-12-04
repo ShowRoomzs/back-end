@@ -23,6 +23,22 @@ public interface SellerApplicationRepository extends JpaRepository<SellerApplica
     List<SellerApplication> findBySeller_IdOrderByCreatedAtAsc(Long sellerId);
 
     /**
+     * 이전 반려 이력(12-03 수정요청 A-1) — 사업자등록번호 해시가 같은 반려 신청. 브랜드 신청은 반려 즉시 번호를 해시로 바꾼다
+     * ({@link SellerApplication#reject}). 해시까지 지운 행(반려 + 1년 · A-3)은 null 이라 걸리지 않는다.
+     */
+    @Query("SELECT sa FROM SellerApplication sa WHERE sa.status = showroomz.api.seller.auth.type.SellerStatus.REJECTED "
+            + "AND sa.businessRegistrationNumber = :hash AND sa.id <> :excludeId ORDER BY sa.processedAt DESC, sa.id DESC")
+    List<SellerApplication> findRejectedByBusinessRegistrationNumberHash(@Param("hash") String hash,
+                                                                         @Param("excludeId") Long excludeId);
+
+    /** 반려 해시 삭제(12-03 수정요청 A-3) — 반려 + 1년이 지난 신청의 사업자등록번호 해시. 반려 사유 · 처리일은 남긴다. */
+    @org.springframework.data.jpa.repository.Modifying(clearAutomatically = true)
+    @Query("UPDATE SellerApplication sa SET sa.businessRegistrationNumber = NULL "
+            + "WHERE sa.status = showroomz.api.seller.auth.type.SellerStatus.REJECTED "
+            + "AND sa.businessRegistrationNumber IS NOT NULL AND sa.processedAt < :cutoff")
+    int clearRejectionHashesBefore(@Param("cutoff") java.time.LocalDateTime cutoff);
+
+    /**
      * 판매자 입점 신청서 목록 조회 (신청서 단위, 브랜드명 검색 + 상태 필터)
      */
     @Query(

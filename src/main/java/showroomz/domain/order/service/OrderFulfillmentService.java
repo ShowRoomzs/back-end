@@ -406,6 +406,27 @@ public class OrderFulfillmentService {
         return findTrackingTargets(0L, limit);
     }
 
+    /** 소비자 선택 개방 알림을 찾는 창(일) — 배치가 이만큼 멈춰 있었으면 그 사이 개방분은 알림 없이 지나간다. */
+    static final int STALL_CHOICE_NOTICE_WINDOW_DAYS = 3;
+
+    /**
+     * 추적 정지 소비자 선택이 열린 하위주문에 소비자 알림(통합 요청 C5) — 감시 배치 회차마다 부른다. 선택 기한은 배송완료 미확인 자동
+     * 구매확정 시각(송장 등록 + N일)이다 — 그때까지 고르지 않으면 확정된다.
+     *
+     * @return 알림을 보낸(또는 이미 보낸) 하위주문 수
+     */
+    @Transactional
+    public int notifyStallChoicesOpened(LocalDateTime now) {
+        List<OrderDeliveryGroup> opened = deliveryGroupRepository.findStallChoicesOpened(
+                now.minusDays(STALL_CHOICE_NOTICE_WINDOW_DAYS), now, PageRequest.of(0, 500));
+        for (OrderDeliveryGroup group : opened) {
+            LocalDateTime due = group.getShippedAt() == null ? null
+                    : group.getShippedAt().plusDays(orderProperties.getPurchaseConfirmUndeliveredDays());
+            orderNotifications.onStallChoiceOpened(group, due);
+        }
+        return opened.size();
+    }
+
     /** {@code afterId} 초과분을 id 오름차순으로 — 감시 배치가 마지막 id 를 넘기며 대상 전량을 돈다. */
     @Transactional(readOnly = true)
     public List<OrderDeliveryGroup> findTrackingTargets(long afterId, int limit) {

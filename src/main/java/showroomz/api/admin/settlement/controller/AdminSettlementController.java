@@ -92,6 +92,12 @@ public class AdminSettlementController implements AdminSettlementControllerDocs 
     }
 
     @Override
+    @GetMapping("/{settlementId}/tax-documents/{documentId}/download")
+    public ResponseEntity<byte[]> downloadTaxDocument(@PathVariable Long settlementId, @PathVariable Long documentId) {
+        return queries.downloadTaxDocument(settlementId, documentId).toResponse();
+    }
+
+    @Override
     @GetMapping("/{settlementId}/statement.xlsx")
     public ResponseEntity<byte[]> statement(@PathVariable Long settlementId) {
         SettlementStatementExcel.File file = queries.statement(settlementId);

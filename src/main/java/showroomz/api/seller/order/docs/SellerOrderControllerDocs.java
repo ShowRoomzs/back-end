@@ -326,7 +326,7 @@ public interface SellerOrderControllerDocs {
     @Operation(
             summary = "발주서 컬럼 기본값 조회",
             description = """
-                    저장 구성(없으면 기본 8종)과 선택 가능한 전체 컬럼 13종. 기본정보 관리 화면이 같은 API를 쓴다.
+                    저장 구성(없으면 기본 8종)과 선택 가능한 전체 컬럼 16종. 기본정보 관리 화면이 같은 API를 쓴다.
 
                     **권한:** SELLER
 
@@ -336,10 +336,13 @@ public interface SellerOrderControllerDocs {
                     | `RECIPIENT` | 수취인 | ✔ |
                     | `PHONE` | 연락처 | ✔ |
                     | `ZIP_CODE` | 우편번호 | ✔ |
-                    | `ADDRESS` | 주소(주소 + 상세 주소) | ✔ |
+                    | `ADDRESS` | 전체주소(주소 + 상세주소 한 칸) | ✔ |
+                    | `BASE_ADDRESS` | 주소(기본주소만 · 없으면 빈 칸) | |
+                    | `DETAIL_ADDRESS` | 상세주소(없으면 빈 칸) | |
                     | `PRODUCT_NAME` | 상품명 | ✔ |
                     | `OPTION` | 옵션 | ✔ |
                     | `QUANTITY` | 수량 | ✔ |
+                    | `PRODUCT_SUMMARY` | 상품정보 — 같은 하위주문의 항목 전부를 `상품명 [옵션] - 수량개` 로 쓰고 `, ` 로 잇는다. 옵션이 없으면 `상품명 - 수량개`(대괄호 없음). 예: `맨투맨 티셔츠 [블랙 / L] - 2개, 에코백 - 1개`. 행이 항목 단위라 같은 하위주문 행마다 같은 값이 반복된다 · 취소 항목은 빠진다 | |
                     | `DELIVERY_MEMO` | 배송 요청사항 | |
                     | `GROUP_BUY_NAME` | 공구명 | |
                     | `ORDERED_AT` | 주문일시 | |

@@ -36,9 +36,24 @@ public interface CreatorApplicationRepository extends JpaRepository<CreatorAppli
     List<Long> findIdsToPurgeRejected(@Param("now") java.time.LocalDateTime now,
                                       org.springframework.data.domain.Pageable pageable);
 
-    /** 이 신청 뒤에 같은 회원이 낸 신청이 있는가 — 있으면 회원의 약관 동의는 새 신청의 것이라 파기하지 않는다. */
-    @Query("SELECT COUNT(a) > 0 FROM CreatorApplication a WHERE a.user.id = :userId AND a.id > :applicationId")
-    boolean existsNewerApplication(@Param("userId") Long userId, @Param("applicationId") Long applicationId);
+    /**
+     * 이전 반려 이력(12-03 수정요청 A-1) — 연락처 키(원문 · 해시)가 같은 반려 신청. 반려 정보 파기(14일) 전 행은 원문, 파기 뒤 행은
+     * 해시를 들고 있어 둘 다 넣어 찾는다. 해시까지 지운 행(반려 + 1년 · A-3)은 연락처가 null 이라 걸리지 않는다.
+     */
+    @Query("SELECT a FROM CreatorApplication a WHERE a.status = showroomz.domain.member.creator.type.CreatorApplicationStatus.REJECTED "
+            + "AND a.phoneNumber IN :keys AND a.id <> :excludeId ORDER BY a.processedAt DESC, a.id DESC")
+    List<CreatorApplication> findRejectedByPhoneKeys(@Param("keys") java.util.Collection<String> keys,
+                                                     @Param("excludeId") Long excludeId);
+
+    /**
+     * 반려 해시 삭제(12-03 수정요청 A-3) — 반려 + 1년이 지난 신청의 연락처 해시를 지운다. 반려 정보 파기(14일)가 끝난 행만 — 해시는
+     * 파기 때 생긴다. 반려 사유 · 처리일은 개인정보가 아니라 남긴다.
+     */
+    @org.springframework.data.jpa.repository.Modifying(clearAutomatically = true)
+    @Query("UPDATE CreatorApplication a SET a.phoneNumber = NULL "
+            + "WHERE a.status = showroomz.domain.member.creator.type.CreatorApplicationStatus.REJECTED "
+            + "AND a.personalDataPurgedAt IS NOT NULL AND a.phoneNumber IS NOT NULL AND a.processedAt < :cutoff")
+    int clearRejectionHashesBefore(@Param("cutoff") java.time.LocalDateTime cutoff);
 
     Optional<CreatorApplication> findTopByUser_IdOrderByCreatedAtDesc(Long userId);
 

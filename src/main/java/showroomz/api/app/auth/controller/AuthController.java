@@ -31,6 +31,10 @@ import showroomz.api.app.user.service.UserService;
 import showroomz.domain.history.entity.UserConsentHistory;
 import showroomz.domain.history.repository.UserConsentHistoryRepository;
 import showroomz.domain.history.type.ConsentType;
+import showroomz.domain.terms.service.TermsConsentRecorder;
+import showroomz.domain.terms.type.TermsConsentContext;
+import showroomz.domain.terms.type.TermsTarget;
+import showroomz.domain.terms.type.TermsType;
 import showroomz.domain.member.user.entity.Users;
 import showroomz.global.config.properties.AppProperties;
 import showroomz.global.error.exception.BusinessException;
@@ -43,6 +47,7 @@ import jakarta.validation.Valid;
 
 import java.time.LocalDateTime;
 import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 
@@ -61,6 +66,7 @@ public class AuthController implements AuthControllerDocs {
     private final UserConsentHistoryRepository userConsentHistoryRepository;
     private final WebRefreshTokenCookie webRefreshTokenCookie;
     private final AppleTokenRevoker appleTokenRevoker;
+    private final TermsConsentRecorder termsConsentRecorder;
     
     private final static long THREE_DAYS_MSEC = 259200000;
     private final static long REGISTER_TOKEN_EXPIRY_MSEC = 5 * 60 * 1000;
@@ -197,6 +203,14 @@ public class AuthController implements AuthControllerDocs {
         
         user.setModifiedAt(LocalDateTime.now());
         userRepository.save(user);
+
+        // 동의 시점에 시행 중인 약관 문서 id · 버전(통합 요청 C2) — 선택(마케팅)은 미동의도 남긴다.
+        Map<TermsType, Boolean> consents = new LinkedHashMap<>();
+        consents.put(TermsType.TERMS_OF_SERVICE, registerRequest.isServiceAgree());
+        consents.put(TermsType.PRIVACY_POLICY, registerRequest.isPrivacyAgree());
+        consents.put(TermsType.MARKETING_CONSENT, marketingAgree);
+        termsConsentRecorder.record(TermsTarget.USER, user.getId(), TermsConsentContext.USER_SIGNUP, null, consents,
+                consentAt);
 
         // 5. 로그인 이력 저장 (회원가입 완료 후 첫 로그인으로 간주)
         String clientIp = ClientUtils.getRemoteIP(request);

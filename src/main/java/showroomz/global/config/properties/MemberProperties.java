@@ -15,6 +15,18 @@ public class MemberProperties {
 
     private Sanction sanction = new Sanction();
 
+    private CreatorSettlementPurge creatorSettlementPurge = new CreatorSettlementPurge();
+
+    /** 인플루언서 정산 정보 보존 기간 경과 파기(2026-11-29 수정 요청 4 · 개인정보 처리방침 4장). */
+    @Getter
+    @Setter
+    public static class CreatorSettlementPurge {
+        /** 매일 04:20 배치 — 끄면 파기하지 않는다. */
+        private boolean schedulerEnabled = true;
+        /** 보존 기간(년) — 탈퇴 승인 시각 + N년이 지나면 파기한다. */
+        private int retentionYears = 5;
+    }
+
     @Getter
     @Setter
     public static class Sanction {
@@ -24,8 +36,14 @@ public class MemberProperties {
          */
         private boolean blockGroupBuyPost = true;
 
-        /** 이의 신청 기한 — 통지 + N영업일(1021 기-02 【잠정】 · 표시용 · 접수는 막지 않는다). */
+        /** 이의 신청 기한(브랜드 · 인플루언서) — 통지 + N영업일(1021 기-02 【잠정】 · 표시용 · 접수는 막지 않는다). */
         private int appealBusinessDays = 3;
+
+        /**
+         * 소비자 이의 신청 기한 — 통지받은 날부터 N일(달력일 · 첫날 불산입 → 통지일 + N일 23:59:59). 소비자 이용약관 제32조①
+         * (2026-11-29 수정 요청 1). 표시용 · 접수는 막지 않는다.
+         */
+        private int userAppealDays = 7;
 
         /** 소명 검토 N영업일 — 운영자 처리 기한 · 표시만. 미정이면 null(1021 기-02 [정책값 미정]). */
         private Integer appealReviewBusinessDays;

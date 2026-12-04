@@ -76,7 +76,7 @@ public class UserAccountStatusService {
                 .orElse(null);
         return new Suspension(open.getReason().name(), open.getReason().getAppLabel(), open.getSuspendedAt(),
                 open.isNoticePending(), pendingAppealId,
-                showroomz.api.common.account.dto.MemberAccountStatusResponse.Term.of(open.getEndsOn(),
+                showroomz.api.common.account.dto.MemberAccountStatusResponse.Term.ofUser(open.getEndsOn(),
                         open.getSuspendedAt(), open.getAppealDeadlineAt(), termPolicy));
     }
 

@@ -9,6 +9,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import showroomz.api.admin.terms.dto.AdminTermsContentPreviewRequest;
+import showroomz.api.admin.terms.dto.AdminTermsContentPreviewResponse;
 import showroomz.api.admin.terms.dto.AdminTermsDocumentDetailResponse;
 import showroomz.api.admin.terms.dto.AdminTermsDocumentRegisterRequest;
 import showroomz.api.admin.terms.dto.AdminTermsListRequest;
@@ -25,6 +27,8 @@ import showroomz.domain.terms.entity.TermsDocument;
 import showroomz.domain.terms.entity.TermsVersion;
 import showroomz.domain.terms.repository.TermsDocumentRepository;
 import showroomz.domain.terms.repository.TermsVersionRepository;
+import showroomz.domain.terms.service.TermsContentSanitizer;
+import showroomz.domain.terms.type.TermsContentFormat;
 import showroomz.domain.terms.type.TermsDocumentStatus;
 import showroomz.domain.terms.type.TermsType;
 import showroomz.domain.terms.type.TermsVersionNumber;
@@ -83,6 +87,7 @@ public class AdminTermsService {
                     "같은 대상으로 이미 등록된 문서명입니다. 개정이라면 해당 문서에 새 버전을 등록해 주세요.");
         }
         validateEffectiveDate(request.getEffectiveDate());
+        String content = sanitizeContent(request.getContent());
 
         TermsDocument document = termsDocumentRepository.save(TermsDocument.builder()
                 .name(name)
@@ -95,7 +100,8 @@ public class AdminTermsService {
                 .document(document)
                 .versionNumber(TermsVersionNumber.FIRST_VERSION)
                 .effectiveDate(request.getEffectiveDate())
-                .content(request.getContent())
+                .content(content)
+                .contentFormat(TermsContentFormat.HTML)
                 .registeredBy(operatorId)
                 .build());
 
@@ -122,12 +128,14 @@ public class AdminTermsService {
         boolean unfavorable = Boolean.TRUE.equals(request.getUnfavorableChange());
         LocalDate noticedOn = LocalDate.now(KST);
         validateNoticePeriod(request.getEffectiveDate(), noticedOn, unfavorable);
+        String content = sanitizeContent(request.getContent());
 
         TermsVersion version = termsVersionRepository.save(TermsVersion.builder()
                 .document(document)
                 .versionNumber(versionNumber)
                 .effectiveDate(request.getEffectiveDate())
-                .content(request.getContent())
+                .content(content)
+                .contentFormat(TermsContentFormat.HTML)
                 .registeredBy(operatorId)
                 .unfavorableChange(unfavorable)
                 .noticedOn(noticedOn)
@@ -141,6 +149,24 @@ public class AdminTermsService {
             AfterCommit.run(() -> notificationBroadcast.termsChanged(docId, name, effective));
         }
         return version.getId();
+    }
+
+    /**
+     * 본문 미리보기(12-03 수정요청 D-3) — 등록할 때와 같은 정리를 거친 HTML 을 돌려준다. 등록 후에는 고칠 수 없으므로 화면은 이 결과를
+     * 그대로 그려 확인받는다. 저장하지 않는다.
+     */
+    public AdminTermsContentPreviewResponse previewContent(AdminTermsContentPreviewRequest request) {
+        return new AdminTermsContentPreviewResponse(sanitizeContent(request.content()), TermsContentFormat.HTML);
+    }
+
+    /** 허용 태그만 남긴다(12-03 수정요청 D-1). 정리 뒤 보이는 글자가 없으면 등록하지 않는다. */
+    private String sanitizeContent(String raw) {
+        String sanitized = TermsContentSanitizer.sanitize(raw);
+        if (TermsContentSanitizer.isBlank(sanitized)) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE,
+                    "본문에 표시할 내용이 없습니다. 허용 태그(h1~h4 · p · ul · li · table · tr · th · td · br · strong) 밖의 내용은 지워집니다.");
+        }
+        return sanitized;
     }
 
     /** 목록 — 문서 1건 = 1행 (기획 §21-3) */
@@ -200,6 +226,7 @@ public class AdminTermsService {
                 .effectiveDate(displayVersion == null ? null : displayVersion.getEffectiveDate())
                 .registrantName(displayVersion == null ? null : registrantName(registrants, displayVersion))
                 .content(displayVersion == null ? null : displayVersion.getContent())
+                .contentFormat(displayVersion == null ? null : displayVersion.getContentFormat())
                 .pastVersionCount(pastVersionCount)
                 .versions(versions.stream()
                         .map(version -> AdminTermsVersionHistoryResponse.of(version, registrantName(registrants, version)))
@@ -239,6 +266,7 @@ public class AdminTermsService {
                 .effectiveEndDate(version.getStatus() == TermsVersionStatus.PAST && next != null
                         ? next.getEffectiveDate().minusDays(1) : null)
                 .content(version.getContent())
+                .contentFormat(version.getContentFormat())
                 .registrantName(registrantName(registrants, version))
                 .registeredAt(version.getCreatedAt())
                 .nextVersion(next == null ? null : next.getDisplayVersion())

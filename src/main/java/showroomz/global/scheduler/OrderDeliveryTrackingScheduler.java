@@ -54,6 +54,12 @@ public class OrderDeliveryTrackingScheduler {
     @Scheduled(cron = "${delivery.tracker.poll-cron:0 0 0,6-22/2 * * *}", zone = "Asia/Seoul")
     public void tick() {
         LocalDateTime now = LocalDateTime.now();
+        try {
+            // 추적 정지 소비자 선택 개방 알림(통합 요청 C5) — 폴링과 무관하게 개방 시각만 본다.
+            fulfillmentService.notifyStallChoicesOpened(now);
+        } catch (Exception e) {
+            log.error("추적 정지 선택 개방 알림 실패", e);
+        }
         long afterId = 0L;
         while (true) {
             List<OrderDeliveryGroup> targets = fulfillmentService.findTrackingTargets(afterId, properties.getBatchSize());

@@ -18,6 +18,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import showroomz.domain.common.BaseTimeEntity;
+import showroomz.domain.terms.type.TermsContentFormat;
 import showroomz.domain.terms.type.TermsVersionStatus;
 
 import java.time.LocalDate;
@@ -65,6 +66,11 @@ public class TermsVersion extends BaseTimeEntity {
     @Column(name = "CONTENT", nullable = false, columnDefinition = "LONGTEXT", updatable = false)
     private String content;
 
+    /** 본문 형식(12-03 수정요청 D-2) — V238 이전 버전은 TEXT, 이후 어드민 등록은 HTML(허용 태그만). */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "content_format", nullable = false, length = 10, updatable = false)
+    private TermsContentFormat contentFormat;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "STATUS", nullable = false, length = 20)
     private TermsVersionStatus status;
@@ -83,11 +89,13 @@ public class TermsVersion extends BaseTimeEntity {
 
     @Builder
     public TermsVersion(TermsDocument document, String versionNumber, LocalDate effectiveDate,
-                        String content, Long registeredBy, boolean unfavorableChange, LocalDate noticedOn) {
+                        String content, TermsContentFormat contentFormat, Long registeredBy, boolean unfavorableChange,
+                        LocalDate noticedOn) {
         this.document = document;
         this.versionNumber = versionNumber;
         this.effectiveDate = effectiveDate;
         this.content = content;
+        this.contentFormat = contentFormat == null ? TermsContentFormat.TEXT : contentFormat;
         this.registeredBy = registeredBy;
         this.unfavorableChange = unfavorableChange;
         this.noticedOn = noticedOn;

@@ -12,7 +12,7 @@ import java.time.LocalDate;
  *
  * @param scheduleLabel   지급일 문구 — 「정지 해제 다음 영업일 지급」 · 「발행 확인 후 + 3영업일」
  * @param originalDueDate 원래 지급 예정일 — 「원래 2026.09.09」
- * @param sanction        계정 이용 정지로 인한 보류인가 — 배지 「지급 정지 · 계정 이용 정지」
+ * @param sanction        계정 이용 정지로 인한 보류인가 — 배지 「계정 이용 정지 · 지급 정지」
  */
 @Schema(description = "내 지급 행 보류 이유 — 보류가 아니면 null")
 public record PayoutHoldView(

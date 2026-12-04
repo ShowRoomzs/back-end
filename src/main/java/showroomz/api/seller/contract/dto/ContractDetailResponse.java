@@ -88,8 +88,19 @@ public record ContractDetailResponse(
         List<DraftApproval> draftApprovals,
 
         @Schema(description = "사전 검수 초안 제출(B-13 · 계약서 제8조) — 수령 + 3영업일 안에 승인 · 수정 요청. 무회신이면 승인 간주. 없으면 빈 배열")
-        List<DraftSubmission> draftSubmissions
+        List<DraftSubmission> draftSubmissions,
+
+        @Schema(description = "목록 기준 이전 · 다음 계약(통합 요청 D3 · 공구 상세와 같은 방식) — 상세 조회에 목록 조건(tab · keyword · "
+                + "startDate · endDate · sort)을 함께 보냈을 때만 채운다. 조건이 없거나 현재 계약이 조건에 맞지 않으면 둘 다 null")
+        Navigation navigation
 ) {
+
+    public record Navigation(
+            @Schema(description = "목록 기준 이전 계약 id", example = "52", nullable = true) Long prevContractId,
+            @Schema(description = "목록 기준 다음 계약 id", example = "38", nullable = true) Long nextContractId) {
+
+        public static final Navigation NONE = new Navigation(null, null);
+    }
 
     @Schema(description = "사전 검수 초안 제출 1건")
     public record DraftSubmission(

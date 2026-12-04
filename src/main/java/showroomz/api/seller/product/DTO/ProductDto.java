@@ -241,6 +241,12 @@ public class ProductDto {
                 + "수정 때 생략하면 그대로. 문구는 기본정보의 브랜드 안내 문구(없으면 기본 문구)", example = "true", nullable = true)
         private Boolean openedWithdrawalRestricted;
 
+        @Min(value = 0, message = "재고는 0 이상이어야 합니다.")
+        @Schema(description = "재고(실물 수량) — 옵션 없는 상품만. optionGroups · variants 를 보내지 않았을 때 단일 옵션의 재고를 바꾼다"
+                + "(결제 대기 예약 수량을 빼고 저장). 옵션 그룹이 있는 상품이면 무시한다 — 옵션별 재고는 variants", example = "100",
+                nullable = true)
+        private Integer stock;
+
         @Valid
         @Schema(description = "옵션 그룹 목록")
         private List<OptionGroupRequest> optionGroups;

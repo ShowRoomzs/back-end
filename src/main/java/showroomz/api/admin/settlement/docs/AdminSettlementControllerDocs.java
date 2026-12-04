@@ -263,6 +263,30 @@ public interface AdminSettlementControllerDocs {
     PageResponse<AdminSettlementDto.Item> items(@Parameter(description = "정산 id", example = "26", required = true) Long settlementId,
                                                 PagingRequest paging);
 
+    @Operation(summary = "증빙 파일 다운로드 (07b 증빙 [보기])",
+            description = """
+                    정산 상세 `taxDocuments[]` 한 건의 파일 스트림(어-23) — 유형 무관(인플루언서 세금계산서 · 브랜드 세금계산서 · 원천징수영수증).
+                    파일명은 등록 파일명, 없으면 `{유형}_{settlementNumber}.pdf`(`Content-Disposition: attachment`).
+
+                    **권한:** ADMIN
+
+                    다른 정산의 문서는 404 `SETTLEMENT_NOT_FOUND` · 파일이 없으면 409 `SETTLEMENT_TAX_INVOICE_NOT_ISSUED`.
+                    """)
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "PDF", content = @Content(mediaType = "application/pdf")),
+            @ApiResponse(responseCode = "401", description = "인증 실패",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_UNAUTHORIZED))),
+            @ApiResponse(responseCode = "403", description = "관리자 권한 없음",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_FORBIDDEN))),
+            @ApiResponse(responseCode = "404", description = "없는 정산 · 다른 정산의 문서 (`SETTLEMENT_NOT_FOUND`)",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_SETTLEMENT_NOT_FOUND))),
+            @ApiResponse(responseCode = "409", description = "파일 없음 (`SETTLEMENT_TAX_INVOICE_NOT_ISSUED`)",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    ResponseEntity<byte[]> downloadTaxDocument(
+            @Parameter(description = "정산 id", example = "26", required = true) Long settlementId,
+            @Parameter(description = "증빙 문서 id(taxDocuments[].documentId)", example = "301", required = true) Long documentId);
+
     @Operation(summary = "정산 명세 엑셀 (07b)",
             description = """
                     명세 행 + 분해 요약 시트. 파일명 `정산명세_{settlementNumber}.xlsx`(`Content-Disposition: attachment; filename*=UTF-8''…`).

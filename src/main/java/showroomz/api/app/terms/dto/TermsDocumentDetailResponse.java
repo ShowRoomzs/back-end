@@ -42,8 +42,13 @@ public class TermsDocumentDetailResponse {
     @Schema(description = "시행일", example = "2026-06-01")
     private final LocalDate effectiveDate;
 
-    @Schema(description = "원문", example = "제1조 (목적) ...")
+    @Schema(description = "원문 — contentFormat 이 HTML 이면 허용 태그(h1~h4 · p · ul · li · table · tr · th · td · br · strong)만 든 HTML, "
+            + "TEXT 면 일반 텍스트", example = "<h2>제1조 (목적)</h2><p>...</p>")
     private final String content;
+
+    @Schema(description = "본문 형식(12-03 수정요청 D-2) — HTML: 그대로 렌더(표는 가로 스크롤) · TEXT: HTML 저장 이전 버전, 줄바꿈을 살려 글자 그대로",
+            example = "HTML")
+    private final showroomz.domain.terms.type.TermsContentFormat contentFormat;
 
     public TermsDocumentDetailResponse(TermsVersion version) {
         TermsDocument document = version.getDocument();
@@ -56,6 +61,7 @@ public class TermsDocumentDetailResponse {
         this.version = version.getDisplayVersion();
         this.effectiveDate = version.getEffectiveDate();
         this.content = version.getContent();
+        this.contentFormat = version.getContentFormat();
     }
 
     public static TermsDocumentDetailResponse from(TermsVersion version) {

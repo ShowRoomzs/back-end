@@ -14,6 +14,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
+import showroomz.api.admin.terms.dto.AdminTermsContentPreviewRequest;
+import showroomz.api.admin.terms.dto.AdminTermsContentPreviewResponse;
 import showroomz.api.admin.terms.dto.AdminTermsDocumentDetailResponse;
 import showroomz.api.admin.terms.dto.AdminTermsDocumentRegisterRequest;
 import showroomz.api.admin.terms.dto.AdminTermsListRequest;
@@ -33,6 +35,10 @@ public interface AdminTermsControllerDocs {
                     + "**FAQ·공지와 결정적으로 다릅니다** — 원문 수정 불가 · 내리기 불가(새 버전으로 대체만) · 이력 영구 보관. "
                     + "동의 기록이 \"동의한 버전\"을 참조하므로 원문이 바뀌면 누가 무엇에 동의했는지가 무너집니다.\n\n"
                     + "**필수 값:** 문서명 · 유형 · 대상 · 시행일 · 본문\n\n"
+                    + "**본문은 HTML입니다(12-03 수정요청 D-1).** 허용 태그 `h1` `h2` `h3` `h4` `p` `ul` `li` `table` `tr` `th` `td` `br` `strong`만 남기고 "
+                    + "속성(style · class · onclick 등) · 링크 · 나머지 태그는 지웁니다(글자는 남김 · `script` `style`은 내용까지 삭제). "
+                    + "태그 없는 일반 텍스트는 줄마다 `<p>`로 감쌉니다. 정리 뒤 보이는 글자가 없으면 400입니다. "
+                    + "**등록 후 수정할 수 없으니 `POST /v1/admin/terms/content-preview`로 미리보기 후 등록하세요.**\n\n"
                     + "**유형·대상은 등록 후 고정입니다.** 대상이 바뀌면 동의 대상 집단이 달라져 같은 문서로 볼 수 없습니다 — "
                     + "잘못 지정하면 문서를 새로 만들어야 합니다.\n\n"
                     + "**버전 번호는 받지 않습니다.** 최초 버전은 `v1.0`으로 자동 부여됩니다 — "
@@ -94,7 +100,7 @@ public interface AdminTermsControllerDocs {
                                     + "  \"type\": \"TERMS_OF_SERVICE\",\n"
                                     + "  \"target\": \"USER\",\n"
                                     + "  \"effectiveDate\": \"2026-09-01\",\n"
-                                    + "  \"content\": \"제1조(목적) 본 약관은 SHOWROOMZ가 제공하는 서비스의 이용 조건 및 절차를 규정함을 목적으로 합니다.\"\n"
+                                    + "  \"content\": \"<h2>제1조(목적)</h2><p>본 약관은 SHOWROOMZ가 제공하는 서비스의 이용 조건 및 절차를 규정함을 목적으로 합니다.</p>\"\n"
                                     + "}"
                     )
             )
@@ -184,6 +190,8 @@ public interface AdminTermsControllerDocs {
                     + "같은 날 두 버전이 시행되면 어느 쪽이 시행중인지 정할 수 없습니다.\n\n"
                     + "**고지 기간(2026-11-10):** 고지일 = 등록일(KST). 시행일은 **등록일 + 7일 이후**, "
                     + "`unfavorableChange = true`(이용자에게 불리한 변경)면 **등록일 + 30일 이후**여야 합니다(필수 값).\n\n"
+                    + "**본문은 HTML입니다(12-03 수정요청 D-1)** — 규칙은 문서 등록과 같습니다. "
+                    + "**등록 후 수정할 수 없으니 `POST /v1/admin/terms/content-preview`로 미리보기 후 등록하세요.**\n\n"
                     + "**등록 후 상태는 `시행 예정`**입니다. 시행일 00:00에 서버 배치가 새 버전을 `시행중`으로 올리고 "
                     + "기존 시행 버전을 `과거 버전`으로 내립니다 — 기존 버전은 **삭제되지 않고 계속 보관**됩니다.\n\n"
                     + "**구버전 문서에는 등록할 수 없습니다.**\n\n"
@@ -304,4 +312,30 @@ public interface AdminTermsControllerDocs {
             @Parameter(description = "버전 ID", required = true)
             @PathVariable("versionId") Long versionId
     );
+
+    @Operation(
+            summary = "본문 미리보기",
+            description = "등록 화면의 본문을 **등록할 때와 같은 규칙으로 정리한 HTML**로 돌려줍니다(12-03 수정요청 D-3). 저장하지 않습니다.\n\n"
+                    + "등록 후에는 본문을 고칠 수 없으므로, 화면은 이 응답의 `content`를 그대로 그려 확인받은 뒤 등록합니다 — "
+                    + "응답의 `content`가 곧 저장될 값입니다(등록 요청에 원래 붙여 넣은 값을 보내도 같은 결과가 저장됩니다).\n\n"
+                    + "허용 태그: `h1` `h2` `h3` `h4` `p` `ul` `li` `table` `tr` `th` `td` `br` `strong` · 속성 없음. "
+                    + "태그 없는 일반 텍스트는 줄마다 `<p>`로 감쌉니다.\n\n"
+                    + "**권한:** ADMIN"
+    )
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "정리된 본문",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = AdminTermsContentPreviewResponse.class),
+                            examples = @ExampleObject(name = "속성 · script 제거", value = "{\n"
+                                    + "  \"content\": \"<h2>제1조(목적)</h2><p>이 약관은 ...</p>\",\n"
+                                    + "  \"contentFormat\": \"HTML\"\n"
+                                    + "}"))),
+            @ApiResponse(responseCode = "400", description = "INVALID_INPUT — 본문 누락 · 정리 뒤 보이는 글자 없음",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "401", description = "인증 실패",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "403", description = "권한 없음 (ADMIN 권한 필요)",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    ResponseEntity<AdminTermsContentPreviewResponse> previewContent(@Valid @RequestBody AdminTermsContentPreviewRequest request);
 }

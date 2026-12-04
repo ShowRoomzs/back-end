@@ -58,6 +58,10 @@ public class AdminTermsVersionDetailResponse {
     @Schema(description = "본문 — 조회 전용", example = "제1조(목적) ...")
     private String content;
 
+    @Schema(description = "본문 형식(12-03 수정요청 D-2) — HTML: 허용 태그만 남긴 HTML · TEXT: 일반 텍스트(HTML 저장 이전 버전, 줄바꿈을 살려 표시)",
+            example = "HTML", nullable = true)
+    private showroomz.domain.terms.type.TermsContentFormat contentFormat;
+
     @Schema(description = "등록자 (운영자)", example = "김운영")
     private String registrantName;
 

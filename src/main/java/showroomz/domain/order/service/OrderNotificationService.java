@@ -115,6 +115,41 @@ public class OrderNotificationService {
         }
     }
 
+    /**
+     * 추적 정지 소비자 선택 개방(통합 요청 C5) — 재발송 · 환불을 고를 수 있게 된 하위주문에 할 일 알림. 같은 개방 시각에는 한 번만
+     * (dedupKey) — 추적이 재개됐다 다시 멈추면 개방 시각이 바뀌어 새로 간다. 호출자 트랜잭션 안.
+     *
+     * @param choiceDueAt 선택 기한 — 이때까지 고르지 않으면 배송완료 미확인 자동 구매확정 대상이 된다. 모르면 null.
+     */
+    public void onStallChoiceOpened(OrderDeliveryGroup group, java.time.LocalDateTime choiceDueAt) {
+        OrderLine line = lines.firstLine(group.getId());
+        String product = line == null ? "주문 상품" : line.label();
+        java.time.LocalDateTime openAt = group.getStallChoiceOpenAt();
+        publisher.publish(NotificationCommand.toUser(group.getOrder().getUser().getId(), NotificationType.ORDER_STALL_CHOICE_OPENED)
+                .actorType(NotificationActorType.SYSTEM)
+                .title(product + " 배송 추적이 멈췄어요 · 재발송 또는 환불을 선택해 주세요")
+                .emphasis("재발송 또는 환불")
+                .body("처리 방법 선택 필요")
+                .targetType(NotificationTargetType.ORDER_GROUP).targetId(group.getId())
+                .imageKind(NotificationImageKind.THUMB).imageRef(line == null ? null : line.imageUrl())
+                .todoDueAt(choiceDueAt)
+                .dedupKey("STALL_CHOICE:" + group.getId() + ":" + (openAt == null ? "" : openAt.toString()))
+                .build());
+    }
+
+    /**
+     * 회수 송장 미등록 자동 취소(통합 요청 C6) — 등록 기한이 지나 반품 · 교환 신청이 취소됐다. 회수 묶음당 한 번(등록 요청 알림과 같은 단위).
+     */
+    private void claimInvoiceExpired(OrderClaim claim) {
+        String product = claim.getOrderProduct() == null ? "주문 상품" : claim.getOrderProduct().getProductName();
+        String image = claim.getOrderProduct() == null ? null : claim.getOrderProduct().getImageUrl();
+        String kind = claim.getType() == ClaimType.EXCHANGE ? "교환" : "반품";
+        Long collectionId = claim.getCollection() == null ? claim.getId() : claim.getCollection().getId();
+        publisher.publish(claimCommand(claim, NotificationType.CLAIM_INVOICE_EXPIRED,
+                "회수 송장이 등록되지 않아 " + product + " " + kind + " 신청이 취소되었어요", kind + " 신청이 취소", image,
+                collectionId, "CLAIM_INVOICE_EXPIRED:" + collectionId, null, null));
+    }
+
     /** 운임 환급 계좌 송금 완료(1021 설계서 4-5) — 금액이 문장에 들어가 이력 사건과 따로 부른다. 호출자 트랜잭션 안. */
     public void onRefundTransferred(Long deliveryGroupId, Long refundTaskId, int amount) {
         OrderDeliveryGroup group = deliveryGroupRepository.findById(deliveryGroupId).orElse(null);
@@ -141,7 +176,8 @@ public class OrderNotificationService {
     @EventListener
     public void onClaim(ClaimHistoryRecordedEvent event) {
         switch (event.eventType()) {
-            case REQUESTED, INSPECTION_PASSED, INSPECTION_AUTO_APPROVED, INSPECTION_REJECTED, REFUND_EXECUTED -> {
+            case REQUESTED, INSPECTION_PASSED, INSPECTION_AUTO_APPROVED, INSPECTION_REJECTED, REFUND_EXECUTED,
+                 INVOICE_EXPIRED -> {
             }
             default -> {
                 return;
@@ -193,6 +229,7 @@ public class OrderNotificationService {
             case REFUND_EXECUTED -> publisher.publish(claimCommand(claim, NotificationType.REFUND_COMPLETED,
                     product + " " + kind + " 환불이 완료되었어요", product, image, collectionId,
                     "CLAIM_REFUND:" + collectionId, null, null));
+            case INVOICE_EXPIRED -> claimInvoiceExpired(claim);
             default -> {
             }
         }

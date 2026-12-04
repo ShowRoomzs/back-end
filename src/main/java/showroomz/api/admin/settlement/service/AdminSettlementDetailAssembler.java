@@ -69,6 +69,9 @@ public class AdminSettlementDetailAssembler {
     private final showroomz.domain.order.repository.OrderClaimChargeRepository chargeRepository;
     private final showroomz.domain.order.repository.OrderClaimFreightAdjustmentRepository freightRepository;
     private final showroomz.global.config.properties.CompanyProperties company;
+    private final showroomz.domain.settlement.repository.SettlementPayoutRepository payoutRepository;
+    private final showroomz.domain.member.brand.repository.BrandSanctionRepository brandSanctionRepository;
+    private final showroomz.domain.member.creator.repository.CreatorSanctionRepository creatorSanctionRepository;
 
     public AdminSettlementDto.Detail detail(Settlement s) {
         boolean confirmed = s.getStatus().isConfirmed();
@@ -113,8 +116,9 @@ public class AdminSettlementDetailAssembler {
                 new SettlementPartyDto.AmountCount(s.getReturnDeduction(), s.getReturnCount()),
                 new SettlementPartyDto.AmountCount(s.getDeliveryExceptionDeduction(), s.getDeliveryExceptionCount()),
                 s.getConfirmedSalesAmount(),
-                new AdminSettlementDto.RateAmount(s.getPgFeeRate(), s.getPgFeeAmount()),
-                new AdminSettlementDto.RateAmount(s.getPlatformFeeRate(), s.getPlatformFeeAmount()),
+                new AdminSettlementDto.PgFee(s.getPgFeeRate(), s.getPgFeeAmount(), properties.isPgFeeRateProvisional()),
+                new AdminSettlementDto.PlatformFee(s.getPlatformFeeRate(), s.getPlatformFeeAmount(),
+                        properties.getPlatformFeeNormalRate()),
                 s.getOriginalRewardAmount(), s.getRewardAmount(),
                 new AdminSettlementDto.RateAmount(s.getRewardVatRate(), s.getRewardVatAmount()),
                 reshipFee(s),
@@ -228,6 +232,8 @@ public class AdminSettlementDetailAssembler {
         String accountNumber;
         String holder;
         String source;
+        SettlementPayoutTransitions.Account profile = p.getPayee() == SettlementPayee.PLATFORM ? null
+                : payoutTransitions.currentAccount(s, p.getPayee());
         if (p.hasAccountSnapshot()) {
             bankName = p.getBankName();
             accountNumber = p.getAccountNumberEnc() == null ? null : cipher.decrypt(p.getAccountNumberEnc());
@@ -239,7 +245,7 @@ public class AdminSettlementDetailAssembler {
             holder = platformName();
             source = "NONE";
         } else {
-            SettlementPayoutTransitions.Account current = payoutTransitions.currentAccount(s, p.getPayee());
+            SettlementPayoutTransitions.Account current = profile;
             bankName = current.bankName();
             accountNumber = current.accountNumber();
             holder = current.holder();
@@ -248,7 +254,10 @@ public class AdminSettlementDetailAssembler {
         return new AdminSettlementDto.Payout(p.getId(), p.getPayee(), p.getPayee().getLabel(), payeeName(s, p.getPayee()),
                 p.getAmount(), bankName, accountNumber, holder, source, p.getStatus(), p.getStatus().getLabel(),
                 p.getStatus().getTone(), p.getDueDate(), p.getRequestedAt(), p.getPaidAt(), p.getFailedAt(),
-                p.getFailCode(), p.getFailReason(), p.getPgReference(), p.getAttempt());
+                p.getFailCode(), p.getFailReason(), p.getPgReference(), p.getAttempt(), p.getPgProvider(), p.getPgPayoutDate(),
+                p.getPayoutGroupId() == null ? null : (int) payoutRepository.countSettlementsInGroup(p.getPayoutGroupId()),
+                profile == null || profile.isMissing() ? null
+                        : new AdminSettlementDto.ProfileAccount(profile.bankName(), profile.accountNumber(), profile.holder()));
     }
 
     private static AdminSettlementDto.FixedFee fixedFee(Contract contract) {
@@ -299,6 +308,7 @@ public class AdminSettlementDetailAssembler {
                 : payouts.values().stream().filter(p -> p.getStatus() == PayoutStatus.FAILED)
                 .min(Comparator.comparing(SettlementPayout::getFailedAt, Comparator.nullsLast(Comparator.naturalOrder())))
                 .orElse(null);
+        Suspension suspension = suspension(s, payouts);
         return new AdminSettlementDto.Rail(s.getStatus(), s.getStatus().getLabel(), s.getStatus().getTone(),
                 s.getConfirmedSalesAmount(), s.getBrandPayoutAmount(), s.getCreatorPayoutAmount(), s.getReviewDueAt(),
                 adjustment == null ? null : adjustment.deadlineAt(), s.getConfirmedAt(), s.getConfirmReason(),
@@ -306,7 +316,40 @@ public class AdminSettlementDetailAssembler {
                 confirmed ? views.payoutBasis(s.getId()) : null, s.getPaidAt(), blockReasons,
                 failed == null ? null : new AdminSettlementDto.FailedPayout(failed.getId(), failed.getPayee(),
                         failed.getPayee().getLabel(), failed.getAmount(), failed.getFailedAt(), failed.getFailCode(),
-                        failed.getFailReason(), failed.getAttempt(), properties.getPayoutRetryLimit()));
+                        failed.getFailReason(), failed.getAttempt(), properties.getPayoutRetryLimit()),
+                suspension == null ? null : suspension.payee(), suspension == null ? null : suspension.reasonLabel(),
+                suspension == null ? null : suspension.suspendedByName(), suspension == null ? null : suspension.suspendedAt());
+    }
+
+    private record Suspension(SettlementPayee payee, String reasonLabel, String suspendedByName, java.time.LocalDateTime suspendedAt) {
+    }
+
+    /**
+     * 정지 보류의 출처(통합 요청 C9 · 어-18) — 수취자 행이 BRAND_SUSPENDED · CREATOR_SUSPENDED 로 보류 중이면 그 회원의 열린 정지 행.
+     * 브랜드가 먼저다. 정지가 이미 풀렸으면(행은 다음 배치가 푼다) null.
+     */
+    private Suspension suspension(Settlement s, Map<SettlementPayee, SettlementPayout> payouts) {
+        if (blockedBy(payouts.get(SettlementPayee.BRAND), showroomz.domain.settlement.type.PayoutBlockReason.BRAND_SUSPENDED)
+                && s.getMarketId() != null) {
+            var open = brandSanctionRepository.findByMarketIdAndReleasedAtIsNull(s.getMarketId()).orElse(null);
+            if (open != null) {
+                return new Suspension(SettlementPayee.BRAND, open.getReason() == null ? null : open.getReason().getLabel(),
+                        open.getSuspendedByName(), open.getSuspendedAt());
+            }
+        }
+        if (blockedBy(payouts.get(SettlementPayee.CREATOR), showroomz.domain.settlement.type.PayoutBlockReason.CREATOR_SUSPENDED)
+                && s.getCreatorId() != null) {
+            var open = creatorSanctionRepository.findByCreatorIdAndReleasedAtIsNull(s.getCreatorId()).orElse(null);
+            if (open != null) {
+                return new Suspension(SettlementPayee.CREATOR, open.getReason() == null ? null : open.getReason().getLabel(),
+                        open.getSuspendedByName(), open.getSuspendedAt());
+            }
+        }
+        return null;
+    }
+
+    private static boolean blockedBy(SettlementPayout payout, showroomz.domain.settlement.type.PayoutBlockReason reason) {
+        return payout != null && payout.getStatus() == PayoutStatus.BLOCKED && reason.name().equals(payout.getFailCode());
     }
 
     /**
@@ -331,6 +374,7 @@ public class AdminSettlementDetailAssembler {
 
     /** 증빙(D7) — 승인번호는 앞 8 · 뒤 4 만 보인다. */
     private List<AdminSettlementDto.TaxDocument> taxDocuments(Settlement s, List<SettlementTaxDocument> documents) {
+        Map<Long, String> verifiers = operators.namesOf(documents.stream().map(SettlementTaxDocument::getVerifiedBy).toList());
         return documents.stream().map(d -> new AdminSettlementDto.TaxDocument(d.getId(), d.getType().name(),
                 d.getType().getLabel(), d.getType().getDirection(), counterpartyOf(s, d), d.getSupplyAmount(),
                 d.getVatAmount(), d.getTotalAmount(), d.getStatus().name(), d.getStatus().getLabel(),
@@ -338,7 +382,13 @@ public class AdminSettlementDetailAssembler {
                 d.getVerifiedAt(), d.getRejectReason() == null ? null : d.getRejectReason().name(),
                 d.getRejectReason() == null ? null : d.getRejectReason().getLabel(), d.getFileName(),
                 new AdminSettlementDto.TaxDocumentActions(canVerify(d), canRegister(d)),
-                d.getType().isBrandInvoice() ? recipient() : null)).toList();
+                d.getType() == TaxDocumentType.WITHHOLDING_RECEIPT ? null : recipient(),
+                issueMethodOf(d.getType()), d.getVerifiedBy() == null ? null : verifiers.get(d.getVerifiedBy()))).toList();
+    }
+
+    /** 발행 방식(통합 요청 C10) — 원천징수영수증만 시스템이 만든다. 세금계산서는 사람이 발행하고 승인번호를 등록한다. */
+    static String issueMethodOf(TaxDocumentType type) {
+        return type == TaxDocumentType.WITHHOLDING_RECEIPT ? "SYSTEM" : "MANUAL";
     }
 
     /** 공급받는자 — 운영사 사업자 정보(company.* · 설계 6-5). 빈 값은 null. */

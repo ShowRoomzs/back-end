@@ -107,6 +107,32 @@ class Design1021P5StallChoiceIntegrationTest extends SettlementTestSupport {
     }
 
     @Test
+    @DisplayName("통합 요청 C5 — 선택이 열리면 소비자 할 일 알림(주문 · 하위주문 대상 · 기한 = 송장 등록 + 28일) · 같은 개방에는 한 번 · 개방 전에는 없다")
+    void stallChoiceOpenedNotifiesConsumer() throws Exception {
+        LocalDateTime now = LocalDateTime.now();
+        OrderDeliveryGroup group = stalled(now);
+
+        fulfillmentService.notifyStallChoicesOpened(now);
+        assertThat(stallNotices(group)).isEmpty();
+
+        openNow(group);
+        fulfillmentService.notifyStallChoicesOpened(LocalDateTime.now());
+        fulfillmentService.notifyStallChoicesOpened(LocalDateTime.now());
+        List<Map<String, Object>> notices = stallNotices(group);
+        assertThat(notices).hasSize(1);
+        assertThat(notices.get(0)).containsEntry("target_type", "ORDER_GROUP");
+        assertThat(((Number) notices.get(0).get("target_id")).longValue()).isEqualTo(group.getId());
+        LocalDateTime shippedAt = reloadGroup(group).getShippedAt();
+        assertThat(((java.sql.Timestamp) notices.get(0).get("todo_due_at")).toLocalDateTime())
+                .isCloseTo(shippedAt.plusDays(28), within(1, ChronoUnit.SECONDS));
+    }
+
+    private List<Map<String, Object>> stallNotices(OrderDeliveryGroup group) {
+        return jdbc.queryForList("SELECT target_type, target_id, todo_due_at FROM notification WHERE recipient_type = 'USER' "
+                + "AND type = 'ORDER_STALL_CHOICE_OPENED' AND target_id = ?", group.getId());
+    }
+
+    @Test
     @DisplayName("기-16 — 브랜드 직권 취소는 cancel_actor_type = SELLER · 라벨 「직권 취소」")
     void directCancelActor() throws Exception {
         OrderDeliveryGroup group = preparingGroup();

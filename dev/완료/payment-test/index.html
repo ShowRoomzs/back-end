@@ -10,12 +10,18 @@
 
   흐름: 로그인 → 주문서 → [결제하기] = 주문 생성 → 포트원 결제창 → complete → 결과
   테스트 채널이라 실제 출금은 되지 않는다.
+
+  본인인증(57 설계서 3절) — 5번 섹션. 시드 없이 로그인만 하면 된다.
+    REVERIFY: 로그인 → [본인인증] = 시작 API → KCP 본인확인 창 → 완료 API → [회원정보에 반영](설정 재인증 API)
+    SIGNUP  : 소셜 로그인 응답의 registerToken 을 붙여 넣고 같은 순서(가입 완료 API 는 이 페이지에서 부르지 않는다)
+    .env 의 PORTONE_IDENTITY_ENABLED=false 면 서버가 Fake 게이트웨이(storeId=store-fake)를 준다 —
+    이때는 창을 열지 않고 완료 API 를 바로 불러 서버 흐름만 확인한다. 실제 창은 true + PORTONE_CHANNEL_IDENTITY 가 있어야 열린다.
 -->
 <html lang="ko">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>결제 테스트</title>
+<title>결제 · 본인인증 테스트</title>
 <script src="https://cdn.portone.io/v2/browser-sdk.js"></script>
 <style>
   :root { --line:#e3e3e8; --muted:#6b6b76; --accent:#3b5bdb; --ok:#2b8a3e; --err:#c92a2a; --bg:#f7f7f9; }
@@ -53,7 +59,7 @@
 </head>
 <body>
 <main>
-  <h1>결제 테스트 <small>포트원 V2 · 테스트 채널</small></h1>
+  <h1>결제 · 본인인증 테스트 <small>포트원 V2 · 테스트 채널</small></h1>
 
   <section>
     <h2><span class="step">1</span>로그인</h2>
@@ -115,6 +121,30 @@
   </section>
 
   <section class="wide">
+    <h2><span class="step">5</span>본인인증 <small class="hint">KCP 휴대폰 본인확인 · 결제와 별개</small></h2>
+    <div class="row2">
+      <div>
+        <label for="idvPurpose">용도</label>
+        <select id="idvPurpose">
+          <option value="REVERIFY">REVERIFY — 로그인한 회원 재인증 (1번 토큰)</option>
+          <option value="SIGNUP">SIGNUP — 가입 중 GUEST (registerToken)</option>
+        </select>
+      </div>
+      <div>
+        <label for="registerToken">registerToken (SIGNUP 일 때만)</label>
+        <input id="registerToken" placeholder="소셜 로그인 응답의 registerToken">
+      </div>
+    </div>
+    <div class="buttons">
+      <button id="btnIdvStart">본인인증</button>
+      <button id="btnIdvComplete" class="secondary" disabled>완료 API 다시 부르기</button>
+      <button id="btnIdvApply" class="secondary" disabled>회원정보에 반영 (REVERIFY)</button>
+    </div>
+    <p class="hint">시작 API → 본인확인 창 → 완료 API 순서로 부른다. 서버가 Fake(storeId=store-fake)면 창 없이 완료 API 를 바로 부른다.</p>
+    <dl class="kv" id="idvView"><dt>상태</dt><dd>아직 없음</dd></dl>
+  </section>
+
+  <section class="wide">
     <h2>요청 · 응답 로그</h2>
     <pre id="log"></pre>
   </section>
@@ -127,7 +157,8 @@ const CARD_ISSUERS = [["SHINHAN","신한"],["SAMSUNG","삼성"],["HYUNDAI","현�
 const EASY_PAYS = [["KAKAOPAY","카카오페이"],["NAVERPAY","네이버페이"],["TOSSPAY","토스페이"]];
 const STORE_KEY = "paytest-page";
 
-const state = { orderId: null, paymentId: null };
+const state = { orderId: null, paymentId: null, idvId: null, idvPurpose: null };
+const FAKE_STORE_ID = "store-fake"; // FakeIdentityGateway.STORE_ID
 
 // ------------------------------------------------------------------ 로그
 
@@ -141,9 +172,9 @@ function log(kind, title, body) {
 
 // ------------------------------------------------------------------ API
 
-async function api(method, path, body) {
+async function api(method, path, body, tokenOverride) {
   const headers = { "Content-Type": "application/json" };
-  const token = $("token").value.trim();
+  const token = (tokenOverride ?? $("token").value).trim();
   if (token) headers.Authorization = "Bearer " + token;
   log("req", `${method} ${path}`, body);
   let res;
@@ -196,6 +227,8 @@ function setOrderButtons() {
   $("btnComplete").disabled = !state.paymentId;
   $("btnDetail").disabled = !state.orderId;
   $("btnCancel").disabled = !state.orderId;
+  $("btnIdvComplete").disabled = !state.idvId;
+  $("btnIdvApply").disabled = !state.idvId || state.idvPurpose !== "REVERIFY";
 }
 
 function showComplete(data) {
@@ -221,9 +254,11 @@ function directItem() {
 function saveInputs() {
   try {
     const keep = {};
-    for (const id of ["apiBase", "loginId", "token", "variantId", "groupBuyId", "quantity", "method", "issuerMode"]) keep[id] = $(id).value;
+    for (const id of ["apiBase", "loginId", "token", "variantId", "groupBuyId", "quantity", "method", "issuerMode",
+                      "idvPurpose", "registerToken"]) keep[id] = $(id).value;
     keep.methodDetail = $("methodDetail").value;
     keep.orderId = state.orderId; keep.paymentId = state.paymentId;
+    keep.idvId = state.idvId; keep.idvState = state.idvPurpose;
     localStorage.setItem(STORE_KEY, JSON.stringify(keep));
   } catch { /* 저장 불가 환경이면 넘어간다 */ }
 }
@@ -235,6 +270,7 @@ function restoreInputs() {
     fillMethodDetail();
     if (keep.methodDetail) $("methodDetail").value = keep.methodDetail;
     state.orderId = keep.orderId ?? null; state.paymentId = keep.paymentId ?? null;
+    state.idvId = keep.idvId ?? null; state.idvPurpose = keep.idvState ?? null;
   } catch { fillMethodDetail(); }
 }
 
@@ -351,9 +387,130 @@ async function cancel() {
   ]);
 }
 
-/** 모바일 리다이렉트 복귀 — ?paymentId=…&code=…&message=… */
+// ------------------------------------------------------------------ 본인인증
+
+/** SIGNUP 은 GUEST 의 registerToken, REVERIFY 는 1번 액세스 토큰 */
+function idvToken(purpose) {
+  if (purpose !== "SIGNUP") return undefined;
+  const t = $("registerToken").value.trim();
+  if (!t) {
+    log("err", "SIGNUP 은 registerToken 이 필요하다 — 소셜 로그인 응답 값을 붙여 넣는다");
+    throw new Error("registerToken 없음");
+  }
+  return t;
+}
+
+function showIdv(data, purpose) {
+  const kind = data.status === "VERIFIED" ? "ok" : data.status === "READY" ? "" : "err";
+  renderKv($("idvView"), [
+    ["id", state.idvId],
+    ["용도", purpose ?? data.purpose],
+    ["상태", pill(data.status, kind)],
+    ["이름", data.maskedName],
+    ["휴대폰", data.maskedPhone],
+    ["인증 시각", data.verifiedAt],
+  ]);
+}
+
+function showIdvError(e) {
+  const d = e && e.data;
+  renderKv($("idvView"), [
+    ["id", state.idvId],
+    ["상태", pill(`${e.status ?? "?"} ${d && d.code ? d.code : "오류"}`, "err")],
+    ["메시지", d && d.message ? d.message : String(e && e.message || e)],
+  ]);
+}
+
+async function startIdentity() {
+  const purpose = $("idvPurpose").value;
+  const token = idvToken(purpose);
+  const { data: start } = await api("POST", "/v1/user/identity-verifications", { purpose }, token);
+  state.idvId = start.identityVerificationId;
+  state.idvPurpose = purpose;
+  setOrderButtons();
+  saveInputs();
+  renderKv($("idvView"), [
+    ["id", start.identityVerificationId],
+    ["용도", purpose],
+    ["만료", start.expiresAt],
+    ["창", start.storeId === FAKE_STORE_ID ? "Fake 게이트웨이 — 창 없이 완료 API" : "여는 중…"],
+  ]);
+
+  if (start.storeId === FAKE_STORE_ID) {
+    log("info", "Fake 게이트웨이 — 본인확인 창을 건너뛴다 (PORTONE_IDENTITY_ENABLED=false)");
+    await completeIdentity(null);
+    return;
+  }
+
+  const request = {
+    storeId: start.storeId,
+    identityVerificationId: start.identityVerificationId,
+    channelKey: start.channelKey,
+    // 모바일 브라우저는 창이 페이지를 떠났다가 이 주소로 돌아온다. PC 는 결과가 바로 돌아온다.
+    redirectUrl: location.origin + location.pathname,
+  };
+  log("info", "PortOne.requestIdentityVerification", request);
+  let response;
+  try {
+    response = await PortOne.requestIdentityVerification(request);
+  } catch (e) {
+    log("err", "본인확인 창 호출 실패 (SDK 예외)", String(e && e.message || e));
+    return;
+  }
+  log(response && response.code != null ? "err" : "info", "본인확인 창 결과", response ?? "(응답 없음 — 리다이렉트 방식)");
+  if (!response) return; // 리다이렉트로 돌아오면 handleRedirect 가 완료 API 를 부른다
+
+  // 창에서 실패 · 취소해도 서버 완료 API 는 부른다 — 판정은 서버가 포트원을 조회해서 하고 실패 사유를 행에 남긴다
+  await completeIdentity(response);
+}
+
+async function completeIdentity(clientResult) {
+  if (!state.idvId) return;
+  const cut = (v) => v == null ? null : String(v).slice(0, 64); // 서버 @Size(max = 64)
+  const body = clientResult
+    ? { identityVerificationTxId: cut(clientResult.identityVerificationTxId), code: cut(clientResult.code), pgCode: cut(clientResult.pgCode) }
+    : undefined;
+  try {
+    const { data } = await api("POST", `/v1/user/identity-verifications/${encodeURIComponent(state.idvId)}/complete`,
+                               body, idvToken(state.idvPurpose));
+    showIdv(data, state.idvPurpose);
+  } catch (e) {
+    showIdvError(e);
+    throw e;
+  }
+}
+
+/** REVERIFY 결과를 회원 행으로 옮긴다(설정 재인증 API · 57 설계서 3-4) */
+async function applyReverify() {
+  try {
+    const { data } = await api("POST", "/v1/user/settings/account/verifications", { agreeConsent: true });
+    renderKv($("idvView"), [
+      ["id", state.idvId],
+      ["반영", pill("회원정보 갱신", "ok")],
+      ["이름", data.name],          // AccountInfoResponse — 마스킹 값
+      ["생년월일", data.birthday],
+      ["휴대폰", data.phoneNumber],
+      ["인증 시각", data.identityVerifiedAt],
+    ]);
+  } catch (e) {
+    showIdvError(e);
+    throw e;
+  }
+}
+
+/** 모바일 리다이렉트 복귀 — 결제 ?paymentId=… · 본인인증 ?identityVerificationId=… */
 async function handleRedirect() {
   const q = new URLSearchParams(location.search);
+  if (q.has("identityVerificationId")) {
+    state.idvId = q.get("identityVerificationId");
+    setOrderButtons();
+    log("info", "본인인증 리다이렉트 복귀", Object.fromEntries(q));
+    history.replaceState(null, "", location.pathname);
+    try {
+      await completeIdentity({ identityVerificationTxId: q.get("identityVerificationTxId"), code: q.get("code"), pgCode: q.get("pgCode") });
+    } catch { /* 화면 · 로그에 남았다 */ }
+    return;
+  }
   if (!q.has("paymentId")) return;
   state.paymentId = q.get("paymentId");
   setOrderButtons();
@@ -371,9 +528,13 @@ function guard(fn) {
 }
 
 $("method").addEventListener("change", () => { fillMethodDetail(); saveInputs(); });
-for (const id of ["variantId", "groupBuyId", "quantity", "methodDetail", "issuerMode", "apiBase", "token"]) {
+for (const id of ["variantId", "groupBuyId", "quantity", "methodDetail", "issuerMode", "apiBase", "token",
+                  "idvPurpose", "registerToken"]) {
   $(id).addEventListener("change", saveInputs);
 }
+$("btnIdvStart").addEventListener("click", guard(startIdentity));
+$("btnIdvComplete").addEventListener("click", guard(() => completeIdentity(null)));
+$("btnIdvApply").addEventListener("click", guard(applyReverify));
 $("btnLogin").addEventListener("click", guard(login));
 $("btnCheckout").addEventListener("click", guard(checkout));
 $("btnPay").addEventListener("click", guard(pay));

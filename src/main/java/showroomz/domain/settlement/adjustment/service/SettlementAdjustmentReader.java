@@ -93,6 +93,14 @@ public class SettlementAdjustmentReader {
                 .collect(Collectors.toMap(AdjustmentSummary::threadId, Function.identity()));
     }
 
+    /** 그 인플루언서가 당사자인 열린 조정 — 마감 이른 순(스튜디오 홈 할 일 · 통합 요청 C7). */
+    public List<AdjustmentSummary> findOpenByCreatorId(Long creatorId) {
+        List<SettlementAdjustment> open = adjustmentRepository.findByCreatorIdAndStatusOrderByDeadlineAtAscIdAsc(creatorId,
+                AdjustmentStatus.OPEN);
+        Map<Long, AdjustmentSummary> summaries = summarize(open);
+        return open.stream().map(a -> summaries.get(a.getId())).toList();
+    }
+
     public Optional<AdjustmentSummary> findById(Long adjustmentId) {
         return adjustmentRepository.findById(adjustmentId).map(a -> summarize(List.of(a)).get(a.getId()));
     }

@@ -394,6 +394,18 @@ public interface OrderDeliveryGroupRepository extends JpaRepository<OrderDeliver
             + "AND g.stallChoice IS NULL AND g.stallChoiceOpenAt IS NULL")
     int openStallChoice(@Param("id") Long id, @Param("openAt") LocalDateTime openAt);
 
+    /**
+     * 소비자 선택 개방 알림 대상(통합 요청 C5) — 배송중 ∧ 추적 정지 ∧ 미선택 ∧ 개방 시각이 (since, now]. 알림은 dedupKey 로 한 번만
+     * 쓰이므로 회차마다 같은 행을 다시 집어도 된다 — 창(since)은 스캔 범위만 줄인다.
+     */
+    @Query("SELECT g FROM OrderDeliveryGroup g JOIN FETCH g.order o JOIN FETCH o.user "
+            + "WHERE g.fulfillmentStatus = showroomz.domain.order.type.FulfillmentStatus.SHIPPING "
+            + "AND g.trackingAlert = showroomz.domain.order.type.TrackingAlert.STALLED "
+            + "AND g.stallChoice IS NULL AND g.stallChoiceOpenAt > :since AND g.stallChoiceOpenAt <= :now "
+            + "ORDER BY g.id ASC")
+    List<OrderDeliveryGroup> findStallChoicesOpened(@Param("since") LocalDateTime since, @Param("now") LocalDateTime now,
+                                                    Pageable pageable);
+
     /** 소비자 선택(1021 기-15) — 배송중 ∧ 추적 정지 ∧ 개방 ∧ 미선택. */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE OrderDeliveryGroup g SET g.stallChoice = :choice, g.stallChoiceAt = :now WHERE g.id = :id "

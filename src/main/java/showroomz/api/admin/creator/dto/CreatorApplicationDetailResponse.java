@@ -81,6 +81,10 @@ public class CreatorApplicationDetailResponse {
     @Schema(description = "반려 정보 파기 시각 — 파기 뒤에는 실명 · 생년월일 · 연락처 · 마케팅 동의가 null 이고 연락처 해시만 남는다", nullable = true)
     private java.time.LocalDateTime personalDataPurgedAt;
 
+    @Schema(description = "재신청 가능일(한국 날짜 · 어-27) — 반려 처리일 + 14일. 반려 건만 · 그 밖에는 null", example = "2026-12-15",
+            nullable = true)
+    private java.time.LocalDate reapplyAvailableOn;
+
     // ── 본인 인증 (회원가입 시 PASS 인증값) ──
 
     @Schema(description = "실명 (회원가입 시 본인인증 결과, 반려 정보 파기 뒤 null — 반려 + 14일)", example = "홍길동")
@@ -92,14 +96,19 @@ public class CreatorApplicationDetailResponse {
     @Schema(description = "연락처 (회원가입 시 본인인증 결과, 반려 정보 파기 뒤 null)", example = "010-1234-5678")
     private String phoneNumber;
 
-    @Schema(description = "연락처 일방향 해시 (반려 정보 파기 뒤에만)", example = "a3f9c210...")
-    private String phoneNumberHash;
+    @Schema(description = "이전 반려 이력(12-03 수정요청 A-2) — 같은 연락처로 반려된 이전 신청, 최근 반려 순. 없으면 빈 배열. "
+            + "참고용이다(신청을 막지 않는다). 반려 + 1년이 지난 반려는 해시가 지워져 나오지 않는다")
+    private java.util.List<showroomz.api.admin.common.PreviousRejection> previousRejections;
 
     @Schema(description = "인증 수단 코드 (현재 PASS만 예정)", example = "PASS")
     private String verificationMethod;
 
     @Schema(description = "인증 수단 표시명", example = "휴대폰 본인인증(PASS)")
     private String verificationMethodLabel;
+
+    @Schema(description = "본인인증 시각(어-26) — 소비자 계정의 마지막 PASS 인증(가입 · 재인증). 본인인증 없이 가입한 계정 · 반려 정보 파기 뒤면 null",
+            nullable = true)
+    private java.time.LocalDateTime identityVerifiedAt;
 
     // ── 플랫폼 ──
 

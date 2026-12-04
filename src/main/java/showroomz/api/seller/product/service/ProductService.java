@@ -634,7 +634,11 @@ public class ProductService {
         boolean hasInfoChange = hasProductInfoChange(request);
         boolean hasOptionStructureUpdate = request.getOptionGroups() != null && request.getVariants() != null;
         boolean hasStockOnlyUpdate = !hasOptionStructureUpdate && request.getVariants() != null;
-        boolean hasVariantUpdate = hasOptionStructureUpdate || hasStockOnlyUpdate;
+        // 옵션 없는 상품(단일 variant · name=null)의 재고 — variants 로는 이름을 맞출 수 없어 stock 으로 받는다(통합 요청 C3).
+        // 옵션 그룹이 있는 상품이면 stock 은 무시한다(옵션별 재고는 variants).
+        boolean hasSingleStockUpdate = !hasOptionStructureUpdate && !hasStockOnlyUpdate && request.getStock() != null
+                && (product.getOptionGroups() == null || product.getOptionGroups().isEmpty());
+        boolean hasVariantUpdate = hasOptionStructureUpdate || hasStockOnlyUpdate || hasSingleStockUpdate;
 
         validateSellerProductEdit(product, hasInfoChange);
         if (hasOptionStructureUpdate) {
@@ -768,6 +772,8 @@ public class ProductService {
             }
         } else if (hasStockOnlyUpdate) {
             updateExistingVariantStocks(product, request.getVariants());
+        } else if (hasSingleStockUpdate) {
+            updateSingleVariantStock(product, request.getStock());
         }
 
         // 8. Product 저장
@@ -1016,15 +1022,31 @@ public class ProductService {
                 throw new BusinessException(ErrorCode.INVALID_VARIANT_OPTIONS);
             }
             int requested = variantRequest.getStock() != null ? variantRequest.getStock() : 0;
-            int reserved = reservedByVariant.getOrDefault(existing.getVariantId(), 0);
-            int available = requested - reserved;
-            if (available < 0) {
-                log.warn("셀러 재고 입력값이 예약 수량보다 작다 - variantId: {}, 입력: {}, 예약: {} → 0 으로 저장",
-                        existing.getVariantId(), requested, reserved);
-                available = 0;
-            }
-            existing.setStock(available);
+            applyRequestedStock(existing, requested, reservedByVariant);
         }
+    }
+
+    /** 옵션 없는 상품의 단일 variant 재고(통합 요청 C3) — 예약 수량을 빼는 계산은 옵션 상품과 같다. */
+    private void updateSingleVariantStock(Product product, int requested) {
+        if (product.getVariants() == null || product.getVariants().isEmpty()) {
+            throw new BusinessException(ErrorCode.VARIANT_NOT_FOUND);
+        }
+        if (product.getVariants().size() != 1) {
+            throw new BusinessException(ErrorCode.INVALID_VARIANT_OPTIONS);
+        }
+        applyRequestedStock(product.getVariants().get(0), requested, reservedQuantities(product));
+    }
+
+    /** 실물 재고 입력값 − 결제 대기 예약 수량을 가용 재고로 저장한다(선행 수정 계획서 3-8). 음수면 0. */
+    private void applyRequestedStock(ProductVariant variant, int requested, Map<Long, Integer> reservedByVariant) {
+        int reserved = reservedByVariant.getOrDefault(variant.getVariantId(), 0);
+        int available = requested - reserved;
+        if (available < 0) {
+            log.warn("셀러 재고 입력값이 예약 수량보다 작다 - variantId: {}, 입력: {}, 예약: {} → 0 으로 저장",
+                    variant.getVariantId(), requested, reserved);
+            available = 0;
+        }
+        variant.setStock(available);
     }
 
     /** 옵션별 결제 대기 예약 수량 — 재고를 돌려놓은 주문은 세지 않는다. */

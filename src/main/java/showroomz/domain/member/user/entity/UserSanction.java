@@ -73,7 +73,7 @@ public class UserSanction {
     @Column(name = "ends_on")
     private java.time.LocalDate endsOn;
 
-    /** 이의 신청 기한 — 통지 + N영업일 23:59:59(표시용 · 접수 차단 안 함). */
+    /** 이의 신청 기한 — 통지일 + 7일 23:59:59(소비자 약관 제32조① · 표시용 · 접수 차단 안 함). 2026-12 이전 정지는 통지 + 3영업일로 저장돼 있다. */
     @Column(name = "appeal_deadline_at")
     private LocalDateTime appealDeadlineAt;
 

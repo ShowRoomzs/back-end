@@ -60,6 +60,9 @@ class SettingServiceTest {
     /** 1017 — 토글 변경 결과 알림(내용 검증은 통합 테스트). */
     @Mock
     private showroomz.domain.notification.service.NotificationPublisher notificationPublisher;
+    /** 통합 요청 C2 — 「혜택 · 이벤트」 토글은 마케팅 동의 문서 버전을 함께 남긴다. */
+    @Mock
+    private showroomz.domain.terms.service.TermsConsentRecorder termsConsentRecorder;
 
     @InjectMocks
     private SettingService settingService;
@@ -143,6 +146,10 @@ class SettingServiceTest {
             assertThat(captor.getValue().getConsentType()).isEqualTo(ConsentType.MARKETING);
             assertThat(captor.getValue().isAgreed()).isFalse();
             assertThat(user.isMarketingAgree()).isFalse();
+            verify(termsConsentRecorder).record(org.mockito.ArgumentMatchers.eq(showroomz.domain.terms.type.TermsTarget.USER),
+                    org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq(showroomz.domain.terms.type.TermsConsentContext.MARKETING_SETTING),
+                    org.mockito.ArgumentMatchers.isNull(), org.mockito.ArgumentMatchers.eq(java.util.Map.of(showroomz.domain.terms.type.TermsType.MARKETING_CONSENT, false)),
+                    org.mockito.ArgumentMatchers.any());
         }
 
         /**

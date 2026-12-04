@@ -37,6 +37,8 @@ public class AdminTermsDocumentRegisterRequest {
     private LocalDate effectiveDate;
 
     @NotBlank(message = "본문은 필수 입력값입니다.")
-    @Schema(description = "본문 (필수) — 등록 후 수정할 수 없다", example = "제1조(목적) ...")
+    @Schema(description = "본문 (필수) — HTML. 허용 태그(h1~h4 · p · ul · li · table · tr · th · td · br · strong)만 남기고 속성 · 나머지 태그는 지운다. "
+            + "태그 없는 일반 텍스트는 줄마다 <p> 로 감싼다. 등록 후 수정할 수 없으니 미리보기(POST /v1/admin/terms/content-preview)로 확인한다",
+            example = "<h2>제1조(목적)</h2><p>이 약관은 ...</p>")
     private String content;
 }

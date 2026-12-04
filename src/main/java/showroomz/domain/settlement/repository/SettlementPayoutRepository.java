@@ -89,11 +89,6 @@ public interface SettlementPayoutRepository extends JpaRepository<SettlementPayo
             + "ORDER BY p.settlementId ASC")
     List<Long> findSettlementIdsDue(@Param("today") LocalDate today, org.springframework.data.domain.Pageable pageable);
 
-    /** PG 결과 대기(REQUESTED) 행이 있는 정산 — PG 모드의 결과 폴링(3-3). */
-    @Query("SELECT DISTINCT p.settlementId FROM SettlementPayout p "
-            + "WHERE p.status = showroomz.domain.settlement.type.PayoutStatus.REQUESTED ORDER BY p.settlementId ASC")
-    List<Long> findSettlementIdsRequested(org.springframework.data.domain.Pageable pageable);
-
     /** 보류 재판정 대상(5-4) — 인플루언서 행 BLOCKED. */
     @Query("SELECT p FROM SettlementPayout p WHERE p.payee = showroomz.domain.settlement.type.SettlementPayee.CREATOR "
             + "AND p.status = showroomz.domain.settlement.type.PayoutStatus.BLOCKED ORDER BY p.id ASC")
@@ -139,58 +134,9 @@ public interface SettlementPayoutRepository extends JpaRepository<SettlementPayo
                    @Param("failCode") String failCode, @Param("failReason") String failReason,
                    @Param("failedAt") LocalDateTime failedAt);
 
-    /** PG 가 결과를 미뤘다 — 참조번호만 적고 REQUESTED 로 둔다. */
-    @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query("UPDATE SettlementPayout p SET p.pgReference = :pgReference "
-            + "WHERE p.id = :payoutId AND p.status = showroomz.domain.settlement.type.PayoutStatus.REQUESTED")
-    int recordReference(@Param("payoutId") Long payoutId, @Param("pgReference") String pgReference);
+    // ------------------------------------------------------------------ 보류 · 고객확인(D-6 · 52 · 53 설계서)
 
-    // ------------------------------------------------------------------ 토스 지급대행(44 토스 설계서 5절)
-
-    Optional<SettlementPayout> findByPgPayoutId(String pgPayoutId);
-
-    Optional<SettlementPayout> findByPgTransferId(String pgTransferId);
-
-    /** 지급 요청 성공(5-2) — REQUESTED 행에 참조 id · PG 지급 id(= 참조번호) · 유형 · 지급일을 적는다. */
-    @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query("UPDATE SettlementPayout p SET p.pgTransferId = :pgTransferId, p.pgPayoutId = :pgPayoutId, p.pgReference = :pgPayoutId, "
-            + "p.pgScheduleType = :scheduleType, p.pgPayoutDate = :payoutDate, p.failCode = NULL, p.failReason = NULL "
-            + "WHERE p.id = :payoutId AND p.status = showroomz.domain.settlement.type.PayoutStatus.REQUESTED")
-    int recordRequest(@Param("payoutId") Long payoutId, @Param("pgTransferId") String pgTransferId,
-                      @Param("pgPayoutId") String pgPayoutId, @Param("scheduleType") String scheduleType,
-                      @Param("payoutDate") LocalDate payoutDate);
-
-    /** 잔액 부족(5-1 ①) — 지시를 되돌려 다음 영업일 예정으로. attempt 는 그대로. */
-    @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query("UPDATE SettlementPayout p SET p.status = showroomz.domain.settlement.type.PayoutStatus.SCHEDULED, "
-            + "p.dueDate = :dueDate, p.requestedAt = NULL, p.pgTransferId = NULL, p.pgPayoutId = NULL, p.pgReference = NULL, "
-            + "p.pgScheduleType = NULL, p.pgPayoutDate = NULL, p.failCode = NULL, p.failReason = NULL "
-            + "WHERE p.id = :payoutId AND p.status = showroomz.domain.settlement.type.PayoutStatus.REQUESTED")
-    int deferRequested(@Param("payoutId") Long payoutId, @Param("dueDate") LocalDate dueDate);
-
-    /** 본인인증 · KYC 필요(5-2 ④) — 지시한 행을 FAILED 대신 BLOCKED 로. 수취자가 풀면 다시 예정으로. */
-    @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query("UPDATE SettlementPayout p SET p.status = showroomz.domain.settlement.type.PayoutStatus.BLOCKED, "
-            + "p.dueDate = NULL, p.requestedAt = NULL, p.pgTransferId = NULL, p.pgPayoutId = NULL, p.pgReference = NULL, "
-            + "p.pgScheduleType = NULL, p.pgPayoutDate = NULL, p.failCode = :failCode, p.failReason = :failReason "
-            + "WHERE p.id = :payoutId AND p.status = showroomz.domain.settlement.type.PayoutStatus.REQUESTED")
-    int blockRequested(@Param("payoutId") Long payoutId, @Param("failCode") String failCode,
-                       @Param("failReason") String failReason);
-
-    /** 오늘 예정 행의 정산별 합계(플랫폼 몫 제외) — 잔액 선검사(5-1 ①). [settlementId, sum]. */
-    @Query("SELECT p.settlementId, COALESCE(SUM(p.amount), 0) FROM SettlementPayout p "
-            + "WHERE p.settlementId IN :settlementIds AND p.status = showroomz.domain.settlement.type.PayoutStatus.SCHEDULED "
-            + "AND p.dueDate <= :today AND p.payee <> showroomz.domain.settlement.type.SettlementPayee.PLATFORM "
-            + "GROUP BY p.settlementId")
-    List<Object[]> sumDueBySettlement(@Param("settlementIds") Collection<Long> settlementIds, @Param("today") LocalDate today);
-
-    /** 정산의 오늘 예정 행(플랫폼 몫 제외) — 연기 대상. */
-    @Query("SELECT p FROM SettlementPayout p WHERE p.settlementId = :settlementId "
-            + "AND p.status = showroomz.domain.settlement.type.PayoutStatus.SCHEDULED AND p.dueDate <= :today "
-            + "AND p.payee <> showroomz.domain.settlement.type.SettlementPayee.PLATFORM ORDER BY p.id ASC")
-    List<SettlementPayout> findScheduledDue(@Param("settlementId") Long settlementId, @Param("today") LocalDate today);
-
-    /** 브랜드의 최근 지시 · 지급 합계 — 주당 한도 선검사(5-2 ①). */
+    /** 브랜드의 최근 지시 · 지급 합계 — 7일 누적 고객확인 기준(D-6). */
     @Query("SELECT COALESCE(SUM(p.amount), 0) FROM SettlementPayout p, Settlement s WHERE p.settlementId = s.id "
             + "AND s.market.id = :marketId AND p.payee = showroomz.domain.settlement.type.SettlementPayee.BRAND "
             + "AND p.status IN (showroomz.domain.settlement.type.PayoutStatus.REQUESTED, "
@@ -203,42 +149,14 @@ public interface SettlementPayoutRepository extends JpaRepository<SettlementPayo
             + "    showroomz.domain.settlement.type.PayoutStatus.PAID) AND p.requestedAt >= :since")
     long sumRecentForCreator(@Param("creatorId") Long creatorId, @Param("since") LocalDateTime since);
 
-    /**
-     * 한 회원 몫의 보류 행 중 주어진 사유 코드 — PG 셀러 사유는 {@code seller.changed} 승인이 즉시 푼다(4-3). 수취자 · 참조 id 로 고른다
-     * (브랜드 = {@code market_id} · 인플루언서 = {@code creator_id} · 정합 계획서 R2-1).
-     */
-    @Query("SELECT p FROM SettlementPayout p, Settlement s WHERE p.settlementId = s.id "
-            + "AND p.payee = :payee AND ((p.payee = showroomz.domain.settlement.type.SettlementPayee.BRAND AND s.market.id = :refId) OR (p.payee = showroomz.domain.settlement.type.SettlementPayee.CREATOR AND s.creator.id = :refId)) "
-            + "AND p.status = showroomz.domain.settlement.type.PayoutStatus.BLOCKED AND p.failCode IN :failCodes ORDER BY p.id ASC")
-    List<SettlementPayout> findBlockedFor(@Param("payee") SettlementPayee payee, @Param("refId") Long refId,
-                                          @Param("failCodes") Collection<String> failCodes);
-
-    /** 한 회원 몫의 지급 예정 행 — 계정 정지 · 계좌 확인 · 셀러 대기(KYC_REQUIRED)가 보류로 옮긴다. */
+    /** 한 회원 몫의 지급 예정 행 — 계정 정지 · 계좌 확인이 보류로 옮긴다. */
     @Query("SELECT p FROM SettlementPayout p, Settlement s WHERE p.settlementId = s.id "
             + "AND p.payee = :payee AND ((p.payee = showroomz.domain.settlement.type.SettlementPayee.BRAND AND s.market.id = :refId) OR (p.payee = showroomz.domain.settlement.type.SettlementPayee.CREATOR AND s.creator.id = :refId)) "
             + "AND p.status = showroomz.domain.settlement.type.PayoutStatus.SCHEDULED ORDER BY p.id ASC")
     List<SettlementPayout> findScheduledFor(@Param("payee") SettlementPayee payee, @Param("refId") Long refId);
 
-    /** 참조 id 만 적는다(결과 모름 · 지시 중 통신 실패 뒤 복구) — 결과 조회 중 적는 메모(failCode)도 같은 자리. */
-    @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query("UPDATE SettlementPayout p SET p.pgTransferId = COALESCE(:pgTransferId, p.pgTransferId), "
-            + "p.failCode = :failCode, p.failReason = :failReason "
-            + "WHERE p.id = :payoutId AND p.status = showroomz.domain.settlement.type.PayoutStatus.REQUESTED")
-    int recordTransfer(@Param("payoutId") Long payoutId, @Param("pgTransferId") String pgTransferId,
-                       @Param("failCode") String failCode, @Param("failReason") String failReason);
-
-    /** PG 결과 조회로 닫는 지급 완료 — 지급 id 를 참조번호와 함께 적는다. */
-    @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query("UPDATE SettlementPayout p SET p.status = showroomz.domain.settlement.type.PayoutStatus.PAID, "
-            + "p.pgReference = :pgReference, p.pgPayoutId = :pgReference, p.paidAt = :paidAt, "
-            + "p.failCode = NULL, p.failReason = NULL "
-            + "WHERE p.id = :payoutId AND p.status IN (showroomz.domain.settlement.type.PayoutStatus.SCHEDULED, "
-            + "    showroomz.domain.settlement.type.PayoutStatus.REQUESTED)")
-    int markPaidByPg(@Param("payoutId") Long payoutId, @Param("pgReference") String pgReference,
-                     @Param("paidAt") LocalDateTime paidAt);
-
     /**
-     * PG 셀러 사유 보류(4-3) — 확정된 행을 사유와 함께 보류. 예정일은 지운다(재판정이 다시 정한다). <b>영속성 컨텍스트를 비운다</b> — PG 호출
+     * PG 서브몰 사유 보류 — 확정된 행을 사유와 함께 보류. 예정일은 지운다(재판정이 다시 정한다). <b>영속성 컨텍스트를 비운다</b> — PG 호출
      * 결과를 반영하는 짧은 트랜잭션 전용이다. 회원 사유(계정 정지 · 계좌 확인) 보류는 {@link #holdScheduled}를 쓴다({@code PayoutHoldTransitions}).
      */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
@@ -290,21 +208,92 @@ public interface SettlementPayoutRepository extends JpaRepository<SettlementPayo
     List<SettlementPayout> findBlockedWithFailCodes(@Param("failCodes") Collection<String> failCodes,
                                                      org.springframework.data.domain.Pageable pageable);
 
-    /** 결과 대기 행 — 정산 단위로 묶어 PG 에 조회한다. */
-    @Query("SELECT p FROM SettlementPayout p WHERE p.status = showroomz.domain.settlement.type.PayoutStatus.REQUESTED "
-            + "ORDER BY p.settlementId ASC, p.id ASC")
-    List<SettlementPayout> findRequested(org.springframework.data.domain.Pageable pageable);
+    // ------------------------------------------------------------------ 지급 묶음(60 이니시스 전환 계획서 D-1)
 
     /**
-     * PG 지급일이 그날인 행 수 · 합계 — 대조 알림(토스 설계서 5-3). PG 목록({@code payoutDateGte = Lte = D})과 같은 기준이라 ① 웹훅이 배치 직후
-     * 이미 PAID · FAILED 로 닫은 행 ② 전날 창 밖 재분배로 올라간 SCHEDULED({@code pg_payout_date = D}) 행이 빠지지 않는다. 결과 모름 행
-     * ({@code pg_payout_id} 없음)은 PG 에 있는지 모르니 세지 않는다 — 어긋남이 그 행을 가리킨다. [count, sum].
+     * 묶음 없는 REQUESTED 행 수 — 묶음 경로에서는 생기지 않는다(선점과 같은 트랜잭션에서 묶음에 붙는다 · 플랫폼 몫은 곧바로 PAID). 있으면 예전
+     * 정산별 지급(토스)의 결과 미수신 행이다(60 전환 계획서 14-8).
      */
-    @Query("SELECT COUNT(p), COALESCE(SUM(p.amount), 0) FROM SettlementPayout p "
-            + "WHERE p.pgPayoutDate = :payoutDate AND p.pgPayoutId IS NOT NULL "
-            + "AND p.status IN (showroomz.domain.settlement.type.PayoutStatus.REQUESTED, "
-            + "    showroomz.domain.settlement.type.PayoutStatus.PAID, showroomz.domain.settlement.type.PayoutStatus.FAILED)")
-    List<Object[]> countByPgPayoutDate(@Param("payoutDate") LocalDate payoutDate);
+    @Query("SELECT COUNT(p) FROM SettlementPayout p WHERE p.status = showroomz.domain.settlement.type.PayoutStatus.REQUESTED "
+            + "AND p.payoutGroupId IS NULL")
+    long countRequestedWithoutGroup();
+
+    /** 묶음의 행 — id 순. */
+    @Query("SELECT p FROM SettlementPayout p WHERE p.payoutGroupId = :groupId ORDER BY p.id ASC")
+    List<SettlementPayout> findByPayoutGroupId(@Param("groupId") Long groupId);
+
+    /** 같은 묶음으로 나간 정산 수 — 어드민 07b 「같은 묶음으로 나간 정산 n건」(60 이니시스 전환 계획서 6절). */
+    @Query("SELECT COUNT(DISTINCT p.settlementId) FROM SettlementPayout p WHERE p.payoutGroupId = :groupId")
+    long countSettlementsInGroup(@Param("groupId") Long groupId);
+
+    /** 묶음의 합계 — 묶음에 속한 REQUESTED 행 전부(이미 올린 행 포함 · D-1 ①). */
+    @Query("SELECT COALESCE(SUM(p.amount), 0) FROM SettlementPayout p WHERE p.payoutGroupId = :groupId "
+            + "AND p.status = showroomz.domain.settlement.type.PayoutStatus.REQUESTED")
+    long sumRequestedInGroup(@Param("groupId") Long groupId);
+
+    /**
+     * 지시 선점 직후 묶음에 붙인다(같은 트랜잭션) — 지급일 · 차수 · PG 를 적고 PG 참조는 비운다(재분배 행의 지난 묶음 표시를 지운다 · PG 가
+     * 이 행이 든 합계를 받으면 {@link #markConfirmedInGroup} 이 적는다).
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE SettlementPayout p SET p.payoutGroupId = :groupId, p.pgProvider = :pgProvider, p.pgPayoutDate = :payDate, "
+            + "p.pgScheduleType = :scheduleType, p.pgTransferId = NULL, p.pgPayoutId = NULL "
+            + "WHERE p.id = :payoutId AND p.status = showroomz.domain.settlement.type.PayoutStatus.REQUESTED")
+    int attachToGroup(@Param("payoutId") Long payoutId, @Param("groupId") Long groupId, @Param("pgProvider") String pgProvider,
+                      @Param("payDate") LocalDate payDate, @Param("scheduleType") String scheduleType);
+
+    /**
+     * PG 가 묶음 합계를 받았다 — 그 합계에 든 행(전송 때 센 행 id) 중 아직 표시가 없는 REQUESTED 행에 묶음 키를 적는다(합류 거절 · 마감 경과 때
+     * 「PG 에 올라가지 않은 행」을 가르는 표시 · 5절). 전송 뒤 붙은 행은 다음 전송이 적는다.
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE SettlementPayout p SET p.pgTransferId = :transferKey, p.pgReference = :transferKey "
+            + "WHERE p.id IN :payoutIds AND p.payoutGroupId = :groupId "
+            + "AND p.status = showroomz.domain.settlement.type.PayoutStatus.REQUESTED AND p.pgTransferId IS NULL")
+    int markConfirmedInGroup(@Param("groupId") Long groupId, @Param("payoutIds") Collection<Long> payoutIds,
+                             @Param("transferKey") String transferKey);
+
+    /** 묶음에서 빼 다음 지급일 예정으로(잔액 부족 · 마감 놓침 · 합류 잔액 거절) — attempt 불변(D-9). */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE SettlementPayout p SET p.status = showroomz.domain.settlement.type.PayoutStatus.SCHEDULED, "
+            + "p.dueDate = :dueDate, p.requestedAt = NULL, p.payoutGroupId = NULL, p.pgProvider = NULL, p.pgTransferId = NULL, "
+            + "p.pgPayoutId = NULL, p.pgReference = NULL, p.pgScheduleType = NULL, p.pgPayoutDate = NULL, "
+            + "p.failCode = NULL, p.failReason = NULL "
+            + "WHERE p.id = :payoutId AND p.status = showroomz.domain.settlement.type.PayoutStatus.REQUESTED")
+    int detachAndDefer(@Param("payoutId") Long payoutId, @Param("dueDate") LocalDate dueDate);
+
+    /** 합류가 확정 거절됐다 — 새로 붙은 행만 묶음에서 빼 분배 실패로(앞서 올라간 행은 PG 에 이전 합계로 살아 있다 · 5절). */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE SettlementPayout p SET p.status = showroomz.domain.settlement.type.PayoutStatus.FAILED, "
+            + "p.payoutGroupId = NULL, p.failedAt = :failedAt, p.failCode = :failCode, p.failReason = :failReason "
+            + "WHERE p.id = :payoutId AND p.status = showroomz.domain.settlement.type.PayoutStatus.REQUESTED")
+    int detachAndFail(@Param("payoutId") Long payoutId, @Param("failCode") String failCode,
+                      @Param("failReason") String failReason, @Param("failedAt") LocalDateTime failedAt);
+
+    /**
+     * 마감 전 보류 · 제재(D-7) — 지시한 행을 묶음에서 빼 BLOCKED(사유)로. <b>영속성 컨텍스트를 비우지 않는다</b> — 정지 트랜잭션이 붙들고 있는
+     * 마켓 · 정지 행이 준영속으로 떨어지지 않게({@link #holdScheduled} 와 같은 이유). 남은 합계는 커밋 뒤 다시 올린다.
+     */
+    @Modifying(flushAutomatically = true)
+    @Query("UPDATE SettlementPayout p SET p.status = showroomz.domain.settlement.type.PayoutStatus.BLOCKED, "
+            + "p.dueDate = NULL, p.requestedAt = NULL, p.payoutGroupId = NULL, p.pgProvider = NULL, p.pgTransferId = NULL, "
+            + "p.pgPayoutId = NULL, p.pgReference = NULL, p.pgScheduleType = NULL, p.pgPayoutDate = NULL, "
+            + "p.failCode = :failCode, p.failReason = :failReason "
+            + "WHERE p.id = :payoutId AND p.status = showroomz.domain.settlement.type.PayoutStatus.REQUESTED")
+    int detachAndHold(@Param("payoutId") Long payoutId, @Param("failCode") String failCode,
+                      @Param("failReason") String failReason);
+
+    /** 한 회원 몫의 지시된(REQUESTED) 묶음 행 — 마감 전 보류 · 제재가 묶음에서 뺀다(D-7). */
+    @Query("SELECT p FROM SettlementPayout p, Settlement s WHERE p.settlementId = s.id "
+            + "AND p.payee = :payee AND ((p.payee = showroomz.domain.settlement.type.SettlementPayee.BRAND AND s.market.id = :refId) OR (p.payee = showroomz.domain.settlement.type.SettlementPayee.CREATOR AND s.creator.id = :refId)) "
+            + "AND p.status = showroomz.domain.settlement.type.PayoutStatus.REQUESTED AND p.payoutGroupId IS NOT NULL ORDER BY p.id ASC")
+    List<SettlementPayout> findRequestedInGroupFor(@Param("payee") SettlementPayee payee, @Param("refId") Long refId);
+
+    /** 지급일 범위의 지급 예정(SCHEDULED) 합계(플랫폼 제외) — 10:00 잔액 선검사(D-9). */
+    @Query("SELECT COALESCE(SUM(p.amount), 0) FROM SettlementPayout p "
+            + "WHERE p.status = showroomz.domain.settlement.type.PayoutStatus.SCHEDULED AND p.dueDate <= :target "
+            + "AND p.payee <> showroomz.domain.settlement.type.SettlementPayee.PLATFORM")
+    long sumScheduledDue(@Param("target") LocalDate target);
 
     /**
      * 재분배(7-5 M3) — FAILED → SCHEDULED(오늘) · 횟수 + 1 · 계좌 재스냅샷(현재 회원 정보면 새 값 · 이전 계좌면 그대로).
@@ -382,4 +371,11 @@ public interface SettlementPayoutRepository extends JpaRepository<SettlementPayo
             + "AND d.clawbackId IS NULL "
             + "AND d.status <> showroomz.domain.settlement.type.TaxDocumentStatus.VERIFIED")
     boolean existsBlockedByUnverifiedTaxInvoice(@Param("creatorId") Long creatorId);
+
+    /** 인플루언서 정산 정보 보존 기간 경과 파기(탈퇴 + 5년 · 2026-11-29 수정 요청 4) — 인플루언서 몫 행의 계좌 스냅샷(암호문 · 예금주). */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE SettlementPayout p SET p.accountNumberEnc = NULL, p.accountHolder = NULL "
+            + "WHERE p.payee = showroomz.domain.settlement.type.SettlementPayee.CREATOR "
+            + "AND p.settlementId IN (SELECT s.id FROM Settlement s WHERE s.creator.id = :creatorId)")
+    int purgeCreatorAccountSnapshots(@Param("creatorId") Long creatorId);
 }

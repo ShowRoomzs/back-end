@@ -12,10 +12,17 @@ import java.util.Optional;
 
 @Repository
 public interface SellerRepository extends JpaRepository<Seller, Long> {
+
+    /**
+     * 반려 해시 삭제(12-03 수정요청 A-3) — 반려된 브랜드 계정에 남은 사업자등록번호 해시({@link Seller#purgePersonalDataOnRejection})를
+     * 반려 + 1년에 지운다. 같은 계정으로 다시 신청하면 상태가 반려가 아니라 걸리지 않는다. 탈퇴 해시({@code BrandWithdrawalPurger})는 승인 상태 계정이라 대상이 아니다.
+     */
+    @org.springframework.data.jpa.repository.Modifying(clearAutomatically = true)
+    @Query("UPDATE Seller s SET s.businessRegistrationNumber = NULL WHERE s.status = showroomz.api.seller.auth.type.SellerStatus.REJECTED "
+            + "AND s.businessRegistrationNumber IS NOT NULL AND s.processedAt < :cutoff")
+    int clearRejectionHashesBefore(@Param("cutoff") java.time.LocalDateTime cutoff);
     Optional<Seller> findByEmail(String email);
 
-    /** PG 지급대행 셀러 id 로 — 웹훅 {@code seller.changed}(44 토스 설계서 4-3). */
-    Optional<Seller> findByPgPartnerId(String pgPartnerId);
     boolean existsByEmail(String email);
     
     /**

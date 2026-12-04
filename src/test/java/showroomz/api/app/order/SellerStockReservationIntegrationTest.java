@@ -59,4 +59,27 @@ class SellerStockReservationIntegrationTest extends OrderPaymentTestSupport {
                 .andExpect(status().isOk());
         assertThat(stockOf(creamVariant)).isEqualTo(50);
     }
+
+    @Test
+    @DisplayName("통합 요청 C3 — 옵션 없는 상품(단일 옵션 name=null)은 stock 으로 재고를 바꾼다 · 예약 수량을 빼는 계산은 같다")
+    void singleVariantStockWithoutOptions() throws Exception {
+        jdbc.update("UPDATE product_variant SET name = NULL WHERE variant_id = ?", creamVariant.getVariantId());
+        setStock(creamVariant, 100);
+        Created reserved = placeCardOrder(creamVariant, 3);
+        assertThat(stockOf(creamVariant)).isEqualTo(97);
+
+        mockMvc.perform(put(SELLER_PRODUCTS + "/" + cream.getProductId()).header(HttpHeaders.AUTHORIZATION, brandToken)
+                        .contentType(MediaType.APPLICATION_JSON).content(toJson(Map.of("stock", 120))))
+                .andExpect(status().isOk());
+        assertThat(stockOf(creamVariant)).isEqualTo(117);
+        mockMvc.perform(get(SELLER_PRODUCTS + "/" + cream.getProductId()).header(HttpHeaders.AUTHORIZATION, brandToken))
+                .andExpect(jsonPath("$.variants[0].stock").value(120));
+
+        fake.willReturnNotFound(reserved.paymentId());
+        expirationService.expire(reserved.orderId(), LocalDateTime.now().plusMinutes(31));
+        mockMvc.perform(put(SELLER_PRODUCTS + "/" + cream.getProductId()).header(HttpHeaders.AUTHORIZATION, brandToken)
+                        .contentType(MediaType.APPLICATION_JSON).content(toJson(Map.of("stock", 40))))
+                .andExpect(status().isOk());
+        assertThat(stockOf(creamVariant)).isEqualTo(40);
+    }
 }

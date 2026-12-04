@@ -80,8 +80,17 @@ public class SellerContractController implements SellerContractControllerDocs {
 
     @Override
     @GetMapping("/{contractId}")
-    public ResponseEntity<ContractDetailResponse> getContract(@PathVariable Long contractId) {
-        return ResponseEntity.ok(sellerContractQueryService.getContract(getCurrentSellerEmail(), contractId));
+    public ResponseEntity<ContractDetailResponse> getContract(
+            @PathVariable Long contractId,
+            @RequestParam(value = "tab", required = false) ContractTab tab,
+            @RequestParam(value = "keyword", required = false) String keyword,
+            @RequestParam(value = "startDate", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam(value = "endDate", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
+            @RequestParam(value = "sort", required = false) ContractSortType sort) {
+        return ResponseEntity.ok(sellerContractQueryService.getContract(getCurrentSellerEmail(), contractId, tab, keyword,
+                startDate, endDate, sort));
     }
 
     @Override

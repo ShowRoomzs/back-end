@@ -113,14 +113,13 @@ public class MetricsFactsCalculator {
         Set<Long> creators = f.lines.stream().map(PaidLine::creatorId).collect(Collectors.toSet());
         Set<Long> brands = f.lines.stream().map(PaidLine::marketId).collect(Collectors.toSet());
         Set<Long> returningCreators = repository.creatorsOpenedBefore(creators, f.from);
-        Set<Long> returningBrands = repository.marketsOpenedBefore(brands, f.from);
         f.returningCreators = returningCreators;
         f.cumulativeByCreator = repository.openedCountByCreator(creators, f.to);
         // 설명 = 정의 + 이번 기간 값(시안 21 K2 「기간 중 공구 1건 이상 · 신규 1 · 재공구 4」)
         f.put(MetricKey.ACTIVE_CREATORS, Value.of(creators.size()).withNote(ACTIVE_LEAD + " · 신규 "
                 + (creators.size() - returningCreators.size()) + " · 재공구 " + returningCreators.size()));
-        f.put(MetricKey.ACTIVE_BRANDS, Value.of(brands.size()).withNote(ACTIVE_LEAD + " · 신규 "
-                + (brands.size() - returningBrands.size()) + " · 재공구 " + returningBrands.size()));
+        // 활성 브랜드는 시안 문구 그대로(통합 요청 D5) — 신규 · 재공구 분해는 인플루언서만 붙인다.
+        f.put(MetricKey.ACTIVE_BRANDS, Value.of(brands.size()).withNote(ACTIVE_LEAD));
 
         int window = adminProperties.getMetrics().getRegroupbuyWindowDays();
         f.groupBuys = repository.openedGroupBuys(f.from, f.to.plusDays(window));

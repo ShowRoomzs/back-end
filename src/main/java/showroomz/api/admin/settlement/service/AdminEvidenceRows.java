@@ -34,17 +34,29 @@ public class AdminEvidenceRows {
     private final SettlementPayoutRepository payoutRepository;
     private final SettlementRepository settlementRepository;
 
-    public record Rows(List<AdminSettlementDto.EvidenceItem> items, long operatorActionCount, long payoutBlockedCount) {
+    /**
+     * @param operatorActionCount 운영자 조치 = verifyPendingCount + issuePendingCount
+     * @param verifyPendingCount  대조 대기 — 인플루언서 세금계산서 확인 대기(어-24)
+     * @param issuePendingCount   발행 대기 — 브랜드 세금계산서(수정 포함) 발행 대기(어-24)
+     */
+    public record Rows(List<AdminSettlementDto.EvidenceItem> items, long operatorActionCount, long payoutBlockedCount,
+                       long verifyPendingCount, long issuePendingCount) {
     }
 
     public Rows build() {
+        return build(false);
+    }
+
+    /** @param byType 「항목별」 정렬(어-24) — 문서 유형순 → 기한 이른순. false 면 기한 이른순. */
+    public Rows build(boolean byType) {
         List<SettlementTaxDocument> documents = documentRepository.findOpen(TaxDocumentStatus.DONE);
         List<Long> settlementIds = new ArrayList<>(documents.stream().map(SettlementTaxDocument::getSettlementId).toList());
         Map<Long, Settlement> settlements = settlementRepository.findAllById(settlementIds.stream().distinct().toList())
                 .stream().collect(Collectors.toMap(Settlement::getId, Function.identity()));
 
         List<AdminSettlementDto.EvidenceItem> items = new ArrayList<>();
-        long operatorAction = 0;
+        long verifyPending = 0;
+        long issuePending = 0;
         long payoutBlocked = 0;
         for (SettlementTaxDocument d : documents) {
             Settlement s = settlements.get(d.getSettlementId());
@@ -52,9 +64,10 @@ public class AdminEvidenceRows {
                 continue;
             }
             boolean blocking = d.getType() == TaxDocumentType.CREATOR_TAX_INVOICE;
-            if ((blocking && d.getStatus() == TaxDocumentStatus.SUBMITTED)
-                    || (d.getType().isBrandInvoice() && d.getStatus() == TaxDocumentStatus.PENDING_ISSUE)) {
-                operatorAction++;
+            if (blocking && d.getStatus() == TaxDocumentStatus.SUBMITTED) {
+                verifyPending++;
+            } else if (d.getType().isBrandInvoice() && d.getStatus() == TaxDocumentStatus.PENDING_ISSUE) {
+                issuePending++;
             }
             if (blocking) {
                 payoutBlocked++;
@@ -65,10 +78,24 @@ public class AdminEvidenceRows {
                     d.getType().getLabel(), d.getType().getDirection(), d.getSubmittedAt(), d.getDueDate(),
                     d.getStatus().name(), d.getStatus().getLabel(), blocking ? "BLOCKING" : "NONE"));
         }
-        items.sort(Comparator.comparing(AdminSettlementDto.EvidenceItem::dueAt,
+        Comparator<AdminSettlementDto.EvidenceItem> byDue = Comparator.comparing(AdminSettlementDto.EvidenceItem::dueAt,
                         Comparator.nullsLast(Comparator.naturalOrder()))
                 .thenComparing(AdminSettlementDto.EvidenceItem::settlementId)
-                .thenComparing(item -> item.documentId() == null ? Long.MAX_VALUE : item.documentId()));
-        return new Rows(items, operatorAction, payoutBlocked);
+                .thenComparing(item -> item.documentId() == null ? Long.MAX_VALUE : item.documentId());
+        items.sort(byType ? Comparator.comparing((AdminSettlementDto.EvidenceItem item) -> typeOrder(item.type()))
+                .thenComparing(byDue) : byDue);
+        return new Rows(items, verifyPending + issuePending, payoutBlocked, verifyPending, issuePending);
+    }
+
+    /** 항목별 정렬 순서 — enum 선언 순(원천징수영수증 · 인플루언서 세금계산서 · 브랜드 세금계산서 · 수정세금계산서). */
+    private static int typeOrder(String documentType) {
+        if (documentType == null) {
+            return Integer.MAX_VALUE;
+        }
+        try {
+            return TaxDocumentType.valueOf(documentType).ordinal();
+        } catch (IllegalArgumentException e) {
+            return Integer.MAX_VALUE;
+        }
     }
 }

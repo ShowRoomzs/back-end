@@ -89,7 +89,13 @@ public final class AdminTransactionDto {
             String deductionReason,
             @Schema(description = "B2 인용하면 생길 운임 환급 예정액 — 인용할 수 있을 때만(canAcceptDispute). 그 밖은 null. "
                     + "인용 환불액(disputeRefundAmount)과 따로 운임 환급으로 나간다(원래 결제액을 넘으면 운영자 계좌 송금)", nullable = true)
-            DisputePreview disputePreview
+            DisputePreview disputePreview,
+            @Schema(description = "통과분 상품 금액(어-14) — 같은 요청(회수 묶음)에서 반려되지 않은 항목의 단가 × 수량 합. 환불액 계산의 출발점"
+                    + "(최초 배송비 · 운임 차감 전). 반품만 · 검수 전이면 null", example = "54400", nullable = true)
+            Long passedGoodsAmount,
+            @Schema(description = "요청 단위 환불 집행 시각(어-14) — 이 요청(회수 묶음)의 검수 통과 환불이 집행된 시각. 집행 전 · 환불 없음이면 null",
+                    nullable = true)
+            LocalDateTime refundExecutedAt
     ) {
     }
 

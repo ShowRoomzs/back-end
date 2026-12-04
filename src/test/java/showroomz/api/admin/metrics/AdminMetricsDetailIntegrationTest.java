@@ -195,7 +195,8 @@ class AdminMetricsDetailIntegrationTest extends SettlementTestSupport {
         Map<String, JsonNode> week = rows(json(adminGet(METRICS + "?preset=CUSTOM&from=" + LocalDate.now().minusDays(6)
                 + "&to=" + LocalDate.now() + "&tab=SUPPLY").andExpect(status().isOk())));
         assertThat(week.get("ACTIVE_CREATORS").get("note").asText()).isEqualTo("기간 중 공구 1건 이상 · 신규 1 · 재공구 0");
-        assertThat(week.get("ACTIVE_BRANDS").get("note").asText()).isEqualTo("기간 중 공구 1건 이상 · 신규 1 · 재공구 0");
+        // 활성 브랜드는 시안 문구 그대로(통합 요청 D5) — 신규 · 재공구 분해는 인플루언서만
+        assertThat(week.get("ACTIVE_BRANDS").get("note").asText()).isEqualTo("기간 중 공구 1건 이상");
     }
 
     @Test

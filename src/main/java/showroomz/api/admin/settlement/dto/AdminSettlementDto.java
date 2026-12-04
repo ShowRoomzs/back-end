@@ -87,7 +87,13 @@ public final class AdminSettlementDto {
             @Schema(description = "[증빙] 운영자 조치 필요(확인 대기 + 발행 대기)") Long operatorActionCount,
             @Schema(description = "[증빙] 지급을 막는 문서 수") Long payoutBlockedCount,
             @Schema(description = "[차감] 미회수 건수") Long unrecoverableCount,
-            @Schema(description = "[차감] 미회수 금액") Long unrecoverableAmount) {
+            @Schema(description = "[차감] 미회수 금액") Long unrecoverableAmount,
+            @Schema(description = "[분배 실패] 수취자별 실패 건수(통합 요청 C11) — failedPayeeLabel 의 구조값. 실패가 없는 수취자는 빠진다",
+                    example = "{\"CREATOR\": 2, \"BRAND\": 1}") Map<SettlementPayee, Long> failedPayeeCounts,
+            @Schema(description = "[증빙] 대조 대기 — 인플루언서 세금계산서 확인 대기(어-24 · operatorActionCount 의 한 부분)")
+            Long verifyPendingCount,
+            @Schema(description = "[증빙] 발행 대기 — 브랜드 세금계산서 발행 대기(어-24 · operatorActionCount 의 나머지)")
+            Long issuePendingCount) {
     }
 
     @Schema(name = "AdminSettlementSummary")
@@ -185,8 +191,8 @@ public final class AdminSettlementDto {
             @JsonProperty("return") @Schema(description = "반품 차감") SettlementPartyDto.AmountCount returned,
             SettlementPartyDto.AmountCount deliveryException,
             long confirmedSalesAmount,
-            RateAmount pgFee,
-            RateAmount platformFee,
+            PgFee pgFee,
+            PlatformFee platformFee,
             @Schema(description = "원래 리워드 — rewardAmount 와 다르면 합의로 바뀐 것") long originalRewardAmount,
             long rewardAmount,
             RateAmount rewardVat,
@@ -215,6 +221,18 @@ public final class AdminSettlementDto {
 
     @Schema(name = "AdminSettlementRateAmount")
     public record RateAmount(BigDecimal rate, long amount) {
+    }
+
+    @Schema(name = "AdminSettlementPgFee")
+    public record PgFee(BigDecimal rate, long amount,
+                        @Schema(description = "요율이 잠정값인가(어-19) — PG 계약 요율 확정 전(settlement.pg-fee-rate-provisional). "
+                                + "true 면 「잠정」 표시", example = "true") boolean provisional) {
+    }
+
+    @Schema(name = "AdminSettlementPlatformFee")
+    public record PlatformFee(BigDecimal rate, long amount,
+                              @Schema(description = "정상 요율(베타 종료 후) — 파트너 분해 「정상 2%」와 같은 값(어-19)", example = "0.02")
+                              BigDecimal normalRate) {
     }
 
     @Schema(name = "AdminSettlementAppliedClawback")
@@ -289,7 +307,21 @@ public final class AdminSettlementDto {
             @Schema(nullable = true) String failCode,
             @Schema(nullable = true) String failReason,
             @Schema(nullable = true) String pgReference,
-            @Schema(description = "재분배 횟수") int attempt) {
+            @Schema(description = "재분배 횟수") int attempt,
+            @Schema(description = "지시한 PG — TOSS · INICIS(시뮬레이터는 null · 60 이니시스 전환 계획서 D-12)", nullable = true, example = "INICIS")
+            String pgProvider,
+            @Schema(description = "PG 지급일 — 「{날짜} 지급 예정」(이니시스는 예정일 전 영업일에 지시하고 이 날 송금)", nullable = true)
+            LocalDate pgPayoutDate,
+            @Schema(description = "같은 지급 묶음으로 나간 정산 수(이 정산 포함) — 이니시스는 수취자 · 지급일마다 합계 1건으로 보낸다. 묶음 실패는 이 정산들을 "
+                    + "함께 실패시킨다(60 이니시스 전환 계획서 6절). 묶음이 없으면 null", nullable = true, example = "2")
+            Integer groupSettlementCount,
+            @Schema(description = "회원 정보의 현재 계좌(어-21) — 재분배 모달 「현재 계좌로 다시 지급」의 대상. 스냅샷과 비교해 바뀌었는지 본다. "
+                    + "플랫폼 행 · 등록 계좌 없음이면 null", nullable = true)
+            ProfileAccount currentProfileAccount) {
+    }
+
+    @Schema(name = "AdminSettlementProfileAccount", description = "회원 정보의 현재 정산 계좌 — 어드민은 전체 노출(기본정보 정책)")
+    public record ProfileAccount(String bankName, String accountNumber, String accountHolder) {
     }
 
     @Schema(name = "AdminSettlementPayoutCheck",
@@ -304,8 +336,13 @@ public final class AdminSettlementDto {
                               @Schema(description = "앞 8 · 뒤 4 마스킹") String approvalNumber, LocalDate issuedDate,
                               LocalDate dueDate, LocalDateTime submittedAt, LocalDateTime verifiedAt, String rejectReason,
                               String rejectReasonLabel, String fileName, TaxDocumentActions actions,
-                              @Schema(description = "공급받는자(M4 · 설계 6-5 · 58 계획 5-19) — 브랜드 세금계산서만(받는 쪽 = 운영사). "
-                                      + "인플루언서 세금계산서 · 영수증은 null", nullable = true) Recipient recipient) {
+                              @Schema(description = "공급받는자(M4 · 설계 6-5 · 58 계획 5-19) — 운영사가 받는 세금계산서(브랜드 세금계산서 · "
+                                      + "인플루언서 사업자 세금계산서). 원천징수영수증은 null", nullable = true) Recipient recipient,
+                              @Schema(description = "발행 방식(통합 요청 C10) — SYSTEM: 시스템이 만든다(원천징수영수증) · MANUAL: 사람이 발행하고 "
+                                      + "승인번호 · 파일을 등록한다(인플루언서 세금계산서 = 인플루언서 · 브랜드 세금계산서 = 운영자)",
+                                      example = "MANUAL") String issueMethod,
+                              @Schema(description = "확인 처리자 이름(어-23) — 확인 전 · 시스템 처리면 null", nullable = true)
+                              String verifiedByName) {
     }
 
     @Schema(name = "AdminSettlementTaxRecipient", description = "세금계산서 공급받는자 — 운영사 사업자 정보(company.*)")
@@ -377,7 +414,13 @@ public final class AdminSettlementDto {
             String payoutBasis,
             @Schema(nullable = true) LocalDateTime paidAt,
             @Schema(description = "지급 보류 사유(인플루언서 행) — 확정 전 · 보류 없음이면 []") List<BlockReason> blockReasons,
-            @Schema(description = "분배 실패 행 — PAYOUT_FAILED 일 때 첫 실패 행", nullable = true) FailedPayout failedPayout) {
+            @Schema(description = "분배 실패 행 — PAYOUT_FAILED 일 때 첫 실패 행", nullable = true) FailedPayout failedPayout,
+            @Schema(description = "계정 이용 정지로 지급이 보류된 수취자(통합 요청 C9) — BRAND · CREATOR. 둘 다면 브랜드. 정지 보류가 없으면 null",
+                    nullable = true, example = "BRAND") SettlementPayee suspensionPayee,
+            @Schema(description = "그 정지의 사유 라벨 — 브랜드 상세 sanction.reasonLabel 과 같다", nullable = true, example = "정산 정보 불일치")
+            String suspensionReasonLabel,
+            @Schema(description = "정지 처리자 이름", nullable = true) String suspendedByName,
+            @Schema(description = "정지 시각", nullable = true) LocalDateTime suspendedAt) {
     }
 
     @Schema(name = "AdminSettlementBlockReason")

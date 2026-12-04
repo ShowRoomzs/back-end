@@ -462,11 +462,14 @@ class ConsumerSanctionIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("[56 B4] 사유 목록의 정지 모달 미리보기 — 이의 신청 3영업일 · 소명 검토 미정 null(설정하면 그 값) · 미리보기 기한 = 지금 정지하면 "
-            + "저장되는 기한")
+    @DisplayName("[56 B4 · 2026-11-29] 사유 목록의 정지 모달 미리보기 — 소비자 이의 신청은 통지 후 7일(달력일) · 소명 검토 미정 null(설정하면 그 값) · "
+            + "미리보기 기한 = 지금 정지하면 저장되는 기한")
     void reasonOptionsSuspensionTermPreview() throws Exception {
         JsonNode term = fetchReasonOptions().path("suspensionTerm");
-        assertThat(term.path("appealBusinessDays").asInt()).isEqualTo(3);
+        assertThat(term.path("appealBusinessDays").isNull() || term.path("appealBusinessDays").isMissingNode()).isTrue();
+        assertThat(term.path("appealDays").asInt()).isEqualTo(7);
+        assertThat(term.path("appealDayUnit").asText()).isEqualTo("CALENDAR_DAY");
+        assertThat(term.path("appealPeriodLabel").asText()).isEqualTo("통지 후 7일");
         assertThat(term.path("appealReviewBusinessDays").isNull() || term.path("appealReviewBusinessDays").isMissingNode())
                 .isTrue();
         String preview = term.path("appealDeadlineAt").asText();
@@ -507,14 +510,15 @@ class ConsumerSanctionIntegrationTest extends IntegrationTestSupport {
             assertThat(AdminSuspensionTermPreview.of(termPolicy, LocalDateTime.of(2026, 10, 9, 10, 0)).appealDeadlineAt())
                     .isEqualTo(LocalDateTime.of(2026, 10, 15, 23, 59, 59));
 
-            // API — 오늘 기준 다음 영업일을 공휴일로 넣어도 미리보기가 같은 계산(공휴일 반영)으로 나온다
+            // 소비자 API — 통지받은 날부터 7일(달력일 · 2026-11-29 수정 요청 1)이라 공휴일을 넣어도 기한이 밀리지 않는다
             LocalDate nextBusinessDay = businessCalendar.addBusinessDays(LocalDate.now(), 1);
             businessCalendar.replaceRegisteredHolidays(Set.of(nextBusinessDay));
-            LocalDateTime before = AdminSuspensionTermPreview.of(termPolicy, LocalDateTime.now()).appealDeadlineAt();
+            LocalDateTime before = AdminSuspensionTermPreview.ofUser(termPolicy, LocalDateTime.now()).appealDeadlineAt();
             String fetched = fetchReasonOptions().at("/suspensionTerm/appealDeadlineAt").asText();
-            LocalDateTime after = AdminSuspensionTermPreview.of(termPolicy, LocalDateTime.now()).appealDeadlineAt();
-            assertThat(LocalDateTime.parse(fetched.replace("Z", ""))).isIn(before, after).isAfter(nextBusinessDay.atStartOfDay());
-            assertThat(LocalDateTime.parse(fetched.replace("Z", "")).toLocalDate()).isNotEqualTo(nextBusinessDay);
+            LocalDateTime after = AdminSuspensionTermPreview.ofUser(termPolicy, LocalDateTime.now()).appealDeadlineAt();
+            assertThat(LocalDateTime.parse(fetched.replace("Z", ""))).isIn(before, after);
+            assertThat(AdminSuspensionTermPreview.ofUser(termPolicy, thursday).appealDeadlineAt())
+                    .isEqualTo(LocalDateTime.of(2026, 10, 15, 23, 59, 59));
         } finally {
             businessCalendar.replaceRegisteredHolidays(Set.of());
         }
@@ -598,10 +602,12 @@ class ConsumerSanctionIntegrationTest extends IntegrationTestSupport {
 
     // ------------------------------------------------------------------ 헬퍼
 
+    /** 종료일은 필수다(2026-11-29 수정 요청 2) — 테스트는 일주일 뒤로 둔다. */
     private ResultActions suspend(Users target, String reason, String detail) throws Exception {
+        String endsOn = showroomz.global.utils.KstDates.today().plusDays(7).toString();
         String body = detail == null
-                ? "{\"reason\":\"" + reason + "\"}"
-                : "{\"reason\":\"" + reason + "\",\"reasonDetail\":\"" + detail + "\"}";
+                ? "{\"reason\":\"" + reason + "\",\"endsOn\":\"" + endsOn + "\"}"
+                : "{\"reason\":\"" + reason + "\",\"reasonDetail\":\"" + detail + "\",\"endsOn\":\"" + endsOn + "\"}";
         return mockMvc.perform(post(ADMIN + "/" + target.getId() + "/suspend").contentType(MediaType.APPLICATION_JSON)
                 .header(HttpHeaders.AUTHORIZATION, adminToken).content(body));
     }

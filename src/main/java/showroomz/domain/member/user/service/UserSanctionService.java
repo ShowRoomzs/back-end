@@ -50,7 +50,10 @@ public class UserSanctionService {
         return suspend(userId, reason, reasonDetail, null, operatorId, operatorName, now);
     }
 
-    /** 정지 — 종료일(포함)이 있으면 다음 날 00:00 자동 해제 · 이의 신청 기한 = 통지 + N영업일(1021 기-02). */
+    /**
+     * 정지 — 종료일(포함) 다음 날 00:00 자동 해제 · 이의 신청 기한 = 통지일 + 7일(소비자 약관 제32조①). 종료일 필수는 어드민 API 가
+     * 검사한다({@code SanctionTermPolicy#requireUserEndsOn}) — 이 메서드는 내부 경로(테스트 · 이관)를 위해 비어 있어도 받는다.
+     */
     public UserSanction suspend(Long userId, UserSuspensionReason reason, String reasonDetail, java.time.LocalDate endsOn,
                                 Long operatorId, String operatorName, LocalDateTime now) {
         java.time.LocalDate term = termPolicy.requireEndsOn(endsOn, now);
@@ -71,7 +74,7 @@ public class UserSanctionService {
 
         UserSanction sanction = sanctionRepository.save(
                 UserSanction.suspend(userId, reason, detail, operatorId, operatorName, now));
-        sanction.applyTerm(term, termPolicy.appealDeadline(now));
+        sanction.applyTerm(term, termPolicy.userAppealDeadline(now));
         transition(user, UserStatus.SUSPENDED, reason.name());
         historyRecorder.byOperator(userId, UserAdminEventType.SUSPENDED, operatorId, operatorName, sanction.reasonText(),
                 UserAdminHistoryRecorder.REF_SANCTION, sanction.getId(), now);

@@ -101,7 +101,7 @@ public final class SellerSettlementDto {
             @Schema(description = "명세 미리보기 5건 — 주문번호 내림차순") List<Item> items,
             long itemTotalCount,
             Actions actions,
-            @Schema(description = "내 지급 행 보류 이유 — 「지급 정지 · 계정 이용 정지 중 — 정지가 풀리면 다음 영업일에 지급」(S5)", nullable = true) PayoutHoldView payoutHold
+            @Schema(description = "내 지급 행 보류 이유 — 「계정 이용 정지 · 지급 정지 중 — 정지가 풀리면 다음 영업일에 지급」(S5)", nullable = true) PayoutHoldView payoutHold
     ) {
     }
 

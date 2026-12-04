@@ -64,6 +64,7 @@ public class AdminClaimService {
     private final BusinessCalendar businessCalendar;
     private final ActOnBehalfPolicy actOnBehalfPolicy;
     private final OrderSettlementReader settlementReader;
+    private final showroomz.domain.order.repository.OrderRefundTaskRepository refundTaskRepository;
 
     @Transactional(readOnly = true)
     public PageResponse<AdminTransactionDto.ClaimListItem> getClaims(Long marketId, ClaimTab tab, Set<ClaimType> types,
@@ -128,7 +129,30 @@ public class AdminClaimService {
                                 s.statusLabel(), s.confirmedAt(), isDeductedOnPass(claim)))
                         .orElse(null),
                 deductionReason(claim),
-                acceptable ? disputePreview(claimService.previewDisputeFreight(claimId)) : null);
+                acceptable ? disputePreview(claimService.previewDisputeFreight(claimId)) : null,
+                passedGoodsAmount(claim), refundExecutedAt(claim));
+    }
+
+    /** 통과분 상품 금액(어-14) — 반품 ∧ 검수 끝(통과 · 반려 판정이 났다). 같은 회수 묶음의 반려되지 않은 항목 합. */
+    private Long passedGoodsAmount(OrderClaim claim) {
+        if (claim.getType() != ClaimType.RETURN || claim.getInspectedAt() == null) {
+            return null;
+        }
+        List<OrderClaim> siblings = claim.getCollection() == null ? List.of(claim)
+                : claimRepository.findByCollectionId(claim.getCollection().getId());
+        return siblings.stream().filter(c -> c.getRejectedAt() == null && c.getOrderProduct() != null)
+                .mapToLong(c -> (long) c.getOrderProduct().getPrice() * c.getQuantity()).sum();
+    }
+
+    /** 요청 단위 환불 집행 시각(어-14) — 검수 통과 환불 작업(source = CLAIM_RETURN_PASSED · source_id = 회수 묶음)의 집행 시각. */
+    private LocalDateTime refundExecutedAt(OrderClaim claim) {
+        if (claim.getCollection() == null) {
+            return null;
+        }
+        return refundTaskRepository.findBySourceAndSourceIdOrderByIdAsc(
+                        showroomz.domain.order.type.RefundTaskSource.CLAIM_RETURN_PASSED, claim.getCollection().getId())
+                .stream().map(showroomz.domain.order.entity.OrderRefundTask::getExecutedAt)
+                .filter(java.util.Objects::nonNull).max(java.util.Comparator.naturalOrder()).orElse(null);
     }
 
     private static AdminTransactionDto.DisputePreview disputePreview(OrderClaimService.DisputeFreightPreview preview) {

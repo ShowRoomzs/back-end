@@ -174,7 +174,7 @@ public class AdminUserService {
                 Arrays.stream(UserPrivacyAccessReason.values())
                         .map(r -> AdminReasonOption.label(r.name(), r.getLabel()))
                         .toList(),
-                AdminSuspensionTermPreview.of(termPolicy, LocalDateTime.now()));
+                AdminSuspensionTermPreview.ofUser(termPolicy, LocalDateTime.now()));
     }
 
     /** 처리 이력 전체(51-6 설계서 7-2) — 원천 넷을 메모리에서 합친 뒤 자른다. */

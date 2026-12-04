@@ -26,6 +26,14 @@ public interface ContractRepositoryCustom {
                                    ContractSortType sort,
                                    Pageable pageable);
 
+    /** 계약 상세 이전 · 다음(통합 요청 D3) — {@link #searchForSeller}와 같은 조건 · 정렬의 id 전체. 한 브랜드의 계약은 수십~수백 건이다. */
+    java.util.List<Long> findOrderedIdsForSeller(Long marketId,
+                                                 ContractTab tab,
+                                                 String keyword,
+                                                 LocalDate startDate,
+                                                 LocalDate endDate,
+                                                 ContractSortType sort);
+
     /**
      * 스튜디오 계약 목록(§27 설계서 2-1).
      *

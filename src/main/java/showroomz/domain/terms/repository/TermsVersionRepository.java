@@ -39,6 +39,14 @@ public interface TermsVersionRepository extends JpaRepository<TermsVersion, Long
             @Param("types") java.util.Collection<showroomz.domain.terms.type.TermsType> types,
             @Param("targets") java.util.Collection<showroomz.domain.terms.type.TermsTarget> targets);
 
+    /** 동의 기록(통합 요청 C2) — 지금 시행 중인 버전 중 유형 · 대상이 맞는 것. 후속 문서로 대체된 문서는 뺀다. */
+    @Query("select v from TermsVersion v join fetch v.document d where v.status = :status and d.superseded = false"
+            + " and d.type in :types and d.target in :targets")
+    List<TermsVersion> findAllInEffectByTypesAndTargets(
+            @Param("status") TermsVersionStatus status,
+            @Param("types") java.util.Collection<showroomz.domain.terms.type.TermsType> types,
+            @Param("targets") java.util.Collection<showroomz.domain.terms.type.TermsTarget> targets);
+
     /** 소비자 화면 — 시행중 버전만 노출한다. 문서 정보를 함께 쓰므로 조인해 가져온다 (기획 §21-6) */
     @Query("select v from TermsVersion v join fetch v.document d where v.status = :status")
     List<TermsVersion> findAllByStatusWithDocument(@Param("status") TermsVersionStatus status);

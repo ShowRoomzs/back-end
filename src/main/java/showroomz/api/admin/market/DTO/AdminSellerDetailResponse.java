@@ -79,8 +79,9 @@ public class AdminSellerDetailResponse {
     @Schema(description = "사업자 등록번호 (반려 시 null/파기)", example = "123-45-67890")
     private String businessRegistrationNumber;
 
-    @Schema(description = "사업자등록번호 일방향 해시 (반려 시에만 반환, 복원 불가)", example = "a3f9c210...")
-    private String businessRegistrationNumberHash;
+    @Schema(description = "이전 반려 이력(12-03 수정요청 A-2) — 같은 사업자등록번호로 반려된 이전 신청, 최근 반려 순. 없으면 빈 배열. "
+            + "참고용이다(신청을 막지 않는다). 반려 + 1년이 지난 반려는 해시가 지워져 나오지 않는다")
+    private java.util.List<showroomz.api.admin.common.PreviousRejection> previousRejections;
 
     @Schema(description = "업태", example = "도매 및 소매업")
     private String businessCategory;

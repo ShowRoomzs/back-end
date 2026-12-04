@@ -14,7 +14,7 @@ public class PurchaseOrderTemplateDto {
             @Schema(description = "저장된(없으면 기본 8종) 구성 — 순서가 곧 열 순서",
                     example = "[\"ORDER_NUMBER\", \"RECIPIENT\", \"PHONE\", \"ZIP_CODE\", \"ADDRESS\", \"PRODUCT_NAME\", \"OPTION\", \"QUANTITY\"]")
             List<PurchaseOrderColumn> columns,
-            @Schema(description = "선택 가능한 전체 컬럼 13종 — enum 선언 순서") List<Available> available
+            @Schema(description = "선택 가능한 전체 컬럼 16종 — enum 선언 순서") List<Available> available
     ) {
         @Schema(name = "PurchaseOrderColumnOption")
         public record Available(

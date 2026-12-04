@@ -216,7 +216,8 @@ public class AdminMetricsQueryService {
         switch (tab) {
             case SUPPLY -> {
                 key = MetricKey.CONTRACTS_CONCLUDED;
-                if (unit == MetricsUnit.DAY && period.days() >= 14) {
+                // 시안 K2 「주별 계약 체결」 — 7일 기간에도 주 단위(통합 요청 D5).
+                if (unit == MetricsUnit.DAY && period.days() >= 7) {
                     unit = MetricsUnit.WEEK;
                 }
                 value = (f, b) -> (double) f.concluded.stream()

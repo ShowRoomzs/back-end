@@ -8,6 +8,7 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import showroomz.api.seller.order.service.PurchaseOrderExcelWriter.Line;
+import showroomz.api.seller.order.service.PurchaseOrderExcelWriter.SummaryItem;
 import showroomz.domain.order.type.PurchaseOrderColumn;
 
 import java.io.ByteArrayInputStream;
@@ -26,11 +27,12 @@ class PurchaseOrderExcelWriterTest {
     private final PurchaseOrderExcelWriter writer = new PurchaseOrderExcelWriter();
 
     @Test
-    @DisplayName("13종 컬럼이 각자 자기 값으로 채워진다 — 수량·결제금액은 숫자 셀 · 주문일시는 분까지")
+    @DisplayName("16종 컬럼이 각자 자기 값으로 채워진다 — 수량·결제금액은 숫자 셀 · 주문일시는 분까지")
     void everyColumnMapsToItsValue() throws IOException {
         List<PurchaseOrderColumn> columns = Arrays.asList(PurchaseOrderColumn.values());
         Line line = new Line("20261003-000001", "20261003-000001-01", "김수민", "010-1234-5678", "06234",
-                "서울 강남구 테헤란로 000 12층", "글로우 크림 50ml", "기본", 2, "문 앞에 놓아주세요",
+                "서울 강남구 테헤란로 000 12층", "서울 강남구 테헤란로 000", "12층", "글로우 크림 50ml", "기본", 2,
+                "글로우 크림 50ml [기본] - 2개, 에코백 - 1개", "문 앞에 놓아주세요",
                 "글로우 크림 앵콜 공구", PAID_AT, 54_400);
 
         try (Workbook workbook = read(writer.write(columns, List.of(line)))) {
@@ -48,6 +50,10 @@ class PurchaseOrderExcelWriterTest {
             assertThat(text(row, columns, PurchaseOrderColumn.PHONE)).isEqualTo("010-1234-5678");
             assertThat(text(row, columns, PurchaseOrderColumn.ZIP_CODE)).isEqualTo("06234");
             assertThat(text(row, columns, PurchaseOrderColumn.ADDRESS)).isEqualTo("서울 강남구 테헤란로 000 12층");
+            assertThat(text(row, columns, PurchaseOrderColumn.BASE_ADDRESS)).isEqualTo("서울 강남구 테헤란로 000");
+            assertThat(text(row, columns, PurchaseOrderColumn.DETAIL_ADDRESS)).isEqualTo("12층");
+            assertThat(text(row, columns, PurchaseOrderColumn.PRODUCT_SUMMARY))
+                    .isEqualTo("글로우 크림 50ml [기본] - 2개, 에코백 - 1개");
             assertThat(text(row, columns, PurchaseOrderColumn.PRODUCT_NAME)).isEqualTo("글로우 크림 50ml");
             assertThat(text(row, columns, PurchaseOrderColumn.OPTION)).isEqualTo("기본");
             assertThat(text(row, columns, PurchaseOrderColumn.DELIVERY_MEMO)).isEqualTo("문 앞에 놓아주세요");
@@ -65,9 +71,10 @@ class PurchaseOrderExcelWriterTest {
     @DisplayName("열 순서는 요청 순서를 따른다 · null 값은 빈 칸으로")
     void columnOrderAndNulls() throws IOException {
         List<PurchaseOrderColumn> columns = List.of(PurchaseOrderColumn.QUANTITY, PurchaseOrderColumn.DELIVERY_MEMO,
-                PurchaseOrderColumn.ORDERED_AT, PurchaseOrderColumn.RECIPIENT);
-        Line line = new Line("20261003-000001", null, "김수민", null, null, null, "글로우 세럼 30ml", null, 1,
-                null, null, null, 24_000);
+                PurchaseOrderColumn.ORDERED_AT, PurchaseOrderColumn.RECIPIENT, PurchaseOrderColumn.BASE_ADDRESS,
+                PurchaseOrderColumn.DETAIL_ADDRESS);
+        Line line = new Line("20261003-000001", null, "김수민", null, null, null, null, null, "글로우 세럼 30ml", null, 1,
+                null, null, null, null, 24_000);
 
         try (Workbook workbook = read(writer.write(columns, List.of(line, line)))) {
             Sheet sheet = workbook.getSheetAt(0);
@@ -78,7 +85,22 @@ class PurchaseOrderExcelWriterTest {
             assertThat(row.getCell(1).getStringCellValue()).isEmpty();
             assertThat(row.getCell(2).getStringCellValue()).isEmpty();
             assertThat(row.getCell(3).getStringCellValue()).isEqualTo("김수민");
+            assertThat(row.getCell(4).getStringCellValue()).isEmpty();
+            assertThat(row.getCell(5).getStringCellValue()).isEmpty();
         }
+    }
+
+    @Test
+    @DisplayName("상품정보 — 「상품명 [옵션] - 수량개」를 「, 」로 잇는다 · 옵션이 없거나 공백이면 대괄호를 찍지 않는다")
+    void productSummaryFormat() {
+        assertThat(PurchaseOrderExcelWriter.productSummary(List.of(
+                new SummaryItem("맨투맨 티셔츠", "블랙 / L", 2),
+                new SummaryItem("에코백", null, 1),
+                new SummaryItem("양말", " ", 3))))
+                .isEqualTo("맨투맨 티셔츠 [블랙 / L] - 2개, 에코백 - 1개, 양말 - 3개");
+        assertThat(PurchaseOrderExcelWriter.productSummary(List.of(new SummaryItem("에코백", "", 1))))
+                .isEqualTo("에코백 - 1개");
+        assertThat(PurchaseOrderExcelWriter.productSummary(List.of())).isEmpty();
     }
 
     @Test
