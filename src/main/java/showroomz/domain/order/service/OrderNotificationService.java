@@ -128,7 +128,8 @@ public class OrderNotificationService {
         publisher.publish(NotificationCommand.toUser(group.getOrder().getUser().getId(), NotificationType.ORDER_STALL_CHOICE_OPENED)
                 .actorType(NotificationActorType.SYSTEM)
                 .title(product + " 배송 추적이 멈췄어요 · 재발송 또는 환불을 선택해 주세요")
-                .emphasis("재발송 또는 환불")
+                // C11 — 굵게는 대상(상품명 · 쇼룸명 · 금액)만.
+                .emphasis(line == null ? null : product)
                 .body("처리 방법 선택 필요")
                 .targetType(NotificationTargetType.ORDER_GROUP).targetId(group.getId())
                 .imageKind(NotificationImageKind.THUMB).imageRef(line == null ? null : line.imageUrl())
@@ -146,7 +147,7 @@ public class OrderNotificationService {
         String kind = claim.getType() == ClaimType.EXCHANGE ? "교환" : "반품";
         Long collectionId = claim.getCollection() == null ? claim.getId() : claim.getCollection().getId();
         publisher.publish(claimCommand(claim, NotificationType.CLAIM_INVOICE_EXPIRED,
-                "회수 송장이 등록되지 않아 " + product + " " + kind + " 신청이 취소되었어요", kind + " 신청이 취소", image,
+                "회수 송장이 등록되지 않아 " + product + " " + kind + " 요청이 취소되었어요", product, image,
                 collectionId, "CLAIM_INVOICE_EXPIRED:" + collectionId, null, null));
     }
 

@@ -65,25 +65,26 @@ public class UserSanctionNotifier {
     }
 
     public void suspended(Long userId, String appReasonLabel) {
-        inbox(userId, NotificationType.USER_ACCOUNT_SUSPENDED, "계정 이용이 정지되었어요 · 사유: " + appReasonLabel);
+        inbox(userId, NotificationType.USER_ACCOUNT_SUSPENDED, "계정 이용이 정지되었어요 · 사유: " + appReasonLabel, "계정 이용");
         send(userId, "SUSPENDED", PushMessage.of("계정 이용이 정지되었어요",
                 "사유: " + appReasonLabel + " · 진행 중인 주문은 그대로 이용할 수 있어요", null,
                 "type", DATA_TYPE, "event", "SUSPENDED"));
     }
 
     public void released(Long userId) {
-        inbox(userId, NotificationType.USER_ACCOUNT_RELEASED, "계정 이용 정지가 해제되었어요");
+        inbox(userId, NotificationType.USER_ACCOUNT_RELEASED,
+                "계정 이용 정지가 해제되었어요 · 지금부터 모든 기능을 다시 이용할 수 있어요", "계정 이용 정지");
         send(userId, "RELEASED", PushMessage.of("계정 이용 정지가 해제되었어요", "지금부터 모든 기능을 다시 이용할 수 있어요", null,
                 "type", DATA_TYPE, "event", "RELEASED"));
     }
 
     /** 알림함(C11) 행 — 푸시는 위에서 계정 상태 표식으로 따로 보낸다(앱이 상태를 다시 읽는다). */
-    private void inbox(Long userId, NotificationType type, String title) {
+    private void inbox(Long userId, NotificationType type, String title, String emphasis) {
         if (notificationPublisher == null) {
             return;
         }
         notificationPublisher.publish(NotificationCommand.toUser(userId, type).actorType(NotificationActorType.OPERATOR)
-                .title(title).imageKind(NotificationImageKind.ICON)
+                .title(title).emphasis(emphasis).imageKind(NotificationImageKind.ICON)
                 .targetType(NotificationTargetType.ACCOUNT_STATUS).skipPush(true).build());
     }
 
