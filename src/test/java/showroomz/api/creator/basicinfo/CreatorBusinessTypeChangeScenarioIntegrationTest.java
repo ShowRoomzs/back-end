@@ -419,7 +419,10 @@ class CreatorBusinessTypeChangeScenarioIntegrationTest extends SettlementTestSup
             assertThat(creatorRow.at("/requester/id").asLong()).isEqualTo(creator.getId());
             assertThat(creatorRow.at("/requester/name").asText()).isEqualTo("글로우_지민");
             assertThat(creatorRow.has("brandName") && !creatorRow.get("brandName").isNull()).isFalse();
-            assertThat(creatorRow.at("/slaExceeded").asBoolean()).isTrue();
+            assertThat(creatorRow.at("/slaExceeded").asBoolean())
+                    .as("49h 소급한 인플루언서 요청은 SLA 초과여야 한다 — requestedAt=%s · now=%s",
+                            creatorRow.at("/requestedAt").asText(), java.time.Instant.now())
+                    .isTrue();
             assertThat(creatorRow.at("/elapsedText").asText()).isNotBlank();
             JsonNode brandRow = pending.at("/content/0");
             assertThat(brandRow.at("/requester/type").asText()).isEqualTo("BRAND");
