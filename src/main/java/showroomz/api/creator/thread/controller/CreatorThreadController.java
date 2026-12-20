@@ -50,6 +50,13 @@ public class CreatorThreadController implements CreatorThreadControllerDocs {
     }
 
     @Override
+    @GetMapping("/v1/creator/threads/{threadId}/header")
+    public ResponseEntity<showroomz.api.creator.thread.dto.ThreadHeaderResponse> getHeader(
+            @PathVariable("threadId") Long threadId) {
+        return ResponseEntity.ok(creatorThreadService.getHeader(getCurrentUserEmail(), threadId));
+    }
+
+    @Override
     @GetMapping("/v1/creator/threads/{threadId}/messages")
     public ResponseEntity<MessageListResponse> getMessages(
             @PathVariable("threadId") Long threadId,

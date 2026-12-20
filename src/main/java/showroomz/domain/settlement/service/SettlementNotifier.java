@@ -73,9 +73,9 @@ public class SettlementNotifier {
             toCreator(s, NotificationType.SETTLEMENT_CONFIRMED, NotificationActorType.PLATFORM, null,
                     title(s) + " 공구 정산이 확정됐어요 · 지급 예정 %,d원".formatted(s.getCreatorPayoutAmount()));
             if (s.isBusinessCreator()) {
-                // 사업자 — 세금계산서를 발행해 승인번호를 입력해야 지급된다(스튜디오 H4 「지급 대기」).
+                // 사업자 — 브랜드 앞 세금계산서 파일을 올려 운영팀 확인을 받아야 지급된다(스튜디오 H4 「지급 대기」 · 2026-12-09).
                 toCreator(s, NotificationType.TAX_INVOICE_NEEDED, NotificationActorType.PLATFORM, null,
-                        title(s) + " 공구 세금계산서를 발행해 주세요 · 승인번호를 입력하면 지급돼요");
+                        title(s) + " 공구 세금계산서를 발행해 주세요 · 파일을 올리면 확인 후 지급돼요");
             }
         });
     }
@@ -187,7 +187,7 @@ public class SettlementNotifier {
     public void taxInvoiceRejected(Long settlementId) {
         stub("CREATOR", "TAX_INVOICE_REJECTED", settlementId);
         load(settlementId, s -> toCreator(s, NotificationType.TAX_INVOICE_REJECTED, NotificationActorType.OPERATOR,
-                null, title(s) + " 공구 세금계산서 승인번호가 반려됐어요 · 다시 입력해 주세요"));
+                null, title(s) + " 공구 세금계산서가 반려됐어요 · 사유를 확인하고 다시 올려 주세요"));
     }
 
     /** 차감 발생 — 해당 측 「다음 정산에서 {amount}원이 차감됩니다」(§41-7 사전 고지). */

@@ -145,7 +145,7 @@ class CreatorHomeDetailIntegrationTest extends SettlementTestSupport {
     }
 
     @Test
-    @DisplayName("CD-02 세금계산서 반려 — 「다시 입력」 · 반려 안내 · extra.rejected / 제출됨 · 검증됨은 할 일이 아니다")
+    @DisplayName("CD-02 세금계산서 반려 — 「다시 올리기」 · 반려 안내 · extra.rejected / 제출됨 · 검증됨은 할 일이 아니다")
     void rejectedTaxInvoice() throws Exception {
         Settlement rejected = seedSettlement("반려 공구", 1_000_000, SettlementStatus.PAYOUT_SCHEDULED);
         seedTaxInvoice(rejected, "REJECTED");
@@ -160,8 +160,8 @@ class CreatorHomeDetailIntegrationTest extends SettlementTestSupport {
             }
         });
         assertThat(tax).hasSize(1);
-        assertThat(tax.get(0).get("actionLabel").asText()).isEqualTo("다시 입력");
-        assertThat(tax.get(0).get("description").asText()).startsWith("승인번호가 반려됐어요");
+        assertThat(tax.get(0).get("actionLabel").asText()).isEqualTo("다시 올리기");
+        assertThat(tax.get(0).get("description").asText()).startsWith("세금계산서가 반려됐어요");
         assertThat(tax.get(0).at("/extra/rejected").asBoolean()).isTrue();
         assertThat(tax.get(0).at("/target/id").asLong()).isEqualTo(rejected.getId());
     }

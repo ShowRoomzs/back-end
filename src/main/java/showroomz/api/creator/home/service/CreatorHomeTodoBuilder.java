@@ -122,11 +122,11 @@ public class CreatorHomeTodoBuilder {
             extra.put("amount", settlement.getCreatorPayoutAmount());
             extra.put("rejected", rejected);
             String description = rejected
-                    ? "승인번호가 반려됐어요 · 세금계산서를 확인하고 다시 입력해 주세요"
+                    ? "세금계산서가 반려됐어요 · 반려 사유를 확인하고 다시 올려 주세요"
                     : (confirmedAt == null ? "" : KstDates.toKst(confirmedAt).format(MONTH_DAY) + " 정산 자동 확정 · ")
-                    + "세금계산서를 발행하고 승인번호를 입력하면 지급돼요";
+                    + "브랜드 앞으로 세금계산서를 발행해 파일을 올리면 확인 후 지급돼요";
             todos.add(new CreatorHomeDto.Todo(TAX_INVOICE_ISSUE, null, "지급 대기", "세금계산서 발행 · " + groupBuyName,
-                    description, rejected ? "다시 입력" : "승인번호 입력",
+                    description, rejected ? "다시 올리기" : "파일 올리기",
                     new CreatorHomeDto.Target("SETTLEMENT", settlement.getId()), null, extra));
         }
         return todos;

@@ -329,4 +329,10 @@ public interface ContractRepository extends JpaRepository<Contract, Long>, Contr
             + "AND c.status = showroomz.domain.contract.type.ContractStatus.SIGNING AND c.creatorSignedAt IS NULL "
             + "ORDER BY c.signatureDeadlineAt ASC, c.id ASC")
     List<Contract> findCreatorSignatureTodos(@Param("creatorId") Long creatorId);
+
+    /** 대화 헤더 [계약 보기](개편정리 2026-12-09 2-3) — 이 브랜드와의 진행 중(서명 진행중) 계약 id · 최근 순. */
+    @org.springframework.data.jpa.repository.Query("SELECT c.id FROM Contract c WHERE c.creator.id = :creatorId "
+            + "AND c.market.id = :marketId AND c.status = showroomz.domain.contract.type.ContractStatus.SIGNING ORDER BY c.id DESC")
+    List<Long> findSigningIdsForPair(@org.springframework.data.repository.query.Param("creatorId") Long creatorId,
+                                     @org.springframework.data.repository.query.Param("marketId") Long marketId);
 }

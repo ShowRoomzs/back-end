@@ -61,5 +61,12 @@ public class SellerCompleteRegistrationRequest {
     @Schema(description = "발송 기한 — 공구 마감 후 N영업일(주말·공휴일 제외) · 1~7. "
             + "소비자 상품 상세에 「공구 마감 후 N영업일 이내 발송」으로 자동 표시된다", example = "3")
     private Integer shippingLeadDays;
+
+    @NotBlank(message = "대표자 생년월일을 입력해 주세요.")
+    @Pattern(regexp = "^\\d{4}-?\\d{2}-?\\d{2}$", message = "생년월일 형식이 올바르지 않습니다. (예: 1985-03-14)")
+    @Schema(description = "대표자 생년월일 — 필수(파트너센터 약관 제9조① · 12-03new 수정요청 I-6). 법인 · 개인 구분 없이 받는다(이니시스 서브몰 "
+            + "bthDt 필수 · 사업자 구분 필드 없음). `yyyy-MM-dd` 또는 `yyyyMMdd` · 암호화해 저장하고 조회 응답에는 값 대신 등록 여부만 내린다",
+            example = "1985-03-14")
+    private String representativeBirthdate;
     // 반품비 · 교환비 입력은 1021 결정 노트 기-18 로 폐기 — 반품 · 교환 배송비는 상품 배송비로 자동 계산한다. 구 FE 가 보내도 무시된다.
 }

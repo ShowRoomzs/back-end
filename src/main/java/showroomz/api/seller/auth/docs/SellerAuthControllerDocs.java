@@ -507,13 +507,14 @@ public interface SellerAuthControllerDocs {
                     "- 수취인 연락처 (`010/011/016/017/018/019-xxxx-xxxx` 형식)\n" +
                     "- 주소 (우편번호 검색 결과), 상세 주소\n" +
                     "- 기본 배송비\n" +
-                    "- 발송 기한 `shippingLeadDays` — 공구 마감 후 N영업일 · 1~7 · **생략하면 400**\n\n" +
+                    "- 발송 기한 `shippingLeadDays` — 공구 마감 후 N영업일 · 1~7 · **생략하면 400**\n" +
+                    "- 대표자 생년월일 `representativeBirthdate` — `yyyy-MM-dd` · `yyyyMMdd` · 법인 · 개인 모두 · **생략하면 400**" +
+                    "(파트너센터 약관 제9조① · 12-03new 수정요청 I-6). 암호화 저장 · 이후 기본정보 사업자 정보 탭에서 수정\n\n" +
                     "**선택 입력:**\n" +
                     "- 무료배송 기준금액 — 비우거나 0 이면 무료배송 없음(0 은 null 로 저장)\n" +
                     "- 제주 추가비 (미입력 시 0원)\n" +
                     "- 도서산간 추가비 — 제주 제외 (미입력 시 0원)\n" +
-                    "- 반품비 · 교환비 — 생략 시 3,000 / 6,000. 소비자 반품·교환 금액은 기본 배송비 기준이라 여기 값을 쓰지 않는다" +
-                    "(파트너 정산의 브랜드 부담 표시용)\n\n" +
+                    "- 반품비 · 교환비 입력은 폐기(1021 기-18) — 보내도 무시한다\n\n" +
                     "**완료 후:** `isNewMember`가 `false`로 변경되며 access/refresh 토큰이 발급됩니다."
     )
     @ApiResponses(value = {
@@ -572,6 +573,13 @@ public interface SellerAuthControllerDocs {
                                                     "  \"code\": \"INVALID_INPUT\",\n" +
                                                     "  \"message\": \"발송 기한을 입력해 주세요.\"\n" +
                                                     "}"
+                                    ),
+                                    @ExampleObject(
+                                            name = "대표자 생년월일 누락",
+                                            value = "{\n" +
+                                                    "  \"code\": \"INVALID_INPUT\",\n" +
+                                                    "  \"message\": \"대표자 생년월일을 입력해 주세요.\"\n" +
+                                                    "}"
                                     )
                             }
                     )
@@ -594,7 +602,8 @@ public interface SellerAuthControllerDocs {
                                     "  \"freeShippingThreshold\": 50000,\n" +
                                     "  \"jejuSurcharge\": 5000,\n" +
                                     "  \"remoteAreaSurcharge\": 5000,\n" +
-                                    "  \"shippingLeadDays\": 3\n" +
+                                    "  \"shippingLeadDays\": 3,\n" +
+                                    "  \"representativeBirthdate\": \"1985-03-14\"\n" +
                                     "}"
                     )
             )

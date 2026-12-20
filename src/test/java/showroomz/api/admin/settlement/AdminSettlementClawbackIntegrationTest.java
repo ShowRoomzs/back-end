@@ -103,8 +103,10 @@ class AdminSettlementClawbackIntegrationTest extends SettlementTestSupport {
         assertThat(partner.at("/breakdown/clawbacks/0/reasonLabel").asText()).isEqualTo("구매확정 후 하자");
         assertThat(partner.at("/breakdown/brandClawbackAmount").asLong()).isEqualTo(CREAM_BRAND);
         JsonNode studio = json(creatorGet("/v1/creator/settlements/" + next.getId()).andExpect(status().isOk()));
-        assertThat(studio.at("/clawbacks")).isEmpty();
-        assertThat(studio.at("/breakdown/rewardAfterClawback").asLong()).isEqualTo(next.getRewardAmount());
+        // 개편정리 2026-12-09 2-4 — 스튜디오는 차감 블록 · 차감 후 리워드를 내리지 않는다(G-1 · 리워드 그대로).
+        assertThat(studio.at("/clawbacks").isMissingNode()).isTrue();
+        assertThat(studio.at("/breakdown/rewardAfterClawback").isMissingNode()).isTrue();
+        assertThat(studio.at("/breakdown/rewardAmount").asLong()).isEqualTo(next.getRewardAmount());
     }
 
     @Test
@@ -357,8 +359,10 @@ class AdminSettlementClawbackIntegrationTest extends SettlementTestSupport {
         JsonNode studio = json(mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                 .get("/v1/creator/settlements/" + next.getId())
                 .header(org.springframework.http.HttpHeaders.AUTHORIZATION, otherToken)).andExpect(status().isOk()));
-        assertThat(studio.at("/clawbacks")).isEmpty();
-        assertThat(studio.at("/breakdown/rewardAfterClawback").asLong()).isEqualTo(next.getRewardAmount());
+        // 개편정리 2026-12-09 2-4 — 스튜디오는 차감 블록 · 차감 후 리워드를 내리지 않는다(G-1 · 리워드 그대로).
+        assertThat(studio.at("/clawbacks").isMissingNode()).isTrue();
+        assertThat(studio.at("/breakdown/rewardAfterClawback").isMissingNode()).isTrue();
+        assertThat(studio.at("/breakdown/rewardAmount").asLong()).isEqualTo(next.getRewardAmount());
         assertThat(clawbackService.pendingFor(brand.marketId(), creator.getId()).rewardAmount()).isZero();
     }
 

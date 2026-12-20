@@ -121,7 +121,7 @@ class Design1021P8AccountChangeIntegrationTest extends SettlementTestSupport {
 
         submitTaxInvoice(s).andExpect(status().isOk());
         adminPost("/v1/admin/settlements/" + s.getId() + "/tax-documents/" + invoiceId + "/verify",
-                Map.of("result", "MATCH")).andExpect(status().isOk());
+                Map.of("result", "APPROVE")).andExpect(status().isOk());
 
         // 세금계산서 사유는 풀렸지만 계좌 확인 중 사유가 남는다 — 확인 전 기존 계좌로 지급하지 않는다(1021 8-0 ②).
         assertThat(payout(s.getId(), SettlementPayee.CREATOR).getStatus()).isEqualTo(PayoutStatus.BLOCKED);
@@ -225,13 +225,12 @@ class Design1021P8AccountChangeIntegrationTest extends SettlementTestSupport {
         return generate(java.time.LocalDateTime.of(2026, 9, 30, 10, 0));
     }
 
-    /** 스튜디오 세금계산서 승인번호 제출(첨부 포함). */
+    /** 스튜디오 세금계산서 파일 제출(2026-12-09 — 승인번호 입력 폐기). */
     private ResultActions submitTaxInvoice(Settlement s) throws Exception {
         return mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                 .multipart("/v1/creator/settlements/" + s.getId() + "/tax-invoice")
                 .file(new org.springframework.mock.web.MockMultipartFile("attachment", "invoice.pdf", "application/pdf",
                         "%PDF-1.4 test".getBytes(java.nio.charset.StandardCharsets.US_ASCII)))
-                .param("approvalNumber", "20261007-41000012-38475920")
                 .header(HttpHeaders.AUTHORIZATION, creatorToken));
     }
 }

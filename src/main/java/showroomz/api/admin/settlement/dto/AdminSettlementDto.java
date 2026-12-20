@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import showroomz.api.admin.settlement.type.AdminPayoutAccountSource;
 import showroomz.api.admin.settlement.type.AdminTaxInvoiceVerifyResult;
 import showroomz.api.common.settlement.dto.SettlementPartyDto;
@@ -334,10 +335,13 @@ public final class AdminSettlementDto {
     public record TaxDocument(Long documentId, String type, String typeLabel, String direction, String counterpartyName,
                               long supplyAmount, long vatAmount, long totalAmount, String status, String statusLabel,
                               @Schema(description = "앞 8 · 뒤 4 마스킹") String approvalNumber, LocalDate issuedDate,
-                              LocalDate dueDate, LocalDateTime submittedAt, LocalDateTime verifiedAt, String rejectReason,
+                              LocalDate dueDate, LocalDateTime submittedAt, LocalDateTime verifiedAt,
+                              @Schema(description = "반려 사유 코드 — V240 이전 반려만(AMOUNT_MISMATCH · RECIPIENT_MISMATCH · NOT_FOUND) · "
+                                      + "이후 반려는 null 이고 rejectReasonLabel 에 사유 텍스트", nullable = true) String rejectReason,
+                              @Schema(description = "반려 사유 — 운영자가 입력한 텍스트(이전 반려는 3종 라벨)", nullable = true)
                               String rejectReasonLabel, String fileName, TaxDocumentActions actions,
-                              @Schema(description = "공급받는자(M4 · 설계 6-5 · 58 계획 5-19) — 운영사가 받는 세금계산서(브랜드 세금계산서 · "
-                                      + "인플루언서 사업자 세금계산서). 원천징수영수증은 null", nullable = true) Recipient recipient,
+                              @Schema(description = "공급받는자 — 인플루언서 사업자 세금계산서 = 공구 브랜드(2026-12-08) · 브랜드 세금계산서 = 운영사"
+                                      + "(company.*). 원천징수영수증은 null", nullable = true) Recipient recipient,
                               @Schema(description = "발행 방식(통합 요청 C10) — SYSTEM: 시스템이 만든다(원천징수영수증) · MANUAL: 사람이 발행하고 "
                                       + "승인번호 · 파일을 등록한다(인플루언서 세금계산서 = 인플루언서 · 브랜드 세금계산서 = 운영자)",
                                       example = "MANUAL") String issueMethod,
@@ -345,12 +349,14 @@ public final class AdminSettlementDto {
                               String verifiedByName) {
     }
 
-    @Schema(name = "AdminSettlementTaxRecipient", description = "세금계산서 공급받는자 — 운영사 사업자 정보(company.*)")
+    @Schema(name = "AdminSettlementTaxRecipient", description = "세금계산서 공급받는자 — 인플루언서 건은 공구 브랜드 가입 정보, 브랜드 건은 운영사(company.*)")
     public record Recipient(@Schema(example = "쇼룸즈", nullable = true) String name,
                             @Schema(nullable = true) String representative,
                             @Schema(nullable = true) String registrationNumber,
                             @Schema(nullable = true) String address,
-                            @Schema(description = "세금계산서 수신 이메일 — 미설정이면 null", nullable = true) String taxEmail) {
+                            @Schema(description = "세금계산서 수신 이메일 — 미설정이면 null", nullable = true) String taxEmail,
+                            @Schema(description = "업태 — 인플루언서 건(브랜드)만 · 운영사는 null", nullable = true) String businessCondition,
+                            @Schema(description = "품목 — 인플루언서 건만 「공동구매 리워드 (공동구매명)」", nullable = true) String itemName) {
     }
 
     @Schema(name = "AdminSettlementTaxDocumentActions")
@@ -455,11 +461,18 @@ public final class AdminSettlementDto {
     public record ByThread(Long settlementId, String settlementNumber, Rail rail, Adjustment adjustment) {
     }
 
-    @Schema(name = "AdminSettlementVerifyRequest", description = "M4 승인번호 대조 — 운영자는 번호를 입력하지 않고 결과만 고른다")
+    @Schema(name = "AdminSettlementVerifyRequest",
+            description = "M4 사업자 세금계산서 확인 — 올라온 파일을 홈택스 「제3자 전자(세금)계산서 조회」로 확인하고 승인 / 반려한다(2026-12-09)")
     public record VerifyRequest(
-            @NotNull @Schema(description = "MATCH(확인) · AMOUNT_MISMATCH · RECIPIENT_MISMATCH · NOT_FOUND(반려 사유)",
-                    requiredMode = Schema.RequiredMode.REQUIRED, example = "MATCH")
-            AdminTaxInvoiceVerifyResult result) {
+            @NotNull @Schema(description = "APPROVE(승인 — 인플루언서 몫 지급 예정 = 승인일 + N영업일) · REJECT(반려)",
+                    requiredMode = Schema.RequiredMode.REQUIRED, example = "APPROVE")
+            AdminTaxInvoiceVerifyResult result,
+            @Size(max = 500) @Schema(description = "반려 사유 — REJECT 면 필수(1 ~ 500자) · 스튜디오에 그대로 보인다", nullable = true,
+                    example = "공급받는자 상호가 브랜드 사업자등록증과 다릅니다.")
+            String rejectReason,
+            @Schema(description = "파일에서 읽은 국세청 승인번호(선택 · APPROVE 일 때만 저장) — YYYYMMDD-NNNNNNNN-NNNNNNNN", nullable = true,
+                    example = "20261210-41000000-12345678")
+            String approvalNumber) {
     }
 
     // ------------------------------------------------------------------ 7-2 증빙 탭

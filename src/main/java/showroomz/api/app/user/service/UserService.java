@@ -62,6 +62,7 @@ public class UserService {
     private final UserConsentHistoryRepository userConsentHistoryRepository;
     private final WishlistRepository wishlistRepository;
     private final CartRepository cartRepository;
+    private final showroomz.domain.recentSearch.repository.RecentSearchRepository recentSearchRepository;
     private final OrderProductRepository orderProductRepository;
     private final showroomz.api.app.order.service.UserOrderStatsReader orderStatsReader;
     private final DeviceTokenService deviceTokenService;
@@ -406,12 +407,14 @@ public class UserService {
                 .reason(request.getCustomReason() != null ? request.getCustomReason() : (request.getReason() != null ? request.getReason().name() : null))
                 .build());
 
-        // 6. 활동 기록 파기 — 팔로잉·차단·좋아요·장바구니·푸시 기기
+        // 6. 활동 기록 파기 — 팔로잉·차단·좋아요·장바구니·최근 검색어·푸시 기기
         //    기기 토큰을 남기면 탈퇴한 계정 앞으로 알림이 계속 나간다.
+        //    최근 검색어는 처리방침 「회원이 삭제하거나 탈퇴할 때까지」(12-03new 수정요청 I-2).
         creatorFollowRepository.deleteByUser(user);
         creatorBlockRepository.deleteByUser(user);
         wishlistRepository.deleteByUser(user);
         cartRepository.deleteByUser(user);
+        recentSearchRepository.deleteByUser(user);
         deviceTokenService.unregisterAll(user);
 
         // 7. 광고성 정보 수신에 동의한 상태였다면 탈퇴로 철회되므로 철회 일시를 남긴다

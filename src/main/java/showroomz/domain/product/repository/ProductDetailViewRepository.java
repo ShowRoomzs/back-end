@@ -1,5 +1,6 @@
 package showroomz.domain.product.repository;
 
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -35,4 +36,12 @@ public interface ProductDetailViewRepository extends JpaRepository<ProductDetail
                                     @Param("postId") Long postId,
                                     @Param("from") LocalDateTime from,
                                     @Param("to") LocalDateTime to);
+
+    @Query("SELECT MIN(v.viewedAt) FROM ProductDetailView v")
+    LocalDateTime findEarliestViewedAt();
+
+    /** 보관 기간 경과분 삭제(12-03new 수정요청 I-3 · 처리방침 「상품 상세 조회 기록 1년」). */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("DELETE FROM ProductDetailView v WHERE v.viewedAt < :threshold")
+    int deleteOlderThan(@Param("threshold") LocalDateTime threshold);
 }

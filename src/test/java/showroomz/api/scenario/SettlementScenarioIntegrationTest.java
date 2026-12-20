@@ -72,7 +72,6 @@ class SettlementScenarioIntegrationTest extends SettlementTestSupport {
     /** 기준 시각표 — 09.30(수) 생성 → 확정 10.06 → 지급 예정 10.12(10.09 한글날 제외). */
     private static final LocalDateTime GENERATED_AT = LocalDateTime.of(2026, 9, 30, 10, 0);
     private static final LocalDate PAYOUT_DUE = LocalDate.of(2026, 10, 12);
-    private static final String APPROVAL = "20261007-41000012-38475920";
     private static final byte[] PDF = "%PDF-1.4 scenario".getBytes(StandardCharsets.US_ASCII);
     /** 브랜드 측 차감 = 환불분 − PG 수수료 floor(27,200 × 3%) − 플랫폼 수수료(베타 0%). 리워드는 차감하지 않는다(12-03_1 G). */
     private static final long CREAM_BRAND = 27_200 - 816;
@@ -224,7 +223,7 @@ class SettlementScenarioIntegrationTest extends SettlementTestSupport {
     // ================================================================== E2E-3
 
     @Test
-    @DisplayName("E2E-3 조정 만료 — 요청 → 반대(OPEN_FLOOR) → D-1 통지 1장 → 만료 배치 → 원래 금액 확정(기한 다음 날 00:00) → 만료 뒤 동의 409 → 지급")
+    @DisplayName("E2E-3 조정 만료 — 요청 → 반대 409(폐기 · 상대 응답 대기 그대로) → D-1 통지 1장 → 만료 배치 → 원래 금액 확정(기한 다음 날 00:00) → 만료 뒤 동의 409 → 지급")
     void adjustmentExpiresThenPaid() throws Exception {
         readyToPay();
         Settlement s = generatedNow();
@@ -235,11 +234,11 @@ class SettlementScenarioIntegrationTest extends SettlementTestSupport {
         long threadId = requested.get("threadId").asLong();
         long p1 = requested.get("proposalId").asLong();
 
-        // ① 브랜드 반대 — 양측 OPEN_FLOOR.
+        // ① 「반대」는 폐기(2026-12-09) — 409 · 협의는 그대로(인플루언서는 상대 응답 대기). 동의하지 않으면 대화로 의견을 남긴다.
         sellerPost("/v1/seller/settlement-adjustments/" + adjustmentId + "/proposals/" + p1 + "/reject", Map.of())
-                .andExpect(status().isOk()).andExpect(jsonPath("$.turn").value("OPEN_FLOOR"));
+                .andExpect(status().isConflict());
         assertThat(json(creatorGet("/v1/creator/threads/" + threadId + "/adjustment")).get("turn").asText())
-                .isEqualTo("OPEN_FLOOR");
+                .isEqualTo("THEIR_TURN");
 
         // ② D-1 통지 — 배치가 두 번 돌아도 카드 1장.
         SettlementAdjustment adjustment = adjustmentRepository.findById(adjustmentId).orElseThrow();
@@ -308,20 +307,20 @@ class SettlementScenarioIntegrationTest extends SettlementTestSupport {
 
         // ② 제출 → 07a 배지 +1.
         Long invoiceId = document(s, TaxDocumentType.CREATOR_TAX_INVOICE).getId();
-        submitInvoice(s, true).andExpect(status().isOk())
+        submitInvoice(s, "invoice.pdf").andExpect(status().isOk())
                 .andExpect(jsonPath("$.taxInvoice.cardStatus").value("SUBMITTED"));
         adminGet(ADMIN + "/summary").andExpect(jsonPath("$.gnbBadge").value(badge + 1));
 
         // ③ 반려 → 스튜디오 D5b(재제출).
-        adminPost(ADMIN + "/" + s.getId() + "/tax-documents/" + invoiceId + "/verify", Map.of("result", "AMOUNT_MISMATCH"))
+        adminPost(ADMIN + "/" + s.getId() + "/tax-documents/" + invoiceId + "/verify", Map.of("result", "REJECT", "rejectReason", "금액이 다릅니다"))
                 .andExpect(status().isOk());
         creatorGet(STUDIO + "/" + s.getId()).andExpect(jsonPath("$.taxInvoice.cardStatus").value("REJECTED"))
                 .andExpect(jsonPath("$.timeline.payoutDueNote").value("재제출 확인 후 + 3영업일"));
         adminGet(ADMIN + "/summary").andExpect(jsonPath("$.gnbBadge").value(badge));
 
         // ④ 재제출(같은 행) → 확인 → 인플루언서 행 SCHEDULED(확인일 + 3영업일).
-        submitInvoice(s, false).andExpect(status().isOk());
-        adminPost(ADMIN + "/" + s.getId() + "/tax-documents/" + invoiceId + "/verify", Map.of("result", "MATCH"))
+        submitInvoice(s, "invoice-v2.pdf").andExpect(status().isOk());
+        adminPost(ADMIN + "/" + s.getId() + "/tax-documents/" + invoiceId + "/verify", Map.of("result", "APPROVE"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.actions.canVerifyInvoice").value(false));
         SettlementPayout creatorRow = payout(s.getId(), SettlementPayee.CREATOR);
@@ -409,7 +408,7 @@ class SettlementScenarioIntegrationTest extends SettlementTestSupport {
     // ================================================================== E2E-6
 
     @Test
-    @DisplayName("E2E-6 차감 — 지급 완료 정산 → 확정 후 하자 환불(06a → 06c) → 다음 공구 정산에 브랜드 측 반영 · 리워드 차감 · 수정세금계산서 없음")
+    @DisplayName("E2E-6 차감 — 지급 완료 정산 → 확정 후 하자 환불(06a → 06c) → 다음 공구 정산에 브랜드 측 반영 · 리워드 그대로(G-1) · 수정세금계산서 없음")
     void clawbackAcrossSettlements() throws Exception {
         readyToPay();
         OrderDeliveryGroup creamGroup = confirmedGroup(creamVariant, 1);
@@ -449,8 +448,10 @@ class SettlementScenarioIntegrationTest extends SettlementTestSupport {
         assertThat(nextSurfaces.admin().at("/clawbacksApplied/0/originSettlementNumber").asText())
                 .isEqualTo(first.getSettlementNumber());
         assertThat(nextSurfaces.partner().at("/breakdown/clawbacks/0/amount").asLong()).isEqualTo(CREAM_BRAND);
-        assertThat(nextSurfaces.studio().at("/clawbacks")).isEmpty();
-        assertThat(nextSurfaces.studio().at("/breakdown/rewardAfterClawback").asLong()).isEqualTo(next.getRewardAmount());
+        // 개편정리 2026-12-09 2-4 — 스튜디오는 차감 블록 · 차감 후 리워드를 내리지 않는다(G-1 · 리워드 그대로).
+        assertThat(nextSurfaces.studio().at("/clawbacks").isMissingNode()).isTrue();
+        assertThat(nextSurfaces.studio().at("/breakdown/rewardAfterClawback").isMissingNode()).isTrue();
+        assertThat(nextSurfaces.studio().at("/breakdown/rewardAmount").asLong()).isEqualTo(next.getRewardAmount());
         adminGet(ADMIN_REFUNDS + "/" + taskId).andExpect(jsonPath("$.settlement.clawback.status").value("APPLIED"));
     }
 
@@ -505,12 +506,10 @@ class SettlementScenarioIntegrationTest extends SettlementTestSupport {
         return documentRepository.findBySettlementIdAndTypeAndClawbackIdIsNull(s.getId(), type).orElseThrow();
     }
 
-    private ResultActions submitInvoice(Settlement s, boolean withAttachment) throws Exception {
+    /** 세금계산서 파일 제출(2026-12-09 — 승인번호 입력 폐기 · 파일 필수). */
+    private ResultActions submitInvoice(Settlement s, String fileName) throws Exception {
         var request = multipart(STUDIO + "/" + s.getId() + "/tax-invoice");
-        request.param("approvalNumber", APPROVAL);
-        if (withAttachment) {
-            request.file(new MockMultipartFile("attachment", "invoice.pdf", "application/pdf", PDF));
-        }
+        request.file(new MockMultipartFile("attachment", fileName, "application/pdf", PDF));
         return mockMvc.perform(request.header(HttpHeaders.AUTHORIZATION, creatorToken));
     }
 

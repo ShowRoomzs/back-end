@@ -169,7 +169,7 @@ class Design1021P6SettlementIntegrationTest extends SettlementTestSupport {
         assertThat(settlementEvents(s.getId())).contains(SettlementEventType.ADJUSTMENT_WITHDRAWN,
                 SettlementEventType.CONFIRMED_BY_WITHDRAWAL);
 
-        // 상대가 반대한 뒤에도 철회할 수 있다(대표 결정 2026-11-10 — 「내 최신 제안이 응답 대기」 조건 삭제).
+        // 상대가 응답(다른 금액 제안)한 뒤에도 철회할 수 있다(대표 결정 2026-11-10 — 「내 최신 제안이 응답 대기」 조건 삭제 · 「반대」는 2026-12-09 폐기).
         Settlement other = seedSettlement("겨울 세럼 공구", 1_000_000, SettlementStatus.REVIEWING);
         JsonNode second = json(sellerPost("/v1/seller/settlements/" + other.getId() + "/adjustment",
                 Map.of("rewardAmount", 80_000, "reason", "샘플 미도착")).andExpect(status().isCreated()));
@@ -178,7 +178,13 @@ class Design1021P6SettlementIntegrationTest extends SettlementTestSupport {
         sellerGet("/v1/seller/threads/" + second.get("threadId").asLong() + "/adjustment")
                 .andExpect(jsonPath("$.permissions.canWithdraw").value(true));
         creatorPost("/v1/creator/settlement-adjustments/" + secondId + "/proposals/" + proposalId + "/reject")
-                .andExpect(status().isOk());
+                .andExpect(status().isConflict());
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .post("/v1/creator/settlement-adjustments/" + secondId + "/proposals")
+                        .header(org.springframework.http.HttpHeaders.AUTHORIZATION, creatorToken)
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content(toJson(Map.of("rewardAmount", 90_000))))
+                .andExpect(status().isCreated());
         sellerGet("/v1/seller/threads/" + second.get("threadId").asLong() + "/adjustment")
                 .andExpect(jsonPath("$.permissions.canWithdraw").value(true));
         creatorPost("/v1/creator/settlement-adjustments/" + secondId + "/withdraw")

@@ -64,7 +64,7 @@ class AdminSettlementEvidenceIntegrationTest extends SettlementTestSupport {
     }
 
     @Test
-    @DisplayName("ST-09 승인번호 제출 → M4 반려 → 재제출(같은 행) → 확인 → 인플루언서 행 SCHEDULED(+3영업일) · M5 등록 뒤 버튼 사라짐 · 파트너 다운로드")
+    @DisplayName("ST-09 파일 제출 → M4 반려(사유 텍스트) → 새 파일 재제출(같은 행) → 승인(승인번호 선택 입력) → 인플루언서 행 SCHEDULED(+3영업일) · M5 등록 뒤 버튼 사라짐 · 파트너 다운로드")
     void creatorInvoiceVerificationFlow() throws Exception {
         makeCreatorBusiness();
         registerSellerAccount();
@@ -72,7 +72,7 @@ class AdminSettlementEvidenceIntegrationTest extends SettlementTestSupport {
         Long invoiceId = document(s, TaxDocumentType.CREATOR_TAX_INVOICE).getId();
         Long brandInvoiceId = document(s, TaxDocumentType.BRAND_TAX_INVOICE).getId();
 
-        submit(s, APPROVAL, true).andExpect(status().isOk())
+        submit(s, "invoice.pdf").andExpect(status().isOk())
                 .andExpect(jsonPath("$.taxInvoice.cardStatus").value("SUBMITTED"))
                 .andExpect(jsonPath("$.taxInvoice.attachmentName").value("invoice.pdf"));
         JsonNode submitted = json(adminGet(SETTLEMENTS + "/" + s.getId()));
@@ -80,30 +80,37 @@ class AdminSettlementEvidenceIntegrationTest extends SettlementTestSupport {
         assertThat(submitted.at("/actions/canRegisterBrandInvoice").asBoolean()).isTrue();
         assertThat(submitted.at("/rail/blockReasons/0/code").asText()).isEqualTo("TAX_INVOICE_UNVERIFIED");
         JsonNode invoiceRow = taxDocumentRow(submitted, "CREATOR_TAX_INVOICE");
-        assertThat(invoiceRow.get("approvalNumber").asText()).isEqualTo("20261007-********-****5920");
+        // 승인번호 입력 폐기(2026-12-09) — 제출 단계에는 번호가 없다 · 공급받는자 = 공구 브랜드 · 품목.
+        assertThat(invoiceRow.get("approvalNumber").isNull()).isTrue();
+        assertThat(invoiceRow.at("/recipient/name").asText()).isNotBlank();
+        assertThat(invoiceRow.at("/recipient/itemName").asText()).startsWith("공동구매 리워드 (");
         assertThat(invoiceRow.at("/actions/canVerify").asBoolean()).isTrue();
         adminGet(SETTLEMENTS + "/summary").andExpect(jsonPath("$.gnbBadge").value(2))
                 .andExpect(jsonPath("$.tabCounts.EVIDENCE").value(2));
 
         adminPost(SETTLEMENTS + "/" + s.getId() + "/tax-documents/" + invoiceId + "/verify",
-                Map.of("result", "AMOUNT_MISMATCH")).andExpect(status().isOk());
+                Map.of("result", "REJECT", "rejectReason", "공급가액이 리워드와 다릅니다")).andExpect(status().isOk());
+        assertThat(taxDocumentRow(json(adminGet(SETTLEMENTS + "/" + s.getId())), "CREATOR_TAX_INVOICE")
+                .get("rejectReasonLabel").asText()).isEqualTo("공급가액이 리워드와 다릅니다");
         creatorGet("/v1/creator/settlements/" + s.getId()).andExpect(status().isOk())
                 .andExpect(jsonPath("$.taxInvoice.cardStatus").value("REJECTED"))
-                .andExpect(jsonPath("$.taxInvoice.rejectReasonLabel").value("금액 불일치"))
+                .andExpect(jsonPath("$.taxInvoice.rejectReason").value("공급가액이 리워드와 다릅니다"))
                 .andExpect(jsonPath("$.timeline.payoutDueNote").value("재제출 확인 후 + 3영업일"));
         adminPost(SETTLEMENTS + "/" + s.getId() + "/tax-documents/" + invoiceId + "/verify",
-                Map.of("result", "MATCH")).andExpect(status().isConflict())
+                Map.of("result", "APPROVE")).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("SETTLEMENT_TAX_DOCUMENT_STATE_CHANGED"));
 
-        submit(s, APPROVAL, false).andExpect(status().isOk())
+        submit(s, "invoice-v2.pdf").andExpect(status().isOk())
                 .andExpect(jsonPath("$.taxInvoice.cardStatus").value("SUBMITTED"))
-                .andExpect(jsonPath("$.taxInvoice.attachmentName").value("invoice.pdf"));
+                .andExpect(jsonPath("$.taxInvoice.attachmentName").value("invoice-v2.pdf"));
         assertThat(documentRepository.findBySettlementIdOrderByIdAsc(s.getId()))
                 .filteredOn(d -> d.getType() == TaxDocumentType.CREATOR_TAX_INVOICE).singleElement()
                 .extracting(SettlementTaxDocument::getId).isEqualTo(invoiceId);
 
         JsonNode verified = json(adminPost(SETTLEMENTS + "/" + s.getId() + "/tax-documents/" + invoiceId + "/verify",
-                Map.of("result", "MATCH")).andExpect(status().isOk()));
+                Map.of("result", "APPROVE", "approvalNumber", APPROVAL)).andExpect(status().isOk()));
+        assertThat(taxDocumentRow(verified, "CREATOR_TAX_INVOICE").get("approvalNumber").asText())
+                .isEqualTo("20261007-********-****5920");
         assertThat(verified.at("/actions/canVerifyInvoice").asBoolean()).isFalse();
         assertThat(verified.at("/rail/blockReasons")).isEmpty();
         assertThat(payout(s.getId(), SettlementPayee.CREATOR).getStatus()).isEqualTo(PayoutStatus.SCHEDULED);
@@ -284,12 +291,10 @@ class AdminSettlementEvidenceIntegrationTest extends SettlementTestSupport {
         return documentRepository.findBySettlementIdAndTypeAndClawbackIdIsNull(s.getId(), type).orElseThrow();
     }
 
-    private ResultActions submit(Settlement s, String approvalNumber, boolean withAttachment) throws Exception {
+    /** 세금계산서 파일 제출(2026-12-09 — 승인번호 입력 폐기 · 파일 필수). */
+    private ResultActions submit(Settlement s, String fileName) throws Exception {
         var request = multipart("/v1/creator/settlements/" + s.getId() + "/tax-invoice");
-        request.param("approvalNumber", approvalNumber);
-        if (withAttachment) {
-            request.file(new MockMultipartFile("attachment", "invoice.pdf", "application/pdf", PDF));
-        }
+        request.file(new MockMultipartFile("attachment", fileName, "application/pdf", PDF));
         return mockMvc.perform(request.header(HttpHeaders.AUTHORIZATION, creatorToken));
     }
 

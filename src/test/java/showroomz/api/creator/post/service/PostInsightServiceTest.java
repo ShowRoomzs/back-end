@@ -88,6 +88,13 @@ class PostInsightServiceTest {
     private CreatorFollowRepository creatorFollowRepository;
     @Mock
     private CreatorRepository creatorRepository;
+    @Mock
+    private showroomz.domain.post.repository.PostDailyMetricRepository postDailyMetricRepository;
+    @Mock
+    private showroomz.domain.post.repository.PostDailyViewerSegmentRepository postDailyViewerSegmentRepository;
+    /** 원본 로그 경계 — 목 기본값 null(아직 지운 것이 없음)이라 전부 원본에서 센다. */
+    @Mock
+    private showroomz.domain.activitylog.service.ActivityLogFloor activityLogFloor;
 
     /** 지표는 실제 {@link PostMetricsService}(리포지토리만 목)로 낸다 — 숫자가 목에서 나오지 않게(정합 계획서 R5-1). */
     private PostInsightService postInsightService;
@@ -98,7 +105,8 @@ class PostInsightServiceTest {
     void setUp() {
         postInsightService = new PostInsightService(postRepository, postImpressionRepository, postSuspensionRepository,
                 creatorRepository, new PostMetricsService(postImpressionRepository, postLikeRepository,
-                showroomVisitRepository, creatorFollowRepository));
+                showroomVisitRepository, creatorFollowRepository, postDailyMetricRepository, postDailyViewerSegmentRepository,
+                activityLogFloor));
         me = creator(CREATOR_ID);
         given(creatorRepository.findByUser_Id(USER_ID)).willReturn(Optional.of(me));
         given(postRepository.findById(POST_ID)).willReturn(Optional.of(publishedPost(me)));

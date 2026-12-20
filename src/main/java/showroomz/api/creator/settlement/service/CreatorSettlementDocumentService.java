@@ -58,7 +58,7 @@ public class CreatorSettlementDocumentService {
                         TaxDocumentType.CREATOR_TAX_INVOICE)
                 .filter(SettlementTaxDocument::hasFile)
                 .orElseThrow(() -> new BusinessException(ErrorCode.SETTLEMENT_NOT_FOUND));
-        return new SettlementFile(invoice.getFileName(), SettlementFile.PDF, taxDocumentService.readFile(invoice));
+        return new SettlementFile(invoice.getFileName(), invoice.fileContentTypeOrPdf(), taxDocumentService.readFile(invoice));
     }
 
     /**

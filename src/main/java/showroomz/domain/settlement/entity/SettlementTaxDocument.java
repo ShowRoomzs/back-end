@@ -76,6 +76,10 @@ public class SettlementTaxDocument {
     @Column(name = "file_name", length = 255)
     private String fileName;
 
+    /** 파일 타입(V240) — null 이면 PDF(이전 행은 PDF 만 받았다). */
+    @Column(name = "file_content_type", length = 64)
+    private String fileContentType;
+
     @Column(name = "submitted_at")
     private LocalDateTime submittedAt;
 
@@ -91,6 +95,10 @@ public class SettlementTaxDocument {
     @Enumerated(EnumType.STRING)
     @Column(name = "reject_reason", length = 32)
     private TaxInvoiceRejectReason rejectReason;
+
+    /** 반려 사유 텍스트(V240 · 2026-12-09) — 이전 행은 {@link #rejectReason} 3종. */
+    @Column(name = "reject_note", length = 500)
+    private String rejectNote;
 
     @Column(name = "rejected_at")
     private LocalDateTime rejectedAt;
@@ -131,5 +139,18 @@ public class SettlementTaxDocument {
 
     public boolean hasFile() {
         return fileKey != null;
+    }
+
+    /** 내려줄 파일 타입 — 타입이 없는 이전 행은 PDF. */
+    public String fileContentTypeOrPdf() {
+        return fileContentType == null ? "application/pdf" : fileContentType;
+    }
+
+    /** 화면에 보일 반려 사유 — 텍스트(V240) 우선, 이전 행은 3종 라벨. 반려가 아니면 null. */
+    public String rejectReasonText() {
+        if (rejectNote != null) {
+            return rejectNote;
+        }
+        return rejectReason == null ? null : rejectReason.getLabel();
     }
 }

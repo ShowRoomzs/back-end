@@ -21,7 +21,7 @@ public enum SettlementEventType {
     CONFIRMED_BY_EXPIRY("기한 만료 확정"),
     CONFIRMED_BY_WITHDRAWAL("철회 확정"),
     TAX_INVOICE_REQUESTED("세금계산서 발행 요청"),
-    TAX_INVOICE_SUBMITTED("세금계산서 승인번호 입력"),
+    TAX_INVOICE_SUBMITTED("세금계산서 파일 제출"),
     TAX_INVOICE_VERIFIED("세금계산서 확인"),
     TAX_INVOICE_REJECTED("세금계산서 반려"),
     BRAND_INVOICE_ISSUED("브랜드 세금계산서 발행본 등록"),

@@ -9,9 +9,11 @@ import showroomz.domain.member.seller.entity.Seller;
 import showroomz.domain.settlement.entity.Settlement;
 import showroomz.domain.settlement.entity.SettlementPayout;
 import showroomz.domain.settlement.entity.SettlementTaxDocument;
+import showroomz.domain.settlement.entity.SettlementTaxDocumentFile;
 import showroomz.domain.settlement.port.SettlementTaxDocumentStorage;
 import showroomz.domain.settlement.repository.SettlementPayoutRepository;
 import showroomz.domain.settlement.repository.SettlementRepository;
+import showroomz.domain.settlement.repository.SettlementTaxDocumentFileRepository;
 import showroomz.domain.settlement.repository.SettlementTaxDocumentRepository;
 import showroomz.domain.settlement.type.PayoutStatus;
 import showroomz.domain.settlement.type.SettlementActorType;
@@ -20,7 +22,6 @@ import showroomz.domain.settlement.type.SettlementPayee;
 import showroomz.domain.settlement.type.SettlementStatus;
 import showroomz.domain.settlement.type.TaxDocumentStatus;
 import showroomz.domain.settlement.type.TaxDocumentType;
-import showroomz.domain.settlement.type.TaxInvoiceRejectReason;
 import showroomz.global.config.properties.SettlementProperties;
 import showroomz.global.error.exception.BusinessException;
 import showroomz.global.error.exception.ErrorCode;
@@ -34,8 +35,8 @@ import java.util.EnumSet;
 import java.util.regex.Pattern;
 
 /**
- * 증빙 — MVP 수동(44 어드민 설계서 5절). 확정이 세금계산서 행을 만들고(5-1), 인플루언서가 승인번호를 입력하고(5-2), 운영자가
- * 대조하고(M4 · 7-6) 브랜드 발행본을 등록한다(M5 · 7-7). 인플루언서 몫 지급 완료는 원천징수영수증 행을 만든다(5-3).
+ * 증빙 — MVP 수동(44 어드민 설계서 5절). 확정이 세금계산서 행을 만들고(5-1), 사업자 인플루언서가 브랜드 앞 세금계산서 파일을 올리고
+ * (5-2 · 2026-12-09 승인번호 입력 폐기), 운영자가 승인 / 반려하고(M4 · 7-6) 브랜드 발행본을 등록한다(M5 · 7-7). 인플루언서 몫 지급 완료는 원천징수영수증 행을 만든다(5-3).
  *
  * <p>외부 발행 서비스가 붙으면 상태 전이만 자동화되고 행 구조는 같다. 모든 전이는 조건부 UPDATE + 이력이다.
  */
@@ -48,6 +49,7 @@ public class SettlementTaxDocumentService implements SettlementTaxDocumentHook {
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("MM.dd");
 
     private final SettlementTaxDocumentRepository documentRepository;
+    private final SettlementTaxDocumentFileRepository fileRepository;
     private final SettlementRepository settlementRepository;
     private final SettlementPayoutRepository payoutRepository;
     private final SettlementHistoryRecorder historyRecorder;
@@ -58,8 +60,15 @@ public class SettlementTaxDocumentService implements SettlementTaxDocumentHook {
     private final BusinessCalendar calendar;
     private final PayoutBlockPolicy blockPolicy;
 
-    public record Attachment(String fileName, byte[] bytes) {
+    /** 올린 파일 — 타입은 파일 머리로 판정한 값(PDF · JPEG · PNG). */
+    public record Attachment(String fileName, byte[] bytes, String contentType) {
+        public Attachment(String fileName, byte[] bytes) {
+            this(fileName, bytes, SettlementTaxDocumentStorage.PDF);
+        }
     }
+
+    /** 반려 사유 텍스트 상한(V240 reject_note). */
+    public static final int REJECT_NOTE_MAX_LENGTH = 500;
 
     // ------------------------------------------------------------------ 훅(확정 · 지급 완료)
 
@@ -131,11 +140,15 @@ public class SettlementTaxDocumentService implements SettlementTaxDocumentHook {
         AfterCommit.run(() -> receiptGenerator.generateAsync(documentId));
     }
 
-    // ------------------------------------------------------------------ 5-2 인플루언서 입력
+    // ------------------------------------------------------------------ 5-2 인플루언서 파일 제출
 
+    /**
+     * 사업자 인플루언서 세금계산서 제출(개편정리 2026-12-09 2-1) — 승인번호 입력은 폐기됐다. 브랜드 앞으로 발행한 세금계산서 파일 1개가
+     * 필수이고, 재제출하면 새 파일로 바뀐다(이전 파일은 제출 이력에 남는다). 운영팀이 파일을 보고 승인 / 반려한다.
+     */
     @Transactional
-    public SettlementTaxDocument submitCreatorInvoice(Long settlementId, Long creatorId, String approvalNumber,
-                                                      Attachment attachment, LocalDateTime now) {
+    public SettlementTaxDocument submitCreatorInvoice(Long settlementId, Long creatorId, Attachment attachment,
+                                                      LocalDateTime now) {
         Settlement settlement = settlementRepository.findForUpdate(settlementId)
                 .filter(s -> creatorId.equals(s.getCreatorId()))
                 .orElseThrow(() -> new BusinessException(ErrorCode.SETTLEMENT_NOT_FOUND));
@@ -150,37 +163,35 @@ public class SettlementTaxDocumentService implements SettlementTaxDocumentHook {
                         TaxDocumentType.CREATOR_TAX_INVOICE)
                 .filter(d -> TaxDocumentStatus.OPEN_FOR_INPUT.contains(d.getStatus()))
                 .orElseThrow(() -> new BusinessException(ErrorCode.SETTLEMENT_TAX_INVOICE_NOT_OPEN));
-        String number = requireApprovalNumber(approvalNumber);
-        if (documentRepository.existsVerifiedApprovalNumberElsewhere(number, settlementId)) {
-            throw new BusinessException(ErrorCode.SETTLEMENT_TAX_INVOICE_NUMBER_INVALID,
-                    "이미 다른 정산에서 확인된 승인번호입니다.");
+        if (attachment == null) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE, "세금계산서 파일을 올려 주세요.");
         }
-        String fileKey = document.getFileKey();
-        String fileName = document.getFileName();
-        if (attachment != null) {
-            fileKey = storage.put(settlementId, document.getId(), attachment.bytes());
-            fileName = attachment.fileName();
-        }
+        boolean resubmit = document.getStatus() == TaxDocumentStatus.REJECTED;
         Long documentId = document.getId();
-        if (documentRepository.submit(documentId, number, fileKey, fileName, now, creatorId) != 1) {
+        String fileKey = storage.put(settlementId, documentId, attachment.bytes(), attachment.contentType());
+        fileRepository.save(SettlementTaxDocumentFile.create(documentId, fileKey, attachment.fileName(),
+                attachment.contentType(), attachment.bytes().length, now, creatorId));
+        if (documentRepository.submit(documentId, fileKey, attachment.fileName(), attachment.contentType(), now,
+                creatorId) != 1) {
             throw new BusinessException(ErrorCode.SETTLEMENT_TAX_DOCUMENT_STATE_CHANGED);
         }
         historyRecorder.record(settlementId, SettlementEventType.TAX_INVOICE_SUBMITTED, SettlementActorType.CREATOR,
-                creatorId, "승인번호 입력 · 대조 대기", now);
+                creatorId, (resubmit ? "세금계산서 파일 재제출" : "세금계산서 파일 제출") + " · 확인 대기", now);
         AfterCommit.run(() -> notifier.taxInvoiceSubmitted(settlementId));
         return documentRepository.findById(documentId).orElseThrow();
     }
 
-    // ------------------------------------------------------------------ 7-6 M4 대조
+    // ------------------------------------------------------------------ 7-6 M4 확인
 
     /**
-     * M4 — 운영자는 승인번호를 입력하지 않고 결과만 고른다. 확인이면 인플루언서 행 {@code BLOCKED → SCHEDULED(확인일 + N영업일)},
-     * 반려면 사유와 함께 스튜디오 재입력으로 돌아간다(같은 행).
+     * M4 — 운영자가 파일을 보고 홈택스 「제3자 전자(세금)계산서 조회」로 발급 사실을 확인한 뒤 승인 / 반려한다(2026-12-09). 승인이면
+     * 인플루언서 행 {@code BLOCKED → SCHEDULED(승인일 + N영업일)}, 반려면 사유 텍스트와 함께 스튜디오 재제출로 돌아간다(같은 행).
      *
-     * @param rejectReason null 이면 확인(MATCH)
+     * @param rejectNote     null 이면 승인 · 아니면 반려 사유(필수 · 500자)
+     * @param approvalNumber 승인 시 운영자가 파일에서 읽은 승인번호(선택)
      */
     @Transactional
-    public void verify(Long settlementId, Long documentId, TaxInvoiceRejectReason rejectReason, Long operatorId,
+    public void verify(Long settlementId, Long documentId, String rejectNote, String approvalNumber, Long operatorId,
                        LocalDateTime now) {
         settlementRepository.findForUpdate(settlementId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.SETTLEMENT_NOT_FOUND));
@@ -189,16 +200,26 @@ public class SettlementTaxDocumentService implements SettlementTaxDocumentHook {
                 || document.getStatus() != TaxDocumentStatus.SUBMITTED) {
             throw new BusinessException(ErrorCode.SETTLEMENT_TAX_DOCUMENT_STATE_CHANGED);
         }
-        if (rejectReason != null) {
-            if (documentRepository.reject(documentId, rejectReason, now) != 1) {
+        if (rejectNote != null) {
+            String note = rejectNote.trim();
+            if (note.isEmpty() || note.length() > REJECT_NOTE_MAX_LENGTH) {
+                throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE,
+                        "반려 사유를 1 ~ %d자로 입력해 주세요.".formatted(REJECT_NOTE_MAX_LENGTH));
+            }
+            if (documentRepository.reject(documentId, note, now, operatorId) != 1) {
                 throw new BusinessException(ErrorCode.SETTLEMENT_TAX_DOCUMENT_STATE_CHANGED);
             }
             historyRecorder.record(settlementId, SettlementEventType.TAX_INVOICE_REJECTED, SettlementActorType.ADMIN,
-                    operatorId, "반려 · " + rejectReason.getLabel(), now);
+                    operatorId, "반려 · " + note, now);
             AfterCommit.run(() -> notifier.taxInvoiceRejected(settlementId));
             return;
         }
-        if (documentRepository.verify(documentId, now, operatorId) != 1) {
+        String number = optionalApprovalNumber(approvalNumber);
+        if (number != null && documentRepository.existsVerifiedApprovalNumberElsewhere(number, settlementId)) {
+            throw new BusinessException(ErrorCode.SETTLEMENT_TAX_INVOICE_NUMBER_INVALID,
+                    "이미 다른 정산에서 확인된 승인번호입니다.");
+        }
+        if (documentRepository.verify(documentId, now, operatorId, number) != 1) {
             throw new BusinessException(ErrorCode.SETTLEMENT_TAX_DOCUMENT_STATE_CHANGED);
         }
         LocalDate dueDate = calendar.addBusinessDays(KstDates.today(now), properties.getPayoutBusinessDays());
@@ -207,7 +228,7 @@ public class SettlementTaxDocumentService implements SettlementTaxDocumentHook {
         Long creatorId = settlement == null ? null : settlement.getCreatorId();
         if (blockPolicy.isCreatorSuspended(creatorId)) {
             historyRecorder.record(settlementId, SettlementEventType.TAX_INVOICE_VERIFIED, SettlementActorType.ADMIN,
-                    operatorId, "승인번호 확인 · 계정 이용 정지 중 — 정지 해제 후 지급", now);
+                    operatorId, "세금계산서 승인 · 계정 이용 정지 중 — 정지 해제 후 지급", now);
             AfterCommit.run(() -> notifier.taxInvoiceVerified(settlementId));
             return;
         }
@@ -217,7 +238,7 @@ public class SettlementTaxDocumentService implements SettlementTaxDocumentHook {
                 settlement == null ? java.util.List.of() : blockPolicy.blockReasons(settlement);
         if (!remaining.isEmpty()) {
             historyRecorder.record(settlementId, SettlementEventType.TAX_INVOICE_VERIFIED, SettlementActorType.ADMIN,
-                    operatorId, "승인번호 확인 · " + remaining.get(0).getLabel() + " — 해소 후 지급", now);
+                    operatorId, "세금계산서 승인 · " + remaining.get(0).getLabel() + " — 해소 후 지급", now);
             AfterCommit.run(() -> notifier.taxInvoiceVerified(settlementId));
             return;
         }
@@ -226,7 +247,7 @@ public class SettlementTaxDocumentService implements SettlementTaxDocumentHook {
                 .ifPresent(payoutId -> payoutRepository.updateStatusWhere(payoutId, EnumSet.of(PayoutStatus.BLOCKED),
                         PayoutStatus.SCHEDULED, dueDate));
         historyRecorder.record(settlementId, SettlementEventType.TAX_INVOICE_VERIFIED, SettlementActorType.ADMIN,
-                operatorId, "승인번호 확인 · 인플루언서 몫 지급 예정 " + DAY.format(dueDate), now);
+                operatorId, "세금계산서 승인 · 인플루언서 몫 지급 예정 " + DAY.format(dueDate), now);
         AfterCommit.run(() -> notifier.taxInvoiceVerified(settlementId));
     }
 
@@ -271,6 +292,14 @@ public class SettlementTaxDocumentService implements SettlementTaxDocumentHook {
         return documentRepository.findById(documentId)
                 .filter(d -> d.getSettlementId().equals(settlementId))
                 .orElseThrow(() -> new BusinessException(ErrorCode.SETTLEMENT_NOT_FOUND));
+    }
+
+    /** 승인 시 선택 입력 — 비어 있으면 null, 있으면 형식 검사. */
+    private static String optionalApprovalNumber(String approvalNumber) {
+        if (approvalNumber == null || approvalNumber.isBlank()) {
+            return null;
+        }
+        return requireApprovalNumber(approvalNumber);
     }
 
     private static String requireApprovalNumber(String approvalNumber) {

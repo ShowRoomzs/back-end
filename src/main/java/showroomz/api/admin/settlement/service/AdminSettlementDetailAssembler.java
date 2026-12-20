@@ -1,5 +1,6 @@
 package showroomz.api.admin.settlement.service;
 
+import showroomz.api.common.settlement.service.BrandTaxInvoiceRecipient;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
@@ -380,9 +381,9 @@ public class AdminSettlementDetailAssembler {
                 d.getVatAmount(), d.getTotalAmount(), d.getStatus().name(), d.getStatus().getLabel(),
                 maskApprovalNumber(d.getApprovalNumber()), d.getIssuedDate(), d.getDueDate(), d.getSubmittedAt(),
                 d.getVerifiedAt(), d.getRejectReason() == null ? null : d.getRejectReason().name(),
-                d.getRejectReason() == null ? null : d.getRejectReason().getLabel(), d.getFileName(),
+                d.rejectReasonText(), d.getFileName(),
                 new AdminSettlementDto.TaxDocumentActions(canVerify(d), canRegister(d)),
-                d.getType() == TaxDocumentType.WITHHOLDING_RECEIPT ? null : recipient(),
+                recipientOf(s, d),
                 issueMethodOf(d.getType()), d.getVerifiedBy() == null ? null : verifiers.get(d.getVerifiedBy()))).toList();
     }
 
@@ -391,11 +392,22 @@ public class AdminSettlementDetailAssembler {
         return type == TaxDocumentType.WITHHOLDING_RECEIPT ? "SYSTEM" : "MANUAL";
     }
 
-    /** 공급받는자 — 운영사 사업자 정보(company.* · 설계 6-5). 빈 값은 null. */
-    private AdminSettlementDto.Recipient recipient() {
+    /**
+     * 공급받는자 — 인플루언서 사업자 세금계산서는 공구 브랜드(리워드 세무 구조 2026-12-08 · 스튜디오 「세금계산서 발행 정보」와 같은 값),
+     * 브랜드 세금계산서는 운영사(company.* · 설계 6-5), 원천징수영수증은 null. 빈 값은 null.
+     */
+    private AdminSettlementDto.Recipient recipientOf(Settlement s, SettlementTaxDocument d) {
+        if (d.getType() == TaxDocumentType.WITHHOLDING_RECEIPT) {
+            return null;
+        }
+        if (d.getType() == TaxDocumentType.CREATOR_TAX_INVOICE) {
+            BrandTaxInvoiceRecipient r = BrandTaxInvoiceRecipient.of(s.getMarket());
+            return new AdminSettlementDto.Recipient(r.name(), r.representative(), r.registrationNumber(), r.address(),
+                    r.taxEmail(), r.businessCondition(), BrandTaxInvoiceRecipient.itemName(s.getContract().getTitle()));
+        }
         return new AdminSettlementDto.Recipient(blankToNull(company.getName()), blankToNull(company.getRepresentative()),
                 blankToNull(company.getRegistrationNumber()), blankToNull(company.getAddress()),
-                blankToNull(company.getTaxEmail()));
+                blankToNull(company.getTaxEmail()), null, null);
     }
 
     private static String blankToNull(String value) {

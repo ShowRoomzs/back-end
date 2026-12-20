@@ -97,7 +97,9 @@ class Design1021SettlementDetailIntegrationTest extends SettlementTestSupport {
 
         Long taskId = operatorRefund(cream, "POST_CONFIRM_DEFECT", CREAM_PRICE);
 
-        assertThat(clawbackRepository.findByRefundTaskIdOrderByIdAsc(taskId)).hasSize(2);
+        // G-1(12-03_1) — 인플루언서 리워드는 지급 뒤 환불로 차감하지 않는다 → 브랜드 측 1행.
+        assertThat(clawbackRepository.findByRefundTaskIdOrderByIdAsc(taskId))
+                .extracting(c -> c.getSide().name()).containsExactly("BRAND");
         assertThat(settlementEvents(confirmed.getId())).doesNotContain(SettlementEventType.RECALCULATED)
                 .contains(SettlementEventType.CLAWBACK_REGISTERED);
         assertThat(settlement(confirmed.getId()).getBrandPayoutAmount()).isEqualTo(brandBefore);
@@ -167,14 +169,15 @@ class Design1021SettlementDetailIntegrationTest extends SettlementTestSupport {
     }
 
     @Test
-    @DisplayName("요청자가 다른 금액을 다시 낸 뒤(상대가 반대한 다음)에도 철회할 수 있다")
+    @DisplayName("요청자가 다른 금액을 다시 낸 뒤(폐기 전 반대 기록이 있는 협의)에도 철회할 수 있다")
     void requesterMayWithdrawOwnLatestPendingProposal() throws Exception {
         Settlement s = seedSettlement("겨울 앰플 공구", 1_000_000, SettlementStatus.REVIEWING);
         JsonNode requested = json(sellerPost("/v1/seller/settlements/" + s.getId() + "/adjustment",
                 Map.of("rewardAmount", 80_000, "reason", "샘플 미도착")).andExpect(status().isCreated()));
         long adjustmentId = requested.get("adjustmentId").asLong();
-        creatorPost("/v1/creator/settlement-adjustments/" + adjustmentId + "/proposals/"
-                + requested.get("proposalId").asLong() + "/reject", Map.of()).andExpect(status().isOk());
+        // 「반대」는 2026-12-09 폐기 — 폐기 전에 남은 반대 기록(REJECTED)을 직접 만든다.
+        jdbc.update("UPDATE settlement_adjustment_proposal SET status = 'REJECTED' WHERE proposal_id = ?",
+                requested.get("proposalId").asLong());
         sellerPost("/v1/seller/settlement-adjustments/" + adjustmentId + "/proposals",
                 Map.of("rewardAmount", 90_000)).andExpect(status().isCreated());
 

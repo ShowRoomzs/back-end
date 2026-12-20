@@ -6,6 +6,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 import showroomz.api.admin.common.AdminOperatorResolver;
+import showroomz.api.admin.settlement.dto.AdminSettlementDto;
 import showroomz.api.admin.settlement.type.AdminPayoutAccountSource;
 import showroomz.api.admin.settlement.type.AdminTaxInvoiceVerifyResult;
 import showroomz.api.common.settlement.service.SettlementPdfUploads;
@@ -115,11 +116,16 @@ public class AdminSettlementCommandService {
         });
     }
 
-    /** M4 승인번호 대조(7-6) — 확인이면 인플루언서 몫 지급 보류가 풀린다(확인일 + N영업일). */
-    public void verifyTaxInvoice(Long settlementId, Long documentId, AdminTaxInvoiceVerifyResult result,
+    /** M4 세금계산서 확인(7-6 · 2026-12-09 파일 확인) — 승인이면 인플루언서 몫 지급 보류가 풀린다(승인일 + N영업일). 반려는 사유 텍스트 필수. */
+    public void verifyTaxInvoice(Long settlementId, Long documentId, AdminSettlementDto.VerifyRequest request,
                                  Long operatorId) {
         operators.operatorName(operatorId);
-        taxDocumentService.verify(settlementId, documentId, result.rejectReason(), operatorId, LocalDateTime.now());
+        boolean reject = request.result() == AdminTaxInvoiceVerifyResult.REJECT;
+        if (reject && (request.rejectReason() == null || request.rejectReason().isBlank())) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE, "반려 사유를 입력해 주세요.");
+        }
+        taxDocumentService.verify(settlementId, documentId, reject ? request.rejectReason() : null,
+                reject ? null : request.approvalNumber(), operatorId, LocalDateTime.now());
     }
 
     /** M5 브랜드 세금계산서 발행본 등록(7-7) — 정상 등록 뒤에는 버튼이 사라진다. */

@@ -65,6 +65,7 @@ class CreatorPerformanceScenarioIntegrationTest extends SettlementTestSupport {
     @Autowired private PostImpressionRepository postImpressionRepository;
     @Autowired private PostLikeRepository postLikeRepository;
     @Autowired private ProductDetailViewRepository productDetailViewRepository;
+    @Autowired private showroomz.domain.performance.service.GroupBuyTrafficSnapshotService trafficSnapshotService;
 
     // ------------------------------------------------------------------ 시드
 
@@ -800,6 +801,17 @@ class CreatorPerformanceScenarioIntegrationTest extends SettlementTestSupport {
         assertThat(f.at("/confirmedRate").asDouble()).isEqualTo(100.0);
         assertThat(f.at("/finalConversionRate").asDouble()).isEqualTo(50.0);
         assertThat(d.at("/kpi/conversionRate/basis").asText()).isEqualTo("쇼룸 방문 4명 대비 구매확정");
+
+        // 12-03new 수정요청 I-5 — 공구 유입 확정값을 저장한 뒤 원본 로그(방문 · 노출 · 상품 조회)를 모두 지워도 성과 숫자가 그대로다.
+        assertThat(trafficSnapshotService.captureClosed(LocalDateTime.now())).isPositive();
+        jdbc.update("DELETE FROM post_impression");
+        jdbc.update("DELETE FROM SHOWROOM_VISIT");
+        jdbc.update("DELETE FROM product_detail_view");
+        JsonNode after = detail();
+        assertThat(after.at("/traffic")).isEqualTo(t);
+        assertThat(after.at("/sales/products")).isEqualTo(d.at("/sales/products"));
+        assertThat(after.at("/sales/highlights")).isEqualTo(d.at("/sales/highlights"));
+        assertThat(after.at("/funnel")).isEqualTo(f);
     }
 
     @Test

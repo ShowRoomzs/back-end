@@ -267,4 +267,17 @@ public interface GroupBuyRepository extends JpaRepository<GroupBuy, Long>, Group
             + "AND g.startAt < :to AND g.endAt >= :from ORDER BY g.startAt ASC, g.id ASC")
     List<GroupBuy> findOverlappingForCreator(@Param("creatorId") Long creatorId, @Param("from") LocalDateTime from,
                                              @Param("to") LocalDateTime to);
+
+    /**
+     * 대화 헤더 [공구 보기](개편정리 2026-12-09 2-3) — 이 브랜드와의 진행 중 공구 id · 최근 순. 진행 중 = 오픈 준비(준비중 · 준비완료) ~ 주문 처리 중
+     * (진행중 · 중단 예정 · 그리고 종료 · 중단됐지만 아직 정산이 생기지 않은 공구 — 구매확정 · 클레임이 남아 있다).
+     */
+    @org.springframework.data.jpa.repository.Query("SELECT g.id FROM GroupBuy g WHERE g.creator.id = :creatorId AND g.market.id = :marketId "
+            + "AND (g.status IN (showroomz.domain.groupbuy.type.GroupBuyStatus.PREPARING, showroomz.domain.groupbuy.type.GroupBuyStatus.READY, "
+            + "    showroomz.domain.groupbuy.type.GroupBuyStatus.IN_PROGRESS, showroomz.domain.groupbuy.type.GroupBuyStatus.SUSPENSION_SCHEDULED) "
+            + "  OR (g.status IN (showroomz.domain.groupbuy.type.GroupBuyStatus.ENDED, showroomz.domain.groupbuy.type.GroupBuyStatus.SUSPENDED) "
+            + "      AND NOT EXISTS (SELECT 1 FROM Settlement s WHERE s.groupBuy.id = g.id))) "
+            + "ORDER BY g.id DESC")
+    List<Long> findActiveIdsForPair(@org.springframework.data.repository.query.Param("creatorId") Long creatorId,
+                                    @org.springframework.data.repository.query.Param("marketId") Long marketId);
 }

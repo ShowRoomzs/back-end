@@ -23,11 +23,13 @@ import showroomz.domain.order.type.OrderCancelType;
 import showroomz.domain.performance.service.PerformanceFacts.BreakdownLine;
 import showroomz.domain.performance.type.PerformanceCancelKind;
 import showroomz.domain.performance.type.PerformanceExceptionKind;
-import showroomz.domain.performance.type.PerformanceSource;
 import showroomz.domain.performance.type.PerformanceStatus;
-import showroomz.domain.post.repository.PostImpressionRepository;
+import showroomz.domain.performance.entity.GroupBuyProductViewSnapshot;
+import showroomz.domain.performance.entity.GroupBuyTrafficSnapshot;
+import showroomz.domain.performance.entity.GroupBuyTrafficSnapshot.PostLog;
+import showroomz.domain.performance.repository.GroupBuyProductViewSnapshotRepository;
+import showroomz.domain.performance.repository.GroupBuyTrafficSnapshotRepository;
 import showroomz.domain.post.repository.PostLikeRepository;
-import showroomz.domain.product.repository.ProductDetailViewRepository;
 import showroomz.domain.settlement.entity.Settlement;
 import showroomz.domain.settlement.entity.SettlementItem;
 import showroomz.domain.settlement.repository.SettlementItemRepository;
@@ -36,8 +38,6 @@ import showroomz.domain.settlement.service.SettlementCalculator;
 import showroomz.domain.settlement.service.SettlementItemClassifier;
 import showroomz.domain.settlement.service.SettlementItemClassifier.Classification;
 import showroomz.domain.settlement.type.SettlementItemStatus;
-import showroomz.domain.showroom.repository.ShowroomVisitRepository;
-import showroomz.domain.showroom.type.ShowroomVisitSource;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -57,7 +57,9 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * 공구 성과 리더(48 파트너 설계서 7-2) — 파트너 12 · 스튜디오 10 공용. <b>조회 시 계산</b>한다(0-12) · 저장하는 것이 없다.
+ * 공구 성과 리더(48 파트너 설계서 7-2) — 파트너 12 · 스튜디오 10 공용. <b>조회 시 계산</b>한다(0-12). 예외는 유입 숫자(쇼룸 방문 · 상품 상세
+ * 조회 · 게시물 노출)다 — 원본 로그가 수집일 + 1년 뒤 지워지므로 공구 기간이 끝나면 확정값({@link GroupBuyTrafficSnapshot})을 저장하고, 있으면
+ * 그 값을 읽는다(12-03new 수정요청 I-5). 같은 {@link GroupBuyTrafficCounter} 로 세므로 저장 전후 숫자가 같다.
  *
  * <ul>
  *     <li>돈은 정산 행을 읽기만 한다(0-1). 정산이 없으면 판매 블록을 같은 분류기로 주문 테이블에서 낸다 — 「예정」.</li>
@@ -85,10 +87,10 @@ public class GroupBuyPerformanceReader {
     private final ContractItemRepository contractItemRepository;
     private final GroupBuyPostRepository groupBuyPostRepository;
     private final GroupBuySalesReader salesReader;
-    private final ShowroomVisitRepository showroomVisitRepository;
-    private final PostImpressionRepository postImpressionRepository;
     private final PostLikeRepository postLikeRepository;
-    private final ProductDetailViewRepository productDetailViewRepository;
+    private final GroupBuyTrafficCounter trafficCounter;
+    private final GroupBuyTrafficSnapshotRepository trafficSnapshotRepository;
+    private final GroupBuyProductViewSnapshotRepository productViewSnapshotRepository;
     private final CreatorFollowEventRepository followEventRepository;
     private final ProductInquiryRepository productInquiryRepository;
 
@@ -105,7 +107,8 @@ public class GroupBuyPerformanceReader {
     /** 상세 — 전 블록. {@code groupBuy} 는 계약 · 마켓 · 인플루언서가 올라온 것({@code findDetailById}). */
     public PerformanceFacts read(GroupBuy groupBuy) {
         Settlement settlement = settlementRepository.findByGroupBuyId(groupBuy.getId()).orElse(null);
-        return compute(groupBuy, settlement, true, new HashMap<>());
+        GroupBuyTrafficSnapshot snapshot = trafficSnapshotRepository.findById(groupBuy.getId()).orElse(null);
+        return compute(groupBuy, settlement, snapshot, true, new HashMap<>());
     }
 
     /**
@@ -118,20 +121,23 @@ public class GroupBuyPerformanceReader {
         if (groupBuys.isEmpty()) {
             return result;
         }
-        Map<Long, Settlement> settlements = settlementRepository.findByGroupBuyIdIn(
-                        groupBuys.stream().map(GroupBuy::getId).toList()).stream()
+        List<Long> ids = groupBuys.stream().map(GroupBuy::getId).toList();
+        Map<Long, Settlement> settlements = settlementRepository.findByGroupBuyIdIn(ids).stream()
                 .collect(Collectors.toMap(Settlement::getGroupBuyId, Function.identity()));
+        Map<Long, GroupBuyTrafficSnapshot> snapshots = trafficSnapshotRepository.findAllById(ids).stream()
+                .collect(Collectors.toMap(GroupBuyTrafficSnapshot::getGroupBuyId, Function.identity()));
         Map<Long, FollowerTimeline> timelines = new HashMap<>();
         for (GroupBuy groupBuy : groupBuys) {
-            result.put(groupBuy.getId(), compute(groupBuy, settlements.get(groupBuy.getId()), false, timelines));
+            result.put(groupBuy.getId(), compute(groupBuy, settlements.get(groupBuy.getId()),
+                    snapshots.get(groupBuy.getId()), false, timelines));
         }
         return result;
     }
 
     // ------------------------------------------------------------------ 계산
 
-    private PerformanceFacts compute(GroupBuy groupBuy, Settlement settlement, boolean full,
-                                     Map<Long, FollowerTimeline> timelines) {
+    private PerformanceFacts compute(GroupBuy groupBuy, Settlement settlement, GroupBuyTrafficSnapshot snapshot,
+                                     boolean full, Map<Long, FollowerTimeline> timelines) {
         Long groupBuyId = groupBuy.getId();
         Long creatorId = groupBuy.getCreator().getId();
         LocalDateTime from = groupBuy.getStartAt();
@@ -156,9 +162,9 @@ public class GroupBuyPerformanceReader {
 
         PerformanceFacts.Orders orders = orders(groups, lines, settlement, postId, timeline);
         List<PerformanceFacts.Buyer> buyers = buyers(groupBuy, groups, from, timeline);
-        PerformanceFacts.Traffic traffic = traffic(groupBuyId, creatorId, from, to, timeline);
-        PerformanceFacts.PostFacts post = postId == null ? null
-                : post(groupBuyId, postId, from, to, groups, timeline);
+        Traffic counts = traffic(groupBuyId, creatorId, postId, from, to, timeline, snapshot, full);
+        PerformanceFacts.Traffic traffic = counts.traffic();
+        PerformanceFacts.PostFacts post = postId == null ? null : post(postId, from, to, groups, counts.post());
         PerformanceFacts.Closure closure = projected ? closure(groupBuyId) : null;
         PerformanceFacts.Followers followers = new PerformanceFacts.Followers(timeline.countAt(to),
                 timeline.delta(from, to));
@@ -168,7 +174,7 @@ public class GroupBuyPerformanceReader {
         return new PerformanceFacts(groupBuyId, groupBuy.getMarket().getId(), creatorId,
                 groupBuy.getContract().getId(), PerformanceStatus.of(projected ? null : settlement.getStatus()), from, to,
                 projected, settlement, fixedFee, closure, traffic, post, orders,
-                full ? products(groupBuyId, from, to, contractItems, lines) : List.of(), buyers, followers,
+                full ? products(contractItems, lines, counts.productViews()) : List.of(), buyers, followers,
                 full ? delivery(groups, contractItems, from, to) : null,
                 full ? breakdown(groupBuyId, groups) : null);
     }
@@ -317,48 +323,30 @@ public class GroupBuyPerformanceReader {
         return buyers;
     }
 
-    private PerformanceFacts.Traffic traffic(Long groupBuyId, Long creatorId, LocalDateTime from, LocalDateTime to,
-                                             FollowerTimeline timeline) {
-        List<Object[]> visits = showroomVisitRepository.findVisitsInWindow(creatorId, from, to);
-        Map<PerformanceSource, Long> bySource = new EnumMap<>(PerformanceSource.class);
-        for (PerformanceSource source : PerformanceSource.values()) {
-            bySource.put(source, 0L);
-        }
-        Set<String> seen = new HashSet<>();
-        long followerVisitors = 0;
-        for (Object[] visit : visits) {
-            String visitorKey = (String) visit[0];
-            if (!seen.add(visitorKey)) {
-                continue; // 사람당 첫 방문만 — 시각순으로 받는다
-            }
-            bySource.merge(PerformanceSource.of((ShowroomVisitSource) visit[2]), 1L, Long::sum);
-            if (timeline.isFollowerAt((Long) visit[1], (LocalDateTime) visit[3])) {
-                followerVisitors++;
-            }
-        }
-        long productViews = 0;
-        for (Object[] row : productDetailViewRepository.countByProductForGroupBuy(groupBuyId, from, to)) {
-            productViews += ((Number) row[1]).longValue();
-        }
-        return new PerformanceFacts.Traffic(seen.size(), visits.size(), bySource, followerVisitors, productViews,
-                productDetailViewRepository.countUniqueViewersForGroupBuy(groupBuyId, from, to));
+    /** 유입 숫자 — 확정값이 있으면 그 값, 없으면 원본 로그에서 센다(I-5). 상품별 조회는 상세({@code full})에서만 쓴다. */
+    private record Traffic(PerformanceFacts.Traffic traffic, PostLog post, Map<Long, long[]> productViews) {
     }
 
-    private PerformanceFacts.PostFacts post(Long groupBuyId, Long postId, LocalDateTime from, LocalDateTime to,
-                                            List<Group> groups, FollowerTimeline timeline) {
-        List<Object[]> viewers = postImpressionRepository.findViewersInPeriod(postId, from, to);
-        Set<String> keys = new HashSet<>();
-        long followerViewers = 0;
-        for (Object[] viewer : viewers) {
-            if (keys.add((String) viewer[0]) && timeline.isFollowerAt((Long) viewer[1], (LocalDateTime) viewer[2])) {
-                followerViewers++;
+    private Traffic traffic(Long groupBuyId, Long creatorId, Long postId, LocalDateTime from, LocalDateTime to,
+                            FollowerTimeline timeline, GroupBuyTrafficSnapshot snapshot, boolean full) {
+        if (snapshot != null && (postId == null || snapshot.postLogFor(postId) != null)) {
+            Map<Long, long[]> productViews = new HashMap<>();
+            if (full) {
+                for (GroupBuyProductViewSnapshot row : productViewSnapshotRepository.findAllByGroupBuyId(groupBuyId)) {
+                    productViews.put(row.getProductId(), new long[]{row.getViewCount(), row.getViewerCount()});
+                }
             }
+            return new Traffic(snapshot.toTraffic(), snapshot.postLogFor(postId), productViews);
         }
+        GroupBuyTrafficCounter.Counts counts = trafficCounter.count(groupBuyId, creatorId, postId, from, to, timeline);
+        return new Traffic(counts.traffic(), counts.post(), counts.productViews());
+    }
+
+    private PerformanceFacts.PostFacts post(Long postId, LocalDateTime from, LocalDateTime to, List<Group> groups,
+                                            PostLog log) {
         long postOrders = groups.stream().filter(group -> postId.equals(group.head().attributedPostId())).count();
-        return new PerformanceFacts.PostFacts(postId, postImpressionRepository.countByPostIdInPeriod(postId, from, to),
-                keys.size(), followerViewers,
-                productDetailViewRepository.countAttributedForGroupBuy(groupBuyId, postId, from, to), postOrders,
-                postLikeRepository.countByPostIdInPeriod(postId, from, to));
+        return new PerformanceFacts.PostFacts(postId, log.impressionCount(), log.viewerCount(), log.followerViewerCount(),
+                log.productViewCount(), postOrders, postLikeRepository.countByPostIdInPeriod(postId, from, to));
     }
 
     private PerformanceFacts.Closure closure(Long groupBuyId) {
@@ -370,12 +358,8 @@ public class GroupBuyPerformanceReader {
         return new PerformanceFacts.Closure(closure.unclosedCount(), openReturns, closure.unclosedStages());
     }
 
-    private List<PerformanceFacts.ProductLine> products(Long groupBuyId, LocalDateTime from, LocalDateTime to,
-                                                        List<ContractItem> contractItems, List<Line> lines) {
-        Map<Long, long[]> views = new HashMap<>();
-        for (Object[] row : productDetailViewRepository.countByProductForGroupBuy(groupBuyId, from, to)) {
-            views.put((Long) row[0], new long[]{((Number) row[1]).longValue(), ((Number) row[2]).longValue()});
-        }
+    private List<PerformanceFacts.ProductLine> products(List<ContractItem> contractItems, List<Line> lines,
+                                                        Map<Long, long[]> views) {
         Map<Long, List<Line>> byProduct = lines.stream()
                 .collect(Collectors.groupingBy(line -> line.row().productId(), LinkedHashMap::new, Collectors.toList()));
         List<PerformanceFacts.ProductLine> products = new ArrayList<>(contractItems.size());

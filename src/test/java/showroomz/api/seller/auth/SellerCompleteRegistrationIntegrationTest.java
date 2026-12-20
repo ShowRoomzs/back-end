@@ -4,11 +4,13 @@ import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
 import showroomz.domain.market.entity.Market;
 import showroomz.domain.member.seller.entity.Seller;
+import showroomz.global.utils.PersonalDataCipher;
 import showroomz.support.BrandFixture;
 import showroomz.support.IntegrationTestSupport;
 
@@ -26,10 +28,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * 파트너센터 온보딩(§6 · 06 설계서 8절) — 승인 후 첫 로그인이 내린 registerToken 으로 배송 · 반품 필수 정보를 등록한다.
  * 로그인부터 태워 「강제 진입 게이트」(registerToken)까지 함께 본다.
  */
-@DisplayName("파트너센터 온보딩 — 제주 추가비 · 발송 기한 필수 · 무료배송 미입력 = 없음")
+@DisplayName("파트너센터 온보딩 — 제주 추가비 · 발송 기한 · 대표자 생년월일 필수 · 무료배송 미입력 = 없음")
 class SellerCompleteRegistrationIntegrationTest extends IntegrationTestSupport {
 
     private static final String AUTH = "/v1/seller/auth";
+
+    @Autowired
+    private PersonalDataCipher personalDataCipher;
 
     private BrandFixture.Brand brand;
 
@@ -99,6 +104,43 @@ class SellerCompleteRegistrationIntegrationTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.message").value("발송 기한을 입력해 주세요."));
 
         assertThat(sellerRepository.findByEmail(brand.email()).orElseThrow().getIsNewMember()).isTrue();
+    }
+
+    @Test
+    @DisplayName("[I-6] 대표자 생년월일 — 암호화해 저장(yyyyMMdd) · 사업자 정보 조회는 값 대신 등록 여부만")
+    void representativeBirthdateStoredEncrypted() throws Exception {
+        complete(registerToken(), fullRequest()).andExpect(status().isCreated());
+
+        Seller seller = sellerRepository.findByEmail(brand.email()).orElseThrow();
+        assertThat(seller.getRepresentativeBirthdateEnc()).isNotBlank().isNotEqualTo("19850314");
+        assertThat(personalDataCipher.decrypt(seller.getRepresentativeBirthdateEnc())).isEqualTo("19850314");
+
+        mockMvc.perform(get("/v1/seller/basic-info/business")
+                        .header(HttpHeaders.AUTHORIZATION, sellerToken(brand.seller())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.representativeBirthdateRegistered").value(true));
+    }
+
+    @Test
+    @DisplayName("[I-6] 대표자 생년월일 생략 · 없는 날짜 · 미래 — 400 · 온보딩이 끝나지 않는다")
+    void representativeBirthdateRequired() throws Exception {
+        Map<String, Object> missing = fullRequest();
+        missing.remove("representativeBirthdate");
+        complete(registerToken(), missing).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+                .andExpect(jsonPath("$.message").value("대표자 생년월일을 입력해 주세요."));
+
+        Map<String, Object> invalidDate = fullRequest();
+        invalidDate.put("representativeBirthdate", "1985-02-30");
+        complete(registerToken(), invalidDate).andExpect(status().isBadRequest());
+
+        Map<String, Object> future = fullRequest();
+        future.put("representativeBirthdate", java.time.LocalDate.now().plusDays(2).toString());
+        complete(registerToken(), future).andExpect(status().isBadRequest());
+
+        Seller seller = sellerRepository.findByEmail(brand.email()).orElseThrow();
+        assertThat(seller.getIsNewMember()).isTrue();
+        assertThat(seller.getRepresentativeBirthdateEnc()).isNull();
     }
 
     @Test
@@ -267,6 +309,7 @@ class SellerCompleteRegistrationIntegrationTest extends IntegrationTestSupport {
         request.put("jejuSurcharge", 5000);
         request.put("remoteAreaSurcharge", 4000);
         request.put("shippingLeadDays", 3);
+        request.put("representativeBirthdate", "1985-03-14");
         return request;
     }
 

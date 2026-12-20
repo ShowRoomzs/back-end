@@ -92,7 +92,7 @@ public class AdminSettlementQueryService {
         String filename = document.getFileName() != null ? document.getFileName()
                 : "%s_%s.pdf".formatted(document.getType().getLabel(), s.getSettlementNumber());
         return new showroomz.api.common.settlement.dto.SettlementFile(filename,
-                showroomz.api.common.settlement.dto.SettlementFile.PDF, taxDocumentService.readFile(document));
+                document.fileContentTypeOrPdf(), taxDocumentService.readFile(document));
     }
 
     // ------------------------------------------------------------------ 7-1 · 7-2 목록

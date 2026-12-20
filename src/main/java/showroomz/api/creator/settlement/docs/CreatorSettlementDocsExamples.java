@@ -19,25 +19,25 @@ final class CreatorSettlementDocsExamples {
               "content": [
                 {
                   "settlementId": 32, "settlementNumber": "STL-2610-005", "groupBuyId": 58, "groupBuyTitle": "가을 보습 크림 공구",
-                  "brandName": "글로우코스", "periodStartAt": "2026-09-21T00:00:00", "periodEndAt": "2026-09-27T23:59:59",
-                  "confirmedSalesAmount": 2350000, "rewardRateLabel": "12%", "rewardAmount": 282000, "rewardClawbackAmount": 0,
-                  "withholdingAmount": 9306, "creatorVatAmount": 0, "creatorPayoutAmount": 272694,
+                  "brandName": "글로우코스",
+                  "confirmedSalesAmount": 2350000, "rewardAmount": 282000,
+                  "creatorVatAmount": 0, "creatorPayoutAmount": 272694,
                   "status": "REVIEWING", "statusLabel": "정산 확인 중", "statusTone": "INFO",
                   "payoutDate": null, "payoutDateKind": null
                 },
                 {
                   "settlementId": 26, "settlementNumber": "STL-2609-006", "groupBuyId": 41, "groupBuyTitle": "여름 수분 세럼 공구",
-                  "brandName": "데일리랩", "periodStartAt": "2026-09-01T00:00:00", "periodEndAt": "2026-09-07T23:59:59",
-                  "confirmedSalesAmount": 5480000, "rewardRateLabel": "10%", "rewardAmount": 548000, "rewardClawbackAmount": 0,
-                  "withholdingAmount": 18084, "creatorVatAmount": 0, "creatorPayoutAmount": 529916,
+                  "brandName": "데일리랩",
+                  "confirmedSalesAmount": 5480000, "rewardAmount": 548000,
+                  "creatorVatAmount": 0, "creatorPayoutAmount": 529916,
                   "status": "PAYOUT_SCHEDULED", "statusLabel": "지급 예정", "statusTone": "NEUTRAL",
                   "payoutDate": "2026-10-12", "payoutDateKind": "SCHEDULED"
                 },
                 {
                   "settlementId": 11, "settlementNumber": "STL-2608-011", "groupBuyId": 29, "groupBuyTitle": "수분 앰플 공구",
-                  "brandName": "데일리랩", "periodStartAt": "2026-07-27T00:00:00", "periodEndAt": "2026-08-02T23:59:59",
-                  "confirmedSalesAmount": 3120000, "rewardRateLabel": "10%", "rewardAmount": 312000, "rewardClawbackAmount": 0,
-                  "withholdingAmount": 10296, "creatorVatAmount": 0, "creatorPayoutAmount": 301704,
+                  "brandName": "데일리랩",
+                  "confirmedSalesAmount": 3120000, "rewardAmount": 312000,
+                  "creatorVatAmount": 0, "creatorPayoutAmount": 301704,
                   "status": "PAID", "statusLabel": "지급 완료", "statusTone": "SUCCESS",
                   "payoutDate": "2026-09-02", "payoutDateKind": "PAID"
                 }
@@ -73,24 +73,23 @@ final class CreatorSettlementDocsExamples {
                 "confirmedAt": null, "confirmReason": null, "confirmReasonLabel": null,
                 "payoutDueDate": null, "payoutDueNote": null, "paidAt": null
               },
-              "review": {"canRequestAdjustment": true, "requestDeadlineAt": "2026-10-13T23:59:59", "maxRewardAmount": 2072270},
+              "review": {"canRequestAdjustment": true, "requestDeadlineAt": "2026-10-13T23:59:59"},
               "breakdown": {
                 "grossOrderAmount": 2420500, "cancel": {"amount": 47000, "count": 1}, "return": {"amount": 23500, "count": 1},
                 "deliveryException": {"amount": 0, "count": 0}, "confirmedSalesAmount": 2350000,
                 "rewardRateLabel": "12%", "rewardRates": [{"productName": "세라마이드 보습 크림 80ml", "rate": 12.0}],
-                "originalRewardAmount": 282000, "rewardAmount": 282000, "rewardClawbackAmount": 0, "rewardAfterClawback": 282000,
+                "originalRewardAmount": 282000, "rewardAmount": 282000, 
                 "withholdingIncomeRate": 0.0300, "withholdingLocalRate": 0.0030, "withholdingAmount": 9306,
                 "creatorVatRate": 0.1000, "creatorVatAmount": 0, "creatorPayoutAmount": 272694
               },
-              "clawbacks": [],
               "payouts": {
                 "shownAfterConfirm": true,
                 "rows": [
                   {"payee": "CREATOR", "payeeLabel": "인플루언서", "name": "소연_쇼룸", "amount": 272694,
                    "note": "리워드 282,000 − 원천징수 9,306(3.3%)", "status": "WAITING", "statusLabel": "확인 기간 후 지급", "date": null},
-                  {"payee": "BRAND", "payeeLabel": "브랜드", "name": "글로우코스", "amount": 1969300,
+                  {"payee": "BRAND", "payeeLabel": "브랜드", "name": "글로우코스", "amount": null,
                    "note": null, "status": "WAITING", "statusLabel": "확인 기간 후 지급", "date": null},
-                  {"payee": "PLATFORM", "payeeLabel": "플랫폼", "name": "SHOWROOMZ", "amount": 28200,
+                  {"payee": "PLATFORM", "payeeLabel": "플랫폼", "name": "SHOWROOMZ", "amount": null,
                    "note": "플랫폼 신고 · 납부", "status": "WAITING", "statusLabel": "확인 기간 후 지급", "date": null}
                 ]
               },
@@ -154,19 +153,18 @@ final class CreatorSettlementDocsExamples {
                 "grossOrderAmount": 5600000, "cancel": {"amount": 72000, "count": 2}, "return": {"amount": 24000, "count": 1},
                 "deliveryException": {"amount": 24000, "count": 1}, "confirmedSalesAmount": 5480000,
                 "rewardRateLabel": "10%", "rewardRates": [{"productName": "수분 세럼 50ml", "rate": 10.0}],
-                "originalRewardAmount": 548000, "rewardAmount": 548000, "rewardClawbackAmount": 0, "rewardAfterClawback": 548000,
+                "originalRewardAmount": 548000, "rewardAmount": 548000, 
                 "withholdingIncomeRate": 0.0300, "withholdingLocalRate": 0.0030, "withholdingAmount": 18084,
                 "creatorVatRate": 0.1000, "creatorVatAmount": 0, "creatorPayoutAmount": 529916
               },
-              "clawbacks": [],
               "payouts": {
                 "shownAfterConfirm": false,
                 "rows": [
                   {"payee": "CREATOR", "payeeLabel": "인플루언서", "name": "소연_쇼룸", "amount": 529916,
                    "note": "리워드 548,000 − 원천징수 18,084(3.3%)", "status": "SCHEDULED", "statusLabel": "10.12 지급 예정", "date": "2026-10-12"},
-                  {"payee": "BRAND", "payeeLabel": "브랜드", "name": "데일리랩", "amount": 4712800,
+                  {"payee": "BRAND", "payeeLabel": "브랜드", "name": "데일리랩", "amount": null,
                    "note": null, "status": "SCHEDULED", "statusLabel": "10.12 지급 예정", "date": "2026-10-12"},
-                  {"payee": "PLATFORM", "payeeLabel": "플랫폼", "name": "SHOWROOMZ", "amount": 54800,
+                  {"payee": "PLATFORM", "payeeLabel": "플랫폼", "name": "SHOWROOMZ", "amount": null,
                    "note": "플랫폼 신고 · 납부", "status": "SCHEDULED", "statusLabel": "10.12 지급 예정", "date": "2026-10-12"}
                 ]
               },
@@ -207,19 +205,18 @@ final class CreatorSettlementDocsExamples {
                 "grossOrderAmount": 2040000, "cancel": {"amount": 52000, "count": 2}, "return": {"amount": 28000, "count": 1},
                 "deliveryException": {"amount": 0, "count": 0}, "confirmedSalesAmount": 1960000,
                 "rewardRateLabel": "15%", "rewardRates": [{"productName": "벨벳 립 틴트", "rate": 15.0}],
-                "originalRewardAmount": 294000, "rewardAmount": 294000, "rewardClawbackAmount": 0, "rewardAfterClawback": 294000,
+                "originalRewardAmount": 294000, "rewardAmount": 294000, 
                 "withholdingIncomeRate": 0.0300, "withholdingLocalRate": 0.0030, "withholdingAmount": 0,
                 "creatorVatRate": 0.1000, "creatorVatAmount": 29400, "creatorPayoutAmount": 323400
               },
-              "clawbacks": [],
               "payouts": {
                 "shownAfterConfirm": true,
                 "rows": [
                   {"payee": "CREATOR", "payeeLabel": "인플루언서", "name": "민지의 뷰티룸", "amount": 323400,
                    "note": "리워드 294,000 + 부가세 29,400", "status": "HELD", "statusLabel": "보류 중", "date": null},
-                  {"payee": "BRAND", "payeeLabel": "브랜드", "name": "데일리랩", "amount": 1577800,
+                  {"payee": "BRAND", "payeeLabel": "브랜드", "name": "데일리랩", "amount": null,
                    "note": null, "status": "HELD", "statusLabel": "보류 중", "date": null},
-                  {"payee": "PLATFORM", "payeeLabel": "플랫폼", "name": "SHOWROOMZ", "amount": 0,
+                  {"payee": "PLATFORM", "payeeLabel": "플랫폼", "name": "SHOWROOMZ", "amount": null,
                    "note": "부가세는 인플루언서에게 지급", "status": "HELD", "statusLabel": "보류 중", "date": null}
                 ]
               },
@@ -267,14 +264,15 @@ final class CreatorSettlementDocsExamples {
 
     private static final String TAX_INVOICE_SUBMITTED = """
                 "cardStatus": "SUBMITTED",
-                "supplier": {
-                  "name": "SHOWROOMZ TEST", "representative": "TEST 대표", "registrationNumber": "000-00-00000",
-                  "address": "TEST 주소", "taxEmail": "tax-test@showroomz.co.kr"
+                "recipient": {
+                  "name": "주식회사 데일리랩", "representative": "박데일", "registrationNumber": "123-45-67890",
+                  "address": "서울특별시 성동구 성수이로 77 3층", "businessCondition": "도소매", "taxEmail": "tax@dailylab.co.kr"
                 },
+                "itemName": "공동구매 리워드 (가을 쿠션 팩트 공구)",
                 "supplyAmount": 548000, "vatAmount": 54800, "totalAmount": 602800,
-                "approvalNumber": "20261008-41000027-38475920", "submittedAt": "2026-10-08T16:40:00",
-                "attachmentName": "세금계산서_지우스타일_0929.pdf",
-                "rejectReason": null, "rejectReasonLabel": null, "rejectedAt": null, "verifiedAt": null
+                "submittedAt": "2026-10-08T16:40:00",
+                "attachmentName": "세금계산서_지우스타일_0929.pdf", "attachmentContentType": "application/pdf",
+                "rejectReason": null, "rejectedAt": null, "verifiedAt": null
             """;
 
     static final String DETAIL_TAX_INVOICE = """
@@ -295,19 +293,18 @@ final class CreatorSettlementDocsExamples {
                 "grossOrderAmount": 5520000, "cancel": {"amount": 40000, "count": 1}, "return": {"amount": 0, "count": 0},
                 "deliveryException": {"amount": 0, "count": 0}, "confirmedSalesAmount": 5480000,
                 "rewardRateLabel": "10%", "rewardRates": [{"productName": "커버 쿠션 팩트 15g", "rate": 10.0}],
-                "originalRewardAmount": 548000, "rewardAmount": 548000, "rewardClawbackAmount": 0, "rewardAfterClawback": 548000,
+                "originalRewardAmount": 548000, "rewardAmount": 548000, 
                 "withholdingIncomeRate": 0.0300, "withholdingLocalRate": 0.0030, "withholdingAmount": 0,
                 "creatorVatRate": 0.1000, "creatorVatAmount": 54800, "creatorPayoutAmount": 602800
               },
-              "clawbacks": [],
               "payouts": {
                 "shownAfterConfirm": false,
                 "rows": [
                   {"payee": "CREATOR", "payeeLabel": "인플루언서", "name": "지우_스타일", "amount": 602800,
                    "note": "리워드 548,000 + 부가세 54,800", "status": "BLOCKED", "statusLabel": "확인 중", "date": null},
-                  {"payee": "BRAND", "payeeLabel": "브랜드", "name": "데일리랩", "amount": 4712800,
+                  {"payee": "BRAND", "payeeLabel": "브랜드", "name": "데일리랩", "amount": null,
                    "note": null, "status": "PAID", "statusLabel": "10.07 지급 완료", "date": "2026-10-07"},
-                  {"payee": "PLATFORM", "payeeLabel": "플랫폼", "name": "SHOWROOMZ", "amount": 0,
+                  {"payee": "PLATFORM", "payeeLabel": "플랫폼", "name": "SHOWROOMZ", "amount": null,
                    "note": "부가세는 인플루언서에게 지급", "status": "NOT_APPLICABLE", "statusLabel": "—", "date": null}
                 ]
               },
@@ -544,6 +541,14 @@ final class CreatorSettlementDocsExamples {
 
     static final String ERR_REASON_TOO_LONG = """
             {"code": "INVALID_INPUT", "message": "조정 사유는 1000자까지 입력할 수 있습니다."}
+            """;
+
+    static final String ERR_EVIDENCE_TYPE = """
+            {"code": "INVALID_INPUT", "message": "PDF · JPG · PNG 파일만 올릴 수 있습니다."}
+            """;
+
+    static final String ERR_EVIDENCE_SIZE = """
+            {"code": "INVALID_INPUT", "message": "파일은 10MB 까지 올릴 수 있습니다."}
             """;
 
     static final String ERR_PDF_ONLY = """

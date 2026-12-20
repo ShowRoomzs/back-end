@@ -46,7 +46,7 @@ public final class SettlementPartyDto {
             @Schema(description = "합의 기한 — 개설 + 10영업일 23:59:59 · 연장 없음") LocalDateTime deadlineAt,
             @Schema(description = "D-N — 종결 뒤 null", nullable = true) Integer remainingBusinessDays,
             @Schema(description = "원래 리워드(공급가)") long originalRewardAmount,
-            @Schema(description = "제안 상한(개설 시 스냅샷)") long maxRewardAmount,
+            @Schema(description = "제안 상한(개설 시 스냅샷) — 브랜드만 · 스튜디오(인플루언서)는 null(2026-12-09)", nullable = true) Long maxRewardAmount,
             @Schema(nullable = true) Long agreedRewardAmount,
             @Schema(nullable = true) Long finalRewardAmount,
             @Schema(description = "내 최신 제안 금액 — 없으면 null", nullable = true) Long myLatestAmount,

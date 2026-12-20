@@ -212,8 +212,10 @@ class SettlementAdjustmentIntegrationTest extends SettlementTestSupport {
         creatorGet(CREATOR + "/threads/" + threadId + "/adjustment").andExpect(status().isOk())
                 .andExpect(jsonPath("$.turn").value("MY_TURN"))
                 .andExpect(jsonPath("$.permissions.canAccept").value(true))
-                .andExpect(jsonPath("$.permissions.canReject").value(true))
-                .andExpect(jsonPath("$.permissions.canCounter").value(true));
+                .andExpect(jsonPath("$.permissions.canReject").doesNotExist())
+                .andExpect(jsonPath("$.permissions.canCounter").value(true))
+                // 조정 상한은 스튜디오에 내리지 않는다(2026-12-09).
+                .andExpect(jsonPath("$.maxRewardAmount").doesNotExist());
 
         JsonNode accepted = json(creatorPost(CREATOR + "/settlement-adjustments/" + adjustmentId + "/proposals/" + p2
                 + "/accept", Map.of()).andExpect(status().isOk()));
@@ -242,32 +244,31 @@ class SettlementAdjustmentIntegrationTest extends SettlementTestSupport {
     }
 
     @Test
-    @DisplayName("SA-08 브랜드 반대 → 양측 OPEN_FLOOR → 인플루언서 재제안 → 브랜드 동의 — REJECTED → COUNTERED · seq 2 ACCEPTED")
-    void rejectOpensFloorThenCounterAndAccept() throws Exception {
+    @DisplayName("SA-08 「반대」 폐기(2026-12-09) — 반대 API 는 409 · 상태 그대로 · 응답은 다른 금액 제안 → 동의로 합의")
+    void rejectIsRetiredCounterThenAccept() throws Exception {
         JsonNode requested = json(creatorRequest(settlement, 130_000).andExpect(status().isCreated()));
         long adjustmentId = requested.get("adjustmentId").asLong();
         long threadId = requested.get("threadId").asLong();
         long p1 = requested.get("proposalId").asLong();
 
-        JsonNode rejected = json(sellerPost(SELLER + "/settlement-adjustments/" + adjustmentId + "/proposals/" + p1
-                + "/reject", Map.of()).andExpect(status().isOk()));
-        assertThat(rejected.get("turn").asText()).isEqualTo("OPEN_FLOOR");
-        assertThat(rejected.get("latestProposal").get("status").asText()).isEqualTo("REJECTED");
-        // 반대한 쪽은 그 제안에 뒤늦게 동의할 수 있다(§46 A-9 잠정) · 다시 반대는 없다.
-        assertThat(rejected.get("permissions").get("canAccept").asBoolean()).isTrue();
-        assertThat(rejected.get("permissions").get("canReject").asBoolean()).isFalse();
-        assertThat(rejected.get("permissions").get("canCounter").asBoolean()).isTrue();
-        creatorGet(CREATOR + "/threads/" + threadId + "/adjustment")
-                .andExpect(jsonPath("$.turn").value("OPEN_FLOOR"))
-                .andExpect(jsonPath("$.permissions.canAccept").value(false))
+        sellerPost(SELLER + "/settlement-adjustments/" + adjustmentId + "/proposals/" + p1 + "/reject", Map.of())
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("SETTLEMENT_ADJUSTMENT_NOT_YOUR_TURN"));
+        sellerGet(SELLER + "/threads/" + threadId + "/adjustment")
+                .andExpect(jsonPath("$.turn").value("MY_TURN"))
+                .andExpect(jsonPath("$.latestProposal.status").value("PENDING"))
+                .andExpect(jsonPath("$.permissions.canAccept").value(true))
+                .andExpect(jsonPath("$.permissions.canReject").doesNotExist())
                 .andExpect(jsonPath("$.permissions.canCounter").value(true));
+        assertThat(settlementEvents(settlement.getId())).doesNotContain(SettlementEventType.ADJUSTMENT_REJECTED);
+        assertThat(cardTypes(threadId)).doesNotContain(MessageCardType.SETTLEMENT_ADJUSTMENT_REJECTED);
 
-        JsonNode recountered = json(creatorPost(CREATOR + "/settlement-adjustments/" + adjustmentId + "/proposals",
+        JsonNode countered = json(sellerPost(SELLER + "/settlement-adjustments/" + adjustmentId + "/proposals",
                 Map.of("rewardAmount", 120_000)).andExpect(status().isCreated()));
-        assertThat(recountered.get("proposals").get(0).get("status").asText()).isEqualTo("COUNTERED");
-        long p2 = recountered.get("latestProposal").get("proposalId").asLong();
+        assertThat(countered.get("proposals").get(0).get("status").asText()).isEqualTo("COUNTERED");
+        long p2 = countered.get("latestProposal").get("proposalId").asLong();
 
-        sellerPost(SELLER + "/settlement-adjustments/" + adjustmentId + "/proposals/" + p2 + "/accept", Map.of())
+        creatorPost(CREATOR + "/settlement-adjustments/" + adjustmentId + "/proposals/" + p2 + "/accept", Map.of())
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("AGREED"))
                 .andExpect(jsonPath("$.proposals[1].seq").value(2))
@@ -276,14 +277,16 @@ class SettlementAdjustmentIntegrationTest extends SettlementTestSupport {
     }
 
     @Test
-    @DisplayName("SA-09 반대한 쪽이 같은 제안에 뒤늦게 동의 — REJECTED → ACCEPTED · 협의 AGREED")
-    void rejecterAcceptsLater() throws Exception {
+    @DisplayName("SA-09 폐기 전 반대 기록(REJECTED) — OPEN_FLOOR 로 읽히고 반대한 쪽이 뒤늦게 동의할 수 있다 · 협의 AGREED")
+    void legacyRejectedProposalCanStillBeAccepted() throws Exception {
         JsonNode requested = json(creatorRequest(settlement, 130_000).andExpect(status().isCreated()));
         long adjustmentId = requested.get("adjustmentId").asLong();
         long p1 = requested.get("proposalId").asLong();
-        sellerPost(SELLER + "/settlement-adjustments/" + adjustmentId + "/proposals/" + p1 + "/reject", Map.of())
-                .andExpect(status().isOk());
+        jdbc.update("UPDATE settlement_adjustment_proposal SET status = 'REJECTED' WHERE proposal_id = ?", p1);
 
+        sellerGet(SELLER + "/threads/" + requested.get("threadId").asLong() + "/adjustment")
+                .andExpect(jsonPath("$.turn").value("OPEN_FLOOR"))
+                .andExpect(jsonPath("$.permissions.canAccept").value(true));
         sellerPost(SELLER + "/settlement-adjustments/" + adjustmentId + "/proposals/" + p1 + "/accept", Map.of())
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("AGREED"))
@@ -308,7 +311,6 @@ class SettlementAdjustmentIntegrationTest extends SettlementTestSupport {
         creatorGet(CREATOR + "/threads/" + requested.get("threadId").asLong() + "/adjustment")
                 .andExpect(jsonPath("$.turn").value("THEIR_TURN"))
                 .andExpect(jsonPath("$.permissions.canAccept").value(false))
-                .andExpect(jsonPath("$.permissions.canReject").value(false))
                 .andExpect(jsonPath("$.permissions.canCounter").value(false))
                 .andExpect(jsonPath("$.permissions.canSend").value(true));
     }
@@ -371,6 +373,9 @@ class SettlementAdjustmentIntegrationTest extends SettlementTestSupport {
                 + "/adjustment/preview?rewardAmount=" + (max + 10)).andExpect(status().isOk()));
         assertThat(over.get("inRange").asBoolean()).isFalse();
         assertThat(over.get("preview").isNull()).isTrue();
+        // 스튜디오에는 조정 상한 · 브랜드 수취액을 내리지 않는다(2026-12-09).
+        assertThat(over.get("maxRewardAmount").isNull()).isTrue();
+        assertThat(over.get("original").get("brandPayoutAmount").isNull()).isTrue();
     }
 
     @Test

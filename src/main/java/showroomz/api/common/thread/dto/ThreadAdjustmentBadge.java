@@ -23,5 +23,7 @@ public record ThreadAdjustmentBadge(
         @Schema(description = "최신 제안 종류 — REQUEST(seq 1 · 정산 조정 요청) · COUNTER(seq 2 이상 · 다른 금액 제안). 제안이 없으면 null",
                 example = "COUNTER", nullable = true) String latestProposalKind,
         @Schema(description = "목록 줄 앞말 — 「정산 조정 요청」 · 「다른 금액 제안」(카드 제목과 같다)", example = "다른 금액 제안",
-                nullable = true) String latestProposalKindLabel) {
+                nullable = true) String latestProposalKindLabel,
+        @Schema(description = "목록 미리보기의 종결 결과 — 「합의 완료」 · 「기한 만료」 · 「요청 철회」. 협의 중이면 null(차례 = turn · 남은 영업일 = remainingBusinessDays)",
+                example = "합의 완료", nullable = true) String resultLabel) {
 }
