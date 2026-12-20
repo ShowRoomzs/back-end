@@ -29,7 +29,6 @@ import showroomz.global.utils.KstDates;
 import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -151,12 +150,19 @@ public class WithholdingReceiptGenerator {
         LocalDate paidDate = payoutRepository.findBySettlementIdAndPayee(s.getId(), SettlementPayee.CREATOR)
                 .map(SettlementPayout::getPaidAt).map(LocalDateTime::toLocalDate).orElse(KstDates.today());
         long gross = s.getRewardAfterClawback();
-        long incomeTax = BigDecimal.valueOf(gross).multiply(s.getWithholdingIncomeRate())
-                .setScale(0, RoundingMode.DOWN).longValue();
-        long localTax = s.getWithholdingAmount() - incomeTax;
+        // 소득세 · 지방소득세는 정산 행에 따로 저장된 값(2026-12-10 2-2 — 각각 절사).
+        long incomeTax = s.getWithholdingIncomeAmount();
+        long localTax = s.getWithholdingLocalAmount();
         SettlementProperties.Platform platform = properties.getPlatform();
         Map<String, String> values = new LinkedHashMap<>();
         values.put("settlementNumber", s.getSettlementNumber());
+        // 원천징수의무자 = 리워드 지급 의무자인 브랜드(소득세법 127조② · 2026-12-10) — SHOWROOMZ 는 위임받아 계산 · 공제 · 발급한다.
+        showroomz.domain.member.seller.entity.Seller seller = s.getMarket() == null ? null : s.getMarket().getSeller();
+        values.put("agentName", seller == null || seller.getCompanyName() == null
+                ? (s.getMarket() == null ? "" : s.getMarket().getMarketName()) : seller.getCompanyName());
+        values.put("agentRepresentative", seller == null ? "" : seller.getRepresentativeName());
+        values.put("agentRegistrationNumber", seller == null ? "" : seller.getBusinessRegistrationNumber());
+        values.put("agentAddress", seller == null ? "" : seller.getBusinessAddress());
         values.put("issuerName", platform.getBusinessName());
         values.put("issuerRepresentative", platform.getRepresentative());
         values.put("issuerRegistrationNumber", platform.getRegistrationNumber());

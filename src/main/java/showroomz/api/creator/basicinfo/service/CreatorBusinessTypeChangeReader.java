@@ -1,17 +1,16 @@
 package showroomz.api.creator.basicinfo.service;
 
-import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import showroomz.api.creator.basicinfo.dto.CreatorBasicInfoDto;
 import showroomz.domain.changerequest.entity.ChangeRequest;
 import showroomz.domain.changerequest.entity.ChangeRequestItem;
-import showroomz.domain.changerequest.repository.ChangeRequestRepository;
 import showroomz.domain.changerequest.type.ChangeRequestField;
 import showroomz.domain.changerequest.type.ChangeRequestRejectReason;
 import showroomz.domain.changerequest.type.ChangeRequestStatus;
 import showroomz.domain.changerequest.type.ChangeRequestType;
 import showroomz.domain.member.creator.entity.Creator;
 import showroomz.domain.member.creator.type.CreatorBusinessType;
+import showroomz.domain.member.creator.type.CreatorTaxType;
 
 import java.time.LocalDateTime;
 import java.util.Comparator;
@@ -24,24 +23,22 @@ import java.util.stream.Stream;
  * 승인된 등록증 메타 · 열린 요청 여부. 요청 값 중 주민등록번호는 마스킹 값뿐이다.
  */
 @Component
-@RequiredArgsConstructor
 public class CreatorBusinessTypeChangeReader {
-
-    private final ChangeRequestRepository repository;
 
     public record View(CreatorBasicInfoDto.BusinessTypeChangeBanner banner, LocalDateTime confirmedAt,
                        CreatorBasicInfoDto.DocumentFile license, boolean pending) {
     }
 
     /**
-     * @param openRequest 인플루언서의 열린 요청(유형 무관 · 없으면 null) — 정산 정보 탭이 한 번 읽어 계좌 변경 블록 · 버튼 상태와 같이 쓴다(55 계획서 S3).
+     * @param openRequest 인플루언서의 열린 사업자 정보 변경 요청(사업자 여부 · 과세유형 · 없으면 null).
+     * @param processedAll 처리가 끝난 요청 전부(계좌 포함) — 정산 정보 탭이 한 번 읽어 계좌 반려 블록과 같이 쓴다.
      */
-    public View read(Creator creator, ChangeRequest openRequest) {
-        // 정산 계좌 변경 요청(1021 기-22)은 같은 표에 있지만 이 배너 · 확정일의 대상이 아니다.
+    public View read(Creator creator, ChangeRequest openRequest, List<ChangeRequest> processedAll) {
+        // 정산 계좌 변경 요청(1021 기-22)은 같은 표에 있지만 이 배너 · 확정일의 대상이 아니다. 과세유형 변경(12-10)은 배너를 같이 쓴다.
         Optional<ChangeRequest> open = Optional.ofNullable(openRequest)
-                .filter(r -> r.getType().isBusinessTypeChange());
-        List<ChangeRequest> processed = repository.findProcessedForCreator(creator.getId()).stream()
-                .filter(r -> r.getType().isBusinessTypeChange()).toList();
+                .filter(r -> r.getType().isProfileChange());
+        List<ChangeRequest> processed = processedAll.stream()
+                .filter(r -> r.getType().isProfileChange()).toList();
         // 배너 = 대기 중이거나, 처리됐는데 아직 닫지 않은 최신 1건(브랜드 배너와 같은 식).
         ChangeRequest bannerRequest = Stream.concat(open.stream(),
                         processed.stream().filter(r -> r.getResultAcknowledgedAt() == null))
@@ -49,7 +46,7 @@ public class CreatorBusinessTypeChangeReader {
                 .orElse(null);
         boolean pending = open.isPresent();
         LocalDateTime confirmedAt = processed.stream()
-                .filter(r -> r.getStatus() == ChangeRequestStatus.APPROVED)
+                .filter(r -> r.getStatus() == ChangeRequestStatus.APPROVED && r.getType().isBusinessTypeChange())
                 .findFirst().map(ChangeRequest::getProcessedAt).orElse(null);
         CreatorBasicInfoDto.DocumentFile license = creator.getBusinessType() != CreatorBusinessType.BUSINESS ? null
                 : processed.stream()
@@ -62,6 +59,7 @@ public class CreatorBusinessTypeChangeReader {
 
     private static CreatorBasicInfoDto.BusinessTypeChangeBanner banner(ChangeRequest request) {
         boolean rejected = request.getStatus() == ChangeRequestStatus.REJECTED;
+        CreatorTaxType requestedTaxType = taxTypeOf(requested(request, ChangeRequestField.CREATOR_TAX_TYPE));
         return CreatorBasicInfoDto.BusinessTypeChangeBanner.builder()
                 .requestId(request.getId())
                 .requestCode(request.getRequestCode())
@@ -71,6 +69,8 @@ public class CreatorBusinessTypeChangeReader {
                 .processedAt(request.getProcessedAt())
                 .businessRegistrationNumber(requested(request, ChangeRequestField.CREATOR_BUSINESS_REG_NUMBER))
                 .maskedResidentNumber(requested(request, ChangeRequestField.CREATOR_RESIDENT_NUMBER))
+                .requestedTaxType(requestedTaxType == null ? null : requestedTaxType.name())
+                .requestedTaxTypeLabel(requestedTaxType == null ? null : requestedTaxType.getDescription())
                 .evidence(evidence(request))
                 .rejectReason(rejected && request.getRejectReason() != null ? rejectReason(request.getRejectReason()) : null)
                 .rejectReasonDetail(rejected ? request.getRejectReasonDetail() : null)
@@ -87,8 +87,19 @@ public class CreatorBusinessTypeChangeReader {
                 .build();
     }
 
+    private static CreatorTaxType taxTypeOf(String code) {
+        if (code == null || code.isBlank()) {
+            return null;
+        }
+        try {
+            return CreatorTaxType.valueOf(code);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
     /** 정형 사유 문장 그대로(§16-5 「가공 없이」). */
-    private static CreatorBasicInfoDto.RejectReason rejectReason(String code) {
+    static CreatorBasicInfoDto.RejectReason rejectReason(String code) {
         String label;
         try {
             label = ChangeRequestRejectReason.valueOf(code).getDescription();

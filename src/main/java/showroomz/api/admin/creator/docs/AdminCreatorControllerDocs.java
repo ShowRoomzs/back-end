@@ -623,6 +623,52 @@ public interface AdminCreatorControllerDocs {
                              Long requestId,
                              @Parameter(hidden = true) UserPrincipal principal);
 
+    @Operation(summary = "과세유형 확인 (개편정리 12-10 2-1)", description = """
+            온보딩에서 사업자 인플루언서가 고른 과세유형(`business.taxType`)을 운영팀이 **홈택스로 확인**했다 — `PENDING` → `VERIFIED`.
+            국세청 사업자 상태조회 API 는 쓰지 않는다. 처리 이력 `TAX_TYPE_VERIFIED` · 인플루언서 알림.
+            변경 요청으로 들어온 과세유형은 이 API 가 아니라 변경 요청 큐(`/v1/admin/change-requests` · `type = CREATOR_TAX_TYPE`)에서 승인한다.
+
+            어드민 화면은 대표 기획 후 — API 만 먼저 둔다.
+
+            **권한:** ADMIN
+            """)
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "확인 완료 — 갱신된 상세(`business.taxTypeStatus = VERIFIED`)",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = Detail.class))),
+            @ApiResponse(responseCode = "404", description = "CREATOR_NOT_FOUND",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "409", description = "확인 대기 아님 — CREATOR_TAX_TYPE_NOT_PENDING · 탈퇴 — CREATOR_WITHDRAWN",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class),
+                            examples = @ExampleObject(value = """
+                                    { "code": "CREATOR_TAX_TYPE_NOT_PENDING", "message": "확인 중인 과세유형이 아닙니다." }
+                                    """)))
+    })
+    Detail verifyTaxType(@Parameter(description = "creatorId", required = true, example = "3018") Long creatorId,
+                         @Parameter(hidden = true) UserPrincipal principal);
+
+    @Operation(summary = "과세유형 반려 (개편정리 12-10 2-1)", description = """
+            온보딩 과세유형이 홈택스와 다르다 — `PENDING` → `REJECTED`. 사유(`note` · 500자) **필수** · 인플루언서 알림에 그대로 실린다.
+            값은 지우지 않는다(정산 증빙은 계속 그 값으로 판정) — 인플루언서가 스튜디오에서 과세유형 변경 요청으로 고친다.
+
+            **권한:** ADMIN
+            """)
+    @io.swagger.v3.oas.annotations.parameters.RequestBody(required = true,
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = RejectTaxTypeRequest.class),
+                    examples = @ExampleObject(value = """
+                            { "note": "홈택스 조회 결과 간이과세자(세금계산서 발급 불가)입니다. 과세유형 변경을 요청해 주세요." }
+                            """)))
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "반려 완료 — 갱신된 상세(`business.taxTypeStatus = REJECTED`)",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = Detail.class))),
+            @ApiResponse(responseCode = "400", description = "사유 누락 · 500자 초과",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "409", description = "확인 대기 아님 — CREATOR_TAX_TYPE_NOT_PENDING",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    Detail rejectTaxType(@Parameter(description = "creatorId", required = true, example = "3018") Long creatorId,
+                         RejectTaxTypeRequest request,
+                         @Parameter(hidden = true) UserPrincipal principal);
+
     @Operation(summary = "탈퇴 반려(M3)", description = """
             사유는 조건과 같은 축 · 기타만 안내(`note` · 500자 이내) 필수. 회원 상태는 바뀌지 않는다(신청만 종결).
 

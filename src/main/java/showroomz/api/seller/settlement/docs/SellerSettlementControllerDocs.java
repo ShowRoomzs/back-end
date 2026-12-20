@@ -226,4 +226,86 @@ public interface SellerSettlementControllerDocs {
     ResponseEntity<byte[]> downloadTaxDocument(
             @Parameter(description = "정산 id", example = "25", required = true) Long settlementId,
             @Parameter(description = "문서 id — taxDocuments[].documentId", example = "62", required = true) Long documentId);
+
+    @Operation(summary = "인플루언서 현금영수증 파일 다운로드",
+            description = """
+                    간이과세자(세금계산서 발급 불가) 인플루언서가 브랜드 사업자번호 앞으로 발급해 올린 **지출증빙용 현금영수증** 파일입니다(2026-12-10).
+                    `Content-Type` 은 올린 파일 그대로(PDF · JPEG · PNG). 상세 `cashReceipt.attachmentName = null` 이면 버튼을 그리지 않습니다.
+
+                    **권한:** SELLER
+                    """)
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "파일", content = {@Content(mediaType = "application/pdf"),
+                    @Content(mediaType = "image/jpeg"), @Content(mediaType = "image/png")}),
+            @ApiResponse(responseCode = "401", description = "인증 실패",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_UNAUTHORIZED))),
+            @ApiResponse(responseCode = "403", description = "판매자 권한 없음",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_FORBIDDEN))),
+            @ApiResponse(responseCode = "404", description = "없음 · 다른 브랜드 · 첨부 없음 (`SETTLEMENT_NOT_FOUND`)",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_SETTLEMENT_NOT_FOUND)))
+    })
+    ResponseEntity<byte[]> downloadCashReceipt(
+            @Parameter(description = "정산 id", example = "31", required = true) Long settlementId);
+
+    @Operation(summary = "인플루언서 현금영수증 확인",
+            description = """
+                    인플루언서가 올린 현금영수증을 **브랜드가 확인**합니다(2026-12-10 · 세금계산서의 운영팀 확인과 주체가 다름). 확인되면 인플루언서 몫
+                    지급 예정일 = 확인일 + 3영업일입니다.
+
+                    **권한:** SELLER
+
+                    확인하지 않아도 제출일(비영업일이면 다음 영업일) + **2영업일 끝**까지 반려가 없으면 자동 확인됩니다(`cashReceipt.autoConfirmAt` · 주말 · 공휴일 제외).
+
+                    | 검사 | 결과 |
+                    |---|---|
+                    | 다른 브랜드 정산 | 404 `SETTLEMENT_NOT_FOUND` |
+                    | 현금영수증 증빙 정산이 아님 | 409 `SETTLEMENT_CASH_RECEIPT_NOT_REQUIRED` |
+                    | 확인 대기(`SUBMITTED`)가 아님 · 그 사이 자동 확인 | 409 `SETTLEMENT_TAX_DOCUMENT_STATE_CHANGED` |
+                    """)
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "확인 — 갱신된 카드(status = VERIFIED · confirmedBy = BRAND)",
+                    content = @Content(schema = @Schema(implementation = SellerSettlementDto.CashReceipt.class))),
+            @ApiResponse(responseCode = "401", description = "인증 실패",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_UNAUTHORIZED))),
+            @ApiResponse(responseCode = "403", description = "판매자 권한 없음",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_FORBIDDEN))),
+            @ApiResponse(responseCode = "404", description = "없음 · 다른 브랜드 (`SETTLEMENT_NOT_FOUND`)",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_SETTLEMENT_NOT_FOUND))),
+            @ApiResponse(responseCode = "409", description = "현금영수증 정산 아님 · 확인 대기 아님",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    ResponseEntity<SellerSettlementDto.CashReceipt> confirmCashReceipt(
+            @Parameter(description = "정산 id", example = "31", required = true) Long settlementId);
+
+    @Operation(summary = "인플루언서 현금영수증 반려",
+            description = """
+                    인플루언서가 올린 현금영수증을 사유와 함께 반려합니다 — 사유는 스튜디오 카드에 그대로 보이고, 인플루언서가 새 파일로 다시 올리면 자동 확인
+                    기한(제출일 + 2영업일)이 다시 시작됩니다.
+
+                    **권한:** SELLER
+
+                    | 검사 | 결과 |
+                    |---|---|
+                    | 사유 없음 · 500자 초과 | 400 `INVALID_INPUT` |
+                    | 다른 브랜드 정산 | 404 `SETTLEMENT_NOT_FOUND` |
+                    | 현금영수증 증빙 정산이 아님 | 409 `SETTLEMENT_CASH_RECEIPT_NOT_REQUIRED` |
+                    | 확인 대기(`SUBMITTED`)가 아님 · 그 사이 자동 확인 | 409 `SETTLEMENT_TAX_DOCUMENT_STATE_CHANGED` |
+                    """)
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "반려 — 갱신된 카드(status = REJECTED)",
+                    content = @Content(schema = @Schema(implementation = SellerSettlementDto.CashReceipt.class))),
+            @ApiResponse(responseCode = "400", description = "사유 없음 · 500자 초과 (`INVALID_INPUT`)",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_INVALID_INPUT))),
+            @ApiResponse(responseCode = "401", description = "인증 실패",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_UNAUTHORIZED))),
+            @ApiResponse(responseCode = "403", description = "판매자 권한 없음",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_FORBIDDEN))),
+            @ApiResponse(responseCode = "404", description = "없음 · 다른 브랜드 (`SETTLEMENT_NOT_FOUND`)",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_SETTLEMENT_NOT_FOUND))),
+            @ApiResponse(responseCode = "409", description = "현금영수증 정산 아님 · 확인 대기 아님",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    ResponseEntity<SellerSettlementDto.CashReceipt> rejectCashReceipt(
+            @Parameter(description = "정산 id", example = "31", required = true) Long settlementId,
+            SellerSettlementDto.CashReceiptRejectRequest request);
 }

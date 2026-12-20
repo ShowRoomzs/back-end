@@ -114,6 +114,9 @@ public class CreatorHomeTodoBuilder {
             Settlement settlement = (Settlement) row[1];
             String groupBuyName = (String) row[2];
             boolean rejected = document.getStatus() == TaxDocumentStatus.REJECTED;
+            // 간이과세자(발급 불가) — 현금영수증(12-10 2-2) · 확인은 브랜드가 한다.
+            boolean cashReceipt = document.getType() == showroomz.domain.settlement.type.TaxDocumentType.CREATOR_CASH_RECEIPT;
+            String evidence = cashReceipt ? "현금영수증" : "세금계산서";
             LocalDateTime confirmedAt = settlement.getConfirmedAt();
             Map<String, Object> extra = new LinkedHashMap<>();
             extra.put("settlementId", settlement.getId());
@@ -121,11 +124,13 @@ public class CreatorHomeTodoBuilder {
             extra.put("confirmedAt", confirmedAt);
             extra.put("amount", settlement.getCreatorPayoutAmount());
             extra.put("rejected", rejected);
+            extra.put("evidenceType", settlement.getEvidenceTypeOrDefault().name());
             String description = rejected
-                    ? "세금계산서가 반려됐어요 · 반려 사유를 확인하고 다시 올려 주세요"
+                    ? (cashReceipt ? "현금영수증이" : "세금계산서가") + " 반려됐어요 · 반려 사유를 확인하고 다시 올려 주세요"
                     : (confirmedAt == null ? "" : KstDates.toKst(confirmedAt).format(MONTH_DAY) + " 정산 자동 확정 · ")
-                    + "브랜드 앞으로 세금계산서를 발행해 파일을 올리면 확인 후 지급돼요";
-            todos.add(new CreatorHomeDto.Todo(TAX_INVOICE_ISSUE, null, "지급 대기", "세금계산서 발행 · " + groupBuyName,
+                    + (cashReceipt ? "브랜드 사업자번호로 지출증빙용 현금영수증을 발급해 파일을 올리면 브랜드 확인 후 지급돼요"
+                    : "브랜드 앞으로 세금계산서를 발행해 파일을 올리면 확인 후 지급돼요");
+            todos.add(new CreatorHomeDto.Todo(TAX_INVOICE_ISSUE, null, "지급 대기", evidence + " 발행 · " + groupBuyName,
                     description, rejected ? "다시 올리기" : "파일 올리기",
                     new CreatorHomeDto.Target("SETTLEMENT", settlement.getId()), null, extra));
         }

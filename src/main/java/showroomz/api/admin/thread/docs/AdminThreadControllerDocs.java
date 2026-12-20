@@ -161,7 +161,7 @@ public interface AdminThreadControllerDocs {
             |---|---|---|
             | `managerName` · `managerContact` | 판매 담당자 이름 · 연락처 | null |
             | `businessType` | null | `BUSINESS` 사업자 · `INDIVIDUAL` 개인 |
-            | `taxType` | null | **항상 null** — 저장 값이 없다 |
+            | `taxType` | null | `GENERAL` 일반과세자 · `SIMPLIFIED_INVOICE` 간이(발급 가능) · `SIMPLIFIED_RECEIPT` 간이(발급 불가) · 비사업자 null |
             | `businessEmail` · `instagramUrl` | null | 업무용 이메일 · 인스타그램 링크 |
             | `joinedAt` | 판매자 가입일 | 인플루언서 등록일 |
 

@@ -97,9 +97,9 @@ class CreatorAccountChangeIntegrationTest extends SettlementTestSupport {
     }
 
     @Test
-    @DisplayName("[AV-02 · AV-04] 지급 예정 행 — 예금주 불일치면 보류(정산 계좌 확인 중) 유지 · 배치도 풀지 않음 → 다른 계좌로 확인되면 오늘 이후 예정으로 풀린다")
+    @DisplayName("[AV-02 · AV-04] 계좌 사유로 보류된 행 — 예금주 불일치면 보류(정산 계좌 확인 중) 유지 · 배치도 풀지 않음 → 다른 계좌로 확인되면 오늘 이후 예정으로 풀린다")
     void scheduledPayoutHeldThenReleased() throws Exception {
-        Settlement s = scheduledSettlement("가을 공구");
+        Settlement s = accountBlockedSettlement("가을 공구");
         partnerGateway.failFor(SettlementPayee.CREATOR, PayoutBlockReason.ACCOUNT_HOLDER_MISMATCH.name(), "예금주 불일치");
 
         change("088", NEW_ACCOUNT).andExpect(status().isOk());
@@ -127,15 +127,14 @@ class CreatorAccountChangeIntegrationTest extends SettlementTestSupport {
         assertThat(released.getStatus()).isEqualTo(PayoutStatus.SCHEDULED);
         assertThat(released.getFailCode()).isNull();
         assertThat(released.getDueDate()).isAfterOrEqualTo(LocalDate.now());
-        assertThat(settlementEvents(s.getId()))
-                .contains(SettlementEventType.PAYOUT_BLOCKED, SettlementEventType.PAYOUT_HOLD_RELEASED);
+        assertThat(settlementEvents(s.getId())).contains(SettlementEventType.PAYOUT_HOLD_RELEASED);
         assertThat(creator().getAccountVerificationStatus()).isEqualTo(CreatorAccountVerificationStatus.VERIFIED);
     }
 
     @Test
     @DisplayName("[AV-05] PG 장애 — 「확인 중」으로 남고 보류 유지 → 지급 배치 앞단 재시도로 확인 · 보류 해제")
     void retryOnPartnerOutage() throws Exception {
-        Settlement s = scheduledSettlement("가을 공구");
+        Settlement s = accountBlockedSettlement("가을 공구");
         partnerGateway.failFor(SettlementPayee.CREATOR, PayoutBlockReason.PARTNER_NOT_READY.name(), "PG 호출 실패");
 
         change("088", NEW_ACCOUNT).andExpect(status().isOk());
@@ -150,7 +149,7 @@ class CreatorAccountChangeIntegrationTest extends SettlementTestSupport {
     }
 
     @Test
-    @DisplayName("[AV-03 · AV-09] 영향 — 예정 · 보류 건수와 합계 · 지시 나간 건은 따로 · 확정 전 제외 · 지시 나간 행은 변경해도 그대로")
+    @DisplayName("[AV-03 · AV-09] 영향 — 예정 · 보류 건수와 합계 · 지시 나간 건은 따로 · 확정 전 제외 · 지급 예정 · 지시 나간 행이 있으면 변경 잠금(12-10 2-3)")
     void changeImpact() throws Exception {
         Settlement scheduled = scheduledSettlement("가을 공구");
         Settlement requested = scheduledSettlement("겨울 공구");
@@ -164,8 +163,10 @@ class CreatorAccountChangeIntegrationTest extends SettlementTestSupport {
                 .andExpect(jsonPath("$.pendingPayoutAmount").value(amount))
                 .andExpect(jsonPath("$.inFlightPayoutCount").value(1));
 
-        partnerGateway.failFor(SettlementPayee.CREATOR, PayoutBlockReason.ACCOUNT_HOLDER_MISMATCH.name(), "예금주 불일치");
-        change("088", NEW_ACCOUNT).andExpect(status().isOk());
+        change("088", NEW_ACCOUNT).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CHANGE_REQUEST_ACCOUNT_LOCKED"))
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("지급 예정 2건")));
+        assertThat(payout(scheduled.getId(), SettlementPayee.CREATOR).getStatus()).isEqualTo(PayoutStatus.SCHEDULED);
         assertThat(payout(requested.getId(), SettlementPayee.CREATOR).getStatus()).isEqualTo(PayoutStatus.REQUESTED);
     }
 
@@ -173,8 +174,9 @@ class CreatorAccountChangeIntegrationTest extends SettlementTestSupport {
     @DisplayName("[AV-07] 사업자 · 세금계산서 확인 전 — 계좌가 확인돼도 그 사유로 보류가 남는다(계좌 사유만 지운다)")
     void otherHoldReasonRemains() throws Exception {
         makeCreatorBusiness();
-        Settlement s = scheduledSettlement("가을 공구");
-        jdbc.update("UPDATE settlement SET creator_business_type = 'BUSINESS' WHERE settlement_id = ?", s.getId());
+        Settlement s = accountBlockedSettlement("가을 공구");
+        // 증빙 유형은 정산 행에 따로 저장된다(12-10 2-2) — 사업자 스냅샷이면 세금계산서.
+        jdbc.update("UPDATE settlement SET creator_business_type = 'BUSINESS', evidence_type = 'TAX_INVOICE' WHERE settlement_id = ?", s.getId());
 
         change("088", NEW_ACCOUNT).andExpect(status().isOk());
 
@@ -380,7 +382,7 @@ class CreatorAccountChangeIntegrationTest extends SettlementTestSupport {
     @Test
     @DisplayName("[AV-02 후반] 보류가 풀린 행은 지시 때 새 계좌로 스냅샷된다")
     void releasedPayoutUsesNewAccount() throws Exception {
-        Settlement s = scheduledSettlement("가을 공구");
+        Settlement s = accountBlockedSettlement("가을 공구");
         change("088", NEW_ACCOUNT).andExpect(status().isOk());
         SettlementPayout released = payout(s.getId(), SettlementPayee.CREATOR);
         assertThat(released.getStatus()).isEqualTo(PayoutStatus.SCHEDULED);
@@ -458,7 +460,7 @@ class CreatorAccountChangeIntegrationTest extends SettlementTestSupport {
     void residentNumberDoesNotHold() throws Exception {
         jdbc.update("UPDATE creator SET resident_registration_number_enc = NULL, resident_registration_number_masked = NULL "
                 + "WHERE creator_id = ?", creator.getId());
-        Settlement s = scheduledSettlement("가을 공구");
+        Settlement s = accountBlockedSettlement("가을 공구");
 
         change("088", NEW_ACCOUNT).andExpect(status().isOk());
 
@@ -482,17 +484,16 @@ class CreatorAccountChangeIntegrationTest extends SettlementTestSupport {
     }
 
     @Test
-    @DisplayName("[PB-07] 예정 3건 — 셋 다 보류 · 이력 1건씩 · 브랜드 몫 그대로 → 재시도 배치로 확인되면 셋 다 풀린다")
+    @DisplayName("[PB-07] 계좌 사유 보류 3건 — 확인 중 셋 다 보류 유지 · 브랜드 몫 그대로 → 재시도 배치로 확인되면 셋 다 풀린다")
     void multipleScheduledRows() throws Exception {
-        List<Settlement> settlements = List.of(scheduledSettlement("공구 1"), scheduledSettlement("공구 2"),
-                scheduledSettlement("공구 3"));
+        List<Settlement> settlements = List.of(accountBlockedSettlement("공구 1"), accountBlockedSettlement("공구 2"),
+                accountBlockedSettlement("공구 3"));
         partnerGateway.failFor(SettlementPayee.CREATOR, PayoutBlockReason.PARTNER_NOT_READY.name(), "PG 호출 실패");
 
         change("088", NEW_ACCOUNT).andExpect(status().isOk());
         for (Settlement s : settlements) {
             assertThat(payout(s.getId(), SettlementPayee.CREATOR).getStatus()).isEqualTo(PayoutStatus.BLOCKED);
             assertThat(payout(s.getId(), SettlementPayee.BRAND).getStatus()).isEqualTo(PayoutStatus.SCHEDULED);
-            assertThat(settlementEvents(s.getId())).containsOnlyOnce(SettlementEventType.PAYOUT_BLOCKED);
         }
 
         partnerGateway.approveFor(SettlementPayee.CREATOR);
@@ -504,15 +505,15 @@ class CreatorAccountChangeIntegrationTest extends SettlementTestSupport {
     }
 
     @Test
-    @DisplayName("[PB-08] 확인 중 다시 변경 — 두 번째 보류는 0행(이력 중복 없음) · 계좌 이력은 2행")
+    @DisplayName("[PB-08] 확인 중 다시 변경 — 보류 행은 다시 보류하지 않는다(이력 없음) · 계좌 이력은 2행")
     void consecutiveChanges() throws Exception {
-        Settlement s = scheduledSettlement("가을 공구");
+        Settlement s = accountBlockedSettlement("가을 공구");
         partnerGateway.failFor(SettlementPayee.CREATOR, PayoutBlockReason.PARTNER_NOT_READY.name(), "PG 호출 실패");
 
         change("088", NEW_ACCOUNT).andExpect(status().isOk());
         change("088", "1101234568").andExpect(status().isOk());
 
-        assertThat(settlementEvents(s.getId())).containsOnlyOnce(SettlementEventType.PAYOUT_BLOCKED);
+        assertThat(settlementEvents(s.getId())).doesNotContain(SettlementEventType.PAYOUT_BLOCKED);
         assertThat(accountHistories.findAll().stream().filter(h -> h.getCreatorId().equals(creator.getId()))).hasSize(2);
     }
 
@@ -548,6 +549,19 @@ class CreatorAccountChangeIntegrationTest extends SettlementTestSupport {
     /** 계좌 변경 = 변경 요청 → 운영자 승인(1021 기-22). 요청이 실패하면 그 응답. */
     private ResultActions putBody(Map<String, Object> body) throws Exception {
         return changeCreatorAccountApproved(body);
+    }
+
+    /**
+     * 인플루언서 몫이 계좌 사유로 보류(BLOCKED · {@code CREATOR_ACCOUNT_UNVERIFIED})된 확정 정산 — 지급 예정(SCHEDULED)이 있으면 계좌 변경이
+     * 잠기므로(12-10 2-3) 확인 중 보류 · 해제는 이미 보류된 행으로 본다.
+     */
+    private Settlement accountBlockedSettlement(String title) {
+        Settlement s = seedSettlement(title, 1_000_000, SettlementStatus.PAYOUT_SCHEDULED);
+        jdbc.update("UPDATE settlement_payout SET status = 'SCHEDULED', due_date = ? WHERE settlement_id = ?",
+                LocalDate.now().plusDays(2), s.getId());
+        jdbc.update("UPDATE settlement_payout SET status = 'BLOCKED', fail_code = 'CREATOR_ACCOUNT_UNVERIFIED' "
+                + "WHERE settlement_id = ? AND payee = 'CREATOR'", s.getId());
+        return s;
     }
 
     /** 인플루언서 몫이 지시 전 예정(SCHEDULED)인 확정 정산. */

@@ -90,7 +90,9 @@ public final class CreatorSettlementDto {
             @Schema(description = "내 계좌 · 뒤 6자리 — 계좌가 없으면 null", nullable = true) Payment payment,
             @Schema(nullable = true) SettlementPartyDto.AdjustmentBlock adjustment,
             @Schema(description = "비사업자만 · 사업자 null", nullable = true) Withholding withholding,
-            @Schema(description = "사업자 ∧ 확정 후만 · 그 전 null", nullable = true) TaxInvoice taxInvoice,
+            @Schema(description = "증빙 = 세금계산서 ∧ 확정 후만 · 그 밖 null", nullable = true) TaxInvoice taxInvoice,
+            @Schema(description = "증빙 = 현금영수증(간이과세자 · 세금계산서 발급 불가) ∧ 확정 후만 · 그 밖 null(D6 ~ D6c · 2026-12-10)",
+                    nullable = true) CashReceipt cashReceipt,
             Items items
     ) {
     }
@@ -100,7 +102,14 @@ public final class CreatorSettlementDto {
             Long settlementId, String settlementNumber, Long groupBuyId, String groupBuyTitle, String brandName,
             Long marketId, LocalDateTime periodStartAt, LocalDateTime periodEndAt,
             SettlementStatus status, String statusLabel, SettlementTone statusTone,
-            CreatorBusinessType creatorBusinessType, boolean taxInvoiceRequired,
+            CreatorBusinessType creatorBusinessType,
+            @Schema(description = "과세유형 — 사업자만 · 비사업자 · 12.10 이전 사업자 null", nullable = true)
+            showroomz.domain.member.creator.type.CreatorTaxType creatorTaxType,
+            @Schema(description = "증빙 유형 — WITHHOLDING(원천징수) · TAX_INVOICE(세금계산서) · CASH_RECEIPT(현금영수증). 확정 전은 잠정값 · 확정일 기준으로 다시 정해진다")
+            showroomz.domain.settlement.type.SettlementEvidenceType evidenceType,
+            @Schema(example = "세금계산서") String evidenceTypeLabel,
+            @Schema(description = "증빙 = 세금계산서") boolean taxInvoiceRequired,
+            @Schema(description = "증빙 = 현금영수증") boolean cashReceiptRequired,
             @Schema(description = "내 지급 행 보류 이유 — 지급 예정일 「정지 해제 다음 영업일 · 원래 09.09」", nullable = true) PayoutHoldView payoutHold
     ) {
     }
@@ -136,7 +145,9 @@ public final class CreatorSettlementDto {
             long rewardAmount,
             BigDecimal withholdingIncomeRate,
             BigDecimal withholdingLocalRate,
-            long withholdingAmount,
+            @Schema(description = "원천징수 합계 = 소득세 + 지방소득세") long withholdingAmount,
+            @Schema(description = "원천징수 소득세 = floor(리워드 × 3%)") long withholdingIncomeAmount,
+            @Schema(description = "원천징수 지방소득세 = floor(리워드 × 0.3%)") long withholdingLocalAmount,
             BigDecimal creatorVatRate,
             long creatorVatAmount,
             long creatorPayoutAmount
@@ -182,8 +193,12 @@ public final class CreatorSettlementDto {
 
     @Schema(name = "CreatorSettlementWithholding")
     public record Withholding(
-            @Schema(example = "SHOWROOMZ") String receiptIssuer,
-            long amount,
+            @Schema(description = "영수증 발급(위임 처리)", example = "SHOWROOMZ") String receiptIssuer,
+            @Schema(description = "원천징수의무자 — 브랜드(소득세법 127조②)", example = "BRAND") String withholdingAgent,
+            @Schema(example = "브랜드") String withholdingAgentLabel,
+            @Schema(description = "소득세 + 지방소득세") long amount,
+            @Schema(description = "소득세 3%") long incomeTaxAmount,
+            @Schema(description = "지방소득세 0.3%") long localTaxAmount,
             @Schema(description = "지급 완료 ∧ 원천징수영수증 생성 완료") boolean receiptAvailable,
             @Schema(example = "징수 예정액") String receiptLabel
     ) {
@@ -203,6 +218,27 @@ public final class CreatorSettlementDto {
             @Schema(description = "반려 사유(운영팀 입력 텍스트)", nullable = true) String rejectReason,
             @Schema(nullable = true) LocalDateTime rejectedAt,
             @Schema(description = "승인 시각", nullable = true) LocalDateTime verifiedAt
+    ) {
+    }
+
+    @Schema(name = "CreatorSettlementCashReceipt",
+            description = "간이과세자(세금계산서 발급 불가) 현금영수증 카드(D6 ~ D6c · 2026-12-10) — 브랜드 사업자번호 앞 지출증빙용 현금영수증 파일을 "
+                    + "올리면 브랜드가 확인한다. 제출일 + 2영업일 끝까지 반려가 없으면 자동 확인")
+    public record CashReceipt(
+            @Schema(description = "PENDING_INPUT(발급 필요) · SUBMITTED(브랜드 확인 중) · REJECTED(반려) · VERIFIED(확인 완료)") String cardStatus,
+            @Schema(description = "발급 대상 — 공구 브랜드(상호 · 사업자등록번호)") Recipient recipient,
+            @Schema(description = "용도", example = "지출증빙용") String purpose,
+            @Schema(description = "금액 = 리워드 전액(부가세 구분 없음)") long amount,
+            @Schema(nullable = true) LocalDateTime submittedAt,
+            @Schema(description = "제출한 파일 이름", nullable = true) String attachmentName,
+            @Schema(description = "application/pdf · image/jpeg · image/png", nullable = true) String attachmentContentType,
+            @Schema(description = "자동 확인 예정 시각 = 제출일 + 2영업일 끝(주말 · 공휴일 제외) — 확인 중일 때만", nullable = true)
+            LocalDateTime autoConfirmAt,
+            @Schema(description = "반려 사유(브랜드 입력 텍스트)", nullable = true) String rejectReason,
+            @Schema(nullable = true) LocalDateTime rejectedAt,
+            @Schema(description = "확인 시각", nullable = true) LocalDateTime confirmedAt,
+            @Schema(description = "확인 주체 — BRAND(브랜드 확인) · AUTO(자동 확인)", nullable = true) String confirmedBy,
+            @Schema(example = "자동 확인", nullable = true) String confirmedByLabel
     ) {
     }
 
@@ -240,5 +276,9 @@ public final class CreatorSettlementDto {
 
     @Schema(name = "CreatorTaxInvoiceSubmitResponse")
     public record TaxInvoiceSubmitResponse(Long settlementId, TaxInvoice taxInvoice) {
+    }
+
+    @Schema(name = "CreatorCashReceiptSubmitResponse")
+    public record CashReceiptSubmitResponse(Long settlementId, CashReceipt cashReceipt) {
     }
 }

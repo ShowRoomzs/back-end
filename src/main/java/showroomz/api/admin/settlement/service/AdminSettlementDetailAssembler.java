@@ -130,8 +130,10 @@ public class AdminSettlementDetailAssembler {
         AdminSettlementDto.CreatorAxis creator = new AdminSettlementDto.CreatorAxis(s.getCreatorBusinessType(),
                 s.getRewardAmount(), s.getRewardClawbackAmount(),
                 s.isBusinessCreator() ? null : new AdminSettlementDto.Withholding(s.getWithholdingAmount(),
-                        s.getWithholdingIncomeRate(), s.getWithholdingLocalRate()),
-                s.getCreatorVatAmount(), s.getCreatorPayoutAmount());
+                        s.getWithholdingIncomeRate(), s.getWithholdingLocalRate(),
+                        s.getWithholdingIncomeAmount(), s.getWithholdingLocalAmount(),
+                        s.getWithholdingAgent() == null ? showroomz.domain.settlement.type.WithholdingAgent.BRAND : s.getWithholdingAgent()),
+                s.getCreatorVatAmount(), s.getCreatorPayoutAmount(), s.getCreatorTaxType(), s.getEvidenceTypeOrDefault());
         return new AdminSettlementDto.Breakdown(brand, creator, s.getPlatformShareAmount(), rewardRateLabel(s));
     }
 

@@ -494,9 +494,15 @@ public interface CreatorBasicInfoControllerDocs {
                     - 확인이 끝날 때까지 인플루언서 몫 **지급 요청 전 예정 지급은 보류**된다(「정산 계좌 확인 중」). 이미 PG 에 나간 지급은 기존 계좌로 끝난다.
                     - 브랜드 몫 · 플랫폼 몫에는 영향이 없다.
 
+                    **잠금(개편정리 12-10 2-3)** — 지급 예정(`SCHEDULED`) · 지급 처리 중(`REQUESTED`) 인플루언서 지급이 있으면 409
+                    `CHANGE_REQUEST_ACCOUNT_LOCKED`. 메시지에 건수 · 금액 · 가장 이른 입금 예정일이 들어가고, 같은 값이 조회 응답 `accountChangeLock` 에 있다.
+                    지급 보류(`BLOCKED`) · 분배 실패는 잠그지 않는다(계좌 문제로 막힌 지급을 고칠 수 있게).
+                    정산은 **확정일에 승인된 계좌**로 지급된다.
+
                     **검증** — 은행 코드 3자리(`GET /v1/common/banks`) · 계좌번호 하이픈 없이 숫자 10 ~ 16자리 · 통장 사본 URL 필수 ·
-                    지금 계좌와 은행 · 번호가 모두 같으면 400 `CREATOR_ACCOUNT_UNCHANGED` · 열린 변경 요청(사업자 구분 변경 포함)이 있으면 409
-                    `CHANGE_REQUEST_ALREADY_PENDING`.
+                    지금 계좌와 은행 · 번호가 모두 같으면 400 `CREATOR_ACCOUNT_UNCHANGED` · 열린 계좌 변경 요청이 있으면 409
+                    `CHANGE_REQUEST_ALREADY_PENDING`. 사업자 여부 · 과세유형 변경 요청과는 **병행할 수 있다**(12-10).
+                    반려되면 조회 응답 `accountChangeRejection` 에 사유가 실리고 바로 다시 요청할 수 있다(닫기는 `…/business-type-change-requests/{id}/acknowledge`).
 
                     **권한:** CREATOR
                     """)
@@ -533,8 +539,18 @@ public interface CreatorBasicInfoControllerDocs {
                             examples = @ExampleObject(value = """
                                     { "code": "BANK_NOT_FOUND", "message": "존재하지 않는 은행 코드입니다." }
                                     """))),
-            @ApiResponse(responseCode = "409", description = "탈퇴한 인플루언서 — CREATOR_WITHDRAWN · 열린 변경 요청 — CHANGE_REQUEST_ALREADY_PENDING",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class)))
+            @ApiResponse(responseCode = "409", description = "탈퇴한 인플루언서 — CREATOR_WITHDRAWN · 열린 계좌 변경 요청 — CHANGE_REQUEST_ALREADY_PENDING · "
+                    + "지급 예정 금액 있음 — CHANGE_REQUEST_ACCOUNT_LOCKED",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class),
+                            examples = {
+                                    @ExampleObject(name = "계좌 잠금", value = """
+                                            { "code": "CHANGE_REQUEST_ACCOUNT_LOCKED",
+                                              "message": "지급 예정 2건(1,240,000원)의 입금이 끝난 뒤 계좌를 바꿀 수 있어요 · 입금 예정일 12월 24일" }
+                                            """),
+                                    @ExampleObject(name = "열린 계좌 변경 요청", value = """
+                                            { "code": "CHANGE_REQUEST_ALREADY_PENDING", "message": "이미 검토 중인 변경 요청이 있습니다." }
+                                            """)
+                            }))
     })
     ResponseEntity<CreatorBasicInfoDto.SettlementInfoResponse> changeSettlementAccount(
             @Parameter(hidden = true) UserPrincipal principal,
@@ -567,11 +583,14 @@ public interface CreatorBasicInfoControllerDocs {
 
                     | `targetType` | 필수 | 증빙 |
                     | --- | --- | --- |
-                    | `BUSINESS`(T7) | `businessRegistrationNumber` — 하이픈 포함 `000-00-00000` | 사업자등록증 |
+                    | `BUSINESS`(T7) | `businessRegistrationNumber` — 하이픈 포함 `000-00-00000` · `taxType`(12-10 과세유형) | 사업자등록증 |
                     | `INDIVIDUAL`(T8) | `residentRegistrationNumber` — 13자리(하이픈 허용) | 폐업사실증명원 |
 
                     - `targetType` 은 현재 구분의 반대만 — 같으면 409 `CHANGE_REQUEST_BUSINESS_TYPE_MISMATCH`(두 탭에서 동시에 누른 경우 등).
-                    - 열린 요청은 1건 — 409 `CHANGE_REQUEST_ALREADY_PENDING`. 반려 · 취소되면 바로 다시 요청할 수 있다.
+                    - 사업자 여부 · 과세유형 변경 요청은 한 번에 하나 — 409 `CHANGE_REQUEST_PROFILE_PENDING`(메시지에 대기 중 요청 종류). 계좌 변경과는 병행할 수 있다(12-10 2-3).
+                      반려 · 취소되면 바로 다시 요청할 수 있다.
+                    - `BUSINESS` 인데 `taxType` 이 없으면 400 `CREATOR_TAX_TYPE_REQUIRED`. 승인되면 과세유형도 함께 반영된다(확인 완료 상태).
+                    - 적용 기준은 **정산 확정일에 승인된 값**이다(12-10 2-3 · 소급 없음).
                     - 증빙은 `POST /v1/creator/images?type=CREATOR_DOCUMENT`(jpg · jpeg · png · pdf · 10MB)로 먼저 올리고 URL · 파일명 · 크기를 싣는다.
                     - 주민등록번호 원문은 암호화해 요청 행에만 두고 처리(승인 · 반려 · 취소) 즉시 지운다. 응답 · 로그에 원문이 없다(배너는 `900101-*******`).
                     - 변경 사유 입력은 받지 않는다(시안에 입력란 없음). 상호 · 대표자도 받지 않는다 — 운영자가 등록증에서 읽는다.
@@ -587,6 +606,7 @@ public interface CreatorBasicInfoControllerDocs {
                                     {
                                       "targetType": "BUSINESS",
                                       "businessRegistrationNumber": "123-45-67890",
+                                      "taxType": "GENERAL",
                                       "evidenceFileUrl": "https://cdn…/creator-document/license.pdf",
                                       "evidenceFileName": "사업자등록증_뷰티소연.pdf",
                                       "evidenceFileSize": 1258291
@@ -633,8 +653,9 @@ public interface CreatorBasicInfoControllerDocs {
                                             { "code": "CHANGE_REQUEST_BUSINESS_TYPE_MISMATCH",
                                               "message": "현재 사업자 구분에서는 요청할 수 없습니다. 새로고침 후 다시 시도해 주세요." }
                                             """),
-                                    @ExampleObject(name = "열린 요청 있음", value = """
-                                            { "code": "CHANGE_REQUEST_ALREADY_PENDING", "message": "이미 검토 중인 변경 요청이 있습니다." }
+                                    @ExampleObject(name = "다른 요청 확인 중", value = """
+                                            { "code": "CHANGE_REQUEST_PROFILE_PENDING",
+                                              "message": "과세유형 변경 요청(CREATOR_TAX_TYPE)이 확인 중이에요. 처리된 뒤 요청할 수 있어요." }
                                             """),
                                     @ExampleObject(name = "탈퇴 회원", value = """
                                             { "code": "CREATOR_WITHDRAWN", "message": "탈퇴한 인플루언서입니다. 조치할 수 없습니다." }
@@ -649,6 +670,68 @@ public interface CreatorBasicInfoControllerDocs {
     ResponseEntity<CreatorBasicInfoDto.BusinessTypeChangeCreated> requestBusinessTypeChange(
             @Parameter(hidden = true) UserPrincipal principal,
             @RequestBody CreatorBasicInfoDto.BusinessTypeChangeRequest request);
+
+    @Operation(summary = "과세유형 변경 요청 (개편정리 12-10 2-1)",
+            description = """
+                    사업자 인플루언서의 과세유형(일반과세자 · 간이과세자 발급 가능 · 간이과세자 발급 불가) 변경 요청. 사업자 구분 변경과 **같은 큐 · 같은 구조**
+                    (`type = CREATOR_TAX_TYPE`)로 어드민 변경 요청 큐에 들어가고 운영팀이 홈택스로 확인한 뒤 반영한다.
+
+                    - 사업자만 — 비사업자면 409 `CHANGE_REQUEST_BUSINESS_TYPE_MISMATCH`. 현재 값과 같아도 같은 코드.
+                    - 사업자 여부 변경 요청과는 한 번에 하나 — 409 `CHANGE_REQUEST_PROFILE_PENDING`. 계좌 변경과는 병행할 수 있다.
+                    - 승인되면 그날(KST)부터 **확정되는** 정산에 새 증빙 방식이 적용된다(정산 확정일 스냅샷 · 소급 없음). 정보 탭 `taxType.effectiveFrom`.
+                    - 취소 · 배너 닫기는 사업자 구분 변경과 같은 API(`…/business-type-change-requests/{id}/cancel` · `/acknowledge`). 배너는 `businessTypeChange` 에
+                      `type = CREATOR_TAX_TYPE` · `requestedTaxType` 으로 실린다.
+                    - 증빙은 `POST /v1/creator/images?type=CREATOR_DOCUMENT` 로 먼저 올린다 · 면세사업자는 받지 않는다.
+
+                    **권한:** CREATOR
+                    """)
+    @io.swagger.v3.oas.annotations.parameters.RequestBody(required = true,
+            content = @Content(mediaType = "application/json",
+                    schema = @Schema(implementation = CreatorBasicInfoDto.TaxTypeChangeRequest.class),
+                    examples = @ExampleObject(value = """
+                            {
+                              "targetTaxType": "SIMPLIFIED_RECEIPT",
+                              "evidenceFileUrl": "https://cdn…/creator-document/cert.pdf",
+                              "evidenceFileName": "사업자등록증명.pdf",
+                              "evidenceFileSize": 402114
+                            }
+                            """)))
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "요청 접수 — 버튼 `taxTypeChange = CANCEL`",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = CreatorBasicInfoDto.BusinessTypeChangeCreated.class),
+                            examples = @ExampleObject(value = """
+                                    { "requestId": 42, "requestCode": "CHG-2026-0042", "type": "CREATOR_TAX_TYPE", "status": "PENDING",
+                                      "requestedAt": "2026-12-10T10:00:00" }
+                                    """))),
+            @ApiResponse(responseCode = "400", description = "과세유형 미선택 · 증빙 누락",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class),
+                            examples = {
+                                    @ExampleObject(name = "미선택", value = """
+                                            { "code": "INVALID_INPUT", "message": "바꿀 과세유형을 선택해 주세요." }
+                                            """),
+                                    @ExampleObject(name = "증빙 누락", value = """
+                                            { "code": "CHANGE_REQUEST_EVIDENCE_REQUIRED", "message": "증빙 서류를 첨부해주세요." }
+                                            """)
+                            })),
+            @ApiResponse(responseCode = "409", description = "비사업자 · 같은 값 · 다른 요청 확인 중 · 탈퇴 회원",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class),
+                            examples = {
+                                    @ExampleObject(name = "같은 값", value = """
+                                            { "code": "CHANGE_REQUEST_BUSINESS_TYPE_MISMATCH",
+                                              "message": "지금과 같은 과세유형입니다. 새로고침 후 다시 시도해 주세요." }
+                                            """),
+                                    @ExampleObject(name = "다른 요청 확인 중", value = """
+                                            { "code": "CHANGE_REQUEST_PROFILE_PENDING",
+                                              "message": "사업자 여부 변경 요청(TO_INDIVIDUAL)이 확인 중이에요. 처리된 뒤 요청할 수 있어요." }
+                                            """)
+                            })),
+            @ApiResponse(responseCode = "413", description = "증빙 10MB 초과 — FILE_SIZE_EXCEEDED",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    ResponseEntity<CreatorBasicInfoDto.BusinessTypeChangeCreated> requestTaxTypeChange(
+            @Parameter(hidden = true) UserPrincipal principal,
+            @RequestBody CreatorBasicInfoDto.TaxTypeChangeRequest request);
 
     @Operation(summary = "사업자 구분 변경 요청 취소",
             description = """
@@ -683,6 +766,7 @@ public interface CreatorBasicInfoControllerDocs {
     @Operation(summary = "사업자 구분 변경 결과 배너 닫기",
             description = """
                     승인(T5 · T10) · 반려(T4a · T9a) 배너의 [닫기]. 이후 정산 정보 탭의 `businessTypeChange` 가 null 이 된다.
+                    과세유형 변경 결과 · 계좌 변경 반려(`accountChangeRejection.requestId`)도 이 API 로 닫는다(12-10).
                     **멱등** — 두 번 불러도 204. 처리 전(대기) 요청은 닫을 수 없다(400).
 
                     **권한:** CREATOR

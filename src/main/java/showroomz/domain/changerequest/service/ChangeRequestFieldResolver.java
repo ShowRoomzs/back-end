@@ -27,7 +27,7 @@ public final class ChangeRequestFieldResolver {
             case ACCOUNT_NUMBER -> seller.getAccountNumber();
             case ACCOUNT_HOLDER -> seller.getAccountHolder();
             case CREATOR_BUSINESS_TYPE, CREATOR_BUSINESS_REG_NUMBER, CREATOR_RESIDENT_NUMBER, CREATOR_ACCOUNT_BANK,
-                 CREATOR_ACCOUNT_NUMBER -> throw new IllegalArgumentException("인플루언서 항목은 브랜드 현재값이 없다: " + field);
+                 CREATOR_ACCOUNT_NUMBER, CREATOR_TAX_TYPE -> throw new IllegalArgumentException("인플루언서 항목은 브랜드 현재값이 없다: " + field);
         };
     }
 
@@ -37,6 +37,7 @@ public final class ChangeRequestFieldResolver {
             case CREATOR_BUSINESS_TYPE -> creator.getBusinessType() == null ? null : creator.getBusinessType().name();
             case CREATOR_BUSINESS_REG_NUMBER -> creator.getBusinessRegistrationNumber();
             case CREATOR_RESIDENT_NUMBER -> ResidentRegistrationNumber.display(creator.getResidentRegistrationNumberMasked());
+            case CREATOR_TAX_TYPE -> creator.getTaxType() == null ? null : creator.getTaxType().name();
             default -> throw new IllegalArgumentException("브랜드 항목은 인플루언서 현재값이 없다: " + field);
         };
     }

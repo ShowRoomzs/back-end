@@ -49,6 +49,9 @@ public class CreatorChangeRequestDetailAssembler implements ChangeRequestDetailA
         if (request.getType() == ChangeRequestType.CREATOR_ACCOUNT) {
             return assembleAccount(request);
         }
+        if (request.getType() == ChangeRequestType.CREATOR_TAX_TYPE) {
+            return assembleTaxType(request);
+        }
         Creator creator = request.getCreator();
         boolean pending = request.isPending();
         boolean toBusiness = request.getType() == ChangeRequestType.TO_BUSINESS;
@@ -66,6 +69,11 @@ public class CreatorChangeRequestDetailAssembler implements ChangeRequestDetailA
                     brn == null ? null : brn.getRequestedValue(), true, "REQUEST"));
             // 상호 · 대표자는 받지 않는다(§50-2) — 운영자가 등록증에서 읽는다.
             diff.add(row("LICENSE_COMPANY_REPRESENTATIVE", "상호 · 대표자 (등록증)", null, null, false, "DOCUMENT"));
+            // 과세유형(12-10 2-1) — 12-10 이전 접수분은 항목이 없다.
+            ChangeRequestItem taxType = item(request, ChangeRequestField.CREATOR_TAX_TYPE);
+            if (taxType != null) {
+                diff.add(row("CREATOR_TAX_TYPE", "과세유형", null, taxTypeLabel(taxType.getRequestedValue()), true, "REQUEST"));
+            }
         } else {
             // 폐업일은 서버가 모른다 — 「폐업」까지만(16 설계서 3-4).
             diff.add(row("CREATOR_BUSINESS_REG_NUMBER", "사업자등록번호", creator.getBusinessRegistrationNumber(), "폐업", true, "DERIVED"));
@@ -123,7 +131,7 @@ public class CreatorChangeRequestDetailAssembler implements ChangeRequestDetailA
         }
 
         AdminChangeRequestDto.ApprovalImpact impact = pending ? AdminChangeRequestDto.ApprovalImpact.builder()
-                .appliesFrom("NEXT_SETTLEMENT")
+                .appliesFrom("NEXT_CONFIRMATION")
                 .payoutMethodBefore(WithholdingType.from(request.getType().sourceBusinessType()).name())
                 .payoutMethodAfter(WithholdingType.from(request.getType().targetBusinessType()).name())
                 .retainedSettlements(creator.getBusinessType() == null ? List.of()
@@ -141,6 +149,65 @@ public class CreatorChangeRequestDetailAssembler implements ChangeRequestDetailA
 
         return new ChangeRequestDetailParts(null, null, null, diff, changedFieldLabels, evidence, references, holderCheck,
                 compare, impact);
+    }
+
+    /**
+     * 과세유형 변경(12-10 2-1) — 요청 과세유형 ↔ 홈택스 사업자 상태(운영자가 직접 조회 · 국세청 API 는 쓰지 않는다). 승인되면 그날(KST) 이후
+     * 확정되는 정산부터 새 증빙 방식이 적용된다.
+     */
+    private ChangeRequestDetailParts assembleTaxType(ChangeRequest request) {
+        Creator creator = request.getCreator();
+        ChangeRequestItem item = item(request, ChangeRequestField.CREATOR_TAX_TYPE);
+        String current = item == null ? null : item.getCurrentValue();
+        String requested = item == null ? null : item.getRequestedValue();
+
+        List<AdminChangeRequestDto.DiffRow> diff = new ArrayList<>();
+        diff.add(row("CREATOR_TAX_TYPE", "과세유형", taxTypeLabel(current), taxTypeLabel(requested), true, "REQUEST"));
+        diff.add(row("EVIDENCE_TYPE", "정산 증빙", evidenceLabel(current), evidenceLabel(requested), true, "DERIVED"));
+        diff.add(row("CREATOR_BUSINESS_REG_NUMBER", "사업자등록번호", creator.getBusinessRegistrationNumber(), null, false, "LIVE"));
+
+        List<String> changedFieldLabels = request.getItems().stream()
+                .sorted(Comparator.comparing(ChangeRequestItem::getSortOrder))
+                .map(i -> i.getFieldKey().getLabel())
+                .toList();
+        AdminChangeRequestDto.Evidence evidence = AdminChangeRequestDto.Evidence.builder()
+                .documentLabel("과세유형 증빙")
+                .fileName(request.getEvidenceFileName())
+                .fileSizeBytes(request.getEvidenceFileSize())
+                .extension(extension(request.getEvidenceFileName()))
+                .fileUrl(request.getEvidenceFileUrl())
+                .uploadedAt(request.getRequestedAt())
+                .build();
+        List<AdminChangeRequestDto.ReferenceItem> references = new ArrayList<>();
+        references.add(reference("사업자등록번호", creator.getBusinessRegistrationNumber()));
+        List<AdminChangeRequestDto.CompareItem> compare = new ArrayList<>();
+        compare.add(compare("HOMETAX_TAX_TYPE", "홈택스 과세유형", taxTypeLabel(requested), null));
+        compare.add(compare("BUSINESS_REG_NUMBER", "사업자등록번호", creator.getBusinessRegistrationNumber(), null));
+        return new ChangeRequestDetailParts(null, null, null, diff, changedFieldLabels, evidence, references, null,
+                compare, null);
+    }
+
+    private static String taxTypeLabel(String code) {
+        if (code == null || code.isBlank()) {
+            return null;
+        }
+        try {
+            return showroomz.domain.member.creator.type.CreatorTaxType.valueOf(code).getDescription();
+        } catch (IllegalArgumentException e) {
+            return code;
+        }
+    }
+
+    private static String evidenceLabel(String taxTypeCode) {
+        if (taxTypeCode == null || taxTypeCode.isBlank()) {
+            return null;
+        }
+        try {
+            return showroomz.domain.member.creator.type.CreatorTaxType.valueOf(taxTypeCode).isIssuesTaxInvoice()
+                    ? "세금계산서" : "현금영수증(리워드 전액)";
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     /**

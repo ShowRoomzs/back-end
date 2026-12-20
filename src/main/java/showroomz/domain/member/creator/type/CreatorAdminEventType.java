@@ -26,6 +26,9 @@ public enum CreatorAdminEventType implements AdminHistoryEventType {
     PRIVACY_UNMASKED("본인확인 정보 마스킹 해제", "WARNING", true),
     SETTLEMENT_ACCOUNT_CHANGED("정산 계좌 변경", "WARNING", true),
     CONNECTIONS_ENDED("연결 일괄 종료", "NEUTRAL", true),
+    /** 온보딩 과세유형 운영팀 확인 · 반려(개편정리 12-10 2-1). */
+    TAX_TYPE_VERIFIED("과세유형 확인", "SUCCESS", true),
+    TAX_TYPE_REJECTED("과세유형 반려", "WARNING", true),
     BUSINESS_TYPE_CHANGE_APPROVED("사업자 구분 변경 승인", "SUCCESS", false),
     BUSINESS_TYPE_CHANGE_REJECTED("사업자 구분 변경 반려", "WARNING", false),
 

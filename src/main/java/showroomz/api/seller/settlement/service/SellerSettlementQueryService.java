@@ -158,7 +158,8 @@ public class SellerSettlementQueryService {
                 new SettlementPartyDto.StatusCounts(counts.get(SettlementStatus.REVIEWING),
                         counts.get(SettlementStatus.ADJUSTING), counts.get(SettlementStatus.PAYOUT_SCHEDULED),
                         counts.get(SettlementStatus.PAID), counts.get(SettlementStatus.PAYOUT_FAILED)),
-                reviewing, countAdjustmentMyTurn(market.getId()));
+                reviewing, countAdjustmentMyTurn(market.getId()),
+                taxDocumentRepository.countCashReceiptsToConfirm(market.getId()));
     }
 
     /** 조정 협의 「내 응답 필요」 — 최신 제안이 응답 대기이고 제안자가 인플루언서인 열린 협의(1017 설계서 4-1 · 4-7). */
@@ -192,7 +193,8 @@ public class SellerSettlementQueryService {
                         brand == null || brand.getStatus() != PayoutStatus.PAID ? null : brand.getPaidAt(),
                         views.payoutBasis(s.getId())),
                 adjustment, blocks.breakdownOf(s), confirmed ? payouts(s, payouts, hold) : null,
-                confirmed ? payment(s, brand) : null, taxDocuments, influencerTax(s), claimShipping(s, market),
+                confirmed ? payment(s, brand) : null, taxDocuments, influencerTax(s),
+                s.requiresCashReceipt() && confirmed ? blocks.cashReceiptOf(s) : null, claimShipping(s, market),
                 preview.getContent().stream().map(SellerSettlementQueryService::item).toList(),
                 preview.getTotalElements(),
                 new SellerSettlementDto.Actions(canRequest, blocks.canRespond(adjustment), confirmed,
@@ -238,7 +240,9 @@ public class SellerSettlementQueryService {
     private static String statusLabel(Settlement s, SettlementPayee payee, PayoutStatus status) {
         return switch (status) {
             case FAILED -> FAILED_LABEL;
-            case BLOCKED -> payee == SettlementPayee.CREATOR && s.isBusinessCreator() ? "발행 확인 후 지급" : "지급 예정";
+            case BLOCKED -> payee != SettlementPayee.CREATOR ? "지급 예정"
+                    : s.requiresCashReceipt() ? "현금영수증 확인 후 지급"
+                    : s.isBusinessCreator() ? "발행 확인 후 지급" : "지급 예정";
             case REQUESTED -> PayoutStatus.SCHEDULED.getLabel();
             default -> status.getLabel();
         };
@@ -263,10 +267,16 @@ public class SellerSettlementQueryService {
 
     private static SellerSettlementDto.InfluencerTax influencerTax(Settlement s) {
         WithholdingType type = WithholdingType.from(s.getCreatorBusinessType());
-        String label = s.isBusinessCreator() ? "사업자 · 세금계산서 발행 · 플랫폼 처리"
-                : "비사업자 · 원천징수 %s · 플랫폼 신고".formatted(SettlementPartyViews.percent(
-                s.getWithholdingIncomeRate().add(s.getWithholdingLocalRate()).movePointRight(2)));
-        return new SellerSettlementDto.InfluencerTax(s.getCreatorBusinessType(), type == null ? null : type.name(), label);
+        String label = switch (s.getEvidenceTypeOrDefault()) {
+            case TAX_INVOICE -> "사업자 · 세금계산서 발행 · 플랫폼 처리";
+            case CASH_RECEIPT -> "사업자(간이과세 · 세금계산서 발급 불가) · 리워드 전액 지급 · 지출증빙용 현금영수증 · 브랜드 확인";
+            case WITHHOLDING -> "비사업자 · 원천징수 %s(소득세 %s · 지방소득세 %s) · 원천징수의무자 브랜드 · SHOWROOMZ 위임 처리".formatted(
+                    SettlementPartyViews.percent(s.getWithholdingIncomeRate().add(s.getWithholdingLocalRate()).movePointRight(2)),
+                    SettlementPartyViews.percent(s.getWithholdingIncomeRate().movePointRight(2)),
+                    SettlementPartyViews.percent(s.getWithholdingLocalRate().movePointRight(2)));
+        };
+        return new SellerSettlementDto.InfluencerTax(s.getCreatorBusinessType(), type == null ? null : type.name(),
+                s.getEvidenceTypeOrDefault(), s.getWithholdingAgent() == null ? null : s.getWithholdingAgent().name(), label);
     }
 
     /**
@@ -312,6 +322,17 @@ public class SellerSettlementQueryService {
         String filename = document.getFileName() != null ? document.getFileName()
                 : "세금계산서_%s.pdf".formatted(s.getSettlementNumber());
         return new SettlementFile(filename, SettlementFile.PDF, taxDocumentService.readFile(document));
+    }
+
+    /** 인플루언서가 올린 현금영수증 파일(2026-12-10 2-2) — 브랜드가 확인하려고 본다. */
+    public SettlementFile downloadCashReceipt(String sellerEmail, Long settlementId) {
+        Settlement s = accessGuard.loadOwned(settlementId, accessGuard.resolveMarket(sellerEmail));
+        SettlementTaxDocument document = taxDocumentRepository.findBySettlementIdAndTypeAndClawbackIdIsNull(s.getId(),
+                        showroomz.domain.settlement.type.TaxDocumentType.CREATOR_CASH_RECEIPT)
+                .filter(SettlementTaxDocument::hasFile)
+                .orElseThrow(() -> new BusinessException(ErrorCode.SETTLEMENT_NOT_FOUND));
+        return new SettlementFile(document.getFileName(), document.fileContentTypeOrPdf(),
+                taxDocumentService.readFile(document));
     }
 
     public SettlementStatementExcel.File downloadItems(String sellerEmail, Long settlementId) {

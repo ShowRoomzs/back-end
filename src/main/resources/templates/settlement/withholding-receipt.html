@@ -20,7 +20,15 @@
 <h1>원천징수영수증</h1>
 <div class="sub">사업소득 · 지급명세서 간이 — {{settlementNumber}}</div>
 
-<div class="section">원천징수의무자(발행)</div>
+<div class="section">원천징수의무자</div>
+<table>
+  <tr><th>상호</th><td>{{agentName}}</td></tr>
+  <tr><th>대표자</th><td>{{agentRepresentative}}</td></tr>
+  <tr><th>사업자등록번호</th><td>{{agentRegistrationNumber}}</td></tr>
+  <tr><th>소재지</th><td>{{agentAddress}}</td></tr>
+</table>
+
+<div class="section">발급(위임 처리)</div>
 <table>
   <tr><th>상호</th><td>{{issuerName}}</td></tr>
   <tr><th>대표자</th><td>{{issuerRepresentative}}</td></tr>

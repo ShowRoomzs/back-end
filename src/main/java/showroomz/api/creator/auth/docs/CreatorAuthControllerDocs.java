@@ -271,7 +271,11 @@ public interface CreatorAuthControllerDocs {
                     "- `bankBookImageUrl`: 통장 사본 URL\n\n" +
                     "**사업자(`BUSINESS`) 선택 시 추가 필수:**\n" +
                     "- `businessRegistrationNumber`: 사업자등록번호 (하이픈 포함 000-00-00000 · 위반 시 「올바른 사업자등록번호 형식으로 입력해 주세요. (예: 000-00-00000)」)\n" +
-                    "- `businessLicenseImageUrl`: 사업자등록증 URL\n\n" +
+                    "- `businessLicenseImageUrl`: 사업자등록증 URL\n" +
+                    "- `taxType`: 과세유형 — `GENERAL`(일반과세자) · `SIMPLIFIED_INVOICE`(간이과세자 · 세금계산서 발급 가능) · " +
+                    "`SIMPLIFIED_RECEIPT`(간이과세자 · 세금계산서 발급 불가). 없으면 400 `CREATOR_TAX_TYPE_REQUIRED`. 면세사업자는 받지 않습니다. " +
+                    "운영팀이 홈택스로 확인하기 전에도 저장됩니다(`PENDING`). 정산 증빙이 이 값으로 정해집니다 — 발급 불가 간이과세자는 리워드 전액 + " +
+                    "지출증빙용 현금영수증(브랜드 확인)\n\n" +
                     "**서류 업로드:** `POST /v1/common/images?type=CREATOR_DOCUMENT` (jpg, jpeg, png, pdf / **최대 10MB**, 인증 불필요)\n\n" +
                     "**쇼룸 주소:** 계정 아이디(인스타그램 핸들) 기준으로 이 시점에 발급되며 이후 바뀌지 않는다(`registration-info`의 `showroomAddress`가 미리보기)\n\n" +
                     "**완료 후:** `isNewMember`가 `false`로 변경되며 access/refresh 토큰이 발급됩니다."
@@ -357,6 +361,7 @@ public interface CreatorAuthControllerDocs {
                                             "  \"businessType\": \"BUSINESS\",\n" +
                                             "  \"businessRegistrationNumber\": \"123-45-67890\",\n" +
                                             "  \"businessLicenseImageUrl\": \"https://s3.../license.jpg\",\n" +
+                                            "  \"taxType\": \"GENERAL\",\n" +
                                             "  \"bankCode\": \"004\",\n" +
                                             "  \"accountNumber\": \"12345678901234\",\n" +
                                             "  \"bankBookImageUrl\": \"https://s3.../bankbook.jpg\"\n" +

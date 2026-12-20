@@ -72,7 +72,9 @@ public final class SellerSettlementDto {
             SettlementPartyDto.StatusCounts statusCounts,
             @Schema(description = "GNB 배지 = 요청 가능 창이 열린 정산 확인 중 — 조정 협의 「내 응답 필요」는 연결·소통 배지가 센다") long attentionCount,
             @Schema(description = "조정 협의 「내 응답 필요」 — 인플루언서가 보낸 제안이 응답 대기인 열린 협의 수(홈 정산 카드 · `GET /v1/seller/badges` 의 settlements)",
-                    example = "1") long adjustmentMyTurnCount
+                    example = "1") long adjustmentMyTurnCount,
+            @Schema(description = "확인할 현금영수증 — 인플루언서(간이과세자 · 세금계산서 발급 불가)가 제출해 브랜드 확인을 기다리는 건수(2026-12-10)",
+                    example = "0") long cashReceiptToConfirmCount
     ) {
     }
 
@@ -97,6 +99,8 @@ public final class SellerSettlementDto {
             @Schema(description = "지급 정보 — 확정 전 null", nullable = true) Payment payment,
             @Schema(description = "SHOWROOMZ 발행 세금계산서 — 확정 시 생긴다 · 확정 전 null", nullable = true) List<TaxDocument> taxDocuments,
             InfluencerTax influencerTax,
+            @Schema(description = "인플루언서 현금영수증(간이과세자 · 세금계산서 발급 불가 · 2026-12-10) — 증빙 = 현금영수증 ∧ 확정 후만 · 그 밖 null. "
+                    + "확인 주체는 브랜드 — 제출일 + 2영업일 끝까지 반려하지 않으면 자동 확인", nullable = true) CashReceipt cashReceipt,
             ClaimShipping claimShipping,
             @Schema(description = "명세 미리보기 5건 — 주문번호 내림차순") List<Item> items,
             long itemTotalCount,
@@ -212,7 +216,39 @@ public final class SellerSettlementDto {
 
     @Schema(name = "SellerSettlementInfluencerTax", description = "인플루언서 세무 — 표시값만(「브랜드가 챙길 인플루언서 증빙은 없습니다」)")
     public record InfluencerTax(CreatorBusinessType businessType, String withholdingType,
-                                @Schema(example = "비사업자 · 원천징수 3.3% · 플랫폼 신고") String label) {
+                                @Schema(description = "증빙 유형 — WITHHOLDING · TAX_INVOICE · CASH_RECEIPT(확정일 기준 스냅샷 · 확정 전은 잠정)")
+                                showroomz.domain.settlement.type.SettlementEvidenceType evidenceType,
+                                @Schema(description = "원천징수의무자 — 비사업자 정산만 BRAND(소득세법 127조②) · 사업자 null", nullable = true)
+                                String withholdingAgent,
+                                @Schema(example = "비사업자 · 원천징수 3.3%(소득세 3% · 지방소득세 0.3%) · 원천징수의무자 브랜드 · SHOWROOMZ 위임 처리") String label) {
+    }
+
+    @Schema(name = "SellerSettlementCashReceipt", description = "인플루언서 현금영수증 — 브랜드 사업자번호 앞 지출증빙용 · 리워드 전액 한 값")
+    public record CashReceipt(
+            Long documentId,
+            @Schema(description = "PENDING_INPUT(인플루언서 발급 대기) · SUBMITTED(확인 대기) · REJECTED(반려 · 재제출 대기) · VERIFIED(확인 완료)")
+            String status,
+            @Schema(example = "확인 대기") String statusLabel,
+            @Schema(description = "용도", example = "지출증빙용") String purpose,
+            @Schema(description = "금액 = 리워드 전액(부가세 구분 없음)") long amount,
+            @Schema(nullable = true) LocalDateTime submittedAt,
+            @Schema(nullable = true) String attachmentName,
+            @Schema(nullable = true) String attachmentContentType,
+            @Schema(description = "자동 확인 예정 시각 = 제출일 + 2영업일 끝 — 확인 대기일 때만", nullable = true) LocalDateTime autoConfirmAt,
+            @Schema(description = "반려 사유(브랜드 입력)", nullable = true) String rejectReason,
+            @Schema(nullable = true) LocalDateTime rejectedAt,
+            @Schema(nullable = true) LocalDateTime confirmedAt,
+            @Schema(description = "BRAND(브랜드 확인) · AUTO(자동 확인)", nullable = true) String confirmedBy,
+            @Schema(nullable = true) String confirmedByLabel,
+            @Schema(description = "[확인] · [반려] 버튼 — 확인 대기일 때만") boolean canConfirm
+    ) {
+    }
+
+    @Schema(name = "SellerCashReceiptRejectRequest")
+    public record CashReceiptRejectRequest(
+            @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max = 500)
+            @Schema(description = "반려 사유(필수 · 500자) — 인플루언서에게 그대로 보인다", example = "사업자등록번호가 다르게 발급됐습니다.")
+            String reason) {
     }
 
     @Schema(name = "SellerSettlementClaimShipping", description = "반품 · 교환 배송비 — 분해 밖 · 표시 전용(1-1)")

@@ -213,11 +213,17 @@ public final class AdminSettlementDto {
             @Schema(description = "리워드 차감") long clawbackAmount,
             @Schema(description = "[비사업자] 원천징수 — 사업자는 null", nullable = true) Withholding withholding,
             @Schema(description = "[사업자] 부가세") long vatAmount,
-            long payoutAmount) {
+            long payoutAmount,
+            @Schema(description = "과세유형 스냅샷(12-10 2-1) — 사업자만", nullable = true) showroomz.domain.member.creator.type.CreatorTaxType taxType,
+            @Schema(description = "증빙 유형(12-10 2-2) — 확정일 스냅샷. WITHHOLDING · TAX_INVOICE · CASH_RECEIPT(리워드 전액 · 부가세 구분 없음)")
+            showroomz.domain.settlement.type.SettlementEvidenceType evidenceType) {
     }
 
     @Schema(name = "AdminSettlementWithholding")
-    public record Withholding(long amount, BigDecimal incomeRate, BigDecimal localRate) {
+    public record Withholding(long amount, BigDecimal incomeRate, BigDecimal localRate,
+                              @Schema(description = "소득세 3% — 내림(12-10 2-2)") long incomeTaxAmount,
+                              @Schema(description = "지방소득세 0.3% — 내림") long localTaxAmount,
+                              @Schema(description = "원천징수의무자 — BRAND(소득세법 127조②) · SHOWROOMZ 가 위임받아 계산 · 공제") showroomz.domain.settlement.type.WithholdingAgent withholdingAgent) {
     }
 
     @Schema(name = "AdminSettlementRateAmount")

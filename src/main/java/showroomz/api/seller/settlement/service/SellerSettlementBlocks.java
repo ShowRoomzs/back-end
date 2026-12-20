@@ -83,6 +83,31 @@ public class SellerSettlementBlocks {
                 .toList();
     }
 
+    /** 인플루언서 현금영수증(2026-12-10 2-2) — 증빙 = 현금영수증 ∧ 확정 뒤에만 부른다. 문서 행이 없으면(0원 리워드) null. */
+    public SellerSettlementDto.CashReceipt cashReceiptOf(Settlement settlement) {
+        return documentRepository.findBySettlementIdAndTypeAndClawbackIdIsNull(settlement.getId(),
+                        showroomz.domain.settlement.type.TaxDocumentType.CREATOR_CASH_RECEIPT)
+                .map(d -> {
+                    boolean submitted = d.getStatus() == TaxDocumentStatus.SUBMITTED;
+                    String label = switch (d.getStatus()) {
+                        case SUBMITTED -> "확인 대기";
+                        case REJECTED -> "반려 · 재제출 대기";
+                        case VERIFIED -> d.getConfirmedBy() == null ? "확인 완료" : d.getConfirmedBy().getLabel();
+                        default -> "인플루언서 발급 대기";
+                    };
+                    return new SellerSettlementDto.CashReceipt(d.getId(),
+                            d.getStatus() == TaxDocumentStatus.SUBMITTED || d.getStatus() == TaxDocumentStatus.REJECTED
+                                    || d.getStatus() == TaxDocumentStatus.VERIFIED ? d.getStatus().name()
+                                    : TaxDocumentStatus.PENDING_INPUT.name(),
+                            label, "지출증빙용", d.getTotalAmount(), d.getSubmittedAt(), d.getFileName(),
+                            d.hasFile() ? d.fileContentTypeOrPdf() : null, submitted ? d.getAutoConfirmAt() : null,
+                            d.rejectReasonText(), d.getRejectedAt(), d.getVerifiedAt(),
+                            d.getConfirmedBy() == null ? null : d.getConfirmedBy().name(),
+                            d.getConfirmedBy() == null ? null : d.getConfirmedBy().getLabel(), submitted);
+                })
+                .orElse(null);
+    }
+
     /** 차감 반영(D3) — 이 정산에 반영된 브랜드 측 차감. */
     public List<SellerSettlementDto.Clawback> clawbacksOf(Settlement settlement) {
         return clawbackViews.appliedTo(settlement.getId(), ClawbackSide.BRAND).stream()

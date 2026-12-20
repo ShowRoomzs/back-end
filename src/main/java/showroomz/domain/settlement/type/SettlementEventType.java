@@ -20,11 +20,17 @@ public enum SettlementEventType {
     CONFIRMED_BY_AGREEMENT("합의 확정"),
     CONFIRMED_BY_EXPIRY("기한 만료 확정"),
     CONFIRMED_BY_WITHDRAWAL("철회 확정"),
+    /** 확정일 기준 사업자 여부 · 과세유형이 생성 때와 달라 실지급을 다시 계산함(2026-12-10 2-3). */
+    TAX_PROFILE_APPLIED("확정일 기준 증빙 반영"),
     TAX_INVOICE_REQUESTED("세금계산서 발행 요청"),
     TAX_INVOICE_SUBMITTED("세금계산서 파일 제출"),
     TAX_INVOICE_VERIFIED("세금계산서 확인"),
     TAX_INVOICE_REJECTED("세금계산서 반려"),
     BRAND_INVOICE_ISSUED("브랜드 세금계산서 발행본 등록"),
+    /** 간이과세자(발급 불가) 현금영수증(2026-12-10 2-2) — 제출 · 브랜드 확인 · 자동 확인 · 브랜드 반려. */
+    CASH_RECEIPT_SUBMITTED("현금영수증 파일 제출"),
+    CASH_RECEIPT_CONFIRMED("현금영수증 확인"),
+    CASH_RECEIPT_REJECTED("현금영수증 반려"),
     PAYOUT_REQUESTED("지급 지시"),
     PAYOUT_PAID("지급 완료"),
     PAYOUT_FAILED("분배 실패"),

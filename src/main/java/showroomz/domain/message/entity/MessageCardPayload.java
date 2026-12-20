@@ -30,7 +30,22 @@ public record MessageCardPayload(
         Long operatorId,
         Adjustment adjustment,
         Sanction sanction,
-        Notice notice) {
+        Notice notice,
+        ThreadEvent event) {
+
+    /**
+     * 스레드 자동 안내(12-10 2-4)의 스냅샷 — 이벤트 코드 · 표 번호 · 문장 · 링크 대상. 수치(금액 · 계좌 · 세금)는 넣지 않는다.
+     *
+     * @param linkNumber 화면 표기 번호(계약번호 · 공구번호 · 정산번호) — 운영팀 채널 이벤트는 null
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record ThreadEvent(String eventCode, String eventNumber, boolean actionable, String text,
+                              String linkType, Long linkId, String linkNumber) {
+    }
+
+    public static MessageCardPayload threadEvent(ThreadEvent event) {
+        return new MessageCardPayload(null, null, null, null, null, null, null, null, null, null, null, null, event);
+    }
 
     private static final ObjectMapper MAPPER = new ObjectMapper()
             .registerModule(new JavaTimeModule())
@@ -69,13 +84,13 @@ public record MessageCardPayload(
                                                    String requesterType, String requesterName,
                                                    LocalDateTime requestedAt) {
         return new MessageCardPayload(contractId, contractNumber, groupBuyTitle, requesterType, requesterName,
-                requestedAt, null, null, null, null, null, null);
+                requestedAt, null, null, null, null, null, null, null);
     }
 
     public static MessageCardPayload adminCanceled(Long contractId, String contractNumber, String groupBuyTitle,
                                                    String reasonLabel, LocalDateTime processedAt, Long operatorId) {
         return new MessageCardPayload(contractId, contractNumber, groupBuyTitle, null, null, null,
-                reasonLabel, processedAt, operatorId, null, null, null);
+                reasonLabel, processedAt, operatorId, null, null, null, null);
     }
 
     /**
@@ -87,7 +102,7 @@ public record MessageCardPayload(
                                             String reasonLabel, LocalDateTime processedAt, Long operatorId,
                                             Notice notice) {
         return new MessageCardPayload(contractId, contractNumber, groupBuyTitle, requesterType, requesterName,
-                requestedAt, reasonLabel, processedAt, operatorId, null, null, notice);
+                requestedAt, reasonLabel, processedAt, operatorId, null, null, notice, null);
     }
 
     /**
@@ -123,7 +138,7 @@ public record MessageCardPayload(
      */
     public static MessageCardPayload sanction(String reasonLabel, LocalDateTime processedAt, Long operatorId) {
         return new MessageCardPayload(null, null, null, null, null, null, reasonLabel, processedAt, operatorId, null, null,
-                null);
+                null, null);
     }
 
     /**
@@ -134,7 +149,7 @@ public record MessageCardPayload(
     public static MessageCardPayload sanction(String reasonText, LocalDateTime processedAt, Long operatorId,
                                               Sanction sanction) {
         return new MessageCardPayload(null, null, null, null, null, null, reasonText, processedAt, operatorId, null,
-                sanction, null);
+                sanction, null, null);
     }
 
     /**
@@ -157,7 +172,7 @@ public record MessageCardPayload(
     public static MessageCardPayload settlementAdjustment(Long contractId, String contractNumber, String groupBuyTitle,
                                                           Adjustment adjustment) {
         return new MessageCardPayload(contractId, contractNumber, groupBuyTitle, null, null, null, null, null, null,
-                adjustment, null, null);
+                adjustment, null, null, null);
     }
 
     public String toJson() {
@@ -181,6 +196,6 @@ public record MessageCardPayload(
     }
 
     private static MessageCardPayload empty() {
-        return new MessageCardPayload(null, null, null, null, null, null, null, null, null, null, null, null);
+        return new MessageCardPayload(null, null, null, null, null, null, null, null, null, null, null, null, null);
     }
 }

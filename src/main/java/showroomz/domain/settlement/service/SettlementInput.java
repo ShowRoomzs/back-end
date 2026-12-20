@@ -1,5 +1,7 @@
 package showroomz.domain.settlement.service;
 
+import showroomz.domain.settlement.type.SettlementEvidenceType;
+
 import showroomz.domain.member.creator.type.CreatorBusinessType;
 
 /**
@@ -13,11 +15,28 @@ import showroomz.domain.member.creator.type.CreatorBusinessType;
  * @param rewardClawbackPending     이번 정산에서 회수할 인플루언서 측 차감 합(이월 전)
  * @param returnDeductionFeeAmount  반품 시 차감한 최초 배송비(무료배송 · 소비자 귀책) — 브랜드 가산(1021 기-18 · 설계서 6-1)
  * @param freightAdjustmentAmount   귀책 변경 운임 정산 — 부호 있음(소비자 부담 +, 소비자 환급 −) · 브랜드 가감(1021 기-93)
+ * @param evidenceType              인플루언서 증빙 유형(2026-12-10) — 현금영수증이면 부가세 구분 없이 리워드 전액을 지급한다
  */
 public record SettlementInput(long confirmedSalesAmount, long rewardAmount, long reshipFeeAmount,
                               long consumerDeliveryFeeAmount, long brandClawbackPending, long rewardClawbackPending,
                               CreatorBusinessType businessType, SettlementRates rates,
-                              long returnDeductionFeeAmount, long freightAdjustmentAmount) {
+                              long returnDeductionFeeAmount, long freightAdjustmentAmount,
+                              SettlementEvidenceType evidenceType) {
+
+    public SettlementInput {
+        if (evidenceType == null) {
+            evidenceType = SettlementEvidenceType.of(businessType, null);
+        }
+    }
+
+    /** 12.10 이전 산식 입력 — 증빙 유형은 사업자 여부로(사업자 = 세금계산서). */
+    public SettlementInput(long confirmedSalesAmount, long rewardAmount, long reshipFeeAmount,
+                           long consumerDeliveryFeeAmount, long brandClawbackPending, long rewardClawbackPending,
+                           CreatorBusinessType businessType, SettlementRates rates,
+                           long returnDeductionFeeAmount, long freightAdjustmentAmount) {
+        this(confirmedSalesAmount, rewardAmount, reshipFeeAmount, consumerDeliveryFeeAmount, brandClawbackPending,
+                rewardClawbackPending, businessType, rates, returnDeductionFeeAmount, freightAdjustmentAmount, null);
+    }
 
     /** 1021 이전 산식 입력 — 최초 배송비 · 운임 정산 0. */
     public SettlementInput(long confirmedSalesAmount, long rewardAmount, long reshipFeeAmount,

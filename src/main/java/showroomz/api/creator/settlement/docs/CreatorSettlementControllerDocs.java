@@ -213,7 +213,7 @@ public interface CreatorSettlementControllerDocs {
                     | 검사 | 결과 |
                     |---|---|
                     | 내 정산 아님 | 404 `SETTLEMENT_NOT_FOUND` |
-                    | 비사업자 정산 | 409 `SETTLEMENT_TAX_INVOICE_NOT_REQUIRED` |
+                    | 세금계산서 증빙 정산이 아님(비사업자 · 현금영수증) | 409 `SETTLEMENT_TAX_INVOICE_NOT_REQUIRED` |
                     | 확정 전 · 이미 확인 중(`SUBMITTED`) · 승인(`VERIFIED`) | 409 `SETTLEMENT_TAX_INVOICE_NOT_OPEN` |
                     | 파일 없음 · PDF/JPG/PNG 아님 · 10MB 초과 | 400 `INVALID_INPUT` |
 
@@ -245,6 +245,97 @@ public interface CreatorSettlementControllerDocs {
     ResponseEntity<CreatorSettlementDto.TaxInvoiceSubmitResponse> submitTaxInvoice(
             @Parameter(description = "정산 id", example = "25", required = true) Long settlementId,
             @Parameter(description = "세금계산서 파일(필수 · PDF · JPG · PNG · 10MB)") MultipartFile attachment);
+
+    @Operation(summary = "현금영수증 파일 제출 (D6 ~ D6c · 간이과세자 세금계산서 발급 불가)",
+            description = """
+                    증빙 유형이 현금영수증(`settlement.evidenceType = CASH_RECEIPT`)인 정산이 확정되면, 카드(`cashReceipt`)의 발급 대상(공구 브랜드
+                    사업자등록번호) 앞으로 발급한 **지출증빙용 현금영수증** 파일을 올립니다(2026-12-10). 리워드는 부가세 구분 없이 **전액** 지급됩니다.
+
+                    **권한:** CREATOR
+
+                    **multipart/form-data**
+
+                    | 파트 | 규칙 |
+                    |---|---|
+                    | `attachment` | 현금영수증 파일 1개 — **필수** · PDF · JPG · PNG · 10MB 이하(파일 머리로 판정) |
+
+                    반려 뒤 재제출은 같은 카드이고 파일은 새 파일로 바뀝니다(이전 파일은 제출 이력).
+
+                    | 검사 | 결과 |
+                    |---|---|
+                    | 내 정산 아님 | 404 `SETTLEMENT_NOT_FOUND` |
+                    | 현금영수증 증빙 정산이 아님 | 409 `SETTLEMENT_CASH_RECEIPT_NOT_REQUIRED` |
+                    | 확정 전 · 이미 확인 중(`SUBMITTED`) · 확인 완료(`VERIFIED`) | 409 `SETTLEMENT_TAX_INVOICE_NOT_OPEN` |
+                    | 파일 없음 · PDF/JPG/PNG 아님 · 10MB 초과 | 400 `INVALID_INPUT` |
+
+                    **확인 주체는 브랜드**입니다(세금계산서의 운영팀 확인과 다름). 제출일(비영업일이면 다음 영업일) + **2영업일 끝**까지 브랜드가 반려하지 않으면
+                    자동 확인됩니다(주말 · 공휴일 제외) — 카드의 `autoConfirmAt`. 확인되면 내 몫 지급 예정일 = 확인일 + 3영업일입니다.
+                    """)
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "제출 — 갱신된 현금영수증 카드",
+                    content = @Content(schema = @Schema(implementation = CreatorSettlementDto.CashReceiptSubmitResponse.class),
+                            examples = @ExampleObject(summary = "SUBMITTED(브랜드 확인 중) · 자동 확인 예정", value = """
+                                    {
+                                      "settlementId": 31,
+                                      "cashReceipt": {
+                                        "cardStatus": "SUBMITTED",
+                                        "recipient": { "name": "주식회사 데일리랩", "representative": "김대표", "registrationNumber": "123-45-67890",
+                                                       "address": "서울특별시 성동구 성수이로 1", "businessCondition": "도소매", "taxEmail": "tax@dailylab.co.kr" },
+                                        "purpose": "지출증빙용",
+                                        "amount": 99505,
+                                        "submittedAt": "2026-12-11T02:10:00Z",
+                                        "attachmentName": "현금영수증_데일리랩.pdf",
+                                        "attachmentContentType": "application/pdf",
+                                        "autoConfirmAt": "2026-12-15T14:59:59Z",
+                                        "rejectReason": null, "rejectedAt": null,
+                                        "confirmedAt": null, "confirmedBy": null, "confirmedByLabel": null
+                                      }
+                                    }
+                                    """))),
+            @ApiResponse(responseCode = "400", description = "파일 없음 · 형식 · 크기 (`INVALID_INPUT`)",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = {
+                            @ExampleObject(name = "형식", value = ERR_EVIDENCE_TYPE),
+                            @ExampleObject(name = "10MB 초과", value = ERR_EVIDENCE_SIZE)
+                    })),
+            @ApiResponse(responseCode = "401", description = "인증 실패",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_UNAUTHORIZED))),
+            @ApiResponse(responseCode = "403", description = "크리에이터 권한 없음",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_FORBIDDEN))),
+            @ApiResponse(responseCode = "404", description = "없음 · 남의 정산 (`SETTLEMENT_NOT_FOUND`)",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_SETTLEMENT_NOT_FOUND))),
+            @ApiResponse(responseCode = "409", description = "현금영수증 정산 아님 · 지금 제출할 수 없음 · 그 사이 상태 변경",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = {
+                            @ExampleObject(name = "현금영수증 정산 아님", value = """
+                                    {"code": "SETTLEMENT_CASH_RECEIPT_NOT_REQUIRED", "message": "간이과세자(세금계산서 발급 불가) 정산만 현금영수증을 제출합니다."}
+                                    """),
+                            @ExampleObject(name = "확정 전 · 확인 중 · 확인 완료", value = ERR_TAX_INVOICE_NOT_OPEN),
+                            @ExampleObject(name = "상태 변경", value = ERR_TAX_DOCUMENT_STATE_CHANGED)
+                    }))
+    })
+    ResponseEntity<CreatorSettlementDto.CashReceiptSubmitResponse> submitCashReceipt(
+            @Parameter(description = "정산 id", example = "31", required = true) Long settlementId,
+            @Parameter(description = "현금영수증 파일(필수 · PDF · JPG · PNG · 10MB)") MultipartFile attachment);
+
+    @Operation(summary = "제출한 현금영수증 파일 다운로드 (D6c)",
+            description = """
+                    마지막으로 제출한 현금영수증 파일을 내려받습니다 — `Content-Type` 은 올린 파일 그대로(PDF · JPEG · PNG).
+
+                    **권한:** CREATOR
+
+                    첨부가 없었으면 404 `SETTLEMENT_NOT_FOUND` — `cashReceipt.attachmentName = null` 이면 버튼을 그리지 않습니다.
+                    """)
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "파일", content = {@Content(mediaType = "application/pdf"),
+                    @Content(mediaType = "image/jpeg"), @Content(mediaType = "image/png")}),
+            @ApiResponse(responseCode = "401", description = "인증 실패",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_UNAUTHORIZED))),
+            @ApiResponse(responseCode = "403", description = "크리에이터 권한 없음",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_FORBIDDEN))),
+            @ApiResponse(responseCode = "404", description = "없음 · 남의 정산 · 첨부 없음 (`SETTLEMENT_NOT_FOUND`)",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_SETTLEMENT_NOT_FOUND)))
+    })
+    ResponseEntity<byte[]> downloadCashReceiptAttachment(
+            @Parameter(description = "정산 id", example = "31", required = true) Long settlementId);
 
     @Operation(summary = "원천징수영수증 다운로드 (PDF)",
             description = """

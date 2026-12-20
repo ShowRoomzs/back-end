@@ -183,7 +183,7 @@ final class AdminThreadDocsExamples {
               "memberStatus": "ACTIVE", "writable": true,
               "profile": {
                 "managerName": null, "managerContact": null,
-                "businessType": "BUSINESS", "taxType": null,
+                "businessType": "BUSINESS", "taxType": "GENERAL",
                 "businessEmail": "soyeon.biz@example.com",
                 "instagramUrl": "https://instagram.com/beauty_soyeon",
                 "joinedAt": "2026-04-18T09:05:00"

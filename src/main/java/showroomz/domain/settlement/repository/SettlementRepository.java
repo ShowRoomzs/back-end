@@ -152,10 +152,12 @@ public interface SettlementRepository extends JpaRepository<Settlement, Long>, S
     long countUnpaidForMarket(@Param("marketId") Long marketId);
 
     /**
-     * 사업자 구분 변경 「승인하면」 카드(16 설계서 3-5 · 구현 계획서 2-2 #21) — 기존 구분으로 끝나는 정산: 그 인플루언서 · 생성 시점 구분 스냅샷이
-     * 지금 구분 · 지급 완료가 아님(분배 실패 포함 — 기존 구분으로 다시 나간다).
+     * 사업자 구분 변경 「승인하면」 카드(16 설계서 3-5 · 구현 계획서 2-2 #21) — 기존 구분으로 끝나는 정산: 그 인플루언서 · 지금 구분으로
+     * <b>이미 확정된</b> 정산 · 지급 완료가 아님(분배 실패 포함 — 기존 구분으로 다시 나간다). 확정 전 정산은 확정일에 승인된 값으로 바뀐다
+     * (개편정리 12-10 2-3 · 소급 없음).
      */
     @Query("SELECT s FROM Settlement s WHERE s.creator.id = :creatorId AND s.creatorBusinessType = :businessType "
+            + "AND s.confirmedAt IS NOT NULL "
             + "AND s.status <> showroomz.domain.settlement.type.SettlementStatus.PAID ORDER BY s.settlementNumber ASC")
     List<Settlement> findRetainedForBusinessTypeChange(@Param("creatorId") Long creatorId,
                                                        @Param("businessType") showroomz.domain.member.creator.type.CreatorBusinessType businessType);

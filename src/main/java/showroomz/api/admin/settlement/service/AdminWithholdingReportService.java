@@ -15,8 +15,6 @@ import showroomz.domain.settlement.service.SettlementTableExcel;
 import showroomz.global.utils.PersonalDataCipher;
 import showroomz.global.utils.KstDates;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.util.ArrayList;
@@ -48,10 +46,15 @@ public class AdminWithholdingReportService {
             LocalDateTime paidAt = (LocalDateTime) target[1];
             Creator creator = s.getCreator();
             long gross = s.getRewardAfterClawback();
-            long incomeTax = BigDecimal.valueOf(gross).multiply(s.getWithholdingIncomeRate())
-                    .setScale(0, RoundingMode.DOWN).longValue();
-            long localTax = s.getWithholdingAmount() - incomeTax;
-            rows.add(List.of(s.getSettlementNumber(), s.getContract().getTitle(),
+            long incomeTax = s.getWithholdingIncomeAmount();   // 분리 저장값(2026-12-10 2-2)
+            long localTax = s.getWithholdingLocalAmount();
+            // 원천징수의무자 = 브랜드(소득세법 127조② · 2026-12-10) — 신고 주체가 정해질 때까지 자료에 의무자를 함께 싣는다.
+            showroomz.domain.member.seller.entity.Seller seller = s.getMarket().getSeller();
+            String agentName = seller == null || seller.getCompanyName() == null ? s.getMarket().getMarketName()
+                    : seller.getCompanyName();
+            String agentRegNumber = seller == null || seller.getBusinessRegistrationNumber() == null ? ""
+                    : seller.getBusinessRegistrationNumber();
+            rows.add(List.of(s.getSettlementNumber(), s.getContract().getTitle(), agentName, agentRegNumber,
                     creator.getRealName() == null ? "" : creator.getRealName(),
                     creator.getResidentRegistrationNumberEnc() == null ? ""
                             : cipher.decrypt(creator.getResidentRegistrationNumberEnc()),
@@ -64,8 +67,9 @@ public class AdminWithholdingReportService {
                 LocalDateTime.now()));
         SettlementStatementExcel.File file = tableExcel.write("원천세신고자료_%s.xlsx".formatted(month),
                 "%s 원천세".formatted(month),
-                List.of("정산번호", "공구", "인플루언서 실명", "주민등록번호", "지급액(차감 후 리워드)", "소득세", "지방소득세", "지급일"),
-                rows, List.of("합계", "", "", "", totals[0], totals[1], totals[2], ""));
+                List.of("정산번호", "공구", "원천징수의무자(브랜드)", "브랜드 사업자등록번호", "인플루언서 실명", "주민등록번호",
+                        "지급액(차감 후 리워드)", "소득세", "지방소득세", "지급일"),
+                rows, List.of("합계", "", "", "", "", "", totals[0], totals[1], totals[2], ""));
         return new SettlementFile(file.filename(), SettlementFile.XLSX, file.content());
     }
 }

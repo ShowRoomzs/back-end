@@ -134,12 +134,16 @@ public class SettlementGenerationService {
                 groupBuy.getCreator().getId());
         CreatorBusinessType businessType = groupBuy.getCreator().getBusinessType() == null
                 ? CreatorBusinessType.INDIVIDUAL : groupBuy.getCreator().getBusinessType();
+        // 증빙 유형은 생성 때 잠정값 — 확정 때 그 시점의 승인된 값으로 다시 스냅샷한다(2026-12-10 2-2).
+        showroomz.domain.member.creator.type.CreatorTaxType taxType = businessType == CreatorBusinessType.BUSINESS
+                ? groupBuy.getCreator().getTaxType() : null;
         // + 반품 시 차감한 최초 배송비 · ± 운임 정산(1021 설계서 6-1) — 판정이 끝난 요청만.
         FeeLine returnDeductionFee = returnDeductionFee(groupBuyId);
         FeeLine freightAdjustment = freightAdjustment(groupBuyId);
         SettlementAmounts amounts = calculator.calculate(new SettlementInput(collected.confirmedSales(),
                 collected.reward(), collected.reshipFee(), collected.consumerDeliveryFee(), pending.brandAmount(),
-                pending.rewardAmount(), businessType, rates(), returnDeductionFee.amount(), freightAdjustment.amount()));
+                pending.rewardAmount(), businessType, rates(), returnDeductionFee.amount(), freightAdjustment.amount(),
+                showroomz.domain.settlement.type.SettlementEvidenceType.of(businessType, taxType)));
         calculator.verify(amounts);
 
         LocalDateTime reviewDueAt = businessDayCalculator.dueAt(now, properties.getReviewBusinessDays());
@@ -150,6 +154,7 @@ public class SettlementGenerationService {
                 .market(groupBuy.getMarket())
                 .creator(groupBuy.getCreator())
                 .creatorBusinessType(businessType)
+                .creatorTaxType(taxType)
                 .periodStartAt(groupBuy.getStartAt())
                 .periodEndAt(groupBuy.getEndedAt() != null ? groupBuy.getEndedAt() : groupBuy.getEndAt())
                 .ordersClosedAt(collected.ordersClosedAt() != null ? collected.ordersClosedAt() : now)
@@ -209,7 +214,7 @@ public class SettlementGenerationService {
         SettlementAmounts amounts = calculator.calculate(new SettlementInput(collected.confirmedSales(),
                 collected.reward(), collected.reshipFee(), collected.consumerDeliveryFee(), 0, 0,
                 settlement.getCreatorBusinessType(), settlement.ratesSnapshot(), returnDeductionFee.amount(),
-                freight.amount()));
+                freight.amount(), settlement.getEvidenceTypeOrDefault()));
         calculator.verify(amounts);
 
         long brandBefore = settlement.getBrandPayoutAmount();

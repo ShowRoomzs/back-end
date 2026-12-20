@@ -36,7 +36,26 @@ public record MessageCardResponse(
         @Schema(description = "공구명", example = "겨울 리페어 크림 공구") String groupBuyTitle,
         @Schema(description = "카드 종류별 내용") Detail detail,
         @Schema(description = "카드의 액션 상태 — 재발송 요청 카드 · 정산 조정 제안 카드(요청 · 다른 금액 제안)만", nullable = true)
-        Action action) {
+        Action action,
+        @Schema(description = "[스레드 자동 안내 · cardType = THREAD_EVENT](12-10 2-4) — 이벤트 코드 · 할 일 여부 · 링크 대상. 그 밖의 카드는 null",
+                nullable = true)
+        EventDetail event) {
+
+    @Schema(name = "ThreadEventDetail", description = "스레드 자동 안내 — 양쪽 같은 문장 · 금액 · 계좌 · 세금 수치 없음")
+    public record EventDetail(
+            @Schema(description = "이벤트 코드(ThreadEventCode)", example = "SETTLEMENT_CONFIRMED") String eventCode,
+            @Schema(description = "기획 표 번호(E1 ~ E15) — 표 확정 전에는 null", nullable = true) String eventNumber,
+            @Schema(description = "할 일이 남은 안내 — true 만 안 읽음 수에 든다") boolean actionable,
+            @Schema(description = "안내 문장(잠정)", example = "정산이 확정됐어요.") String text,
+            @Schema(description = "링크 대상 — CONTRACT · GROUP_BUY · SETTLEMENT · 운영팀 채널 안내는 null", nullable = true) String linkType,
+            @Schema(description = "링크 대상 id", nullable = true) Long linkId,
+            @Schema(description = "링크 대상 표기 번호(계약번호 · 공구번호 · 정산번호)", nullable = true) String linkNumber) {
+
+        public static EventDetail of(MessageCardPayload.ThreadEvent event) {
+            return event == null ? null : new EventDetail(event.eventCode(), event.eventNumber(), event.actionable(),
+                    event.text(), event.linkType(), event.linkId(), event.linkNumber());
+        }
+    }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Detail(
@@ -195,7 +214,11 @@ public record MessageCardResponse(
                     view.contractNumber(), view.groupBuyTitle(),
                     new Detail(null, null, null, null, null, null,
                             AdjustmentDetail.of(adjustment.snapshot(), view.cardType()), null, null),
-                    action);
+                    action, null);
+        }
+        if (view.event() != null) {
+            return new MessageCardResponse(view.cardType(), view.title(), view.tone(), null, null, null,
+                    new Detail(null, null, null, null, null, null, null, null, null), null, EventDetail.of(view.event()));
         }
         boolean resend = view.cardType() == MessageCardType.CONTRACT_RESEND_REQUEST;
         Detail detail = resend
@@ -208,7 +231,7 @@ public record MessageCardResponse(
         Action action = view.actionState() == null ? null
                 : new Action(RESEND_NOTICE, view.actionState(), view.doneAt(), null, false);
         return new MessageCardResponse(view.cardType(), view.title(), view.tone(), view.contractId(),
-                view.contractNumber(), view.groupBuyTitle(), detail, action);
+                view.contractNumber(), view.groupBuyTitle(), detail, action, EventDetail.of(view.event()));
     }
 
     public static final String RESEND_NOTICE = "RESEND_NOTICE";

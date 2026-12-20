@@ -94,7 +94,7 @@ class CreatorBusinessTypeChangeIntegrationTest extends SettlementTestSupport {
 
         toBusiness("123-45-67890").andExpect(status().isCreated());
         toBusiness("123-45-67890").andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("CHANGE_REQUEST_ALREADY_PENDING"));
+                .andExpect(jsonPath("$.code").value("CHANGE_REQUEST_PROFILE_PENDING"));
     }
 
     @Test
@@ -124,31 +124,39 @@ class CreatorBusinessTypeChangeIntegrationTest extends SettlementTestSupport {
     @DisplayName("[C3a] 어드민 상세(사업자 전환) — 대조표 6행 source · 계좌 마스킹 · 실명은 대기 중에만 · 대조 값 · 「승인하면」(기존 구분 유지 정산)")
     void adminDetailToBusiness() throws Exception {
         registerCreatorAccount();
-        Settlement retained = seedSettlement("가을 공구", 1_000_000, SettlementStatus.REVIEWING);
+        Settlement retained = seedSettlement("가을 공구", 1_000_000, SettlementStatus.PAYOUT_SCHEDULED);
+        // 이미 확정된 정산만 기존 구분으로 끝난다(확정일 스냅샷 · 12-10 2-3).
+        jdbc.update("UPDATE settlement SET confirmed_at = ? WHERE settlement_id = ?",
+                java.time.LocalDateTime.now().minusDays(1), retained.getId());
+        seedSettlement("겨울 공구", 1_000_000, SettlementStatus.REVIEWING);   // 확정 전 — 새 구분으로 확정된다
         long requestId = idOf(toBusiness("214-37-55120").andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
 
         JsonNode body = json(adminGet(QUEUE + "/" + requestId).andExpect(status().isOk())
                 .andExpect(jsonPath("$.requester.type").value("CREATOR"))
                 .andExpect(jsonPath("$.requesterName").doesNotExist())
-                .andExpect(jsonPath("$.diff.length()").value(6))
+                .andExpect(jsonPath("$.diff.length()").value(7))
                 .andExpect(jsonPath("$.diff[0].fieldKey").value("CREATOR_BUSINESS_TYPE"))
                 .andExpect(jsonPath("$.diff[0].currentValue").value("개인 (비사업자)"))
                 .andExpect(jsonPath("$.diff[0].requestedValue").value("개인사업자"))
                 .andExpect(jsonPath("$.diff[0].source").value("REQUEST"))
                 .andExpect(jsonPath("$.diff[1].requestedValue").value("214-37-55120"))
                 .andExpect(jsonPath("$.diff[2].source").value("DOCUMENT"))
-                .andExpect(jsonPath("$.diff[3].fieldKey").value("PAYOUT_METHOD"))
-                .andExpect(jsonPath("$.diff[3].source").value("DERIVED"))
-                .andExpect(jsonPath("$.diff[4].source").value("CHECK"))
-                .andExpect(jsonPath("$.diff[5].source").value("LIVE"))
+                // 과세유형(12-10 2-1) — 사업자 전환과 함께 받는다.
+                .andExpect(jsonPath("$.diff[3].fieldKey").value("CREATOR_TAX_TYPE"))
+                .andExpect(jsonPath("$.diff[3].requestedValue").value("일반과세자"))
+                .andExpect(jsonPath("$.diff[4].fieldKey").value("PAYOUT_METHOD"))
+                .andExpect(jsonPath("$.diff[4].source").value("DERIVED"))
+                .andExpect(jsonPath("$.diff[5].source").value("CHECK"))
+                .andExpect(jsonPath("$.diff[6].source").value("LIVE"))
                 .andExpect(jsonPath("$.evidence.documentLabel").value("사업자등록증"))
                 .andExpect(jsonPath("$.holderCheck.currentHolder").value("김지민"))
                 .andExpect(jsonPath("$.holderCheck.rule").value("REPRESENTATIVE_NAME"))
                 .andExpect(jsonPath("$.holderCheck.mismatch").value(false))
                 .andExpect(jsonPath("$.compareItems[0].value").value("김지민"))
-                .andExpect(jsonPath("$.approvalImpact.appliesFrom").value("NEXT_SETTLEMENT"))
+                .andExpect(jsonPath("$.approvalImpact.appliesFrom").value("NEXT_CONFIRMATION"))
                 .andExpect(jsonPath("$.approvalImpact.payoutMethodBefore").value("WITHHOLDING_3_3"))
                 .andExpect(jsonPath("$.approvalImpact.payoutMethodAfter").value("TAX_INVOICE"))
+                .andExpect(jsonPath("$.approvalImpact.retainedSettlements.length()").value(1))
                 .andExpect(jsonPath("$.approvalImpact.retainedSettlements[0].settlementId").value(retained.getId()))
                 .andExpect(jsonPath("$.approvalImpact.accountChangeRequired").value(false))
                 .andExpect(jsonPath("$.history[0].actorLabel").value("쇼룸 스튜디오")));
@@ -241,7 +249,8 @@ class CreatorBusinessTypeChangeIntegrationTest extends SettlementTestSupport {
                 .andExpect(jsonPath("$.code").value("CHANGE_REQUEST_REJECT_REASON_TYPE_MISMATCH"));
         adminPost(reject, Map.of("reasonType", "OTHER")).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("CHANGE_REQUEST_REJECT_DETAIL_REQUIRED"));
-        adminGet(QUEUE + "/reject-reasons?type=TO_BUSINESS").andExpect(jsonPath("$.length()").value(6));
+        // 사업자 전환은 과세유형 사유 2종이 더 있다(12-10 2-1).
+        adminGet(QUEUE + "/reject-reasons?type=TO_BUSINESS").andExpect(jsonPath("$.length()").value(8));
 
         adminPost(reject, Map.of("reasonType", "LICENSE_OWNER_NAME_MISMATCH")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.rejectReason").value("등록증의 대표자명이 본인 실명과 다름"));
@@ -308,7 +317,7 @@ class CreatorBusinessTypeChangeIntegrationTest extends SettlementTestSupport {
         toBusiness("1234567890").andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_INPUT"));
         create(noSize).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("CHANGE_REQUEST_EVIDENCE_REQUIRED"));
         toBusiness("214-37-55120").andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("CHANGE_REQUEST_ALREADY_PENDING"));
+                .andExpect(jsonPath("$.code").value("CHANGE_REQUEST_PROFILE_PENDING"));
     }
 
     @Test
@@ -330,8 +339,9 @@ class CreatorBusinessTypeChangeIntegrationTest extends SettlementTestSupport {
     // ------------------------------------------------------------------ 시나리오 보완 — 어드민 처리 → 스튜디오 반영
 
     @Test
-    @DisplayName("[BT-05 정산] 사업자 전환 승인 — 승인 전 생성된 비사업자 정산은 그 구분 그대로 · 확정해도 주민번호 사유로 막히지 않는다")
-    void approvalKeepsExistingSettlementSnapshot() throws Exception {
+    @DisplayName("[BT-05 정산] 사업자 전환 승인 — 승인 전 생성 · 승인 뒤 확정된 정산은 확정일 값(사업자 · 세금계산서 보류 · 12-10 2-3) · "
+            + "주민번호 사유로 막히지 않는다")
+    void approvalAppliesAtConfirmation() throws Exception {
         registerCreatorAccount();
         registerCreatorResidentNumber();
         Settlement before = seedSettlement("가을 공구", 1_000_000, SettlementStatus.REVIEWING);
@@ -340,8 +350,14 @@ class CreatorBusinessTypeChangeIntegrationTest extends SettlementTestSupport {
         adminPost(QUEUE + "/" + requestId + "/approve", Map.of()).andExpect(status().isOk());
         Settlement confirmed = confirm(before);
 
-        assertThat(confirmed.getCreatorBusinessType()).isEqualTo(CreatorBusinessType.INDIVIDUAL);
-        assertThat(payout(before.getId(), SettlementPayee.CREATOR).getStatus()).isEqualTo(PayoutStatus.SCHEDULED);
+        assertThat(confirmed.getCreatorBusinessType()).isEqualTo(CreatorBusinessType.BUSINESS);
+        assertThat(confirmed.getCreatorTaxType()).isEqualTo(showroomz.domain.member.creator.type.CreatorTaxType.GENERAL);
+        assertThat(confirmed.getEvidenceType()).isEqualTo(showroomz.domain.settlement.type.SettlementEvidenceType.TAX_INVOICE);
+        assertThat(confirmed.getWithholdingAmount()).isZero();
+        assertThat(confirmed.getTaxProfileSnapshotAt()).isNotNull();
+        // 세금계산서 확인 전 — 주민번호가 아니라 증빙 사유로 보류된다.
+        assertThat(payout(before.getId(), SettlementPayee.CREATOR).getStatus()).isEqualTo(PayoutStatus.BLOCKED);
+        assertThat(payout(before.getId(), SettlementPayee.CREATOR).getAmount()).isEqualTo(confirmed.getCreatorPayoutAmount());
         creatorGet(STUDIO + "/settlement")
                 .andExpect(jsonPath("$.residentNumber").doesNotExist())
                 .andExpect(jsonPath("$.taxInvoiceRecipient").exists())
@@ -475,6 +491,7 @@ class CreatorBusinessTypeChangeIntegrationTest extends SettlementTestSupport {
     private Map<String, Object> body(String targetType) {
         Map<String, Object> body = new HashMap<>();
         body.put("targetType", targetType);
+        body.put("taxType", "GENERAL");   // 사업자 전환은 과세유형 필수(12-10 2-1) — 비사업자 전환은 무시
         body.put("evidenceFileUrl", "https://cdn.showroomz.test/creator-document/evidence.pdf");
         body.put("evidenceFileName", "사업자등록증.pdf");
         body.put("evidenceFileSize", 1_258_291);

@@ -103,10 +103,37 @@ class CreatorBasicInfoScenarioIntegrationTest extends SettlementTestSupport {
                 .andExpect(jsonPath("$.businessTypeChange.status").value("APPROVED"))
                 .andExpect(jsonPath("$.residentNumber").doesNotExist())
                 .andExpect(jsonPath("$.business.registrationNumber").value("214-37-55120"))
-                .andExpect(jsonPath("$.actions.businessTypeChange").value("REQUEST_TO_INDIVIDUAL"));
+                .andExpect(jsonPath("$.actions.businessTypeChange").value("REQUEST_TO_INDIVIDUAL"))
+                // 사업자 전환과 함께 받은 과세유형(12-10 2-1) — 운영자가 같은 등록증으로 확인했다.
+                .andExpect(jsonPath("$.taxType.value").value("GENERAL"))
+                .andExpect(jsonPath("$.taxType.status").value("VERIFIED"))
+                .andExpect(jsonPath("$.taxType.evidenceType").value("TAX_INVOICE"))
+                .andExpect(jsonPath("$.actions.taxTypeChange").value("REQUEST"));
         creatorPost(BASE + "/business-type-change-requests/" + toBusiness.path("requestId").asLong() + "/acknowledge")
                 .andExpect(status().isNoContent());
         settlement().andExpect(jsonPath("$.businessTypeChange").doesNotExist());
+
+        // 과세유형 변경(12-10 2-1) — 같은 큐 · 같은 배너 · 사업자 여부 변경과 한 번에 하나.
+        JsonNode taxType = json(mockMvc.perform(post(BASE + "/tax-type-change-requests").header(HttpHeaders.AUTHORIZATION, creatorToken)
+                        .contentType(MediaType.APPLICATION_JSON).content(toJson(Map.of("targetTaxType", "SIMPLIFIED_RECEIPT",
+                                "evidenceFileUrl", "https://cdn.showroomz.test/creator-document/cert.pdf",
+                                "evidenceFileName", "사업자등록증명.pdf", "evidenceFileSize", 402_114))))
+                .andExpect(status().isCreated()));
+        settlement().andExpect(jsonPath("$.businessTypeChange.type").value("CREATOR_TAX_TYPE"))
+                .andExpect(jsonPath("$.businessTypeChange.requestedTaxType").value("SIMPLIFIED_RECEIPT"))
+                .andExpect(jsonPath("$.actions.taxTypeChange").value("CANCEL"))
+                .andExpect(jsonPath("$.actions.businessTypeChangeBlockedReason").isNotEmpty());
+        mockMvc.perform(post(BASE + "/business-type-change-requests").header(HttpHeaders.AUTHORIZATION, creatorToken)
+                        .contentType(MediaType.APPLICATION_JSON).content(toJson(toIndividual())))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CHANGE_REQUEST_PROFILE_PENDING"));
+        adminPost(QUEUE + "/" + taxType.path("requestId").asLong() + "/approve", Map.of()).andExpect(status().isOk());
+        settlement().andExpect(jsonPath("$.taxType.value").value("SIMPLIFIED_RECEIPT"))
+                .andExpect(jsonPath("$.taxType.evidenceType").value("CASH_RECEIPT"))
+                .andExpect(jsonPath("$.taxType.effectiveFrom").value(showroomz.global.utils.KstDates.today().toString()))
+                .andExpect(jsonPath("$.businessTypeChange.status").value("APPROVED"));
+        creatorPost(BASE + "/business-type-change-requests/" + taxType.path("requestId").asLong() + "/acknowledge")
+                .andExpect(status().isNoContent());
 
         JsonNode toIndividual = createChange(toIndividual());
         settlement().andExpect(jsonPath("$.businessTypeChange.type").value("TO_INDIVIDUAL"))
@@ -118,18 +145,21 @@ class CreatorBasicInfoScenarioIntegrationTest extends SettlementTestSupport {
                 .andExpect(jsonPath("$.residentNumber.masked").value("950812-*******"))
                 .andExpect(jsonPath("$.business").doesNotExist())
                 .andExpect(jsonPath("$.businessTypeChange.status").value("APPROVED"))
+                .andExpect(jsonPath("$.taxType").doesNotExist())
                 .andExpect(jsonPath("$.account.verification.status").value("UNVERIFIED"));
 
         int sequence = sequenceOf(rejected.path("requestCode").asText());
         assertThat(sequenceOf(toBusiness.path("requestCode").asText())).isEqualTo(sequence + 1);
-        assertThat(sequenceOf(toIndividual.path("requestCode").asText())).isEqualTo(sequence + 2);
+        assertThat(sequenceOf(taxType.path("requestCode").asText())).isEqualTo(sequence + 2);
+        assertThat(sequenceOf(toIndividual.path("requestCode").asText())).isEqualTo(sequence + 3);
         assertThat(adminEvents()).containsSubsequence(CreatorAdminEventType.BUSINESS_TYPE_CHANGE_REJECTED,
                 CreatorAdminEventType.BUSINESS_TYPE_CHANGE_APPROVED, CreatorAdminEventType.BUSINESS_TYPE_CHANGE_APPROVED);
     }
 
     @Test
-    @DisplayName("[E2E-3] 계좌 변경과 지급 — 영향 {1건, 금액, 지시 1} → 예금주 불일치(확인 실패 · 예정분 보류 · 지시분 그대로) → 확인 기간 정산 확정도 보류(PG 사유) "
-            + "→ 다른 계좌로 확인 → 예정분은 즉시 · 확정분은 다음 지급 배치에서 풀림 → 지급은 새 계좌 · 브랜드 몫은 처음부터 예정대로")
+    @DisplayName("[E2E-3] 계좌 변경과 지급(12-10 잠금) — 영향 {1건, 금액, 지시 1} → 지급 예정 · 지급 처리 중이면 409 잠금 → 입금 완료 뒤 변경 → "
+            + "예금주 불일치(확인 실패) → 확인 기간 정산 확정은 보류(PG 사유) → 보류는 잠그지 않아 다른 계좌로 다시 변경 → 다음 지급 배치에서 풀림 → "
+            + "지급은 새 계좌 · 브랜드 몫은 처음부터 예정대로")
     void accountChangeAcrossPayouts() throws Exception {
         registerCreatorAccount();
         registerCreatorResidentNumber();
@@ -148,32 +178,38 @@ class CreatorBasicInfoScenarioIntegrationTest extends SettlementTestSupport {
                 .andExpect(jsonPath("$.pendingPayoutAmount").value(payout(scheduled.getId(), SettlementPayee.CREATOR).getAmount()))
                 .andExpect(jsonPath("$.inFlightPayoutCount").value(1));
 
+        // 잠금 — 확정일에 승인된 계좌로 지급되므로 예정 금액이 입금된 뒤에만 바꾼다.
+        changeCreatorAccountApproved(Map.of("bankCode", "088", "accountNumber", "1101234567",
+                "bankbookImageUrl", "https://cdn.showroomz.test/creator-document/bankbook.jpg"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CHANGE_REQUEST_ACCOUNT_LOCKED"));
+        settlement().andExpect(jsonPath("$.accountChangeLock.payoutCount").value(2));
+        jdbc.update("UPDATE settlement_payout SET status = 'PAID' WHERE settlement_id IN (?, ?) AND payee = 'CREATOR'",
+                scheduled.getId(), inFlight.getId());
+
         partnerGateway.failFor(SettlementPayee.CREATOR, PayoutBlockReason.ACCOUNT_HOLDER_MISMATCH.name(), "예금주 불일치");
         changeAccount("1101234567");
         settlement().andExpect(jsonPath("$.account.verification.status").value("FAILED"));
-        assertThat(payout(scheduled.getId(), SettlementPayee.CREATOR).getStatus()).isEqualTo(PayoutStatus.BLOCKED);
-        assertThat(payout(inFlight.getId(), SettlementPayee.CREATOR).getStatus()).isEqualTo(PayoutStatus.REQUESTED);
         confirm(reviewing);
         // 확정 시점의 PG 셀러 동기화가 같은 실패를 만나 PG 사유로 막는다 — 계좌 확인 훅이 아니라 지급 배치 앞단(PG 재등록)이 푸는 행이다.
         SettlementPayout confirmedWhileFailed = payout(reviewing.getId(), SettlementPayee.CREATOR);
         assertThat(confirmedWhileFailed.getStatus()).isEqualTo(PayoutStatus.BLOCKED);
         assertThat(confirmedWhileFailed.getFailCode()).isEqualTo(PayoutBlockReason.ACCOUNT_HOLDER_MISMATCH.name());
+        assertThat(payout(reviewing.getId(), SettlementPayee.BRAND).getStatus()).isEqualTo(PayoutStatus.SCHEDULED);
 
+        // 보류(BLOCKED)는 잠그지 않는다 — 계좌 문제로 막힌 지급을 고칠 수 있다.
+        settlement().andExpect(jsonPath("$.accountChangeLock").doesNotExist());
         partnerGateway.approveFor(SettlementPayee.CREATOR);
         changeAccount("1101234568");
         settlement().andExpect(jsonPath("$.account.verification.status").value("VERIFIED"));
-        assertThat(payout(scheduled.getId(), SettlementPayee.CREATOR).getStatus()).isEqualTo(PayoutStatus.SCHEDULED);
         assertThat(payout(reviewing.getId(), SettlementPayee.CREATOR).getStatus()).isEqualTo(PayoutStatus.BLOCKED);
 
         payoutService.releaseBlocked(LocalDate.now());
-        for (Settlement s : List.of(scheduled, reviewing)) {
-            assertThat(payout(s.getId(), SettlementPayee.CREATOR).getStatus()).isEqualTo(PayoutStatus.SCHEDULED);
-            assertThat(payout(s.getId(), SettlementPayee.BRAND).getStatus()).isEqualTo(PayoutStatus.SCHEDULED);
-        }
-        assertThat(payout(inFlight.getId(), SettlementPayee.CREATOR).getStatus()).isEqualTo(PayoutStatus.REQUESTED);
+        assertThat(payout(reviewing.getId(), SettlementPayee.CREATOR).getStatus()).isEqualTo(PayoutStatus.SCHEDULED);
+        assertThat(payout(reviewing.getId(), SettlementPayee.BRAND).getStatus()).isEqualTo(PayoutStatus.SCHEDULED);
 
-        pay(scheduled, payout(scheduled.getId(), SettlementPayee.CREATOR).getDueDate());
-        SettlementPayout paid = payout(scheduled.getId(), SettlementPayee.CREATOR);
+        pay(reviewing, payout(reviewing.getId(), SettlementPayee.CREATOR).getDueDate());
+        SettlementPayout paid = payout(reviewing.getId(), SettlementPayee.CREATOR);
         assertThat(paid.getBankName()).isEqualTo("신한은행");
         assertThat(personalDataCipher.decrypt(paid.getAccountNumberEnc())).isEqualTo("1101234568");
     }
@@ -208,6 +244,7 @@ class CreatorBasicInfoScenarioIntegrationTest extends SettlementTestSupport {
     private static Map<String, Object> toBusiness() {
         Map<String, Object> body = evidence("사업자등록증.pdf");
         body.put("targetType", "BUSINESS");
+        body.put("taxType", "GENERAL");
         body.put("businessRegistrationNumber", "214-37-55120");
         return body;
     }

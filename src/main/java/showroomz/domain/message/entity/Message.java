@@ -11,6 +11,7 @@ import showroomz.domain.message.type.MessageCardType;
 import showroomz.domain.message.type.MessageRefType;
 import showroomz.domain.message.type.MessageType;
 import showroomz.domain.message.type.ParticipantType;
+import showroomz.domain.message.type.ThreadEventCode;
 
 /**
  * §13-10 재전송 멱등 — CLIENT_MESSAGE_ID는 FE가 발급한 UUID다. 서버는
@@ -55,6 +56,16 @@ public class Message extends BaseTimeEntity {
     @Enumerated(EnumType.STRING)
     @Column(name = "card_type", length = 40)
     private MessageCardType cardType;
+
+    /** 스레드 자동 안내 이벤트(개편정리 12-10 2-4) — {@link MessageCardType#THREAD_EVENT} 행만. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "event_code", length = 40)
+    private ThreadEventCode eventCode;
+
+    /** false 면 안 읽음 수에서 뺀다(할 일 없는 안내 · 12-10 2-4). 그 밖의 메시지는 전부 true. */
+    @Builder.Default
+    @Column(name = "actionable", nullable = false)
+    private boolean actionable = true;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "ref_type", length = 32)
@@ -116,6 +127,29 @@ public class Message extends BaseTimeEntity {
                 .refId(refId)
                 .cardPayload(cardPayload)
                 .content(cardType.getTitle())
+                .build();
+    }
+
+    /**
+     * 스레드 자동 안내(12-10 2-4) — 시스템 카드의 한 종류. {@code content} 는 안내 문장(양쪽 같은 문장 · 수치 없음)이라 카드를 그리지 않는 화면에서도
+     * 말풍선으로 읽힌다. 링크 대상은 {@code ref_type · ref_id}(계약 · 공구 · 정산).
+     */
+    public static Message createThreadEvent(MessageThread thread, ParticipantType senderType, Long senderId,
+                                            String clientMessageId, ThreadEventCode eventCode, boolean actionable,
+                                            MessageRefType refType, Long refId, String text, String cardPayload) {
+        return Message.builder()
+                .thread(thread)
+                .senderType(senderType)
+                .senderId(senderId)
+                .clientMessageId(clientMessageId)
+                .messageType(MessageType.SYSTEM)
+                .cardType(MessageCardType.THREAD_EVENT)
+                .eventCode(eventCode)
+                .actionable(actionable)
+                .refType(refType)
+                .refId(refId)
+                .cardPayload(cardPayload)
+                .content(text)
                 .build();
     }
 

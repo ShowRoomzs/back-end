@@ -66,6 +66,33 @@ public class CreatorSettlementBlocks {
                 d.getVerifiedAt());
     }
 
+    /** 현금영수증 카드(D6 ~ D6c · 2026-12-10) — 증빙 = 현금영수증 ∧ 확정 후에만 부른다. 문서 행이 없으면(0원 리워드) null. */
+    public CreatorSettlementDto.CashReceipt cashReceiptOf(Settlement settlement) {
+        return documentRepository.findBySettlementIdAndTypeAndClawbackIdIsNull(settlement.getId(),
+                TaxDocumentType.CREATOR_CASH_RECEIPT).map(d -> cashReceipt(settlement, d)).orElse(null);
+    }
+
+    /** 제출 직후 카드 — 제출 커밋 뒤에 불리므로 정산 · 브랜드를 다시 읽는다. */
+    public CreatorSettlementDto.CashReceipt cashReceiptAfterSubmit(Long settlementId, SettlementTaxDocument submitted) {
+        Settlement settlement = settlementRepository.findDetailById(settlementId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.SETTLEMENT_NOT_FOUND));
+        return cashReceipt(settlement, submitted);
+    }
+
+    /** 카드 — 발급 대상 = 공구 브랜드 사업자번호 · 용도 = 지출증빙용 · 금액 = 리워드 전액(문서 행 스냅샷). */
+    public CreatorSettlementDto.CashReceipt cashReceipt(Settlement settlement, SettlementTaxDocument d) {
+        BrandTaxInvoiceRecipient r = BrandTaxInvoiceRecipient.of(settlement.getMarket());
+        return new CreatorSettlementDto.CashReceipt(cardStatus(d.getStatus()),
+                new CreatorSettlementDto.Recipient(r.name(), r.representative(), r.registrationNumber(), r.address(),
+                        r.businessCondition(), r.taxEmail()),
+                "지출증빙용", d.getTotalAmount(), d.getSubmittedAt(), d.getFileName(),
+                d.hasFile() ? d.fileContentTypeOrPdf() : null,
+                d.getStatus() == TaxDocumentStatus.SUBMITTED ? d.getAutoConfirmAt() : null,
+                d.rejectReasonText(), d.getRejectedAt(), d.getVerifiedAt(),
+                d.getConfirmedBy() == null ? null : d.getConfirmedBy().name(),
+                d.getConfirmedBy() == null ? null : d.getConfirmedBy().getLabel());
+    }
+
     /** 원천징수영수증을 내려받을 수 있는가 — 생성 완료(지급 완료 뒤 비동기로 만들어진다). */
     public boolean receiptAvailable(Settlement settlement) {
         return documentRepository.findBySettlementIdAndTypeAndClawbackIdIsNull(settlement.getId(),
@@ -86,14 +113,14 @@ public class CreatorSettlementBlocks {
         if (!isTaxInvoiceHold(hold)) {
             return hold.label();
         }
-        TaxDocumentStatus status = creatorInvoice(settlement).map(SettlementTaxDocument::getStatus).orElse(null);
+        TaxDocumentStatus status = creatorEvidence(settlement).map(SettlementTaxDocument::getStatus).orElse(null);
         if (status == TaxDocumentStatus.SUBMITTED) {
-            return "확인 중";
+            return settlement.requiresCashReceipt() ? "브랜드 확인 중" : "확인 중";
         }
         if (status == TaxDocumentStatus.REJECTED) {
             return "반려 · 재제출 필요";
         }
-        return "발행 필요";
+        return settlement.requiresCashReceipt() ? "현금영수증 발급 필요" : "발행 필요";
     }
 
     /**
@@ -107,19 +134,26 @@ public class CreatorSettlementBlocks {
         if (!isTaxInvoiceHold(hold)) {
             return hold.scheduleLabel();
         }
-        TaxDocumentStatus status = creatorInvoice(settlement).map(SettlementTaxDocument::getStatus).orElse(null);
+        TaxDocumentStatus status = creatorEvidence(settlement).map(SettlementTaxDocument::getStatus).orElse(null);
         String prefix = status == TaxDocumentStatus.SUBMITTED ? "확인 후"
                 : status == TaxDocumentStatus.REJECTED ? "재제출 확인 후" : "발행 확인 후";
         return "%s + %d영업일".formatted(prefix, payoutBusinessDays);
     }
 
     private static boolean isTaxInvoiceHold(PayoutHoldView hold) {
-        return PayoutBlockReason.TAX_INVOICE_UNVERIFIED.name().equals(hold.reason());
+        return PayoutBlockReason.TAX_INVOICE_UNVERIFIED.name().equals(hold.reason())
+                || PayoutBlockReason.CASH_RECEIPT_UNCONFIRMED.name().equals(hold.reason());
     }
 
     /** GNB 배지 가산 — 세금계산서 입력 대기 · 반려 건수. */
     public long taxInvoiceAttentionCount(Long creatorId) {
         return documentRepository.countCreatorInvoicesToInput(creatorId);
+    }
+
+    /** 이 정산의 인플루언서 증빙 문서 — 세금계산서 또는 현금영수증(증빙 유형 스냅샷). */
+    public Optional<SettlementTaxDocument> creatorEvidence(Settlement settlement) {
+        return documentRepository.findBySettlementIdAndTypeAndClawbackIdIsNull(settlement.getId(),
+                settlement.requiresCashReceipt() ? TaxDocumentType.CREATOR_CASH_RECEIPT : TaxDocumentType.CREATOR_TAX_INVOICE);
     }
 
     public Optional<SettlementTaxDocument> creatorInvoice(Settlement settlement) {

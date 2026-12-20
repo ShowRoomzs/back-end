@@ -109,6 +109,8 @@ public class CreatorAuthService {
                 request.getAccountNumber(),
                 request.getBankBookImageUrl()
         );
+        // 과세유형 — 사업자만 · 운영팀 확인 전에도 저장한다(PENDING · 2026-12-10 2-1).
+        creator.declareTaxType(isBusiness ? request.getTaxType() : null);
         // 1009 기획 7-a — 비사업자 주민등록번호(원천징수 신고용). 암호문과 마스킹 값만 저장한다.
         String residentNumber = isBusiness ? null
                 : ResidentRegistrationNumber.normalize(request.getResidentRegistrationNumber());
@@ -324,6 +326,10 @@ public class CreatorAuthService {
         }
         if (request.getBusinessLicenseImageUrl() == null || request.getBusinessLicenseImageUrl().isBlank()) {
             throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE);
+        }
+        // 과세유형(2026-12-10 2-1) — 사업자는 필수. 정산 증빙(세금계산서 · 현금영수증)이 이 값으로 정해진다.
+        if (request.getTaxType() == null) {
+            throw new BusinessException(ErrorCode.CREATOR_TAX_TYPE_REQUIRED);
         }
     }
 
