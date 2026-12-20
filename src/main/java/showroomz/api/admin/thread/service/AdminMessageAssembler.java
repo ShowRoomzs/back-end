@@ -101,7 +101,12 @@ public class AdminMessageAssembler {
                     adjustment.respondedAt(), null, null, adjustment.resultLabel(), false);
             return new Card(view.cardType(), view.title(), view.tone(), view.contractId(), view.contractNumber(),
                     view.groupBuyTitle(), new CardDetail(null, null, null, null, null, null, null,
-                    MessageCardResponse.AdjustmentDetail.of(adjustment.snapshot(), view.cardType()), null, null), action);
+                    MessageCardResponse.AdjustmentDetail.of(adjustment.snapshot(), view.cardType()), null, null), action, null);
+        }
+        if (view.event() != null) {
+            return new Card(view.cardType(), view.title(), view.tone(), null, null, null,
+                    new CardDetail(null, null, null, null, null, null, null, null, null, null), null,
+                    MessageCardResponse.EventDetail.of(view.event()));
         }
         boolean resend = view.cardType() == MessageCardType.CONTRACT_RESEND_REQUEST;
         CardDetail detail = resend
@@ -119,7 +124,7 @@ public class AdminMessageAssembler {
                         view.actionState() == MessageCardActionState.PENDING,
                         view.doneAt(), nameOf(view.doneBy(), operatorNames), view.noticeMessageId(), null, false);
         return new Card(view.cardType(), view.title(), view.tone(), view.contractId(), view.contractNumber(),
-                view.groupBuyTitle(), detail, action);
+                view.groupBuyTitle(), detail, action, MessageCardResponse.EventDetail.of(view.event()));
     }
 
     private Map<Long, String> loadOperatorNames(List<Message> messages, Map<Long, CardView> cards) {

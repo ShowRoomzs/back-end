@@ -19,8 +19,9 @@ public class FakeSettlementTaxDocumentStorage implements SettlementTaxDocumentSt
     private final Map<String, byte[]> objects = new ConcurrentHashMap<>();
 
     @Override
-    public String put(Long settlementId, Long documentId, byte[] bytes) {
-        String key = "settlements/" + settlementId + "/tax-document/" + documentId + "-" + UUID.randomUUID() + ".pdf";
+    public String put(Long settlementId, Long documentId, byte[] bytes, String contentType) {
+        String key = "settlements/" + settlementId + "/tax-document/" + documentId + "-" + UUID.randomUUID() + "."
+                + SettlementTaxDocumentStorage.extensionOf(contentType);
         objects.put(key, bytes);
         return key;
     }

@@ -7,9 +7,31 @@ package showroomz.domain.settlement.port;
 public interface SettlementTaxDocumentStorage {
 
     String PDF = "application/pdf";
+    String JPEG = "image/jpeg";
+    String PNG = "image/png";
 
-    /** 키 {@code settlements/{settlementId}/tax-document/{documentId}-{uuid}.pdf} — 재제출은 새 키다. 롤백되면 지운다. */
-    String put(Long settlementId, Long documentId, byte[] bytes);
+    /** PDF 로 올린다 — 원천징수영수증 · 브랜드 발행본. */
+    default String put(Long settlementId, Long documentId, byte[] bytes) {
+        return put(settlementId, documentId, bytes, PDF);
+    }
+
+    /**
+     * 키 {@code settlements/{settlementId}/tax-document/{documentId}-{uuid}.{pdf|jpg|png}} — 재제출은 새 키다(이전 파일은 지우지 않는다).
+     * 롤백되면 지운다.
+     */
+    String put(Long settlementId, Long documentId, byte[] bytes, String contentType);
+
+    /** 타입별 확장자 — 모르는 타입은 bin. */
+    static String extensionOf(String contentType) {
+        if (contentType == null || PDF.equals(contentType)) {
+            return "pdf";
+        }
+        return switch (contentType) {
+            case JPEG -> "jpg";
+            case PNG -> "png";
+            default -> "bin";
+        };
+    }
 
     byte[] read(String key);
 }

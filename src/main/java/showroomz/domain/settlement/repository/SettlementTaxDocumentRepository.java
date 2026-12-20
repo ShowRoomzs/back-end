@@ -8,7 +8,6 @@ import org.springframework.data.repository.query.Param;
 import showroomz.domain.settlement.entity.SettlementTaxDocument;
 import showroomz.domain.settlement.type.TaxDocumentStatus;
 import showroomz.domain.settlement.type.TaxDocumentType;
-import showroomz.domain.settlement.type.TaxInvoiceRejectReason;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -38,32 +37,89 @@ public interface SettlementTaxDocumentRepository extends JpaRepository<Settlemen
 
     // ------------------------------------------------------------------ 전이(5-2 · 7-6 · 7-7 · 5-3)
 
-    /** 인플루언서 입력(5-2) — 첫 입력 · 반려 뒤 재입력은 같은 행. 첨부는 호출자가 고른 값(새 첨부 · 기존 첨부)을 쓴다. */
+    /**
+     * 인플루언서 파일 제출(5-2 · 개편정리 2026-12-09 2-1) — 첫 제출 · 반려 뒤 재제출은 같은 행이고 파일은 새 파일로 바뀐다(이전 파일은
+     * {@code settlement_tax_document_file} 이력). 승인번호는 받지 않는다 — 운영자가 승인할 때 선택으로 남긴다.
+     */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE SettlementTaxDocument d SET d.status = showroomz.domain.settlement.type.TaxDocumentStatus.SUBMITTED, "
-            + "d.approvalNumber = :approvalNumber, d.fileKey = :fileKey, d.fileName = :fileName, "
-            + "d.submittedAt = :submittedAt, d.submittedBy = :submittedBy, d.rejectReason = NULL, d.rejectedAt = NULL "
+            + "d.fileKey = :fileKey, d.fileName = :fileName, d.fileContentType = :contentType, "
+            + "d.submittedAt = :submittedAt, d.submittedBy = :submittedBy, d.rejectReason = NULL, d.rejectNote = NULL, "
+            + "d.rejectedAt = NULL "
             + "WHERE d.id = :documentId AND d.status IN (showroomz.domain.settlement.type.TaxDocumentStatus.PENDING_INPUT, "
             + "    showroomz.domain.settlement.type.TaxDocumentStatus.REJECTED)")
-    int submit(@Param("documentId") Long documentId, @Param("approvalNumber") String approvalNumber,
-               @Param("fileKey") String fileKey, @Param("fileName") String fileName,
+    int submit(@Param("documentId") Long documentId, @Param("fileKey") String fileKey,
+               @Param("fileName") String fileName, @Param("contentType") String contentType,
                @Param("submittedAt") LocalDateTime submittedAt, @Param("submittedBy") Long submittedBy);
 
-    /** M4 확인(7-6). */
+    /** M4 승인(7-6) — 승인번호는 운영자가 파일에서 읽었으면 남긴다(선택 · null 이면 비운다). */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE SettlementTaxDocument d SET d.status = showroomz.domain.settlement.type.TaxDocumentStatus.VERIFIED, "
-            + "d.verifiedAt = :verifiedAt, d.verifiedBy = :verifiedBy "
+            + "d.verifiedAt = :verifiedAt, d.verifiedBy = :verifiedBy, d.approvalNumber = :approvalNumber "
             + "WHERE d.id = :documentId AND d.status = showroomz.domain.settlement.type.TaxDocumentStatus.SUBMITTED")
     int verify(@Param("documentId") Long documentId, @Param("verifiedAt") LocalDateTime verifiedAt,
-               @Param("verifiedBy") Long verifiedBy);
+               @Param("verifiedBy") Long verifiedBy, @Param("approvalNumber") String approvalNumber);
 
-    /** M4 반려(7-6) — 승인번호는 남긴다(스튜디오 D5b 가 반려된 번호를 보여 준다). */
+    /** M4 반려(7-6) — 사유 텍스트(V240). 확인자 · 시각은 반려도 남긴다. */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE SettlementTaxDocument d SET d.status = showroomz.domain.settlement.type.TaxDocumentStatus.REJECTED, "
-            + "d.rejectReason = :reason, d.rejectedAt = :rejectedAt "
+            + "d.rejectNote = :note, d.rejectReason = NULL, d.rejectedAt = :rejectedAt, d.verifiedBy = :operatorId "
             + "WHERE d.id = :documentId AND d.status = showroomz.domain.settlement.type.TaxDocumentStatus.SUBMITTED")
-    int reject(@Param("documentId") Long documentId, @Param("reason") TaxInvoiceRejectReason reason,
-               @Param("rejectedAt") LocalDateTime rejectedAt);
+    int reject(@Param("documentId") Long documentId, @Param("note") String note,
+               @Param("rejectedAt") LocalDateTime rejectedAt, @Param("operatorId") Long operatorId);
+
+    // ------------------------------------------------------------------ 현금영수증(2026-12-10 2-2)
+
+    /** 인플루언서 현금영수증 제출 — 세금계산서 제출과 같고 자동 확인 시각(제출일 + 2영업일 끝)을 함께 적는다. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE SettlementTaxDocument d SET d.status = showroomz.domain.settlement.type.TaxDocumentStatus.SUBMITTED, "
+            + "d.fileKey = :fileKey, d.fileName = :fileName, d.fileContentType = :contentType, "
+            + "d.submittedAt = :submittedAt, d.submittedBy = :submittedBy, d.rejectReason = NULL, d.rejectNote = NULL, "
+            + "d.rejectedAt = NULL, d.autoConfirmAt = :autoConfirmAt, d.confirmedBy = NULL "
+            + "WHERE d.id = :documentId "
+            + "AND d.type = showroomz.domain.settlement.type.TaxDocumentType.CREATOR_CASH_RECEIPT "
+            + "AND d.status IN (showroomz.domain.settlement.type.TaxDocumentStatus.PENDING_INPUT, "
+            + "    showroomz.domain.settlement.type.TaxDocumentStatus.REJECTED)")
+    int submitCashReceipt(@Param("documentId") Long documentId, @Param("fileKey") String fileKey,
+                          @Param("fileName") String fileName, @Param("contentType") String contentType,
+                          @Param("submittedAt") LocalDateTime submittedAt, @Param("submittedBy") Long submittedBy,
+                          @Param("autoConfirmAt") LocalDateTime autoConfirmAt);
+
+    /** 현금영수증 확인 — 브랜드({@code verifiedBy} = 판매자 id) 또는 자동({@code verifiedBy} = null). */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE SettlementTaxDocument d SET d.status = showroomz.domain.settlement.type.TaxDocumentStatus.VERIFIED, "
+            + "d.verifiedAt = :verifiedAt, d.verifiedBy = :verifiedBy, d.confirmedBy = :confirmedBy "
+            + "WHERE d.id = :documentId "
+            + "AND d.type = showroomz.domain.settlement.type.TaxDocumentType.CREATOR_CASH_RECEIPT "
+            + "AND d.status = showroomz.domain.settlement.type.TaxDocumentStatus.SUBMITTED")
+    int confirmCashReceipt(@Param("documentId") Long documentId, @Param("verifiedAt") LocalDateTime verifiedAt,
+                           @Param("verifiedBy") Long verifiedBy,
+                           @Param("confirmedBy") showroomz.domain.settlement.type.CashReceiptConfirmedBy confirmedBy);
+
+    /** 현금영수증 브랜드 반려 — 사유 텍스트 · 자동 확인을 멈춘다. 재제출하면 다시 2영업일이 시작된다. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE SettlementTaxDocument d SET d.status = showroomz.domain.settlement.type.TaxDocumentStatus.REJECTED, "
+            + "d.rejectNote = :note, d.rejectReason = NULL, d.rejectedAt = :rejectedAt, d.verifiedBy = :sellerId, "
+            + "d.autoConfirmAt = NULL "
+            + "WHERE d.id = :documentId "
+            + "AND d.type = showroomz.domain.settlement.type.TaxDocumentType.CREATOR_CASH_RECEIPT "
+            + "AND d.status = showroomz.domain.settlement.type.TaxDocumentStatus.SUBMITTED")
+    int rejectCashReceipt(@Param("documentId") Long documentId, @Param("note") String note,
+                          @Param("rejectedAt") LocalDateTime rejectedAt, @Param("sellerId") Long sellerId);
+
+    /** 자동 확인 대상 — 제출 + 2영업일이 지난 확인 대기 현금영수증. */
+    @Query("SELECT d.id FROM SettlementTaxDocument d "
+            + "WHERE d.type = showroomz.domain.settlement.type.TaxDocumentType.CREATOR_CASH_RECEIPT "
+            + "AND d.status = showroomz.domain.settlement.type.TaxDocumentStatus.SUBMITTED "
+            + "AND d.autoConfirmAt IS NOT NULL AND d.autoConfirmAt < :now ORDER BY d.autoConfirmAt ASC, d.id ASC")
+    List<Long> findCashReceiptIdsToAutoConfirm(@Param("now") LocalDateTime now, Pageable pageable);
+
+    /** 파트너센터 할 일 — 브랜드가 확인할 현금영수증(확인 대기) 건수. */
+    @Query("SELECT COUNT(d) FROM SettlementTaxDocument d, Settlement s WHERE s.id = d.settlementId "
+            + "AND s.market.id = :marketId "
+            + "AND d.type = showroomz.domain.settlement.type.TaxDocumentType.CREATOR_CASH_RECEIPT "
+            + "AND d.status = showroomz.domain.settlement.type.TaxDocumentStatus.SUBMITTED")
+    long countCashReceiptsToConfirm(@Param("marketId") Long marketId);
 
     /** M5 브랜드 세금계산서 발행본 등록(7-7) — 정상 등록 뒤에는 다시 호출되지 않는다(정정은 수정세금계산서 새 행). */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
@@ -98,10 +154,11 @@ public interface SettlementTaxDocumentRepository extends JpaRepository<Settlemen
     @Query("SELECT d.type, d.status, COUNT(d) FROM SettlementTaxDocument d GROUP BY d.type, d.status")
     List<Object[]> countByTypeAndStatus();
 
-    /** 스튜디오 GNB 가산 — 인플루언서 세금계산서 입력 대기 · 반려. */
+    /** 스튜디오 GNB 가산 — 인플루언서 세금계산서 · 현금영수증 입력 대기 · 반려. */
     @Query("SELECT COUNT(d) FROM SettlementTaxDocument d, Settlement s WHERE s.id = d.settlementId "
             + "AND s.creator.id = :creatorId "
-            + "AND d.type = showroomz.domain.settlement.type.TaxDocumentType.CREATOR_TAX_INVOICE "
+            + "AND d.type IN (showroomz.domain.settlement.type.TaxDocumentType.CREATOR_TAX_INVOICE, "
+            + "    showroomz.domain.settlement.type.TaxDocumentType.CREATOR_CASH_RECEIPT) "
             + "AND d.status IN (showroomz.domain.settlement.type.TaxDocumentStatus.PENDING_INPUT, "
             + "    showroomz.domain.settlement.type.TaxDocumentStatus.REJECTED)")
     long countCreatorInvoicesToInput(@Param("creatorId") Long creatorId);
@@ -119,7 +176,8 @@ public interface SettlementTaxDocumentRepository extends JpaRepository<Settlemen
      */
     @Query("SELECT d, s, c.title FROM SettlementTaxDocument d, Settlement s JOIN s.contract c WHERE s.id = d.settlementId "
             + "AND s.creator.id = :creatorId "
-            + "AND d.type = showroomz.domain.settlement.type.TaxDocumentType.CREATOR_TAX_INVOICE "
+            + "AND d.type IN (showroomz.domain.settlement.type.TaxDocumentType.CREATOR_TAX_INVOICE, "
+            + "    showroomz.domain.settlement.type.TaxDocumentType.CREATOR_CASH_RECEIPT) "
             + "AND d.status IN (showroomz.domain.settlement.type.TaxDocumentStatus.PENDING_INPUT, "
             + "    showroomz.domain.settlement.type.TaxDocumentStatus.REJECTED) "
             + "ORDER BY s.confirmedAt ASC, d.id ASC")

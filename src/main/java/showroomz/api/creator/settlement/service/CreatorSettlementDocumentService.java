@@ -19,8 +19,6 @@ import showroomz.global.error.exception.BusinessException;
 import showroomz.global.error.exception.ErrorCode;
 import showroomz.global.utils.KstDates;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.time.Year;
 import java.util.ArrayList;
@@ -58,7 +56,17 @@ public class CreatorSettlementDocumentService {
                         TaxDocumentType.CREATOR_TAX_INVOICE)
                 .filter(SettlementTaxDocument::hasFile)
                 .orElseThrow(() -> new BusinessException(ErrorCode.SETTLEMENT_NOT_FOUND));
-        return new SettlementFile(invoice.getFileName(), SettlementFile.PDF, taxDocumentService.readFile(invoice));
+        return new SettlementFile(invoice.getFileName(), invoice.fileContentTypeOrPdf(), taxDocumentService.readFile(invoice));
+    }
+
+    /** 내가 올린 현금영수증 파일(2026-12-10 2-2). */
+    public SettlementFile cashReceiptAttachment(String creatorEmail, Long settlementId) {
+        Settlement s = queryService.loadOwned(settlementId, queryService.resolveCreator(creatorEmail));
+        SettlementTaxDocument receipt = documentRepository.findBySettlementIdAndTypeAndClawbackIdIsNull(s.getId(),
+                        TaxDocumentType.CREATOR_CASH_RECEIPT)
+                .filter(SettlementTaxDocument::hasFile)
+                .orElseThrow(() -> new BusinessException(ErrorCode.SETTLEMENT_NOT_FOUND));
+        return new SettlementFile(receipt.getFileName(), receipt.fileContentTypeOrPdf(), taxDocumentService.readFile(receipt));
     }
 
     /**
@@ -80,9 +88,8 @@ public class CreatorSettlementDocumentService {
         for (Object[] row : rows) {
             Settlement s = (Settlement) row[0];
             LocalDateTime paidAt = (LocalDateTime) row[1];
-            long incomeTax = BigDecimal.valueOf(s.getRewardAfterClawback()).multiply(s.getWithholdingIncomeRate())
-                    .setScale(0, RoundingMode.DOWN).longValue();
-            long localTax = s.getWithholdingAmount() - incomeTax;
+            long incomeTax = s.getWithholdingIncomeAmount();   // 분리 저장값(2026-12-10 2-2)
+            long localTax = s.getWithholdingLocalAmount();
             List<Object> line = new ArrayList<>(List.of(s.getSettlementNumber(), s.getContract().getTitle(),
                     s.getMarket().getMarketName(), KstDates.toKstDate(paidAt).toString(), s.getRewardAmount(),
                     s.getRewardClawbackAmount()));

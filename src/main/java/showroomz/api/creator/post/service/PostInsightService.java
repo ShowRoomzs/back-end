@@ -108,8 +108,11 @@ public class PostInsightService {
      * 미확인을 숨기지 않고 항목으로 드러내야 인플루언서가 표본의 한계를 안다.
      */
     private PostInsightDto.ViewerStats buildViewerStats(Long postId, LocalDateTime from, LocalDateTime to) {
-        List<Object[]> rows = postImpressionRepository.findViewerDemographics(postId, from, to);
-        long sampleSize = rows.size();
+        // 원본 로그가 지워진 구간(수집일 + 1년 경과)은 일자별 집계 인원을 더한다(12-03new 수정요청 I-5).
+        PostMetricsService.RolledViewers rolled = postMetricsService.rolledViewers(postId, from, to);
+        List<Object[]> rows = rolled.rawFrom() == null ? List.of()
+                : postImpressionRepository.findViewerDemographics(postId, rolled.rawFrom(), to);
+        long sampleSize = rows.size() + rolled.viewers();
 
         if (sampleSize < MINIMUM_SAMPLE_SIZE) {
             return PostInsightDto.ViewerStats.builder()
@@ -123,6 +126,8 @@ public class PostInsightService {
 
         Map<String, Long> ageGroups = Demographics.newCountMap(Demographics.AGE_LABELS);
         Map<String, Long> genders = Demographics.newCountMap(Demographics.GENDER_LABELS);
+        rolled.ages().forEach((label, count) -> ageGroups.merge(label, count, Long::sum));
+        rolled.genders().forEach((label, count) -> genders.merge(label, count, Long::sum));
         LocalDate today = KstDates.today();
 
         for (Object[] row : rows) {

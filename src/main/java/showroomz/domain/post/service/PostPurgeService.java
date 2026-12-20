@@ -47,6 +47,8 @@ public class PostPurgeService {
     private final PostImageRepository postImageRepository;
     private final PostLikeRepository postLikeRepository;
     private final PostImpressionRepository postImpressionRepository;
+    private final showroomz.domain.post.repository.PostDailyMetricRepository postDailyMetricRepository;
+    private final showroomz.domain.post.repository.PostDailyViewerSegmentRepository postDailyViewerSegmentRepository;
     private final PostAppealRepository postAppealRepository;
     private final PostReportRepository postReportRepository;
     private final PostSuspensionRepository postSuspensionRepository;
@@ -94,6 +96,8 @@ public class PostPurgeService {
         postImageRepository.deleteAllByPostId(postId);
         postLikeRepository.deleteAllByPostId(postId);
         postImpressionRepository.deleteAllByPostId(postId);
+        postDailyMetricRepository.deleteAllByPostId(postId);
+        postDailyViewerSegmentRepository.deleteAllByPostId(postId);
         postReportRepository.deleteAllByPostId(postId);
         postAppealRepository.deleteAllByPostId(postId);
         postSuspensionRepository.deleteAllByPostId(postId);

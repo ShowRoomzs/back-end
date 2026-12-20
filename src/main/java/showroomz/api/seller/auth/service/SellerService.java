@@ -38,6 +38,9 @@ import showroomz.domain.terms.type.TermsType;
 import showroomz.global.config.properties.AppProperties;
 import showroomz.global.error.exception.BusinessException;
 import showroomz.global.error.exception.ErrorCode;
+import showroomz.domain.member.seller.service.RepresentativeBirthdates;
+import showroomz.global.utils.KstDates;
+import showroomz.global.utils.PersonalDataCipher;
 
 import java.time.LocalDateTime;
 import java.util.Date;
@@ -60,6 +63,7 @@ public class SellerService {
     private final AppProperties appProperties;
     private final SellerRefreshTokenRepository adminRefreshTokenRepository;
     private final TermsConsentRecorder termsConsentRecorder;
+    private final PersonalDataCipher personalDataCipher;
 
     private final static long THREE_DAYS_MSEC = 259200000;
     private final static long REGISTER_TOKEN_EXPIRY_MSEC = 5 * 60 * 1000;
@@ -399,6 +403,12 @@ public class SellerService {
         );
         // 발송 기한 N(공구 마감 후 N영업일) — 필수(§6-6 · 06 설계서 2-2).
         market.setShippingLeadDays(request.getShippingLeadDays());
+        // 대표자 생년월일 — 온보딩 필수(12-03new 수정요청 I-6 · 파트너센터 약관 제9조①). 기본정보 직접 수정과 같은 규칙 · 암호화 저장.
+        String birthdate = RepresentativeBirthdates.normalize(request.getRepresentativeBirthdate(), KstDates.today());
+        if (birthdate == null) {
+            throw new BusinessException(ErrorCode.INVALID_BIRTHDAY_FORMAT);
+        }
+        seller.updateRepresentativeBirthdateEnc(personalDataCipher.encrypt(birthdate));
 
         seller.setIsNewMember(false);
         seller.setModifiedAt(LocalDateTime.now());

@@ -290,7 +290,7 @@ class SettlementGenerationIntegrationTest extends SettlementTestSupport {
     }
 
     @Test
-    @DisplayName("[SG-04] 정산 생성 뒤 운영자 개설 반품 통과(PG 자동 · CLAIM_RETURN_PASSED) — 운영자 사유와 같은 차감 2행 · 사유 「반품 통과(운영자 개설)」")
+    @DisplayName("[SG-04] 정산 생성 뒤 운영자 개설 반품 통과(PG 자동 · CLAIM_RETURN_PASSED) — 운영자 사유와 같은 차감 · 브랜드 측 1행(G-1 — 인플루언서 리워드는 차감하지 않는다)")
     void operatorOpenedReturnPassedAfterSettlement() throws Exception {
         OrderDeliveryGroup group = confirmedGroup(creamVariant, 1);
         endGroupBuy();
@@ -322,13 +322,12 @@ class SettlementGenerationIntegrationTest extends SettlementTestSupport {
                 .isEqualTo("DONE");
         List<java.util.Map<String, Object>> clawbacks = jdbc.queryForList("SELECT side, amount, status, reason, "
                 + "origin_settlement_id FROM settlement_clawback WHERE refund_task_id = ? ORDER BY clawback_id", taskId);
-        assertThat(clawbacks).extracting(row -> row.get("side")).containsExactly("BRAND", "CREATOR");
+        assertThat(clawbacks).extracting(row -> row.get("side")).containsExactly("BRAND");
         assertThat(clawbacks).allSatisfy(row -> {
             assertThat(row.get("status")).isEqualTo("PENDING");
             assertThat(row.get("reason")).isNull();
             assertThat(((Number) row.get("origin_settlement_id")).longValue()).isEqualTo(s.getId());
         });
-        assertThat(((Number) clawbacks.get(1).get("amount")).longValue()).isEqualTo(CREAM_PRICE * 12 / 100);
         adminGet(ADMIN_REFUNDS + "/" + taskId).andExpect(jsonPath("$.settlement.clawback.status").value("PENDING"))
                 .andExpect(jsonPath("$.settlement.stateLabel").value(org.hamcrest.Matchers.startsWith("정산 후 · 차감 CLW-")));
         assertThat(settlement(s.getId()).getBrandPayoutAmount()).isEqualTo(s.getBrandPayoutAmount());

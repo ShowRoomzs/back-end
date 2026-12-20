@@ -70,6 +70,10 @@ class PostPurgeServiceTest {
     @Mock
     private PostImpressionRepository postImpressionRepository;
     @Mock
+    private showroomz.domain.post.repository.PostDailyMetricRepository postDailyMetricRepository;
+    @Mock
+    private showroomz.domain.post.repository.PostDailyViewerSegmentRepository postDailyViewerSegmentRepository;
+    @Mock
     private PostReportRepository postReportRepository;
     @Mock
     private PostAppealRepository postAppealRepository;

@@ -17,9 +17,13 @@ import java.time.LocalDateTime;
  * latest PENDING · 뷰어가 상대       → MY_TURN 「내 응답 필요」
  * latest REJECTED                   → OPEN_FLOOR 「협의 중」 — 양측 모두 제안 가능 · 반대한 쪽은 동의도 가능(§46 A-9 잠정)
  * </pre>
- * 반대 뒤의 차례는 시안이 없다 — 확정되면 이 클래스 한 곳만 고친다(10-2 #1). 뷰어가 운영자면(null) 버튼이 전부 닫힌다.
+ * <b>「반대」 응답은 폐기됐다(개편정리 2026-12-09 2-2)</b> — 응답은 동의 · 다른 금액 제안뿐이고 {@code canReject} 는 항상 false 다. 폐기 전에 남은
+ * REJECTED 제안(OPEN_FLOOR)은 그대로 읽힌다. 폐기 전 판정식은 {@link #wouldReject}. 뷰어가 운영자면(null) 버튼이 전부 닫힌다.
  */
 public final class AdjustmentPermissionPolicy {
+
+    /** [기획 제외] 「반대」 응답 — 기획 복귀가 확정되면 true 로 되돌린다(2026-12-09 폐기). */
+    public static final boolean REJECT_ENABLED = false;
 
     private AdjustmentPermissionPolicy() {
     }
@@ -74,8 +78,13 @@ public final class AdjustmentPermissionPolicy {
         boolean rejected = latestStatus == ProposalStatus.REJECTED;
         return new Permissions(
                 open && (pending || rejected) && otherSide,
-                open && pending && otherSide,
+                REJECT_ENABLED && wouldReject(open, pending, otherSide),
                 open && ((pending && otherSide) || rejected),
                 true);
+    }
+
+    /** [기획 제외] 「반대」 폐기 전 판정식(2026-12-09) — 응답 대기 중인 상대 제안에만. 기획 복귀에 대비해 남긴다. */
+    static boolean wouldReject(boolean open, boolean pending, boolean otherSide) {
+        return open && pending && otherSide;
     }
 }

@@ -41,7 +41,4 @@ public class PostProperties {
 
     /** 한 번의 파기 배치가 처리할 최대 건수 — 트랜잭션이 통째로 길어지는 것을 막는다 */
     private int purgeBatchSize = 100;
-
-    /** 노출 원천 로그 보관 일수. <b>0이면 삭제하지 않는다</b> (§24-8 ⓔ 미확정) */
-    private int impressionRetentionDays = 0;
 }

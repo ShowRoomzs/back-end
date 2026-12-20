@@ -21,7 +21,6 @@ import showroomz.domain.settlement.entity.SettlementPayout;
 import showroomz.domain.settlement.repository.SettlementItemRepository;
 import showroomz.domain.settlement.repository.SettlementPayoutRepository;
 import showroomz.domain.settlement.repository.SettlementRepository;
-import showroomz.domain.settlement.service.SettlementCalculator;
 import showroomz.domain.settlement.service.SettlementSchedule;
 import showroomz.domain.settlement.service.SettlementStatementExcel;
 import showroomz.domain.settlement.type.PayoutStatus;
@@ -63,7 +62,6 @@ public class CreatorSettlementQueryService {
     private final SettlementItemRepository itemRepository;
     private final SettlementPayoutRepository payoutRepository;
     private final SettlementPartyViews views;
-    private final SettlementCalculator calculator;
     private final SettlementStatementExcel statementExcel;
     private final SettlementProperties properties;
     private final CreatorSettlementBlocks blocks;
@@ -102,7 +100,6 @@ public class CreatorSettlementQueryService {
                 sort == null ? SettlementPartySort.CREATED_DESC : sort, pageable(paging));
         List<Long> ids = page.getContent().stream().map(Settlement::getId).toList();
         Map<Long, Map<SettlementPayee, SettlementPayout>> payouts = views.payoutsOf(ids);
-        Map<Long, List<SettlementPartyViews.RewardRate>> rates = views.rewardRatesOf(ids);
         return new PageResponse<>(page.getContent().stream().map(s -> {
             SettlementPayout mine = payouts.getOrDefault(s.getId(), Map.of()).get(SettlementPayee.CREATOR);
             SettlementStatus status = s.getStatus().toPartyStatus();
@@ -117,11 +114,8 @@ public class CreatorSettlementQueryService {
                 payoutDateKind = "SCHEDULED";
             }
             return new CreatorSettlementDto.ListItem(s.getId(), s.getSettlementNumber(), s.getGroupBuyId(),
-                    s.getContract().getTitle(), s.getMarket().getMarketName(), s.getPeriodStartAt(),
-                    s.getPeriodEndAt(), s.getConfirmedSalesAmount(),
-                    SettlementPartyViews.rewardRateLabel(rates.get(s.getId())), s.getRewardAmount(),
-                    s.getRewardClawbackAmount(), s.getWithholdingAmount(), s.getCreatorVatAmount(),
-                    s.getCreatorPayoutAmount(), status, status.getLabel(), status.getTone(), payoutDate,
+                    s.getContract().getTitle(), s.getMarket().getMarketName(), s.getConfirmedSalesAmount(),
+                    s.getRewardAmount(), s.getCreatorVatAmount(), s.getCreatorPayoutAmount(), status, status.getLabel(), status.getTone(), payoutDate,
                     payoutDateKind, holdViews.of(s, mine));
         }).toList(), page);
     }
@@ -204,10 +198,12 @@ public class CreatorSettlementQueryService {
         LocalDateTime paidAt = mine != null && mine.getStatus() == PayoutStatus.PAID ? mine.getPaidAt() : null;
 
         CreatorSettlementDto.Review review = s.getStatus() != SettlementStatus.REVIEWING ? null
-                : new CreatorSettlementDto.Review(s.isInReviewWindow(now) && adjustment == null, s.getReviewDueAt(),
-                calculator.maxRewardAmount(s));
+                : new CreatorSettlementDto.Review(s.isInReviewWindow(now) && adjustment == null, s.getReviewDueAt());
         CreatorSettlementDto.Withholding withholding = s.isBusinessCreator() ? null
-                : new CreatorSettlementDto.Withholding(platformName(), s.getWithholdingAmount(),
+                : new CreatorSettlementDto.Withholding(platformName(),
+                s.getWithholdingAgent() == null ? null : s.getWithholdingAgent().name(),
+                s.getWithholdingAgent() == null ? null : s.getWithholdingAgent().getLabel(), s.getWithholdingAmount(),
+                s.getWithholdingIncomeAmount(), s.getWithholdingLocalAmount(),
                 status == SettlementStatus.PAID && blocks.receiptAvailable(s),
                 paidAt != null ? "징수액" : "징수 예정액");
 
@@ -216,15 +212,17 @@ public class CreatorSettlementQueryService {
                 new CreatorSettlementDto.SettlementHeader(s.getId(), s.getSettlementNumber(), s.getGroupBuyId(),
                         s.getContract().getTitle(), s.getMarket().getMarketName(), s.getMarketId(),
                         s.getPeriodStartAt(), s.getPeriodEndAt(), status, status.getLabel(), status.getTone(),
-                        s.getCreatorBusinessType(), s.isBusinessCreator(), hold),
+                        s.getCreatorBusinessType(), s.getCreatorTaxType(), s.getEvidenceTypeOrDefault(),
+                        s.getEvidenceTypeOrDefault().getLabel(), s.requiresTaxInvoice(), s.requiresCashReceipt(), hold),
                 new CreatorSettlementDto.Timeline(s.getCreatedAt(), s.getOrdersClosedAt(), s.getReviewDueAt(),
                         s.getConfirmedAt(), s.getConfirmReason(),
                         s.getConfirmReason() == null ? null : s.getConfirmReason().getLabel(), payoutDueDate,
                         payoutDueNote, paidAt),
-                review, breakdown(s, rates), blocks.clawbacksOf(s),
+                review, breakdown(s, rates),
                 new CreatorSettlementDto.Payouts(!confirmed, payoutRows(s, payouts, hold)),
                 payment(s, mine, payoutDueDate, payoutDueNote), adjustment, withholding,
-                s.isBusinessCreator() && confirmed ? blocks.taxInvoiceOf(s) : null,
+                s.requiresTaxInvoice() && confirmed ? blocks.taxInvoiceOf(s) : null,
+                s.requiresCashReceipt() && confirmed ? blocks.cashReceiptOf(s) : null,
                 new CreatorSettlementDto.Items(preview.getContent().stream().map(CreatorSettlementQueryService::item)
                         .toList(), preview.getTotalElements(), confirmed));
     }
@@ -237,12 +235,16 @@ public class CreatorSettlementQueryService {
                 s.getConfirmedSalesAmount(), SettlementPartyViews.rewardRateLabel(rates),
                 SettlementPartyViews.distinctByProduct(rates).stream()
                         .map(rate -> new CreatorSettlementDto.ProductRate(rate.productName(), rate.rate())).toList(),
-                s.getOriginalRewardAmount(), s.getRewardAmount(), s.getRewardClawbackAmount(),
-                s.getRewardAfterClawback(), s.getWithholdingIncomeRate(), s.getWithholdingLocalRate(),
-                s.getWithholdingAmount(), s.getRewardVatRate(), s.getCreatorVatAmount(), s.getCreatorPayoutAmount());
+                s.getOriginalRewardAmount(), s.getRewardAmount(), s.getWithholdingIncomeRate(),
+                s.getWithholdingLocalRate(),
+                s.getWithholdingAmount(), s.getWithholdingIncomeAmount(), s.getWithholdingLocalAmount(),
+                s.getRewardVatRate(), s.getCreatorVatAmount(), s.getCreatorPayoutAmount());
     }
 
-    /** 3자 분배 — 내 행 첫 줄. 분배 실패는 행마다 「지급 실패 · 재지급 예정」으로 보인다(2026-11-10). */
+    /**
+     * 지급 경로 — 내 행 첫 줄. 브랜드 몫 · 결제 수수료(브랜드 · 플랫폼 행 금액)는 내리지 않는다(개편정리 2026-12-09 2-2). 분배 실패는 행마다
+     * 「지급 실패 · 재지급 예정」으로 보인다(2026-11-10).
+     */
     private List<CreatorSettlementDto.PayoutRow> payoutRows(Settlement s, Map<SettlementPayee, SettlementPayout> payouts,
                                                             PayoutHoldView myHold) {
         String withholdingRate = SettlementPartyViews.percent(
@@ -260,19 +262,22 @@ public class CreatorSettlementQueryService {
                         case PLATFORM -> platformName();
                     };
                     String note = switch (payee) {
-                        case CREATOR -> s.isBusinessCreator() && s.isRewardVatInclusive()
+                        case CREATOR -> s.requiresCashReceipt()
+                                ? "리워드 %,d 전액 · 현금영수증".formatted(s.getRewardAfterClawback())
+                                : s.isBusinessCreator() && s.isRewardVatInclusive()
                                 ? "리워드 %,d(부가세 %,d 포함)".formatted(s.getRewardAfterClawback(), s.getCreatorVatAmount())
                                 : s.isBusinessCreator()
                                 ? "리워드 %,d + 부가세 %,d".formatted(s.getRewardAfterClawback(), s.getCreatorVatAmount())
-                                : "리워드 %,d − 원천징수 %,d(%s)".formatted(s.getRewardAfterClawback(),
-                                        s.getWithholdingAmount(), withholdingRate);
+                                : "리워드 %,d − 소득세 %,d − 지방소득세 %,d".formatted(s.getRewardAfterClawback(),
+                                        s.getWithholdingIncomeAmount(), s.getWithholdingLocalAmount());
                         case BRAND -> null;
                         case PLATFORM -> s.isRewardVatInclusive() ? "플랫폼 수수료"
                                 : s.isBusinessCreator() ? "부가세는 인플루언서에게 지급" : "플랫폼 신고 · 납부";
                     };
                     LocalDate date = shown == PayoutStatus.PAID && payout.getPaidAt() != null
                             ? KstDates.toKstDate(payout.getPaidAt()) : payout.getDueDate();
-                    return new CreatorSettlementDto.PayoutRow(payee, payee.getLabel(), name, payout.getAmount(), note,
+                    return new CreatorSettlementDto.PayoutRow(payee, payee.getLabel(), name,
+                            mine ? Long.valueOf(payout.getAmount()) : null, note,
                             shown, statusLabel(s, payee, shown, date, myHold), date,
                             mine ? myHold : null);
                 }).toList();

@@ -697,6 +697,7 @@ class CreatorOnboardingScenarioIntegrationTest extends IntegrationTestSupport {
         Map<String, Object> body = individualBody(showroomName);
         body.remove("residentRegistrationNumber");
         body.put("businessType", "BUSINESS");
+        body.put("taxType", "GENERAL");
         body.put("businessRegistrationNumber", "123-45-67890");
         body.put("businessLicenseImageUrl", LICENSE_URL);
         return body;

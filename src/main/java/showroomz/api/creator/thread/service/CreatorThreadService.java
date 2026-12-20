@@ -16,6 +16,7 @@ import showroomz.api.common.thread.service.ThreadAdjustmentViews;
 import showroomz.api.creator.thread.dto.MessageItem;
 import showroomz.api.creator.thread.dto.MessageListResponse;
 import showroomz.api.creator.thread.dto.SendMessageRequest;
+import showroomz.api.creator.thread.dto.ThreadHeaderResponse;
 import showroomz.api.creator.thread.dto.ThreadListItem;
 import showroomz.api.creator.thread.dto.ThreadSummaryResponse;
 import showroomz.domain.connection.entity.Connection;
@@ -25,7 +26,9 @@ import showroomz.domain.connection.type.ConnectionType;
 import showroomz.domain.contract.repository.ContractRepository;
 import showroomz.domain.contract.type.ContractStatus;
 import showroomz.domain.groupbuy.repository.GroupBuyRepository;
+import showroomz.domain.market.entity.Market;
 import showroomz.domain.member.creator.entity.Creator;
+import showroomz.domain.member.seller.entity.Seller;
 import showroomz.domain.member.creator.repository.CreatorRepository;
 import showroomz.domain.member.user.entity.Users;
 import showroomz.domain.message.entity.Message;
@@ -45,6 +48,7 @@ import showroomz.global.dto.PagingRequest;
 import showroomz.global.error.exception.BusinessException;
 import showroomz.global.error.exception.ErrorCode;
 
+import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
@@ -132,6 +136,37 @@ public class CreatorThreadService {
         long pendingRequests = connectionRepository.countByTypeAndCreatorAndStatus(
                 ConnectionType.PAIR, creator, ConnectionStatus.REQUESTED);
         return new ThreadSummaryResponse(unread, pendingRequests);
+    }
+
+    /**
+     * 대화 헤더(개편정리 2026-12-09 2-3) — 브랜드 정보(상호 · 연결일)와 [계약 보기] · [공구 보기] 노출 판단용 진행 중 id. 정산 조정 · 공구 3자
+     * 스레드도 연결 쌍의 브랜드를 기준으로 같은 값을 준다. 운영팀 채널은 브랜드가 없다.
+     */
+    public ThreadHeaderResponse getHeader(String creatorEmail, Long threadId) {
+        Creator creator = getMyCreator(creatorEmail);
+        MessageThread thread = getMyThread(creator, threadId);
+        Connection connection = thread.getConnection();
+        Market market = connection.getMarket();
+        if (connection.getType() == ConnectionType.OPERATOR_CREATOR || market == null) {
+            return new ThreadHeaderResponse(thread.getId(), thread.getKind(), true, null, List.of(), List.of());
+        }
+        Seller seller = market.getSeller();
+        String companyName = seller == null || seller.getCompanyName() == null || seller.getCompanyName().isBlank()
+                ? market.getMarketName() : seller.getCompanyName().trim();
+        return new ThreadHeaderResponse(thread.getId(), thread.getKind(), false,
+                new ThreadHeaderResponse.Brand(market.getId(), market.getMarketName(), companyName,
+                        connectedAtOf(creator, market, connection)),
+                contractRepository.findSigningIdsForPair(creator.getId(), market.getId()),
+                groupBuyRepository.findActiveIdsForPair(creator.getId(), market.getId()));
+    }
+
+    /** 연결일 — 연결 쌍의 수락 시각. 3자 스레드의 연결 행이 쌍이 아니면 쌍 연결을 다시 찾는다. */
+    private LocalDateTime connectedAtOf(Creator creator, Market market, Connection connection) {
+        if (connection.getType() == ConnectionType.PAIR) {
+            return connection.getRespondedAt();
+        }
+        return connectionRepository.findByTypeAndMarketAndCreator(ConnectionType.PAIR, market, creator)
+                .map(Connection::getRespondedAt).orElse(null);
     }
 
     public MessageListResponse getMessages(String creatorEmail, Long threadId, Long cursor, int size) {

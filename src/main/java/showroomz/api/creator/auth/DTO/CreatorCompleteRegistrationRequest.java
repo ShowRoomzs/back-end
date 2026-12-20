@@ -41,6 +41,12 @@ public class CreatorCompleteRegistrationRequest {
     @Schema(description = "사업자등록증 URL (사업자 선택 시 필수)", example = "https://s3.../license.jpg")
     private String businessLicenseImageUrl;
 
+    /** 과세유형(2026-12-10 2-1) — 사업자 필수 · 비사업자는 무시한다. 운영팀 홈택스 확인 전에도 저장된다(PENDING). */
+    @Schema(description = "과세유형 — 사업자 필수(GENERAL 일반과세자 · SIMPLIFIED_INVOICE 간이과세자(세금계산서 발급 가능) · "
+            + "SIMPLIFIED_RECEIPT 간이과세자(세금계산서 발급 불가)). 면세사업자는 받지 않는다. 비사업자는 보내지 않는다",
+            example = "GENERAL", nullable = true)
+    private showroomz.domain.member.creator.type.CreatorTaxType taxType;
+
     /**
      * 주민등록번호 — 비사업자(INDIVIDUAL) 필수 · 사업자는 무시한다. 리워드를 SHOWROOMZ 가 지급하고 3.3% 원천징수를
      * 신고하는 데 쓴다. 암호화해 저장하고 어떤 응답에도 원문을 내리지 않는다.

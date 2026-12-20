@@ -203,7 +203,7 @@ public final class AdminThreadDto {
             @Schema(description = "[브랜드] 판매 담당자 이름", nullable = true) String managerName,
             @Schema(description = "[브랜드] 판매 담당자 연락처", nullable = true) String managerContact,
             @Schema(description = "[인플루언서] 사업자 여부", nullable = true) CreatorBusinessType businessType,
-            @Schema(description = "[인플루언서] 과세 유형 — 저장 값이 없어 항상 null", nullable = true) String taxType,
+            @Schema(description = "[인플루언서] 과세유형(12-10) — GENERAL · SIMPLIFIED_INVOICE · SIMPLIFIED_RECEIPT. 비사업자 · 미입력은 null", nullable = true) String taxType,
             @Schema(description = "[인플루언서] 업무용 이메일", nullable = true) String businessEmail,
             @Schema(description = "[인플루언서] 인스타그램 링크", nullable = true) String instagramUrl,
             @Schema(description = "가입일", nullable = true) LocalDateTime joinedAt) {
@@ -280,7 +280,9 @@ public final class AdminThreadDto {
             @Schema(example = "CTR-20260813-041") String contractNumber,
             @Schema(example = "겨울 리페어 크림 공구") String groupBuyTitle,
             CardDetail detail,
-            @Schema(description = "재발송 요청 카드 · 정산 조정 제안 카드의 액션 — 결과 카드는 null", nullable = true) CardAction action) {
+            @Schema(description = "재발송 요청 카드 · 정산 조정 제안 카드의 액션 — 결과 카드는 null", nullable = true) CardAction action,
+            @Schema(description = "[스레드 자동 안내 · cardType = THREAD_EVENT](12-10 2-4)", nullable = true)
+            showroomz.api.common.thread.dto.MessageCardResponse.EventDetail event) {
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)

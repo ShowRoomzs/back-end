@@ -52,16 +52,17 @@ public class SettlementAdjustmentApiService {
         AdjustableSettlement s = ownedSettlement(party, partyId, settlementId);
         boolean hasAdjustment = reader.findBySettlementId(settlementId).isPresent();
         String reason = s.inReviewWindow() ? null : hasAdjustment ? "ALREADY_ADJUSTING" : "REVIEW_CLOSED";
-        SettlementAdjustmentDto.Amounts original = amounts(settlementPort.preview(settlementId, s.rewardAmount()));
+        SettlementAdjustmentDto.Amounts original = amounts(settlementPort.preview(settlementId, s.rewardAmount()), party);
+        Long maxReward = SettlementPartyViews.maxRewardFor(party, s.maxRewardAmount());
         if (rewardAmount == null) {
             return new SettlementAdjustmentDto.PreviewResponse(s.settlementId(), s.settlementNumber(), s.inReviewWindow(),
-                    reason, s.reviewEndsAt(), s.rewardAmount(), s.maxRewardAmount(), null, null, original, null);
+                    reason, s.reviewEndsAt(), s.rewardAmount(), maxReward, null, null, original, null);
         }
         boolean inRange = rewardAmount >= 0 && rewardAmount <= s.maxRewardAmount();
         return new SettlementAdjustmentDto.PreviewResponse(s.settlementId(), s.settlementNumber(), s.inReviewWindow(),
-                reason, s.reviewEndsAt(), s.rewardAmount(), s.maxRewardAmount(),
+                reason, s.reviewEndsAt(), s.rewardAmount(), maxReward,
                 new SettlementAdjustmentDto.Input(rewardAmount),
-                inRange ? amounts(settlementPort.preview(settlementId, rewardAmount)) : null, original, inRange);
+                inRange ? amounts(settlementPort.preview(settlementId, rewardAmount), party) : null, original, inRange);
     }
 
     // ------------------------------------------------------------------ 3-3 요청
@@ -103,6 +104,10 @@ public class SettlementAdjustmentApiService {
         return viewOf(adjustmentId, party);
     }
 
+    /**
+     * [기획 제외] 「반대」 응답 폐기(개편정리 2026-12-09 2-2) — 항상 409 {@code SETTLEMENT_ADJUSTMENT_NOT_YOUR_TURN}. 응답은 동의 · 다른 금액
+     * 제안뿐이고, 동의하지 않으면 대화로 의견을 남긴다. 폐기 전 판정은 {@code AdjustmentPermissionPolicy#wouldReject}.
+     */
     public SettlementAdjustmentDto.AdjustmentView reject(SettlementParty party, Long partyId, Long adjustmentId,
                                                          Long proposalId) {
         adjustmentService.reject(adjustmentId, proposalId, party, partyId, LocalDateTime.now());
@@ -140,13 +145,14 @@ public class SettlementAdjustmentApiService {
                         groupBuy.map(g -> g.getContract().getTitle()).orElse(null)),
                 new SettlementAdjustmentDto.Counterpart(counterpart.name(),
                         counterpart == SettlementParty.SELLER ? brandName : showroomName),
-                summary.requesterType().name(), summary.originalRewardAmount(), summary.maxRewardAmount(),
+                summary.requesterType().name(), summary.originalRewardAmount(),
+                SettlementPartyViews.maxRewardFor(viewer, summary.maxRewardAmount()),
                 summary.latestProposal() == null ? null : proposal(summary, summary.latestProposal(), brandName,
                         showroomName),
                 summary.agreedRewardAmount(), summary.finalRewardAmount(), summary.openedAt(), summary.deadlineAt(),
                 summary.remainingBusinessDays(), summary.closedAt(),
-                new SettlementAdjustmentDto.Permissions(permissions.canAccept(), permissions.canReject(),
-                        permissions.canCounter(), permissions.canSend(), permissions.canWithdraw()),
+                new SettlementAdjustmentDto.Permissions(permissions.canAccept(), permissions.canCounter(),
+                        permissions.canSend(), permissions.canWithdraw()),
                 summary.proposals().stream().map(p -> proposal(summary, p, brandName, showroomName)).toList());
     }
 
@@ -175,8 +181,10 @@ public class SettlementAdjustmentApiService {
         }
     }
 
-    private static SettlementAdjustmentDto.Amounts amounts(SettlementAdjustmentPort.AmountPreview p) {
+    /** 계산값 — 브랜드 수취액은 브랜드에게만(스튜디오는 null · 2026-12-09). */
+    private static SettlementAdjustmentDto.Amounts amounts(SettlementAdjustmentPort.AmountPreview p,
+                                                           SettlementParty viewer) {
         return new SettlementAdjustmentDto.Amounts(p.rewardAmount(), p.rewardVatAmount(), p.withholdingAmount(),
-                p.creatorNetAmount(), p.brandPayoutAmount());
+                p.creatorNetAmount(), viewer == SettlementParty.CREATOR ? null : p.brandPayoutAmount());
     }
 }

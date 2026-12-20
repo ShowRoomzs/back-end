@@ -88,6 +88,8 @@ import java.lang.annotation.Target;
                 "contract.signature-expiry-scheduler-enabled=false",
                 "member.creator-application.purge-scheduler-enabled=false",
                 "member.rejection-hash.purge-scheduler-enabled=false",
+                "member.login-history.purge-scheduler-enabled=false",
+                "activity-log.retention-scheduler-enabled=false",
                 "member.creator-settlement-purge.scheduler-enabled=false",
                 "contract.draft-deemed-approval-scheduler-enabled=false",
                 "message.retention-purge-scheduler-enabled=false",

@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import showroomz.domain.settlement.type.CashReceiptConfirmedBy;
 import showroomz.domain.settlement.type.TaxDocumentStatus;
 import showroomz.domain.settlement.type.TaxDocumentType;
 import showroomz.domain.settlement.type.TaxInvoiceRejectReason;
@@ -76,6 +77,10 @@ public class SettlementTaxDocument {
     @Column(name = "file_name", length = 255)
     private String fileName;
 
+    /** 파일 타입(V240) — null 이면 PDF(이전 행은 PDF 만 받았다). */
+    @Column(name = "file_content_type", length = 64)
+    private String fileContentType;
+
     @Column(name = "submitted_at")
     private LocalDateTime submittedAt;
 
@@ -88,9 +93,22 @@ public class SettlementTaxDocument {
     @Column(name = "verified_by")
     private Long verifiedBy;
 
+    /** 현금영수증 확인 주체(2026-12-10) — 브랜드 확인이면 {@link #verifiedBy} = 판매자 id · 자동 확인이면 null. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "confirmed_by", length = 8)
+    private CashReceiptConfirmedBy confirmedBy;
+
+    /** 현금영수증 자동 확인 시각 = 제출일 + 2영업일 끝 — 반려되면 비운다. */
+    @Column(name = "auto_confirm_at")
+    private LocalDateTime autoConfirmAt;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "reject_reason", length = 32)
     private TaxInvoiceRejectReason rejectReason;
+
+    /** 반려 사유 텍스트(V240 · 2026-12-09) — 이전 행은 {@link #rejectReason} 3종. */
+    @Column(name = "reject_note", length = 500)
+    private String rejectNote;
 
     @Column(name = "rejected_at")
     private LocalDateTime rejectedAt;
@@ -131,5 +149,18 @@ public class SettlementTaxDocument {
 
     public boolean hasFile() {
         return fileKey != null;
+    }
+
+    /** 내려줄 파일 타입 — 타입이 없는 이전 행은 PDF. */
+    public String fileContentTypeOrPdf() {
+        return fileContentType == null ? "application/pdf" : fileContentType;
+    }
+
+    /** 화면에 보일 반려 사유 — 텍스트(V240) 우선, 이전 행은 3종 라벨. 반려가 아니면 null. */
+    public String rejectReasonText() {
+        if (rejectNote != null) {
+            return rejectNote;
+        }
+        return rejectReason == null ? null : rejectReason.getLabel();
     }
 }

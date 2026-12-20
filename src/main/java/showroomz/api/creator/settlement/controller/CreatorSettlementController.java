@@ -1,5 +1,6 @@
 package showroomz.api.creator.settlement.controller;
 
+import io.swagger.v3.oas.annotations.Hidden;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -81,10 +82,22 @@ public class CreatorSettlementController implements CreatorSettlementControllerD
     @PostMapping(value = "/{settlementId}/tax-invoice", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<CreatorSettlementDto.TaxInvoiceSubmitResponse> submitTaxInvoice(
             @PathVariable Long settlementId,
-            @RequestParam(value = "approvalNumber", required = false) String approvalNumber,
             @RequestPart(value = "attachment", required = false) MultipartFile attachment) {
-        return ResponseEntity.ok(commandService.submitTaxInvoice(getCurrentUserEmail(), settlementId, approvalNumber,
-                attachment));
+        return ResponseEntity.ok(commandService.submitTaxInvoice(getCurrentUserEmail(), settlementId, attachment));
+    }
+
+    @Override
+    @PostMapping(value = "/{settlementId}/cash-receipt", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<CreatorSettlementDto.CashReceiptSubmitResponse> submitCashReceipt(
+            @PathVariable Long settlementId,
+            @RequestPart(value = "attachment", required = false) MultipartFile attachment) {
+        return ResponseEntity.ok(commandService.submitCashReceipt(getCurrentUserEmail(), settlementId, attachment));
+    }
+
+    @Override
+    @GetMapping("/{settlementId}/cash-receipt/attachment")
+    public ResponseEntity<byte[]> downloadCashReceiptAttachment(@PathVariable Long settlementId) {
+        return documentService.cashReceiptAttachment(getCurrentUserEmail(), settlementId).toResponse();
     }
 
     @Override
@@ -99,6 +112,8 @@ public class CreatorSettlementController implements CreatorSettlementControllerD
         return documentService.taxInvoiceAttachment(getCurrentUserEmail(), settlementId).toResponse();
     }
 
+    // [기획 제외] 연간 지급 내역 다운로드 — 스튜디오 화면에서 삭제(개편정리 2026-12-09 2-2). 동작은 남기고 Swagger 에서만 숨긴다.
+    @Hidden
     @Override
     @GetMapping("/annual-statement")
     public ResponseEntity<byte[]> downloadAnnualStatement(@RequestParam(value = "year", required = false) Integer year) {

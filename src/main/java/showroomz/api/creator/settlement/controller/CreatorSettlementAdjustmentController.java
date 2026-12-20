@@ -1,6 +1,7 @@
 package showroomz.api.creator.settlement.controller;
 
 import jakarta.validation.Valid;
+import io.swagger.v3.oas.annotations.Hidden;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -74,6 +75,9 @@ public class CreatorSettlementAdjustmentController implements CreatorSettlementA
         return ResponseEntity.ok(adjustmentApiService.withdraw(SettlementParty.CREATOR, creatorId(), adjustmentId));
     }
 
+    // [기획 제외] 「반대」 응답 폐기(개편정리 2026-12-09 2-2) — 항상 409. 응답은 동의 · 다른 금액 제안뿐이다.
+    // 기획 복귀 전까지 Swagger 에서 숨긴다.
+    @Hidden
     @Override
     @PostMapping("/settlement-adjustments/{adjustmentId}/proposals/{proposalId}/reject")
     public ResponseEntity<SettlementAdjustmentDto.AdjustmentView> reject(@PathVariable Long adjustmentId,

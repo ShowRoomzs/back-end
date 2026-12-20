@@ -25,9 +25,11 @@ public class S3SettlementTaxDocumentStorage implements SettlementTaxDocumentStor
     private final S3Properties properties;
 
     @Override
-    public String put(Long settlementId, Long documentId, byte[] bytes) {
-        String key = "settlements/" + settlementId + "/tax-document/" + documentId + "-" + UUID.randomUUID() + ".pdf";
-        s3.putObject(PutObjectRequest.builder().bucket(properties.getBucket()).key(key).contentType(PDF).build(),
+    public String put(Long settlementId, Long documentId, byte[] bytes, String contentType) {
+        String type = contentType == null ? PDF : contentType;
+        String key = "settlements/" + settlementId + "/tax-document/" + documentId + "-" + UUID.randomUUID() + "."
+                + SettlementTaxDocumentStorage.extensionOf(type);
+        s3.putObject(PutObjectRequest.builder().bucket(properties.getBucket()).key(key).contentType(type).build(),
                 RequestBody.fromBytes(bytes));
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {

@@ -27,7 +27,7 @@ public interface CreatorSettlementAdjustmentControllerDocs {
             | `OPEN_FLOOR` | 협의 중 | 최신 제안에 반대가 나온 뒤 — 양측 모두 다른 금액 제안 가능 · 반대한 쪽은 그 제안에 동의도 가능(§46 A-9 잠정) |
             | `CLOSED` | 종결 | 합의 · 기한 만료 |
 
-            버튼은 `permissions.canAccept · canReject · canCounter` 로 그립니다 — 내가 보낸 제안에는 처음부터 버튼이 없습니다.
+            버튼은 `permissions.canAccept · canCounter` 로 그립니다(「반대」는 2026-12-09 폐기 — 동의하지 않으면 대화로 의견) — 내가 보낸 제안에는 처음부터 버튼이 없습니다.
             `canSend = false` 면 스레드 입력창 잠금(종결 — 메시지 전송은 409 `SETTLEMENT_ADJUSTMENT_CLOSED`).
             """;
 
@@ -45,7 +45,8 @@ public interface CreatorSettlementAdjustmentControllerDocs {
                     | 범위 밖 입력 | `preview = null` · `inRange = false` — 에러가 아니다 |
                     | 요청 불가 | `canRequest = false` → 버튼 비활성(에러 문구 없이) · `cannotRequestReason` = `REVIEW_CLOSED`(확인 기간 밖) · `ALREADY_ADJUSTING`(협의 있음) |
 
-                    `maxRewardAmount` — 「조정 후 브랜드 수취액 ≥ 0」을 식으로 옮긴 상한(리워드 부가세 포함 · **10원 미만 절사**).
+                    **스튜디오는 `maxRewardAmount` · `brandPayoutAmount` 가 null 입니다(2026-12-09 — 브랜드 몫 비공개). 범위는 `inRange` 와 요청 시 서버 검증(400)으로만 알립니다.**
+                    (브랜드 기준 설명) `maxRewardAmount` — 「조정 후 브랜드 수취액 ≥ 0」을 식으로 옮긴 상한(리워드 부가세 포함 · **10원 미만 절사**).
                     `creatorNetAmount` — 비사업자는 리워드 − 원천징수(3% · 0.3% 각각 절사), 사업자는 리워드 + 부가세.
                     """)
     @ApiResponses({
@@ -263,6 +264,8 @@ public interface CreatorSettlementAdjustmentControllerDocs {
 
     @Operation(summary = "반대 (11 C3)",
             description = """
+                    **[기획 제외 · 2026-12-09 폐기] 항상 409 `SETTLEMENT_ADJUSTMENT_NOT_YOUR_TURN` · Swagger 숨김.** 응답은 동의 · 다른 금액 제안뿐이다 — 아래는 폐기 전 설명이다.
+
                     응답 대기 중인 최신 제안에 반대합니다 — 사유 없음. 협의는 계속되고(`turn = OPEN_FLOOR`) 양측 모두 다른 금액을 낼 수 있으며,
                     반대한 쪽은 마음을 바꿔 그 제안에 동의할 수도 있습니다. 합의 기한까지 합의가 없으면 원래 금액으로 확정됩니다.
 

@@ -39,10 +39,9 @@ public interface CreatorSettlementControllerDocs {
                     - `sort` — `CREATED_DESC`(정산 생성일 최신순 · 기본) · `PAYOUT_DESC`(실지급액 높은순)
                     - `page`(1부터) · `size`(기본 20 · 1~100)
 
-                    **행 필드**
-                    - `rewardRateLabel` — 「15%」 · 상품마다 다르면 「상품별」
-                    - `rewardClawbackAmount` — 이전 회차 환불의 회수. **2026-12-04 이후 리워드는 차감하지 않아 새 정산은 항상 0**(브랜드가 부담 · 그 전 정산의 기록만 0이 아닐 수 있다)
-                    - `withholdingAmount`(비사업자) · `creatorVatAmount`(사업자) · `creatorPayoutAmount`(실지급액)
+                    **행 필드**(목록 열 = 공구명 · 브랜드 · 확정 거래액 · 판매 리워드 · 실지급액 · 상태 · 지급(예정)일 — 2026-12-09)
+                    - `confirmedSalesAmount`(확정 거래액) · `rewardAmount`(판매 리워드) · `creatorPayoutAmount`(실지급액) · `creatorVatAmount`(사업자 부가세)
+                    - 리워드율 · 원천징수 · 정산 대상 기간 · 리워드 차감은 목록에 없다(리워드율 · 원천징수 · 기간은 상세에)
                     - `payoutDate` · `payoutDateKind` — **내 행**의 지급 예정일(`SCHEDULED` 「10.12 예정」) · 지급일(`PAID` 「09.02」).
                       정산 확인 중 · 조정 협의 · 보류 · 지급 확인 중이면 둘 다 null
                     """)
@@ -104,10 +103,9 @@ public interface CreatorSettlementControllerDocs {
                     |---|---|
                     | `settlement` | 헤더 — `taxInvoiceRequired` = 사업자(세금계산서 제출 대상) |
                     | `timeline` | `payoutDueDate` 는 **내 행** 기준 — 사업자 발행 전 · 정산 확인 중 · 조정 협의면 null. `payoutDueNote` 는 아래 |
-                    | `review` | 정산 확인 중에서만 — `canRequestAdjustment`(마감 전 ∧ 협의 없음) · `requestDeadlineAt` · `maxRewardAmount`(조정 상한 · 10원 절사). 그 외 null |
-                    | `breakdown` | 확정 거래액까지(브랜드 축 상단) + 인플루언서 축. PG · 플랫폼 수수료 · 브랜드 수취액은 내리지 않는다. `rewardRates` — 상품별 리워드율 |
-                    | `clawbacks` | 이 정산에서 회수한 이전 회차 환불(인플루언서 측) — 없으면 []. 리워드 차감 폐지(2026-12-04) 뒤 새 정산은 항상 [] |
-                    | `payouts` | 3자 분배(내 행 첫 줄) — 아래 「분배 행」 |
+                    | `review` | 정산 확인 중에서만 — `canRequestAdjustment`(마감 전 ∧ 협의 없음) · `requestDeadlineAt`. 조정 상한은 내리지 않는다(요청 금액은 서버가 검증). 그 외 null |
+                    | `breakdown` | 확정 거래액까지(브랜드 축 상단) + 인플루언서 축. PG · 플랫폼 수수료 · 브랜드 몫 · 브랜드 수취액은 내리지 않는다. `rewardRates` — 상품별 리워드율. 정산 후 환불 차감은 없다(2026-12-04 · 브랜드 부담) |
+                    | `payouts` | 지급 경로(내 행 첫 줄) — 아래 「지급 경로 행」 |
                     | `payment` | 내 계좌(**뒤 6자리**) · 지시 후엔 지급 시점 스냅샷 · 예금주는 실명. 계좌가 없으면(온보딩 미완료) null |
                     | `adjustment` | 조정 내역 — 협의가 없으면 null. 차례(`turn`)는 **나 기준** |
                     | `withholding` | 비사업자만 — `receiptAvailable`(지급 완료 ∧ 원천징수영수증 생성) · `receiptLabel` 「징수 예정액」→「징수액」. 사업자는 null |
@@ -118,19 +116,20 @@ public interface CreatorSettlementControllerDocs {
                     내 행 보류는 **보류 사유**를 따른다 — 세금계산서 확인 전 「발행 확인 후 + 3영업일」 · 「확인 후 + 3영업일」 · 「재제출 확인 후 + 3영업일」, 그 밖의 사유는
                     그 사유의 지급일 문구(`settlement.payoutHold.scheduleLabel` 과 같다 — 「정지 해제 다음 영업일 지급」 · 「계좌 확인 후 지급」). 사업자라도 정지 · 계좌 확인 보류면 세금계산서 문구가 아니다
 
-                    **분배 행 `payouts.rows[]`**
-                    - `shownAfterConfirm = true`(확정 전) — 금액만 보이고 상태는 「확인 기간 후 지급」(`WAITING`) · 「보류 중」(`HELD` — 조정 협의)
+                    **지급 경로 행 `payouts.rows[]`** — `amount` 는 **내 행만**. 브랜드 · 플랫폼 행은 `amount = null`(브랜드 몫 · 결제 수수료 비공개 · 2026-12-09)
+                    - `shownAfterConfirm = true`(확정 전) — 내 금액만 보이고 상태는 「확인 기간 후 지급」(`WAITING`) · 「보류 중」(`HELD` — 조정 협의)
                     - 확정 후 — 「10.12 지급 예정」 · 「10.07 지급 완료」 · 0원 행은 「—」
                     - 내 행 보류(`BLOCKED`) — 세금계산서 확인 전이면 카드 상태(「발행 필요」 · 「확인 중」 · 「반려 · 재제출 필요」), 그 밖의 사유면 사유 라벨(`hold.label` — 「계정 이용 정지 · 지급 정지」 · 「정산 계좌 확인 중」)
                     - 분배 실패는 누구 행이든 「지급 실패 · 재지급 예정」(`FAILED`)으로 보인다 — 정산 상태도 `PAYOUT_FAILED`(2026-11-10)
 
-                    **세금계산서 카드 `taxInvoice.cardStatus`** — `PENDING_INPUT`(발행 필요) · `SUBMITTED`(확인 중) · `REJECTED`(반려 — `rejectReasonLabel` 표시) ·
-                    `VERIFIED`(확인 완료). `supplier` 는 공급받는자(SHOWROOMZ — 설정값) · 공급가 = 차감 후 리워드 · 부가세.
+                    **세금계산서 카드 `taxInvoice.cardStatus`** — `PENDING_INPUT`(발행 필요) · `SUBMITTED`(확인 중) · `REJECTED`(반려 — `rejectReason` 텍스트 표시) ·
+                    `VERIFIED`(승인). 「세금계산서 발행 정보」 — `recipient` = 공급받는자 **공구 브랜드**(상호 · 대표자 · 사업자등록번호 · 사업장 주소 · 업태 · 수신 이메일) ·
+                    `itemName` 「공동구매 리워드 (공동구매명)」 · 공급가액 = 리워드 ÷ 1.1(원 미만 절사) · 세액 = 리워드 − 공급가액 · 작성일자 = 발행 당일.
                     """)
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "정산 상세",
                     content = @Content(schema = @Schema(implementation = CreatorSettlementDto.Detail.class), examples = {
-                            @ExampleObject(name = "정산 확인 중 · 비사업자", summary = "조정 요청 가능 · 상한 2,072,270 · 확인 기간 후 지급", value = DETAIL_REVIEWING),
+                            @ExampleObject(name = "정산 확인 중 · 비사업자", summary = "조정 요청 가능 · 확인 기간 후 지급", value = DETAIL_REVIEWING),
                             @ExampleObject(name = "지급 예정 · 비사업자", summary = "10.12 지급 예정 · 원천징수 18,084(징수 예정액)", value = DETAIL_SCHEDULED),
                             @ExampleObject(name = "조정 협의 · 사업자", summary = "민지의 뷰티룸 시점 — 내 282,000 제안 · 상대 응답 대기 · 전 행 보류 중", value = DETAIL_ADJUSTING),
                             @ExampleObject(name = "세금계산서 확인 중 · 사업자", summary = "지우_스타일 시점 — 내 몫 보류(확인 중) · 브랜드 몫 지급 완료", value = DETAIL_TAX_INVOICE)
@@ -196,9 +195,10 @@ public interface CreatorSettlementControllerDocs {
     })
     ResponseEntity<byte[]> downloadItems(@Parameter(description = "정산 id", example = "26", required = true) Long settlementId);
 
-    @Operation(summary = "세금계산서 승인번호 제출 (D5 · D5b)",
+    @Operation(summary = "세금계산서 파일 제출 (D5 · D5b)",
             description = """
-                    사업자 정산이 확정되면 카드(`taxInvoice`)에서 홈택스로 발행한 세금계산서의 국세청 승인번호를 입력합니다.
+                    사업자 정산이 확정되면 카드(`taxInvoice`)의 「세금계산서 발행 정보」대로 **브랜드 앞으로** 발행한 세금계산서 파일을 올립니다.
+                    승인번호 입력은 폐기됐습니다(2026-12-09).
 
                     **권한:** CREATOR
 
@@ -206,33 +206,28 @@ public interface CreatorSettlementControllerDocs {
 
                     | 파트 | 규칙 |
                     |---|---|
-                    | `approvalNumber` | 국세청 승인번호 `YYYYMMDD-NNNNNNNN-NNNNNNNN`(24자리) — 필수 |
-                    | `attachment` | 세금계산서 PDF(10MB) — 선택 |
+                    | `attachment` | 세금계산서 파일 1개 — **필수** · PDF · JPG · PNG · 10MB 이하(파일 머리로 판정) |
 
-                    반려 뒤 재제출은 **같은 행**입니다. 첨부는 새로 올리면 바뀌고, 안 올리면 이전 첨부가 유지됩니다.
+                    반려 뒤 재제출은 **같은 카드**이고 파일은 새 파일로 바뀝니다(이전 파일은 제출 이력으로 남는다).
 
                     | 검사 | 결과 |
                     |---|---|
                     | 내 정산 아님 | 404 `SETTLEMENT_NOT_FOUND` |
-                    | 비사업자 정산 | 409 `SETTLEMENT_TAX_INVOICE_NOT_REQUIRED` |
-                    | 확정 전 · 이미 확인 중(`SUBMITTED`) · 확인 완료(`VERIFIED`) | 409 `SETTLEMENT_TAX_INVOICE_NOT_OPEN` |
-                    | 형식 불일치 · 빈 값 | 400 `SETTLEMENT_TAX_INVOICE_NUMBER_INVALID` |
-                    | 다른 정산에서 이미 확인된 번호 | 400 `SETTLEMENT_TAX_INVOICE_NUMBER_INVALID`(「이미 다른 정산에서 확인된 승인번호입니다.」) |
-                    | 첨부가 PDF 아님 · 10MB 초과 | 400 `INVALID_INPUT` |
+                    | 세금계산서 증빙 정산이 아님(비사업자 · 현금영수증) | 409 `SETTLEMENT_TAX_INVOICE_NOT_REQUIRED` |
+                    | 확정 전 · 이미 확인 중(`SUBMITTED`) · 승인(`VERIFIED`) | 409 `SETTLEMENT_TAX_INVOICE_NOT_OPEN` |
+                    | 파일 없음 · PDF/JPG/PNG 아님 · 10MB 초과 | 400 `INVALID_INPUT` |
 
-                    결과 카드는 `cardStatus = SUBMITTED`(「확인 중」)이고, 운영자가 국세청 대조 결과를 고릅니다(확인 · 반려).
-                    확인되면 내 몫 지급 예정일 = 확인일 + 3영업일입니다.
+                    결과 카드는 `cardStatus = SUBMITTED`(「확인 중」)이고, 운영팀이 홈택스 「제3자 전자(세금)계산서 조회」로 발급 사실을 확인해 승인 · 반려(사유)합니다.
+                    승인되면 내 몫 지급 예정일 = 승인일 + 3영업일입니다. 승인 전에는 내 몫이 지급되지 않습니다.
                     """)
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "제출 — 갱신된 세금계산서 카드",
                     content = @Content(schema = @Schema(implementation = CreatorSettlementDto.TaxInvoiceSubmitResponse.class),
-                            examples = @ExampleObject(summary = "SUBMITTED(확인 중) · 승인번호 · 첨부 파일명", value = TAX_INVOICE_SUBMIT_RESPONSE))),
-            @ApiResponse(responseCode = "400", description = "승인번호 형식 · 중복 (`SETTLEMENT_TAX_INVOICE_NUMBER_INVALID`) · 첨부 (`INVALID_INPUT`)",
+                            examples = @ExampleObject(summary = "SUBMITTED(확인 중) · 제출 파일명", value = TAX_INVOICE_SUBMIT_RESPONSE))),
+            @ApiResponse(responseCode = "400", description = "파일 없음 · 형식 · 크기 (`INVALID_INPUT`)",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = {
-                            @ExampleObject(name = "형식", value = ERR_TAX_INVOICE_NUMBER_INVALID),
-                            @ExampleObject(name = "다른 정산에서 확인된 번호", value = ERR_TAX_INVOICE_NUMBER_DUPLICATED),
-                            @ExampleObject(name = "PDF 아님", value = ERR_PDF_ONLY),
-                            @ExampleObject(name = "10MB 초과", value = ERR_PDF_SIZE)
+                            @ExampleObject(name = "형식", value = ERR_EVIDENCE_TYPE),
+                            @ExampleObject(name = "10MB 초과", value = ERR_EVIDENCE_SIZE)
                     })),
             @ApiResponse(responseCode = "401", description = "인증 실패",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_UNAUTHORIZED))),
@@ -243,14 +238,104 @@ public interface CreatorSettlementControllerDocs {
             @ApiResponse(responseCode = "409", description = "비사업자 · 지금 제출할 수 없음 · 그 사이 상태 변경",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = {
                             @ExampleObject(name = "비사업자", value = ERR_TAX_INVOICE_NOT_REQUIRED),
-                            @ExampleObject(name = "확정 전 · 확인 중 · 확인 완료", value = ERR_TAX_INVOICE_NOT_OPEN),
+                            @ExampleObject(name = "확정 전 · 확인 중 · 승인", value = ERR_TAX_INVOICE_NOT_OPEN),
                             @ExampleObject(name = "상태 변경", value = ERR_TAX_DOCUMENT_STATE_CHANGED)
                     }))
     })
     ResponseEntity<CreatorSettlementDto.TaxInvoiceSubmitResponse> submitTaxInvoice(
             @Parameter(description = "정산 id", example = "25", required = true) Long settlementId,
-            @Parameter(description = "국세청 승인번호 24자리", example = "20261008-41000027-38475920") String approvalNumber,
-            @Parameter(description = "세금계산서 PDF(선택 · 10MB)") MultipartFile attachment);
+            @Parameter(description = "세금계산서 파일(필수 · PDF · JPG · PNG · 10MB)") MultipartFile attachment);
+
+    @Operation(summary = "현금영수증 파일 제출 (D6 ~ D6c · 간이과세자 세금계산서 발급 불가)",
+            description = """
+                    증빙 유형이 현금영수증(`settlement.evidenceType = CASH_RECEIPT`)인 정산이 확정되면, 카드(`cashReceipt`)의 발급 대상(공구 브랜드
+                    사업자등록번호) 앞으로 발급한 **지출증빙용 현금영수증** 파일을 올립니다(2026-12-10). 리워드는 부가세 구분 없이 **전액** 지급됩니다.
+
+                    **권한:** CREATOR
+
+                    **multipart/form-data**
+
+                    | 파트 | 규칙 |
+                    |---|---|
+                    | `attachment` | 현금영수증 파일 1개 — **필수** · PDF · JPG · PNG · 10MB 이하(파일 머리로 판정) |
+
+                    반려 뒤 재제출은 같은 카드이고 파일은 새 파일로 바뀝니다(이전 파일은 제출 이력).
+
+                    | 검사 | 결과 |
+                    |---|---|
+                    | 내 정산 아님 | 404 `SETTLEMENT_NOT_FOUND` |
+                    | 현금영수증 증빙 정산이 아님 | 409 `SETTLEMENT_CASH_RECEIPT_NOT_REQUIRED` |
+                    | 확정 전 · 이미 확인 중(`SUBMITTED`) · 확인 완료(`VERIFIED`) | 409 `SETTLEMENT_TAX_INVOICE_NOT_OPEN` |
+                    | 파일 없음 · PDF/JPG/PNG 아님 · 10MB 초과 | 400 `INVALID_INPUT` |
+
+                    **확인 주체는 브랜드**입니다(세금계산서의 운영팀 확인과 다름). 제출일(비영업일이면 다음 영업일) + **2영업일 끝**까지 브랜드가 반려하지 않으면
+                    자동 확인됩니다(주말 · 공휴일 제외) — 카드의 `autoConfirmAt`. 확인되면 내 몫 지급 예정일 = 확인일 + 3영업일입니다.
+                    """)
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "제출 — 갱신된 현금영수증 카드",
+                    content = @Content(schema = @Schema(implementation = CreatorSettlementDto.CashReceiptSubmitResponse.class),
+                            examples = @ExampleObject(summary = "SUBMITTED(브랜드 확인 중) · 자동 확인 예정", value = """
+                                    {
+                                      "settlementId": 31,
+                                      "cashReceipt": {
+                                        "cardStatus": "SUBMITTED",
+                                        "recipient": { "name": "주식회사 데일리랩", "representative": "김대표", "registrationNumber": "123-45-67890",
+                                                       "address": "서울특별시 성동구 성수이로 1", "businessCondition": "도소매", "taxEmail": "tax@dailylab.co.kr" },
+                                        "purpose": "지출증빙용",
+                                        "amount": 99505,
+                                        "submittedAt": "2026-12-11T02:10:00Z",
+                                        "attachmentName": "현금영수증_데일리랩.pdf",
+                                        "attachmentContentType": "application/pdf",
+                                        "autoConfirmAt": "2026-12-15T14:59:59Z",
+                                        "rejectReason": null, "rejectedAt": null,
+                                        "confirmedAt": null, "confirmedBy": null, "confirmedByLabel": null
+                                      }
+                                    }
+                                    """))),
+            @ApiResponse(responseCode = "400", description = "파일 없음 · 형식 · 크기 (`INVALID_INPUT`)",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = {
+                            @ExampleObject(name = "형식", value = ERR_EVIDENCE_TYPE),
+                            @ExampleObject(name = "10MB 초과", value = ERR_EVIDENCE_SIZE)
+                    })),
+            @ApiResponse(responseCode = "401", description = "인증 실패",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_UNAUTHORIZED))),
+            @ApiResponse(responseCode = "403", description = "크리에이터 권한 없음",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_FORBIDDEN))),
+            @ApiResponse(responseCode = "404", description = "없음 · 남의 정산 (`SETTLEMENT_NOT_FOUND`)",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_SETTLEMENT_NOT_FOUND))),
+            @ApiResponse(responseCode = "409", description = "현금영수증 정산 아님 · 지금 제출할 수 없음 · 그 사이 상태 변경",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = {
+                            @ExampleObject(name = "현금영수증 정산 아님", value = """
+                                    {"code": "SETTLEMENT_CASH_RECEIPT_NOT_REQUIRED", "message": "간이과세자(세금계산서 발급 불가) 정산만 현금영수증을 제출합니다."}
+                                    """),
+                            @ExampleObject(name = "확정 전 · 확인 중 · 확인 완료", value = ERR_TAX_INVOICE_NOT_OPEN),
+                            @ExampleObject(name = "상태 변경", value = ERR_TAX_DOCUMENT_STATE_CHANGED)
+                    }))
+    })
+    ResponseEntity<CreatorSettlementDto.CashReceiptSubmitResponse> submitCashReceipt(
+            @Parameter(description = "정산 id", example = "31", required = true) Long settlementId,
+            @Parameter(description = "현금영수증 파일(필수 · PDF · JPG · PNG · 10MB)") MultipartFile attachment);
+
+    @Operation(summary = "제출한 현금영수증 파일 다운로드 (D6c)",
+            description = """
+                    마지막으로 제출한 현금영수증 파일을 내려받습니다 — `Content-Type` 은 올린 파일 그대로(PDF · JPEG · PNG).
+
+                    **권한:** CREATOR
+
+                    첨부가 없었으면 404 `SETTLEMENT_NOT_FOUND` — `cashReceipt.attachmentName = null` 이면 버튼을 그리지 않습니다.
+                    """)
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "파일", content = {@Content(mediaType = "application/pdf"),
+                    @Content(mediaType = "image/jpeg"), @Content(mediaType = "image/png")}),
+            @ApiResponse(responseCode = "401", description = "인증 실패",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_UNAUTHORIZED))),
+            @ApiResponse(responseCode = "403", description = "크리에이터 권한 없음",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_FORBIDDEN))),
+            @ApiResponse(responseCode = "404", description = "없음 · 남의 정산 · 첨부 없음 (`SETTLEMENT_NOT_FOUND`)",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_SETTLEMENT_NOT_FOUND)))
+    })
+    ResponseEntity<byte[]> downloadCashReceiptAttachment(
+            @Parameter(description = "정산 id", example = "31", required = true) Long settlementId);
 
     @Operation(summary = "원천징수영수증 다운로드 (PDF)",
             description = """
@@ -275,16 +360,17 @@ public interface CreatorSettlementControllerDocs {
     ResponseEntity<byte[]> downloadWithholdingReceipt(
             @Parameter(description = "정산 id", example = "24", required = true) Long settlementId);
 
-    @Operation(summary = "제출한 세금계산서 PDF 다운로드 (D5c)",
+    @Operation(summary = "제출한 세금계산서 파일 다운로드 (D5c)",
             description = """
-                    세금계산서 제출 때 올린 첨부를 내려받습니다.
+                    마지막으로 제출한 세금계산서 파일을 내려받습니다 — `Content-Type` 은 올린 파일 그대로(PDF · JPEG · PNG).
 
                     **권한:** CREATOR
 
                     첨부가 없었으면 404 `SETTLEMENT_NOT_FOUND` — `taxInvoice.attachmentName = null` 이면 버튼을 그리지 않습니다.
                     """)
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "PDF", content = @Content(mediaType = "application/pdf")),
+            @ApiResponse(responseCode = "200", description = "파일", content = {@Content(mediaType = "application/pdf"),
+                    @Content(mediaType = "image/jpeg"), @Content(mediaType = "image/png")}),
             @ApiResponse(responseCode = "401", description = "인증 실패",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_UNAUTHORIZED))),
             @ApiResponse(responseCode = "403", description = "크리에이터 권한 없음",
@@ -297,6 +383,8 @@ public interface CreatorSettlementControllerDocs {
 
     @Operation(summary = "연간 지급 내역 다운로드 (xlsx)",
             description = """
+                    **[기획 제외 · 2026-12-09 화면 삭제] Swagger 숨김.** 동작은 그대로 남겨 두었다 — 아래는 숨기기 전 설명이다.
+
                     `year`(생략 시 올해)에 **내 몫 지급 완료일**이 속한 정산 전부를 엑셀로 내려받습니다 — 종합소득세 신고용.
 
                     **권한:** CREATOR

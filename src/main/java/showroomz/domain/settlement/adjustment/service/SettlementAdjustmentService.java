@@ -186,10 +186,17 @@ public class SettlementAdjustmentService {
         AfterCommit.run(() -> notifier.adjustmentAgreed(settlementId));
     }
 
-    // ------------------------------------------------------------------ 2-4 반대
+    // ------------------------------------------------------------------ 2-4 반대 — [기획 제외] 2026-12-09 폐기
 
+    /**
+     * [기획 제외] 「반대」 응답 폐기(개편정리 2026-12-09 2-2) — 항상 409 {@code SETTLEMENT_ADJUSTMENT_NOT_YOUR_TURN}. 반대 시스템 카드 · 알림도
+     * 더는 생기지 않는다. 아래 본문은 기획 복귀에 대비해 남긴다({@link AdjustmentPermissionPolicy#REJECT_ENABLED}).
+     */
     @Transactional
     public void reject(Long adjustmentId, Long proposalId, SettlementParty party, Long partyId, LocalDateTime now) {
+        if (!AdjustmentPermissionPolicy.REJECT_ENABLED) {
+            throw new BusinessException(ErrorCode.SETTLEMENT_ADJUSTMENT_NOT_YOUR_TURN, "「반대」 응답은 없어졌습니다 — 동의하거나 다른 금액을 제안해 주세요.");
+        }
         SettlementAdjustment adjustment = lockForParty(adjustmentId, party, partyId);
         requireOpen(adjustment, now);
         SettlementAdjustmentProposal latest = latestOf(adjustmentId);

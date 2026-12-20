@@ -267,7 +267,8 @@ class AdminHomeDetailIntegrationTest extends SettlementTestSupport {
         endGroupBuy();
         confirm(generate(LocalDateTime.now().withNano(0)));
         operatorRefund(creamGroup, "RECALL", 27_200);
-        jdbc.update("UPDATE users SET status = 'WITHDRAWN' WHERE user_id = ?", creator.getUser().getId());
+        // G-1(12-03_1) — 지급 뒤 환불은 인플루언서 리워드를 차감하지 않아 브랜드 측 차감만 남는다 → 브랜드 탈퇴로 미회수.
+        jdbc.update("UPDATE market SET status = 'WITHDRAWN' WHERE market_id = ?", brand.marketId());
         assertThat(clawbackService.markUnrecoverable(LocalDateTime.now())).isEqualTo(1);
         long unrecoverable = jdbc.queryForObject("SELECT SUM(amount) FROM settlement_clawback WHERE status = 'UNRECOVERABLE'",
                 Long.class);

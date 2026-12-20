@@ -402,7 +402,7 @@ public class AdminHomeQueueReader {
         LocalDateTime oldestSubmitted = toVerify.stream().map(SettlementTaxDocument::getSubmittedAt)
                 .filter(Objects::nonNull).min(Comparator.naturalOrder()).orElse(null);
         return List.of(new Queue("TAX_INVOICE_ISSUE", SETTLEMENTS, toIssue.size(), rows),
-                waiting("TAX_INVOICE_VERIFY", SETTLEMENTS, "세금계산서 대조", "인플루언서 사업자 승인번호", toVerify.size(),
+                waiting("TAX_INVOICE_VERIFY", SETTLEMENTS, "세금계산서 확인", "인플루언서 사업자 세금계산서 파일", toVerify.size(),
                         oldestSubmitted, "/settlements?tab=EVIDENCE", now));
     }
 

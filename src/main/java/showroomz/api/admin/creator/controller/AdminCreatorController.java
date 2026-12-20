@@ -138,6 +138,19 @@ public class AdminCreatorController implements AdminCreatorControllerDocs {
     }
 
     @Override
+    @PostMapping("/{creatorId}/tax-type/verify")
+    public Detail verifyTaxType(@PathVariable Long creatorId, @AuthenticationPrincipal UserPrincipal principal) {
+        return commands.verifyTaxType(creatorId, operator(principal));
+    }
+
+    @Override
+    @PostMapping("/{creatorId}/tax-type/reject")
+    public Detail rejectTaxType(@PathVariable Long creatorId, @Valid @RequestBody RejectTaxTypeRequest request,
+                                @AuthenticationPrincipal UserPrincipal principal) {
+        return commands.rejectTaxType(creatorId, operator(principal), request);
+    }
+
+    @Override
     @PostMapping("/{creatorId}/withdrawal-requests/{requestId}/approve")
     public Detail approveWithdrawal(@PathVariable Long creatorId, @PathVariable Long requestId,
                                     @AuthenticationPrincipal UserPrincipal principal) {

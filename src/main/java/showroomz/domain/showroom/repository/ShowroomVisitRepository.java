@@ -1,5 +1,6 @@
 package showroomz.domain.showroom.repository;
 
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -65,4 +66,17 @@ public interface ShowroomVisitRepository extends JpaRepository<ShowroomVisit, Lo
     List<Object[]> findVisitsInWindow(@Param("creatorId") Long creatorId,
                                       @Param("from") LocalDateTime from,
                                       @Param("to") LocalDateTime to);
+
+    /** 일자별 집계(12-03new 수정요청 I-5) — 기간 내 [귀속 게시물 id, 방문(회)]. */
+    @Query("SELECT v.attributedPostId, COUNT(v) FROM ShowroomVisit v " +
+           "WHERE v.attributedPostId IS NOT NULL AND v.visitedAt >= :from AND v.visitedAt < :to GROUP BY v.attributedPostId")
+    List<Object[]> countAttributedByPostInRange(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+
+    @Query("SELECT MIN(v.visitedAt) FROM ShowroomVisit v")
+    LocalDateTime findEarliestVisitedAt();
+
+    /** 보관 기간 경과분 삭제(I-3 · 처리방침 「쇼룸 방문 기록 1년」). */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("DELETE FROM ShowroomVisit v WHERE v.visitedAt < :threshold")
+    int deleteOlderThan(@Param("threshold") LocalDateTime threshold);
 }

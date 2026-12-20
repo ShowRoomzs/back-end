@@ -47,7 +47,6 @@ class SettlementPartyAccessIntegrationTest extends SettlementTestSupport {
     private static final String SELLER = "/v1/seller";
     private static final String CREATOR = "/v1/creator";
     private static final LocalDateTime GENERATED_AT = LocalDateTime.of(2026, 9, 30, 10, 0);
-    private static final String APPROVAL = "20261007-41000012-38475920";
     private static final byte[] PDF = "%PDF-1.4 invoice".getBytes(StandardCharsets.US_ASCII);
 
     // ------------------------------------------------------------------ PA-01 · PA-02 남의 정산
@@ -119,9 +118,10 @@ class SettlementPartyAccessIntegrationTest extends SettlementTestSupport {
             postJson(adjustmentPath + "/proposals/" + proposalId + "/accept", Map.of(), surface[1])
                     .andExpect(status().isForbidden())
                     .andExpect(jsonPath("$.code").value("SETTLEMENT_ADJUSTMENT_ACCESS_DENIED"));
+            // 「반대」는 폐기(2026-12-09) — 누구든 첫 줄에서 409 다.
             postJson(adjustmentPath + "/proposals/" + proposalId + "/reject", Map.of(), surface[1])
-                    .andExpect(status().isForbidden())
-                    .andExpect(jsonPath("$.code").value("SETTLEMENT_ADJUSTMENT_ACCESS_DENIED"));
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("SETTLEMENT_ADJUSTMENT_NOT_YOUR_TURN"));
             postJson(adjustmentPath + "/proposals", Map.of("rewardAmount", 120_000, "reason", "중간 금액 제안"),
                     surface[1]).andExpect(status().isForbidden())
                     .andExpect(jsonPath("$.code").value("SETTLEMENT_ADJUSTMENT_ACCESS_DENIED"));
@@ -174,20 +174,24 @@ class SettlementPartyAccessIntegrationTest extends SettlementTestSupport {
     // ------------------------------------------------------------------ PA-05 세금계산서 첨부
 
     @Test
-    @DisplayName("PA-05 세금계산서 첨부(4-4) — 첨부 없이 제출하면 404 · M4 반려 뒤 PDF 를 붙여 재제출하면 같은 행에 붙어 PDF 스트림 · 다른 인플루언서 404")
+    @DisplayName("PA-05 세금계산서 파일(4-4) — 파일 없이 제출하면 400 · 제출 파일 스트림 · M4 반려 뒤 새 파일로 재제출하면 같은 행에서 바뀐다 · 다른 인플루언서 404")
     void taxInvoiceAttachment() throws Exception {
         makeCreatorBusiness();
         Settlement s = confirm(generated());
         String attachment = CREATOR + "/settlements/" + s.getId() + "/tax-invoice/attachment";
         Long invoiceId = documentId(s, "CREATOR_TAX_INVOICE");
 
-        submitInvoice(s, null).andExpect(status().isOk())
-                .andExpect(jsonPath("$.taxInvoice.cardStatus").value("SUBMITTED"));
+        submitInvoice(s, null).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
         creatorGet(attachment).andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("SETTLEMENT_NOT_FOUND"));
 
+        byte[] first = "%PDF-1.4 first".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+        submitInvoice(s, new MockMultipartFile("attachment", "first.pdf", "application/pdf", first))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.taxInvoice.cardStatus").value("SUBMITTED"));
         adminPost("/v1/admin/settlements/" + s.getId() + "/tax-documents/" + invoiceId + "/verify",
-                Map.of("result", "RECIPIENT_MISMATCH")).andExpect(status().isOk());
+                Map.of("result", "REJECT", "rejectReason", "공급받는자 불일치")).andExpect(status().isOk());
         submitInvoice(s, new MockMultipartFile("attachment", "invoice.pdf", "application/pdf", PDF))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.taxInvoice.attachmentName").value("invoice.pdf"));
@@ -236,7 +240,6 @@ class SettlementPartyAccessIntegrationTest extends SettlementTestSupport {
 
     private ResultActions submitInvoice(Settlement s, MockMultipartFile file) throws Exception {
         MockMultipartHttpServletRequestBuilder request = multipart(CREATOR + "/settlements/" + s.getId() + "/tax-invoice");
-        request.param("approvalNumber", APPROVAL);
         if (file != null) {
             request.file(file);
         }

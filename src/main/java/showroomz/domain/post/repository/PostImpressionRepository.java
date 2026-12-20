@@ -62,8 +62,8 @@ public interface PostImpressionRepository extends JpaRepository<PostImpression, 
     @Query("DELETE FROM PostImpression i WHERE i.post.id = :postId")
     void deleteAllByPostId(@Param("postId") Long postId);
 
-    /** 보관 기간 경과분 정리 — 기간이 확정되기 전에는 호출되지 않는다 */
-    @Modifying
+    /** 보관 기간 경과분 삭제(12-03new 수정요청 I-3 · 처리방침 「게시물 노출 기록 1년」) — 일자별 집계에 옮긴 뒤에만 부른다. */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("DELETE FROM PostImpression i WHERE i.viewedAt < :threshold")
     int deleteOlderThan(@Param("threshold") LocalDateTime threshold);
 
@@ -77,4 +77,17 @@ public interface PostImpressionRepository extends JpaRepository<PostImpression, 
     List<Object[]> findViewersInPeriod(@Param("postId") Long postId,
                                        @Param("from") LocalDateTime from,
                                        @Param("to") LocalDateTime to);
+
+    /** 일자별 집계(12-03new 수정요청 I-5) — 기간 내 [게시물 id, 노출(회), 고유 조회자(명)]. */
+    @Query("SELECT i.post.id, COUNT(i), COUNT(DISTINCT i.viewerKey) FROM PostImpression i " +
+           "WHERE i.viewedAt >= :from AND i.viewedAt < :to GROUP BY i.post.id")
+    List<Object[]> countByPostInRange(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+
+    /** 일자별 집계(I-5) — 기간 내 [게시물 id, viewerKey, 성별, 생년월일]. 인사이트 「본 사람」과 같은 중복 제거 규칙이다. */
+    @Query("SELECT DISTINCT i.post.id, i.viewerKey, u.gender, u.birthday FROM PostImpression i " +
+           "LEFT JOIN i.user u WHERE i.viewedAt >= :from AND i.viewedAt < :to")
+    List<Object[]> findViewerDemographicsInRange(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+
+    @Query("SELECT MIN(i.viewedAt) FROM PostImpression i")
+    LocalDateTime findEarliestViewedAt();
 }

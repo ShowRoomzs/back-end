@@ -363,29 +363,28 @@ public interface AdminSettlementControllerDocs {
             AdminSettlementDto.RedistributeRequest request,
             @Parameter(hidden = true) UserPrincipal principal);
 
-    @Operation(summary = "인플루언서 세금계산서 승인번호 대조 (07b M4)",
+    @Operation(summary = "인플루언서 세금계산서 확인 — 승인 / 반려 (07b M4)",
             description = """
-                    사업자 인플루언서가 입력한 승인번호를 국세청에서 대조한 **결과만** 고릅니다 — 운영자는 번호를 입력하지 않습니다(요청에 번호 필드가 없다).
+                    사업자 인플루언서가 올린 세금계산서 파일(`GET .../tax-documents/{documentId}/download`)을 홈택스 **「제3자 전자(세금)계산서 조회」**로
+                    발급 사실을 확인한 뒤 승인 · 반려합니다(2026-12-09 — 승인번호 입력 · 3종 대조 결과 폐기). 공급받는자는 공구 브랜드입니다(`recipient`).
 
                     **권한:** ADMIN
 
                     | `result` | 결과 |
                     |---|---|
-                    | `MATCH` | 확인 완료(`VERIFIED`) · 인플루언서 몫 **보류 해제** — 지급 예정일 = 확인일 + 3영업일 · 인플루언서 알림 · 이력 「승인번호 확인 · 인플루언서 몫 지급 예정 10.14」 |
-                    | `AMOUNT_MISMATCH` | 반려 「금액 불일치」 |
-                    | `RECIPIENT_MISMATCH` | 반려 「공급받는자 불일치」 |
-                    | `NOT_FOUND` | 반려 「국세청 조회 불가」 |
+                    | `APPROVE` | 승인(`VERIFIED`) · 인플루언서 몫 **보류 해제** — 지급 예정일 = 승인일 + 3영업일 · 인플루언서 알림 · 확인자 · 시각 기록. `approvalNumber`(파일에서 읽은 승인번호)는 선택 — 형식이 틀리면 400 `SETTLEMENT_TAX_INVOICE_NUMBER_INVALID` |
+                    | `REJECT` | 반려(`REJECTED`) — `rejectReason` 텍스트 **필수**(1 ~ 500자 · 없으면 400 `INVALID_INPUT`) |
 
-                    반려는 사유가 스튜디오 세금계산서 카드에 뜨고, 인플루언서가 **같은 행**에 다시 입력합니다(보류 유지).
+                    반려는 사유 텍스트가 스튜디오 세금계산서 카드에 그대로 뜨고, 인플루언서가 **같은 행**에 새 파일을 올립니다(보류 유지 · 이전 파일은 제출 이력으로 남는다).
                     인플루언서 세금계산서가 아니거나 확인 대기(`SUBMITTED`)가 아니면 409. 응답은 갱신된 상세입니다.
                     """)
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "대조 결과 반영 — 갱신된 상세",
                     content = @Content(schema = @Schema(implementation = AdminSettlementDto.Detail.class), examples = {
-                            @ExampleObject(name = "확인", summary = "MATCH — VERIFIED · 인플루언서 행 SCHEDULED(10.14) · 보류 사유 없음", value = DETAIL_INVOICE_VERIFIED),
-                            @ExampleObject(name = "반려", summary = "AMOUNT_MISMATCH — REJECTED · 보류 유지", value = DETAIL_INVOICE_REJECTED)
+                            @ExampleObject(name = "승인", summary = "APPROVE — VERIFIED · 인플루언서 행 SCHEDULED(10.14) · 보류 사유 없음", value = DETAIL_INVOICE_VERIFIED),
+                            @ExampleObject(name = "반려", summary = "REJECT — REJECTED · 보류 유지", value = DETAIL_INVOICE_REJECTED)
                     })),
-            @ApiResponse(responseCode = "400", description = "result 누락 · 없는 값 (`INVALID_INPUT`)",
+            @ApiResponse(responseCode = "400", description = "result 누락 · 없는 값 · 반려 사유 누락 (`INVALID_INPUT`) · 승인번호 형식 (`SETTLEMENT_TAX_INVOICE_NUMBER_INVALID`)",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = {
                             @ExampleObject(name = "누락", value = ERR_NOT_NULL),
                             @ExampleObject(name = "없는 값", value = ERR_INVALID_INPUT)
@@ -402,10 +401,10 @@ public interface AdminSettlementControllerDocs {
     AdminSettlementDto.Detail verifyTaxInvoice(
             @Parameter(description = "정산 id", example = "25", required = true) Long settlementId,
             @Parameter(description = "문서 id — taxDocuments[].documentId", example = "63", required = true) Long documentId,
-            @io.swagger.v3.oas.annotations.parameters.RequestBody(required = true, description = "대조 결과",
+            @io.swagger.v3.oas.annotations.parameters.RequestBody(required = true, description = "확인 결과",
                     content = @Content(schema = @Schema(implementation = AdminSettlementDto.VerifyRequest.class), examples = {
-                            @ExampleObject(name = "확인", value = REQ_VERIFY_MATCH),
-                            @ExampleObject(name = "반려 — 금액 불일치", value = REQ_VERIFY_AMOUNT_MISMATCH)
+                            @ExampleObject(name = "승인", value = REQ_VERIFY_MATCH),
+                            @ExampleObject(name = "반려", value = REQ_VERIFY_AMOUNT_MISMATCH)
                     }))
             AdminSettlementDto.VerifyRequest request,
             @Parameter(hidden = true) UserPrincipal principal);

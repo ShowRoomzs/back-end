@@ -122,7 +122,7 @@ public class AdminSettlementController implements AdminSettlementControllerDocs 
     public AdminSettlementDto.Detail verifyTaxInvoice(@PathVariable Long settlementId, @PathVariable Long documentId,
                                                       @Valid @RequestBody AdminSettlementDto.VerifyRequest request,
                                                       @AuthenticationPrincipal UserPrincipal principal) {
-        commands.verifyTaxInvoice(settlementId, documentId, request.result(), operator(principal));
+        commands.verifyTaxInvoice(settlementId, documentId, request, operator(principal));
         return queries.detail(settlementId);
     }
 

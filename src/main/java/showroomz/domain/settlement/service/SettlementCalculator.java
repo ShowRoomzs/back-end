@@ -3,6 +3,7 @@ package showroomz.domain.settlement.service;
 import org.springframework.stereotype.Component;
 import showroomz.domain.member.creator.type.CreatorBusinessType;
 import showroomz.domain.settlement.entity.Settlement;
+import showroomz.domain.settlement.type.SettlementEvidenceType;
 import showroomz.global.error.exception.BusinessException;
 import showroomz.global.error.exception.ErrorCode;
 import showroomz.global.utils.RewardCalculator;
@@ -62,7 +63,10 @@ public class SettlementCalculator {
         long withholdingLocal = 0;
         long creatorVat = 0;
         long creatorPayout;
-        if (in.businessType() == CreatorBusinessType.BUSINESS) {
+        if (in.evidenceType() == SettlementEvidenceType.CASH_RECEIPT) {
+            // 간이과세자(세금계산서 발급 불가 · 2026-12-10) — 부가세 구분 없이 리워드 전액을 지급하고 현금영수증 한 값으로 증빙한다.
+            creatorPayout = creatorBase;
+        } else if (in.businessType() == CreatorBusinessType.BUSINESS) {
             if (inclusive) {
                 // 리워드 안에 부가세가 들어 있다 — 공급가 = 리워드 ÷ (1 + 부가세율) 절사 · 부가세 = 나머지. 지급액은 리워드 그대로.
                 creatorVat = includedVat(creatorBase, rates.rewardVatRate());
@@ -119,7 +123,8 @@ public class SettlementCalculator {
     public SettlementInput inputOf(Settlement s, long rewardAmount) {
         return new SettlementInput(s.getConfirmedSalesAmount(), rewardAmount, s.getReshipFeeAmount(),
                 s.getConsumerDeliveryFeeAmount(), s.getBrandClawbackAmount(), s.getRewardClawbackAmount(),
-                s.getCreatorBusinessType(), ratesOf(s), s.getReturnDeductionFeeAmount(), s.getFreightAdjustmentAmount());
+                s.getCreatorBusinessType(), ratesOf(s), s.getReturnDeductionFeeAmount(), s.getFreightAdjustmentAmount(),
+                s.getEvidenceType());
     }
 
     public SettlementRates ratesOf(Settlement s) {
@@ -133,6 +138,20 @@ public class SettlementCalculator {
      */
     public SettlementAmounts preview(Settlement settlement, long rewardAmount) {
         return calculate(inputOf(settlement, rewardAmount));
+    }
+
+    /**
+     * 확정 시점 세무 스냅샷(2026-12-10 2-2 · 2-3) — 생성 때 잠정으로 적은 사업자 여부 · 증빙 유형이 확정일의 승인된 값과 다르면 리워드 이하를
+     * 그 값으로 다시 계산한다. 리워드 · 차감 · 수수료는 그대로라 브랜드 수취액은 바뀌지 않는다(부가세 포함 정산). 검산을 통과한 값만 돌려준다.
+     */
+    public SettlementAmounts recalculateForTaxProfile(Settlement s, CreatorBusinessType businessType,
+                                                      SettlementEvidenceType evidenceType) {
+        SettlementAmounts amounts = calculate(new SettlementInput(s.getConfirmedSalesAmount(), s.getRewardAmount(),
+                s.getReshipFeeAmount(), s.getConsumerDeliveryFeeAmount(), s.getBrandClawbackAmount(),
+                s.getRewardClawbackAmount(), businessType, ratesOf(s), s.getReturnDeductionFeeAmount(),
+                s.getFreightAdjustmentAmount(), evidenceType));
+        verify(amounts);
+        return amounts;
     }
 
     /**

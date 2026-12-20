@@ -287,6 +287,26 @@ class RecentSearchIntegrationTest extends IntegrationTestSupport {
             mockMvc.perform(get(PATH).header(HttpHeaders.AUTHORIZATION, otherToken))
                     .andExpect(jsonPath("$.pageInfo.totalResults").value(1));
         }
+
+        /** 처리방침 「최근 검색어 — 회원이 삭제하거나 탈퇴할 때까지」(12-03new 수정요청 I-2). */
+        @Test
+        @DisplayName("소비자 탈퇴 — 내 최근 검색어(검색어 · 쇼룸 행)가 모두 지워지고 남의 기록은 남는다")
+        void withdrawalDeletesMyRecentSearches() throws Exception {
+            saveKeyword("탈퇴 전 검색어");
+            saveShowroom(showroomId);
+            Users other = createUser("other", "다른사람", RoleType.USER);
+            mockMvc.perform(post(PATH).param("keyword", "남의 검색어")
+                    .header(HttpHeaders.AUTHORIZATION, bearerToken(other.getUsername(), RoleType.USER, other.getId())));
+
+            mockMvc.perform(delete("/v1/user/auth/withdraw").header(HttpHeaders.AUTHORIZATION, userToken)
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"agreeConsent\":true}"))
+                    .andExpect(status().isOk());
+
+            org.assertj.core.api.Assertions.assertThat(jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM recent_search WHERE user_id = ?", Long.class, consumer.getId())).isZero();
+            org.assertj.core.api.Assertions.assertThat(jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM recent_search WHERE user_id = ?", Long.class, other.getId())).isEqualTo(1);
+        }
     }
 
     /** 최근 검색은 "내" 기록이라 비로그인에 열 수 없다 — 검색 자체와 경계가 갈리는 지점이다. */

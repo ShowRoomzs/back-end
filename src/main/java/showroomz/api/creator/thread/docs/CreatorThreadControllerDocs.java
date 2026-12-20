@@ -742,4 +742,37 @@ public interface CreatorThreadControllerDocs {
     ResponseEntity<List<AttachmentDownloadResponse>> getDownloadUrls(
             @Valid @RequestBody AttachmentDownloadRequest request
     );
+
+    @Operation(summary = "대화 헤더 — 브랜드 정보 · 진행 중 계약 · 공구",
+            description = """
+                    대화창 헤더의 「브랜드명 ▾」 드롭다운(브랜드 정보)과 보조 버튼 **[계약 보기] · [공구 보기]** 노출 판단에 씁니다(2026-12-09).
+
+                    **권한:** CREATOR — 내 스레드만
+
+                    | 필드 | 내용 |
+                    |---|---|
+                    | `brand` | 브랜드명 · 상호(사업자등록증 — 없으면 브랜드명) · 연결일(연결 수락 시각). 운영팀 채널이면 null |
+                    | `activeContractIds` | 이 브랜드와 **서명 진행중** 계약 id(최근 순) — 비면 [계약 보기]를 그리지 않는다. 1건이면 바로 상세, 여러 건이면 목록으로 |
+                    | `activeGroupBuyIds` | 이 브랜드와 **진행 중 공구** id(최근 순) — 준비중 · 준비완료 · 진행중 · 중단 예정, 그리고 종료 · 중단됐지만 아직 정산이 생기지 않은(주문 처리 중) 공구 |
+
+                    정산 조정 · 공구 3자 스레드도 연결 쌍의 브랜드 기준으로 같은 값을 줍니다. 브랜드 활동 이력은 공개 근거 확인 전이라 내리지 않습니다.
+                    """)
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "헤더",
+                    content = @Content(schema = @Schema(implementation = showroomz.api.creator.thread.dto.ThreadHeaderResponse.class),
+                            examples = @ExampleObject(value = """
+                                    {
+                                      "threadId": 55, "kind": "CONNECTION", "operatorChannel": false,
+                                      "brand": {"marketId": 17, "brandName": "데일리랩", "companyName": "주식회사 데일리랩", "connectedAt": "2026-08-02T01:15:00Z"},
+                                      "activeContractIds": [41],
+                                      "activeGroupBuyIds": [88, 72]
+                                    }
+                                    """))),
+            @ApiResponse(responseCode = "403", description = "본인 스레드가 아님 (`THREAD_ACCESS_DENIED`)",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "404", description = "존재하지 않는 스레드 (`THREAD_NOT_FOUND`)",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    ResponseEntity<showroomz.api.creator.thread.dto.ThreadHeaderResponse> getHeader(
+            @Parameter(description = "스레드 ID", example = "55", required = true) Long threadId);
 }

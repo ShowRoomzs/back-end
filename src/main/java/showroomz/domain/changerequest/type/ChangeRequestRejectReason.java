@@ -19,10 +19,13 @@ public enum ChangeRequestRejectReason {
     ACCOUNT_NUMBER_INVALID("계좌번호 오류·미개설 계좌", EnumSet.of(ChangeRequestType.SETTLEMENT_ACCOUNT, ChangeRequestType.CREATOR_ACCOUNT)),
     BANKBOOK_UNREADABLE("통장 사본 판독 불가", EnumSet.of(ChangeRequestType.SETTLEMENT_ACCOUNT, ChangeRequestType.CREATOR_ACCOUNT)),
     // ---- 인플루언서 사업자 구분 변경(§16-2a · 시안 C8b — 표기 그대로 · 두 방향 공통 · 16 설계서 2-2)
-    LICENSE_UNREADABLE("사업자등록증 판독 불가 (흐림·잘림)", EnumSet.of(ChangeRequestType.TO_BUSINESS, ChangeRequestType.TO_INDIVIDUAL)),
+    LICENSE_UNREADABLE("사업자등록증 판독 불가 (흐림·잘림)", EnumSet.of(ChangeRequestType.TO_BUSINESS, ChangeRequestType.TO_INDIVIDUAL, ChangeRequestType.CREATOR_TAX_TYPE)),
     LICENSE_OWNER_NAME_MISMATCH("등록증의 대표자명이 본인 실명과 다름", EnumSet.of(ChangeRequestType.TO_BUSINESS, ChangeRequestType.TO_INDIVIDUAL)),
     BUSINESS_NUMBER_MISMATCH("사업자등록번호가 등록증과 다름", EnumSet.of(ChangeRequestType.TO_BUSINESS, ChangeRequestType.TO_INDIVIDUAL)),
-    BUSINESS_SUSPENDED_OR_CLOSED("휴업 · 폐업 상태의 사업자", EnumSet.of(ChangeRequestType.TO_BUSINESS, ChangeRequestType.TO_INDIVIDUAL)),
+    BUSINESS_SUSPENDED_OR_CLOSED("휴업 · 폐업 상태의 사업자", EnumSet.of(ChangeRequestType.TO_BUSINESS, ChangeRequestType.TO_INDIVIDUAL, ChangeRequestType.CREATOR_TAX_TYPE)),
+    // ---- 과세유형(2026-12-10 2-1) — 운영팀이 홈택스로 확인한다(국세청 상태조회 API 쓰지 않음).
+    TAX_TYPE_MISMATCH("홈택스 조회 과세유형과 다름", EnumSet.of(ChangeRequestType.TO_BUSINESS, ChangeRequestType.CREATOR_TAX_TYPE)),
+    TAX_EXEMPT_NOT_ACCEPTED("면세사업자는 등록할 수 없음", EnumSet.of(ChangeRequestType.TO_BUSINESS, ChangeRequestType.CREATOR_TAX_TYPE)),
     CLOSURE_NOT_CONFIRMED("폐업 사실이 확인되지 않음 (비사업자 전환)", EnumSet.of(ChangeRequestType.TO_BUSINESS, ChangeRequestType.TO_INDIVIDUAL)),
     OTHER("기타", EnumSet.allOf(ChangeRequestType.class));
 

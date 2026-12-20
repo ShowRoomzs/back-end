@@ -27,7 +27,8 @@ public final class SettlementAdjustmentDto {
             String cannotRequestReason,
             @Schema(description = "확인 마감") LocalDateTime reviewEndsAt,
             long originalRewardAmount,
-            @Schema(description = "조정 상한 — 「조정 후 브랜드 수취액 ≥ 0」 · 10원 미만 절사", example = "898600") long maxRewardAmount,
+            @Schema(description = "조정 상한 — 「조정 후 브랜드 수취액 ≥ 0」 · 10원 미만 절사. 브랜드만 · 스튜디오(인플루언서)는 null(2026-12-09 · 상한 검증은 서버에서)",
+                    example = "898600", nullable = true) Long maxRewardAmount,
             @Schema(description = "입력 — rewardAmount 를 보내지 않으면 null", nullable = true) Input input,
             @Schema(description = "입력 금액의 자동 계산 — 입력이 없으면 null", nullable = true) Amounts preview,
             @Schema(description = "원래 금액의 계산") Amounts original,
@@ -42,7 +43,8 @@ public final class SettlementAdjustmentDto {
     @Schema(name = "SettlementAdjustmentAmounts", description = "정산 포트의 계산값 — 전 항목 절사")
     public record Amounts(long rewardAmount, long rewardVatAmount, long withholdingAmount,
                           @Schema(description = "인플루언서 실지급") long creatorNetAmount,
-                          @Schema(description = "브랜드 수취액") long brandPayoutAmount) {
+                          @Schema(description = "브랜드 수취액 — 브랜드만 · 스튜디오(인플루언서)는 null(2026-12-09)", nullable = true)
+                          Long brandPayoutAmount) {
     }
 
     // ------------------------------------------------------------------ 3-3 조정 요청
@@ -87,7 +89,7 @@ public final class SettlementAdjustmentDto {
             Counterpart counterpart,
             @Schema(description = "처음 요청한 쪽 — SELLER · CREATOR") String requesterType,
             long originalRewardAmount,
-            long maxRewardAmount,
+            @Schema(description = "조정 상한 — 브랜드만 · 스튜디오(인플루언서)는 null(2026-12-09)", nullable = true) Long maxRewardAmount,
             ProposalView latestProposal,
             @Schema(nullable = true) Long agreedRewardAmount,
             @Schema(nullable = true) Long finalRewardAmount,
@@ -121,15 +123,16 @@ public final class SettlementAdjustmentDto {
             long rewardAmount,
             @Schema(description = "원래 리워드 대비 — 양수 증액 · 음수 감액") long deltaAmount,
             @Schema(nullable = true) String reason,
-            @Schema(description = "PENDING · ACCEPTED · REJECTED · COUNTERED · CLOSED(응답 없이 종결 — 기한 만료 · 요청 철회)") String status,
+            @Schema(description = "PENDING · ACCEPTED · COUNTERED · CLOSED(응답 없이 종결 — 기한 만료 · 요청 철회) · REJECTED(「반대」 폐기 전 기록만)") String status,
             LocalDateTime proposedAt,
             @Schema(nullable = true) LocalDateTime respondedAt,
             @Schema(nullable = true) Long cardMessageId
     ) {
     }
 
-    @Schema(name = "SettlementAdjustmentPermissions", description = "버튼 권한 — 서버가 판정한다(FE 는 식을 들지 않는다)")
-    public record Permissions(boolean canAccept, boolean canReject, boolean canCounter,
+    @Schema(name = "SettlementAdjustmentPermissions",
+            description = "버튼 권한 — 서버가 판정한다(FE 는 식을 들지 않는다). 응답은 [동의] · [다른 금액 제안] 두 가지다 — 「반대」는 폐기(2026-12-09)")
+    public record Permissions(boolean canAccept, boolean canCounter,
                               @Schema(description = "메시지 전송 — 종결이면 false") boolean canSend,
                               @Schema(description = "[요청 철회] — 처음 요청한 쪽 ∧ 협의 중 ∧ 기한 전이면 언제든(2026-11-10 · 상대가 반대 · 수정 제안을 낸 뒤에도)")
                               boolean canWithdraw) {

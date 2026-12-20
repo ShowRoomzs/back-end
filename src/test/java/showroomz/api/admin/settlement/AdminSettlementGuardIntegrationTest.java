@@ -47,7 +47,6 @@ class AdminSettlementGuardIntegrationTest extends SettlementTestSupport {
 
     private static final String SETTLEMENTS = "/v1/admin/settlements";
     private static final LocalDateTime GENERATED_AT = LocalDateTime.of(2026, 9, 30, 10, 0);
-    private static final String CREATOR_APPROVAL = "20261007-41000012-38475920";
     private static final String BRAND_APPROVAL = "20261010-41000099-00001234";
     private static final byte[] PDF = "%PDF-1.4 test".getBytes(StandardCharsets.US_ASCII);
 
@@ -78,7 +77,7 @@ class AdminSettlementGuardIntegrationTest extends SettlementTestSupport {
                     .content(toJson(Map.of("accountSource", "PREVIOUS")))).andExpect(status().isForbidden());
             mockMvc.perform(post(base + "/tax-documents/1/verify")
                     .header(HttpHeaders.AUTHORIZATION, token).contentType(MediaType.APPLICATION_JSON)
-                    .content(toJson(Map.of("result", "MATCH")))).andExpect(status().isForbidden());
+                    .content(toJson(Map.of("result", "APPROVE")))).andExpect(status().isForbidden());
         }
         mockMvc.perform(get(SETTLEMENTS)).andExpect(status().isUnauthorized());
         mockMvc.perform(get(base)).andExpect(status().isUnauthorized());
@@ -130,7 +129,7 @@ class AdminSettlementGuardIntegrationTest extends SettlementTestSupport {
     // ------------------------------------------------------------------ AG-03 M4 대조
 
     @Test
-    @DisplayName("AG-03 M4 거절 — 제출 전 · 브랜드 세금계산서 409 · 다른 정산 경로 404 · result 없음 · 모르는 값 400 · 인플루언서 행 BLOCKED 그대로")
+    @DisplayName("AG-03 M4 거절 — 제출 전 · 브랜드 세금계산서 409 · 다른 정산 경로 404 · result 없음 · 모르는 값 · 폐기된 MATCH · 반려 사유 없음 · 승인번호 형식 400 · 인플루언서 행 BLOCKED 그대로")
     void verifyRejections() throws Exception {
         makeCreatorBusiness();
         registerSellerAccount();
@@ -140,19 +139,25 @@ class AdminSettlementGuardIntegrationTest extends SettlementTestSupport {
         Long brandInvoiceId = document(s, TaxDocumentType.BRAND_TAX_INVOICE).getId();
 
         // 제출 전(입력 대기) — 대조할 승인번호가 없다.
-        verify(s.getId(), creatorInvoiceId, "MATCH").andExpect(status().isConflict())
+        verify(s.getId(), creatorInvoiceId, "APPROVE").andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("SETTLEMENT_TAX_DOCUMENT_STATE_CHANGED"));
         // 브랜드 세금계산서는 SHOWROOMZ 가 발행한다 — 대조 대상이 아니다.
-        verify(s.getId(), brandInvoiceId, "MATCH").andExpect(status().isConflict())
+        verify(s.getId(), brandInvoiceId, "APPROVE").andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("SETTLEMENT_TAX_DOCUMENT_STATE_CHANGED"));
 
         submitCreatorInvoice(s).andExpect(status().isOk());
-        verify(other.getId(), creatorInvoiceId, "MATCH").andExpect(status().isNotFound())
+        verify(other.getId(), creatorInvoiceId, "APPROVE").andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("SETTLEMENT_NOT_FOUND"));
-        verify(999_999L, creatorInvoiceId, "MATCH").andExpect(status().isNotFound());
+        verify(999_999L, creatorInvoiceId, "APPROVE").andExpect(status().isNotFound());
         String url = SETTLEMENTS + "/" + s.getId() + "/tax-documents/" + creatorInvoiceId + "/verify";
         adminPost(url, Map.of()).andExpect(status().isBadRequest());
         adminPost(url, Map.of("result", "LOOKS_FINE")).andExpect(status().isBadRequest());
+        adminPost(url, Map.of("result", "MATCH")).andExpect(status().isBadRequest());
+        adminPost(url, Map.of("result", "REJECT")).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+        adminPost(url, Map.of("result", "REJECT", "rejectReason", "  ")).andExpect(status().isBadRequest());
+        adminPost(url, Map.of("result", "APPROVE", "approvalNumber", "2026-1007")).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("SETTLEMENT_TAX_INVOICE_NUMBER_INVALID"));
 
         assertThat(document(s, TaxDocumentType.CREATOR_TAX_INVOICE).getStatus()).isEqualTo(TaxDocumentStatus.SUBMITTED);
         assertThat(payout(s.getId(), SettlementPayee.CREATOR).getStatus()).isEqualTo(PayoutStatus.BLOCKED);
@@ -162,7 +167,7 @@ class AdminSettlementGuardIntegrationTest extends SettlementTestSupport {
         adminGet(SETTLEMENTS + "/" + s.getId()).andExpect(jsonPath("$.actions.canVerifyInvoice").value(true));
 
         // 거절이 상태를 건드리지 않았으므로 바른 경로의 대조는 그대로 통한다.
-        verify(s.getId(), creatorInvoiceId, "MATCH").andExpect(status().isOk());
+        verify(s.getId(), creatorInvoiceId, "APPROVE").andExpect(status().isOk());
         assertThat(payout(s.getId(), SettlementPayee.CREATOR).getStatus()).isEqualTo(PayoutStatus.SCHEDULED);
     }
 
@@ -247,7 +252,8 @@ class AdminSettlementGuardIntegrationTest extends SettlementTestSupport {
 
     private ResultActions submitCreatorInvoice(Settlement s) throws Exception {
         return mockMvc.perform(multipart("/v1/creator/settlements/" + s.getId() + "/tax-invoice")
-                .param("approvalNumber", CREATOR_APPROVAL)
+                .file(new MockMultipartFile("attachment", "invoice.pdf", "application/pdf",
+                        "%PDF-1.4 invoice".getBytes(java.nio.charset.StandardCharsets.US_ASCII)))
                 .header(HttpHeaders.AUTHORIZATION, creatorToken));
     }
 

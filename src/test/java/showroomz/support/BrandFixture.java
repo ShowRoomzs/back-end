@@ -95,8 +95,12 @@ public class BrandFixture {
      * 시간을 되감을 방법이 애플리케이션에 없으므로 테스트에서만 SQL로 소급한다.
      */
     public void backdateRequestedAt(Long requestId, LocalDateTime requestedAt) {
-        jdbcTemplate.update("UPDATE brand_change_request SET requested_at = ? WHERE request_id = ?",
+        int updated = jdbcTemplate.update("UPDATE brand_change_request SET requested_at = ? WHERE request_id = ?",
                 requestedAt, requestId);
+        // 소급이 조용히 빠지면 SLA · 정렬 검증이 엉뚱한 이유로 흔들린다 — 그 자리에서 터뜨린다.
+        if (updated != 1) {
+            throw new IllegalStateException("requested_at 소급 실패: request_id=" + requestId + " · updated=" + updated);
+        }
     }
 
     /** 이메일 변경 월 1회 제한(§15-5)의 경계를 만들기 위한 소급. */

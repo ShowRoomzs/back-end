@@ -142,6 +142,7 @@ class OnboardingFreeShippingCheckoutIntegrationTest extends OrderPaymentTestSupp
         body.put("detailAddress", "4층 401호");
         body.put("defaultDeliveryFee", DELIVERY_FEE);
         body.put("shippingLeadDays", 3);
+        body.put("representativeBirthdate", "1985-03-14");
         body.putAll(overrides);
         mockMvc.perform(post("/v1/seller/auth/complete-registration")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + registerToken)

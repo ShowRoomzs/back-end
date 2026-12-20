@@ -791,7 +791,7 @@ final class AdminSettlementDocsExamples {
                   "counterpartyName": "김지우", "supplyAmount": 548000, "vatAmount": 54800, "totalAmount": 602800,
                   "status": "REJECTED", "statusLabel": "반려", "approvalNumber": "20261008-********-****5920",
                   "issuedDate": null, "dueDate": null, "submittedAt": "2026-10-08T16:40:00", "verifiedAt": null,
-                  "rejectReason": "AMOUNT_MISMATCH", "rejectReasonLabel": "금액 불일치", "fileName": "세금계산서_지우스타일_0929.pdf",
+                  "rejectReason": null, "rejectReasonLabel": "공급받는자 상호가 브랜드 사업자등록증과 다릅니다. 「주식회사 데일리랩」으로 다시 발행해 주세요.", "fileName": "세금계산서_지우스타일_0929.pdf",
                   "actions": {"canVerify": false, "canRegister": false}
                 }
               ],
@@ -874,11 +874,11 @@ final class AdminSettlementDocsExamples {
 
     private static final String E_HISTORY_REJECTED = """
                 {"eventType": "TAX_INVOICE_REJECTED", "label": "세금계산서 반려", "actorType": "ADMIN", "actorLabel": "김운영",
-                 "detail": "반려 · 금액 불일치", "occurredAt": "2026-10-10T11:00:00"},
+                 "detail": "반려 · 공급받는자 상호가 브랜드 사업자등록증과 다릅니다. 「주식회사 데일리랩」으로 다시 발행해 주세요.", "occurredAt": "2026-10-10T11:00:00"},
             """;
 
     private static final String E_HISTORY = """
-                {"eventType": "TAX_INVOICE_SUBMITTED", "label": "세금계산서 승인번호 입력", "actorType": "CREATOR", "actorLabel": "지우_스타일",
+                {"eventType": "TAX_INVOICE_SUBMITTED", "label": "세금계산서 파일 제출", "actorType": "CREATOR", "actorLabel": "지우_스타일",
                  "detail": "승인번호 입력 · 대조 대기", "occurredAt": "2026-10-08T16:40:00"},
                 {"eventType": "BRAND_INVOICE_ISSUED", "label": "브랜드 세금계산서 발행본 등록", "actorType": "ADMIN", "actorLabel": "김운영",
                  "detail": "브랜드 세금계산서 발행본 등록 · 발행일 2026-10-08", "occurredAt": "2026-10-08T14:10:00"},
@@ -927,11 +927,11 @@ final class AdminSettlementDocsExamples {
             """;
 
     static final String REQ_VERIFY_MATCH = """
-            {"result": "MATCH"}
+            {"result": "APPROVE", "approvalNumber": "20261010-41000027-38475920"}
             """;
 
     static final String REQ_VERIFY_AMOUNT_MISMATCH = """
-            {"result": "AMOUNT_MISMATCH"}
+            {"result": "REJECT", "rejectReason": "공급받는자 상호가 브랜드 사업자등록증과 다릅니다. 「주식회사 데일리랩」으로 다시 발행해 주세요."}
             """;
 
     // ── 오류 ─────────────────────────────────────────────────────────────

@@ -274,6 +274,12 @@ public enum ErrorCode {
     // 인플루언서 사업자 구분 변경 편입(16 rev.7 · 50 설계서 10절 · 구현 계획서 2-2)
     CHANGE_REQUEST_TYPE_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "CHANGE_REQUEST_TYPE_NOT_ALLOWED", "요청할 수 없는 변경 유형입니다."),
     CHANGE_REQUEST_BUSINESS_TYPE_MISMATCH(HttpStatus.CONFLICT, "CHANGE_REQUEST_BUSINESS_TYPE_MISMATCH", "현재 사업자 구분에서는 요청할 수 없습니다. 새로고침 후 다시 시도해 주세요."),
+    /** 사업자 여부 · 과세유형 변경 요청은 한 번에 하나(2026-12-10 2-3) — 메시지에 대기 중인 요청 종류를 싣는다. 계좌 변경은 병행 가능. */
+    CHANGE_REQUEST_PROFILE_PENDING(HttpStatus.CONFLICT, "CHANGE_REQUEST_PROFILE_PENDING", "확인 중인 사업자 정보 변경 요청이 있어 새로 요청할 수 없습니다."),
+    /** 지급 예정 정산이 있으면 계좌 변경 불가(2026-12-10 2-3) — 메시지에 건수 · 금액 · 입금 예정일을 싣는다. */
+    CHANGE_REQUEST_ACCOUNT_LOCKED(HttpStatus.CONFLICT, "CHANGE_REQUEST_ACCOUNT_LOCKED", "지급 예정인 정산이 있어 지금은 계좌를 변경할 수 없습니다."),
+    CREATOR_TAX_TYPE_REQUIRED(HttpStatus.BAD_REQUEST, "CREATOR_TAX_TYPE_REQUIRED", "사업자는 과세유형을 선택해 주세요."),
+    CREATOR_TAX_TYPE_NOT_PENDING(HttpStatus.CONFLICT, "CREATOR_TAX_TYPE_NOT_PENDING", "확인 중인 과세유형이 아닙니다."),
     CHANGE_REQUEST_PG_RESYNC_PENDING(HttpStatus.CONFLICT, "CHANGE_REQUEST_PG_RESYNC_PENDING", "PG 셀러가 연결된 인플루언서의 사업자 구분 변경은 PG 재등록 절차가 준비된 뒤 승인할 수 있습니다."),
     EMAIL_CHANGE_LIMIT_EXCEEDED(HttpStatus.BAD_REQUEST, "EMAIL_CHANGE_LIMIT_EXCEEDED", "로그인 이메일은 월 1회만 변경할 수 있습니다."),
     NEW_PASSWORD_CONFIRM_MISMATCH(HttpStatus.BAD_REQUEST, "NEW_PASSWORD_CONFIRM_MISMATCH", "비밀번호가 일치하지 않습니다."),
@@ -476,7 +482,8 @@ public enum ErrorCode {
     // 정산 증빙(44 어드민 정산관리 설계서 5절 · 9-2)
     SETTLEMENT_TAX_DOCUMENT_STATE_CHANGED(HttpStatus.CONFLICT, "SETTLEMENT_TAX_DOCUMENT_STATE_CHANGED", "증빙 상태가 변경되었습니다. 새로고침 후 다시 확인해 주세요."),
     SETTLEMENT_TAX_INVOICE_NUMBER_INVALID(HttpStatus.BAD_REQUEST, "SETTLEMENT_TAX_INVOICE_NUMBER_INVALID", "승인번호 24자리를 확인해 주세요 — 숫자와 하이픈(-)만 입력할 수 있어요."),
-    SETTLEMENT_TAX_INVOICE_NOT_REQUIRED(HttpStatus.CONFLICT, "SETTLEMENT_TAX_INVOICE_NOT_REQUIRED", "사업자 정산만 세금계산서를 제출합니다."),
+    SETTLEMENT_TAX_INVOICE_NOT_REQUIRED(HttpStatus.CONFLICT, "SETTLEMENT_TAX_INVOICE_NOT_REQUIRED", "세금계산서 증빙 정산만 세금계산서를 제출합니다."),
+    SETTLEMENT_CASH_RECEIPT_NOT_REQUIRED(HttpStatus.CONFLICT, "SETTLEMENT_CASH_RECEIPT_NOT_REQUIRED", "간이과세자(세금계산서 발급 불가) 정산만 현금영수증을 제출합니다."),
     SETTLEMENT_TAX_INVOICE_NOT_OPEN(HttpStatus.CONFLICT, "SETTLEMENT_TAX_INVOICE_NOT_OPEN", "지금은 세금계산서를 제출할 수 없습니다."),
     SETTLEMENT_TAX_INVOICE_NOT_ISSUED(HttpStatus.CONFLICT, "SETTLEMENT_TAX_INVOICE_NOT_ISSUED", "세금계산서가 아직 발행되지 않았습니다."),
     SETTLEMENT_RECEIPT_NOT_READY(HttpStatus.CONFLICT, "SETTLEMENT_RECEIPT_NOT_READY", "원천징수영수증이 아직 준비되지 않았습니다."),

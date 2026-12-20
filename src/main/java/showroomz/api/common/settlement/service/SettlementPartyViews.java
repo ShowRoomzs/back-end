@@ -131,13 +131,22 @@ public class SettlementPartyViews {
         Optional<ProposalView> theirs = a.latestOf(viewer.counterpart());
         return new SettlementPartyDto.AdjustmentBlock(a.adjustmentId(), a.threadId(), a.status().name(),
                 a.status().getLabel(), a.requesterType().name(), a.openedAt(), a.deadlineAt(),
-                a.remainingBusinessDays(), a.originalRewardAmount(), a.maxRewardAmount(), a.agreedRewardAmount(),
+                a.remainingBusinessDays(), a.originalRewardAmount(), maxRewardFor(viewer, a.maxRewardAmount()),
+                a.agreedRewardAmount(),
                 a.finalRewardAmount(), mine.map(ProposalView::rewardAmount).orElse(null),
                 theirs.map(ProposalView::rewardAmount).orElse(null), theirs.map(ProposalView::proposedAt).orElse(null),
                 turn.name(), turn.getLabel(), turn.getTone().name(),
                 a.proposals().stream().map(p -> new SettlementPartyDto.AdjustmentProposal(p.seq(),
                         p.proposerType().name(), p.proposerType() == viewer, p.rewardAmount(), p.reason(),
                         p.status().name(), p.proposedAt(), p.respondedAt())).toList());
+    }
+
+    /**
+     * 조정 상한 — 브랜드 수취액에서 나오는 값이라 스튜디오(인플루언서)에는 내리지 않는다(개편정리 2026-12-09 2-2 · 상한 검증은 서버에서).
+     * 브랜드는 그대로 본다.
+     */
+    public static Long maxRewardFor(SettlementParty viewer, long maxRewardAmount) {
+        return viewer == SettlementParty.CREATOR ? null : maxRewardAmount;
     }
 
     /** 상태 칩 숫자 — 분배 실패도 따로 센다(2026-11-10). 0 인 상태도 키가 있다. */

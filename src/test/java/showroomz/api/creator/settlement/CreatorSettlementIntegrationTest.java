@@ -61,7 +61,11 @@ class CreatorSettlementIntegrationTest extends SettlementTestSupport {
         assertThat(seeded.at("/status").asText()).isEqualTo("PAYOUT_FAILED");
         assertThat(seeded.at("/statusLabel").asText()).isEqualTo("분배 실패");
         JsonNode real = page.at("/content/0");
-        assertThat(real.at("/rewardRateLabel").asText()).isEqualTo("상품별");
+        // 목록 열 축소(2026-12-09) — 리워드율 · 원천징수 · 정산 대상 기간 · 차감은 목록에 없다(상세에만).
+        assertThat(real.at("/rewardRateLabel").isMissingNode()).isTrue();
+        assertThat(real.at("/withholdingAmount").isMissingNode()).isTrue();
+        assertThat(real.at("/periodStartAt").isMissingNode()).isTrue();
+        assertThat(real.at("/rewardClawbackAmount").isMissingNode()).isTrue();
         assertThat(real.at("/brandName").asText()).isEqualTo("글로우랩");
         assertThat(real.at("/payoutDate").isNull()).isTrue();
         assertThat(real.at("/creatorVatAmount").asLong()).isEqualTo(mine.getCreatorVatAmount());
@@ -94,16 +98,20 @@ class CreatorSettlementIntegrationTest extends SettlementTestSupport {
     }
 
     @Test
-    @DisplayName("C-03 상세 REVIEWING — 요청 가능 · 상한 · 분배 행 「확인 기간 후 지급」 · 세금계산서 null · 지급 예정일 null · 마감 뒤 요청 불가")
+    @DisplayName("C-03 상세 REVIEWING — 요청 가능 · 상한 · 브랜드 몫 비공개 · 분배 행 「확인 기간 후 지급」 · 세금계산서 null · 지급 예정일 null · 마감 뒤 요청 불가")
     void reviewingDetail() throws Exception {
         Settlement s = reviewing();
-        long upper = settlementCalculator.maxRewardAmount(s);
 
         JsonNode detail = json(creatorGet(SETTLEMENTS + "/" + s.getId()).andExpect(status().isOk()));
         assertThat(detail.at("/settlement/status").asText()).isEqualTo("REVIEWING");
         assertThat(detail.at("/review/canRequestAdjustment").asBoolean()).isTrue();
-        assertThat(detail.at("/review/maxRewardAmount").asLong()).isEqualTo(upper);
-        assertThat(upper % 10).isZero();
+        // 조정 상한 · 브랜드 몫 · 결제 수수료는 스튜디오에 내리지 않는다(2026-12-09) — 지급 경로 행은 내 행만 금액이 있다.
+        assertThat(detail.at("/review/maxRewardAmount").isMissingNode()).isTrue();
+        assertThat(detail.at("/payouts/rows/0/amount").asLong()).isEqualTo(s.getCreatorPayoutAmount());
+        assertThat(detail.at("/payouts/rows/1/payee").asText()).isEqualTo("BRAND");
+        assertThat(detail.at("/payouts/rows/1/amount").isNull()).isTrue();
+        assertThat(detail.at("/payouts/rows/2/amount").isNull()).isTrue();
+        assertThat(detail.at("/clawbacks").isMissingNode()).isTrue();
         assertThat(detail.at("/timeline/payoutDueDate").isNull()).isTrue();
         assertThat(detail.at("/payouts/shownAfterConfirm").asBoolean()).isTrue();
         assertThat(detail.at("/payouts/rows/0/payee").asText()).isEqualTo("CREATOR");
@@ -112,7 +120,9 @@ class CreatorSettlementIntegrationTest extends SettlementTestSupport {
         assertThat(detail.at("/withholding/receiptLabel").asText()).isEqualTo("징수 예정액");
         assertThat(detail.at("/breakdown/rewardRateLabel").asText()).isEqualTo("상품별");
         assertThat(detail.at("/breakdown/rewardRates")).hasSize(2);
-        assertThat(detail.at("/breakdown/rewardAfterClawback").asLong()).isEqualTo(s.getRewardAmount());
+        assertThat(detail.at("/breakdown/rewardAmount").asLong()).isEqualTo(s.getRewardAmount());
+        assertThat(detail.at("/breakdown/rewardAfterClawback").isMissingNode()).isTrue();
+        assertThat(detail.at("/breakdown/rewardClawbackAmount").isMissingNode()).isTrue();
         assertThat(detail.at("/breakdown/pgFee").isMissingNode()).isTrue();
         assertThat(detail.at("/items/downloadAvailable").asBoolean()).isFalse();
         assertThat(detail.at("/items/preview/0/consumerNameMasked").isMissingNode()).isTrue();
@@ -191,12 +201,20 @@ class CreatorSettlementIntegrationTest extends SettlementTestSupport {
 
     private static final byte[] PDF = "%PDF-1.4 invoice".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
 
-    private org.springframework.test.web.servlet.ResultActions submitInvoice(Settlement s, String number,
+    private static org.springframework.mock.web.MockMultipartFile pdf() {
+        return new org.springframework.mock.web.MockMultipartFile("attachment", "invoice.pdf", "application/pdf", PDF);
+    }
+
+    /** 세금계산서 파일 제출(2026-12-09 — 승인번호 입력 폐기) — PDF 를 올린다. */
+    private org.springframework.test.web.servlet.ResultActions submitInvoice(Settlement s) throws Exception {
+        return submitInvoice(s, pdf());
+    }
+
+    private org.springframework.test.web.servlet.ResultActions submitInvoice(Settlement s,
                                                                             org.springframework.mock.web.MockMultipartFile file)
             throws Exception {
         var request = org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                 .multipart(SETTLEMENTS + "/" + s.getId() + "/tax-invoice");
-        request.param("approvalNumber", number);
         if (file != null) {
             request.file(file);
         }
@@ -204,15 +222,19 @@ class CreatorSettlementIntegrationTest extends SettlementTestSupport {
     }
 
     @Test
-    @DisplayName("C-06 사업자 확정 직후 — 세금계산서 카드 PENDING_INPUT · 공급받는자 = 설정 · 내 행 BLOCKED 「발행 필요」 · 문장 「발행 확인 후 + 3영업일」 · 요약 attentionCount 가산")
+    @DisplayName("C-06 사업자 확정 직후 — 세금계산서 카드 PENDING_INPUT · 공급받는자 = 공구 브랜드 · 품목 · 내 행 BLOCKED 「발행 필요」 · 문장 「발행 확인 후 + 3영업일」 · 요약 attentionCount 가산")
     void businessCardAfterConfirm() throws Exception {
         makeCreatorBusiness();
         Settlement s = confirm(reviewing());
 
         JsonNode detail = json(creatorGet(SETTLEMENTS + "/" + s.getId()).andExpect(status().isOk()));
         assertThat(detail.at("/taxInvoice/cardStatus").asText()).isEqualTo("PENDING_INPUT");
-        // 공급받는자 = 운영자 사업자 정보(company.* · 1021 기-35 — settlement.platform.* 는 그 별칭).
-        assertThat(detail.at("/taxInvoice/supplier/name").asText()).isEqualTo("쇼룸즈");
+        // 공급받는자 = 공구 브랜드의 사업자 정보(2026-12-08 리워드 세무 구조) · 품목 「공동구매 리워드 (공동구매명)」.
+        assertThat(detail.at("/taxInvoice/supplier").isMissingNode()).isTrue();
+        assertThat(detail.at("/taxInvoice/recipient/name").asText()).isNotBlank().isNotEqualTo("쇼룸즈");
+        assertThat(detail.at("/taxInvoice/itemName").asText())
+                .isEqualTo("공동구매 리워드 (" + detail.at("/settlement/groupBuyTitle").asText() + ")");
+        assertThat(detail.at("/taxInvoice/approvalNumber").isMissingNode()).isTrue();
         assertThat(detail.at("/taxInvoice/supplyAmount").asLong()).isEqualTo(s.getRewardAfterClawback());
         assertThat(detail.at("/taxInvoice/vatAmount").asLong()).isEqualTo(s.getCreatorVatAmount());
         assertThat(detail.at("/timeline/payoutDueDate").isNull()).isTrue();
@@ -248,11 +270,11 @@ class CreatorSettlementIntegrationTest extends SettlementTestSupport {
         makeCreatorBusiness();
         registerCreatorAccount();
         Settlement s = confirm(reviewing());
-        submitInvoice(s, "20261007-41000012-38475920", null).andExpect(status().isOk());
+        submitInvoice(s).andExpect(status().isOk());
         Long invoiceId = jdbc.queryForObject("SELECT document_id FROM settlement_tax_document WHERE settlement_id = ? "
                 + "AND type = 'CREATOR_TAX_INVOICE'", Long.class, s.getId());
         adminPost("/v1/admin/settlements/" + s.getId() + "/tax-documents/" + invoiceId + "/verify",
-                Map.of("result", "MATCH")).andExpect(status().isOk());
+                Map.of("result", "APPROVE")).andExpect(status().isOk());
         assertThat(payout(s.getId(), SettlementPayee.CREATOR).getStatus()).isEqualTo(PayoutStatus.SCHEDULED);
         adminPost("/v1/admin/creators/" + creator.getId() + "/suspend", Map.of("reason", "SETTLEMENT_INFO_MISMATCH"))
                 .andExpect(status().isOk());
@@ -275,11 +297,11 @@ class CreatorSettlementIntegrationTest extends SettlementTestSupport {
                 .andExpect(jsonPath("$.settlement.payoutHold.reason").value("TAX_INVOICE_UNVERIFIED"))
                 .andExpect(jsonPath("$.settlement.payoutHold.originalDueDate").value(org.hamcrest.Matchers.nullValue()));
 
-        submitInvoice(s, "20261007-41000012-38475920", null).andExpect(status().isOk());
+        submitInvoice(s).andExpect(status().isOk());
         Long invoiceId = jdbc.queryForObject("SELECT document_id FROM settlement_tax_document WHERE settlement_id = ? "
                 + "AND type = 'CREATOR_TAX_INVOICE'", Long.class, s.getId());
         adminPost("/v1/admin/settlements/" + s.getId() + "/tax-documents/" + invoiceId + "/verify",
-                Map.of("result", "MATCH")).andExpect(status().isOk());
+                Map.of("result", "APPROVE")).andExpect(status().isOk());
         java.time.LocalDate scheduled = payout(s.getId(), SettlementPayee.CREATOR).getDueDate();
         assertThat(scheduled).isNotNull().isNotEqualTo(s.getPayoutDueDate());
         adminPost("/v1/admin/creators/" + creator.getId() + "/suspend", Map.of("reason", "SETTLEMENT_INFO_MISMATCH"))
@@ -387,45 +409,59 @@ class CreatorSettlementIntegrationTest extends SettlementTestSupport {
     }
 
     @Test
-    @DisplayName("C-07 제출 검증 — 비사업자 409 · 확정 전 409 · 형식 400 · 다른 정산에서 확인된 번호 400 · PDF 아님 400 · 정상 → 「확인 중」")
+    @DisplayName("C-07 제출 검증 — 비사업자 409 · 확정 전 409 · 파일 없음 400 · PDF/JPG/PNG 아님 400 · 정상(JPG) → 「확인 중」 · 반려 뒤 새 파일(PNG)로 교체 · 이력 보존")
     void submitValidation() throws Exception {
         Settlement individual = confirm(seedSettlement("가을 립밤 공구", 1_000_000, SettlementStatus.REVIEWING));
-        submitInvoice(individual, "20261007-41000012-38475920", null).andExpect(status().isConflict())
+        submitInvoice(individual).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("SETTLEMENT_TAX_INVOICE_NOT_REQUIRED"));
 
         makeCreatorBusiness();
         Settlement s = reviewing();
-        submitInvoice(s, "20261007-41000012-38475920", null).andExpect(status().isConflict())
+        submitInvoice(s).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("SETTLEMENT_TAX_INVOICE_NOT_OPEN"));
         confirm(s);
-        submitInvoice(s, "2026-1007-41000012", null).andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("SETTLEMENT_TAX_INVOICE_NUMBER_INVALID"));
-        submitInvoice(s, "", null).andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("SETTLEMENT_TAX_INVOICE_NUMBER_INVALID"));
-        jdbc.update("INSERT INTO settlement_tax_document (settlement_id, type, status, supply_amount, vat_amount, "
-                        + "total_amount, approval_number, created_at) VALUES (?, 'CREATOR_TAX_INVOICE', 'VERIFIED', 1, 0, 1, ?, ?)",
-                individual.getId(), "20260901-41000012-00000001", LocalDateTime.now());
-        submitInvoice(s, "20260901-41000012-00000001", null).andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("SETTLEMENT_TAX_INVOICE_NUMBER_INVALID"));
-        submitInvoice(s, "20261007-41000012-38475920",
-                new org.springframework.mock.web.MockMultipartFile("attachment", "invoice.png", "image/png",
-                        new byte[]{1, 2, 3})).andExpect(status().isBadRequest())
+        submitInvoice(s, null).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
-        submitInvoice(otherSettlementOf(s), "20261007-41000012-38475920", null).andExpect(status().isNotFound());
+        submitInvoice(s, new org.springframework.mock.web.MockMultipartFile("attachment", "invoice.png", "image/png",
+                new byte[]{1, 2, 3})).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+        submitInvoice(otherSettlementOf(s)).andExpect(status().isNotFound());
 
-        submitInvoice(s, " 20261007-41000012-38475920 ",
-                new org.springframework.mock.web.MockMultipartFile("attachment", "invoice.pdf", "application/pdf", PDF))
+        byte[] jpg = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 1, 2};
+        submitInvoice(s, new org.springframework.mock.web.MockMultipartFile("attachment", "invoice.jpg", "image/jpeg", jpg))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.settlementId").value(s.getId()))
                 .andExpect(jsonPath("$.taxInvoice.cardStatus").value("SUBMITTED"))
-                .andExpect(jsonPath("$.taxInvoice.approvalNumber").value("20261007-41000012-38475920"));
+                .andExpect(jsonPath("$.taxInvoice.attachmentName").value("invoice.jpg"))
+                .andExpect(jsonPath("$.taxInvoice.attachmentContentType").value("image/jpeg"))
+                .andExpect(jsonPath("$.taxInvoice.recipient.name").isNotEmpty());
         creatorGet(SETTLEMENTS + "/" + s.getId()).andExpect(jsonPath("$.payouts.rows[0].statusLabel").value("확인 중"))
                 .andExpect(jsonPath("$.timeline.payoutDueNote").value("확인 후 + 3영업일"));
-        byte[] attachment = creatorGet(SETTLEMENTS + "/" + s.getId() + "/tax-invoice/attachment")
-                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
-        assertThat(attachment).isEqualTo(PDF);
-        submitInvoice(s, "20261007-41000012-38475920", null).andExpect(status().isConflict())
+        creatorGet(SETTLEMENTS + "/" + s.getId() + "/tax-invoice/attachment").andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().contentType("image/jpeg"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().bytes(jpg));
+        submitInvoice(s).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("SETTLEMENT_TAX_INVOICE_NOT_OPEN"));
+
+        // 반려(사유 텍스트) → 새 파일로 재제출 — 같은 행 · 파일 교체 · 이전 파일은 제출 이력에 남는다.
+        Long invoiceId = jdbc.queryForObject("SELECT document_id FROM settlement_tax_document WHERE settlement_id = ? "
+                + "AND type = 'CREATOR_TAX_INVOICE'", Long.class, s.getId());
+        adminPost("/v1/admin/settlements/" + s.getId() + "/tax-documents/" + invoiceId + "/verify",
+                Map.of("result", "REJECT", "rejectReason", "공급받는자 상호가 다릅니다")).andExpect(status().isOk());
+        creatorGet(SETTLEMENTS + "/" + s.getId())
+                .andExpect(jsonPath("$.taxInvoice.cardStatus").value("REJECTED"))
+                .andExpect(jsonPath("$.taxInvoice.rejectReason").value("공급받는자 상호가 다릅니다"))
+                .andExpect(jsonPath("$.payouts.rows[0].statusLabel").value("반려 · 재제출 필요"));
+        byte[] png = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n', 9};
+        submitInvoice(s, new org.springframework.mock.web.MockMultipartFile("attachment", "invoice2.png", "image/png", png))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.taxInvoice.cardStatus").value("SUBMITTED"))
+                .andExpect(jsonPath("$.taxInvoice.rejectReason").doesNotExist())
+                .andExpect(jsonPath("$.taxInvoice.attachmentName").value("invoice2.png"));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM settlement_tax_document_file WHERE document_id = ?",
+                Integer.class, invoiceId)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM settlement_tax_document WHERE settlement_id = ? "
+                + "AND type = 'CREATOR_TAX_INVOICE'", Integer.class, s.getId())).isEqualTo(1);
     }
 
     /** 다른 크리에이터의 정산 — 내 토큰으로 제출하면 404. */
@@ -463,11 +499,12 @@ class CreatorSettlementIntegrationTest extends SettlementTestSupport {
         registerSellerAccount();
         registerCreatorAccount();
         Settlement s = confirm(reviewing());
-        submitInvoice(s, "20261007-41000012-38475920", null).andExpect(status().isOk());
+        submitInvoice(s).andExpect(status().isOk());
         Long invoiceId = jdbc.queryForObject("SELECT document_id FROM settlement_tax_document WHERE settlement_id = ? "
                 + "AND type = 'CREATOR_TAX_INVOICE'", Long.class, s.getId());
         adminPost("/v1/admin/settlements/" + s.getId() + "/tax-documents/" + invoiceId + "/verify",
-                java.util.Map.of("result", "MATCH")).andExpect(status().isOk());
+                java.util.Map.of("result", "APPROVE", "approvalNumber", "20261007-41000012-38475920"))
+                .andExpect(status().isOk());
         Settlement paid = pay(s, java.time.LocalDate.now().plusDays(30));
         assertThat(paid.getStatus()).isEqualTo(SettlementStatus.PAID);
         int year = payout(s.getId(), SettlementPayee.CREATOR).getPaidAt().getYear();

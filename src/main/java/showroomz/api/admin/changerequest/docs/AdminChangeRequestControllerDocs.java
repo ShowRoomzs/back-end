@@ -351,7 +351,7 @@ public interface AdminChangeRequestControllerDocs {
                                             "    { \"key\": \"OPENING_DATE\", \"label\": \"개업일\", \"value\": null, \"mustBeBefore\": \"2026-08-08T15:00:00\", \"serverCheck\": null }\n" +
                                             "  ],\n" +
                                             "  \"approvalImpact\": {\n" +
-                                            "    \"appliesFrom\": \"NEXT_SETTLEMENT\",\n" +
+                                            "    \"appliesFrom\": \"NEXT_CONFIRMATION\",\n" +
                                             "    \"payoutMethodBefore\": \"WITHHOLDING_3_3\",\n" +
                                             "    \"payoutMethodAfter\": \"TAX_INVOICE\",\n" +
                                             "    \"retainedSettlements\": [ { \"settlementId\": 1021, \"settlementNumber\": \"STL-2609-016\", \"status\": \"REVIEWING\" } ],\n" +
@@ -393,7 +393,7 @@ public interface AdminChangeRequestControllerDocs {
                                             "    { \"key\": \"BUSINESS_REG_NUMBER\", \"label\": \"사업자등록번호\", \"value\": \"123-45-67890\", \"mustBeBefore\": null, \"serverCheck\": null },\n" +
                                             "    { \"key\": \"CLOSURE_DATE\", \"label\": \"폐업일\", \"value\": null, \"mustBeBefore\": \"2026-08-09T10:00:00\", \"serverCheck\": null }\n" +
                                             "  ],\n" +
-                                            "  \"approvalImpact\": { \"appliesFrom\": \"NEXT_SETTLEMENT\", \"payoutMethodBefore\": \"TAX_INVOICE\", \"payoutMethodAfter\": \"WITHHOLDING_3_3\", \"retainedSettlements\": [], \"accountChangeRequired\": false, \"accountHolderRuleAfter\": \"REAL_NAME\" },\n" +
+                                            "  \"approvalImpact\": { \"appliesFrom\": \"NEXT_CONFIRMATION\", \"payoutMethodBefore\": \"TAX_INVOICE\", \"payoutMethodAfter\": \"WITHHOLDING_3_3\", \"retainedSettlements\": [], \"accountChangeRequired\": false, \"accountHolderRuleAfter\": \"REAL_NAME\" },\n" +
                                             "  \"history\": [ { \"event\": \"REQUESTED\", \"occurredAt\": \"2026-08-09T10:00:00\", \"actorLabel\": \"쇼룸 스튜디오\" } ]\n" +
                                             "}"
                             )}

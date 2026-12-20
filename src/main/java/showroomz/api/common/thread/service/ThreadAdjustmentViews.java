@@ -67,6 +67,16 @@ public class ThreadAdjustmentViews {
                 summary.remainingBusinessDays(),
                 latest == null ? null : latest.seq(),
                 kind == null ? null : kind == MessageCardType.SETTLEMENT_ADJUSTMENT_REQUEST ? "REQUEST" : "COUNTER",
-                kind == null ? null : kind.getTitle());
+                kind == null ? null : kind.getTitle(), resultLabel(summary.status()));
+    }
+
+    /** 목록 미리보기의 종결 결과(개편정리 2026-12-09 2-3) — 협의 중이면 null. */
+    static String resultLabel(showroomz.domain.settlement.adjustment.type.AdjustmentStatus status) {
+        return switch (status) {
+            case OPEN -> null;
+            case AGREED -> "합의 완료";
+            case EXPIRED -> "기한 만료";
+            case WITHDRAWN -> "요청 철회";
+        };
     }
 }
