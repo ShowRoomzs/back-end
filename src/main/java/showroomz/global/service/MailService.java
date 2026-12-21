@@ -114,7 +114,19 @@ public class MailService {
 
     @Async
     public void sendCreatorApprovalEmail(String to, String nickname, LocalDateTime processedAt) {
+        sendCreatorApprovalEmail(to, nickname, processedAt, java.util.List.of());
+    }
+
+    /**
+     * @param proposalBrands 초대로 묶여 요청함에 들어간 제안의 브랜드명(61 설계서 6-5) — 있으면 「○○ 브랜드 제안이 요청함에 있어요」 한 줄
+     */
+    @Async
+    public void sendCreatorApprovalEmail(String to, String nickname, LocalDateTime processedAt,
+                                         java.util.List<String> proposalBrands) {
         String safeName = HtmlUtils.htmlEscape(nickname);
+        String proposalLine = proposalBrands == null || proposalBrands.isEmpty() ? ""
+                : "<p><strong>■ 받은 제안</strong><br/>" + HtmlUtils.htmlEscape(String.join(", ", proposalBrands))
+                + " 브랜드 제안이 연결 요청함에 있어요. 회신 기한 안에 답해 주세요.</p>";
         String when = KstDates.toKst(processedAt).format(SELLER_MAIL_DATETIME);
         String subject = "[SHOWROOMZ] 크리에이터 입점 신청이 승인되었습니다.";
         String text = String.format("""
@@ -125,6 +137,7 @@ public class MailService {
                     <p><strong>■ 승인 정보</strong><br/>
                     활동명: %s<br/>
                     승인일시: %s<br/>
+                    %s
                     <p><strong>■ 시작하기</strong><br/>
                     아래 버튼을 클릭하여 크리에이터 센터에 접속해 주세요.</p>
                     <p><a href="%s" style="display:inline-block;padding:10px 18px;background:#111;color:#fff;text-decoration:none;border-radius:4px;">크리에이터 센터 바로가기</a></p>
@@ -132,7 +145,7 @@ public class MailService {
                 </body>
                 </html>
                 """,
-                safeName, safeName, when, CREATOR_LOGIN_URL, OPS_TEAM);
+                safeName, safeName, when, proposalLine, CREATOR_LOGIN_URL, OPS_TEAM);
 
         sendEmail(to, subject, text);
     }

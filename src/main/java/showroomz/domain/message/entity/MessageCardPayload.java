@@ -31,7 +31,42 @@ public record MessageCardPayload(
         Adjustment adjustment,
         Sanction sanction,
         Notice notice,
-        ThreadEvent event) {
+        ThreadEvent event,
+        ConnectionRequestCard connectionRequest,
+        ProposalSendCard proposalSend) {
+
+    /**
+     * 연결 요청 수락 첫 카드(61 설계서 5-6)의 스냅샷 — 요청 메시지 · 첨부 · 보낸 때 · 수락 때 · 양쪽 이름. 첨부 파일은 id 로
+     * {@code GET …/connection-requests/attachments/{id}/download} 에서 받는다. 붙은 제안서 요약은 P2 에서 칸을 더한다(NON_NULL — 이 카드는 그대로 읽힌다).
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record ConnectionRequestCard(Long requestId, String message, java.util.List<RequestAttachment> attachments,
+                                        LocalDateTime requestedAt, LocalDateTime acceptedAt,
+                                        String brandName, String showroomName, ProposalSendCard proposal) {
+    }
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record RequestAttachment(Long attachmentId, String name, Long sizeBytes, String contentType) {
+    }
+
+    /**
+     * 제안서 카드 · 회색 한 줄(61 설계서 5-6)의 스냅샷 — 보낸 때 사본 요약. <b>상태는 넣지 않는다</b> — 읽을 때 보낸 건 행에서 붙인다.
+     *
+     * @param periodText   「01.12 ~ 01.18」 · 「7일」
+     * @param responderName 회색 한 줄의 주어(수락 · 거절 = 쇼룸명 · 취소 = 브랜드명)
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record ProposalSendCard(Long sendId, Long proposalId, String title, Integer productCount, String periodText,
+                                   LocalDateTime replyDeadlineAt, String responderName, String brandName) {
+    }
+
+    public static MessageCardPayload proposalSend(ProposalSendCard card) {
+        return new MessageCardPayload(null, null, null, null, null, null, null, null, null, null, null, null, null, null, card);
+    }
+
+    public static MessageCardPayload connectionRequest(ConnectionRequestCard card) {
+        return new MessageCardPayload(null, null, null, null, null, null, null, null, null, null, null, null, null, card, null);
+    }
 
     /**
      * 스레드 자동 안내(12-10 2-4)의 스냅샷 — 이벤트 코드 · 표 번호 · 문장 · 링크 대상. 수치(금액 · 계좌 · 세금)는 넣지 않는다.
@@ -44,7 +79,7 @@ public record MessageCardPayload(
     }
 
     public static MessageCardPayload threadEvent(ThreadEvent event) {
-        return new MessageCardPayload(null, null, null, null, null, null, null, null, null, null, null, null, event);
+        return new MessageCardPayload(null, null, null, null, null, null, null, null, null, null, null, null, event, null, null);
     }
 
     private static final ObjectMapper MAPPER = new ObjectMapper()
@@ -84,13 +119,13 @@ public record MessageCardPayload(
                                                    String requesterType, String requesterName,
                                                    LocalDateTime requestedAt) {
         return new MessageCardPayload(contractId, contractNumber, groupBuyTitle, requesterType, requesterName,
-                requestedAt, null, null, null, null, null, null, null);
+                requestedAt, null, null, null, null, null, null, null, null, null);
     }
 
     public static MessageCardPayload adminCanceled(Long contractId, String contractNumber, String groupBuyTitle,
                                                    String reasonLabel, LocalDateTime processedAt, Long operatorId) {
         return new MessageCardPayload(contractId, contractNumber, groupBuyTitle, null, null, null,
-                reasonLabel, processedAt, operatorId, null, null, null, null);
+                reasonLabel, processedAt, operatorId, null, null, null, null, null, null);
     }
 
     /**
@@ -102,7 +137,7 @@ public record MessageCardPayload(
                                             String reasonLabel, LocalDateTime processedAt, Long operatorId,
                                             Notice notice) {
         return new MessageCardPayload(contractId, contractNumber, groupBuyTitle, requesterType, requesterName,
-                requestedAt, reasonLabel, processedAt, operatorId, null, null, notice, null);
+                requestedAt, reasonLabel, processedAt, operatorId, null, null, notice, null, null, null);
     }
 
     /**
@@ -138,7 +173,7 @@ public record MessageCardPayload(
      */
     public static MessageCardPayload sanction(String reasonLabel, LocalDateTime processedAt, Long operatorId) {
         return new MessageCardPayload(null, null, null, null, null, null, reasonLabel, processedAt, operatorId, null, null,
-                null, null);
+                null, null, null, null);
     }
 
     /**
@@ -149,7 +184,7 @@ public record MessageCardPayload(
     public static MessageCardPayload sanction(String reasonText, LocalDateTime processedAt, Long operatorId,
                                               Sanction sanction) {
         return new MessageCardPayload(null, null, null, null, null, null, reasonText, processedAt, operatorId, null,
-                sanction, null, null);
+                sanction, null, null, null, null);
     }
 
     /**
@@ -172,7 +207,7 @@ public record MessageCardPayload(
     public static MessageCardPayload settlementAdjustment(Long contractId, String contractNumber, String groupBuyTitle,
                                                           Adjustment adjustment) {
         return new MessageCardPayload(contractId, contractNumber, groupBuyTitle, null, null, null, null, null, null,
-                adjustment, null, null, null);
+                adjustment, null, null, null, null, null);
     }
 
     public String toJson() {
@@ -196,6 +231,6 @@ public record MessageCardPayload(
     }
 
     private static MessageCardPayload empty() {
-        return new MessageCardPayload(null, null, null, null, null, null, null, null, null, null, null, null, null);
+        return new MessageCardPayload(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
     }
 }

@@ -131,6 +131,8 @@ public interface SellerConnectionControllerDocs {
     })
     ResponseEntity<PageResponse<ConnectionCreatorSearchItem>> searchCreators(
             @Parameter(description = "쇼룸명 또는 쇼룸 아이디 — 2글자부터(앞의 @ · 띄어쓰기 · 밑줄 제외하고 셈). 빈 값 · 1글자면 400", example = "민지", required = true) @RequestParam(value = "keyword", required = false) String keyword,
+            @Parameter(description = "[03a 보내기 창] 보낼 제안서 id — 주면 줄마다 `proposalPending`(이 제안서의 답을 기다리는 중)을 채운다(61 설계서 4-5)", example = "12")
+            @RequestParam(value = "proposalId", required = false) Long proposalId,
             @Parameter(hidden = true) @ModelAttribute PagingRequest pagingRequest
     );
 

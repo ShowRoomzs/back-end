@@ -9,6 +9,7 @@ import showroomz.api.seller.auth.refreshToken.SellerRefreshToken;
 import showroomz.api.seller.auth.refreshToken.SellerRefreshTokenRepository;
 import showroomz.domain.connection.entity.Connection;
 import showroomz.domain.connection.repository.ConnectionRepository;
+import showroomz.domain.connection.service.ConnectionRequestService;
 import showroomz.domain.contract.repository.ContractRepository;
 import showroomz.domain.market.entity.Market;
 import showroomz.domain.member.seller.entity.Seller;
@@ -27,7 +28,7 @@ import java.util.UUID;
  * <ul>
  *   <li>파기 — 담당자명 · 연락처 · 로그인 이메일 · 사이트 · 사업자 정보 · 정산 정보 · 세금계산서 이메일 · 서류 이미지</li>
  *   <li>보존 — 브랜드명 · 회원번호 · 가입일 · 입점 승인일 · 배송 · 반품 정책 전부(남은 반품의 비용 기준) · CS 번호 · 주문 · 정산 · 계약 · 이력 · 메모</li>
- *   <li>차단 — 로그인(이메일 자리표시자 · 비밀번호 폐기 · 리프레시 토큰 삭제) · 상품 전건 미진열 · 작성중 계약 삭제 · 남은 연결 전건 종료</li>
+ *   <li>차단 — 로그인(이메일 자리표시자 · 비밀번호 폐기 · 리프레시 토큰 삭제) · 상품 전건 미진열 · 작성중 계약 삭제 · 남은 연결 전건 종료 · 기다리는 연결 요청 전건 취소</li>
  * </ul>
  */
 @Component
@@ -40,6 +41,8 @@ public class BrandWithdrawalPurger {
     private final ContractRepository contractRepository;
     private final ConnectionRepository connectionRepository;
     private final MessageThreadRepository threadRepository;
+    private final ConnectionRequestService connectionRequestService;
+    private final showroomz.domain.proposal.service.ProposalSendService proposalSendService;
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void purge(Seller seller, Market market, LocalDateTime now) {
@@ -52,6 +55,10 @@ public class BrandWithdrawalPurger {
                 placeholderEmail(seller.getId()), passwordEncoder.encode(UUID.randomUUID().toString()), now);
         market.setBrandSiteUrl(null);
 
+        // 기다리는 연결 요청은 취소하고 쌍은 마감한다(61 설계서 6-7) — 예전에는 연결된 쌍만 끊어 요청 중인 쌍이 스튜디오 요청함에 남았다.
+        // 제안서를 먼저 정리한다 — 보낸 건은 「기한 지남(브랜드 이용 불가)」, 링크는 닫고, 제안서는 지운다. 그 뒤 요청 취소가 붙은 건을 건드리지 않는다.
+        proposalSendService.closeAllForWithdrawnMarket(market.getId(), now);
+        connectionRequestService.cancelAllForWithdrawnMarket(market.getId(), now);
         for (Connection pair : connectionRepository.findConnectedPairsByMarketId(market.getId())) {
             pair.markDisconnected();
             threadRepository.findByConnectionAndKind(pair, ThreadKind.CONNECTION).ifPresent(thread -> thread.dormant());

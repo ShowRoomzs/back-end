@@ -5,6 +5,7 @@ import com.querydsl.core.Tuple;
 import com.querydsl.core.types.Expression;
 import com.querydsl.core.types.Order;
 import com.querydsl.core.types.OrderSpecifier;
+import com.querydsl.core.types.dsl.BooleanExpression;
 import com.querydsl.core.types.dsl.CaseBuilder;
 import com.querydsl.core.types.dsl.Expressions;
 import com.querydsl.core.types.dsl.NumberPath;
@@ -21,10 +22,12 @@ import showroomz.domain.settlement.entity.Settlement;
 import showroomz.domain.settlement.type.PayoutStatus;
 import showroomz.domain.settlement.type.SettlementAdminSort;
 import showroomz.domain.settlement.type.SettlementPartySort;
+import showroomz.domain.settlement.type.SettlementPayee;
 import showroomz.domain.settlement.type.SettlementStatus;
 
 import java.time.LocalDateTime;
 import java.util.Collection;
+import java.util.EnumSet;
 import java.util.List;
 
 import static showroomz.domain.contract.entity.QContract.contract;
@@ -44,7 +47,8 @@ public class SettlementRepositoryImpl implements SettlementRepositoryCustom {
     @Override
     public Page<Settlement> searchForMarket(Long marketId, Collection<SettlementStatus> statuses, String keyword,
                                             SettlementPartySort sort, Pageable pageable) {
-        BooleanBuilder where = new BooleanBuilder(settlement.market.id.eq(marketId)).and(settlement.status.in(statuses));
+        BooleanBuilder where = new BooleanBuilder(settlement.market.id.eq(marketId))
+                .and(partyStatusIn(statuses, SettlementPayee.BRAND));
         String pattern = pattern(keyword);
         if (pattern != null) {
             where.and(contract.title.like(pattern).or(creator.showroomName.like(pattern)));
@@ -55,12 +59,51 @@ public class SettlementRepositoryImpl implements SettlementRepositoryCustom {
     @Override
     public Page<Settlement> searchForCreator(Long creatorId, Collection<SettlementStatus> statuses, String keyword,
                                              SettlementPartySort sort, Pageable pageable) {
-        BooleanBuilder where = new BooleanBuilder(settlement.creator.id.eq(creatorId)).and(settlement.status.in(statuses));
+        BooleanBuilder where = new BooleanBuilder(settlement.creator.id.eq(creatorId))
+                .and(partyStatusIn(statuses, SettlementPayee.CREATOR));
         String pattern = pattern(keyword);
         if (pattern != null) {
             where.and(contract.title.like(pattern).or(market.marketName.like(pattern)));
         }
         return page(where, order(sort, settlement.creatorPayoutAmount), pageable);
+    }
+
+    /**
+     * 수취자 화면 상태 필터 — 확정 뒤에는 <b>내 몫 지급 행</b>으로 고른다({@code SettlementPartyViews#viewerStatus}와 같은 규칙 ·
+     * 수정요청 Y-14 · Z-8 ③). 인플루언서 몫만 실패한 정산은 브랜드의 「지급 완료」에 들어가고 「지급 실패」에는 없다.
+     */
+    private static BooleanExpression partyStatusIn(Collection<SettlementStatus> statuses, SettlementPayee payee) {
+        if (statuses.containsAll(EnumSet.allOf(SettlementStatus.class))) {
+            return null;
+        }
+        BooleanExpression payoutStage = settlement.status.in(SettlementStatus.PAYOUT_SCHEDULED, SettlementStatus.PAID,
+                SettlementStatus.PAYOUT_FAILED);
+        BooleanExpression any = null;
+        int alias = 0;
+        for (SettlementStatus status : statuses) {
+            String a = "partyPayout" + alias++;
+            String b = "partyPayout" + alias++;
+            BooleanExpression one = switch (status) {
+                case REVIEWING, ADJUSTING -> settlement.status.eq(status);
+                case PAYOUT_FAILED -> payoutStage.and(myPayout(a, payee, p -> p.status.eq(PayoutStatus.FAILED)))
+                        .or(settlement.status.eq(SettlementStatus.PAYOUT_FAILED).and(myPayout(b, payee, null).not()));
+                case PAID -> settlement.status.eq(SettlementStatus.PAID)
+                        .or(payoutStage.and(myPayout(a, payee, p -> p.status.in(PayoutStatus.SETTLED))));
+                case PAYOUT_SCHEDULED -> settlement.status.in(SettlementStatus.PAYOUT_SCHEDULED, SettlementStatus.PAYOUT_FAILED)
+                        .and(myPayout(a, payee, p -> p.status.notIn(PayoutStatus.PAID, PayoutStatus.NOT_APPLICABLE, PayoutStatus.FAILED)))
+                        .or(settlement.status.eq(SettlementStatus.PAYOUT_SCHEDULED).and(myPayout(b, payee, null).not()));
+            };
+            any = any == null ? one : any.or(one);
+        }
+        return any == null ? settlement.id.isNull() : any;
+    }
+
+    /** 내 몫 지급 행이 있는가(조건이 있으면 그 조건까지). 서브쿼리마다 별칭을 따로 둔다. */
+    private static BooleanExpression myPayout(String alias, SettlementPayee payee,
+                                              java.util.function.Function<QSettlementPayout, BooleanExpression> condition) {
+        QSettlementPayout mine = new QSettlementPayout(alias);
+        BooleanExpression where = mine.settlementId.eq(settlement.id).and(mine.payee.eq(payee));
+        return JPAExpressions.selectOne().from(mine).where(condition == null ? where : where.and(condition.apply(mine))).exists();
     }
 
     @Override

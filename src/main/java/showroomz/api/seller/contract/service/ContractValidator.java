@@ -56,7 +56,10 @@ public class ContractValidator {
     private static final BigDecimal WARN_REWARD_RATE = BigDecimal.valueOf(40);
     private static final int WARN_PERIOD_DAYS = 14;
     private static final int WARN_START_AHEAD_DAYS = 60;
-    private static final int WARN_ITEM_COUNT = 10;
+    /** 계약 상품 상한(12.15 결정 · 수정요청 AC) — 넘으면 위반이다. */
+    public static final int MAX_ITEM_COUNT = 10;
+    /** 게시 유지 기간 선택지(계약서 제8조③ · 생성규격 v1.4 ⓖ). */
+    public static final Set<Integer> POST_RETENTION_DAYS = Set.of(30, 60, 90);
     private static final int WARN_FIXED_FEE = 1_000_000;
 
     private final ConnectionRepository connectionRepository;
@@ -86,6 +89,7 @@ public class ContractValidator {
         validateFixedFee(contract, violations, warnings);
         validateContent(contract, violations);
         validateSecondaryUse(contract, violations);
+        validateAgreementTerms(contract, violations);
         validateItems(contract, marketId, violations, warnings);
 
         return new Result(List.copyOf(violations), List.copyOf(warnings));
@@ -194,6 +198,19 @@ public class ContractValidator {
         }
     }
 
+    /** 계약서 v1.4 새 칸 — 게시 유지 기간 · 샘플 제공 여부는 계약서에 그대로 인쇄되므로 검토 요청 때 필수다(D14). */
+    private void validateAgreementTerms(Contract contract, List<ContractViolation> violations) {
+        Integer retention = contract.getPostRetentionDays();
+        if (retention == null) {
+            violations.add(ContractViolation.of(ContractViolationCode.POST_RETENTION_REQUIRED, "postRetentionDays"));
+        } else if (!POST_RETENTION_DAYS.contains(retention)) {
+            violations.add(ContractViolation.of(ContractViolationCode.POST_RETENTION_INVALID, "postRetentionDays"));
+        }
+        if (contract.getSampleProvided() == null) {
+            violations.add(ContractViolation.of(ContractViolationCode.SAMPLE_PROVIDED_REQUIRED, "sampleProvided"));
+        }
+    }
+
     private void validateItems(Contract contract, Long marketId,
                                List<ContractViolation> violations, List<ContractWarning> warnings) {
         List<ContractItem> items = contract.getItems();
@@ -201,9 +218,8 @@ public class ContractValidator {
             violations.add(ContractViolation.of(ContractViolationCode.H7, "items"));
             return;
         }
-        if (items.size() > WARN_ITEM_COUNT) {
-            warnings.add(ContractWarning.of(ContractWarningCode.W5,
-                    "상품이 %d건으로 10건을 넘습니다.".formatted(items.size())));
+        if (items.size() > MAX_ITEM_COUNT) {
+            violations.add(ContractViolation.of(ContractViolationCode.ITEM_COUNT_LIMIT, "items"));
         }
 
         Map<Long, Product> products = loadProducts(items);

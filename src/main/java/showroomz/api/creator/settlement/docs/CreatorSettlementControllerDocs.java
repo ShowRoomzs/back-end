@@ -34,7 +34,7 @@ public interface CreatorSettlementControllerDocs {
 
                     **파라미터**
                     - `status` — `REVIEWING` · `ADJUSTING` · `PAYOUT_SCHEDULED` · `PAID` · `PAYOUT_FAILED` 복수 · 생략 시 전부.
-                      분배 실패(`PAYOUT_FAILED` 「분배 실패」)는 지급 완료로 접지 않습니다(2026-11-10)
+                      **상태는 내 몫 지급 결과로 봅니다**(2026-12-20) — 내 몫이 실패했으면 `PAYOUT_FAILED` 「지급 실패」, 내 몫이 끝났으면 상대 몫이 실패해도 `PAID`
                     - `keyword` — 공구명 · 브랜드명 부분 일치
                     - `sort` — `CREATED_DESC`(정산 생성일 최신순 · 기본) · `PAYOUT_DESC`(실지급액 높은순)
                     - `page`(1부터) · `size`(기본 20 · 1~100)
@@ -43,7 +43,7 @@ public interface CreatorSettlementControllerDocs {
                     - `confirmedSalesAmount`(확정 거래액) · `rewardAmount`(판매 리워드) · `creatorPayoutAmount`(실지급액) · `creatorVatAmount`(사업자 부가세)
                     - 리워드율 · 원천징수 · 정산 대상 기간 · 리워드 차감은 목록에 없다(리워드율 · 원천징수 · 기간은 상세에)
                     - `payoutDate` · `payoutDateKind` — **내 행**의 지급 예정일(`SCHEDULED` 「10.12 예정」) · 지급일(`PAID` 「09.02」).
-                      정산 확인 중 · 조정 협의 · 보류 · 지급 확인 중이면 둘 다 null
+                      내 몫 지급 실패면 날짜 없이 `RETRY`(「재지급 예정」) · 정산 확인 중 · 조정 협의 · 보류 · 지급 확인 중이면 둘 다 null
                     """)
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "정산 목록과 페이지 정보",
@@ -75,10 +75,10 @@ public interface CreatorSettlementControllerDocs {
                     | 필드 | 내용 |
                     |---|---|
                     | `totalPaid` | 누적 수령 — 내 행 지급 완료 · 실지급액(세후) |
-                    | `payoutScheduled` | 지급 예정 — 내 행 지급 예정 · 처리 중 · **보류** 합. `nearestDate` 는 보류 건을 빼고 가장 가까운 예정일 |
+                    | `payoutScheduled` | 지급 예정 — 내 행 지급 예정 · 처리 중 · **보류** · **재지급 예정(지급 실패)** 합(재지급 건수는 `retryCount`). `nearestDate` 는 보류 건을 빼고 가장 가까운 예정일 |
                     | `reviewing` | 정산 확인 중 건수 · 요청 가능 창이 열린 것 중 가장 임박한 마감(`nearestDueAt`) |
                     | `adjusting` | 조정 협의 건수 |
-                    | `statusCounts` | 상태 칩 숫자 — 분배 실패는 `PAID` 에 포함 |
+                    | `statusCounts` | 상태 칩 숫자 — 목록 상태와 같은 기준(내 몫). 지급 실패는 `PAYOUT_FAILED` 로 따로 센다 |
                     | `attentionCount` | GNB 「정산 관리」 배지 = 요청 가능 창이 열린 정산 확인 중 + 세금계산서 입력 대기 · 반려. 조정 협의의 「내 응답 필요」는 연결·소통 배지가 센다 |
                     | `payoutCondition` | `TAX_INVOICE_UNVERIFIED` — 지급 예정 중 세금계산서 확인 전이라 보류된 건이 있다(「지급 조건 세금계산서 확인 후」) · 없으면 null |
                     """)
@@ -120,7 +120,7 @@ public interface CreatorSettlementControllerDocs {
                     - `shownAfterConfirm = true`(확정 전) — 내 금액만 보이고 상태는 「확인 기간 후 지급」(`WAITING`) · 「보류 중」(`HELD` — 조정 협의)
                     - 확정 후 — 「10.12 지급 예정」 · 「10.07 지급 완료」 · 0원 행은 「—」
                     - 내 행 보류(`BLOCKED`) — 세금계산서 확인 전이면 카드 상태(「발행 필요」 · 「확인 중」 · 「반려 · 재제출 필요」), 그 밖의 사유면 사유 라벨(`hold.label` — 「계정 이용 정지 · 지급 정지」 · 「정산 계좌 확인 중」)
-                    - 분배 실패는 누구 행이든 「지급 실패 · 재지급 예정」(`FAILED`)으로 보인다 — 정산 상태도 `PAYOUT_FAILED`(2026-11-10)
+                    - 분배 실패는 누구 행이든 「지급 실패 · 재지급 예정」(`FAILED`)으로 보인다 — 정산 상태는 **내 몫이 실패일 때만** `PAYOUT_FAILED`(2026-12-20) · 사유는 `payoutFailure`
 
                     **세금계산서 카드 `taxInvoice.cardStatus`** — `PENDING_INPUT`(발행 필요) · `SUBMITTED`(확인 중) · `REJECTED`(반려 — `rejectReason` 텍스트 표시) ·
                     `VERIFIED`(승인). 「세금계산서 발행 정보」 — `recipient` = 공급받는자 **공구 브랜드**(상호 · 대표자 · 사업자등록번호 · 사업장 주소 · 업태 · 수신 이메일) ·

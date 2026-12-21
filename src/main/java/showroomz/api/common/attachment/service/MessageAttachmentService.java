@@ -89,6 +89,21 @@ public class MessageAttachmentService {
     }
 
     /**
+     * 이미 올라간 객체를 대화방 첨부로 들인다(61 설계서 2-6 · 4-2) — 03a 보내기 창에서 받는 사람을 고르기 전에 올린 대기 첨부가
+     * 이미 연결된 사람에게 가는 경우. 객체는 복사하지 않고 같은 키를 가리킨다(대기 첨부 행은 MOVED 로 바뀌어 정리 배치가 지우지 않는다).
+     */
+    @Transactional
+    public MessageAttachment adoptUploaded(MessageThread thread, ParticipantType uploaderType, Long uploaderId, String s3Key,
+                                           String originalName, String extension, String contentType, long sizeBytes) {
+        AttachmentType type = AllowedAttachmentExtensions.resolve(originalName);
+        MessageAttachment attachment = MessageAttachment.pending(thread, uploaderType, uploaderId,
+                type == null ? AttachmentType.DOCUMENT : type, s3Key, buildFileUrl(s3Key), originalName, extension, contentType,
+                sizeBytes);
+        attachment.markUploaded(sizeBytes, contentType, null);
+        return attachmentRepository.save(attachment);
+    }
+
+    /**
      * §4-1 ③ — HeadObject로 실제 업로드 크기·Content-Type을 재확인한다. 검증에 실패해도 예외를 던지지
      * 않고 REJECTED 상태로 응답한다 — 여기서 예외를 던지면 같은 트랜잭션의 markRejected()가 롤백돼
      * 버려야 할 PENDING 행이 그대로 남기 때문이다(REJECTED로 남겨야 감사·정리 대상이 된다, §4-6).

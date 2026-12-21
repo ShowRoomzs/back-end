@@ -21,7 +21,8 @@ import java.util.stream.Stream;
  * 활동 로그 1년 보관 정리(12-03new 수정요청 I-3 · 처리방침 「방문자 식별값 · 게시물 노출 · 쇼룸 방문 · 상품 상세 조회 기록 — 수집일부터 1년」).
  *
  * <ol>
- *     <li>기간이 끝난 공구의 유입 숫자를 확정값으로 저장한다(I-5 · {@link GroupBuyTrafficSnapshotService}).</li>
+ *     <li>기간이 끝난 공구의 유입 숫자를 확정값으로 저장한다(I-5 · {@link GroupBuyTrafficSnapshotService}). 일별 · 시간대 값도 같이 남긴다(61 수정계획 8-2).
+ *     이 기능 전에 확정값만 저장된 공구는 원본이 남아 있는 동안 나눠 채운다(백필).</li>
  *     <li>지울 경계 = 오늘 − 1년의 0시. 확정값이 아직 없는 공구가 그 전에 시작했으면 그 공구 시작일 0시로 당긴다 — 그 공구 성과에 필요한 로그를 남긴다.</li>
  *     <li>경계 전까지 하루씩: 게시물 일자별 집계(I-5) → 그날까지 원본 로그 삭제 → 진행 상태({@code raw_floor}) 갱신을 한 트랜잭션으로 한다.</li>
  * </ol>
@@ -65,7 +66,7 @@ public class ActivityLogRetentionService {
         this.tx = new TransactionTemplate(transactionManager);
     }
 
-    public record Result(int snapshots, int days, long deletedRows, LocalDateTime rawFloor) {
+    public record Result(int snapshots, int breakdowns, int days, long deletedRows, LocalDateTime rawFloor) {
     }
 
     public Result run(LocalDateTime now) {
@@ -73,6 +74,18 @@ public class ActivityLogRetentionService {
         for (int round = 0; round < MAX_SNAPSHOT_ROUNDS; round++) {
             int saved = snapshotService.captureClosed(now);
             snapshots += saved;
+            if (saved < GroupBuyTrafficSnapshotService.BATCH_SIZE) {
+                break;
+            }
+        }
+
+        LocalDateTime kept = stateRepository.findById(ActivityLogRetentionState.KEY)
+                .map(ActivityLogRetentionState::getRawFloor)
+                .orElse(LocalDateTime.of(2000, 1, 1, 0, 0));
+        int breakdowns = 0;
+        for (int round = 0; round < MAX_SNAPSHOT_ROUNDS; round++) {
+            int saved = snapshotService.backfillBreakdown(kept, now);
+            breakdowns += saved;
             if (saved < GroupBuyTrafficSnapshotService.BATCH_SIZE) {
                 break;
             }
@@ -88,7 +101,7 @@ public class ActivityLogRetentionService {
                 .map(ActivityLogRetentionState::getRawFloor)
                 .orElseGet(this::earliestLogDay);
         if (floor == null) {
-            return new Result(snapshots, 0, 0, null);
+            return new Result(snapshots, breakdowns, 0, 0, null);
         }
         int days = 0;
         long deleted = 0;
@@ -99,7 +112,7 @@ public class ActivityLogRetentionService {
             floor = floor.plusDays(1);
             days++;
         }
-        return new Result(snapshots, days, deleted, days > 0 ? floor : null);
+        return new Result(snapshots, breakdowns, days, deleted, days > 0 ? floor : null);
     }
 
     private long closeDay(LocalDate day, LocalDateTime now) {

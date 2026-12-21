@@ -26,9 +26,9 @@ public class ActivityLogRetentionScheduler {
     public void tick() {
         try {
             ActivityLogRetentionService.Result result = retentionService.run(LocalDateTime.now());
-            if (result.snapshots() > 0 || result.days() > 0) {
-                log.info("활동 로그 보관 정리 - 공구 확정값 {}건 · 집계 {}일 · 원본 삭제 {}행 · 경계 {}",
-                        result.snapshots(), result.days(), result.deletedRows(), result.rawFloor());
+            if (result.snapshots() > 0 || result.breakdowns() > 0 || result.days() > 0) {
+                log.info("활동 로그 보관 정리 - 공구 확정값 {}건 · 일별 · 시간대 백필 {}건 · 집계 {}일 · 원본 삭제 {}행 · 경계 {}",
+                        result.snapshots(), result.breakdowns(), result.days(), result.deletedRows(), result.rawFloor());
             }
         } catch (Exception e) {
             log.error("활동 로그 보관 정리 실패", e);

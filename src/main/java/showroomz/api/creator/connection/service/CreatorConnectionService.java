@@ -1,28 +1,18 @@
 package showroomz.api.creator.connection.service;
 
-import showroomz.domain.message.entity.MessageThread;
-import showroomz.domain.notification.type.NotificationType;
-import showroomz.domain.notification.type.NotificationTargetType;
-import showroomz.domain.notification.type.NotificationActorType;
-import showroomz.domain.notification.service.NotificationPublisher;
-import showroomz.domain.notification.service.NotificationCommand;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import showroomz.api.app.user.repository.UserRepository;
-import showroomz.domain.member.creator.service.CreatorSanctionGuard;
 import showroomz.api.creator.connection.dto.ConnectionCodeResponse;
 import showroomz.api.creator.connection.dto.ConnectionRequestItem;
 import showroomz.api.creator.connection.type.ConnectionRequestStatusFilter;
-import showroomz.domain.connection.entity.Connection;
 import showroomz.domain.connection.repository.ConnectionRepository;
-import showroomz.domain.connection.type.ConnectionStatus;
-import showroomz.domain.connection.type.ConnectionType;
+import showroomz.domain.connection.service.ConnectionRequestService;
 import showroomz.domain.member.creator.entity.Creator;
 import showroomz.domain.member.creator.repository.CreatorRepository;
 import showroomz.domain.member.user.entity.Users;
-import showroomz.domain.message.service.MessageThreadService;
 import showroomz.global.dto.PageResponse;
 import showroomz.global.dto.PagingRequest;
 import showroomz.global.error.exception.BusinessException;
@@ -34,12 +24,10 @@ import showroomz.global.utils.ConnectionCodeGenerator;
 @Transactional(readOnly = true)
 public class CreatorConnectionService {
 
-    private final NotificationPublisher notificationPublisher;
+    private final ConnectionRequestService connectionRequestService;
     private final ConnectionRepository connectionRepository;
     private final UserRepository userRepository;
     private final CreatorRepository creatorRepository;
-    private final MessageThreadService messageThreadService;
-    private final CreatorSanctionGuard sanctionGuard;
 
     /**
      * §14-3 요청함 탭 — 받은 연결 요청 목록(브랜드가 발신 주체, §13-6).
@@ -73,35 +61,20 @@ public class CreatorConnectionService {
         return keyword.trim();
     }
 
-    /** §14-4 수락 — 연결됨으로 전이 + 스레드 활성화(신규 생성 또는 DORMANT→OPEN, §13-4). */
+    /** 옛 수락 경로(7-6 별칭 — 쌍 id) — 그 쌍의 기다리는 요청을 찾아 새 요청 서비스로 넘긴다(연결만 수락). */
     @Transactional
     public void accept(String creatorEmail, Long connectionId) {
-        Connection connection = getMyRequestedConnection(creatorEmail, connectionId);
-        // 탈퇴 신청 심사 중에는 새 연결 수락 차단(스튜디오 S7 · 53 설계서 4-2).
-        sanctionGuard.requireCanAcceptConnection(connection.getCreator());
-        // 요청한 브랜드가 정지 중이면 수락하지 않는다 — 상대 사정은 밝히지 않는다(ui-studio-13 rev.1 · 1017 설계서 8-6).
-        if (connection.getMarket().isSuspended()) {
-            throw new BusinessException(ErrorCode.BRAND_COUNTERPARTY_SUSPENDED);
-        }
-        connection.markConnected();
-        MessageThread thread = messageThreadService.activateThread(connection);
-        notifyBrand(connection, NotificationType.CONNECTION_ACCEPTED, "연결 요청을 수락했습니다", thread.getId());
+        Creator creator = getMyCreator(creatorEmail);
+        Long requestId = connectionRequestService.findPendingRequestId(creator, connectionId);
+        connectionRequestService.accept(creator, requestId, false, java.time.LocalDateTime.now());
     }
 
-    /** §14-4 거절 — 해제(거절) 상태로 전이. */
+    /** 옛 거절 경로(7-6 별칭 — 쌍 id). */
     @Transactional
     public void reject(String creatorEmail, Long connectionId) {
-        Connection connection = getMyRequestedConnection(creatorEmail, connectionId);
-        connection.markRejected();
-        notifyBrand(connection, NotificationType.CONNECTION_REJECTED, "연결 요청을 거절했습니다", null);
-    }
-
-    /** 파트너 알림 「연결·소통 › 해당 인플루언서 스레드」(16 알림 표). */
-    private void notifyBrand(Connection connection, NotificationType type, String sentence, Long threadId) {
-        String showroom = connection.getCreator().getShowroomName();
-        notificationPublisher.publish(NotificationCommand.toSeller(connection.getMarket().getId(), type)
-                .actorType(NotificationActorType.CREATOR).actorName(showroom).title(sentence)
-                .targetType(NotificationTargetType.THREAD).targetId(threadId).build());
+        Creator creator = getMyCreator(creatorEmail);
+        Long requestId = connectionRequestService.findPendingRequestId(creator, connectionId);
+        connectionRequestService.reject(creator, requestId, java.time.LocalDateTime.now());
     }
 
     public ConnectionCodeResponse getMyConnectionCode(String creatorEmail) {
@@ -116,20 +89,6 @@ public class CreatorConnectionService {
         String newCode = ConnectionCodeGenerator.generateUnique(creatorRepository::existsByConnectionCode);
         creator.reissueConnectionCode(newCode);
         return new ConnectionCodeResponse(creator.getConnectionCode(), creator.getConnectionCodeIssuedAt());
-    }
-
-    private Connection getMyRequestedConnection(String creatorEmail, Long connectionId) {
-        Creator creator = getMyCreator(creatorEmail);
-        Connection connection = connectionRepository.findById(connectionId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.CONNECTION_NOT_FOUND));
-
-        if (connection.getType() != ConnectionType.PAIR || !connection.getCreator().getId().equals(creator.getId())) {
-            throw new BusinessException(ErrorCode.CONNECTION_ACCESS_DENIED);
-        }
-        if (connection.getStatus() != ConnectionStatus.REQUESTED) {
-            throw new BusinessException(ErrorCode.CONNECTION_INVALID_STATUS);
-        }
-        return connection;
     }
 
     private Creator getMyCreator(String creatorEmail) {

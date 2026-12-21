@@ -71,7 +71,7 @@ public class GroupBuyTerminator {
         Long id = groupBuy.getId();
         // 기간 종료는 종료 시각도 UPDATE 조건으로 다시 본다 — 대상을 고른 뒤 연장이 수락됐으면 0행이다(31 설계 5-1).
         int changed = t.requireDue()
-                ? groupBuyRepository.transitionIfDue(id, t.from(), t.to(), now)
+                ? groupBuyRepository.transitionIfDue(id, t.from(), t.to(), now.truncatedTo(java.time.temporal.ChronoUnit.SECONDS))
                 : groupBuyRepository.transition(id, t.from(), t.to());
         if (changed != 1) {
             return false;
@@ -119,7 +119,7 @@ public class GroupBuyTerminator {
      * 종결 한 건의 명세.
      *
      * @param noticeFate      남아 있는 NOTICED 통지를 무엇으로 닫는가 — 긴급만 SUPERSEDED
-     * @param requireDue      기간 종료 — {@code end_at <= now}를 UPDATE 조건에 건다
+     * @param requireDue      기간 종료 — {@code end_at < now(초 단위)}를 UPDATE 조건에 건다
      */
     public record Termination(
             Set<GroupBuyStatus> from,

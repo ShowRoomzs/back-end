@@ -1,0 +1,147 @@
+-- 공구 제안서(dev/제안서/61_제안서_연결요청_BE_설계서.md 2-1 ~ 2-5 · P1 ~ P3).
+--
+--   · proposal             — 원본. 브랜드가 고칠 수 있다. 살아 있는 것은 브랜드당 10개(서비스 판정). 지우면 deleted_at 만 적는다(보낸 건 · 사본이 가리킨다).
+--   · proposal_item        — 원본의 상품 행(1 ~ 10). 저장할 때 통째로 바꾼다.
+--   · proposal_snapshot    — 보낸 때 사본(JSON). 받는 사람에게 보이는 것은 늘 사본이다. 내용 해시가 같으면 다시 쓴다.
+--   · proposal_send        — 제안서 하나를 한 사람에게 한 번 보낸 것. 상태 · 회신 기한 · 보낸 길이 여기 있다.
+--   · proposal_invite_link — 미가입 초대 코드 링크(전용 · 공용).
+-- 회원 표(market · creator · users)를 가리키는 열에는 FK 를 걸지 않는다(설계서 2절 — notification.recipient_id 와 같은 방식).
+
+CREATE TABLE `proposal` (
+    `proposal_id`                BIGINT        NOT NULL AUTO_INCREMENT,
+    `market_id`                  BIGINT        NOT NULL,
+    `title`                      VARCHAR(30)   NOT NULL,
+    `reply_days`                 INT           NOT NULL COMMENT '7, 14, 30',
+    `contact_name`               VARCHAR(30)   NOT NULL,
+    `contact_email`              VARCHAR(100)  NOT NULL,
+    `contact_phone`              VARCHAR(20)   NULL,
+    `contact_phone_visible`      BIT(1)        NOT NULL DEFAULT 0,
+    `achievements`               VARCHAR(60)   NULL,
+    `price_negotiable`           BIT(1)        NOT NULL DEFAULT 0,
+    `consumer_benefit`           VARCHAR(60)   NULL,
+    `fixed_fee_amount`           INT           NULL COMMENT 'NULL = 없음',
+    `period_type`                VARCHAR(10)   NOT NULL COMMENT 'DATES, DAYS',
+    `period_start_date`          DATE          NULL,
+    `period_end_date`            DATE          NULL,
+    `period_days`                INT           NULL,
+    `period_negotiable`          BIT(1)        NOT NULL DEFAULT 0,
+    `sample_type`                VARCHAR(20)   NOT NULL COMMENT 'ADVANCE, AFTER_CONFIRM, NONE',
+    `sample_composition`         VARCHAR(40)   NULL,
+    `sched_sample_offset_days`   INT           NULL COMMENT 'NULL = 자동 간격',
+    `sched_draft_days_before`    INT           NULL,
+    `sched_contract_days_before` INT           NULL,
+    `content_feed_count`         INT           NOT NULL DEFAULT 0,
+    `content_reels_count`        INT           NOT NULL DEFAULT 0,
+    `content_story_count`        INT           NOT NULL DEFAULT 0,
+    `post_timing`                VARCHAR(20)   NOT NULL COMMENT 'OPEN_DAY, DAY_BEFORE, FREE',
+    `teaser_story`               VARCHAR(20)   NOT NULL COMMENT 'NONE, TWO_DAYS_BEFORE, DAY_BEFORE',
+    `post_retention_days`        INT           NULL COMMENT 'NULL = 정하지 않음',
+    `highlights`                 VARCHAR(100)  NULL,
+    `must_include`               VARCHAR(100)  NULL,
+    `avoid_expressions`          VARCHAR(100)  NULL,
+    `pre_review`                 BIT(1)        NOT NULL DEFAULT 0,
+    `revision_count`             INT           NULL,
+    `price_disclosure`           VARCHAR(20)   NOT NULL COMMENT 'ALLOWED, LINK_ONLY',
+    `secondary_use`              BIT(1)        NOT NULL DEFAULT 0,
+    `secondary_use_months`       INT           NULL,
+    `prepared_quantity`          INT           NULL,
+    `note`                       VARCHAR(500)  NULL,
+    `public_link_closed_at`      DATETIME(6)   NULL,
+    `version`                    BIGINT        NOT NULL DEFAULT 0,
+    `deleted_at`                 DATETIME(6)   NULL,
+    `created_at`                 DATETIME(6)   NOT NULL,
+    `modified_at`                DATETIME(6)   NOT NULL,
+    PRIMARY KEY (`proposal_id`),
+    KEY `idx_proposal_market` (`market_id`, `deleted_at`, `modified_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `proposal_item` (
+    `proposal_item_id` BIGINT       NOT NULL AUTO_INCREMENT,
+    `proposal_id`      BIGINT       NOT NULL,
+    `product_id`       BIGINT       NOT NULL,
+    `sort_order`       INT          NOT NULL,
+    `group_buy_price`  INT          NOT NULL,
+    `reward_rate`      DECIMAL(4,1) NOT NULL,
+    `feature1`         VARCHAR(30)  NULL,
+    `feature2`         VARCHAR(30)  NULL,
+    `feature3`         VARCHAR(30)  NULL,
+    PRIMARY KEY (`proposal_item_id`),
+    UNIQUE KEY `uk_proposal_item_product` (`proposal_id`, `product_id`),
+    CONSTRAINT `fk_proposal_item_proposal` FOREIGN KEY (`proposal_id`) REFERENCES `proposal` (`proposal_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `proposal_snapshot` (
+    `snapshot_id`  BIGINT      NOT NULL AUTO_INCREMENT,
+    `proposal_id`  BIGINT      NOT NULL,
+    `content_hash` VARCHAR(64) NOT NULL COMMENT 'SHA-256(content)',
+    `content`      MEDIUMTEXT  NOT NULL COMMENT 'JSON — 설계서 3-6',
+    `created_at`   DATETIME(6) NOT NULL,
+    PRIMARY KEY (`snapshot_id`),
+    UNIQUE KEY `uk_proposal_snapshot_hash` (`proposal_id`, `content_hash`),
+    CONSTRAINT `fk_proposal_snapshot_proposal` FOREIGN KEY (`proposal_id`) REFERENCES `proposal` (`proposal_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `proposal_send` (
+    `send_id`                BIGINT       NOT NULL AUTO_INCREMENT,
+    `proposal_id`            BIGINT       NOT NULL,
+    `market_id`              BIGINT       NOT NULL,
+    `snapshot_id`            BIGINT       NOT NULL,
+    `creator_id`             BIGINT       NULL COMMENT '입점 인플루언서 · 미가입이 승인되면 채움',
+    `recipient_handle`       VARCHAR(30)  NULL COMMENT '미가입 받는 사람(정리한 값)',
+    `applicant_user_id`      BIGINT       NULL COMMENT '링크로 신청 · 로그인한 사용자',
+    `recipient_key`          VARCHAR(40)  NOT NULL COMMENT 'C:{creatorId}, H:{handle}, U:{userId}',
+    `channel`                VARCHAR(20)  NOT NULL COMMENT 'CONNECTION_REQUEST, THREAD, PDF, LINK, GUIDE_TEXT, PUBLIC_LINK',
+    `status`                 VARCHAR(20)  NOT NULL COMMENT 'PENDING, LINK_OPENED, APPLIED, ACCEPTED, REJECTED, EXPIRED, CANCELED',
+    `message`                VARCHAR(200) NULL,
+    `reply_deadline_at`      DATETIME(6)  NULL,
+    `sent_at`                DATETIME(6)  NOT NULL,
+    `last_sent_at`           DATETIME(6)  NOT NULL,
+    `link_opened_at`         DATETIME(6)  NULL,
+    `applied_at`             DATETIME(6)  NULL,
+    `responded_at`           DATETIME(6)  NULL,
+    `canceled_at`            DATETIME(6)  NULL,
+    `expired_at`             DATETIME(6)  NULL,
+    `cancel_reason`          VARCHAR(30)  NULL,
+    `expire_reason`          VARCHAR(30)  NULL,
+    `connection_request_id`  BIGINT       NULL,
+    `thread_id`              BIGINT       NULL,
+    `thread_message_id`      BIGINT       NULL,
+    `invite_link_id`         BIGINT       NULL,
+    `creator_application_id` BIGINT       NULL,
+    `created_at`             DATETIME(6)  NOT NULL,
+    `modified_at`            DATETIME(6)  NOT NULL,
+    PRIMARY KEY (`send_id`),
+    KEY `idx_proposal_send_recipient` (`proposal_id`, `recipient_key`, `send_id`),
+    KEY `idx_proposal_send_proposal_status` (`proposal_id`, `status`),
+    KEY `idx_proposal_send_creator` (`creator_id`, `status`),
+    KEY `idx_proposal_send_deadline` (`status`, `reply_deadline_at`),
+    KEY `idx_proposal_send_application` (`creator_application_id`),
+    KEY `idx_proposal_send_thread` (`thread_id`),
+    CONSTRAINT `fk_proposal_send_proposal` FOREIGN KEY (`proposal_id`) REFERENCES `proposal` (`proposal_id`),
+    CONSTRAINT `fk_proposal_send_snapshot` FOREIGN KEY (`snapshot_id`) REFERENCES `proposal_snapshot` (`snapshot_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `proposal_invite_link` (
+    `link_id`          BIGINT       NOT NULL AUTO_INCREMENT,
+    `code`             VARCHAR(12)  NOT NULL,
+    `proposal_id`      BIGINT       NOT NULL,
+    `snapshot_id`      BIGINT       NOT NULL,
+    `market_id`        BIGINT       NOT NULL,
+    `kind`             VARCHAR(20)  NOT NULL COMMENT 'DEDICATED, PUBLIC',
+    `send_id`          BIGINT       NULL COMMENT '전용 링크의 보낸 건',
+    `recipient_handle` VARCHAR(30)  NULL,
+    `message`          VARCHAR(200) NULL,
+    `status`           VARCHAR(20)  NOT NULL COMMENT 'OPEN, CLOSED',
+    `closed_reason`    VARCHAR(30)  NULL COMMENT 'DECLINED, SEND_ENDED, PROPOSAL_DELETED, PUBLIC_CLOSED, BRAND_UNAVAILABLE',
+    `claimed_user_id`  BIGINT       NULL,
+    `claimed_at`       DATETIME(6)  NULL,
+    `first_opened_at`  DATETIME(6)  NULL,
+    `closed_at`        DATETIME(6)  NULL,
+    `created_at`       DATETIME(6)  NOT NULL,
+    `modified_at`      DATETIME(6)  NOT NULL,
+    PRIMARY KEY (`link_id`),
+    UNIQUE KEY `uk_proposal_invite_link_code` (`code`),
+    KEY `idx_proposal_invite_link_proposal` (`proposal_id`, `kind`, `status`),
+    KEY `idx_proposal_invite_link_send` (`send_id`),
+    CONSTRAINT `fk_proposal_invite_link_proposal` FOREIGN KEY (`proposal_id`) REFERENCES `proposal` (`proposal_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

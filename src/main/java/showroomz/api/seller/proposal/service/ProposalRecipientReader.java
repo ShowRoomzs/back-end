@@ -1,0 +1,109 @@
+package showroomz.api.seller.proposal.service;
+
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
+import showroomz.api.seller.proposal.dto.ProposalRecipientItem;
+import showroomz.domain.member.creator.entity.Creator;
+import showroomz.domain.member.creator.repository.CreatorRepository;
+import showroomz.domain.member.user.entity.Users;
+import showroomz.api.app.user.repository.UserRepository;
+import showroomz.domain.proposal.entity.ProposalSend;
+import showroomz.domain.proposal.repository.ProposalSendRepository;
+import showroomz.domain.proposal.type.ProposalRecipientTab;
+import showroomz.domain.proposal.type.ProposalSendStatus;
+
+import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+/**
+ * 「한 사람 = 한 줄」(61 설계서 0-3 · 2-4) — {@code recipient_key} 별 최신 건만. 쿼리 2번(최신 id 묶음 → 행)이고 창 함수는 쓰지 않는다.
+ * 숫자(수락 · 거절)도 이 줄에서 센다 — 같은 사람에게 거절 뒤 다시 보내 수락받으면 수락 1로 센다(Q1).
+ */
+@Component
+@RequiredArgsConstructor
+public class ProposalRecipientReader {
+
+    private final ProposalSendRepository sendRepository;
+    private final CreatorRepository creatorRepository;
+    private final UserRepository userRepository;
+
+    /** 제안서마다 사람별 최신 건(최근 보낸 순). */
+    public Map<Long, List<ProposalSend>> latestPerRecipient(Collection<Long> proposalIds) {
+        if (proposalIds.isEmpty()) {
+            return Map.of();
+        }
+        List<Long> ids = sendRepository.findLatestIdsPerRecipientIn(proposalIds);
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        return sendRepository.findByIdInOrderByIdDesc(ids).stream()
+                .collect(Collectors.groupingBy(ProposalSend::getProposalId));
+    }
+
+    public List<ProposalSend> latestPerRecipient(Long proposalId) {
+        return latestPerRecipient(List.of(proposalId)).getOrDefault(proposalId, List.of());
+    }
+
+    public static long count(List<ProposalSend> latest, ProposalSendStatus status, LocalDateTime now) {
+        return latest.stream().filter(s -> s.displayStatus(now) == status).count();
+    }
+
+    public static Map<ProposalRecipientTab, Long> tabs(List<ProposalSend> latest, LocalDateTime now) {
+        Map<ProposalRecipientTab, Long> tabs = new EnumMap<>(ProposalRecipientTab.class);
+        for (ProposalRecipientTab tab : ProposalRecipientTab.values()) {
+            tabs.put(tab, latest.stream().filter(s -> tab.getStatuses().contains(s.displayStatus(now))).count());
+        }
+        return tabs;
+    }
+
+    /** 줄 조립 — 받는 사람(입점 · 미가입 · 신청자)을 한 번에 읽는다. keyword 는 이름 · @handle 부분 일치. */
+    public List<ProposalRecipientItem> toItems(List<ProposalSend> sends, String keyword, LocalDateTime now) {
+        Map<Long, Creator> creators = creatorRepository.findAllById(sends.stream().map(ProposalSend::getCreatorId)
+                        .filter(Objects::nonNull).distinct().toList()).stream()
+                .collect(Collectors.toMap(Creator::getId, Function.identity()));
+        Map<Long, Users> users = userRepository.findAllById(sends.stream()
+                        .filter(s -> s.getCreatorId() == null && s.getApplicantUserId() != null)
+                        .map(ProposalSend::getApplicantUserId).distinct().toList()).stream()
+                .collect(Collectors.toMap(Users::getId, Function.identity()));
+        String q = keyword == null || keyword.isBlank() ? null : keyword.strip().toLowerCase(Locale.ROOT).replaceFirst("^@", "");
+        return sends.stream()
+                .map(s -> new ProposalRecipientItem(s.getId(), recipientOf(s, creators, users), s.getChannel(), s.getSentAt(),
+                        s.displayStatus(now), s.getStatusAt(), s.getReplyDeadlineAt(),
+                        s.getStatus() == ProposalSendStatus.ACCEPTED ? s.getThreadId() : null))
+                .filter(i -> q == null || matches(i.recipient(), q))
+                .toList();
+    }
+
+    private static boolean matches(ProposalRecipientItem.Recipient r, String q) {
+        return (r.name() != null && r.name().toLowerCase(Locale.ROOT).contains(q))
+                || (r.handle() != null && r.handle().toLowerCase(Locale.ROOT).contains(q));
+    }
+
+    private static ProposalRecipientItem.Recipient recipientOf(ProposalSend s, Map<Long, Creator> creators, Map<Long, Users> users) {
+        if (s.getCreatorId() != null) {
+            Creator c = creators.get(s.getCreatorId());
+            if (c == null) {
+                return new ProposalRecipientItem.Recipient("CREATOR", s.getCreatorId(), null, "탈퇴한 쇼룸", null, false, true);
+            }
+            String image = c.getProfileImageUrl() != null ? c.getProfileImageUrl()
+                    : c.getUser() == null ? null : c.getUser().getProfileImageUrl();
+            return new ProposalRecipientItem.Recipient("CREATOR", c.getId(), c.getShowroomAddress(),
+                    c.isWithdrawn() ? "탈퇴한 쇼룸" : c.getShowroomName(), c.isWithdrawn() ? null : image, false, c.isWithdrawn());
+        }
+        if (s.getRecipientHandle() != null) {
+            return new ProposalRecipientItem.Recipient("HANDLE", null, s.getRecipientHandle(), "@" + s.getRecipientHandle(),
+                    null, true, false);
+        }
+        Users u = s.getApplicantUserId() == null ? null : users.get(s.getApplicantUserId());
+        return new ProposalRecipientItem.Recipient("APPLICANT", null, null,
+                u == null || u.getNickname() == null ? "가입 신청자" : u.getNickname(), u == null ? null : u.getProfileImageUrl(),
+                true, false);
+    }
+}

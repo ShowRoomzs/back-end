@@ -144,7 +144,7 @@ public record CreatorGroupBuyDetailResponse(
 
     public record FixedFee(
             @Schema(description = "고정 지급비(원) — 없으면 null", example = "300000", nullable = true) Integer amount,
-            @Schema(description = "지급 시점 — POST_REGISTERED(공구 게시물 등록 후) · GROUP_BUY_ENDED(공구 종료 후) · "
+            @Schema(description = "지급 시점 — CONTRACT_SIGNED(계약 체결 후) · POST_REGISTERED(공구 게시물 등록 후) · GROUP_BUY_ENDED(공구 종료 후) · "
                     + "SETTLEMENT_COMPLETED(정산 완료 후)", example = "POST_REGISTERED", nullable = true)
             FixedFeeTrigger trigger,
             @Schema(example = "공구 게시물 등록 후", nullable = true) String triggerLabel,

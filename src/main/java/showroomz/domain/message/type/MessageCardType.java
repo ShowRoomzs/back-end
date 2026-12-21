@@ -44,6 +44,19 @@ public enum MessageCardType {
     /** 운영자 정지 해제. */
     ACCOUNT_SUSPENSION_RELEASED("정지 해제"),
 
+    // 연결 요청 · 제안서(61 설계서 5-6) — 이름은 CONNECTION_REQUEST_ · PROPOSAL_ 로 시작한다(isSettlementAdjustment 의 앞부분 판정과 겹치지 않게).
+    /**
+     * 연결 요청 수락 — 연결된 대화방의 첫 카드(04 A12 · 스튜디오 S14). 요청 메시지 · 첨부 · 수락 시각을 스냅샷({@code detail.connectionRequest})으로 남긴다.
+     * 버튼 없음. 붙은 제안서의 상태 줄은 P2 에서 참조 행으로 붙는다.
+     */
+    CONNECTION_REQUEST_ACCEPTED("연결 요청 수락"),
+    /** 제안서 카드(04 A16 · 스튜디오 S14) — 사본 요약(detail.proposalSend) + 상태 줄 · 버튼은 조회 때 보낸 건 행에서 붙는다. */
+    PROPOSAL_SENT("제안서"),
+    /** 회색 한 줄(버튼 없음) — 수락 · 거절 · 보내기 취소. */
+    PROPOSAL_ACCEPTED("제안 수락"),
+    PROPOSAL_REJECTED("제안 거절"),
+    PROPOSAL_CANCELED("제안 보내기 취소"),
+
     /**
      * 소통 스레드 자동 안내(개편정리 12-10 2-4) — 계약 · 공구 · 정산 이벤트를 1:1 스레드에, 플랫폼 이벤트(과세유형 · 사업자 전환)를 운영팀 채널에.
      * 종류는 {@code event_code}, 문장은 {@code content} · {@code detail.event.text}. 버튼 없음 · 링크만.
@@ -51,6 +64,11 @@ public enum MessageCardType {
     THREAD_EVENT("자동 안내");
 
     private final String title;
+
+    /** 제안서 카드 · 회색 한 줄(61 설계서 5-6). */
+    public boolean isProposal() {
+        return name().startsWith("PROPOSAL_");
+    }
 
     public boolean isSettlementAdjustment() {
         return name().startsWith("SETTLEMENT_ADJUSTMENT_");

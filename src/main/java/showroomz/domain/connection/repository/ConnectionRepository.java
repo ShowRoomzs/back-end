@@ -2,7 +2,9 @@ package showroomz.domain.connection.repository;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -26,6 +28,19 @@ public interface ConnectionRepository extends JpaRepository<Connection, Long> {
     Optional<Connection> findByTypeAndMarketAndCreator(ConnectionType type, Market market, Creator creator);
 
     Optional<Connection> findByTypeAndMarket(ConnectionType type, Market market);
+
+    /**
+     * 쌍 행을 잠가 읽는다 — 연결 요청 · 수락 · 거절 · 취소 · 마감 · 탈퇴 정리가 모두 이 잠금을 먼저 잡는다(61 설계서 4-4 · 잠금 순서
+     * {@code connection → proposal → proposal_send}). 「쌍당 기다리는 요청 1건」을 이 잠금으로 지킨다.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT c FROM Connection c WHERE c.type = showroomz.domain.connection.type.ConnectionType.PAIR " +
+           "AND c.market.id = :marketId AND c.creator.id = :creatorId")
+    Optional<Connection> findPairForUpdate(@Param("marketId") Long marketId, @Param("creatorId") Long creatorId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT c FROM Connection c WHERE c.id = :id")
+    Optional<Connection> findByIdForUpdate(@Param("id") Long id);
 
     Optional<Connection> findByTypeAndCreator(ConnectionType type, Creator creator);
 

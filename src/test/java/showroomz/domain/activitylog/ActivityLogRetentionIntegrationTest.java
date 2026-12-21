@@ -8,6 +8,7 @@ import showroomz.api.common.settlement.SettlementTestSupport;
 import showroomz.domain.activitylog.service.ActivityLogFloor;
 import showroomz.domain.activitylog.service.ActivityLogRetentionService;
 import showroomz.domain.groupbuy.type.GroupBuyPostReviewStatus;
+import showroomz.domain.performance.service.GroupBuyTrafficSnapshotService;
 import showroomz.domain.post.entity.PostImpression;
 import showroomz.domain.post.repository.PostImpressionRepository;
 import showroomz.domain.post.service.PostMetricsService;
@@ -17,6 +18,7 @@ import showroomz.domain.product.type.ProductDetailViewSource;
 import showroomz.domain.showroom.entity.ShowroomVisit;
 import showroomz.domain.showroom.repository.ShowroomVisitRepository;
 import showroomz.domain.showroom.type.ShowroomVisitSource;
+import showroomz.global.utils.KstDates;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -33,6 +35,7 @@ class ActivityLogRetentionIntegrationTest extends SettlementTestSupport {
     @Autowired private ActivityLogRetentionService retentionService;
     @Autowired private ActivityLogFloor activityLogFloor;
     @Autowired private PostMetricsService postMetricsService;
+    @Autowired private GroupBuyTrafficSnapshotService trafficSnapshotService;
     @Autowired private PostImpressionRepository postImpressionRepository;
     @Autowired private ShowroomVisitRepository showroomVisitRepository;
     @Autowired private ProductDetailViewRepository productDetailViewRepository;
@@ -108,6 +111,52 @@ class ActivityLogRetentionIntegrationTest extends SettlementTestSupport {
         assertThat(activityLogFloor.current()).isNull();
         assertThat(count("post_impression")).isEqualTo(5);
         assertThat(count("SHOWROOM_VISIT")).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("61 수정계획 8-2 — 확정값을 저장할 때 일별 · 시간대(KST)로도 남기고, 이 기능 전 확정값은 원본이 남은 동안 백필한다")
+    void keepsDailyAndHourlyTraffic() {
+        jdbc.update("UPDATE group_buy SET status = 'ENDED', start_at = ?, end_at = ?, ended_at = NULL WHERE group_buy_id = ?",
+                day1.atStartOfDay(), day1.plusDays(2).atStartOfDay(), groupBuy.getId());
+        assertThat(trafficSnapshotService.captureClosed(now)).isEqualTo(1);
+        assertBreakdown();
+
+        // 배포 전 확정값처럼 되돌린다 — 원본이 남아 있으면 백필, 원본이 지워진 구간에서 시작했으면 건너뛴다.
+        jdbc.update("DELETE FROM group_buy_traffic_daily");
+        jdbc.update("DELETE FROM group_buy_traffic_hourly");
+        jdbc.update("UPDATE group_buy_traffic_snapshot SET breakdown_at = NULL");
+        assertThat(trafficSnapshotService.backfillBreakdown(day1.plusDays(1).atStartOfDay(), now)).isZero();
+        assertThat(trafficSnapshotService.backfillBreakdown(day1.atStartOfDay(), now)).isEqualTo(1);
+        assertBreakdown();
+        assertThat(trafficSnapshotService.backfillBreakdown(day1.atStartOfDay(), now)).isZero();
+    }
+
+    /** 시드: 노출 day1 10 · 11 · 12시(조회자 a · b) + day2 9시 · 방문 day1 13시 · 상품 조회 day1 14시(서버 시각). */
+    private void assertBreakdown() {
+        LocalDateTime[] impressions = {day1.atTime(10, 0), day1.atTime(11, 0), day1.atTime(12, 0), day1.plusDays(1).atTime(9, 0)};
+        java.util.Map<LocalDate, Long> perDay = new java.util.TreeMap<>();
+        for (LocalDateTime at : impressions) {
+            perDay.merge(KstDates.toKstDate(at), 1L, Long::sum);
+        }
+        for (java.util.Map.Entry<LocalDate, Long> e : perDay.entrySet()) {
+            assertThat(jdbc.queryForObject("SELECT post_impression_count FROM group_buy_traffic_daily WHERE group_buy_id = ? "
+                    + "AND stat_date = ?", Long.class, groupBuy.getId(), e.getKey())).isEqualTo(e.getValue());
+        }
+        assertThat(jdbc.queryForObject("SELECT COALESCE(SUM(post_impression_count), 0) FROM group_buy_traffic_hourly "
+                + "WHERE group_buy_id = ?", Long.class, groupBuy.getId())).isEqualTo(4L);
+        LocalDateTime visit = KstDates.toKst(day1.atTime(13, 0));
+        assertThat(jdbc.queryForObject("SELECT visit_count FROM group_buy_traffic_hourly WHERE group_buy_id = ? "
+                + "AND stat_date = ? AND stat_hour = ?", Long.class, groupBuy.getId(), visit.toLocalDate(), visit.getHour()))
+                .isEqualTo(1L);
+        LocalDateTime view = KstDates.toKst(day1.atTime(14, 0));
+        assertThat(jdbc.queryForObject("SELECT product_view_count FROM group_buy_traffic_hourly WHERE group_buy_id = ? "
+                + "AND stat_date = ? AND stat_hour = ?", Long.class, groupBuy.getId(), view.toLocalDate(), view.getHour()))
+                .isEqualTo(1L);
+        LocalDate firstDay = KstDates.toKstDate(day1.atTime(10, 0));
+        if (firstDay.equals(KstDates.toKstDate(day1.atTime(12, 0)))) {
+            assertThat(jdbc.queryForObject("SELECT post_viewer_count FROM group_buy_traffic_daily WHERE group_buy_id = ? "
+                    + "AND stat_date = ?", Long.class, groupBuy.getId(), firstDay)).isEqualTo(2L);   // a 두 번 · b — 그날 고유 2명
+        }
     }
 
     // ------------------------------------------------------------------ 시드

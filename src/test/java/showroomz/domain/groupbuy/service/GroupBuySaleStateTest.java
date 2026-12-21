@@ -37,14 +37,16 @@ class GroupBuySaleStateTest {
     }
 
     @Test
-    @DisplayName("end_at이 지났는데 아직 IN_PROGRESS(스케줄러 지연 최대 1분)여도 CLOSED — 읽는 쪽 보정")
+    @DisplayName("end_at이 지났는데 아직 IN_PROGRESS(스케줄러 지연 최대 1분)여도 CLOSED — 읽는 쪽 보정 · end_at 그 초까지는 판다(K-2 · K-4)")
     void endAtPassedIsClosed() {
         GroupBuy lagging = groupBuy(GroupBuyStatus.IN_PROGRESS, END_AT);
 
-        assertThat(GroupBuySaleState.of(lagging, List.of(false), END_AT)).isEqualTo(GroupBuySaleState.CLOSED);
-        assertThat(GroupBuySaleState.of(lagging, List.of(false), END_AT.minusSeconds(1)))
-                .isEqualTo(GroupBuySaleState.ON_SALE);
-        assertThat(lagging.isOngoing(END_AT)).isFalse();
+        assertThat(GroupBuySaleState.of(lagging, List.of(false), END_AT.plusSeconds(1))).isEqualTo(GroupBuySaleState.CLOSED);
+        assertThat(GroupBuySaleState.of(lagging, List.of(false), END_AT.plusNanos(999_000_000)))
+                .isEqualTo(GroupBuySaleState.ON_SALE);                         // 23:59:59.999 결제도 판다
+        assertThat(GroupBuySaleState.of(lagging, List.of(false), END_AT)).isEqualTo(GroupBuySaleState.ON_SALE);
+        assertThat(lagging.isOngoing(END_AT)).isTrue();
+        assertThat(lagging.isOngoing(END_AT.plusSeconds(1))).isFalse();
     }
 
     @Test

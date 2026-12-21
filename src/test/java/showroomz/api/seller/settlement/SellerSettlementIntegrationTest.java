@@ -46,11 +46,12 @@ class SellerSettlementIntegrationTest extends SettlementTestSupport {
     }
 
     @Test
-    @DisplayName("P1 목록 — 정렬 2종 · 분배 실패는 그대로 PAYOUT_FAILED(2026-11-10) · 필터도 따로 · 키워드 · 일정 열 · 남의 브랜드 404")
+    @DisplayName("P1 목록 — 정렬 2종 · 내 몫 실패는 PAYOUT_FAILED 「지급 실패」(Y-14) · 필터도 따로 · 키워드 · 일정 열 · 남의 브랜드 404")
     void list() throws Exception {
         Settlement mine = reviewing();
         // 하루 전에 생긴 더 큰 정산 — 생성일순과 수취액순이 갈린다.
         Settlement failed = seedSettlement("두 번째 앵콜 공구", 9_000_000, SettlementStatus.PAYOUT_FAILED);
+        failPayout(failed, SettlementPayee.BRAND);
 
         sellerGet(SETTLEMENTS).andExpect(status().isOk())
                 .andExpect(jsonPath("$.content.length()").value(2))
@@ -61,7 +62,7 @@ class SellerSettlementIntegrationTest extends SettlementTestSupport {
                 .andExpect(jsonPath("$.content[0].influencer.showroomName").value("글로우_지민"))
                 .andExpect(jsonPath("$.content[1].settlementId").value(failed.getId()))
                 .andExpect(jsonPath("$.content[1].status").value("PAYOUT_FAILED"))
-                .andExpect(jsonPath("$.content[1].statusLabel").value("분배 실패"));
+                .andExpect(jsonPath("$.content[1].statusLabel").value("지급 실패"));
         sellerGet(SETTLEMENTS + "?sort=PAYOUT_DESC")
                 .andExpect(jsonPath("$.content[0].settlementId").value(failed.getId()));
         sellerGet(SETTLEMENTS + "?status=PAID")
@@ -82,7 +83,7 @@ class SellerSettlementIntegrationTest extends SettlementTestSupport {
     @DisplayName("P2 요약 — 빈 값 amount = null · attentionCount 는 요청 가능 창이 열린 정산 확인 중만 · 조정 협의는 세지 않음")
     void summaryKpi() throws Exception {
         Settlement mine = reviewing();
-        seedSettlement("두 번째 앵콜 공구", 9_000_000, SettlementStatus.PAYOUT_FAILED);
+        failPayout(seedSettlement("두 번째 앵콜 공구", 9_000_000, SettlementStatus.PAYOUT_FAILED), SettlementPayee.BRAND);
 
         sellerGet(SETTLEMENTS + "/summary").andExpect(status().isOk())
                 .andExpect(jsonPath("$.paid.amount").doesNotExist())
@@ -161,7 +162,7 @@ class SellerSettlementIntegrationTest extends SettlementTestSupport {
     }
 
     @Test
-    @DisplayName("P7 브랜드 몫만 FAILED — 목록 · 상세 PAYOUT_FAILED 「분배 실패」 · 브랜드 행 FAILED 「지급 실패 · 재지급 예정」 · 인플루언서 행 지급 완료")
+    @DisplayName("P7 브랜드 몫만 FAILED — 목록 · 상세 PAYOUT_FAILED · 일정 RETRY · 실패 사유 블록 · 브랜드 행 「지급 실패 · 재지급 예정」 · 인플루언서 행 지급 완료")
     void brandPayoutFailed() throws Exception {
         registerSellerAccount();
         registerCreatorAccount();
@@ -172,9 +173,13 @@ class SellerSettlementIntegrationTest extends SettlementTestSupport {
         assertThat(failed.getStatus()).isEqualTo(SettlementStatus.PAYOUT_FAILED);
 
         sellerGet(SETTLEMENTS).andExpect(jsonPath("$.content[0].status").value("PAYOUT_FAILED"))
-                .andExpect(jsonPath("$.content[0].schedule.kind").value("NONE"));
+                .andExpect(jsonPath("$.content[0].schedule.kind").value("RETRY"));
         sellerGet(SETTLEMENTS + "/" + s.getId())
                 .andExpect(jsonPath("$.status").value("PAYOUT_FAILED"))
+                .andExpect(jsonPath("$.statusLabel").value("지급 실패"))
+                .andExpect(jsonPath("$.payoutFailure.reasonCode").value("ACCOUNT_UNAVAILABLE"))
+                .andExpect(jsonPath("$.payoutFailure.reasonLabel").value("계좌를 사용할 수 없음"))
+                .andExpect(jsonPath("$.payoutForecast").doesNotExist())
                 .andExpect(jsonPath("$.payouts[0].status").value("FAILED"))
                 .andExpect(jsonPath("$.payouts[0].statusLabel").value("지급 실패 · 재지급 예정"))
                 .andExpect(jsonPath("$.payouts[1].status").value("PAID"))

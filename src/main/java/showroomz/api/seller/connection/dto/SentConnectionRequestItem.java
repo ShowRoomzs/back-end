@@ -1,0 +1,26 @@
+package showroomz.api.seller.connection.dto;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+import showroomz.domain.connection.type.ConnectionRequestStatus;
+
+import java.time.LocalDateTime;
+
+/** 보낸 요청 목록 한 줄(B7 왼쪽) — 줄 = 인플루언서. */
+public record SentConnectionRequestItem(
+        @Schema(example = "31") Long requestId,
+        @Schema(description = "PENDING(기다리는 중) · ACCEPTED(수락) · REJECTED(거절) · EXPIRED(기한 지남) · CANCELED(취소함)",
+                example = "PENDING") ConnectionRequestStatus status,
+        CreatorSummary creator,
+        @Schema(description = "붙인 제안서 제목 — 없으면 null(둘째 줄 「연결 요청만 보냈어요」)", nullable = true) String proposalTitle,
+        @Schema(description = "보낸 시각") LocalDateTime requestedAt,
+        @Schema(description = "회신 기한 — 제안서가 붙었을 때만", nullable = true) LocalDateTime replyDeadlineAt,
+        @Schema(description = "처리된 시각(수락 · 거절 · 취소 · 기한 지남) — 기다리는 중이면 null", nullable = true) LocalDateTime closedAt) {
+
+    public record CreatorSummary(
+            @Schema(example = "41") Long creatorId,
+            @Schema(example = "뷰티 소연") String showroomName,
+            @Schema(description = "쇼룸 아이디(@handle)", example = "beauty_soyeon") String showroomAddress,
+            String profileImageUrl,
+            @Schema(description = "탈퇴한 쇼룸 — 「탈퇴한 쇼룸」으로 보인다") boolean withdrawn) {
+    }
+}

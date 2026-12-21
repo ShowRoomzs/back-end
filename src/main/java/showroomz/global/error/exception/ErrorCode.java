@@ -242,6 +242,33 @@ public enum ErrorCode {
     CONNECTION_TARGET_REQUIRED(HttpStatus.BAD_REQUEST, "CONNECTION_TARGET_REQUIRED", "creatorId 또는 connectionCode 중 하나는 필수입니다."),
     CONNECTION_TARGET_AMBIGUOUS(HttpStatus.BAD_REQUEST, "CONNECTION_TARGET_AMBIGUOUS", "creatorId와 connectionCode는 동시에 지정할 수 없습니다."),
     CONNECTION_TARGET_NOT_CONNECTABLE(HttpStatus.BAD_REQUEST, "CONNECTION_TARGET_NOT_CONNECTABLE", "연결할 수 없는 상대입니다."),
+    CONNECTION_ALREADY_CONNECTED(HttpStatus.CONFLICT, "CONNECTION_ALREADY_CONNECTED", "이미 연결된 상대입니다. 대화방에서 이어가 주세요."),
+    CONNECTION_REQUEST_NOT_FOUND(HttpStatus.NOT_FOUND, "CONNECTION_REQUEST_NOT_FOUND", "존재하지 않는 연결 요청입니다."),
+    CONNECTION_REQUEST_CANCELED(HttpStatus.GONE, "CONNECTION_REQUEST_CANCELED", "브랜드가 요청을 취소했어요."),
+    CONNECTION_REQUEST_EXPIRED(HttpStatus.CONFLICT, "CONNECTION_REQUEST_EXPIRED", "회신 기한이 지난 요청입니다."),
+    CONNECTION_REQUEST_NOT_PENDING(HttpStatus.CONFLICT, "CONNECTION_REQUEST_NOT_PENDING", "이미 처리된 연결 요청입니다."),
+    CONNECTION_REQUEST_ATTACHMENT_INVALID(HttpStatus.BAD_REQUEST, "CONNECTION_REQUEST_ATTACHMENT_INVALID", "첨부는 PDF · JPG · PNG 파일만, 1개 20MB까지 3개까지 올릴 수 있어요."),
+
+    /* * 17-1. 공구 제안서 (Proposal · 61 설계서 11절)
+     */
+    PROPOSAL_NOT_FOUND(HttpStatus.NOT_FOUND, "PROPOSAL_NOT_FOUND", "제안서를 찾을 수 없습니다."),
+    PROPOSAL_LIMIT_EXCEEDED(HttpStatus.CONFLICT, "PROPOSAL_LIMIT_EXCEEDED", "제안서는 10개까지 만들 수 있어요."),
+    PROPOSAL_VALIDATION_FAILED(HttpStatus.BAD_REQUEST, "PROPOSAL_VALIDATION_FAILED", "고칠 곳이 있어요."),
+    PROPOSAL_NOTE_CONTACT_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "PROPOSAL_NOTE_CONTACT_NOT_ALLOWED", "연락처는 담당자 칸에 적어 주세요."),
+    PROPOSAL_VERSION_CONFLICT(HttpStatus.CONFLICT, "PROPOSAL_VERSION_CONFLICT", "다른 곳에서 먼저 고쳤어요. 새로 불러와 주세요."),
+    PROPOSAL_BRAND_INTRO_CHANGED(HttpStatus.CONFLICT, "PROPOSAL_BRAND_INTRO_CHANGED", "프로필에서 소개가 바뀌었어요. 새로 불러올까요?"),
+    PROPOSAL_PERIOD_NOT_SENDABLE(HttpStatus.CONFLICT, "PROPOSAL_PERIOD_NOT_SENDABLE", "지금은 보낼 수 없는 공구 기간이에요."),
+    PROPOSAL_ITEMS_INVALID(HttpStatus.CONFLICT, "PROPOSAL_ITEMS_INVALID", "상품을 고쳐야 보낼 수 있어요."),
+    PROPOSAL_ALREADY_PENDING(HttpStatus.CONFLICT, "PROPOSAL_ALREADY_PENDING", "이 제안서의 답을 기다리는 중이에요."),
+    PROPOSAL_SEND_NOT_FOUND(HttpStatus.NOT_FOUND, "PROPOSAL_SEND_NOT_FOUND", "보낸 제안을 찾을 수 없습니다."),
+    PROPOSAL_SEND_NOT_PENDING(HttpStatus.CONFLICT, "PROPOSAL_SEND_NOT_PENDING", "이미 답했거나 끝난 제안이에요."),
+    PROPOSAL_REPLY_EXPIRED(HttpStatus.CONFLICT, "PROPOSAL_REPLY_EXPIRED", "회신 기한이 지났어요."),
+    PROPOSAL_ANSWER_IN_REQUEST_INBOX(HttpStatus.CONFLICT, "PROPOSAL_ANSWER_IN_REQUEST_INBOX", "연결 요청함에서 답해 주세요."),
+    PROPOSAL_INVITE_CLOSED(HttpStatus.CONFLICT, "PROPOSAL_INVITE_CLOSED", "더 이상 답할 수 없는 제안이에요."),
+    PROPOSAL_INVITE_CLAIMED(HttpStatus.CONFLICT, "PROPOSAL_INVITE_CLAIMED", "다른 분이 이미 쓴 링크예요."),
+    PROPOSAL_PDF_GENERATION_FAILED(HttpStatus.SERVICE_UNAVAILABLE, "PROPOSAL_PDF_GENERATION_FAILED", "제안서 PDF 를 만들지 못했어요. 잠시 뒤 다시 받아 주세요."),
+    PROPOSAL_IMPORT_NOT_ALLOWED(HttpStatus.CONFLICT, "PROPOSAL_IMPORT_NOT_ALLOWED", "수락한 제안만 계약으로 가져올 수 있어요."),
+    CONNECTION_NOT_CONNECTED(HttpStatus.CONFLICT, "CONNECTION_NOT_CONNECTED", "연결된 상대에게만 대화방으로 보낼 수 있어요."),
 
     /* * 18. 소통 스레드 (Message)
      */
@@ -534,6 +561,8 @@ public enum ErrorCode {
     CONTRACT_TERMINATION_NOT_ALLOWED(HttpStatus.CONFLICT, "CONTRACT_TERMINATION_NOT_ALLOWED", "계약 성립 후 공구 오픈 전에만 해지할 수 있습니다. 오픈한 공구는 공구 관리에서 중단을 요청해 주세요."),
     CONTRACT_TERMINATION_ALREADY_PENDING(HttpStatus.CONFLICT, "CONTRACT_TERMINATION_ALREADY_PENDING", "처리 대기 중인 해지 요청이 있습니다."),
     CONTRACT_TERMINATION_REQUEST_NOT_PENDING(HttpStatus.CONFLICT, "CONTRACT_TERMINATION_REQUEST_NOT_PENDING", "처리 대기 중인 해지 요청이 없습니다."),
+    /** 해지 요청은 보낸 뒤 취소할 수 없다(수정요청 Y-8 · 디자인 08 C9) — 메서드 단위 기획 제외. */
+    CONTRACT_TERMINATION_WITHDRAW_NOT_ALLOWED(HttpStatus.CONFLICT, "CONTRACT_TERMINATION_WITHDRAW_NOT_ALLOWED", "해지 요청은 보낸 뒤 취소할 수 없어요. 운영팀이 확인한 뒤 결과를 알려 드려요."),
     CONTRACT_HELD_BY_SANCTION(HttpStatus.CONFLICT, "CONTRACT_HELD_BY_SANCTION", "계정 이용 정지 중인 당사자가 있어 계약을 진행할 수 없습니다. 정지가 해제되면 이어서 처리해 주세요."),
     GROUP_BUY_HELD_BY_SANCTION(HttpStatus.CONFLICT, "GROUP_BUY_HELD_BY_SANCTION", "계정 이용 정지 중인 당사자가 있어 오픈을 승인할 수 없습니다. 정지가 해제되면 이어서 처리해 주세요."),
     CREATOR_WITHDRAWAL_NOT_FOUND(HttpStatus.NOT_FOUND, "CREATOR_WITHDRAWAL_NOT_FOUND", "존재하지 않는 탈퇴 신청입니다."),

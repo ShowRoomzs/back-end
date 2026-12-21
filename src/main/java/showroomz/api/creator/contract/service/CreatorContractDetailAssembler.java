@@ -200,6 +200,10 @@ public class CreatorContractDetailAssembler {
                 contract.getSecondaryUseMonths(),
                 contract.getBrandPreReview(),
                 contract.getNote(),
+                contract.getSecondaryUseScope(),
+                contract.getPostRetentionDays(),
+                contract.getSampleProvided(),
+                contract.getSampleComposition(),
                 contract.isObligationAlive());
     }
 

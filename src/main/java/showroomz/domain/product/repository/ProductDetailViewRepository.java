@@ -44,4 +44,11 @@ public interface ProductDetailViewRepository extends JpaRepository<ProductDetail
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("DELETE FROM ProductDetailView v WHERE v.viewedAt < :threshold")
     int deleteOlderThan(@Param("threshold") LocalDateTime threshold);
+
+    /** 공구 유입 일별 · 시간대 보존(61 수정계획 8-2) — 공구 기간 안 그 공구에 귀속된 조회 [viewerKey, viewedAt]. */
+    @Query("SELECT v.viewerKey, v.viewedAt FROM ProductDetailView v "
+            + "WHERE v.groupBuyId = :groupBuyId AND v.viewedAt >= :from AND v.viewedAt < :to")
+    List<Object[]> findViewsForGroupBuy(@Param("groupBuyId") Long groupBuyId,
+                                        @Param("from") LocalDateTime from,
+                                        @Param("to") LocalDateTime to);
 }

@@ -22,6 +22,8 @@ public enum BrandBlockedAction {
     /** 서명 안내 재발송 요청(S4b) — 체결로 가는 길이다. */
     CONTRACT_RESEND_REQUEST("서명 안내 재발송을 요청할"),
     CONNECTION_REQUEST("인플루언서에게 연결을 요청할"),
+    /** 제안서 보내기(61 설계서 6-6) — 연결 요청 · 대화방 · 초대 링크 모두. 이미 보낸 건의 취소는 허용. */
+    PROPOSAL_SEND("제안서를 보낼"),
     /** 기간 연장 요청(S3a) — 판매 기간을 늘리는 일이다. 조기 마감 · 중단 요청은 허용. */
     GROUP_BUY_EXTENSION_REQUEST("기간 연장을 요청할"),
     /** 탈퇴 신청 심사 중에만 막힌다(51 설계서 7-2 · 시안 4-I) — 정지 가드는 쓰지 않는다. */

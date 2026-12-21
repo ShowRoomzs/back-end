@@ -277,6 +277,11 @@ abstract class SellerContractTestSupport extends IntegrationTestSupport {
         private Integer secondaryUseMonths;
         private Boolean brandPreReview = false;
         private String note;
+        /** 61 수정계획 2-5 — 검토 요청에 필수. 기본은 30일 · 샘플 없음. */
+        private Integer postRetentionDays = 30;
+        private Boolean sampleProvided = false;
+        private String sampleComposition;
+        private String secondaryUseScope;
         private List<ContractUpdateRequest.Item> items = new ArrayList<>();
 
         Form version(long version) {
@@ -327,6 +332,22 @@ abstract class SellerContractTestSupport extends IntegrationTestSupport {
             return this;
         }
 
+        Form postRetention(Integer days) {
+            this.postRetentionDays = days;
+            return this;
+        }
+
+        Form sample(Boolean provided, String composition) {
+            this.sampleProvided = provided;
+            this.sampleComposition = composition;
+            return this;
+        }
+
+        Form secondaryUseScope(String scope) {
+            this.secondaryUseScope = scope;
+            return this;
+        }
+
         Form items(ContractUpdateRequest.Item... items) {
             return items(List.of(items));
         }
@@ -342,7 +363,8 @@ abstract class SellerContractTestSupport extends IntegrationTestSupport {
                     fixedFeeAmount, fixedFeeTrigger, fixedFeeNoticeAgreed,
                     feedCount, reelsCount, storyCount, contentDueDate,
                     secondaryUseAllowed, secondaryUsePeriodType, secondaryUseMonths,
-                    brandPreReview, note, items);
+                    brandPreReview, note, postRetentionDays, sampleProvided, sampleComposition, secondaryUseScope,
+                    items, null);
         }
     }
 

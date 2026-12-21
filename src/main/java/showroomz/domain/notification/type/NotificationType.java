@@ -54,6 +54,11 @@ public enum NotificationType {
     CONNECTION_REQUESTED("연결", false),
     CONNECTION_ACCEPTED("연결·소통", false),
     CONNECTION_REJECTED("연결·소통", false),
+    /** 스튜디오 — 대화방으로 제안서가 옴(61 설계서 10-1). */
+    PROPOSAL_RECEIVED("연결", false),
+    /** 브랜드 — 제안 수락 · 거절. */
+    PROPOSAL_ACCEPTED("연결·소통", false),
+    PROPOSAL_REJECTED("연결·소통", false),
     OPERATOR_CHANNEL_REPLY("연결·소통", false),
 
     CONTRACT_REVIEW_PASSED("계약", false),

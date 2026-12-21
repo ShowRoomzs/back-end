@@ -69,6 +69,11 @@ class CreatorPerformanceScenarioIntegrationTest extends SettlementTestSupport {
 
     // ------------------------------------------------------------------ 시드
 
+    private long sum(String table, String column, Long groupBuyId) {
+        return jdbc.queryForObject("SELECT COALESCE(SUM(" + column + "), 0) FROM " + table + " WHERE group_buy_id = ?",
+                Long.class, groupBuyId);
+    }
+
     private String detailUrl() {
         return PERFORMANCE + "/" + groupBuy.getId();
     }
@@ -804,6 +809,19 @@ class CreatorPerformanceScenarioIntegrationTest extends SettlementTestSupport {
 
         // 12-03new 수정요청 I-5 — 공구 유입 확정값을 저장한 뒤 원본 로그(방문 · 노출 · 상품 조회)를 모두 지워도 성과 숫자가 그대로다.
         assertThat(trafficSnapshotService.captureClosed(LocalDateTime.now())).isPositive();
+        // 61 수정계획 8-2 — 같은 때 일별 · 시간대로도 남긴다. 합계가 기간 확정값과 같다.
+        Long gbId = groupBuy.getId();
+        java.util.Map<String, Object> snap = jdbc.queryForMap("SELECT visit_count, product_view_count, post_impression_count, "
+                + "breakdown_at FROM group_buy_traffic_snapshot WHERE group_buy_id = ?", gbId);
+        assertThat(snap.get("BREAKDOWN_AT")).isNotNull();
+        assertThat(sum("group_buy_traffic_daily", "visit_count", gbId)).isEqualTo(((Number) snap.get("VISIT_COUNT")).longValue());
+        assertThat(sum("group_buy_traffic_hourly", "visit_count", gbId)).isEqualTo(((Number) snap.get("VISIT_COUNT")).longValue());
+        assertThat(sum("group_buy_traffic_daily", "product_view_count", gbId))
+                .isEqualTo(((Number) snap.get("PRODUCT_VIEW_COUNT")).longValue());
+        assertThat(sum("group_buy_traffic_hourly", "product_view_count", gbId))
+                .isEqualTo(((Number) snap.get("PRODUCT_VIEW_COUNT")).longValue());
+        assertThat(sum("group_buy_traffic_daily", "post_impression_count", gbId)).isEqualTo(4);
+        assertThat(sum("group_buy_traffic_hourly", "post_impression_count", gbId)).isEqualTo(4);
         jdbc.update("DELETE FROM post_impression");
         jdbc.update("DELETE FROM SHOWROOM_VISIT");
         jdbc.update("DELETE FROM product_detail_view");

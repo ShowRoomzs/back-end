@@ -30,9 +30,10 @@ public class SellerConnectionController implements SellerConnectionControllerDoc
     @GetMapping("/creators")
     public ResponseEntity<PageResponse<ConnectionCreatorSearchItem>> searchCreators(
             @RequestParam(value = "keyword", required = false) String keyword,
+            @RequestParam(value = "proposalId", required = false) Long proposalId,
             @ModelAttribute PagingRequest pagingRequest) {
         PageResponse<ConnectionCreatorSearchItem> response =
-                sellerConnectionService.searchCreators(getCurrentSellerEmail(), keyword, pagingRequest);
+                sellerConnectionService.searchCreators(getCurrentSellerEmail(), keyword, proposalId, pagingRequest);
         return ResponseEntity.ok(response);
     }
 

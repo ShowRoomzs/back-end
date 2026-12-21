@@ -56,7 +56,7 @@ public class GroupBuyLifecycleService {
 
     @Transactional(readOnly = true)
     public List<Long> findIdsToEnd(LocalDateTime now, int limit) {
-        return groupBuyRepository.findIdsToEnd(now, Pageable.ofSize(limit));
+        return groupBuyRepository.findIdsToEnd(now.truncatedTo(java.time.temporal.ChronoUnit.SECONDS), Pageable.ofSize(limit));
     }
 
     @Transactional(readOnly = true)

@@ -30,8 +30,30 @@ public final class SettlementPartyDto {
         }
     }
 
-    @Schema(name = "SettlementStatusCounts", description = "상태 칩 숫자 — 분배 실패는 따로 센다(2026-11-10 · 지급 완료에 접지 않는다)")
+    @Schema(name = "SettlementStatusCounts", description = "상태 칩 숫자 — 목록 상태와 같은 기준(내 몫 지급 결과). 지급 실패는 따로 센다")
     public record StatusCounts(long REVIEWING, long ADJUSTING, long PAYOUT_SCHEDULED, long PAID, long PAYOUT_FAILED) {
+    }
+
+    @Schema(name = "SettlementPayoutFailure", description = "내 몫 지급 실패(수정요청 Y-14 · Z-8) — 내 지급 행이 실패일 때만 · 그 밖 null. "
+            + "운영팀이 다시 보낸다(재지급 예정)")
+    public record PayoutFailure(
+            @Schema(description = "실패 시각 — 「MM.DD 입금이 은행에서 돌아왔어요」") LocalDateTime failedAt,
+            @Schema(description = "보내지 못한 금액", example = "1250000") long amount,
+            @Schema(description = "ACCOUNT_HOLDER_MISMATCH(예금주와 계좌가 맞지 않음) · ACCOUNT_UNAVAILABLE(계좌를 사용할 수 없음) · "
+                    + "OTHER(은행에서 입금이 돌아옴)", example = "ACCOUNT_HOLDER_MISMATCH") String reasonCode,
+            @Schema(example = "예금주와 계좌가 맞지 않음") String reasonLabel
+    ) {
+    }
+
+    @Schema(name = "SettlementPayoutForecast", description = "지급 예정일과 그 기준 문장(수정요청 Z-11 · AA-10) — 「2026.10.12 · 자동 확정일 + 3영업일」. "
+            + "지급 완료 · 지급 실패 · 지급 대상 아님이면 null")
+    public record PayoutForecast(
+            @Schema(description = "지급 예정일 — 확인 중이면 자동 확정일 + N영업일로 미리 계산한 날 · 조정 협의 · 증빙 확인 전은 아직 모름(null)",
+                    nullable = true) java.time.LocalDate date,
+            @Schema(description = "AUTO_CONFIRMED(자동 확정일) · AGREED(합의로 확정된 날) · CONFIRMED(확정된 날 — 기한 만료 · 철회) · "
+                    + "TAX_INVOICE_VERIFIED(발행 확인일) · CASH_RECEIPT_CONFIRMED(현금영수증 확인일)", example = "AUTO_CONFIRMED") String basis,
+            @Schema(example = "자동 확정일 + 3영업일") String sentence
+    ) {
     }
 
     @Schema(name = "SettlementAdjustmentBlock",

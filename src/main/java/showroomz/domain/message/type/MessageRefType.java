@@ -17,5 +17,9 @@ public enum MessageRefType {
     /** 공구 1건 — 스레드 자동 안내 링크(12-10 2-4). */
     GROUP_BUY,
     /** 정산 1건 — 스레드 자동 안내 링크(12-10 2-4). */
-    SETTLEMENT
+    SETTLEMENT,
+    /** 연결 요청 1건 — 연결 요청 수락 첫 카드(61 설계서 5-6). */
+    CONNECTION_REQUEST,
+    /** 보낸 제안 1건 — 제안서 카드 · 회색 한 줄(61 설계서 5-6). */
+    PROPOSAL_SEND
 }

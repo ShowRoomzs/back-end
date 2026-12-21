@@ -56,6 +56,7 @@ import java.util.stream.Collectors;
 @Transactional(readOnly = true)
 public class SellerContractQueryService {
     private final showroomz.api.admin.contract.service.ContractDocumentStorage contractDocumentStorage;
+    private final ContractProposalImporter proposalImporter;
 
     private final ContractAccessGuard accessGuard;
     private final ContractRepository contractRepository;
@@ -251,7 +252,7 @@ public class SellerContractQueryService {
                         variantsByProduct.getOrDefault(product.getProductId(), List.of())))
                 .toList();
 
-        return new ContractFormSourcesResponse(counterparties, products);
+        return new ContractFormSourcesResponse(counterparties, products, proposalImporter.acceptedProposals(market, counterparties));
     }
 
     /** 옵션 행을 그리려면 상품 선택 즉시 옵션 목록이 필요하다 — 진열 상품 N건의 옵션을 한 번에 읽는다(옵션 계획서 3-1). */

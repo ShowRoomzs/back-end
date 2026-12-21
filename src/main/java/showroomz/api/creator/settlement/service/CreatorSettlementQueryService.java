@@ -102,7 +102,7 @@ public class CreatorSettlementQueryService {
         Map<Long, Map<SettlementPayee, SettlementPayout>> payouts = views.payoutsOf(ids);
         return new PageResponse<>(page.getContent().stream().map(s -> {
             SettlementPayout mine = payouts.getOrDefault(s.getId(), Map.of()).get(SettlementPayee.CREATOR);
-            SettlementStatus status = s.getStatus().toPartyStatus();
+            SettlementStatus status = SettlementPartyViews.viewerStatus(s, mine);
             LocalDate payoutDate = null;
             String payoutDateKind = null;
             if (mine != null && mine.getStatus() == PayoutStatus.PAID && mine.getPaidAt() != null) {
@@ -112,10 +112,12 @@ public class CreatorSettlementQueryService {
                     || mine.getStatus() == PayoutStatus.REQUESTED)) {
                 payoutDate = mine.getDueDate();
                 payoutDateKind = "SCHEDULED";
+            } else if (mine != null && mine.getStatus() == PayoutStatus.FAILED) {
+                payoutDateKind = "RETRY"; // 「재지급 예정」(Z-8 ①)
             }
             return new CreatorSettlementDto.ListItem(s.getId(), s.getSettlementNumber(), s.getGroupBuyId(),
                     s.getContract().getTitle(), s.getMarket().getMarketName(), s.getConfirmedSalesAmount(),
-                    s.getRewardAmount(), s.getCreatorVatAmount(), s.getCreatorPayoutAmount(), status, status.getLabel(), status.getTone(), payoutDate,
+                    s.getRewardAmount(), s.getCreatorVatAmount(), s.getCreatorPayoutAmount(), status, status.partyLabel(), status.getTone(), payoutDate,
                     payoutDateKind, holdViews.of(s, mine));
         }).toList(), page);
     }
@@ -130,8 +132,8 @@ public class CreatorSettlementQueryService {
     public CreatorSettlementDto.Summary summarize(Creator creator) {
         LocalDateTime now = LocalDateTime.now();
         Map<SettlementStatus, Long> counts = SettlementPartyViews.partyStatusCounts(
-                settlementRepository.countByStatusForCreator(creator.getId()));
-        long paidCount = 0, paidAmount = 0, scheduledCount = 0, scheduledAmount = 0;
+                settlementRepository.countPartyStatusForCreator(creator.getId()));
+        long paidCount = 0, paidAmount = 0, scheduledCount = 0, scheduledAmount = 0, retryCount = 0;
         LocalDate nearest = null;
         for (Object[] row : payoutRepository.aggregateForCreator(creator.getId(), SettlementPayee.CREATOR)) {
             PayoutStatus status = (PayoutStatus) row[0];
@@ -141,6 +143,12 @@ public class CreatorSettlementQueryService {
                 case PAID -> {
                     paidCount += count;
                     paidAmount += amount;
+                }
+                case FAILED -> {
+                    // 지급 실패 = 다시 보낼 돈 — 지급 예정에 넣는다(Z-8 ①). 날짜는 운영팀 재분배 때 정해진다.
+                    scheduledCount += count;
+                    scheduledAmount += amount;
+                    retryCount += count;
                 }
                 case SCHEDULED, REQUESTED, BLOCKED -> {
                     scheduledCount += count;
@@ -160,7 +168,7 @@ public class CreatorSettlementQueryService {
         LocalDateTime nearestDueAt = review == null ? null : (LocalDateTime) review[1];
         return new CreatorSettlementDto.Summary(SettlementPartyDto.Kpi.of(paidAmount, paidCount),
                 new CreatorSettlementDto.ScheduledKpi(scheduledCount == 0 ? null : scheduledAmount, scheduledCount,
-                        nearest),
+                        nearest, retryCount),
                 new CreatorSettlementDto.ReviewingKpi(counts.get(SettlementStatus.REVIEWING), nearestDueAt),
                 new CreatorSettlementDto.CountKpi(counts.get(SettlementStatus.ADJUSTING)),
                 new SettlementPartyDto.StatusCounts(counts.get(SettlementStatus.REVIEWING),
@@ -177,9 +185,9 @@ public class CreatorSettlementQueryService {
         Settlement s = loadOwned(settlementId, me);
         LocalDateTime now = LocalDateTime.now();
         boolean confirmed = s.getStatus().isConfirmed();
-        SettlementStatus status = s.getStatus().toPartyStatus();
         Map<SettlementPayee, SettlementPayout> payouts = views.payoutsOf(s.getId());
         SettlementPayout mine = payouts.get(SettlementPayee.CREATOR);
+        SettlementStatus status = SettlementPartyViews.viewerStatus(s, mine);
         PayoutHoldView hold = holdViews.of(s, mine);
         SettlementPartyDto.AdjustmentBlock adjustment = blocks.adjustmentOf(s);
         List<SettlementPartyViews.RewardRate> rates = views.rewardRatesOf(List.of(s.getId())).get(s.getId());
@@ -211,7 +219,7 @@ public class CreatorSettlementQueryService {
         return new CreatorSettlementDto.Detail(
                 new CreatorSettlementDto.SettlementHeader(s.getId(), s.getSettlementNumber(), s.getGroupBuyId(),
                         s.getContract().getTitle(), s.getMarket().getMarketName(), s.getMarketId(),
-                        s.getPeriodStartAt(), s.getPeriodEndAt(), status, status.getLabel(), status.getTone(),
+                        s.getPeriodStartAt(), s.getPeriodEndAt(), status, status.partyLabel(), status.getTone(),
                         s.getCreatorBusinessType(), s.getCreatorTaxType(), s.getEvidenceTypeOrDefault(),
                         s.getEvidenceTypeOrDefault().getLabel(), s.requiresTaxInvoice(), s.requiresCashReceipt(), hold),
                 new CreatorSettlementDto.Timeline(s.getCreatedAt(), s.getOrdersClosedAt(), s.getReviewDueAt(),
@@ -224,7 +232,8 @@ public class CreatorSettlementQueryService {
                 s.requiresTaxInvoice() && confirmed ? blocks.taxInvoiceOf(s) : null,
                 s.requiresCashReceipt() && confirmed ? blocks.cashReceiptOf(s) : null,
                 new CreatorSettlementDto.Items(preview.getContent().stream().map(CreatorSettlementQueryService::item)
-                        .toList(), preview.getTotalElements(), confirmed));
+                        .toList(), preview.getTotalElements(), confirmed),
+                SettlementPartyViews.payoutFailure(mine), views.payoutForecast(s, mine));
     }
 
     private static CreatorSettlementDto.Breakdown breakdown(Settlement s, List<SettlementPartyViews.RewardRate> rates) {

@@ -51,6 +51,17 @@ public class GlobalExceptionHandler {
                         errorCode.getCode(), errorCode.getMessage(), e.getViolations()));
     }
 
+    /** 상세 값이 붙는 오류(61 설계서 3-2 · 3-4) — {@code code · message} 에 details 키를 더한다. BusinessException 핸들러보다 먼저 잡힌다. */
+    @ExceptionHandler(showroomz.global.error.exception.DetailedBusinessException.class)
+    public ResponseEntity<?> handleDetailed(showroomz.global.error.exception.DetailedBusinessException e) {
+        log.warn("DetailedBusinessException: {}", e.getErrorCode().getCode());
+        java.util.Map<String, Object> body = new java.util.LinkedHashMap<>();
+        body.put("code", e.getErrorCode().getCode());
+        body.put("message", e.getMessage());
+        body.putAll(e.getDetails());
+        return ResponseEntity.status(e.getErrorCode().getStatus()).body(body);
+    }
+
     /** 조건 미충족(52 설계서 9-2) — 조건별 남은 건수를 함께 내린다. BusinessException 핸들러보다 먼저 잡힌다. */
     @ExceptionHandler(ConditionUnmetException.class)
     public ResponseEntity<?> handleConditionUnmet(ConditionUnmetException e) {

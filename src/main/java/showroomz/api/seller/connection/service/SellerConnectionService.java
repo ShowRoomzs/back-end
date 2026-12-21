@@ -1,10 +1,5 @@
 package showroomz.api.seller.connection.service;
 
-import showroomz.domain.notification.type.NotificationType;
-import showroomz.domain.notification.type.NotificationTargetType;
-import showroomz.domain.notification.type.NotificationActorType;
-import showroomz.domain.notification.service.NotificationPublisher;
-import showroomz.domain.notification.service.NotificationCommand;
 import lombok.RequiredArgsConstructor;
 import java.util.List;
 import java.util.Locale;
@@ -20,12 +15,13 @@ import showroomz.api.seller.connection.dto.ConnectResponse;
 import showroomz.api.seller.connection.dto.ConnectionCodeCheckResponse;
 import showroomz.api.seller.connection.dto.ConnectionCreatorSearchItem;
 import showroomz.domain.connection.entity.Connection;
+import showroomz.domain.connection.entity.ConnectionRequest;
+import showroomz.domain.connection.service.ConnectionRequestService;
 import showroomz.domain.connection.repository.ConnectionRepository;
 import showroomz.domain.connection.type.ConnectionStatus;
 import showroomz.domain.connection.type.ConnectionType;
 import showroomz.domain.market.entity.Market;
 import showroomz.domain.market.repository.MarketRepository;
-import showroomz.domain.member.brand.service.BrandSanctionGuard;
 import showroomz.domain.member.creator.entity.Creator;
 import showroomz.domain.member.creator.repository.CreatorRepository;
 import showroomz.domain.member.seller.entity.Seller;
@@ -40,9 +36,11 @@ import showroomz.global.error.exception.ErrorCode;
 @Transactional(readOnly = true)
 public class SellerConnectionService {
 
-    private final NotificationPublisher notificationPublisher;
+    private final showroomz.domain.proposal.repository.ProposalRepository proposalRepository;
+    private final showroomz.domain.proposal.repository.ProposalSendRepository proposalSendRepository;
+
+    private final ConnectionRequestService connectionRequestService;
     private final ConnectionRepository connectionRepository;
-    private final BrandSanctionGuard brandSanctionGuard;
     private final SellerRepository sellerRepository;
     private final MarketRepository marketRepository;
     private final CreatorRepository creatorRepository;
@@ -63,6 +61,12 @@ public class SellerConnectionService {
      * 항상 첫 페이지 하나(최대 20명)이고 {@code pagingRequest}는 보지 않는다.
      */
     public PageResponse<ConnectionCreatorSearchItem> searchCreators(String sellerEmail, String keyword, PagingRequest pagingRequest) {
+        return searchCreators(sellerEmail, keyword, null, pagingRequest);
+    }
+
+    /** @param proposalId 03a 보내기 창 — 주면 줄마다 「이 제안서의 답을 기다리는 중」을 붙인다(61 설계서 4-5). 남의 제안서면 404 */
+    public PageResponse<ConnectionCreatorSearchItem> searchCreators(String sellerEmail, String keyword, Long proposalId,
+                                                                    PagingRequest pagingRequest) {
         String normalized = normalizeKeyword(keyword);
         if (normalized.isEmpty()) {
             throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE, "검색할 쇼룸명이나 아이디를 입력해 주세요.");
@@ -75,6 +79,16 @@ public class SellerConnectionService {
         Pageable first = PageRequest.of(0, SEARCH_LIMIT);
         List<ConnectionCreatorSearchItem> rows = connectionRepository.searchConnectableCreators(
                 market.getId(), normalized, UserStatus.WITHDRAWN, first);
+        if (proposalId != null) {
+            proposalRepository.findById(proposalId)
+                    .filter(p -> !p.isDeleted() && p.getMarketId().equals(market.getId()))
+                    .orElseThrow(() -> new BusinessException(ErrorCode.PROPOSAL_NOT_FOUND));
+            java.util.Set<String> waitingKeys = new java.util.HashSet<>();
+            proposalSendRepository.findByProposalIdAndStatusIn(proposalId,
+                    showroomz.domain.proposal.type.ProposalSendStatus.WAITING).forEach(s -> waitingKeys.add(s.getRecipientKey()));
+            rows.forEach(r -> r.markProposalPending(waitingKeys.contains(
+                    showroomz.domain.proposal.entity.ProposalSend.creatorKey(r.getCreatorId()))));
+        }
         return PageResponse.of(new PageImpl<>(rows, first, rows.size()));
     }
 
@@ -126,43 +140,17 @@ public class SellerConnectionService {
                 .orElse(null);
     }
 
-    /** §13-6 연결 요청 — creatorId 또는 connectionCode 중 하나로 상대를 지정한다. */
+    /**
+     * 옛 연결 요청 경로(7-6 별칭 · {@code POST /v1/seller/connections}) — creatorId 또는 (숨긴) connectionCode 로 상대를 찾아 새 요청 서비스로 넘긴다.
+     * 새 화면은 {@code POST /v1/seller/connection-requests} 를 쓴다. 응답의 connectionId 는 그대로다.
+     */
     @Transactional
     public ConnectResponse requestConnection(String sellerEmail, ConnectRequest request) {
         Market market = getMyMarket(sellerEmail);
-        // 정지 중에는 새 연결을 요청하지 않는다(§51-1 · 52 설계서 7절).
-        brandSanctionGuard.requireNotSuspended(market,
-                showroomz.domain.member.brand.type.BrandBlockedAction.CONNECTION_REQUEST);
         Creator target = resolveTarget(request);
-
-        if (!isConnectable(target)) {
-            throw new BusinessException(ErrorCode.CONNECTION_TARGET_NOT_CONNECTABLE);
-        }
-        // 정지된 쇼룸에는 새 연결을 요청하지 않는다 — 정지 사실은 알리지 않는다(ui-partner-15 rev.2 · 1017 설계서 8-6).
-        if (target.getStatus() == showroomz.domain.member.creator.type.CreatorStatus.SUSPENDED) {
-            throw new BusinessException(ErrorCode.CREATOR_COUNTERPARTY_SUSPENDED, "현재 연결 요청을 받을 수 없는 쇼룸입니다.");
-        }
-
-        Connection connection = connectionRepository
-                .findByTypeAndMarketAndCreator(ConnectionType.PAIR, market, target)
-                .map(existing -> {
-                    if (existing.getStatus() == ConnectionStatus.CONNECTED
-                            || existing.getStatus() == ConnectionStatus.REQUESTED) {
-                        throw new BusinessException(ErrorCode.CONNECTION_ALREADY_EXISTS);
-                    }
-                    // REJECTED/DISCONNECTED였던 행을 재사용 — 같은 쌍은 대화 기록을 보존한 채로 이어진다(§13-4).
-                    existing.markRequested();
-                    return existing;
-                })
-                .orElseGet(() -> connectionRepository.save(Connection.requestPair(market, target)));
-
-        // 스튜디오 알림 「퓨어랩이 연결을 요청했어요」(14 H1a) — 연결 요청함으로 간다.
-        notificationPublisher.publish(NotificationCommand.toCreator(target.getId(), NotificationType.CONNECTION_REQUESTED)
-                .actorType(NotificationActorType.BRAND).actorName(market.getMarketName())
-                .title(market.getMarketName() + "이 연결을 요청했어요 · 수락하면 브랜드가 계약을 보낼 수 있어요")
-                .emphasis(market.getMarketName())
-                .targetType(NotificationTargetType.CONNECTION_REQUESTS).targetId(connection.getId()).build());
-        return new ConnectResponse(connection.getId(), connection.getStatus());
+        ConnectionRequest created = connectionRequestService.request(market, target, null, List.of(),
+                java.time.LocalDateTime.now());
+        return new ConnectResponse(created.getConnection().getId(), created.getConnection().getStatus());
     }
 
     private Creator resolveTarget(ConnectRequest request) {
@@ -186,9 +174,7 @@ public class SellerConnectionService {
     }
 
     private boolean isConnectable(Creator creator) {
-        // 인플루언서 탈퇴(스튜디오 자격 해지 · 53 설계서 4-4)는 소비자 계정 상태와 다른 축이다 — 둘 다 본다.
-        return creator.getUser() != null && creator.getUser().getStatus() != UserStatus.WITHDRAWN
-                && !creator.isWithdrawn();
+        return ConnectionRequestService.isConnectable(creator);
     }
 
     private Market getMyMarket(String sellerEmail) {

@@ -62,6 +62,10 @@ public class ContractDocument {
     @Column(name = "source_review_requested_at")
     private LocalDateTime sourceReviewRequestedAt;
 
+    /** 생성본을 만든 계약서 양식 버전(예: v1.5) — 업로드 문서 · 배포 전 생성본은 null(61 수정계획 2-1). */
+    @Column(name = "template_version", length = 16)
+    private String templateVersion;
+
     public void replace(String key, String name, long size, Long operator, LocalDateTime now,
                         LocalDateTime sourceRequestedAt) {
         s3Key = key;
@@ -72,5 +76,11 @@ public class ContractDocument {
         uploadedBy = operator;
         uploadedAt = now;
         sourceReviewRequestedAt = sourceRequestedAt;
+        templateVersion = null;
+    }
+
+    /** 서버가 만든 생성본이면 양식 버전을 남긴다 — {@link #replace} 뒤에 부른다. */
+    public void markTemplateVersion(String version) {
+        templateVersion = version;
     }
 }

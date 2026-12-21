@@ -189,7 +189,7 @@ public final class AdminContractDto {
     public record Signature(LocalDateTime requestedAt, LocalDateTime deadlineAt, LocalDateTime brandSignedAt,
                             LocalDateTime creatorSignedAt, LocalDateTime asOf, String asOfActorName,
                             long deadlinePassedDays,
-                            @Schema(description = "C1 서명 기한 제안값 — 공구 시작 3일 전 23:55(1021 기-07 · 설정값). 운영자가 확인한 뒤 모두싸인에 "
+                            @Schema(description = "C1 서명 기한 제안값 — 공구 시작 3일 전 23:59:59 KST(1021 기-07 · 수정요청 K-3 · 설정값). 운영자가 확인한 뒤 모두싸인에 "
                                     + "같은 값을 넣는다. 검토 대기에서만 · 제안값이 지금보다 이전이면 null", nullable = true)
                             LocalDateTime deadlineSuggestedAt,
                             @Schema(description = "B3-s — 서명 진행중 ∧ 당사자 정지로 보류 중 ∧ 서명 기한 경과. 「모두싸인에서 기한 연장 · 재발송 뒤 "
@@ -200,7 +200,10 @@ public final class AdminContractDto {
                            @Schema(description = "파일 크기(바이트) — 표시 단위는 FE가 계산한다. 문서가 없으면 null",
                                    example = "1258291", nullable = true)
                            Long sizeBytes,
-                           LocalDateTime uploadedAt, LocalDateTime sourceReviewRequestedAt) {}
+                           LocalDateTime uploadedAt, LocalDateTime sourceReviewRequestedAt,
+                           @Schema(description = "생성본(GENERATED_DRAFT)을 만든 계약서 양식 버전 — 업로드 문서 · 배포 전 생성본은 null",
+                                   example = "v1.5", nullable = true)
+                           String templateVersion) {}
     /**
      * 운영자 계약 취소의 요청 · 처리(C6 모달 · 취소 계약 우측 레일). 운영자 취소가 아니면 블록 자체가 null이다.
      * 공유 {@code closure}에 두지 않는다 — 파트너·스튜디오 상세도 쓰는 값이라 요청자가 상대에게 보이게 된다(28-1 미결 ①).

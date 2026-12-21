@@ -111,11 +111,11 @@ public class AdminContractQueryService {
                 c.getReviewApprovedAt() != null ? c.getReviewApprovedAt() : c.getReviewRejectedAt() != null ? c.getReviewRejectedAt() : now).toMinutes());
         List<Document> documentResponses = Arrays.stream(ContractDocumentType.values()).map(type -> {
             var d = docs.stream().filter(x -> x.getDocumentType() == type)
-                    .filter(x -> type != ContractDocumentType.GENERATED_DRAFT || Objects.equals(x.getSourceReviewRequestedAt(), c.getReviewRequestedAt()))
+                    .filter(x -> type != ContractDocumentType.GENERATED_DRAFT || ContractDraftGenerator.matchesSubmission(x, c))
                     .findFirst().orElse(null);
-            return d == null ? new Document(type, false, null, null, null, null, null)
+            return d == null ? new Document(type, false, null, null, null, null, null, null)
                     : new Document(type, true, d.getOriginalName(), storage.download(d).downloadUrl(), d.getSizeBytes(),
-                            d.getUploadedAt(), d.getSourceReviewRequestedAt());
+                            d.getUploadedAt(), d.getSourceReviewRequestedAt(), d.getTemplateVersion());
         }).toList();
         var last = requests.isEmpty() ? null : requests.getFirst();
         return new Detail(new ContractInfo(id, c.getContractNumber(), c.getTitle(), status, status.getLabel(), status.getTone(),

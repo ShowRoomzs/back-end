@@ -217,7 +217,7 @@ public interface AdminCreatorControllerDocs {
                                @Parameter(description = "건수(1~50 · 범위 밖은 보정)", example = "5") int size);
 
     @Operation(summary = "계약", description = """
-            인플루언서에게 도착한 계약(서명 진행중 이후) · 최신순 페이지. 고정 지급비 · 지급 시점(`fixedFeeTrigger` — `POST_REGISTERED` 공구 게시물 등록 후 ·
+            인플루언서에게 도착한 계약(서명 진행중 이후) · 최신순 페이지. 고정 지급비 · 지급 시점(`fixedFeeTrigger` — `CONTRACT_SIGNED` 계약 체결 후(도래 = 계약 성립 시각) · `POST_REGISTERED` 공구 게시물 등록 후 ·
             `GROUP_BUY_ENDED` 공구 종료 후 · `SETTLEMENT_COMPLETED` 정산 완료 후) · 지급 시점 도래 시각 · 브랜드 지급 기록(자기 신고).
 
             - `fixedFeeAmount = null` 이면 「없음」.

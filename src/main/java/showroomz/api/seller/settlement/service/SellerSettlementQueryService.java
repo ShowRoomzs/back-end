@@ -35,6 +35,7 @@ import showroomz.domain.settlement.type.SettlementPayee;
 import showroomz.domain.settlement.type.SettlementStatementColumn;
 import showroomz.domain.settlement.type.SettlementStatus;
 import showroomz.domain.settlement.type.TaxDocumentStatus;
+import showroomz.domain.settlement.type.TaxDocumentType;
 import showroomz.global.config.properties.SettlementProperties;
 import showroomz.global.dto.PageResponse;
 import showroomz.global.dto.PagingRequest;
@@ -52,7 +53,7 @@ import java.util.Set;
 
 /**
  * 파트너센터 정산 관리 조회(44 파트너 설계서 2절) — 같은 정산 행을 브랜드 창으로 읽는다. 산식 · 상태 전이는 정산 도메인의 것이고
- * 여기는 「어느 열을 어떻게 내리는가」만 한다. 분배 실패는 지급 완료로 접는다(0-4).
+ * 여기는 「어느 열을 어떻게 내리는가」만 한다. 상태는 브랜드 몫 지급 결과로 본다(수정요청 Y-14).
  */
 @Service
 @RequiredArgsConstructor
@@ -96,11 +97,11 @@ public class SellerSettlementQueryService {
     }
 
     private SellerSettlementDto.ListItem listItem(Settlement s, SettlementPayout brand) {
-        SettlementStatus status = s.getStatus().toPartyStatus();
+        SettlementStatus status = SettlementPartyViews.viewerStatus(s, brand);
         return new SellerSettlementDto.ListItem(s.getId(), s.getSettlementNumber(), s.getGroupBuyId(),
                 s.getContract().getTitle(), influencer(s), s.getPeriodStartAt(), s.getPeriodEndAt(),
                 s.getConfirmedSalesAmount(), s.getPgFeeAmount() + s.getPlatformFeeAmount(), s.getRewardAmount(),
-                s.getRewardVatAmount(), s.getBrandPayoutAmount(), status, status.getLabel(), status.getTone(),
+                s.getRewardVatAmount(), s.getBrandPayoutAmount(), status, status.partyLabel(), status.getTone(),
                 schedule(s, brand), holdViews.of(s, brand));
     }
 
@@ -111,6 +112,9 @@ public class SellerSettlementQueryService {
         }
         if (brand != null && brand.getStatus() == PayoutStatus.PAID && brand.getPaidAt() != null) {
             return new SellerSettlementDto.Schedule("PAID", KstDates.toKstDate(brand.getPaidAt()));
+        }
+        if (brand != null && brand.getStatus() == PayoutStatus.FAILED) {
+            return new SellerSettlementDto.Schedule("RETRY", null); // 「재지급 예정」(Y-14)
         }
         if (brand != null && brand.getDueDate() != null && (brand.getStatus() == PayoutStatus.SCHEDULED
                 || brand.getStatus() == PayoutStatus.REQUESTED)) {
@@ -129,8 +133,8 @@ public class SellerSettlementQueryService {
     public SellerSettlementDto.Summary summarize(Market market) {
         LocalDateTime now = LocalDateTime.now();
         Map<SettlementStatus, Long> counts = SettlementPartyViews.partyStatusCounts(
-                settlementRepository.countByStatusForMarket(market.getId()));
-        long paidCount = 0, paidAmount = 0, scheduledCount = 0, scheduledAmount = 0;
+                settlementRepository.countPartyStatusForMarket(market.getId()));
+        long paidCount = 0, paidAmount = 0, scheduledCount = 0, scheduledAmount = 0, retryCount = 0;
         LocalDate nextPayoutDate = null;
         for (Object[] row : payoutRepository.aggregateForMarket(market.getId(), SettlementPayee.BRAND)) {
             PayoutStatus status = (PayoutStatus) row[0];
@@ -139,6 +143,11 @@ public class SellerSettlementQueryService {
             if (status == PayoutStatus.PAID) {
                 paidCount += count;
                 paidAmount += amount;
+            } else if (status == PayoutStatus.FAILED) {
+                // 지급 실패 = 다시 보낼 돈 — 지급 예정에 넣는다(재지급 예정 · Z-8 ①과 같은 규칙). 날짜는 운영팀 재분배 때 정해진다.
+                scheduledCount += count;
+                scheduledAmount += amount;
+                retryCount += count;
             } else if (status == PayoutStatus.SCHEDULED || status == PayoutStatus.REQUESTED) {
                 scheduledCount += count;
                 scheduledAmount += amount;
@@ -159,7 +168,7 @@ public class SellerSettlementQueryService {
                         counts.get(SettlementStatus.ADJUSTING), counts.get(SettlementStatus.PAYOUT_SCHEDULED),
                         counts.get(SettlementStatus.PAID), counts.get(SettlementStatus.PAYOUT_FAILED)),
                 reviewing, countAdjustmentMyTurn(market.getId()),
-                taxDocumentRepository.countCashReceiptsToConfirm(market.getId()));
+                taxDocumentRepository.countCashReceiptsToConfirm(market.getId()), retryCount);
     }
 
     /** 조정 협의 「내 응답 필요」 — 최신 제안이 응답 대기이고 제안자가 인플루언서인 열린 협의(1017 설계서 4-1 · 4-7). */
@@ -177,7 +186,7 @@ public class SellerSettlementQueryService {
         SettlementPayout brand = payouts.get(SettlementPayee.BRAND);
         PayoutHoldView hold = holdViews.of(s, brand);
         boolean confirmed = s.getStatus().isConfirmed();
-        SettlementStatus status = s.getStatus().toPartyStatus();
+        SettlementStatus status = SettlementPartyViews.viewerStatus(s, brand);
         SettlementPartyDto.AdjustmentBlock adjustment = blocks.adjustmentOf(s);
 
         Page<SettlementItem> preview = itemRepository.findPageBySettlementId(s.getId(), PageRequest.of(0, PREVIEW_SIZE));
@@ -185,7 +194,7 @@ public class SellerSettlementQueryService {
         boolean canRequest = s.isInReviewWindow(now) && adjustment == null;
         return new SellerSettlementDto.Detail(s.getId(), s.getSettlementNumber(),
                 new SellerSettlementDto.GroupBuyRef(s.getGroupBuyId(), s.getContract().getTitle()), influencer(s),
-                s.getPeriodStartAt(), s.getPeriodEndAt(), status, status.getLabel(), status.getTone(),
+                s.getPeriodStartAt(), s.getPeriodEndAt(), status, status.partyLabel(), status.getTone(),
                 new SellerSettlementDto.Dates(s.getCreatedAt(), s.getOrdersClosedAt(), s.getReviewDueAt(),
                         s.getConfirmedAt(), s.getConfirmReason(),
                         s.getConfirmReason() == null ? null : s.getConfirmReason().getLabel(),
@@ -198,8 +207,9 @@ public class SellerSettlementQueryService {
                 preview.getContent().stream().map(SellerSettlementQueryService::item).toList(),
                 preview.getTotalElements(),
                 new SellerSettlementDto.Actions(canRequest, blocks.canRespond(adjustment), confirmed,
-                        taxDocuments != null && taxDocuments.stream().anyMatch(SellerSettlementDto.TaxDocument::downloadable)),
-                hold);
+                        taxDocuments != null && taxDocuments.stream()
+                                .filter(d -> d.type().startsWith("BRAND_")).anyMatch(SellerSettlementDto.TaxDocument::downloadable)),
+                hold, SettlementPartyViews.payoutFailure(brand), views.payoutForecast(s, brand));
     }
 
     /** 3자 분배 — 브랜드 첫 행. 분배 실패는 행마다 「지급 실패 · 재지급 예정」으로 보인다(2026-11-10). */
@@ -314,8 +324,16 @@ public class SellerSettlementQueryService {
     public SettlementFile downloadTaxDocument(String sellerEmail, Long settlementId, Long documentId) {
         Settlement s = accessGuard.loadOwned(settlementId, accessGuard.resolveMarket(sellerEmail));
         SettlementTaxDocument document = taxDocumentRepository.findById(documentId)
-                .filter(d -> d.getSettlementId().equals(s.getId()) && d.getType().isBrandInvoice())
+                .filter(d -> d.getSettlementId().equals(s.getId())
+                        && (d.getType().isBrandInvoice() || d.getType() == TaxDocumentType.WITHHOLDING_RECEIPT))
                 .orElseThrow(() -> new BusinessException(ErrorCode.SETTLEMENT_NOT_FOUND));
+        // 원천징수영수증(R-2) — 인플루언서가 받는 파일과 같은 것. 생성 완료 전이면 인플루언서 쪽과 같은 409.
+        if (document.getType() == TaxDocumentType.WITHHOLDING_RECEIPT) {
+            if (document.getStatus() != TaxDocumentStatus.GENERATED || !document.hasFile()) {
+                throw new BusinessException(ErrorCode.SETTLEMENT_RECEIPT_NOT_READY);
+            }
+            return new SettlementFile(document.getFileName(), SettlementFile.PDF, taxDocumentService.readFile(document));
+        }
         if (document.getStatus() != TaxDocumentStatus.ISSUED || !document.hasFile()) {
             throw new BusinessException(ErrorCode.SETTLEMENT_TAX_INVOICE_NOT_ISSUED);
         }

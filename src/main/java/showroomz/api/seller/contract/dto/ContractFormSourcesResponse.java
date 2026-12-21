@@ -2,6 +2,7 @@ package showroomz.api.seller.contract.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -19,8 +20,21 @@ public record ContractFormSourcesResponse(
 
         @Schema(description = "진열(DISPLAY) 상태인 내 상품 전량 — 정가를 동봉해 공구가 입력 즉시 "
                 + "할인율·H1(공구가 > 정가)을 화면에서 먼저 비출 수 있게 한다")
-        List<ProductOption> products
+        List<ProductOption> products,
+
+        @Schema(description = "「제안서에서 가져오기」(B1) — 내 마켓 · 수락 · 인플루언서와 지금 연결된 건 · 수락한 날이 가까운 순. 없으면 빈 배열(화면이 줄째 숨김)")
+        List<AcceptedProposal> acceptedProposals
 ) {
+
+    @Schema(description = "가져올 수 있는 수락한 제안")
+    public record AcceptedProposal(
+            @Schema(example = "88") Long proposalSendId,
+            @Schema(example = "겨울 보습 라인 공구 제안") String title,
+            Long creatorId,
+            @Schema(example = "뷰티_소연") String showroomName,
+            @Schema(description = "수락한 시각") LocalDateTime acceptedAt
+    ) {
+    }
 
     @Schema(description = "선택 가능한 계약 상대")
     public record Counterparty(

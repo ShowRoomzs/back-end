@@ -65,7 +65,17 @@ public enum ContractViolationCode {
             "게시 완료 기한을 선택해 주세요."),
 
     SECONDARY_USE_MONTHS_REQUIRED("SECONDARY_USE_MONTHS_REQUIRED", ContractViolationKind.REQUIRED,
-            "2차 활용 기간을 입력해 주세요.");
+            "2차 활용 기간을 입력해 주세요."),
+
+    /** 12.15 결정 — 계약 상품 10개 초과는 경고(W5)가 아니라 위반이다(수정요청 AC). */
+    ITEM_COUNT_LIMIT("ITEM_COUNT_LIMIT", ContractViolationKind.RULE, "상품은 10개까지 넣을 수 있어요."),
+
+    /** 계약서 제8조③(생성규격 v1.4 ⓖ) — 30 · 60 · 90일. 배포 전 계약은 비어 있어 검토 요청 때 고르게 한다(61 수정계획 D14). */
+    POST_RETENTION_REQUIRED("POST_RETENTION_REQUIRED", ContractViolationKind.REQUIRED, "게시 유지 기간을 선택해 주세요."),
+    POST_RETENTION_INVALID("POST_RETENTION_INVALID", ContractViolationKind.RULE, "게시 유지 기간은 30일 · 60일 · 90일 중에서 골라 주세요."),
+
+    /** 계약서 제12조(ⓗ) — 제공 / 제공 안 함. */
+    SAMPLE_PROVIDED_REQUIRED("SAMPLE_PROVIDED_REQUIRED", ContractViolationKind.REQUIRED, "샘플 제공 여부를 선택해 주세요.");
 
     private final String code;
     private final ContractViolationKind kind;

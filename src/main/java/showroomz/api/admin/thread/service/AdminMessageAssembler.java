@@ -108,6 +108,11 @@ public class AdminMessageAssembler {
                     new CardDetail(null, null, null, null, null, null, null, null, null, null), null,
                     MessageCardResponse.EventDetail.of(view.event()));
         }
+        if (view.connectionRequest() != null || view.proposalSend() != null || view.proposalState() != null) {
+            // 연결 요청 수락 첫 카드 · 제안서 카드(61 설계서 5-6) — 어드민은 제목만 읽기 전용으로 본다(버튼 없음 · 내용은 당사자 대화).
+            return new Card(view.cardType(), view.title(), view.tone(), null, null, null,
+                    new CardDetail(null, null, null, null, null, null, null, null, null, null), null, null);
+        }
         boolean resend = view.cardType() == MessageCardType.CONTRACT_RESEND_REQUEST;
         CardDetail detail = resend
                 ? new CardDetail(view.requesterType(), view.requesterName(), view.requestedAt(), null, null, null, null,

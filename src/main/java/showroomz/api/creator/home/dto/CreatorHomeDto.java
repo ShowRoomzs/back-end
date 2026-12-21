@@ -53,9 +53,12 @@ public final class CreatorHomeDto {
     @Schema(name = "CreatorHomeTodo", description = "할 일 카드 한 장 — 문구는 서버가 내린다(다섯 상태에서 같은 카드가 같은 말을 한다)")
     public record Todo(
             @Schema(description = "TAX_INVOICE_ISSUE · CONTRACT_SIGN · EXTENSION_RESPOND · SETTLEMENT_ADJUSTMENT_RESPOND · "
-                    + "GROUP_BUY_POST_WRITE · GROUP_BUY_POST_RESUBMIT · GROUP_BUY_POST_HIDDEN_FIX · CONNECTION_REQUESTS. "
+                    + "GROUP_BUY_POST_WRITE · GROUP_BUY_POST_RESUBMIT · GROUP_BUY_POST_HIDDEN_FIX · PROPOSAL_RESPOND · CONNECTION_REQUESTS. "
                     + "SETTLEMENT_ADJUSTMENT_RESPOND — 내 차례인 열린 정산 조정마다 1장 · dueAt = 합의 기한 · target THREAD(threadId) · "
-                    + "extra = adjustmentId · settlementId · groupBuyName · brandName · proposedAmount(최근 제안 금액) · originalAmount",
+                    + "extra = adjustmentId · settlementId · groupBuyName · brandName · proposedAmount(최근 제안 금액) · originalAmount. "
+                    + "PROPOSAL_RESPOND(61 설계서 10-2) — 대화방으로 받은 기다리는 제안마다 1장 · dueAt = 회신 기한 · target THREAD(threadId) · "
+                    + "extra = proposalSendId · messageId(그 카드) · brandName · acceptBlocked(정지 중 수락만 막힘) · acceptBlockedMessage. "
+                    + "CONNECTION_REQUESTS — extra = count · withProposalCount · earliestProposalDeadlineAt(제안서가 붙은 요청의 가장 이른 기한 · dueLabel 에도) · 정렬은 맨 아래 그대로",
                     example = "CONTRACT_SIGN")
             String kind,
             @Schema(description = "기한 — 게시물 작성 · 재등록은 오픈일(제출 마감 규칙 없음 · 달력에는 넣지 않는다). 없으면 null", nullable = true)
@@ -78,7 +81,7 @@ public final class CreatorHomeDto {
 
     @Schema(name = "CreatorHomeTarget")
     public record Target(
-            @Schema(description = "SETTLEMENT · CONTRACT · GROUP_BUY · THREAD(정산 조정 스레드) · CONNECTION_REQUESTS", example = "CONTRACT") String type,
+            @Schema(description = "SETTLEMENT · CONTRACT · GROUP_BUY · THREAD(정산 조정 · 제안 답하기 대화방) · CONNECTION_REQUESTS", example = "CONTRACT") String type,
             @Schema(nullable = true) Long id
     ) {
     }

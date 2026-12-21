@@ -56,6 +56,7 @@ public class SellerThreadService {
     private static final String OPERATOR_CHANNEL_NAME = "SHOWROOMZ 운영팀";
 
     private final SellerRepository sellerRepository;
+    private final showroomz.domain.connection.repository.ConnectionRequestRepository connectionRequestRepository;
     private final MarketRepository marketRepository;
     private final MessageThreadRepository messageThreadRepository;
     private final MessageThreadService messageThreadService;
@@ -96,7 +97,10 @@ public class SellerThreadService {
 
     /** GNB 배지용 — 폴링 대상(§0)이라 스레드 수와 무관하게 쿼리 2회로 고정한다. */
     public ThreadSummaryResponse getSummary(String sellerEmail) {
-        return new ThreadSummaryResponse(countUnread(getMyMarket(sellerEmail)));
+        Market market = getMyMarket(sellerEmail);
+        return new ThreadSummaryResponse(countUnread(market),
+                connectionRequestRepository.countByMarket_IdAndStatus(market.getId(),
+                        showroomz.domain.connection.type.ConnectionRequestStatus.PENDING));
     }
 
     /** 안 읽은 메시지 합 — 파트너 GNB 배지 API(1017 설계서 4-7)도 이 값을 쓴다. */

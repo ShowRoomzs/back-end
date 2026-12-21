@@ -205,7 +205,11 @@ public class ContractDetailAssembler {
                 contract.getSecondaryUsePeriodType(),
                 contract.getSecondaryUseMonths(),
                 contract.getBrandPreReview(),
-                contract.getNote());
+                contract.getNote(),
+                contract.getSecondaryUseScope(),
+                contract.getPostRetentionDays(),
+                contract.getSampleProvided(),
+                contract.getSampleComposition());
     }
 
     private ContractDetailResponse.Review review(Contract contract) {

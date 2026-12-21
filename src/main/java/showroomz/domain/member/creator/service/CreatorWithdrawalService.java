@@ -54,6 +54,8 @@ public class CreatorWithdrawalService {
     private final MessageThreadRepository threads;
     private final MemberNotifier notifier;
     private final SuspendedWithdrawalPolicy suspendedWithdrawal;
+    private final showroomz.domain.connection.service.ConnectionRequestService connectionRequestService;
+    private final showroomz.domain.proposal.service.ProposalSendService proposalSendService;
 
     @Transactional
     public CreatorWithdrawalRequest request(Long creatorId, String reasonText, LocalDateTime now) {
@@ -128,6 +130,9 @@ public class CreatorWithdrawalService {
                 (int) result.count(CreatorWithdrawalCondition.UNSETTLED), now);
         sanctionService.closeByWithdrawal(creatorId, now);
 
+        // 기다리는 연결 요청은 기한 지남으로 끝낸다(61 설계서 6-7). 쌍은 아래에서 다른 열린 쌍과 함께 해제된다.
+        proposalSendService.closeAllForWithdrawnCreator(creatorId, now);
+        connectionRequestService.expireAllForWithdrawnCreator(creatorId, now);
         int ended = 0;
         for (Connection connection : queries.findOpenPairConnections(creatorId)) {
             connection.markDisconnected();

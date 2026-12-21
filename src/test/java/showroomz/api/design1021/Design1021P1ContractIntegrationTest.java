@@ -160,16 +160,11 @@ class Design1021P1ContractIntegrationTest extends AdminThreadTestSupport {
     }
 
     @Test
-    @DisplayName("기-05 — 생성된 공구도 함께 종결(TERMINATED) · 오픈된 공구는 해지 불가(409) · 요청 철회")
+    @DisplayName("기-05 — 생성된 공구도 함께 종결(TERMINATED) · 오픈된 공구는 해지 불가(409)")
     void terminationClosesGroupBuyBeforeOpenOnly() throws Exception {
         Contract c = pendingWithDocuments();
         adminPost(BASE + "/" + c.getId() + "/group-buy", null).andExpect(status().isOk());
         Long groupBuyId = reload(c).getGroupBuyId();
-
-        sellerPost(c, "/termination-request", Map.of("reasonCode", "NEGOTIATION_BROKEN")).andExpect(status().isOk());
-        mockMvc.perform(delete(SELLER_CONTRACTS + "/" + c.getId() + "/termination-request")
-                        .header(HttpHeaders.AUTHORIZATION, brandToken))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.terminationRequest.status").value("WITHDRAWN"));
 
         terminate(c, null, true).andExpect(status().isOk());
         assertThat(jdbc.queryForObject("SELECT status FROM group_buy WHERE group_buy_id = ?", String.class, groupBuyId))

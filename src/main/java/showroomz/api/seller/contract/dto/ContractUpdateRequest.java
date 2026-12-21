@@ -48,7 +48,7 @@ public record ContractUpdateRequest(
         @Min(0) @Max(10_000_000)
         Integer fixedFeeAmount,
 
-        @Schema(description = "지급 시점: POST_REGISTERED / GROUP_BUY_ENDED / SETTLEMENT_COMPLETED", example = "POST_REGISTERED", nullable = true) FixedFeeTrigger fixedFeeTrigger,
+        @Schema(description = "지급 시점: CONTRACT_SIGNED(계약 체결 후) / POST_REGISTERED / GROUP_BUY_ENDED / SETTLEMENT_COMPLETED", example = "POST_REGISTERED", nullable = true) FixedFeeTrigger fixedFeeTrigger,
 
         @Schema(description = "고지 확인 체크 — true로 바뀌는 순간의 시각이 저장된다. "
                 + "false를 보내면 확인 시각이 지워진다", nullable = true)
@@ -67,10 +67,54 @@ public record ContractUpdateRequest(
 
         @Schema(description = "비고, 최대 500자", nullable = true) @Size(max = 500) String note,
 
+        @Schema(description = "게시 유지 기간(일) — 30 · 60 · 90(계약서 제8조③ · 생성규격 v1.4 ⓖ). 화면 기본값 30. "
+                + "임시저장은 비워 둘 수 있고 검토 요청 때 필수다", example = "30", nullable = true)
+        Integer postRetentionDays,
+
+        @Schema(description = "샘플 제공 여부(제12조 · ⓗ) — true 제공 / false 제공 안 함. 화면 기본값 true. 검토 요청 때 필수",
+                example = "true", nullable = true)
+        Boolean sampleProvided,
+
+        @Schema(description = "샘플 구성, 최대 40자 — 비우면 계약서에 「따로 정하지 않음」. 제공 안 함이면 저장하지 않는다(null)",
+                example = "글로우 세럼 앰플 30ml 본품 1개", nullable = true)
+        @Size(max = 40)
+        String sampleComposition,
+
+        @Schema(description = "2차 활용 범위, 최대 200자(제9조) — 비우면 계약서에 「따로 정하지 않음」. 2차 활용 불허면 저장하지 않는다(null)",
+                example = "갑의 공식 인스타그램 및 자사몰 상세페이지", nullable = true)
+        @Size(max = 200)
+        String secondaryUseScope,
+
         @Schema(description = "상품 항목 — 통째 교체된다. 빈 배열이면 전부 삭제다")
         @Valid
-        List<Item> items
+        List<Item> items,
+
+        @Schema(description = "「제안서에서 가져오기」(B1)로 채운 저장이면 그 보낸 건 ID — 근거로 남긴다(61 설계서 9-1). "
+                + "수락 · 지금 연결된 · 같은 상대의 건만", example = "88", nullable = true)
+        Long proposalSendId
 ) {
+
+    /** 계약서 v1.4 새 칸 없이 저장(기존 호출부). */
+    public ContractUpdateRequest(Long version, Long creatorId, String title, LocalDateTime groupBuyStartAt, LocalDateTime groupBuyEndAt,
+                                 Integer fixedFeeAmount, FixedFeeTrigger fixedFeeTrigger, Boolean fixedFeeNoticeAgreed,
+                                 Integer contentFeedCount, Integer contentReelsCount, Integer contentStoryCount, LocalDate contentDueDate,
+                                 Boolean secondaryUseAllowed, SecondaryUsePeriodType secondaryUsePeriodType, Integer secondaryUseMonths,
+                                 Boolean brandPreReview, String note, List<Item> items, Long proposalSendId) {
+        this(version, creatorId, title, groupBuyStartAt, groupBuyEndAt, fixedFeeAmount, fixedFeeTrigger, fixedFeeNoticeAgreed,
+                contentFeedCount, contentReelsCount, contentStoryCount, contentDueDate, secondaryUseAllowed, secondaryUsePeriodType,
+                secondaryUseMonths, brandPreReview, note, null, null, null, null, items, proposalSendId);
+    }
+
+    /** 가져오기 근거 없이 저장(기존 호출부). */
+    public ContractUpdateRequest(Long version, Long creatorId, String title, LocalDateTime groupBuyStartAt, LocalDateTime groupBuyEndAt,
+                                 Integer fixedFeeAmount, FixedFeeTrigger fixedFeeTrigger, Boolean fixedFeeNoticeAgreed,
+                                 Integer contentFeedCount, Integer contentReelsCount, Integer contentStoryCount, LocalDate contentDueDate,
+                                 Boolean secondaryUseAllowed, SecondaryUsePeriodType secondaryUsePeriodType, Integer secondaryUseMonths,
+                                 Boolean brandPreReview, String note, List<Item> items) {
+        this(version, creatorId, title, groupBuyStartAt, groupBuyEndAt, fixedFeeAmount, fixedFeeTrigger, fixedFeeNoticeAgreed,
+                contentFeedCount, contentReelsCount, contentStoryCount, contentDueDate, secondaryUseAllowed, secondaryUsePeriodType,
+                secondaryUseMonths, brandPreReview, note, null, null, null, null, items, null);
+    }
 
     @Schema(description = "계약 상품 항목")
     public record Item(

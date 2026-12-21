@@ -197,7 +197,7 @@ public record ContractDetailResponse(
     @Schema(description = "고정 지급비")
     public record FixedFee(
             @Schema(description = "고정 지급비(원). 0원이면 지급 의무 없음", example = "100000", nullable = true) Integer amount,
-            @Schema(description = "지급 시점: POST_REGISTERED / GROUP_BUY_ENDED / SETTLEMENT_COMPLETED", example = "POST_REGISTERED", nullable = true) FixedFeeTrigger trigger,
+            @Schema(description = "지급 시점: CONTRACT_SIGNED(계약 체결 후) / POST_REGISTERED / GROUP_BUY_ENDED / SETTLEMENT_COMPLETED", example = "POST_REGISTERED", nullable = true) FixedFeeTrigger trigger,
             @Schema(description = "지급 시점 라벨", example = "공구 게시물 등록 후", nullable = true) String triggerLabel,
             @Schema(description = "지급 시점 정의(툴팁 · 1021 기-28)", example = "운영자 오픈 승인 후 게시물이 쇼룸에 노출된 때", nullable = true)
             String triggerDescription,
@@ -219,7 +219,11 @@ public record ContractDetailResponse(
             @Schema(description = "2차 활용 기간: FIXED / UNLIMITED", nullable = true) SecondaryUsePeriodType secondaryUsePeriodType,
             @Schema(description = "FIXED일 때의 개월 수", nullable = true) Integer secondaryUseMonths,
             @Schema(description = "브랜드 사전 검수", nullable = true) Boolean brandPreReview,
-            @Schema(description = "계약 비고", nullable = true) String note
+            @Schema(description = "계약 비고", nullable = true) String note,
+            @Schema(description = "2차 활용 범위 — 비어 있으면 계약서에 「따로 정하지 않음」 · 불허면 null", nullable = true) String secondaryUseScope,
+            @Schema(description = "게시 유지 기간(일) — 30 · 60 · 90(계약서 제8조③). 배포 전 계약은 null", example = "30", nullable = true) Integer postRetentionDays,
+            @Schema(description = "샘플 제공 여부(제12조) — 배포 전 계약은 null", example = "true", nullable = true) Boolean sampleProvided,
+            @Schema(description = "샘플 구성 — 비어 있으면 「따로 정하지 않음」 · 제공 안 함이면 null", nullable = true) String sampleComposition
     ) {
     }
 

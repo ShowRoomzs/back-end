@@ -221,6 +221,10 @@ public record CreatorContractDetailResponse(
             @Schema(description = "브랜드 사전 검수 — 초안 확인 기록은 스레드에만 남는다(설계서 미결 #7)",
                     nullable = true) Boolean preReview,
             @Schema(nullable = true) String note,
+            @Schema(description = "2차 활용 범위 — 비어 있으면 계약서에 「따로 정하지 않음」 · 불허면 null", nullable = true) String secondaryUseScope,
+            @Schema(description = "게시 유지 기간(일) — 30 · 60 · 90(계약서 제8조③). 배포 전 계약은 null", example = "30", nullable = true) Integer postRetentionDays,
+            @Schema(description = "샘플 제공 여부(제12조) — 배포 전 계약은 null", example = "true", nullable = true) Boolean sampleProvided,
+            @Schema(description = "샘플 구성 — 비어 있으면 「따로 정하지 않음」 · 제공 안 함이면 null", nullable = true) String sampleComposition,
             @Schema(description = "의무가 살아 있는지 — 종결 3종이면 false. "
                     + "카드는 남기되 「효력 없음」으로 표기한다(§27-6)", example = "true")
             boolean obligationAlive

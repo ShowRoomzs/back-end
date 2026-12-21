@@ -27,6 +27,14 @@ public enum SettlementStatus {
     private final String label;
     private final SettlementTone tone;
 
+    /**
+     * 파트너 · 스튜디오 라벨 — 「분배 실패」는 화면에서 「지급 실패」다(수정요청 Y-14 · Z-8 ①). 어드민은 {@link #getLabel()} 그대로.
+     * 수취자 화면의 상태 자체는 내 몫 지급 행에서 읽는다({@code SettlementPartyViews#viewerStatus}).
+     */
+    public String partyLabel() {
+        return this == PAYOUT_FAILED ? "지급 실패" : label;
+    }
+
     public boolean isConfirmed() {
         return !BEFORE_CONFIRM.contains(this);
     }

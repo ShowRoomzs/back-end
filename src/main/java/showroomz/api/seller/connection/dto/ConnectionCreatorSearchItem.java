@@ -67,5 +67,13 @@ public class ConnectionCreatorSearchItem {
         this.unavailableReason = this.connectable ? null : UNAVAILABLE;
     }
 
+    @Schema(description = "[proposalId 를 줬을 때만] 이 제안서의 답을 기다리는 중 — 「이 제안서의 답을 기다리는 중이에요」 · 고를 수 없음. 안 줬으면 null",
+            nullable = true)
+    private Boolean proposalPending;
+
+    public void markProposalPending(boolean pending) {
+        this.proposalPending = pending;
+    }
+
     public static final String UNAVAILABLE = "UNAVAILABLE";
 }

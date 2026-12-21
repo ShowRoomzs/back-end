@@ -46,20 +46,21 @@ class CreatorSettlementIntegrationTest extends SettlementTestSupport {
     }
 
     @Test
-    @DisplayName("C-01 목록 — 남의 정산 404 · PAYOUT_FAILED 그대로(2026-11-10) · 「상품별」 리워드율 · 사업자 내 행 보류면 payoutDate = null")
+    @DisplayName("C-01 목록 — 남의 정산 404 · 내 몫 실패는 PAYOUT_FAILED 「지급 실패」(Z-8) · 「상품별」 리워드율 · 사업자 내 행 보류면 payoutDate = null")
     void list() throws Exception {
         makeCreatorBusiness();
         registerSellerAccount();
         Settlement mine = confirm(reviewing());
         pay(mine, mine.getPayoutDueDate());   // 브랜드 먼저 지급 · 내 행은 보류
         Settlement failed = seedSettlement("두 번째 앵콜 공구", 10_000, SettlementStatus.PAYOUT_FAILED);
+        failPayout(failed, SettlementPayee.CREATOR);
 
         JsonNode page = json(creatorGet(SETTLEMENTS).andExpect(status().isOk()));
         assertThat(page.at("/content")).hasSize(2);
         JsonNode seeded = page.at("/content/1");
         assertThat(seeded.at("/settlementId").asLong()).isEqualTo(failed.getId());
         assertThat(seeded.at("/status").asText()).isEqualTo("PAYOUT_FAILED");
-        assertThat(seeded.at("/statusLabel").asText()).isEqualTo("분배 실패");
+        assertThat(seeded.at("/statusLabel").asText()).isEqualTo("지급 실패");
         JsonNode real = page.at("/content/0");
         // 목록 열 축소(2026-12-09) — 리워드율 · 원천징수 · 정산 대상 기간 · 차감은 목록에 없다(상세에만).
         assertThat(real.at("/rewardRateLabel").isMissingNode()).isTrue();
@@ -133,7 +134,7 @@ class CreatorSettlementIntegrationTest extends SettlementTestSupport {
     }
 
     @Test
-    @DisplayName("C-08(지급) 인플루언서 몫만 FAILED — 정산 라벨 분배 실패 · 내 행 「지급 실패 · 재지급 예정」 · payoutDate = null · 브랜드 행 지급 완료")
+    @DisplayName("C-08(지급) 인플루언서 몫만 FAILED — 정산 라벨 지급 실패 · 내 행 「지급 실패 · 재지급 예정」 · payoutDate = null · 브랜드 행 지급 완료")
     void creatorPayoutFailed() throws Exception {
         registerSellerAccount();
         registerCreatorAccount();

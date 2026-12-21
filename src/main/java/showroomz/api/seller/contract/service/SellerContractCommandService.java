@@ -92,6 +92,7 @@ public class SellerContractCommandService {
     private final ProductVariantRepository productVariantRepository;
     private final ContractNumberGenerator contractNumberGenerator;
     private final ContractHistoryRecorder historyRecorder;
+    private final ContractProposalImporter proposalImporter;
     private final ContractNotifier contractNotifier;
     private final ApplicationEventPublisher eventPublisher;
     private final CreatorSanctionGuard creatorSanctionGuard;
@@ -110,7 +111,16 @@ public class SellerContractCommandService {
 
         Creator creator = null;
         Connection connection = null;
-        if (request.creatorId() != null) {
+        ContractProposalImporter.Importable imported = null;
+        if (request.proposalSendId() != null) {
+            // 대화방 [이 조건으로 계약 작성](61 설계서 9-1) — 상대는 그 건의 인플루언서로 고정한다.
+            imported = proposalImporter.require(market, request.proposalSendId());
+            if (request.creatorId() != null && !request.creatorId().equals(imported.send().getCreatorId())) {
+                throw new BusinessException(ErrorCode.CONTRACT_COUNTERPARTY_FIXED);
+            }
+            connection = imported.connection();
+            creator = connection.getCreator();
+        } else if (request.creatorId() != null) {
             // 스레드 경유 진입 — 상대를 고정한다(§25-5-1). 연결 근거는 요청이 보낸 connectionId가 아니라
             // 지금 실제로 CONNECTED인 연결에서 가져온다. 보내온 id를 믿으면 남의 연결을 붙일 수 있다.
             connection = requireConnectedPair(market.getId(), request.creatorId());
@@ -119,6 +129,13 @@ public class SellerContractCommandService {
 
         Contract contract = contractRepository.save(Contract.createDraft(market, creator, connection));
         historyRecorder.recordBySeller(contract, ContractEventType.CREATED, null, LocalDateTime.now());
+        if (imported != null) {
+            ContractUpdateRequest values = proposalImporter.toValues(imported, LocalDateTime.now()).values();
+            applyTerms(contract, values);
+            contract.replaceItems(buildItems(contract, market, values.items()));
+            contract.markImportedFrom(imported.send().getId());
+            contractRepository.saveAndFlush(contract);
+        }
 
         return new ContractCreateResponse(contract.getId(), contract.getVersion());
     }
@@ -145,6 +162,14 @@ public class SellerContractCommandService {
         applyCounterparty(contract, market, request.creatorId());
         applyTerms(contract, request);
         contract.replaceItems(buildItems(contract, market, request.items()));
+        if (request.proposalSendId() != null) {
+            // 「제안서에서 가져오기」 근거(9-1) — 같은 상대의 수락 · 연결된 건만.
+            ContractProposalImporter.Importable imported = proposalImporter.require(market, request.proposalSendId());
+            if (contract.getCreator() == null || !contract.getCreator().getId().equals(imported.send().getCreatorId())) {
+                throw new BusinessException(ErrorCode.PROPOSAL_IMPORT_NOT_ALLOWED);
+            }
+            contract.markImportedFrom(imported.send().getId());
+        }
 
         // 저장 결과를 그대로 돌려준다 — 서버가 초기화한 값(상품이 바뀐 행의 공구가·리워드율)과
         // 올라간 버전을 FE가 다시 조회하지 않고 화면에 반영할 수 있어야 한다.
@@ -177,6 +202,24 @@ public class SellerContractCommandService {
     }
 
     // ── P4 · 검증 ──────────────────────────────────────────────────────────
+
+    /**
+     * 「제안서에서 가져오기」 미리보기(61 설계서 9-1) — 저장하지 않은 초안에 값을 얹어 지금 상품 상태로 하드 검증을 돌린다.
+     * 빈 칸(REQUIRED)은 빼고 내린다 — 가져온 직후 「직접 입력」 칸(지급 시점 · 최소 물량)이 비어 있는 건 당연하다.
+     */
+    @Transactional(readOnly = true)
+    public showroomz.api.seller.contract.dto.ContractProposalImportResponse previewProposalImport(String sellerEmail, Long proposalSendId) {
+        Market market = accessGuard.resolveMarket(sellerEmail);
+        ContractProposalImporter.Importable in = proposalImporter.require(market, proposalSendId);
+        ContractProposalImporter.Imported imported = proposalImporter.toValues(in, LocalDateTime.now());
+        Contract draft = Contract.createDraft(market, in.connection().getCreator(), in.connection());
+        applyTerms(draft, imported.values());
+        draft.replaceItems(buildItems(draft, market, imported.values().items()));
+        List<ContractViolation> violations = contractValidator.validate(draft, market.getId(), LocalDateTime.now()).violations().stream()
+                .filter(v -> v.kind() != showroomz.domain.contract.type.ContractViolationKind.REQUIRED).toList();
+        return new showroomz.api.seller.contract.dto.ContractProposalImportResponse(in.send().getId(), in.send().getCreatorId(),
+                in.connection().getCreator().getShowroomName(), imported.values(), imported.periodClearedReason(), violations);
+    }
 
     /** 상태를 바꾸지 않고 하드·경고 판정만 돌려준다(설계서 2-4). */
     @Transactional(readOnly = true)
@@ -366,7 +409,16 @@ public class SellerContractCommandService {
     }
 
     /** 해지 요청 철회 — 처리 전(PENDING)만. */
+    /**
+     * [기획 제외] 해지 요청 취소 — 보낸 해지 요청은 취소할 수 없다(수정요청 Y-8). 항상 409.
+     * 폐기 전 동작은 {@link #wouldWithdrawTermination}으로 남긴다(CLAUDE.md 메서드 단위 기획 제외).
+     */
     public ContractDetailResponse withdrawTermination(String sellerEmail, Long contractId) {
+        throw new BusinessException(ErrorCode.CONTRACT_TERMINATION_WITHDRAW_NOT_ALLOWED);
+    }
+
+    /** 폐기 전 해지 요청 철회 — 호출하지 않는다. 기획이 되살리면 {@link #withdrawTermination}이 이것을 부르게 한다. */
+    ContractDetailResponse wouldWithdrawTermination(String sellerEmail, Long contractId) {
         Market market = accessGuard.resolveMarket(sellerEmail);
         Contract contract = accessGuard.loadOwned(contractId, market);
         showroomz.domain.contract.entity.ContractTerminationRequest pending = terminationRequestRepository
@@ -497,6 +549,8 @@ public class SellerContractCommandService {
                 source.getSecondaryUseMonths(),
                 source.getBrandPreReview(),
                 source.getNote());
+        copy.updateAgreementTerms(source.getPostRetentionDays(), source.getSampleProvided(),
+                source.getSampleComposition(), source.getSecondaryUseScope());
         copy.markDuplicatedFrom(source.getId());
 
         List<ContractItem> copiedItems = new ArrayList<>();
@@ -603,6 +657,12 @@ public class SellerContractCommandService {
                 request.secondaryUseMonths(),
                 request.brandPreReview(),
                 trimToNull(request.note()));
+        // 2차 활용 허용 여부가 먼저 들어가야 범위를 지울지 정한다 — updateTerms 뒤에 부른다.
+        contract.updateAgreementTerms(
+                request.postRetentionDays(),
+                request.sampleProvided(),
+                trimToNull(request.sampleComposition()),
+                trimToNull(request.secondaryUseScope()));
     }
 
     /**

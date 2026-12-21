@@ -40,11 +40,12 @@ public final class CreatorSettlementDto {
             @Schema(description = "판매 리워드") long rewardAmount,
             long creatorVatAmount,
             @Schema(description = "실지급액") long creatorPayoutAmount,
-            @Schema(description = "5종 — 분배 실패는 PAYOUT_FAILED(2026-11-10 부터 접지 않는다)") SettlementStatus status,
+            @Schema(description = "5종 — 확정 뒤에는 **내 몫 지급 결과** 기준(수정요청 Z-8 ③ · 브랜드 몫만 실패하면 PAID). 지급 실패는 PAYOUT_FAILED(라벨 「지급 실패」)") SettlementStatus status,
             String statusLabel,
             SettlementTone statusTone,
             @Schema(description = "내 행의 지급 예정일 · 지급일 — 확인 중 · 협의 · 보류 · 실패면 null", nullable = true) LocalDate payoutDate,
-            @Schema(description = "SCHEDULED(「09.09 예정」) · PAID(「09.02」)", nullable = true) String payoutDateKind,
+            @Schema(description = "SCHEDULED(「09.09 예정」) · PAID(「09.02」) · RETRY(내 몫 지급 실패 — 「재지급 예정」 · payoutDate null · Z-8 ①)",
+                    nullable = true) String payoutDateKind,
             @Schema(description = "내 지급 행 보류 이유 — 상태는 「지급 예정」 그대로 · 보조 배지 「계정 이용 정지 · 지급 정지」(S6). 보류가 아니면 null", nullable = true) PayoutHoldView payoutHold
     ) {
     }
@@ -66,8 +67,9 @@ public final class CreatorSettlementDto {
     }
 
     @Schema(name = "CreatorSettlementScheduledKpi")
-    public record ScheduledKpi(@Schema(nullable = true) Long amount, long count,
-                               @Schema(description = "가장 가까운 지급 예정일(보류 건 제외)", nullable = true) LocalDate nearestDate) {
+    public record ScheduledKpi(@Schema(description = "지급 예정 + 보류 + 지급 실패(재지급 예정 · Z-8 ①)", nullable = true) Long amount, long count,
+                               @Schema(description = "가장 가까운 지급 예정일(보류 · 실패 건 제외)", nullable = true) LocalDate nearestDate,
+                               @Schema(description = "그중 지급 실패 · 재지급 예정 건수 — 「N건 · 지급 실패 1건 재지급 예정」", example = "0") long retryCount) {
     }
 
     @Schema(name = "CreatorSettlementReviewingKpi")
@@ -93,7 +95,11 @@ public final class CreatorSettlementDto {
             @Schema(description = "증빙 = 세금계산서 ∧ 확정 후만 · 그 밖 null", nullable = true) TaxInvoice taxInvoice,
             @Schema(description = "증빙 = 현금영수증(간이과세자 · 세금계산서 발급 불가) ∧ 확정 후만 · 그 밖 null(D6 ~ D6c · 2026-12-10)",
                     nullable = true) CashReceipt cashReceipt,
-            Items items
+            Items items,
+            @Schema(description = "내 몫 지급 실패 — 「지급하지 못했어요 / MM.DD 입금이 은행에서 돌아왔어요 · 운영팀이 다시 보내요」(Z-8 ②). 내 행이 실패일 때만",
+                    nullable = true) SettlementPartyDto.PayoutFailure payoutFailure,
+            @Schema(description = "지급 예정일 · 기준 문장(Z-11) — 「YYYY.MM.DD · 자동 확정일 + 3영업일」", nullable = true)
+            SettlementPartyDto.PayoutForecast payoutForecast
     ) {
     }
 

@@ -1,6 +1,5 @@
 package showroomz.api.seller.connection.service;
 
-import showroomz.domain.notification.service.NotificationPublisher;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -15,6 +14,9 @@ import showroomz.api.seller.connection.dto.ConnectRequest;
 import showroomz.api.seller.connection.dto.ConnectResponse;
 import showroomz.api.seller.connection.dto.ConnectionCodeCheckResponse;
 import showroomz.domain.connection.entity.Connection;
+import showroomz.domain.connection.entity.ConnectionRequest;
+import showroomz.domain.connection.service.ConnectionRequestService;
+import showroomz.domain.connection.type.ConnectionRequestOrigin;
 import showroomz.domain.connection.repository.ConnectionRepository;
 import showroomz.domain.connection.type.ConnectionStatus;
 import showroomz.domain.connection.type.ConnectionType;
@@ -29,12 +31,16 @@ import showroomz.domain.member.user.type.UserStatus;
 import showroomz.global.error.exception.BusinessException;
 import showroomz.global.error.exception.ErrorCode;
 
+import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -44,9 +50,9 @@ class SellerConnectionServiceTest {
 
     private static final String SELLER_EMAIL = "brand@showroomz.co.kr";
 
-    /** 1017 알림함 — 발생 지점이 알림을 낸다(내용 검증은 통합 테스트). */
+    /** 요청 상태 전이는 새 요청 서비스가 한다(61 설계서 7-6). */
     @Mock
-    private NotificationPublisher notificationPublisher;
+    private ConnectionRequestService connectionRequestService;
 
     @Mock
     private ConnectionRepository connectionRepository;
@@ -56,9 +62,6 @@ class SellerConnectionServiceTest {
     private MarketRepository marketRepository;
     @Mock
     private CreatorRepository creatorRepository;
-
-    @Spy
-    private BrandSanctionGuard brandSanctionGuard = new BrandSanctionGuard();
 
     @InjectMocks
     private SellerConnectionService sellerConnectionService;
@@ -86,81 +89,22 @@ class SellerConnectionServiceTest {
     }
 
     @Nested
-    @DisplayName("연결 요청 (§13-6)")
+    @DisplayName("옛 연결 요청 경로 (§13-6 · 61 설계서 7-6 별칭)")
     class RequestConnection {
 
         @Test
-        @DisplayName("이력이 없으면 새 PAIR 연결을 REQUESTED로 만든다")
-        void createsNewRequest() {
+        @DisplayName("creatorId 로 찾은 상대를 새 요청 서비스로 넘기고 쌍 id · 상태를 돌려준다")
+        void delegatesToConnectionRequestService() {
             Creator target = creator(12L, UserStatus.NORMAL);
             givenAuthenticatedSeller();
             given(creatorRepository.findById(12L)).willReturn(Optional.of(target));
-            given(connectionRepository.findByTypeAndMarketAndCreator(ConnectionType.PAIR, market, target))
-                    .willReturn(Optional.empty());
-            given(connectionRepository.save(any(Connection.class))).willAnswer(inv -> inv.getArgument(0));
+            Connection pair = Connection.requestPair(market, target);
+            given(connectionRequestService.request(eq(market), eq(target), isNull(), eq(List.of()), any()))
+                    .willReturn(ConnectionRequest.pending(pair, ConnectionRequestOrigin.BRAND, null, LocalDateTime.now()));
 
-            ConnectResponse response = sellerConnectionService.requestConnection(
-                    SELLER_EMAIL, request(12L, null));
+            ConnectResponse response = sellerConnectionService.requestConnection(SELLER_EMAIL, request(12L, null));
 
             assertThat(response.getStatus()).isEqualTo(ConnectionStatus.REQUESTED);
-        }
-
-        @Test
-        @DisplayName("이미 연결된 상대에게는 재요청할 수 없다")
-        void alreadyConnectedIsRejected() {
-            assertReRequestRejected(ConnectionStatus.CONNECTED);
-        }
-
-        @Test
-        @DisplayName("이미 요청중인 상대에게는 재요청할 수 없다")
-        void alreadyRequestedIsRejected() {
-            assertReRequestRejected(ConnectionStatus.REQUESTED);
-        }
-
-        private void assertReRequestRejected(ConnectionStatus status) {
-            Creator target = creator(12L, UserStatus.NORMAL);
-            Connection existing = Connection.requestPair(market, target);
-            if (status == ConnectionStatus.CONNECTED) {
-                existing.markConnected();
-            }
-            givenAuthenticatedSeller();
-            given(creatorRepository.findById(12L)).willReturn(Optional.of(target));
-            given(connectionRepository.findByTypeAndMarketAndCreator(ConnectionType.PAIR, market, target))
-                    .willReturn(Optional.of(existing));
-
-            assertThatThrownBy(() -> sellerConnectionService.requestConnection(SELLER_EMAIL, request(12L, null)))
-                    .isInstanceOf(BusinessException.class)
-                    .hasFieldOrPropertyWithValue("errorCode", ErrorCode.CONNECTION_ALREADY_EXISTS);
-        }
-
-        @Test
-        @DisplayName("거절·해제됐던 연결은 같은 행을 재사용한다 — 대화 기록을 보존하기 위해서다 (§13-4)")
-        void rejectedConnectionRowIsReused() {
-            Creator target = creator(12L, UserStatus.NORMAL);
-            Connection existing = Connection.requestPair(market, target);
-            existing.markRejected();
-            givenAuthenticatedSeller();
-            given(creatorRepository.findById(12L)).willReturn(Optional.of(target));
-            given(connectionRepository.findByTypeAndMarketAndCreator(ConnectionType.PAIR, market, target))
-                    .willReturn(Optional.of(existing));
-
-            ConnectResponse response = sellerConnectionService.requestConnection(
-                    SELLER_EMAIL, request(12L, null));
-
-            assertThat(response.getStatus()).isEqualTo(ConnectionStatus.REQUESTED);
-            assertThat(existing.getRespondedAt()).isNull();
-            verify(connectionRepository, never()).save(any());
-        }
-
-        @Test
-        @DisplayName("탈퇴한 인플루언서에게는 요청할 수 없다")
-        void withdrawnCreatorIsRejected() {
-            givenAuthenticatedSeller();
-            given(creatorRepository.findById(12L)).willReturn(Optional.of(creator(12L, UserStatus.WITHDRAWN)));
-
-            assertThatThrownBy(() -> sellerConnectionService.requestConnection(SELLER_EMAIL, request(12L, null)))
-                    .isInstanceOf(BusinessException.class)
-                    .hasFieldOrPropertyWithValue("errorCode", ErrorCode.CONNECTION_TARGET_NOT_CONNECTABLE);
         }
 
         @Test
@@ -172,6 +116,7 @@ class SellerConnectionServiceTest {
                     SELLER_EMAIL, request(12L, "ABCD234567")))
                     .isInstanceOf(BusinessException.class)
                     .hasFieldOrPropertyWithValue("errorCode", ErrorCode.CONNECTION_TARGET_AMBIGUOUS);
+            verify(connectionRequestService, never()).request(any(), any(), any(), any(), any());
         }
 
         @Test
@@ -185,19 +130,17 @@ class SellerConnectionServiceTest {
         }
 
         @Test
-        @DisplayName("연결코드로도 요청할 수 있다 — creatorId 없이 코드만으로 대상을 찾는다")
+        @DisplayName("(숨긴) 연결코드로도 상대를 찾는다 — 코드는 대문자로 정리한다")
         void requestByConnectionCode() {
             Creator target = creator(12L, UserStatus.NORMAL);
             givenAuthenticatedSeller();
             given(creatorRepository.findByConnectionCode("ABCD234567")).willReturn(Optional.of(target));
-            given(connectionRepository.findByTypeAndMarketAndCreator(ConnectionType.PAIR, market, target))
-                    .willReturn(Optional.empty());
-            given(connectionRepository.save(any(Connection.class))).willAnswer(inv -> inv.getArgument(0));
+            Connection pair = Connection.requestPair(market, target);
+            given(connectionRequestService.request(eq(market), eq(target), isNull(), eq(List.of()), any()))
+                    .willReturn(ConnectionRequest.pending(pair, ConnectionRequestOrigin.BRAND, null, LocalDateTime.now()));
 
-            ConnectResponse response = sellerConnectionService.requestConnection(
-                    SELLER_EMAIL, request(null, " abcd234567 "));
+            sellerConnectionService.requestConnection(SELLER_EMAIL, request(null, " abcd234567 "));
 
-            assertThat(response.getStatus()).isEqualTo(ConnectionStatus.REQUESTED);
             verify(creatorRepository).findByConnectionCode("ABCD234567");
         }
 
