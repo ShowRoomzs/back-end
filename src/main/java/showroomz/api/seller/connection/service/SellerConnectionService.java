@@ -6,7 +6,12 @@ import showroomz.domain.notification.type.NotificationActorType;
 import showroomz.domain.notification.service.NotificationPublisher;
 import showroomz.domain.notification.service.NotificationCommand;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
+import java.util.List;
+import java.util.Locale;
+
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import showroomz.api.seller.auth.repository.SellerRepository;
@@ -47,16 +52,42 @@ public class SellerConnectionService {
      * 검색어는 필수다(1021 결정 노트 기-23 — 인플루언서 탐색은 베타 제외 · 연결 요청은 쇼룸명 검색 · 연결코드만). 빈 검색어로
      * 전체 목록을 훑는 길을 닫는다.
      */
+    /** 쇼룸 검색 결과 최대 개수(Y-4) — 넘치면 화면 목록 안에서 스크롤한다. 페이지는 없다. */
+    static final int SEARCH_LIMIT = 20;
+    /** 쇼룸 검색 최소 글자 수(Y-4) — 띄어쓰기 · 밑줄 · 앞의 @를 뺀 뒤 센다. */
+    static final int SEARCH_MIN_LENGTH = 2;
+
+    /**
+     * 쇼룸 검색(Y-4 · ui-partner-05 B1) — 연결 요청과 제안 보내기가 같이 쓴다. 규칙은
+     * {@link ConnectionRepository#searchConnectableCreators} 참고. 응답 모양은 예전과 같은 {@link PageResponse}지만
+     * 항상 첫 페이지 하나(최대 20명)이고 {@code pagingRequest}는 보지 않는다.
+     */
     public PageResponse<ConnectionCreatorSearchItem> searchCreators(String sellerEmail, String keyword, PagingRequest pagingRequest) {
-        String safeKeyword = keyword == null ? "" : keyword.trim();
-        if (safeKeyword.isEmpty()) {
-            throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE, "검색할 쇼룸명을 입력해 주세요.");
+        String normalized = normalizeKeyword(keyword);
+        if (normalized.isEmpty()) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE, "검색할 쇼룸명이나 아이디를 입력해 주세요.");
+        }
+        if (normalized.codePointCount(0, normalized.length()) < SEARCH_MIN_LENGTH) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE, "2글자부터 찾아요.");
         }
         Market market = getMyMarket(sellerEmail);
 
-        Page<ConnectionCreatorSearchItem> page = connectionRepository.searchConnectableCreators(
-                market.getId(), safeKeyword, UserStatus.WITHDRAWN, pagingRequest.toPageable());
-        return PageResponse.of(page);
+        Pageable first = PageRequest.of(0, SEARCH_LIMIT);
+        List<ConnectionCreatorSearchItem> rows = connectionRepository.searchConnectableCreators(
+                market.getId(), normalized, UserStatus.WITHDRAWN, first);
+        return PageResponse.of(new PageImpl<>(rows, first, rows.size()));
+    }
+
+    /** 검색어 정규화 — 앞의 @ · 모든 공백 · 밑줄을 빼고 소문자로(리포지토리 비교식과 같은 모양). */
+    static String normalizeKeyword(String keyword) {
+        if (keyword == null) {
+            return "";
+        }
+        String s = keyword.strip();
+        while (s.startsWith("@")) {
+            s = s.substring(1);
+        }
+        return s.replaceAll("[\\s_]", "").toLowerCase(Locale.ROOT);
     }
 
     /**

@@ -22,6 +22,9 @@ import java.util.Optional;
 @Repository
 public interface MarketRepository extends JpaRepository<Market, Long> {
     boolean existsByMarketName(String marketName);
+
+    /** 브랜드 프로필(Y-15) 중복 확인 — 내 브랜드의 지금 이름은 중복이 아니다. */
+    boolean existsByMarketNameAndIdNot(String marketName, Long id);
     
     /**
      * REJECTED 상태가 아닌 판매자의 마켓명 존재 여부 확인

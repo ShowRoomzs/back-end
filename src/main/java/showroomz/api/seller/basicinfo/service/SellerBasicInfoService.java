@@ -29,6 +29,7 @@ import showroomz.global.utils.PersonalDataCipher;
 import showroomz.global.service.MailService;
 import showroomz.global.utils.SettlementAccountMasker;
 import showroomz.global.utils.KstDates;
+import showroomz.global.utils.BrandNamePolicy;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -92,13 +93,69 @@ public class SellerBasicInfoService {
         Market market = getMyMarket(sellerEmail);
         Seller seller = market.getSeller();
         seller.setTaxEmail(request.getTaxEmail());
-        market.setBrandSiteUrl(normalizeBlank(request.getBrandSiteUrl()));
+        // 브랜드 사이트 링크는 화면에서 브랜드 프로필 카드로 옮겼다(Y-15). 이 탭이 더는 보내지 않으므로 null 은 「그대로」,
+        // 빈 문자열만 「지움」으로 읽는다 — 예전처럼 null 을 지움으로 읽으면 사업자 정보를 저장할 때마다 링크가 사라진다.
+        if (request.getBrandSiteUrl() != null) {
+            market.setBrandSiteUrl(normalizeBlank(request.getBrandSiteUrl()));
+        }
         String birthdate = RepresentativeBirthdates.normalize(request.getRepresentativeBirthdate(), KstDates.today());
         if (birthdate != null) {
             // PG 지급대행 서브몰 필수값(60 이니시스 전환 계획서 D-4) — 계좌 · 주민번호와 같이 암호화해 둔다. 「정산 정보 미입력」 보류는
             // 지급 배치 앞단이 서브몰을 다시 등록하며 푼다.
             seller.updateRepresentativeBirthdateEnc(personalDataCipher.encrypt(birthdate));
         }
+    }
+
+    /** 브랜드 프로필(Y-15 · ui-partner-06 4-A) — 이미지 · 브랜드명 · 소개 · 사이트 링크. */
+    public SellerBasicInfoDto.BrandProfileResponse getBrandProfile(String sellerEmail) {
+        return toBrandProfile(getMyMarket(sellerEmail));
+    }
+
+    /**
+     * 브랜드 프로필 저장(Y-15 · 4-P1) — 운영팀 검토 없이 바로 반영한다. 카드 전체를 받아 덮어쓴다(빈 값 = 지움).
+     * 브랜드명은 사업자 정보 변경 요청 항목에서 빠졌다(계약서 · 세금계산서에는 사업자등록증 상호가 들어가므로 영향 없음).
+     * 이미지 형식 · 용량 · 크기는 업로드 API가 막는다.
+     */
+    @Transactional
+    public SellerBasicInfoDto.BrandProfileResponse updateBrandProfile(String sellerEmail,
+                                                                      SellerBasicInfoDto.UpdateBrandProfileRequest request) {
+        Market market = getMyMarket(sellerEmail);
+        String name = request.getMarketName() == null ? null : request.getMarketName().strip();
+        if (!BrandNamePolicy.isValidFormat(name)) {
+            throw new BusinessException(ErrorCode.INVALID_BRAND_NAME_FORMAT);
+        }
+        if (!name.equals(market.getMarketName())) {
+            if (marketRepository.existsByMarketNameAndIdNot(name, market.getId())) {
+                throw new BusinessException(ErrorCode.DUPLICATE_MARKET_NAME, BrandNamePolicy.DUPLICATE_MESSAGE);
+            }
+            market.setMarketName(name);
+        }
+        market.setMarketImageUrl(normalizeBlank(request.getMarketImageUrl()));
+        market.setMarketDescription(normalizeBlank(request.getMarketDescription()));
+        market.setBrandSiteUrl(normalizeBlank(request.getBrandSiteUrl()));
+        return toBrandProfile(market);
+    }
+
+    /** 브랜드명 중복 확인(4-P3) — 내 브랜드의 지금 이름은 쓸 수 있다(바꾸지 않고 저장하는 경우). */
+    public SellerBasicInfoDto.BrandNameCheckResponse checkBrandName(String sellerEmail, String marketName) {
+        Market market = getMyMarket(sellerEmail);
+        String candidate = marketName == null ? null : marketName.strip();
+        if (!BrandNamePolicy.isValidFormat(candidate)) {
+            return new SellerBasicInfoDto.BrandNameCheckResponse(false, "INVALID_FORMAT", BrandNamePolicy.FORMAT_MESSAGE);
+        }
+        if (marketRepository.existsByMarketNameAndIdNot(candidate, market.getId())) {
+            return new SellerBasicInfoDto.BrandNameCheckResponse(false, "DUPLICATE", BrandNamePolicy.DUPLICATE_MESSAGE);
+        }
+        return new SellerBasicInfoDto.BrandNameCheckResponse(true, "AVAILABLE", "쓸 수 있는 브랜드명이에요.");
+    }
+
+    private static SellerBasicInfoDto.BrandProfileResponse toBrandProfile(Market market) {
+        return SellerBasicInfoDto.BrandProfileResponse.builder()
+                .marketImageUrl(market.getMarketImageUrl())
+                .marketName(market.getMarketName())
+                .marketDescription(market.getMarketDescription())
+                .brandSiteUrl(market.getBrandSiteUrl())
+                .build();
     }
 
     /** §A-0 — 빈 값은 빈 문자열이 아니라 null로 저장한다(미입력 시 소비자 앱 버튼 비노출 판정과 일치). */

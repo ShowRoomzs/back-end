@@ -25,12 +25,19 @@ import showroomz.global.dto.PagingRequest;
 public interface SellerConnectionControllerDocs {
 
     @Operation(
-            summary = "쇼룸명 검색",
-            description = "탐색·추천 없이 쇼룸명 부분 일치로만 인플루언서를 찾는다(§13-6).\n\n" +
-                    "**권한:** SELLER\n\n" +
-                    "결과마다 팔로워 수(`followerCount`), 프로필 이미지 URL(`profileImageUrl`), " +
-                    "현재 연결 상태(`connectionStatus`)를 함께 내려준다 — null이면 연결 이력 없음(요청 가능), " +
-                    "REQUESTED/CONNECTED면 화면에서 [요청] 버튼 대신 상태 배지로 대체해 중복 요청을 애초에 막는다."
+            summary = "쇼룸 검색",
+            description = """
+                    탐색 · 추천 없이 **쇼룸명 또는 쇼룸 아이디(@handle)** 로만 인플루언서를 찾는다(Y-4 · ui-partner-05 B1).                     연결 요청과 제안 보내기가 같은 API를 쓴다.
+
+                    **권한:** SELLER
+
+                    - **2글자부터.** 앞의 `@` · 띄어쓰기 · 밑줄(`_`)을 뺀 뒤 센다. 1글자 · 빈 검색어는 400.
+                    - 띄어쓰기 · 밑줄을 빼고, 대소문자 없이 **부분 일치**로 비교한다(「코스메라온」으로 「코스메 라온」을 찾는다).
+                    - 순서: 쇼룸명이나 아이디가 검색어와 **똑같은** 쇼룸 먼저 → **팔로워 많은 순**.
+                    - **최대 20명 · 페이지 없음.** 응답 모양은 예전과 같은 `PageResponse`이지만 항상 첫 페이지 하나이고, `page` · `size`는 무시한다.
+                    - `connectionStatus`: null이면 요청 가능. `REQUESTED`면 `requestedAt`(「MM.DD에 보냈어요」), `CONNECTED`면 `threadId`([대화방 열기])가 함께 온다.                     고를 수 있는 사람 / 요청 중 · 연결됨 묶음 나누기는 화면이 한다.
+                    - `connectable=false`: 정지된 쇼룸 — [요청] 비활성.
+                    """
     )
     @ApiResponses(value = {
             @ApiResponse(
@@ -46,24 +53,39 @@ public interface SellerConnectionControllerDocs {
                                                     "  \"content\": [\n" +
                                                     "    {\n" +
                                                     "      \"creatorId\": 12,\n" +
-                                                    "      \"showroomName\": \"민지의 쇼룸\",\n" +
+                                                    "      \"showroomName\": \"민지\",\n" +
+                                                    "      \"showroomAddress\": \"minji_room\",\n" +
                                                     "      \"followerCount\": 12000,\n" +
                                                     "      \"profileImageUrl\": \"https://cdn.example.com/profiles/12.png\",\n" +
-                                                    "      \"connectionStatus\": null\n" +
+                                                    "      \"connectionStatus\": null,\n" +
+                                                    "      \"requestedAt\": null,\n" +
+                                                    "      \"threadId\": null,\n" +
+                                                    "      \"connectable\": true,\n" +
+                                                    "      \"unavailableReason\": null\n" +
                                                     "    },\n" +
                                                     "    {\n" +
                                                     "      \"creatorId\": 15,\n" +
                                                     "      \"showroomName\": \"민지픽\",\n" +
+                                                    "      \"showroomAddress\": \"minji_pick\",\n" +
                                                     "      \"followerCount\": 8000,\n" +
                                                     "      \"profileImageUrl\": null,\n" +
-                                                    "      \"connectionStatus\": \"REQUESTED\"\n" +
+                                                    "      \"connectionStatus\": \"REQUESTED\",\n" +
+                                                    "      \"requestedAt\": \"2026-12-14T02:10:00Z\",\n" +
+                                                    "      \"threadId\": null,\n" +
+                                                    "      \"connectable\": true,\n" +
+                                                    "      \"unavailableReason\": null\n" +
                                                     "    },\n" +
                                                     "    {\n" +
                                                     "      \"creatorId\": 21,\n" +
-                                                    "      \"showroomName\": \"민지스타일\",\n" +
+                                                    "      \"showroomName\": \"민지 스타일\",\n" +
+                                                    "      \"showroomAddress\": \"minji_style\",\n" +
                                                     "      \"followerCount\": 6400,\n" +
                                                     "      \"profileImageUrl\": \"https://cdn.example.com/profiles/21.png\",\n" +
-                                                    "      \"connectionStatus\": \"CONNECTED\"\n" +
+                                                    "      \"connectionStatus\": \"CONNECTED\",\n" +
+                                                    "      \"requestedAt\": null,\n" +
+                                                    "      \"threadId\": 301,\n" +
+                                                    "      \"connectable\": true,\n" +
+                                                    "      \"unavailableReason\": null\n" +
                                                     "    }\n" +
                                                     "  ],\n" +
                                                     "  \"pageInfo\": {\n" +
@@ -75,6 +97,17 @@ public interface SellerConnectionControllerDocs {
                                                     "  }\n" +
                                                     "}"
                                     )
+                            }
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "검색어가 비었거나 2글자 미만",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ErrorResponse.class),
+                            examples = {
+                                    @ExampleObject(name = "1글자", value = "{\n  \"code\": \"INVALID_INPUT_VALUE\",\n  \"message\": \"2글자부터 찾아요.\"\n}")
                             }
                     )
             ),
@@ -97,13 +130,14 @@ public interface SellerConnectionControllerDocs {
             )
     })
     ResponseEntity<PageResponse<ConnectionCreatorSearchItem>> searchCreators(
-            @Parameter(description = "쇼룸명 검색어 — 필수(공백이면 400 · 1021 기-23 탐색 베타 제외)", example = "민지", required = true) @RequestParam(value = "keyword", required = false) String keyword,
-            @ModelAttribute PagingRequest pagingRequest
+            @Parameter(description = "쇼룸명 또는 쇼룸 아이디 — 2글자부터(앞의 @ · 띄어쓰기 · 밑줄 제외하고 셈). 빈 값 · 1글자면 400", example = "민지", required = true) @RequestParam(value = "keyword", required = false) String keyword,
+            @Parameter(hidden = true) @ModelAttribute PagingRequest pagingRequest
     );
 
     @Operation(
             summary = "연결코드 확인",
-            description = "인플루언서에게 전달받은 연결코드가 유효한지 확인한다(§13-6).\n\n" +
+            description = "**[기획 제외 · 2026-12-16 화면 삭제] Swagger 숨김.** 동작은 그대로 남겨 두었다 — 아래는 숨기기 전 설명이다.\n\n" +
+                    "인플루언서에게 전달받은 연결코드가 유효한지 확인한다(§13-6).\n\n" +
                     "**권한:** SELLER\n\n" +
                     "일치하는 코드가 없어도 예외를 던지지 않고 found=false로 응답한다 — 오타 등으로 흔히 발생하는 " +
                     "정상적인 케이스라 오류 취급하지 않는다.\n\n" +

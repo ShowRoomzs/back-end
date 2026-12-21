@@ -1,5 +1,6 @@
 package showroomz.api.seller.connection.controller;
 
+import io.swagger.v3.oas.annotations.Hidden;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -35,6 +36,8 @@ public class SellerConnectionController implements SellerConnectionControllerDoc
         return ResponseEntity.ok(response);
     }
 
+    // [기획 제외] 연결코드 — 화면에서 삭제(12.16 대표 결정 · 파트너 약관 v1.2 제12조① · 스튜디오 약관 v1.2 제12조③). 상대는 쇼룸 검색 · 제안 · 초대로만 지정한다. 동작은 남기고 Swagger 에서만 숨긴다.
+    @Hidden
     @Override
     @GetMapping("/code")
     public ResponseEntity<ConnectionCodeCheckResponse> checkConnectionCode(

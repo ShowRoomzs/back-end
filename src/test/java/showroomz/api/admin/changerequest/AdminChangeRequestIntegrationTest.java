@@ -7,6 +7,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import showroomz.domain.changerequest.entity.ChangeRequest;
+import showroomz.domain.changerequest.type.ChangeRequestField;
+import showroomz.domain.changerequest.type.ChangeRequestType;
 import showroomz.domain.changerequest.type.ChangeRequestStatus;
 import showroomz.domain.market.entity.Market;
 import showroomz.domain.member.seller.entity.Seller;
@@ -432,10 +434,14 @@ class AdminChangeRequestIntegrationTest extends IntegrationTestSupport {
         }
 
         @Test
-        @DisplayName("브랜드명은 승인 시점에 다시 중복 검사한다 — 그 사이 다른 브랜드가 쓰고 있으면 반영하지 않는다")
+        @DisplayName("Y-15 전에 들어온 브랜드명 변경 요청도 승인 시점에 다시 중복 검사한다 — 다른 브랜드가 쓰고 있으면 반영하지 않는다")
         void rejectApproveOnDuplicateMarketName() throws Exception {
-            long requestId = changeRequests.createBusinessInfo(brandToken, "브랜드명 변경",
-                    Map.of("MARKET_NAME", OTHER_BRAND_NAME));
+            // 브랜드명은 이제 변경 요청으로 낼 수 없어(Y-15) 예전에 들어와 있던 요청을 직접 만든다.
+            Market current = marketRepository.findById(brand.marketId()).orElseThrow();
+            ChangeRequest legacy = ChangeRequest.create("CHG-LEGACY-0001", current, ChangeRequestType.BUSINESS_INFO,
+                    "브랜드명 변경", "김담당", ChangeRequestSteps.EVIDENCE_FILE_URL, "license.pdf", 1024L);
+            legacy.addItem(ChangeRequestField.MARKET_NAME, BRAND_NAME, OTHER_BRAND_NAME, 0);
+            long requestId = changeRequestRepository.save(legacy).getId();
 
             mockMvc.perform(post("/v1/admin/change-requests/{id}/approve", requestId)
                             .header(HttpHeaders.AUTHORIZATION, opsToken))

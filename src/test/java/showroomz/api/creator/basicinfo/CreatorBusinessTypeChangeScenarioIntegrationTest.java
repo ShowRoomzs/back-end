@@ -940,7 +940,7 @@ class CreatorBusinessTypeChangeScenarioIntegrationTest extends SettlementTestSup
             assertThat(d.at("/requesterName").asText()).isNotBlank();
             List<String> sources = new ArrayList<>();
             d.get("diff").forEach(r -> sources.add(r.get("fieldKey").asText() + "|" + r.get("source").asText()));
-            assertThat(sources).contains("MARKET_NAME|REQUEST", "BUSINESS_TYPE|LIVE", "BUSINESS_REG_NUMBER|LIVE");
+            assertThat(sources).contains("REPRESENTATIVE_NAME|REQUEST", "BUSINESS_TYPE|LIVE", "BUSINESS_REG_NUMBER|LIVE");
             assertThat(sources).allMatch(s -> s.endsWith("|REQUEST") || s.endsWith("|LIVE"));
             for (String field : List.of("/compareItems", "/approvalImpact")) {
                 assertThat(d.at(field).isMissingNode() || d.at(field).isNull()).as(field).isTrue();
@@ -1007,7 +1007,7 @@ class CreatorBusinessTypeChangeScenarioIntegrationTest extends SettlementTestSup
     }
 
     private long brandBusinessInfoRequest() throws Exception {
-        return changeRequests.createBusinessInfo(brandToken, "브랜드명을 바꿉니다", Map.of("MARKET_NAME", "글로우랩 리뉴얼"));
+        return changeRequests.createBusinessInfo(brandToken, "대표자가 바뀌었습니다", Map.of("REPRESENTATIVE_NAME", "새대표"));
     }
 
     private String tokenOf(Creator owner) {

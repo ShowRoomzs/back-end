@@ -36,6 +36,25 @@ public class SellerBasicInfoController implements SellerBasicInfoControllerDocs 
     }
 
     @Override
+    @GetMapping("/profile")
+    public ResponseEntity<SellerBasicInfoDto.BrandProfileResponse> getBrandProfile() {
+        return ResponseEntity.ok(sellerBasicInfoService.getBrandProfile(getCurrentSellerEmail()));
+    }
+
+    @Override
+    @PutMapping("/profile")
+    public ResponseEntity<SellerBasicInfoDto.BrandProfileResponse> updateBrandProfile(
+            @Valid @RequestBody SellerBasicInfoDto.UpdateBrandProfileRequest request) {
+        return ResponseEntity.ok(sellerBasicInfoService.updateBrandProfile(getCurrentSellerEmail(), request));
+    }
+
+    @Override
+    @GetMapping("/profile/check-name")
+    public ResponseEntity<SellerBasicInfoDto.BrandNameCheckResponse> checkBrandName(@RequestParam("marketName") String marketName) {
+        return ResponseEntity.ok(sellerBasicInfoService.checkBrandName(getCurrentSellerEmail(), marketName));
+    }
+
+    @Override
     @GetMapping("/settlement")
     public ResponseEntity<SellerBasicInfoDto.SettlementInfoResponse> getSettlementInfo() {
         return ResponseEntity.ok(sellerBasicInfoService.getSettlementInfo(getCurrentSellerEmail()));

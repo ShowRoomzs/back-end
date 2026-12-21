@@ -286,6 +286,7 @@ public enum ErrorCode {
 
     /* * 20. 쇼룸 관리 (Showroom, §22)
      */
+    INVALID_BRAND_NAME_FORMAT(HttpStatus.BAD_REQUEST, "INVALID_BRAND_NAME_FORMAT", "브랜드명은 2~20자, 한글 · 영문 · 숫자 · 공백만 쓸 수 있어요."),
     INVALID_SHOWROOM_NAME_FORMAT(HttpStatus.BAD_REQUEST, "INVALID_SHOWROOM_NAME_FORMAT", "쇼룸명은 2~20자, 한글·영문·숫자·공백만 사용할 수 있습니다."),
     SHOWROOM_INTRODUCTION_TOO_LONG(HttpStatus.BAD_REQUEST, "SHOWROOM_INTRODUCTION_TOO_LONG", "쇼룸 소개글은 최대 50자까지 입력할 수 있습니다."),
     INVALID_INSTAGRAM_URL(HttpStatus.BAD_REQUEST, "INVALID_INSTAGRAM_URL", "https://로 시작하는 올바른 URL을 입력해 주세요."),

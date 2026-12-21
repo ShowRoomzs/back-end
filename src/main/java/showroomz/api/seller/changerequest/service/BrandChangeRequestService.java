@@ -39,6 +39,11 @@ public class BrandChangeRequestService {
     private static final Set<ChangeRequestField> SETTLEMENT_ACCOUNT_FIELDS =
             Set.of(ChangeRequestField.BANK_CODE, ChangeRequestField.ACCOUNT_NUMBER, ChangeRequestField.ACCOUNT_HOLDER);
     private static final String ACCOUNT_NUMBER_PATTERN = "^\\d{10,16}$";
+    /**
+     * 브랜드가 더는 변경 요청으로 낼 수 없는 항목 — 브랜드명은 브랜드 프로필에서 바로 바꾼다(Y-15 · 12.15 대표 결정).
+     * enum 에서 지우지 않는 것은 이미 들어온 요청의 표시 · 승인 반영(`BrandChangeRequestApplier`) 때문이다.
+     */
+    private static final Set<ChangeRequestField> RETIRED_FIELDS = Set.of(ChangeRequestField.MARKET_NAME);
 
     private final SellerRepository sellerRepository;
     private final MarketRepository marketRepository;
@@ -50,7 +55,7 @@ public class BrandChangeRequestService {
         requireBrandType(type);
         Market market = getMyMarket(sellerEmail);
         Seller seller = market.getSeller();
-        return ChangeRequestField.of(type).stream()
+        return submittableFields(type).stream()
                 .map(field -> ChangeRequestFieldOption.builder()
                         .fieldKey(field)
                         .label(field.getLabel())
@@ -90,7 +95,7 @@ public class BrandChangeRequestService {
                 request.getEvidenceFileUrl(), request.getEvidenceFileName(), request.getEvidenceFileSize());
 
         int sortOrder = 0;
-        for (ChangeRequestField field : ChangeRequestField.of(type)) {
+        for (ChangeRequestField field : submittableFields(type)) {
             ChangeRequestItemRequest item = findItem(request.getItems(), field);
             if (item == null) {
                 continue;
@@ -148,6 +153,10 @@ public class BrandChangeRequestService {
         return changeRequest;
     }
 
+    private static List<ChangeRequestField> submittableFields(ChangeRequestType type) {
+        return ChangeRequestField.of(type).stream().filter(field -> !RETIRED_FIELDS.contains(field)).toList();
+    }
+
     /** 셀러 API 는 브랜드 유형(M1 · M2)만 받는다 — 인플루언서 사업자 구분 변경 유형으로 요청을 만들 수 없다(16 설계서 1-12). */
     private static void requireBrandType(ChangeRequestType type) {
         if (type == null || type.isCreatorType()) {
@@ -160,7 +169,7 @@ public class BrandChangeRequestService {
             throw new BusinessException(ErrorCode.CHANGE_REQUEST_ITEMS_REQUIRED);
         }
         for (ChangeRequestItemRequest item : request.getItems()) {
-            if (!ChangeRequestField.of(type).contains(item.getFieldKey())) {
+            if (!submittableFields(type).contains(item.getFieldKey())) {
                 throw new BusinessException(ErrorCode.CHANGE_REQUEST_FIELD_NOT_ALLOWED);
             }
         }

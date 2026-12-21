@@ -253,19 +253,27 @@ class SellerChangeRequestIntegrationTest extends IntegrationTestSupport {
     class Fields {
 
         @Test
-        @DisplayName("M1은 6개 항목 — 변경 불가 항목은 애초에 목록에 없다")
+        @DisplayName("M1은 5개 항목 — 변경 불가 항목과 브랜드명(Y-15 · 브랜드 프로필에서 바로 수정)은 목록에 없다")
         void businessInfoFields() throws Exception {
             mockMvc.perform(get("/v1/seller/change-requests/fields")
                             .param("type", "BUSINESS_INFO")
                             .header(HttpHeaders.AUTHORIZATION, token))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$", hasSize(6)))
+                    .andExpect(jsonPath("$", hasSize(5)))
                     .andExpect(jsonPath("$[*].fieldKey", contains(
-                            "MARKET_NAME", "REPRESENTATIVE_NAME", "COMPANY_NAME",
+                            "REPRESENTATIVE_NAME", "COMPANY_NAME",
                             "BUSINESS_CONDITION", "BUSINESS_ADDRESS", "MAIL_ORDER_REG_NUMBER")))
-                    .andExpect(jsonPath("$[1].label").value("대표자명"))
-                    .andExpect(jsonPath("$[1].currentValue").value("김대표"))
-                    .andExpect(jsonPath("$[4].currentValue").value("서울특별시 강남구 테헤란로 123, 4층 401호"));
+                    .andExpect(jsonPath("$[0].label").value("대표자명"))
+                    .andExpect(jsonPath("$[0].currentValue").value("김대표"))
+                    .andExpect(jsonPath("$[3].currentValue").value("서울특별시 강남구 테헤란로 123, 4층 401호"));
+        }
+
+        @Test
+        @DisplayName("브랜드명은 변경 요청으로 낼 수 없다(Y-15) — 400 CHANGE_REQUEST_FIELD_NOT_ALLOWED")
+        void marketNameNotAllowed() throws Exception {
+            changeRequests.request(token, ChangeRequestSteps.businessInfoPayload("리브랜딩", Map.of("MARKET_NAME", "코코브라운서울")))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("CHANGE_REQUEST_FIELD_NOT_ALLOWED"));
         }
 
         @Test
@@ -290,8 +298,8 @@ class SellerChangeRequestIntegrationTest extends IntegrationTestSupport {
         @DisplayName("검토 중 배너 — 변경 항목 라벨과 취소 가능 여부를 함께 내려준다")
         void pendingBanner() throws Exception {
             Map<String, String> items = new LinkedHashMap<>();
+            items.put("COMPANY_NAME", "(주)코코브라운서울");
             items.put("REPRESENTATIVE_NAME", "이대표");
-            items.put("MARKET_NAME", "코코브라운서울");
             changeRequests.createBusinessInfo(token, "리브랜딩", items);
 
             mockMvc.perform(get("/v1/seller/change-requests/latest")
@@ -301,8 +309,8 @@ class SellerChangeRequestIntegrationTest extends IntegrationTestSupport {
                     .andExpect(jsonPath("$.requestCode").value(requestCode(1)))
                     .andExpect(jsonPath("$.status").value("PENDING"))
                     .andExpect(jsonPath("$.cancelable").value(true))
-                    // 라벨 순서는 서버 enum 순서가 SoT다(브랜드명 → 대표자명)
-                    .andExpect(jsonPath("$.changedFieldLabels", contains("브랜드명", "대표자명")))
+                    // 라벨 순서는 서버 enum 순서가 SoT다(보낸 순서와 무관 — 대표자명 → 상호)
+                    .andExpect(jsonPath("$.changedFieldLabels", contains("대표자명", "사업자등록증 상호")))
                     .andExpect(jsonPath("$.processedAt").value(nullValue()))
                     .andExpect(jsonPath("$.rejectReason").value(nullValue()))
                     .andExpect(jsonPath("$.requestedAccount").value(nullValue()));
