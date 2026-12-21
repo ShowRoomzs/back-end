@@ -16,6 +16,8 @@ import java.util.Set;
 public enum PayoutBlockReason {
     /** 사업자 ∧ 인플루언서 세금계산서가 확인(VERIFIED) 전 — M4 확인 → 확인일 + N영업일. */
     TAX_INVOICE_UNVERIFIED("세금계산서 확인 전", "발행 확인 후 + %d영업일"),
+    /** 간이과세자(발급 불가) ∧ 현금영수증이 확인(브랜드 · 자동) 전(2026-12-10 2-2) — 확인일 + N영업일. */
+    CASH_RECEIPT_UNCONFIRMED("현금영수증 확인 전", "현금영수증 확인 후 + %d영업일"),
     /** 비사업자 ∧ 주민등록번호 미등록 — 스튜디오 기본정보에서 등록하면 지급 배치 앞단이 다시 판정한다. */
     /** @deprecated 1021 기-12 로 지급 보류 사유에서 빠졌다 — 저장된 fail_code 를 읽기 위해서만 남긴다. */
     @Deprecated

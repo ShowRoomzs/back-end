@@ -56,7 +56,7 @@ public interface MessageRepository extends JpaRepository<Message, Long> {
            "LEFT JOIN ThreadParticipant p ON p.thread = t " +
            "    AND p.participantType = :participantType AND p.participantId = :participantId " +
            "LEFT JOIN Message m ON m.thread = t " +
-           "    AND (p.lastReadMessageId IS NULL OR m.id > p.lastReadMessageId) " +
+           "    AND (p.lastReadMessageId IS NULL OR m.id > p.lastReadMessageId) AND m.actionable = true " +
            "    AND NOT (m.senderType = :participantType AND m.senderId = :participantId) " +
            "WHERE t.id IN :threadIds " +
            "GROUP BY t.id")
@@ -73,7 +73,7 @@ public interface MessageRepository extends JpaRepository<Message, Long> {
            "    AND p.participantType = showroomz.domain.message.type.ParticipantType.ADMIN " +
            "    AND p.participantId = :teamParticipantId " +
            "LEFT JOIN Message m ON m.thread = t " +
-           "    AND (p.lastReadMessageId IS NULL OR m.id > p.lastReadMessageId) " +
+           "    AND (p.lastReadMessageId IS NULL OR m.id > p.lastReadMessageId) AND m.actionable = true " +
            "    AND m.senderType <> showroomz.domain.message.type.ParticipantType.ADMIN " +
            "WHERE t.id IN :threadIds " +
            "GROUP BY t.id")
@@ -88,7 +88,7 @@ public interface MessageRepository extends JpaRepository<Message, Long> {
            "WHERE c.type IN :types " +
            "AND t.kind = showroomz.domain.message.type.ThreadKind.CONNECTION " +
            "AND m.senderType <> showroomz.domain.message.type.ParticipantType.ADMIN " +
-           "AND (p.lastReadMessageId IS NULL OR m.id > p.lastReadMessageId) " +
+           "AND (p.lastReadMessageId IS NULL OR m.id > p.lastReadMessageId) AND m.actionable = true " +
            "GROUP BY c.type")
     List<Object[]> sumUnreadForOperatorTeamByConnectionType(@Param("types") Collection<ConnectionType> types,
                                                             @Param("teamParticipantId") Long teamParticipantId);

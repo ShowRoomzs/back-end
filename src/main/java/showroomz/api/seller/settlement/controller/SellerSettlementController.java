@@ -5,7 +5,11 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
+import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import showroomz.api.seller.settlement.service.SellerCashReceiptService;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -33,6 +37,7 @@ import java.util.Set;
 public class SellerSettlementController implements SellerSettlementControllerDocs {
 
     private final SellerSettlementQueryService queryService;
+    private final SellerCashReceiptService cashReceiptService;
 
     @Override
     @GetMapping
@@ -68,6 +73,26 @@ public class SellerSettlementController implements SellerSettlementControllerDoc
     @GetMapping("/{settlementId}/tax-documents/{documentId}/download")
     public ResponseEntity<byte[]> downloadTaxDocument(@PathVariable Long settlementId, @PathVariable Long documentId) {
         return queryService.downloadTaxDocument(getCurrentSellerEmail(), settlementId, documentId).toResponse();
+    }
+
+    @Override
+    @GetMapping("/{settlementId}/cash-receipt/attachment")
+    public ResponseEntity<byte[]> downloadCashReceipt(@PathVariable Long settlementId) {
+        return queryService.downloadCashReceipt(getCurrentSellerEmail(), settlementId).toResponse();
+    }
+
+    @Override
+    @PostMapping("/{settlementId}/cash-receipt/confirm")
+    public ResponseEntity<SellerSettlementDto.CashReceipt> confirmCashReceipt(@PathVariable Long settlementId) {
+        return ResponseEntity.ok(cashReceiptService.confirm(getCurrentSellerEmail(), settlementId));
+    }
+
+    @Override
+    @PostMapping("/{settlementId}/cash-receipt/reject")
+    public ResponseEntity<SellerSettlementDto.CashReceipt> rejectCashReceipt(
+            @PathVariable Long settlementId,
+            @Valid @RequestBody SellerSettlementDto.CashReceiptRejectRequest request) {
+        return ResponseEntity.ok(cashReceiptService.reject(getCurrentSellerEmail(), settlementId, request.reason()));
     }
 
     @Override

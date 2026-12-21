@@ -352,6 +352,17 @@ public interface SettlementPayoutRepository extends JpaRepository<SettlementPayo
             + "                 showroomz.domain.settlement.type.PayoutStatus.REQUESTED) GROUP BY p.status")
     List<Object[]> aggregateCreatorPendingPayouts(@Param("creatorId") Long creatorId);
 
+    /**
+     * 계좌 변경 잠금(개편정리 12-10 2-3) — 지급 예정(SCHEDULED) · 지급 처리 중(REQUESTED) 인플루언서 지급 행의 [count, amount, 가장 이른 입금 예정일].
+     * 보류(BLOCKED) · 분배 실패(FAILED)는 잠그지 않는다 — 계좌 문제로 막힌 지급을 고칠 길을 남긴다.
+     */
+    @Query("SELECT COUNT(p), COALESCE(SUM(p.amount), 0), MIN(p.dueDate) FROM SettlementPayout p, Settlement s "
+            + "WHERE p.settlementId = s.id AND s.creator.id = :creatorId "
+            + "AND p.payee = showroomz.domain.settlement.type.SettlementPayee.CREATOR "
+            + "AND p.status IN (showroomz.domain.settlement.type.PayoutStatus.SCHEDULED, "
+            + "                 showroomz.domain.settlement.type.PayoutStatus.REQUESTED)")
+    List<Object[]> aggregateCreatorAccountLockPayouts(@Param("creatorId") Long creatorId);
+
     /** 그 사유는 풀렸지만 다른 보류 사유(세금계산서 · 주민등록번호 · 다른 정지)가 남았다 — 그 사유 코드만 지우고 BLOCKED 로 둔다(재판정이 푼다). */
     @Modifying(flushAutomatically = true)
     @Query("UPDATE SettlementPayout p SET p.failCode = NULL, p.failReason = NULL "

@@ -200,7 +200,10 @@ public class CreatorSettlementQueryService {
         CreatorSettlementDto.Review review = s.getStatus() != SettlementStatus.REVIEWING ? null
                 : new CreatorSettlementDto.Review(s.isInReviewWindow(now) && adjustment == null, s.getReviewDueAt());
         CreatorSettlementDto.Withholding withholding = s.isBusinessCreator() ? null
-                : new CreatorSettlementDto.Withholding(platformName(), s.getWithholdingAmount(),
+                : new CreatorSettlementDto.Withholding(platformName(),
+                s.getWithholdingAgent() == null ? null : s.getWithholdingAgent().name(),
+                s.getWithholdingAgent() == null ? null : s.getWithholdingAgent().getLabel(), s.getWithholdingAmount(),
+                s.getWithholdingIncomeAmount(), s.getWithholdingLocalAmount(),
                 status == SettlementStatus.PAID && blocks.receiptAvailable(s),
                 paidAt != null ? "징수액" : "징수 예정액");
 
@@ -209,7 +212,8 @@ public class CreatorSettlementQueryService {
                 new CreatorSettlementDto.SettlementHeader(s.getId(), s.getSettlementNumber(), s.getGroupBuyId(),
                         s.getContract().getTitle(), s.getMarket().getMarketName(), s.getMarketId(),
                         s.getPeriodStartAt(), s.getPeriodEndAt(), status, status.getLabel(), status.getTone(),
-                        s.getCreatorBusinessType(), s.isBusinessCreator(), hold),
+                        s.getCreatorBusinessType(), s.getCreatorTaxType(), s.getEvidenceTypeOrDefault(),
+                        s.getEvidenceTypeOrDefault().getLabel(), s.requiresTaxInvoice(), s.requiresCashReceipt(), hold),
                 new CreatorSettlementDto.Timeline(s.getCreatedAt(), s.getOrdersClosedAt(), s.getReviewDueAt(),
                         s.getConfirmedAt(), s.getConfirmReason(),
                         s.getConfirmReason() == null ? null : s.getConfirmReason().getLabel(), payoutDueDate,
@@ -217,7 +221,8 @@ public class CreatorSettlementQueryService {
                 review, breakdown(s, rates),
                 new CreatorSettlementDto.Payouts(!confirmed, payoutRows(s, payouts, hold)),
                 payment(s, mine, payoutDueDate, payoutDueNote), adjustment, withholding,
-                s.isBusinessCreator() && confirmed ? blocks.taxInvoiceOf(s) : null,
+                s.requiresTaxInvoice() && confirmed ? blocks.taxInvoiceOf(s) : null,
+                s.requiresCashReceipt() && confirmed ? blocks.cashReceiptOf(s) : null,
                 new CreatorSettlementDto.Items(preview.getContent().stream().map(CreatorSettlementQueryService::item)
                         .toList(), preview.getTotalElements(), confirmed));
     }
@@ -232,7 +237,8 @@ public class CreatorSettlementQueryService {
                         .map(rate -> new CreatorSettlementDto.ProductRate(rate.productName(), rate.rate())).toList(),
                 s.getOriginalRewardAmount(), s.getRewardAmount(), s.getWithholdingIncomeRate(),
                 s.getWithholdingLocalRate(),
-                s.getWithholdingAmount(), s.getRewardVatRate(), s.getCreatorVatAmount(), s.getCreatorPayoutAmount());
+                s.getWithholdingAmount(), s.getWithholdingIncomeAmount(), s.getWithholdingLocalAmount(),
+                s.getRewardVatRate(), s.getCreatorVatAmount(), s.getCreatorPayoutAmount());
     }
 
     /**
@@ -256,12 +262,14 @@ public class CreatorSettlementQueryService {
                         case PLATFORM -> platformName();
                     };
                     String note = switch (payee) {
-                        case CREATOR -> s.isBusinessCreator() && s.isRewardVatInclusive()
+                        case CREATOR -> s.requiresCashReceipt()
+                                ? "리워드 %,d 전액 · 현금영수증".formatted(s.getRewardAfterClawback())
+                                : s.isBusinessCreator() && s.isRewardVatInclusive()
                                 ? "리워드 %,d(부가세 %,d 포함)".formatted(s.getRewardAfterClawback(), s.getCreatorVatAmount())
                                 : s.isBusinessCreator()
                                 ? "리워드 %,d + 부가세 %,d".formatted(s.getRewardAfterClawback(), s.getCreatorVatAmount())
-                                : "리워드 %,d − 원천징수 %,d(%s)".formatted(s.getRewardAfterClawback(),
-                                        s.getWithholdingAmount(), withholdingRate);
+                                : "리워드 %,d − 소득세 %,d − 지방소득세 %,d".formatted(s.getRewardAfterClawback(),
+                                        s.getWithholdingIncomeAmount(), s.getWithholdingLocalAmount());
                         case BRAND -> null;
                         case PLATFORM -> s.isRewardVatInclusive() ? "플랫폼 수수료"
                                 : s.isBusinessCreator() ? "부가세는 인플루언서에게 지급" : "플랫폼 신고 · 납부";

@@ -36,6 +36,7 @@ public class AdminContractCommandService {
     private final ContractTerminationRequestRepository terminationRequests;
     private final showroomz.domain.groupbuy.repository.GroupBuyRepository groupBuyRepository;
     private final showroomz.domain.groupbuy.service.GroupBuyTerminator groupBuyTerminator;
+    private final showroomz.domain.message.service.ThreadEventPublisher threadEvents;
 
     public ProcessResponse approve(Long id, Long operator, ApproveRequest request) {
         String name = access.operatorName(operator);
@@ -112,6 +113,10 @@ public class AdminContractCommandService {
             history.record(c, ContractEventType.ESTABLISHED, ContractActorType.SYSTEM, null, null, null,
                     c.getEstablishedAt());
             notifier.notifyBothParties(c, "ESTABLISHED");
+            // 1:1 스레드 자동 안내(12-10 2-4) — 계약 체결.
+            threadEvents.publishPair(c.getMarket().getId(), c.getCreator().getId(),
+                    showroomz.domain.message.type.ThreadEventCode.CONTRACT_SIGNED, c.getId(), c.getContractNumber(),
+                    String.valueOf(c.getId()), null);
         }
         record(c, operator, name, ContractEventType.SIGNATURE_UPDATED,
                 changes.isEmpty() ? "변경 없음 · 기준 시각만 갱신" : String.join(" / ", changes), now);

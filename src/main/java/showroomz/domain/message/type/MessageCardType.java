@@ -42,7 +42,13 @@ public enum MessageCardType {
     /** 운영자 정지 — 사유 · 일시. */
     ACCOUNT_SUSPENDED("계정 이용 정지"),
     /** 운영자 정지 해제. */
-    ACCOUNT_SUSPENSION_RELEASED("정지 해제");
+    ACCOUNT_SUSPENSION_RELEASED("정지 해제"),
+
+    /**
+     * 소통 스레드 자동 안내(개편정리 12-10 2-4) — 계약 · 공구 · 정산 이벤트를 1:1 스레드에, 플랫폼 이벤트(과세유형 · 사업자 전환)를 운영팀 채널에.
+     * 종류는 {@code event_code}, 문장은 {@code content} · {@code detail.event.text}. 버튼 없음 · 링크만.
+     */
+    THREAD_EVENT("자동 안내");
 
     private final String title;
 

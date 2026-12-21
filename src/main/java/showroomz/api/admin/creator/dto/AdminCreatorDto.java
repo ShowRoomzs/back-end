@@ -1,6 +1,7 @@
 package showroomz.api.admin.creator.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import showroomz.api.admin.common.AdminReasonOption;
@@ -17,8 +18,11 @@ import showroomz.domain.member.creator.type.CreatorBusinessType;
 import showroomz.domain.member.creator.type.CreatorPrivacyAccessReason;
 import showroomz.domain.member.creator.type.CreatorStatus;
 import showroomz.domain.member.creator.type.CreatorSuspensionReason;
+import showroomz.domain.member.creator.type.CreatorTaxType;
+import showroomz.domain.member.creator.type.CreatorTaxTypeStatus;
 import showroomz.domain.member.creator.type.CreatorWithdrawalRejectReason;
 import showroomz.domain.settlement.type.PayoutStatus;
+import showroomz.domain.settlement.type.SettlementEvidenceType;
 import showroomz.domain.settlement.type.SettlementStatus;
 
 import java.time.LocalDate;
@@ -129,7 +133,15 @@ public final class AdminCreatorDto {
             @Schema(description = "사업자등록증 이미지 — 상호 · 대표자 · 주소는 수집하지 않아 등록증으로 확인한다") String businessLicenseImageUrl,
             @Schema(description = "비사업자의 주민등록번호 등록 여부 — 값은 내리지 않는다") Boolean residentNumberRegistered,
             WithholdingType withholdingType,
-            @Schema(example = "세금계산서 발행") String withholdingLabel) {
+            @Schema(example = "세금계산서 발행") String withholdingLabel,
+            @Schema(description = "과세유형(12-10 2-1) — 사업자만", nullable = true) CreatorTaxType taxType,
+            @Schema(example = "일반과세자", nullable = true) String taxTypeLabel,
+            @Schema(description = "PENDING(확인 전 · 확인 · 반려 버튼) · VERIFIED · REJECTED", nullable = true) CreatorTaxTypeStatus taxTypeStatus,
+            @Schema(example = "확인 전", nullable = true) String taxTypeStatusLabel,
+            @Schema(nullable = true) LocalDateTime taxTypeVerifiedAt,
+            @Schema(description = "반려 사유 — REJECTED 일 때만", nullable = true) String taxTypeRejectNote,
+            @Schema(description = "변경 요청 승인으로 적용 시작한 날(KST)", nullable = true) LocalDate taxTypeEffectiveFrom,
+            @Schema(description = "다음 확정 정산의 증빙 — WITHHOLDING · TAX_INVOICE · CASH_RECEIPT", nullable = true) SettlementEvidenceType evidenceType) {
     }
 
     @Schema(description = "정산 정보 카드 — 계좌는 가운데 마스킹 · 해제 경로 없음(전체 값은 정산 관리에서만)")
@@ -329,6 +341,11 @@ public final class AdminCreatorDto {
 
     public record ReleaseRequest(@Schema(description = "해제 사유 — 비우면 RESOLVED. WITHDRAWN 은 시스템 전용") SanctionReleaseReason reason,
                                  @Size(max = 500) String note) {
+    }
+
+    @Schema(name = "AdminCreatorTaxTypeRejectRequest", description = "과세유형 반려(12-10 2-1) — 사유 필수 · 인플루언서 알림에 그대로 실린다")
+    public record RejectTaxTypeRequest(@NotBlank @Size(max = 500)
+                                       @Schema(description = "반려 사유", example = "홈택스 조회 결과 간이과세자(세금계산서 발급 불가)입니다.") String note) {
     }
 
     public record RejectWithdrawalRequest(@NotNull CreatorWithdrawalRejectReason reason,

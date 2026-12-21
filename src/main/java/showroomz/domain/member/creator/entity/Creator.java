@@ -11,8 +11,11 @@ import showroomz.domain.market.type.SnsType;
 import showroomz.domain.member.creator.type.CreatorAccountVerificationStatus;
 import showroomz.domain.member.creator.type.CreatorBusinessType;
 import showroomz.domain.member.creator.type.CreatorStatus;
+import showroomz.domain.member.creator.type.CreatorTaxType;
+import showroomz.domain.member.creator.type.CreatorTaxTypeStatus;
 import showroomz.domain.member.user.entity.Users;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Entity
@@ -95,6 +98,29 @@ public class Creator extends BaseTimeEntity {
 
     @Column(name = "BUSINESS_LICENSE_IMAGE_URL", length = 1024)
     private String businessLicenseImageUrl;
+
+    /**
+     * 과세유형(개편정리 업데이트 2026-12-10 2-1) — 사업자만 · 비사업자는 null. 정산 확정 때 이 값으로 증빙 유형(세금계산서 · 현금영수증)을 정한다.
+     * 12.10 이전 사업자는 null 이고 일반과세자로 읽힌다.
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "tax_type", length = 24)
+    private CreatorTaxType taxType;
+
+    /** 운영팀 홈택스 확인 상태 — 과세유형이 없으면 null. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "tax_type_status", length = 16)
+    private CreatorTaxTypeStatus taxTypeStatus;
+
+    @Column(name = "tax_type_verified_at")
+    private LocalDateTime taxTypeVerifiedAt;
+
+    @Column(name = "tax_type_reject_note", length = 500)
+    private String taxTypeRejectNote;
+
+    /** 변경 요청 승인으로 바뀐 과세유형의 적용 시작일(KST) — 온보딩 값은 null. */
+    @Column(name = "tax_type_effective_from")
+    private LocalDate taxTypeEffectiveFrom;
 
     @Column(name = "BANK_NAME", length = 50)
     private String bankName;
@@ -240,6 +266,52 @@ public class Creator extends BaseTimeEntity {
         this.isNewMember = false;
     }
 
+    /**
+     * 온보딩 과세유형(2-1) — 사업자는 필수 · 운영팀 확인 전에도 저장한다({@code PENDING}). 비사업자는 지운다.
+     */
+    public void declareTaxType(CreatorTaxType taxType) {
+        if (businessType != CreatorBusinessType.BUSINESS || taxType == null) {
+            clearTaxType();
+            return;
+        }
+        this.taxType = taxType;
+        this.taxTypeStatus = CreatorTaxTypeStatus.PENDING;
+        this.taxTypeVerifiedAt = null;
+        this.taxTypeRejectNote = null;
+        this.taxTypeEffectiveFrom = null;
+    }
+
+    /** 운영팀 확인 승인(2-1 어드민) — 호출자가 {@code PENDING}인지 확인한다. */
+    public void verifyTaxType(LocalDateTime now) {
+        this.taxTypeStatus = CreatorTaxTypeStatus.VERIFIED;
+        this.taxTypeVerifiedAt = now;
+        this.taxTypeRejectNote = null;
+    }
+
+    /** 운영팀 확인 반려(사유 필수) — 값은 남긴다. 바른 값은 과세유형 변경 요청으로 다시 받는다. */
+    public void rejectTaxType(String note) {
+        this.taxTypeStatus = CreatorTaxTypeStatus.REJECTED;
+        this.taxTypeVerifiedAt = null;
+        this.taxTypeRejectNote = note;
+    }
+
+    /** 변경 요청 승인(과세유형 변경 · 사업자 전환) — 운영자가 증빙으로 확인한 값이라 바로 확인 완료다. 적용 시작일을 남긴다. */
+    public void applyApprovedTaxType(CreatorTaxType taxType, LocalDateTime now, LocalDate effectiveFrom) {
+        this.taxType = taxType;
+        this.taxTypeStatus = CreatorTaxTypeStatus.VERIFIED;
+        this.taxTypeVerifiedAt = now;
+        this.taxTypeRejectNote = null;
+        this.taxTypeEffectiveFrom = effectiveFrom;
+    }
+
+    private void clearTaxType() {
+        this.taxType = null;
+        this.taxTypeStatus = null;
+        this.taxTypeVerifiedAt = null;
+        this.taxTypeRejectNote = null;
+        this.taxTypeEffectiveFrom = null;
+    }
+
     /** 주민등록번호 등록 — 온보딩의 수집 지점. 사업자는 null 로 지운다(처음 고르는 것이라 남길 이전 정산이 없다). */
     public void registerResidentNumber(String encrypted, String masked) {
         this.residentRegistrationNumberEnc = encrypted;
@@ -263,6 +335,7 @@ public class Creator extends BaseTimeEntity {
      */
     public void convertToIndividual(String residentNumberEnc, String residentNumberMasked, LocalDateTime now) {
         this.businessType = CreatorBusinessType.INDIVIDUAL;
+        clearTaxType();   // 과세유형은 사업자만(2-1) — 이미 확정된 사업자 정산은 정산 행 스냅샷을 읽는다
         this.residentRegistrationNumberEnc = residentNumberEnc;
         this.residentRegistrationNumberMasked = residentNumberMasked;
         this.residentNumberRegisteredAt = now;

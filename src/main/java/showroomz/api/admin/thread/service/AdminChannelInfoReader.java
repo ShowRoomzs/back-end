@@ -61,7 +61,8 @@ public class AdminChannelInfoReader {
     }
 
     public Profile creatorProfile(Creator creator) {
-        return new Profile(null, null, creator.getBusinessType(), null, creator.getBusinessEmail(),
+        return new Profile(null, null, creator.getBusinessType(),
+                creator.getTaxType() == null ? null : creator.getTaxType().name(), creator.getBusinessEmail(),
                 creator.getInstagramUrl(), creator.getCreatedAt());
     }
 

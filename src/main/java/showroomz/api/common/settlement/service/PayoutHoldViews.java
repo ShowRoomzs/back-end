@@ -71,7 +71,8 @@ public class PayoutHoldViews {
     private LocalDate originalDueDate(Settlement settlement, SettlementPayout payout) {
         if (payout.getPayee() == SettlementPayee.CREATOR && settlement.isBusinessCreator()) {
             return documentRepository.findBySettlementIdAndTypeAndClawbackIdIsNull(settlement.getId(),
-                            TaxDocumentType.CREATOR_TAX_INVOICE)
+                            settlement.requiresCashReceipt() ? TaxDocumentType.CREATOR_CASH_RECEIPT
+                                    : TaxDocumentType.CREATOR_TAX_INVOICE)
                     .filter(d -> d.getStatus() == TaxDocumentStatus.VERIFIED && d.getVerifiedAt() != null)
                     .map(d -> businessCalendar.addBusinessDays(KstDates.toKstDate(d.getVerifiedAt()),
                             properties.getPayoutBusinessDays()))

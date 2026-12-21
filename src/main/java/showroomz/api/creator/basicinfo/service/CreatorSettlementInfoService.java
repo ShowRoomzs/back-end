@@ -36,9 +36,10 @@ import java.time.LocalDateTime;
 @RequiredArgsConstructor
 public class CreatorSettlementInfoService {
 
-    /** 버튼 비활성 사유(55 계획서 S3 · D9) — 상대 요청이 확인 중일 때만 싣는다. */
-    static final String BUSINESS_TYPE_CHANGE_BLOCKED_BY_ACCOUNT = "정산 계좌 확인이 끝난 뒤 요청할 수 있어요";
-    static final String ACCOUNT_CHANGE_BLOCKED_BY_BUSINESS_TYPE = "사업자 구분 확인이 끝난 뒤 요청할 수 있어요";
+    /** 버튼 비활성 사유(12-10 2-3) — 사업자 여부 · 과세유형 요청은 한 번에 하나, 계좌 변경은 병행 가능. */
+    static final String BUSINESS_TYPE_CHANGE_BLOCKED_BY_TAX_TYPE = "과세유형 변경 요청이 확인 중이에요. 처리 후 요청할 수 있어요";
+    static final String TAX_TYPE_CHANGE_BLOCKED_BY_BUSINESS_TYPE = "사업자 여부 변경 요청이 확인 중이에요. 처리 후 요청할 수 있어요";
+    static final String ACCOUNT_CHANGE_BLOCKED_BY_ACCOUNT = "계좌 변경 요청이 확인 중이에요";
 
     private final CreatorRepository creatorRepository;
     private final CompanyProperties company;
@@ -82,8 +83,12 @@ public class CreatorSettlementInfoService {
 
     /**
      * 정산 계좌 변경 → <b>변경 요청</b>(1021 결정 노트 기-22 · 설계서 8-2). 즉시 바꾸지 않고 운영자가 통장 사본 · 예금주(= 본인 실명)를 확인한 뒤
-     * 반영한다. 확인 중에는 기존 계좌를 유지하고, 지급 요청이 나가기 전의 예정 지급은 보류한다(이미 PG 에 나간 건은 기존 계좌 그대로).
-     * 열린 요청이 있으면(사업자 구분 변경 포함 · 인플루언서당 1건) 409.
+     * 반영한다. 확인 중에는 기존 계좌를 유지하고, 확정 뒤 지급 요청 전 지급은 보류한다.
+     * <ul>
+     *   <li>열린 계좌 변경 요청이 있으면 409 {@code CHANGE_REQUEST_ALREADY_PENDING} — 사업자 여부 · 과세유형 요청과는 병행할 수 있다(12-10 2-3).</li>
+     *   <li>지급 예정 · 지급 처리 중 금액이 있으면 409 {@code CHANGE_REQUEST_ACCOUNT_LOCKED}(12-10 2-3) — 메시지에 건수 · 금액 · 입금 예정일.
+     *       확정일에 승인된 계좌로 지급되므로, 예정 금액이 입금된 뒤에만 바꾼다.</li>
+     * </ul>
      */
     @Transactional
     public CreatorBasicInfoDto.SettlementInfoResponse changeAccount(Long userId,
@@ -99,8 +104,12 @@ public class CreatorSettlementInfoService {
         if (creator.hasAccount(bank.getName(), request.getAccountNumber())) {
             throw new BusinessException(ErrorCode.CREATOR_ACCOUNT_UNCHANGED);
         }
-        if (changeRequestRepository.findOpenForCreator(creatorId).isPresent()) {
+        if (changeRequestRepository.findOpenAccountRequestForCreator(creatorId).isPresent()) {
             throw new BusinessException(ErrorCode.CHANGE_REQUEST_ALREADY_PENDING);
+        }
+        CreatorBasicInfoDto.AccountChangeLock lock = accountChangeLock(creatorId);
+        if (lock != null) {
+            throw new BusinessException(ErrorCode.CHANGE_REQUEST_ACCOUNT_LOCKED, lock.getMessage());
         }
         LocalDateTime now = LocalDateTime.now();
         // 파일명은 선택 — 요청 행 열이 NOT NULL 이라 빈 값으로 두고 반영 때 비운다.
@@ -129,8 +138,7 @@ public class CreatorSettlementInfoService {
     @Transactional
     public CreatorBasicInfoDto.SettlementInfoResponse cancelAccountChange(Long userId) {
         Creator creator = creatorOf(userId);
-        showroomz.domain.changerequest.entity.ChangeRequest open = changeRequestRepository.findOpenForCreator(creator.getId())
-                .filter(r -> r.getType() == showroomz.domain.changerequest.type.ChangeRequestType.CREATOR_ACCOUNT)
+        showroomz.domain.changerequest.entity.ChangeRequest open = changeRequestRepository.findOpenAccountRequestForCreator(creator.getId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.CHANGE_REQUEST_NOT_PENDING));
         open.cancel();
         LocalDateTime now = LocalDateTime.now();
@@ -143,12 +151,15 @@ public class CreatorSettlementInfoService {
 
     CreatorBasicInfoDto.SettlementInfoResponse toResponse(Creator creator) {
         boolean business = creator.getBusinessType() == CreatorBusinessType.BUSINESS;
-        // 열린 요청은 인플루언서당 1건(유형 무관 · V203) — 한 번 읽어 배너 · 버튼 · 계좌 변경 블록이 같이 쓴다(55 계획서 S3).
-        showroomz.domain.changerequest.entity.ChangeRequest open =
-                changeRequestRepository.findOpenForCreator(creator.getId()).orElse(null);
-        showroomz.domain.changerequest.entity.ChangeRequest openAccount = open != null
-                && open.getType() == showroomz.domain.changerequest.type.ChangeRequestType.CREATOR_ACCOUNT ? open : null;
-        CreatorBusinessTypeChangeReader.View change = businessTypeChanges.read(creator, open);
+        // 열린 요청은 사업자 정보(사업자 여부 · 과세유형) 1건 + 계좌 1건(12-10 2-3 · V241).
+        showroomz.domain.changerequest.entity.ChangeRequest openProfile =
+                changeRequestRepository.findOpenProfileRequestForCreator(creator.getId()).orElse(null);
+        showroomz.domain.changerequest.entity.ChangeRequest openAccount =
+                changeRequestRepository.findOpenAccountRequestForCreator(creator.getId()).orElse(null);
+        java.util.List<showroomz.domain.changerequest.entity.ChangeRequest> processed =
+                changeRequestRepository.findProcessedForCreator(creator.getId());
+        CreatorBusinessTypeChangeReader.View change = businessTypeChanges.read(creator, openProfile, processed);
+        CreatorBasicInfoDto.AccountChangeLock lock = openAccount == null ? accountChangeLock(creator.getId()) : null;
         return CreatorBasicInfoDto.SettlementInfoResponse.builder()
                 .businessType(CreatorBasicInfoDto.BusinessTypeInfo.builder()
                         .value(creator.getBusinessType() == null ? null : creator.getBusinessType().name())
@@ -168,24 +179,92 @@ public class CreatorSettlementInfoService {
                 .taxInvoiceRecipient(business ? taxInvoiceRecipient() : null)
                 .account(account(creator, business))
                 .businessTypeChange(change.banner())
-                .actions(actions(business, change.pending(), openAccount != null))
+                .actions(actions(business, openProfile == null ? null : openProfile.getType(), openAccount != null, lock))
                 .pendingAccountChange(pendingAccountChange(creator, openAccount))
+                .taxType(business ? taxTypeInfo(creator) : null)
+                .accountChangeLock(lock)
+                .accountChangeRejection(openAccount == null ? accountChangeRejection(processed) : null)
                 .build();
     }
 
     /**
-     * 버튼 상태 — 사업자 구분 변경과 계좌 변경은 동시에 열 수 없다(1021 Q24 유지 · 55 계획서 D9). 버튼은 숨기지 않고(시안 06 「같은 자리」)
-     * 상대 요청이 확인 중이면 비활성 사유를 싣는다. 눌러도 409 {@code CHANGE_REQUEST_ALREADY_PENDING} 이 나는 상태를 미리 알린다.
+     * 버튼 상태(12-10 2-3) — 사업자 여부 · 과세유형 변경 요청은 한 번에 하나, 계좌 변경은 병행할 수 있다. 버튼은 숨기지 않고(시안 06 「같은 자리」)
+     * 비활성 사유를 싣는다. 계좌 변경은 열린 계좌 요청이 있거나 지급 예정 금액이 있으면(잠금) 비활성.
      */
-    private static CreatorBasicInfoDto.SettlementActions actions(boolean business, boolean businessTypePending,
-                                                                 boolean accountPending) {
+    private static CreatorBasicInfoDto.SettlementActions actions(boolean business,
+                                                                 showroomz.domain.changerequest.type.ChangeRequestType pendingProfile,
+                                                                 boolean accountPending,
+                                                                 CreatorBasicInfoDto.AccountChangeLock lock) {
+        boolean businessTypePending = pendingProfile != null && pendingProfile.isBusinessTypeChange();
+        boolean taxTypePending = pendingProfile == showroomz.domain.changerequest.type.ChangeRequestType.CREATOR_TAX_TYPE;
+        String accountBlocked = accountPending ? ACCOUNT_CHANGE_BLOCKED_BY_ACCOUNT : lock != null ? lock.getMessage() : null;
         return CreatorBasicInfoDto.SettlementActions.builder()
                 .businessTypeChange(businessTypePending ? "CANCEL"
                         : business ? "REQUEST_TO_INDIVIDUAL" : "REQUEST_TO_BUSINESS")
-                .businessTypeChangeBlockedReason(accountPending ? BUSINESS_TYPE_CHANGE_BLOCKED_BY_ACCOUNT : null)
-                .accountChange(!businessTypePending)
-                .accountChangeBlockedReason(businessTypePending ? ACCOUNT_CHANGE_BLOCKED_BY_BUSINESS_TYPE : null)
+                .businessTypeChangeBlockedReason(taxTypePending ? BUSINESS_TYPE_CHANGE_BLOCKED_BY_TAX_TYPE : null)
+                .taxTypeChange(!business ? null : taxTypePending ? "CANCEL" : "REQUEST")
+                .taxTypeChangeBlockedReason(business && businessTypePending ? TAX_TYPE_CHANGE_BLOCKED_BY_BUSINESS_TYPE : null)
+                .pendingProfileRequestType(pendingProfile == null ? null : pendingProfile.name())
+                .accountChange(accountBlocked == null)
+                .accountChangeBlockedReason(accountBlocked)
                 .build();
+    }
+
+    /** 계좌 변경 잠금(12-10 2-3) — 지급 예정 · 지급 처리 중 인플루언서 지급이 있으면 사유를 만든다. 없으면 null. */
+    private CreatorBasicInfoDto.AccountChangeLock accountChangeLock(Long creatorId) {
+        java.util.List<Object[]> rows = payoutRepository.aggregateCreatorAccountLockPayouts(creatorId);
+        if (rows.isEmpty() || rows.get(0)[0] == null) {
+            return null;
+        }
+        Object[] row = rows.get(0);
+        long count = ((Number) row[0]).longValue();
+        if (count == 0) {
+            return null;
+        }
+        long amount = ((Number) row[1]).longValue();
+        java.time.LocalDate earliest = (java.time.LocalDate) row[2];
+        String message = "지급 예정 " + count + "건(" + String.format("%,d", amount) + "원)의 입금이 끝난 뒤 계좌를 바꿀 수 있어요"
+                + (earliest == null ? "" : " · 입금 예정일 " + earliest.getMonthValue() + "월 " + earliest.getDayOfMonth() + "일");
+        return CreatorBasicInfoDto.AccountChangeLock.builder()
+                .payoutCount(count)
+                .payoutAmount(amount)
+                .earliestDueDate(earliest)
+                .message(message)
+                .build();
+    }
+
+    /** 과세유형 블록(12-10 2-1) — 사업자만. */
+    private static CreatorBasicInfoDto.TaxTypeInfo taxTypeInfo(Creator creator) {
+        showroomz.domain.member.creator.type.CreatorTaxType taxType = creator.getTaxType();
+        showroomz.domain.member.creator.type.CreatorTaxTypeStatus status = creator.getTaxTypeStatus();
+        return CreatorBasicInfoDto.TaxTypeInfo.builder()
+                .value(taxType == null ? null : taxType.name())
+                .label(taxType == null ? null : taxType.getDescription())
+                .status(status == null ? null : status.name())
+                .statusLabel(status == null ? null : status.getLabel())
+                .verifiedAt(creator.getTaxTypeVerifiedAt())
+                .rejectNote(status == showroomz.domain.member.creator.type.CreatorTaxTypeStatus.REJECTED ? creator.getTaxTypeRejectNote() : null)
+                .effectiveFrom(creator.getTaxTypeEffectiveFrom())
+                .evidenceType(showroomz.domain.settlement.type.SettlementEvidenceType.of(creator.getBusinessType(), taxType).name())
+                .build();
+    }
+
+    /** 최근 계좌 변경이 반려됐고 아직 닫지 않았으면(12-10 2-3 반려 사유) — 재요청은 막지 않는다. */
+    private static CreatorBasicInfoDto.AccountChangeRejection accountChangeRejection(
+            java.util.List<showroomz.domain.changerequest.entity.ChangeRequest> processed) {
+        return processed.stream()
+                .filter(r -> r.getType() == showroomz.domain.changerequest.type.ChangeRequestType.CREATOR_ACCOUNT)
+                .findFirst()
+                .filter(r -> r.getStatus() == showroomz.domain.changerequest.type.ChangeRequestStatus.REJECTED
+                        && r.getResultAcknowledgedAt() == null)
+                .map(r -> CreatorBasicInfoDto.AccountChangeRejection.builder()
+                        .requestId(r.getId())
+                        .requestCode(r.getRequestCode())
+                        .processedAt(r.getProcessedAt())
+                        .rejectReason(r.getRejectReason() == null ? null : CreatorBusinessTypeChangeReader.rejectReason(r.getRejectReason()))
+                        .rejectReasonDetail(r.getRejectReasonDetail())
+                        .build())
+                .orElse(null);
     }
 
     private CreatorBasicInfoDto.PendingAccountChange pendingAccountChange(Creator creator,

@@ -100,10 +100,24 @@ public interface ChangeRequestRepository extends JpaRepository<ChangeRequest, Lo
     // ------------------------------------------------------------------ 인플루언서 사업자 구분 변경(§16-2a · 50 설계서 7절)
     // 인플루언서당 요청은 많아야 수십 건이다 — 열린 요청 1건 + 처리된 요청 목록 두 파인더로 화면 · 이력이 고른다(정합 계획서 R3-3).
 
-    /** 열린 요청 — 인플루언서당 1건(방향 무관 · 운영 DB 생성 컬럼 UNIQUE). 스튜디오 배너 · 중복 접수 차단 · 어드민 상세 「확인 중」. */
-    default Optional<ChangeRequest> findOpenForCreator(Long creatorId) {
-        return findFirstByCreator_IdAndStatusOrderByRequestedAtDesc(creatorId, ChangeRequestStatus.PENDING);
+    /**
+     * 열린 사업자 정보 변경 요청(사업자 여부 · 과세유형) — 인플루언서당 1건(2026-12-10 2-3 · 운영 DB 생성 컬럼 UNIQUE · V241). 스튜디오 배너 ·
+     * 중복 접수 차단 · 어드민 상세 「확인 중」.
+     */
+    default Optional<ChangeRequest> findOpenProfileRequestForCreator(Long creatorId) {
+        return findFirstByCreator_IdAndStatusAndTypeInOrderByRequestedAtDesc(creatorId, ChangeRequestStatus.PENDING,
+                List.of(ChangeRequestType.TO_BUSINESS, ChangeRequestType.TO_INDIVIDUAL, ChangeRequestType.CREATOR_TAX_TYPE));
     }
+
+    /** 열린 계좌 변경 요청 — 인플루언서당 1건 · 사업자 정보 변경과 병행할 수 있다(2026-12-10 2-3). */
+    default Optional<ChangeRequest> findOpenAccountRequestForCreator(Long creatorId) {
+        return findFirstByCreator_IdAndStatusAndTypeInOrderByRequestedAtDesc(creatorId, ChangeRequestStatus.PENDING,
+                List.of(ChangeRequestType.CREATOR_ACCOUNT));
+    }
+
+    Optional<ChangeRequest> findFirstByCreator_IdAndStatusAndTypeInOrderByRequestedAtDesc(Long creatorId,
+                                                                                         ChangeRequestStatus status,
+                                                                                         Collection<ChangeRequestType> types);
 
     /** 처리가 끝난(승인 · 반려) 요청 — 최근 처리순. 결과 배너 · 확정일 · 승인된 등록증 · 처리 이력 파생 행이 여기서 고른다. */
     default List<ChangeRequest> findProcessedForCreator(Long creatorId) {
@@ -111,7 +125,6 @@ public interface ChangeRequestRepository extends JpaRepository<ChangeRequest, Lo
                 List.of(ChangeRequestStatus.APPROVED, ChangeRequestStatus.REJECTED));
     }
 
-    Optional<ChangeRequest> findFirstByCreator_IdAndStatusOrderByRequestedAtDesc(Long creatorId, ChangeRequestStatus status);
 
     List<ChangeRequest> findByCreator_IdAndStatusInOrderByProcessedAtDescIdDesc(Long creatorId,
                                                                                Collection<ChangeRequestStatus> statuses);

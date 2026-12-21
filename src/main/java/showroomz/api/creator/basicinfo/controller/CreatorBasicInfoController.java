@@ -114,6 +114,15 @@ public class CreatorBasicInfoController implements CreatorBasicInfoControllerDoc
     }
 
     @Override
+    @PostMapping("/tax-type-change-requests")
+    public ResponseEntity<CreatorBasicInfoDto.BusinessTypeChangeCreated> requestTaxTypeChange(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestBody CreatorBasicInfoDto.TaxTypeChangeRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(businessTypeChangeService.createTaxTypeChange(principal.getUserId(), request));
+    }
+
+    @Override
     @PostMapping("/business-type-change-requests/{requestId}/cancel")
     public ResponseEntity<Void> cancelBusinessTypeChange(@AuthenticationPrincipal UserPrincipal principal,
                                                          @PathVariable Long requestId) {

@@ -51,6 +51,7 @@ public class SettlementConfirmService {
     private final SettlementNotifier notifier;
     private final PersonalDataCipher cipher;
     private final SettlementPartnerSyncService partnerSync;
+    private final SettlementTaxProfileSnapshot taxProfileSnapshot;
 
     @Transactional(readOnly = true)
     public List<Long> findIdsToAutoConfirm(LocalDateTime now, int limit) {
@@ -88,6 +89,14 @@ public class SettlementConfirmService {
     public void confirm(Long settlementId, SettlementConfirmReason reason, LocalDateTime confirmedAt) {
         Settlement settlement = settlementRepository.findForUpdate(settlementId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.SETTLEMENT_NOT_FOUND));
+        if (!CONFIRMABLE.contains(settlement.getStatus())) {
+            throw new BusinessException(ErrorCode.SETTLEMENT_STATE_CHANGED);
+        }
+        // 확정일 기준 사업자 여부 · 과세유형 · 증빙 유형(2026-12-10 2-3) — 금액이 바뀌면 수취자 행 UPDATE 가 컨텍스트를 비워 다시 읽는다.
+        if (taxProfileSnapshot.apply(settlement, confirmedAt)) {
+            settlement = settlementRepository.findForUpdate(settlementId)
+                    .orElseThrow(() -> new BusinessException(ErrorCode.SETTLEMENT_NOT_FOUND));
+        }
         if (settlementRepository.transition(settlementId, CONFIRMABLE, SettlementStatus.PAYOUT_SCHEDULED) != 1) {
             throw new BusinessException(ErrorCode.SETTLEMENT_STATE_CHANGED);
         }

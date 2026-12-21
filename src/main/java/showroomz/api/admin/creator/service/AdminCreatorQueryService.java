@@ -220,14 +220,23 @@ public class AdminCreatorQueryService {
         WithholdingType withholding = WithholdingType.from(type);
         // 사업자 여부 · 등록번호는 세무 보존(53 설계서 0-10) — 탈퇴 뒤에는 내리지 않는다.
         if (purged) {
-            return new Business(true, null, null, null, null, null, null, null);
+            return new Business(true, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
         }
         boolean business = type == CreatorBusinessType.BUSINESS;
         return new Business(false, type, type == null ? null : type.getDescription(),
                 business ? creator.getBusinessRegistrationNumber() : null,
                 business ? creator.getBusinessLicenseImageUrl() : null,
                 type == CreatorBusinessType.INDIVIDUAL ? creator.isResidentNumberRegistered() : null,
-                withholding, withholding == null ? null : withholding.getLabel());
+                withholding, withholding == null ? null : withholding.getLabel(),
+                business ? creator.getTaxType() : null,
+                business && creator.getTaxType() != null ? creator.getTaxType().getDescription() : null,
+                business ? creator.getTaxTypeStatus() : null,
+                business && creator.getTaxTypeStatus() != null ? creator.getTaxTypeStatus().getLabel() : null,
+                business ? creator.getTaxTypeVerifiedAt() : null,
+                business && creator.getTaxTypeStatus() == showroomz.domain.member.creator.type.CreatorTaxTypeStatus.REJECTED
+                        ? creator.getTaxTypeRejectNote() : null,
+                business ? creator.getTaxTypeEffectiveFrom() : null,
+                type == null ? null : showroomz.domain.settlement.type.SettlementEvidenceType.of(type, creator.getTaxType()));
     }
 
     private SettlementAccount settlementAccount(Creator creator, boolean purged) {
@@ -238,9 +247,8 @@ public class AdminCreatorQueryService {
                 .filter(h -> h.getPreviousBankName() != null || h.getPreviousLast4() != null)
                 .map(h -> new AccountChange(h.getChangedAt(), h.getPreviousBankName(), h.getPreviousLast4()))
                 .orElse(null);
-        // 53 설계서가 비워 둔 자리 — 열린 사업자 구분 변경 요청(§16-2a · 16 설계서 5-1).
-        PendingBusinessTypeChange pending = changeRequests.findOpenForCreator(creator.getId())
-                .filter(r -> r.getType().isBusinessTypeChange())
+        // 53 설계서가 비워 둔 자리 — 열린 사업자 정보 변경 요청(사업자 구분 · 과세유형 · §16-2a · 16 설계서 5-1 · 2026-12-10).
+        PendingBusinessTypeChange pending = changeRequests.findOpenProfileRequestForCreator(creator.getId())
                 .map(r -> new PendingBusinessTypeChange(r.getId(), r.getRequestCode(), r.getType().name(),
                         r.getRequestedAt()))
                 .orElse(null);

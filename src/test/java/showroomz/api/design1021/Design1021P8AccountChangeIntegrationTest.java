@@ -47,25 +47,45 @@ class Design1021P8AccountChangeIntegrationTest extends SettlementTestSupport {
     }
 
     @Test
-    @DisplayName("요청 — 기존 계좌 유지 · 확인 중 블록 · 지급 요청 전 예정은 보류 · 이미 나간 지급은 그대로 · 중복 409 · 반려하면 보류 해제 · 계좌 그대로")
-    void requestHoldsThenRejectReleases() throws Exception {
+    @DisplayName("요청 — 지급 예정 · 지급 처리 중이 있으면 409 잠금(12-10 2-3) · 입금이 끝나면 요청 · 기존 계좌 유지 · 보류 행은 확인 중 유지 · "
+            + "중복 409 · 반려하면 보류 해제 · 계좌 그대로 · 반려 사유 표시")
+    void lockedWhileScheduledThenRequestAndReject() throws Exception {
         Settlement scheduled = seedSettlement("예정 정산", 1_000_000, SettlementStatus.PAYOUT_SCHEDULED);
         jdbc.update("UPDATE settlement_payout SET status = 'SCHEDULED', due_date = ? WHERE settlement_id = ?",
                 LocalDate.now().plusDays(2), scheduled.getId());
         Settlement inFlight = seedSettlement("지급 요청 정산", 1_000_000, SettlementStatus.PAYOUT_SCHEDULED);
-        jdbc.update("UPDATE settlement_payout SET status = 'REQUESTED' WHERE settlement_id = ? AND payee = 'CREATOR'",
-                inFlight.getId());
+        jdbc.update("UPDATE settlement_payout SET status = 'REQUESTED', due_date = ? WHERE settlement_id = ? AND payee = 'CREATOR'",
+                LocalDate.now().plusDays(1), inFlight.getId());
+
+        // 잠금 — 지급 예정 + 지급 처리 중 2건 · 가장 이른 입금 예정일.
+        requestChange().andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CHANGE_REQUEST_ACCOUNT_LOCKED"))
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("지급 예정 2건")));
+        creatorGet(BASE + "/settlement")
+                .andExpect(jsonPath("$.accountChangeLock.payoutCount").value(2))
+                .andExpect(jsonPath("$.accountChangeLock.earliestDueDate").value(LocalDate.now().plusDays(1).toString()))
+                .andExpect(jsonPath("$.actions.accountChange").value(false))
+                .andExpect(jsonPath("$.actions.accountChangeBlockedReason").isNotEmpty());
+
+        // 입금이 끝나면 풀린다. 보류(BLOCKED) 행은 잠그지 않는다 — 계좌 문제로 막힌 지급을 고칠 수 있게.
+        jdbc.update("UPDATE settlement_payout SET status = 'PAID' WHERE settlement_id IN (?, ?) AND payee = 'CREATOR'",
+                scheduled.getId(), inFlight.getId());
+        Settlement blocked = seedSettlement("보류 정산", 1_000_000, SettlementStatus.PAYOUT_SCHEDULED);
+        jdbc.update("UPDATE settlement_payout SET status = 'BLOCKED', fail_code = 'CREATOR_ACCOUNT_UNVERIFIED', due_date = ? "
+                + "WHERE settlement_id = ? AND payee = 'CREATOR'", LocalDate.now().plusDays(2), blocked.getId());
+        creatorGet(BASE + "/settlement").andExpect(jsonPath("$.accountChangeLock").doesNotExist())
+                .andExpect(jsonPath("$.actions.accountChange").value(true));
 
         requestChange().andExpect(status().isOk())
                 .andExpect(jsonPath("$.account.bankName").value("국민은행"))
                 .andExpect(jsonPath("$.pendingAccountChange.bankName").value("신한은행"))
                 .andExpect(jsonPath("$.pendingAccountChange.maskedAccountNumber").isNotEmpty())
-                .andExpect(jsonPath("$.pendingAccountChange.holdingPayoutCount").value(1));
+                .andExpect(jsonPath("$.pendingAccountChange.holdingPayoutCount").value(1))
+                .andExpect(jsonPath("$.actions.accountChange").value(false));
         requestChange().andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("CHANGE_REQUEST_ALREADY_PENDING"));
-        assertThat(payout(scheduled.getId(), SettlementPayee.CREATOR).getStatus()).isEqualTo(PayoutStatus.BLOCKED);
-        assertThat(payout(scheduled.getId(), SettlementPayee.CREATOR).getFailCode()).isEqualTo("CREATOR_ACCOUNT_UNVERIFIED");
-        assertThat(payout(inFlight.getId(), SettlementPayee.CREATOR).getStatus()).isEqualTo(PayoutStatus.REQUESTED);
+        payoutService.releaseBlocked(LocalDate.now());
+        assertThat(payout(blocked.getId(), SettlementPayee.CREATOR).getStatus()).isEqualTo(PayoutStatus.BLOCKED);
 
         long requestId = latestRequestId();
         JsonNode list = json(adminGet("/v1/admin/change-requests?status=PENDING&requesterType=CREATOR&type=CREATOR_ACCOUNT")
@@ -85,9 +105,17 @@ class Design1021P8AccountChangeIntegrationTest extends SettlementTestSupport {
 
         adminPost("/v1/admin/change-requests/" + requestId + "/reject",
                 Map.of("reasonType", "HOLDER_NAME_MISMATCH")).andExpect(status().isOk());
-        assertThat(payout(scheduled.getId(), SettlementPayee.CREATOR).getStatus()).isEqualTo(PayoutStatus.SCHEDULED);
+        assertThat(payout(blocked.getId(), SettlementPayee.CREATOR).getStatus()).isEqualTo(PayoutStatus.SCHEDULED);
         creatorGet(BASE + "/settlement").andExpect(jsonPath("$.account.bankName").value("국민은행"))
-                .andExpect(jsonPath("$.pendingAccountChange").doesNotExist());
+                .andExpect(jsonPath("$.pendingAccountChange").doesNotExist())
+                .andExpect(jsonPath("$.accountChangeRejection.requestId").value(requestId))
+                .andExpect(jsonPath("$.accountChangeRejection.rejectReason.code").value("HOLDER_NAME_MISMATCH"));
+        // 반려 결과 닫기 — 사업자 정보 변경과 같은 API.
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .post(BASE + "/business-type-change-requests/" + requestId + "/acknowledge")
+                        .header(HttpHeaders.AUTHORIZATION, creatorToken))
+                .andExpect(status().isNoContent());
+        creatorGet(BASE + "/settlement").andExpect(jsonPath("$.accountChangeRejection").doesNotExist());
         assertThat(jdbc.queryForObject("SELECT account_number_enc FROM brand_change_request WHERE request_id = ?",
                 String.class, requestId)).isNull();
     }
@@ -95,9 +123,10 @@ class Design1021P8AccountChangeIntegrationTest extends SettlementTestSupport {
     @Test
     @DisplayName("요청 중 — 지급 배치가 보류를 다시 판정해도 풀리지 않는다(확인 전 기존 계좌 지급 금지 · 8-0 ②) · 취소하면 풀린다")
     void batchKeepsHoldWhilePending() throws Exception {
-        Settlement scheduled = seedSettlement("예정 정산", 1_000_000, SettlementStatus.PAYOUT_SCHEDULED);
-        jdbc.update("UPDATE settlement_payout SET status = 'SCHEDULED', due_date = ? WHERE settlement_id = ?",
-                LocalDate.now().plusDays(2), scheduled.getId());
+        // 지급 예정이 있으면 잠기므로(12-10 2-3) 계좌 확인 실패로 보류된 행에서 시작한다.
+        Settlement scheduled = seedSettlement("보류 정산", 1_000_000, SettlementStatus.PAYOUT_SCHEDULED);
+        jdbc.update("UPDATE settlement_payout SET status = 'BLOCKED', fail_code = 'CREATOR_ACCOUNT_UNVERIFIED', due_date = ? "
+                + "WHERE settlement_id = ? AND payee = 'CREATOR'", LocalDate.now().plusDays(2), scheduled.getId());
         requestChange().andExpect(status().isOk());
 
         payoutService.releaseBlocked(LocalDate.now());
@@ -159,7 +188,7 @@ class Design1021P8AccountChangeIntegrationTest extends SettlementTestSupport {
                 + "WHERE settlement_id = ? AND payee = 'CREATOR'", LocalDate.now().plusDays(2), s.getId());
         mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                         .post(BASE + "/business-type-change-requests").header(HttpHeaders.AUTHORIZATION, creatorToken)
-                        .contentType(MediaType.APPLICATION_JSON).content(toJson(Map.of("targetType", "BUSINESS",
+                        .contentType(MediaType.APPLICATION_JSON).content(toJson(Map.of("targetType", "BUSINESS", "taxType", "GENERAL",
                                 "businessRegistrationNumber", "123-45-67890",
                                 "evidenceFileUrl", "https://cdn.showroomz.test/creator-document/license.pdf",
                                 "evidenceFileName", "사업자등록증.pdf", "evidenceFileSize", 1_048_576))))
@@ -173,9 +202,9 @@ class Design1021P8AccountChangeIntegrationTest extends SettlementTestSupport {
     @Test
     @DisplayName("취소 — 확인 중 요청을 거두면 보류가 풀리고 계좌 그대로 · 열린 요청이 없으면 400(CHANGE_REQUEST_NOT_PENDING)")
     void cancelRequest() throws Exception {
-        Settlement scheduled = seedSettlement("예정 정산", 1_000_000, SettlementStatus.PAYOUT_SCHEDULED);
-        jdbc.update("UPDATE settlement_payout SET status = 'SCHEDULED', due_date = ? WHERE settlement_id = ?",
-                LocalDate.now().plusDays(2), scheduled.getId());
+        Settlement scheduled = seedSettlement("보류 정산", 1_000_000, SettlementStatus.PAYOUT_SCHEDULED);
+        jdbc.update("UPDATE settlement_payout SET status = 'BLOCKED', fail_code = 'CREATOR_ACCOUNT_UNVERIFIED', due_date = ? "
+                + "WHERE settlement_id = ? AND payee = 'CREATOR'", LocalDate.now().plusDays(2), scheduled.getId());
         requestChange().andExpect(status().isOk());
 
         cancel().andExpect(status().isOk()).andExpect(jsonPath("$.pendingAccountChange").doesNotExist());

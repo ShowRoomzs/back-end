@@ -52,6 +52,8 @@ public class SettlementProperties {
     private int brandInvoiceDueDay = 10;
     /** 인플루언서 세금계산서 첨부 · M5 발행본 상한. */
     private long taxInvoiceAttachmentMaxBytes = 10L * 1024 * 1024;
+    /** 간이과세자(발급 불가) 현금영수증 — 제출 + N영업일 동안 브랜드 반려가 없으면 자동 확인(2026-12-10 2-2). */
+    private int cashReceiptAutoConfirmBusinessDays = 2;
 
     // 배치 — 통합 테스트는 끄고 서비스를 직접 부른다(공구 관례).
     /**
@@ -67,6 +69,7 @@ public class SettlementProperties {
     private boolean payoutCutoffSchedulerEnabled = true;
     private boolean receiptRetrySchedulerEnabled = true;
     private boolean clawbackSchedulerEnabled = true;
+    private boolean cashReceiptAutoConfirmSchedulerEnabled = true;
 
     private Payout payout = new Payout();
     private Platform platform = new Platform();

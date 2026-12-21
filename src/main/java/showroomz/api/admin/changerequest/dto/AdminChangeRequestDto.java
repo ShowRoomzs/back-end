@@ -183,13 +183,13 @@ public class AdminChangeRequestDto {
     @Builder
     @Schema(description = "「승인하면」 카드(C3a · C3b · C7b) — 검토 대기일 때만")
     public static class ApprovalImpact {
-        @Schema(description = "적용 시점 — 정산 생성 시점 스냅샷이라 「다음 정산부터」", example = "NEXT_SETTLEMENT")
+        @Schema(description = "적용 시점 — 정산 확정일에 승인된 값 스냅샷(12-10 2-3)이라 「승인 뒤 확정되는 정산부터」 · 확정 전 정산도 포함", example = "NEXT_CONFIRMATION")
         private String appliesFrom;
         @Schema(example = "WITHHOLDING_3_3")
         private String payoutMethodBefore;
         @Schema(example = "TAX_INVOICE")
         private String payoutMethodAfter;
-        @Schema(description = "기존 구분으로 끝나는 정산 — 지급 완료가 아닌 것")
+        @Schema(description = "기존 구분으로 끝나는 정산 — 이미 확정됐고 지급 완료가 아닌 것(확정 전 정산은 새 구분으로 확정된다)")
         private List<RetainedSettlement> retainedSettlements;
         @Schema(description = "승인 후 정산 계좌 변경 필요 — 상호 명의 계좌를 받기 전(§55 B-9)에는 항상 false")
         private boolean accountChangeRequired;

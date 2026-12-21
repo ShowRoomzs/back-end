@@ -110,6 +110,33 @@ public class InboxMemberNotifier implements MemberNotifier {
     }
 
     @Override
+    public void taxTypeChangeApproved(Long creatorId, String requestCode, String taxTypeLabel) {
+        publish(MemberType.CREATOR, creatorId, NotificationType.TAX_TYPE_CHANGE_APPROVED,
+                "과세유형 변경 요청이 승인됐어요(" + requestCode + ") · " + taxTypeLabel + " · 오늘 이후 확정되는 정산부터 적용돼요",
+                NotificationTargetType.BASIC_INFO_TAB, null, "settlement");
+    }
+
+    @Override
+    public void taxTypeChangeRejected(Long creatorId, String requestCode, String reasonLabel) {
+        publish(MemberType.CREATOR, creatorId, NotificationType.TAX_TYPE_CHANGE_REJECTED,
+                "과세유형 변경 요청이 반려됐어요 · 사유: " + reasonLabel, NotificationTargetType.BASIC_INFO_TAB, null,
+                "settlement");
+    }
+
+    @Override
+    public void taxTypeVerified(Long creatorId, String taxTypeLabel) {
+        publish(MemberType.CREATOR, creatorId, NotificationType.TAX_TYPE_VERIFIED,
+                "과세유형 확인이 끝났어요 · " + taxTypeLabel, NotificationTargetType.BASIC_INFO_TAB, null, "settlement");
+    }
+
+    @Override
+    public void taxTypeRejected(Long creatorId, String note) {
+        publish(MemberType.CREATOR, creatorId, NotificationType.TAX_TYPE_REJECTED,
+                "선택한 과세유형이 확인되지 않았어요 · " + note + " · 기본정보에서 과세유형 변경을 요청해 주세요",
+                NotificationTargetType.BASIC_INFO_TAB, null, "settlement");
+    }
+
+    @Override
     public void accountChangeApproved(Long creatorId, String requestCode) {
         publish(MemberType.CREATOR, creatorId, NotificationType.ACCOUNT_CHANGE_APPROVED,
                 "정산 계좌 변경 요청이 승인됐어요(" + requestCode + ") · 새 계좌를 확인하고 있어요", NotificationTargetType.BASIC_INFO_TAB,

@@ -10,9 +10,12 @@ import showroomz.domain.groupbuy.entity.GroupBuy;
 import showroomz.domain.market.entity.Market;
 import showroomz.domain.member.creator.entity.Creator;
 import showroomz.domain.member.creator.type.CreatorBusinessType;
+import showroomz.domain.member.creator.type.CreatorTaxType;
 import showroomz.domain.settlement.service.SettlementAmounts;
 import showroomz.domain.settlement.type.SettlementConfirmReason;
+import showroomz.domain.settlement.type.SettlementEvidenceType;
 import showroomz.domain.settlement.type.SettlementStatus;
+import showroomz.domain.settlement.type.WithholdingAgent;
 import showroomz.global.utils.KstDates;
 
 import java.math.BigDecimal;
@@ -67,6 +70,22 @@ public class Settlement {
     @Enumerated(EnumType.STRING)
     @Column(name = "creator_business_type", nullable = false, length = 16)
     private CreatorBusinessType creatorBusinessType;
+
+    /**
+     * 과세유형 · 증빙 유형(개편정리 업데이트 2026-12-10 2-2) — 생성 때 잠정값을 적고 <b>확정 때 그 시점의 승인된 값으로 다시 스냅샷</b>한다
+     * ({@link #applyTaxProfile}). 사업자 여부({@link #creatorBusinessType})도 같은 시점에 다시 적는다. 확정 뒤 변경은 이 정산에 영향이 없다.
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "creator_tax_type", length = 24)
+    private CreatorTaxType creatorTaxType;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "evidence_type", nullable = false, length = 16)
+    private SettlementEvidenceType evidenceType;
+
+    /** 확정 시점 스냅샷 시각 — null 이면 아직 생성 시점 잠정값이다. */
+    @Column(name = "tax_profile_snapshot_at")
+    private LocalDateTime taxProfileSnapshotAt;
 
     // ── 대상 기간 · 사건 시각 ─────────────────────────────────────────────
 
@@ -192,8 +211,22 @@ public class Settlement {
     @Column(name = "withholding_local_rate", nullable = false, precision = 5, scale = 4)
     private BigDecimal withholdingLocalRate;
 
+    /** 소득세 + 지방소득세 — 아래 두 값의 합. */
     @Column(name = "withholding_amount", nullable = false)
     private long withholdingAmount;
+
+    /** 원천징수 소득세 = floor(차감 후 리워드 × 3%)(2026-12-10 2-2 분리 저장). */
+    @Column(name = "withholding_income_amount", nullable = false)
+    private long withholdingIncomeAmount;
+
+    /** 원천징수 지방소득세 = floor(차감 후 리워드 × 0.3%). */
+    @Column(name = "withholding_local_amount", nullable = false)
+    private long withholdingLocalAmount;
+
+    /** 원천징수의무자 — 비사업자 정산만 {@code BRAND}(소득세법 127조②) · 사업자는 null. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "withholding_agent", length = 16)
+    private WithholdingAgent withholdingAgent;
 
     @Column(name = "creator_vat_amount", nullable = false)
     private long creatorVatAmount;
@@ -217,7 +250,8 @@ public class Settlement {
      */
     @Builder
     private Settlement(String settlementNumber, GroupBuy groupBuy, Contract contract, Market market, Creator creator,
-                       CreatorBusinessType creatorBusinessType, LocalDateTime periodStartAt, LocalDateTime periodEndAt,
+                       CreatorBusinessType creatorBusinessType, CreatorTaxType creatorTaxType,
+                       LocalDateTime periodStartAt, LocalDateTime periodEndAt,
                        LocalDateTime ordersClosedAt, LocalDateTime createdAt, LocalDateTime reviewDueAt,
                        Breakdown breakdown, SettlementAmounts amounts) {
         this.settlementNumber = settlementNumber;
@@ -227,6 +261,8 @@ public class Settlement {
         this.creator = creator;
         this.status = SettlementStatus.REVIEWING;
         this.creatorBusinessType = creatorBusinessType;
+        this.creatorTaxType = creatorBusinessType == CreatorBusinessType.BUSINESS ? creatorTaxType : null;
+        this.evidenceType = SettlementEvidenceType.of(creatorBusinessType, this.creatorTaxType);
         this.periodStartAt = periodStartAt;
         this.periodEndAt = periodEndAt;
         this.ordersClosedAt = ordersClosedAt;
@@ -321,6 +357,21 @@ public class Settlement {
         return creatorBusinessType == CreatorBusinessType.BUSINESS;
     }
 
+    /** 증빙 — 사업자 세금계산서(운영팀 확인)를 받는 정산인가. */
+    public boolean requiresTaxInvoice() {
+        return getEvidenceTypeOrDefault() == SettlementEvidenceType.TAX_INVOICE;
+    }
+
+    /** 증빙 — 간이과세자(발급 불가) 현금영수증(브랜드 확인)을 받는 정산인가. */
+    public boolean requiresCashReceipt() {
+        return getEvidenceTypeOrDefault() == SettlementEvidenceType.CASH_RECEIPT;
+    }
+
+    /** 증빙 유형 — 저장 전 행(단위 테스트)은 사업자 여부로. */
+    public SettlementEvidenceType getEvidenceTypeOrDefault() {
+        return evidenceType != null ? evidenceType : SettlementEvidenceType.of(creatorBusinessType, creatorTaxType);
+    }
+
     /** 「차감 전 브랜드 수취액」 — 열을 따로 두지 않는다(1-2 · 07b D3-b). */
     public long getBrandPayoutBeforeClawback() {
         return brandPayoutAmount + brandClawbackAmount;
@@ -351,9 +402,24 @@ public class Settlement {
         this.brandPayoutAmount = amounts.brandPayoutAmount();
         this.rewardClawbackAmount = amounts.rewardClawbackAmount();
         this.withholdingAmount = amounts.withholdingAmount();
+        this.withholdingIncomeAmount = amounts.withholdingIncomeAmount();
+        this.withholdingLocalAmount = amounts.withholdingLocalAmount();
+        this.withholdingAgent = amounts.businessType() == CreatorBusinessType.BUSINESS ? null : WithholdingAgent.BRAND;
         this.creatorVatAmount = amounts.creatorVatAmount();
         this.creatorPayoutAmount = amounts.creatorPayoutAmount();
         this.platformShareAmount = amounts.platformShareAmount();
+    }
+
+    /**
+     * 확정 시점 세무 스냅샷(2026-12-10 2-2 · 2-3) — 확정일의 승인된 사업자 여부 · 과세유형 · 증빙 유형을 적는다. 금액이 바뀌어야 하면 호출자가
+     * {@link #applyAmounts}로 먼저 다시 계산한 값을 넣는다.
+     */
+    public void applyTaxProfile(CreatorBusinessType businessType, CreatorTaxType taxType,
+                                SettlementEvidenceType evidenceType, LocalDateTime snapshotAt) {
+        this.creatorBusinessType = businessType;
+        this.creatorTaxType = businessType == CreatorBusinessType.BUSINESS ? taxType : null;
+        this.evidenceType = evidenceType;
+        this.taxProfileSnapshotAt = snapshotAt;
     }
 
     public void applyAdjusting() {

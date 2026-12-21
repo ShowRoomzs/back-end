@@ -124,6 +124,11 @@ public enum NotificationType {
     TAX_INVOICE_NEEDED("정산", false),
     TAX_INVOICE_VERIFIED("정산", false),
     TAX_INVOICE_REJECTED("정산", false),
+    /** 간이과세자(발급 불가) 현금영수증(2026-12-10 2-2) — 인플루언서 제출 요청 · 브랜드 확인 요청 · 확인 · 반려. */
+    CASH_RECEIPT_NEEDED("정산", false),
+    CASH_RECEIPT_SUBMITTED("정산", false),
+    CASH_RECEIPT_CONFIRMED("정산", false),
+    CASH_RECEIPT_REJECTED("정산", false),
     ADJUSTMENT_REQUESTED("정산", false),
     ADJUSTMENT_COUNTERED("정산", false),
     ADJUSTMENT_REJECTED("정산", false),
@@ -143,6 +148,11 @@ public enum NotificationType {
     ACCOUNT_VERIFICATION_FAILED("기본정보", false),
     BUSINESS_TYPE_CHANGE_APPROVED("기본정보", false),
     BUSINESS_TYPE_CHANGE_REJECTED("기본정보", false),
+    /** 과세유형 변경 요청 승인 · 반려 · 온보딩 과세유형 확인 · 반려(개편정리 12-10 2-1). */
+    TAX_TYPE_CHANGE_APPROVED("기본정보", false),
+    TAX_TYPE_CHANGE_REJECTED("기본정보", false),
+    TAX_TYPE_VERIFIED("기본정보", false),
+    TAX_TYPE_REJECTED("기본정보", false),
     /** 정산 계좌 변경 요청 승인 · 반려(1021 기-22). */
     ACCOUNT_CHANGE_APPROVED("기본정보", false),
     ACCOUNT_CHANGE_REJECTED("기본정보", false),

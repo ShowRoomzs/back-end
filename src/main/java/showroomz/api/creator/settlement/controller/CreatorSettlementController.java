@@ -87,6 +87,20 @@ public class CreatorSettlementController implements CreatorSettlementControllerD
     }
 
     @Override
+    @PostMapping(value = "/{settlementId}/cash-receipt", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<CreatorSettlementDto.CashReceiptSubmitResponse> submitCashReceipt(
+            @PathVariable Long settlementId,
+            @RequestPart(value = "attachment", required = false) MultipartFile attachment) {
+        return ResponseEntity.ok(commandService.submitCashReceipt(getCurrentUserEmail(), settlementId, attachment));
+    }
+
+    @Override
+    @GetMapping("/{settlementId}/cash-receipt/attachment")
+    public ResponseEntity<byte[]> downloadCashReceiptAttachment(@PathVariable Long settlementId) {
+        return documentService.cashReceiptAttachment(getCurrentUserEmail(), settlementId).toResponse();
+    }
+
+    @Override
     @GetMapping("/{settlementId}/withholding-receipt")
     public ResponseEntity<byte[]> downloadWithholdingReceipt(@PathVariable Long settlementId) {
         return documentService.withholdingReceipt(getCurrentUserEmail(), settlementId).toResponse();

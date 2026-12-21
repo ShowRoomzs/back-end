@@ -31,6 +31,7 @@ import showroomz.domain.settlement.entity.Settlement;
 import showroomz.domain.settlement.entity.SettlementTaxDocument;
 import showroomz.domain.settlement.repository.SettlementTaxDocumentRepository;
 import showroomz.domain.settlement.type.PayoutStatus;
+import showroomz.domain.settlement.type.SettlementEventType;
 import showroomz.domain.settlement.type.SettlementPayee;
 import showroomz.domain.settlement.type.SettlementStatus;
 import showroomz.domain.settlement.type.TaxDocumentType;
@@ -90,7 +91,7 @@ class CreatorBusinessTypeChangeScenarioIntegrationTest extends SettlementTestSup
     class Create {
 
         @Test
-        @DisplayName("[BT-01] 행 · 항목 — 요청자 CREATOR · market/담당자/사유 NULL · 항목 2개는 현재 값 서버 스냅샷 + 순서")
+        @DisplayName("[BT-01] 행 · 항목 — 요청자 CREATOR · market/담당자/사유 NULL · 항목 3개(구분 · 등록번호 · 과세유형 12-10)는 현재 값 서버 스냅샷 + 순서")
         void storedShape() throws Exception {
             long id = created(toBusiness(creatorToken, "214-37-55120"));
 
@@ -103,7 +104,8 @@ class CreatorBusinessTypeChangeScenarioIntegrationTest extends SettlementTestSup
             assertThat(row.get("reason")).isNull();
             assertThat(items(id)).containsExactly(
                     "CREATOR_BUSINESS_TYPE|INDIVIDUAL|BUSINESS|0",
-                    "CREATOR_BUSINESS_REG_NUMBER|null|214-37-55120|1");
+                    "CREATOR_BUSINESS_REG_NUMBER|null|214-37-55120|1",
+                    "CREATOR_TAX_TYPE|null|GENERAL|2");
         }
 
         @Test
@@ -417,7 +419,10 @@ class CreatorBusinessTypeChangeScenarioIntegrationTest extends SettlementTestSup
             assertThat(creatorRow.at("/requester/id").asLong()).isEqualTo(creator.getId());
             assertThat(creatorRow.at("/requester/name").asText()).isEqualTo("글로우_지민");
             assertThat(creatorRow.has("brandName") && !creatorRow.get("brandName").isNull()).isFalse();
-            assertThat(creatorRow.at("/slaExceeded").asBoolean()).isTrue();
+            assertThat(creatorRow.at("/slaExceeded").asBoolean())
+                    .as("49h 소급한 인플루언서 요청은 SLA 초과여야 한다 — requestedAt=%s · now=%s",
+                            creatorRow.at("/requestedAt").asText(), java.time.Instant.now())
+                    .isTrue();
             assertThat(creatorRow.at("/elapsedText").asText()).isNotBlank();
             JsonNode brandRow = pending.at("/content/0");
             assertThat(brandRow.at("/requester/type").asText()).isEqualTo("BRAND");
@@ -467,20 +472,29 @@ class CreatorBusinessTypeChangeScenarioIntegrationTest extends SettlementTestSup
     }
 
     @Test
-    @DisplayName("[AL-08 · AL-09] 반려 사유 — 두 방향 같은 6종 · 시안 C8b 표기 · 기타만 상세 필수 · 브랜드 목록은 그대로")
+    @DisplayName("[AL-08 · AL-09] 반려 사유 — 두 방향 공통 6종 + 사업자 전환은 과세유형 2종(12-10) · 시안 C8b 표기 · 기타만 상세 필수 · 브랜드 목록은 그대로")
     void rejectReasons() throws Exception {
         for (String type : List.of("TO_BUSINESS", "TO_INDIVIDUAL")) {
             JsonNode reasons = json(adminGet(QUEUE + "/reject-reasons?type=" + type).andExpect(status().isOk()));
-            assertThat(StreamSupport.stream(reasons.spliterator(), false)
-                    .map(r -> r.get("code").asText() + "|" + r.get("label").asText() + "|" + r.get("detailRequired").asBoolean())
-                    .toList()).as(type).containsExactly(
+            List<String> expected = new java.util.ArrayList<>(List.of(
                     "LICENSE_UNREADABLE|사업자등록증 판독 불가 (흐림·잘림)|false",
                     "LICENSE_OWNER_NAME_MISMATCH|등록증의 대표자명이 본인 실명과 다름|false",
                     "BUSINESS_NUMBER_MISMATCH|사업자등록번호가 등록증과 다름|false",
-                    "BUSINESS_SUSPENDED_OR_CLOSED|휴업 · 폐업 상태의 사업자|false",
-                    "CLOSURE_NOT_CONFIRMED|폐업 사실이 확인되지 않음 (비사업자 전환)|false",
-                    "OTHER|기타|true");
+                    "BUSINESS_SUSPENDED_OR_CLOSED|휴업 · 폐업 상태의 사업자|false"));
+            if (type.equals("TO_BUSINESS")) {
+                // 사업자 전환은 과세유형을 같이 받는다(12-10 2-1).
+                expected.add("TAX_TYPE_MISMATCH|홈택스 조회 과세유형과 다름|false");
+                expected.add("TAX_EXEMPT_NOT_ACCEPTED|면세사업자는 등록할 수 없음|false");
+            }
+            expected.add("CLOSURE_NOT_CONFIRMED|폐업 사실이 확인되지 않음 (비사업자 전환)|false");
+            expected.add("OTHER|기타|true");
+            assertThat(StreamSupport.stream(reasons.spliterator(), false)
+                    .map(r -> r.get("code").asText() + "|" + r.get("label").asText() + "|" + r.get("detailRequired").asBoolean())
+                    .toList()).as(type).containsExactlyElementsOf(expected);
         }
+        adminGet(QUEUE + "/reject-reasons?type=CREATOR_TAX_TYPE").andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(5))
+                .andExpect(jsonPath("$[0].code").value("LICENSE_UNREADABLE"));
         adminGet(QUEUE + "/reject-reasons?type=BUSINESS_INFO").andExpect(jsonPath("$.length()").value(6))
                 .andExpect(jsonPath("$[0].code").value("EVIDENCE_MISSING"));
         adminGet(QUEUE + "/reject-reasons?type=SETTLEMENT_ACCOUNT").andExpect(jsonPath("$.length()").value(5));
@@ -502,7 +516,7 @@ class CreatorBusinessTypeChangeScenarioIntegrationTest extends SettlementTestSup
     class Detail {
 
         @Test
-        @DisplayName("[AD-01 ~ AD-08] 사업자 전환 — 6행 값 전부 · 참고 항목 · 라벨 · 증빙 · 「승인하면」 유지 정산 = 같은 구분 ∧ 미지급(실패 포함)")
+        @DisplayName("[AD-01 ~ AD-08] 사업자 전환 — 7행 값 전부(과세유형 포함) · 참고 항목 · 라벨 · 증빙 · 「승인하면」 유지 정산 = 같은 구분 ∧ 확정 ∧ 미지급(실패 포함)")
         void toBusinessDetail() throws Exception {
             registerCreatorAccount();
             Settlement reviewing = seedSettlement("A 공구", 1_000_000, SettlementStatus.REVIEWING);
@@ -512,6 +526,9 @@ class CreatorBusinessTypeChangeScenarioIntegrationTest extends SettlementTestSup
             seedSettlement("E 공구", 1_000_000, SettlementStatus.PAID);
             Settlement otherSnapshot = seedSettlement("F 공구", 1_000_000, SettlementStatus.REVIEWING);
             jdbc.update("UPDATE settlement SET creator_business_type = 'BUSINESS' WHERE settlement_id = ?", otherSnapshot.getId());
+            // 확정된 정산만 기존 구분으로 끝난다(확정일 스냅샷 · 12-10 2-3) — 시드는 확정 시각을 따로 넣는다.
+            jdbc.update("UPDATE settlement SET confirmed_at = ? WHERE settlement_id IN (?, ?)",
+                    LocalDateTime.now().minusDays(1), scheduled.getId(), failed.getId());
             long id = created(toBusiness(creatorToken, "214-37-55120"));
 
             JsonNode d = json(adminGet(QUEUE + "/" + id).andExpect(status().isOk()));
@@ -522,10 +539,11 @@ class CreatorBusinessTypeChangeScenarioIntegrationTest extends SettlementTestSup
                     "CREATOR_BUSINESS_TYPE|개인 (비사업자)|개인사업자|true|false|REQUEST",
                     "CREATOR_BUSINESS_REG_NUMBER|null|214-37-55120|true|false|REQUEST",
                     "LICENSE_COMPANY_REPRESENTATIVE|null|null|false|false|DOCUMENT",
+                    "CREATOR_TAX_TYPE|null|일반과세자|true|false|REQUEST",
                     "PAYOUT_METHOD|원천징수 3.3%|세금계산서 · 리워드 + 부가세 10%|true|false|DERIVED",
                     "ACCOUNT_HOLDER|김지민|null|false|false|CHECK",
-                    "SETTLEMENT_ACCOUNT|" + d.at("/diff/5/currentValue").asText() + "|null|false|false|LIVE");
-            assertThat(d.at("/diff/5/currentValue").asText()).startsWith("국민은행 ");
+                    "SETTLEMENT_ACCOUNT|" + d.at("/diff/6/currentValue").asText() + "|null|false|false|LIVE");
+            assertThat(d.at("/diff/6/currentValue").asText()).startsWith("국민은행 ");
             assertThat(d.toString()).doesNotContain("123456789012");
             assertThat(d.at("/holderCheck/requestedHolder").isMissingNode() || d.at("/holderCheck/requestedHolder").isNull()).isTrue();
             assertThat(d.at("/compareItems/2/key").asText()).isEqualTo("OPENING_DATE");
@@ -535,14 +553,18 @@ class CreatorBusinessTypeChangeScenarioIntegrationTest extends SettlementTestSup
             assertThat(d.at("/referenceItems/0/label").asText()).isEqualTo("정산 계좌 예금주");
             assertThat(d.at("/changedFieldLabels/0").asText()).isEqualTo("사업자 구분");
             assertThat(d.at("/changedFieldLabels/1").asText()).isEqualTo("사업자등록번호");
+            assertThat(d.at("/changedFieldLabels/2").asText()).isEqualTo("과세유형");
             assertThat(d.at("/evidence/extension").asText()).isEqualTo("pdf");
             assertThat(d.at("/evidence/fileUrl").asText()).isEqualTo(EVIDENCE_URL);
             assertThat(d.at("/approvalImpact/accountHolderRuleAfter").asText()).isEqualTo("REPRESENTATIVE_NAME");
 
             List<Long> retained = new ArrayList<>();
             d.at("/approvalImpact/retainedSettlements").forEach(s -> retained.add(s.get("settlementId").asLong()));
-            assertThat(retained).containsExactly(reviewing.getId(), adjusting.getId(), scheduled.getId(), failed.getId());
-            assertThat(d.at("/approvalImpact/retainedSettlements/3/status").asText()).isEqualTo("PAYOUT_FAILED");
+            // 확정 전(검토 · 조정)은 확정일에 새 구분으로 바뀐다 — 확정됐고 미지급(실패 포함)인 것만 남는다.
+            assertThat(retained).containsExactly(scheduled.getId(), failed.getId());
+            assertThat(d.at("/approvalImpact/retainedSettlements/1/status").asText()).isEqualTo("PAYOUT_FAILED");
+            assertThat(d.at("/approvalImpact/appliesFrom").asText()).isEqualTo("NEXT_CONFIRMATION");
+            assertThat(List.of(reviewing.getId(), adjusting.getId())).doesNotContainAnyElementsOf(retained);
         }
 
         @Test
@@ -649,8 +671,9 @@ class CreatorBusinessTypeChangeScenarioIntegrationTest extends SettlementTestSup
     class Approve {
 
         @Test
-        @DisplayName("[BT-05 ④ ⑤ ⑥ ⑦] 사업자 전환 — 이력 detail · 업무 이메일 알림 1회 · 승인 전 정산은 비사업자로 남고 원천징수 · 이후 정산은 사업자")
-        void toBusinessKeepsOldSnapshot() throws Exception {
+        @DisplayName("[BT-05 ④ ⑤ ⑥ ⑦] 사업자 전환 — 이력 detail · 업무 이메일 알림 1회 · 승인 전 생성 · 승인 뒤 확정 정산은 확정일 값(사업자 · "
+                + "세금계산서 · 12-10 2-3) · 이후 정산도 사업자")
+        void toBusinessSnapshotsAtConfirmation() throws Exception {
             registerCreatorResidentNumber();
             registerCreatorAccount();
             registerSellerAccount();
@@ -676,13 +699,16 @@ class CreatorBusinessTypeChangeScenarioIntegrationTest extends SettlementTestSup
             verify(notifier, times(1)).businessTypeChangeApproved(creator.getId(), "jimin-biz@showroomz.test",
                     request(id).getRequestCode());
 
-            // 승인 전에 만든 정산 — 스냅샷 · 금액 불변 · 확정해도 비사업자 경로(원천징수 · 주민번호 보류 없음).
-            Settlement retained = confirm(settlement(before.getId()));
-            assertThat(retained.getCreatorBusinessType()).isEqualTo(CreatorBusinessType.INDIVIDUAL);
-            assertThat(retained.getWithholdingAmount()).isEqualTo(withholdingBefore);
-            assertThat(payout(retained.getId(), SettlementPayee.CREATOR).getStatus()).isEqualTo(PayoutStatus.SCHEDULED);
-            assertThat(taxDocuments.findBySettlementIdAndTypeAndClawbackIdIsNull(retained.getId(),
-                    TaxDocumentType.CREATOR_TAX_INVOICE)).isEmpty();
+            // 승인 전에 만든 정산도 확정일에 승인된 값으로 확정한다 — 원천징수 → 세금계산서(부가세) · 증빙 확인 전 보류.
+            Settlement switched = confirm(settlement(before.getId()));
+            assertThat(switched.getCreatorBusinessType()).isEqualTo(CreatorBusinessType.BUSINESS);
+            assertThat(switched.getWithholdingAmount()).isZero();
+            assertThat(switched.getCreatorVatAmount()).isPositive();
+            assertThat(payout(switched.getId(), SettlementPayee.CREATOR).getStatus()).isEqualTo(PayoutStatus.BLOCKED);
+            assertThat(payout(switched.getId(), SettlementPayee.CREATOR).getAmount()).isEqualTo(switched.getCreatorPayoutAmount());
+            assertThat(taxDocuments.findBySettlementIdAndTypeAndClawbackIdIsNull(switched.getId(),
+                    TaxDocumentType.CREATOR_TAX_INVOICE)).isPresent();
+            assertThat(settlementEvents(switched.getId())).contains(SettlementEventType.TAX_PROFILE_APPLIED);
 
             // 승인 뒤에 만든 정산 — 사업자 스냅샷 · 원천징수 0 · 부가세 · 확정하면 인플루언서 세금계산서 입력 대기.
             openNextGroupBuy(creator);
@@ -698,34 +724,45 @@ class CreatorBusinessTypeChangeScenarioIntegrationTest extends SettlementTestSup
         }
 
         @Test
-        @DisplayName("[BT-06 ③ ④ ⑤] 비사업자 전환 — 이력 detail · 승인 전 사업자 정산은 세금계산서(등록번호 유지) · 이후 정산은 원천징수 · 주민번호 보류 없음")
-        void toIndividualKeepsOldSnapshot() throws Exception {
+        @DisplayName("[BT-06 ③ ④ ⑤] 비사업자 전환 — 이력 detail · 승인 전 확정된 사업자 정산은 그대로(소급 없음) · 승인 전 생성 · 승인 뒤 확정은 "
+                + "확정일 값(원천징수 · 12-10 2-3) · 주민번호 보류 없음")
+        void toIndividualSnapshotsAtConfirmation() throws Exception {
             makeBusinessCreator();
             registerCreatorAccount();
             registerSellerAccount();
             confirmedGroup(creamVariant, 1);
             endGroupBuy();
-            Settlement before = generate(LocalDateTime.now().withNano(0));
-            assertThat(before.getCreatorBusinessType()).isEqualTo(CreatorBusinessType.BUSINESS);
+            Settlement first = confirm(generate(LocalDateTime.now().withNano(0)));
+            assertThat(first.getCreatorBusinessType()).isEqualTo(CreatorBusinessType.BUSINESS);
+            assertThat(taxDocuments.findBySettlementIdAndTypeAndClawbackIdIsNull(first.getId(),
+                    TaxDocumentType.CREATOR_TAX_INVOICE).orElseThrow().getCounterpartyRegNumber()).isEqualTo("312-81-40177");
+            assertThat(payout(first.getId(), SettlementPayee.CREATOR).getStatus()).isEqualTo(PayoutStatus.BLOCKED);
 
+            openNextGroupBuy(creator);
+            confirmedGroup(creamVariant, 1);
+            endGroupBuy();
+            Settlement pending = generate(LocalDateTime.now().withNano(0));
+            assertThat(pending.getCreatorBusinessType()).isEqualTo(CreatorBusinessType.BUSINESS);
+
+            // 확정이 PG 셀러를 연결한다 — 셀러 연결 인플루언서의 승인은 S6(재등록) 전까지 임시 가드가 막으므로 연결만 걷어 낸다.
+            jdbc.update("UPDATE creator SET pg_partner_id = NULL WHERE creator_id = ?", creator.getId());
             long id = created(toIndividual(creatorToken, RESIDENT));
             approve(id).andExpect(status().isOk());
             assertThat(onlyHistory(creator.getId()).detail())
                     .isEqualTo("개인사업자 → 개인 (비사업자) · " + request(id).getRequestCode());
 
-            Settlement retained = confirm(settlement(before.getId()));
-            assertThat(retained.getCreatorBusinessType()).isEqualTo(CreatorBusinessType.BUSINESS);
-            assertThat(taxDocuments.findBySettlementIdAndTypeAndClawbackIdIsNull(retained.getId(),
-                    TaxDocumentType.CREATOR_TAX_INVOICE).orElseThrow().getCounterpartyRegNumber()).isEqualTo("312-81-40177");
-            assertThat(payout(retained.getId(), SettlementPayee.CREATOR).getStatus()).isEqualTo(PayoutStatus.BLOCKED);
+            // 승인 전 확정분은 그대로 — 소급 없음.
+            assertThat(settlement(first.getId()).getCreatorBusinessType()).isEqualTo(CreatorBusinessType.BUSINESS);
 
-            openNextGroupBuy(creator);
-            confirmedGroup(creamVariant, 1);
-            endGroupBuy();
-            Settlement after = confirm(generate(LocalDateTime.now().withNano(0)));
+            // 승인 전에 생성됐어도 확정일에 승인된 값으로 확정한다.
+            Settlement after = confirm(settlement(pending.getId()));
             assertThat(after.getCreatorBusinessType()).isEqualTo(CreatorBusinessType.INDIVIDUAL);
             assertThat(after.getWithholdingAmount()).isPositive();
+            assertThat(after.getWithholdingIncomeAmount() + after.getWithholdingLocalAmount()).isEqualTo(after.getWithholdingAmount());
+            assertThat(taxDocuments.findBySettlementIdAndTypeAndClawbackIdIsNull(after.getId(),
+                    TaxDocumentType.CREATOR_TAX_INVOICE)).isEmpty();
             assertThat(payout(after.getId(), SettlementPayee.CREATOR).getStatus()).isEqualTo(PayoutStatus.SCHEDULED);
+            assertThat(payout(after.getId(), SettlementPayee.CREATOR).getAmount()).isEqualTo(after.getCreatorPayoutAmount());
         }
 
         @Test
@@ -998,6 +1035,7 @@ class CreatorBusinessTypeChangeScenarioIntegrationTest extends SettlementTestSup
     private Map<String, Object> body(String targetType) {
         Map<String, Object> body = new HashMap<>();
         body.put("targetType", targetType);
+        body.put("taxType", "GENERAL");   // 사업자 전환은 과세유형 필수(12-10 2-1) — 비사업자 전환은 무시
         body.put("evidenceFileUrl", EVIDENCE_URL);
         body.put("evidenceFileName", "사업자등록증.pdf");
         body.put("evidenceFileSize", 1_258_291);

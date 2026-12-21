@@ -32,6 +32,7 @@ public class SettlementNotifier {
 
     private final SettlementRepository settlementRepository;
     private final NotificationPublisher publisher;
+    private final showroomz.domain.message.service.ThreadEventPublisher threadEvents;
 
     // ------------------------------------------------------------------ 정산
 
@@ -72,11 +73,18 @@ public class SettlementNotifier {
                     "「" + title(s) + "」 정산이 확정되었습니다 — 지급 예정 %,d원".formatted(s.getBrandPayoutAmount()));
             toCreator(s, NotificationType.SETTLEMENT_CONFIRMED, NotificationActorType.PLATFORM, null,
                     title(s) + " 공구 정산이 확정됐어요 · 지급 예정 %,d원".formatted(s.getCreatorPayoutAmount()));
-            if (s.isBusinessCreator()) {
+            if (s.requiresTaxInvoice()) {
                 // 사업자 — 브랜드 앞 세금계산서 파일을 올려 운영팀 확인을 받아야 지급된다(스튜디오 H4 「지급 대기」 · 2026-12-09).
                 toCreator(s, NotificationType.TAX_INVOICE_NEEDED, NotificationActorType.PLATFORM, null,
                         title(s) + " 공구 세금계산서를 발행해 주세요 · 파일을 올리면 확인 후 지급돼요");
+            } else if (s.requiresCashReceipt()) {
+                // 간이과세자(발급 불가 · 2026-12-10) — 브랜드 사업자번호 앞 지출증빙용 현금영수증을 올려 브랜드 확인을 받아야 지급된다.
+                toCreator(s, NotificationType.CASH_RECEIPT_NEEDED, NotificationActorType.PLATFORM, null,
+                        title(s) + " 공구 현금영수증(지출증빙용)을 발급해 주세요 · 파일을 올리면 확인 후 지급돼요");
             }
+            // 1:1 스레드 자동 안내(12-10 2-4) — 증빙이 남으면 할 일.
+            threadEvent(s, showroomz.domain.message.type.ThreadEventCode.SETTLEMENT_CONFIRMED, String.valueOf(s.getId()),
+                    s.requiresTaxInvoice() || s.requiresCashReceipt());
         });
     }
 
@@ -91,6 +99,7 @@ public class SettlementNotifier {
             } else if (payee == SettlementPayee.CREATOR) {
                 toCreator(s, NotificationType.REWARD_PAID, NotificationActorType.PLATFORM, null,
                         title(s) + " 공구 리워드 %,d원이 지급됐어요".formatted(s.getCreatorPayoutAmount()));
+                threadEvent(s, showroomz.domain.message.type.ThreadEventCode.PAYOUT_COMPLETED, String.valueOf(s.getId()), null);
             }
         });
     }
@@ -190,6 +199,38 @@ public class SettlementNotifier {
                 null, title(s) + " 공구 세금계산서가 반려됐어요 · 사유를 확인하고 다시 올려 주세요"));
     }
 
+    /** 현금영수증 제출(2026-12-10 2-2) — 브랜드가 확인한다. 반려가 없으면 2영업일 뒤 자동 확인. */
+    @Transactional(readOnly = true)
+    public void cashReceiptSubmitted(Long settlementId) {
+        stub("BRAND", "CASH_RECEIPT_SUBMITTED", settlementId);
+        load(settlementId, s -> {
+            toBrand(s, NotificationType.CASH_RECEIPT_SUBMITTED, NotificationActorType.SYSTEM, null,
+                    "「" + title(s) + "」 인플루언서가 현금영수증을 제출했습니다 — 확인해 주세요(반려가 없으면 2영업일 뒤 자동 확인)");
+            // 반려 뒤 다시 제출할 수 있어 제출마다 한 줄.
+            threadEvent(s, showroomz.domain.message.type.ThreadEventCode.CASH_RECEIPT_SUBMITTED, s.getId() + "-" + System.currentTimeMillis(), null);
+        });
+    }
+
+    @Transactional(readOnly = true)
+    public void cashReceiptConfirmed(Long settlementId) {
+        stub("CREATOR", "CASH_RECEIPT_CONFIRMED", settlementId);
+        load(settlementId, s -> {
+            toCreator(s, NotificationType.CASH_RECEIPT_CONFIRMED, NotificationActorType.PLATFORM,
+                    null, title(s) + " 공구 현금영수증이 확인됐어요 · 지급 예정일에 입금돼요");
+            threadEvent(s, showroomz.domain.message.type.ThreadEventCode.CASH_RECEIPT_CONFIRMED, String.valueOf(s.getId()), null);
+        });
+    }
+
+    @Transactional(readOnly = true)
+    public void cashReceiptRejected(Long settlementId) {
+        stub("CREATOR", "CASH_RECEIPT_REJECTED", settlementId);
+        load(settlementId, s -> {
+            toCreator(s, NotificationType.CASH_RECEIPT_REJECTED, NotificationActorType.SYSTEM,
+                    null, title(s) + " 공구 현금영수증이 반려됐어요 · 사유를 확인하고 다시 올려 주세요");
+            threadEvent(s, showroomz.domain.message.type.ThreadEventCode.CASH_RECEIPT_REJECTED, s.getId() + "-" + System.currentTimeMillis(), null);
+        });
+    }
+
     /** 차감 발생 — 해당 측 「다음 정산에서 {amount}원이 차감됩니다」(§41-7 사전 고지). */
     @Transactional(readOnly = true)
     public void clawbackRegistered(Long originSettlementId, String clawbackNumber) {
@@ -283,6 +324,11 @@ public class SettlementNotifier {
                         "「" + title(s) + "」 정산 조정 요청이 철회되어 원래 금액으로 확정되었습니다");
             }
         });
+    }
+
+    /** 1:1 스레드 자동 안내(12-10 2-4) — 문장에 수치를 넣지 않는다. 링크 = 정산. */
+    private void threadEvent(Settlement s, showroomz.domain.message.type.ThreadEventCode code, String dedupKey, Boolean actionable) {
+        threadEvents.publishPair(s.getMarketId(), s.getCreatorId(), code, s.getId(), s.getSettlementNumber(), dedupKey, actionable);
     }
 
     private static void stub(String to, String event, Long settlementId) {

@@ -580,7 +580,7 @@ final class CreatorSettlementDocsExamples {
             """;
 
     static final String ERR_TAX_INVOICE_NOT_REQUIRED = """
-            {"code": "SETTLEMENT_TAX_INVOICE_NOT_REQUIRED", "message": "사업자 정산만 세금계산서를 제출합니다."}
+            {"code": "SETTLEMENT_TAX_INVOICE_NOT_REQUIRED", "message": "세금계산서 증빙 정산만 세금계산서를 제출합니다."}
             """;
 
     static final String ERR_TAX_INVOICE_NOT_OPEN = """

@@ -10,6 +10,7 @@ settlement:
   payout-cutoff-scheduler-enabled: false
   receipt-retry-scheduler-enabled: false
   clawback-scheduler-enabled: false
+  cash-receipt-auto-confirm-scheduler-enabled: false
   payout:
     mode: SIMULATED
   adjustment:

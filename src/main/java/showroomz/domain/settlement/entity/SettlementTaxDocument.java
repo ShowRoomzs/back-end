@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import showroomz.domain.settlement.type.CashReceiptConfirmedBy;
 import showroomz.domain.settlement.type.TaxDocumentStatus;
 import showroomz.domain.settlement.type.TaxDocumentType;
 import showroomz.domain.settlement.type.TaxInvoiceRejectReason;
@@ -91,6 +92,15 @@ public class SettlementTaxDocument {
 
     @Column(name = "verified_by")
     private Long verifiedBy;
+
+    /** 현금영수증 확인 주체(2026-12-10) — 브랜드 확인이면 {@link #verifiedBy} = 판매자 id · 자동 확인이면 null. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "confirmed_by", length = 8)
+    private CashReceiptConfirmedBy confirmedBy;
+
+    /** 현금영수증 자동 확인 시각 = 제출일 + 2영업일 끝 — 반려되면 비운다. */
+    @Column(name = "auto_confirm_at")
+    private LocalDateTime autoConfirmAt;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "reject_reason", length = 32)
