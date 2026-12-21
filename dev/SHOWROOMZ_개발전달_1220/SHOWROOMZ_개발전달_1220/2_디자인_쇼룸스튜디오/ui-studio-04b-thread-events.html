@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>ui-studio-04b-thread-events — 쇼룸 스튜디오 소통 스레드 자동 안내 rev.3</title>
+<meta name="claude:search" content="쇼룸 스튜디오 소통 스레드 자동 안내 rev.2 · 자동 안내 카드 E1~E16 · 할 일 카드 · 운영팀 채널 · 최종 검토 2회차">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css">
+<style>
+:root{
+  --n-50:#FAFAFB; --n-100:#F1F2F4; --n-200:#E4E5E9; --n-300:#C7C9D1;
+  --n-400:#A8ACB4; --n-500:#7B7F89; --n-600:#5B5F68; --n-700:#3A3D45; --n-900:#1A1B1F;
+  --accent-50:#EEF1FC; --accent-100:#DCE2F8; --accent-500:#3B5BDB; --accent-600:#2E48B0;
+  --info-bg:#E9EAF6; --info-text:#3B5BDB;
+  --success-bg:#E4F1EA; --success-text:#1F7A54;
+  --warning-bg:#F3E7D2; --warning-text:#8F6620;
+  --danger-bg:#FBE6E6; --danger-text:#B23434;
+  --neutral-bg:#F1F2F4; --neutral-text:#5B5F68;
+  --fs-h1:20px; --fs-h2:16px; --fs-h3:13px; --fs-body:13px; --fs-caption:12px; --fs-micro:11px;
+  --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:20px; --sp-6:24px;
+  --r-sm:6px; --r-md:8px; --r-pill:10px;
+  --shadow-popover:0 8px 24px rgba(26,27,31,0.12), 0 2px 6px rgba(26,27,31,0.08);
+  --logo-dark:#1A1B1F;
+  --pt-sidebar-w:240px; --pt-topbar-h:56px; --pt-pad:24px;
+}
+*{box-sizing:border-box;}
+body{font-family:'Pretendard',-apple-system,BlinkMacSystemFont,'Malgun Gothic','맑은 고딕',sans-serif;
+  margin:0;padding:32px;background:var(--n-200);color:var(--n-900);font-size:var(--fs-body);line-height:1.6;}
+.doc-head{max-width:1440px;margin:0 auto 24px;}
+.doc-head h1{font-size:var(--fs-h1);font-weight:600;margin:0 0 4px;}
+.doc-head .meta{font-size:var(--fs-caption);color:var(--n-600);margin:0;}
+.rule{font-size:var(--fs-micro);color:var(--n-600);background:#fff;border:1px solid var(--n-300);
+  border-radius:var(--r-sm);padding:10px 12px;margin-top:12px;line-height:1.8;}
+.rule b{color:var(--n-900);}
+.state{max-width:1440px;margin:0 auto 32px;}
+.state-bar{display:flex;align-items:center;gap:8px;padding:0 0 8px;flex-wrap:wrap;}
+.state-id{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 5px;
+  background:var(--n-900);color:#fff;border-radius:var(--r-sm);font-size:var(--fs-micro);font-weight:600;}
+.state-label{font-size:var(--fs-h3);font-weight:600;}
+.state-spec{font-size:var(--fs-micro);color:var(--n-600);} .state-spec b{color:var(--n-900);}
+.stage{position:relative;width:1440px;min-height:1024px;background:var(--n-50);
+  border:1px solid var(--n-300);border-radius:var(--r-md);overflow:hidden;}
+
+/* ══ 사이드바 ══ */
+.side{position:absolute;left:0;top:0;bottom:0;width:var(--pt-sidebar-w);background:var(--n-100);
+  border-right:1px solid var(--n-200);display:flex;flex-direction:column;}
+.side-brand{height:var(--pt-topbar-h);display:flex;align-items:center;gap:8px;padding:0 var(--sp-4);
+  border-bottom:1px solid var(--n-200);flex-shrink:0;}
+.side-brand .sfx{font-size:var(--fs-micro);color:var(--n-500);font-weight:500;
+  border-left:1px solid var(--n-300);padding-left:8px;margin-left:2px;}
+.side-nav{flex:1;padding:var(--sp-2) var(--sp-2);}
+.gnb-item{display:flex;align-items:center;gap:8px;font-size:var(--fs-caption);color:var(--n-600);
+  padding:9px 10px;border-radius:var(--r-sm);margin-bottom:2px;}
+.gnb-item .gn{width:15px;color:var(--n-400);font-size:var(--fs-micro);text-align:center;flex-shrink:0;}
+.gnb-item .gt{flex:1;}
+.gnb-item .gcnt{font-size:10px;font-weight:600;background:var(--n-200);color:var(--n-700);
+  border-radius:9px;min-width:18px;height:18px;line-height:1;padding:1px 5px 0;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;}
+.gnb-item.active{background:var(--accent-500);color:#fff;font-weight:500;}
+.gnb-item.active .gn{color:rgba(255,255,255,.8);}
+
+/* ══ 탑바 ══ */
+.top{position:absolute;left:var(--pt-sidebar-w);right:0;top:0;height:var(--pt-topbar-h);background:#fff;
+  border-bottom:1px solid var(--n-200);display:flex;align-items:center;justify-content:space-between;
+  padding:0 var(--pt-pad);}
+.crumb{font-size:var(--fs-h2);font-weight:600;}
+.brand-chip{display:flex;align-items:center;gap:7px;font-size:var(--fs-caption);color:var(--n-600);}
+.brand-chip .st{font-size:var(--fs-micro);font-weight:500;padding:2px 9px;border-radius:var(--r-pill);
+  background:var(--success-bg);color:var(--success-text);}
+
+/* ══ 버튼 ══ */
+.btn{font-family:inherit;font-size:var(--fs-caption);font-weight:500;border-radius:var(--r-sm);
+  padding:0 14px;height:32px;display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  border:none;cursor:pointer;white-space:nowrap;}
+.btn-primary{background:var(--accent-500);color:#fff;}
+.btn-primary:disabled{background:var(--n-200);color:var(--n-400);cursor:not-allowed;}
+.btn-secondary{background:#fff;color:var(--n-900);border:1px solid var(--n-300);}
+.btn-sm{height:28px;padding:0 10px;font-size:var(--fs-micro);}
+
+/* ══ 입력 ══ */
+.inp{font-family:inherit;font-size:var(--fs-body);padding:8px 12px;border-radius:var(--r-sm);
+  border:1px solid var(--n-300);background:#fff;color:var(--n-900);height:36px;width:100%;}
+.inp::placeholder{color:var(--n-400);}
+.inp:focus{outline:none;border-color:var(--accent-500);box-shadow:0 0 0 3px var(--accent-50);}
+
+/* ══ 배지 ══ */
+.badge{display:inline-flex;align-items:center;gap:5px;font-size:var(--fs-micro);font-weight:500;
+  padding:2px 9px;border-radius:var(--r-pill);white-space:nowrap;}
+.badge::before{content:"";width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.75;}
+.badge.nodot::before{display:none;}
+.b-success{background:var(--success-bg);color:var(--success-text);}
+.b-info{background:var(--info-bg);color:var(--info-text);}
+.b-neutral{background:var(--neutral-bg);color:var(--neutral-text);}
+
+/* ══ 본문 레이아웃 ══ */
+.main{position:absolute;left:var(--pt-sidebar-w);right:0;top:var(--pt-topbar-h);bottom:0;overflow:hidden;
+  display:flex;flex-direction:column;}
+.page-h{display:flex;align-items:center;justify-content:space-between;padding:var(--pt-pad) var(--pt-pad) var(--sp-4);flex-shrink:0;}
+.page-t{font-size:var(--fs-h1);font-weight:600;}
+
+/* ══ 2패널 ══ */
+.cs-wrap{flex:1;display:flex;min-height:0;border-top:1px solid var(--n-200);}
+.cs-list{width:320px;flex-shrink:0;border-right:1px solid var(--n-200);background:#fff;display:flex;flex-direction:column;}
+.cs-lh{padding:14px;border-bottom:1px solid var(--n-100);flex-shrink:0;}
+.cs-items{flex:1;overflow-y:auto;}
+.cs-item{display:flex;gap:10px;padding:13px 14px;border-bottom:1px solid var(--n-100);cursor:pointer;}
+.cs-item:hover{background:var(--n-50);}
+.cs-item.active{background:var(--accent-50);box-shadow:inset 3px 0 0 var(--accent-500);}
+.cs-item.op{border-bottom:1px solid var(--n-200);}
+.cs-avatar{width:38px;height:38px;border-radius:50%;background:var(--n-200);color:var(--n-500);
+  display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:600;flex-shrink:0;}
+.cs-avatar.op{background:var(--accent-500);color:#fff;font-size:11px;font-weight:700;}
+.cs-meta{flex:1;min-width:0;}
+.cs-top{display:flex;align-items:center;justify-content:space-between;gap:6px;}
+.cs-name{font-size:var(--fs-body);font-weight:600;color:var(--n-900);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.cs-time{font-size:var(--fs-micro);color:var(--n-400);flex-shrink:0;}
+.cs-prev-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:3px;}
+.cs-prev{font-size:var(--fs-caption);color:var(--n-500);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0;}
+.cs-unread{background:var(--accent-500);color:#fff;border-radius:9px;min-width:18px;height:18px;
+  font-size:var(--fs-micro);font-weight:600;line-height:1;display:inline-flex;align-items:center;justify-content:center;padding:1px 5px 0;flex-shrink:0;}
+
+/* ══ 연결됨/요청함 탭 ══ */
+.cs-tabs{display:flex;gap:6px;margin-top:10px;}
+.cs-tab{flex:1;text-align:center;padding:7px 4px;font-size:var(--fs-micro);font-weight:500;color:var(--n-600);
+  border:1px solid var(--n-300);border-radius:var(--r-sm);background:#fff;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;gap:5px;}
+.cs-tab.on{background:var(--accent-500);color:#fff;border-color:var(--accent-500);}
+.tab-badge{background:var(--danger-text);color:#fff;border-radius:8px;min-width:15px;height:15px;
+  font-size:10px;line-height:1;display:inline-flex;align-items:center;justify-content:center;padding:1px 4px 0;}
+.cs-tab.on .tab-badge{background:rgba(255,255,255,.35);}
+
+.cs-thread{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--n-50);}
+.th-head{height:64px;background:#fff;border-bottom:1px solid var(--n-200);display:flex;align-items:center;
+  padding:0 var(--sp-5);gap:12px;flex-shrink:0;}
+.th-head .cs-avatar{width:40px;height:40px;}
+.th-hmeta{flex:1;}
+.th-hname{font-size:var(--fs-h3);font-weight:600;}
+.th-hstat{font-size:var(--fs-micro);color:var(--n-500);margin-top:2px;}
+.th-notice{background:var(--n-100);color:var(--n-500);font-size:var(--fs-micro);text-align:center;
+  padding:8px 16px;flex-shrink:0;}
+.th-body{flex:1;padding:var(--sp-5);display:flex;flex-direction:column;align-items:flex-start;gap:16px;overflow-y:auto;}
+.daymark{align-self:center;text-align:center;font-size:var(--fs-micro);color:var(--n-400);}
+.msg{max-width:56%;}
+.msg .who{font-size:var(--fs-micro);color:var(--n-500);margin-bottom:4px;}
+.msg-row{display:flex;align-items:flex-end;gap:6px;}
+.msg.me .msg-row{flex-direction:row-reverse;}
+.msg-body{min-width:0;}
+.bubble{display:inline-block;width:fit-content;max-width:100%;border-radius:12px;padding:10px 14px;
+  font-size:var(--fs-body);line-height:1.55;word-break:break-word;white-space:pre-wrap;}
+.msg.them .bubble{background:#fff;color:var(--n-900);border:1px solid var(--n-200);border-top-left-radius:2px;}
+.msg.me{align-self:flex-end;text-align:right;}
+.msg.me .bubble{background:var(--accent-500);color:#fff;border-top-right-radius:2px;text-align:left;}
+.msg .tstamp{font-size:var(--fs-micro);color:var(--n-400);flex-shrink:0;white-space:nowrap;}
+.sf-warn{width:16px;height:16px;border-radius:50%;background:var(--danger-text);color:#fff;font-size:10px;
+  font-weight:700;line-height:1;display:flex;align-items:center;justify-content:center;flex-shrink:0;cursor:pointer;}
+.send-fail{display:flex;align-items:center;gap:7px;margin-top:4px;justify-content:flex-end;
+  font-size:var(--fs-micro);color:var(--danger-text);font-weight:500;}
+.send-fail .sf-btn{color:var(--n-600);text-decoration:underline;cursor:pointer;font-weight:500;}
+.send-fail .sf-btn:hover{color:var(--n-900);}
+.tab-badge .bnum,.cs-unread .bnum,.gnb-item .gcnt .bnum{display:inline-block;transform:translateY(-0.5px);}
+.msg .media{width:150px;height:110px;border-radius:var(--r-sm);background:var(--n-200);color:var(--n-500);
+  display:flex;align-items:center;justify-content:center;font-size:var(--fs-micro);margin-top:6px;position:relative;cursor:pointer;}
+.msg.me .media{margin-left:auto;}
+.msg.them .media{margin-right:auto;}
+.media-save{position:absolute;top:6px;right:6px;width:26px;height:26px;border-radius:50%;
+  background:rgba(26,27,31,.55);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;}
+.media-save svg{width:13px;height:13px;}
+
+/* 다중 이미지 첨부 그리드 */
+.mgrid{display:grid;gap:3px;margin-top:6px;border-radius:var(--r-sm);overflow:hidden;}
+.mgrid > div{background:var(--n-200);color:var(--n-500);display:flex;align-items:center;justify-content:center;
+  font-size:var(--fs-micro);position:relative;}
+.mgrid.n2{grid-template-columns:1fr 1fr;width:220px;height:120px;}
+.mgrid.n3{grid-template-columns:1fr 1fr 1fr;width:270px;height:90px;}
+.mgrid.n4{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;width:180px;height:180px;}
+.mgrid.n5,.mgrid.n6plus{grid-template-columns:1fr 1fr 1fr;grid-template-rows:1fr 1fr;width:270px;height:180px;}
+.msg.me .mgrid{margin-left:auto;}
+.msg.them .mgrid{margin-right:auto;}
+.mgrid .more-overlay{position:absolute;inset:0;background:rgba(26,27,31,.55);color:#fff;font-weight:600;
+  font-size:var(--fs-h3);display:flex;align-items:center;justify-content:center;}
+
+/* 문서 첨부 */
+.file-chip{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--n-200);
+  border-radius:var(--r-sm);padding:10px 12px;width:230px;margin-top:6px;cursor:pointer;}
+.file-chip:hover{background:var(--n-50);}
+.msg.me .file-chip{margin-left:auto;}
+.file-ic{width:38px;height:38px;border-radius:6px;display:flex;align-items:center;justify-content:center;
+  font-size:9px;font-weight:700;color:#fff;flex-shrink:0;}
+.file-ic.pdf{background:#D64545;} .file-ic.docx{background:#2E5AAC;} .file-ic.hwp{background:#3B5BDB;}
+.file-ic.xlsx{background:#1F7A54;} .file-ic.pptx{background:#D96B2B;} .file-ic.zip{background:var(--n-500);}
+.file-ic.default{background:var(--n-400);} .file-ic.mp4{background:#6B4FD1;}
+.file-meta{flex:1;min-width:0;}
+.file-name{font-size:var(--fs-caption);font-weight:600;color:var(--n-900);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.file-size{font-size:var(--fs-micro);color:var(--n-500);margin-top:2px;}
+.file-dl{color:var(--n-400);flex-shrink:0;display:flex;align-items:center;justify-content:center;
+  width:32px;height:32px;border-radius:var(--r-sm);}
+.file-dl:hover{background:var(--n-100);color:var(--n-700);}
+.file-dl svg{width:17px;height:17px;}
+
+/* 일괄 다운로드 */
+.bulk-dl{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;margin-top:6px;
+  border:1px solid var(--n-300);border-radius:var(--r-sm);background:#fff;color:var(--n-600);
+  font-size:var(--fs-micro);font-weight:500;cursor:pointer;width:fit-content;}
+.bulk-dl:hover{background:var(--n-100);color:var(--n-900);}
+.bulk-dl svg{width:13px;height:13px;flex-shrink:0;}
+.msg.me .bulk-dl{margin-left:auto;}
+.msg.them .bulk-dl{margin-right:auto;}
+
+/* 라이트박스 */
+.lightbox{position:absolute;inset:0;background:rgba(10,11,13,.92);display:flex;align-items:center;justify-content:center;z-index:10;}
+.lightbox-top{position:absolute;top:0;left:0;right:0;height:64px;display:flex;align-items:center;
+  justify-content:space-between;padding:0 20px;color:#fff;}
+.lightbox-who{display:flex;align-items:center;gap:10px;font-size:var(--fs-caption);}
+.lightbox-who .cs-avatar{width:30px;height:30px;}
+.lightbox-actions{display:flex;align-items:center;gap:8px;}
+.lb-btn{width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.12);color:#fff;
+  display:flex;align-items:center;justify-content:center;cursor:pointer;}
+.lb-btn:hover{background:rgba(255,255,255,.22);}
+.lb-btn svg{width:17px;height:17px;}
+.lightbox-body{width:520px;height:600px;background:var(--n-700);color:var(--n-400);
+  display:flex;align-items:center;justify-content:center;font-size:var(--fs-caption);border-radius:var(--r-sm);}
+.lightbox-nav{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;
+  background:rgba(255,255,255,.12);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;}
+.lightbox-nav:hover{background:rgba(255,255,255,.22);}
+.lightbox-nav.prev{left:24px;} .lightbox-nav.next{right:24px;}
+.lightbox-nav svg{width:20px;height:20px;}
+.lightbox-counter{position:absolute;bottom:24px;left:50%;transform:translateX(-50%);color:#fff;
+  font-size:var(--fs-micro);background:rgba(255,255,255,.12);padding:4px 12px;border-radius:var(--r-pill);}
+
+/* 업로드 진행 중 */
+.file-uploading{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--n-200);
+  border-radius:var(--r-sm);padding:10px 12px;width:230px;margin-top:6px;}
+.msg.me .file-uploading{margin-left:auto;}
+.fu-body{flex:1;min-width:0;}
+.fu-top{display:flex;justify-content:space-between;gap:8px;}
+.fu-pct{font-size:var(--fs-micro);color:var(--accent-600);font-weight:600;flex-shrink:0;}
+.fu-bar{height:4px;background:var(--n-200);border-radius:2px;margin-top:7px;overflow:hidden;}
+.fu-bar-fill{height:100%;background:var(--accent-500);border-radius:2px;}
+.fu-cancel{width:22px;height:22px;border-radius:50%;background:var(--n-100);color:var(--n-500);
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;cursor:pointer;font-size:13px;}
+
+/* 첨부 미리보기 */
+.ap-file{position:relative;height:64px;padding:0 34px 0 6px;border-radius:var(--r-sm);background:#fff;
+  border:1px solid var(--n-200);display:flex;align-items:center;gap:8px;}
+.ap-file .file-ic{width:30px;height:30px;font-size:8px;}
+.ap-file .fn{font-size:var(--fs-micro);font-weight:600;color:var(--n-900);max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.ap-file .fs{font-size:9px;color:var(--n-500);}
+.size-warn{display:flex;align-items:center;gap:6px;color:var(--danger-text);font-size:var(--fs-micro);
+  font-weight:500;padding:0 0 8px;}
+.th-input{border-top:1px solid var(--n-200);background:#fff;padding:12px 16px;flex-shrink:0;min-height:64px;
+  display:flex;flex-direction:column;justify-content:center;}
+.th-input-row{display:flex;align-items:center;gap:10px;}
+.th-attach{width:36px;height:36px;border:1px solid var(--n-300);border-radius:var(--r-sm);display:flex;
+  align-items:center;justify-content:center;color:var(--n-500);flex-shrink:0;cursor:pointer;}
+.th-attach:hover{background:var(--n-100);}
+.th-attach svg{width:17px;height:17px;}
+.th-field{flex:1;height:40px;border:1px solid var(--n-300);border-radius:20px;display:flex;align-items:center;
+  padding:0 16px;font-size:var(--fs-body);color:var(--n-400);}
+.th-send{width:40px;height:40px;border-radius:50%;flex-shrink:0;padding:0;}
+.th-send svg{width:18px;height:18px;display:block;}
+.attach-preview{display:flex;gap:8px;padding:0 0 10px;flex-wrap:wrap;}
+.ap-item{position:relative;width:64px;height:64px;border-radius:var(--r-sm);background:var(--n-200);
+  display:flex;align-items:center;justify-content:center;color:var(--n-500);font-size:var(--fs-micro);flex-shrink:0;}
+.ap-x{position:absolute;top:-6px;right:-6px;width:18px;height:18px;border-radius:50%;
+  background:var(--n-900);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:2;}
+.ap-file .ap-x{top:6px;right:6px;}
+.ap-x svg{width:10px;height:10px;}
+.attach-preview.scrollx{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;padding-top:8px;padding-bottom:12px;
+  scrollbar-width:thin;}
+.attach-preview.scrollx .ap-item,.attach-preview.scrollx .ap-file{flex-shrink:0;}
+.attach-preview.scrollx::-webkit-scrollbar{height:6px;}
+.attach-preview.scrollx::-webkit-scrollbar-track{background:var(--n-100);border-radius:3px;}
+.attach-preview.scrollx::-webkit-scrollbar-thumb{background:var(--n-300);border-radius:3px;}
+
+/* 빈 상태 */
+.empty-page{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;
+  color:var(--n-400);text-align:center;}
+.empty-page .ic{font-size:40px;}
+.empty-page .t{font-size:var(--fs-h2);font-weight:600;color:var(--n-700);}
+.empty-page .d{font-size:var(--fs-caption);color:var(--n-500);max-width:340px;line-height:1.7;}
+
+/* 연결 요청함 · 카드 */
+.req-panel{flex:1;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:14px;background:var(--n-50);}
+.req-card{border:1px solid var(--n-200);border-radius:var(--r-md);background:#fff;padding:16px;}
+.req-top{display:flex;align-items:center;gap:14px;}
+.req-avatar{width:44px;height:44px;border-radius:50%;background:var(--n-200);color:var(--n-500);
+  display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;flex-shrink:0;}
+.req-meta{flex:1;min-width:0;}
+.req-name{font-size:var(--fs-h3);font-weight:600;color:var(--n-900);}
+.req-sub{font-size:var(--fs-micro);color:var(--n-500);margin-top:3px;}
+.req-actions{display:flex;gap:8px;flex-shrink:0;}
+
+/* ══ 상단 바 · 알림 + 프로필 (2026.12.09 · 16 프로필 메뉴) ══ */
+.bl{position:relative;width:34px;height:34px;border:none;border-radius:var(--r-sm);background:transparent;display:flex;align-items:center;justify-content:center;color:var(--n-600);cursor:pointer;padding:0;}
+.bl:hover,.bl.on{background:var(--n-100);color:var(--n-900);}
+.bl .n{position:absolute;top:3px;right:2px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--danger-text);color:#fff;font-size:10px;font-weight:600;display:flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums;box-shadow:0 0 0 2px #fff;}
+.tdiv{width:1px;height:18px;background:var(--n-200);}
+.pf{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 6px 0 3px;border:none;border-radius:var(--r-sm);background:transparent;cursor:pointer;font-family:inherit;font-size:var(--fs-body);font-weight:500;color:var(--n-900);}
+.pf:hover,.pf.on{background:var(--n-100);}
+.pf .av{width:28px;height:28px;border-radius:50%;flex-shrink:0;background:var(--n-200) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Ccircle cx='14' cy='11' r='5' fill='%23B8BBC4'/%3E%3Cpath d='M4 26c1.5-5 5.5-7.5 10-7.5S22.5 21 24 26' fill='%23B8BBC4'/%3E%3C/svg%3E") center/cover;}
+.pf .cv{width:12px;height:12px;color:var(--n-400);}
+.pf .stp{font-size:var(--fs-micro);font-weight:600;color:var(--danger-text);background:var(--danger-bg);border-radius:var(--r-sm);padding:1px 6px;}
+
+/* ══ 사이드바 아이콘 (2026.12.09) ══ */
+.gn.gi{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;flex-shrink:0;color:var(--n-500);} .gnb-item.active .gn.gi{color:#fff;}
+
+/* ══ 사이드바 배지 색 통일 (2026.12.20 · 최종 검토 5-02) — 중립 회색(파트너센터와 같음) · 선택 메뉴에서는 반투명 흰 바탕 ══ */
+.side .gnb-item .gcnt{background:var(--n-200)!important;color:var(--n-700)!important;}
+.side .gnb-item.active .gcnt{background:rgba(255,255,255,.24)!important;color:#fff!important;box-shadow:none!important;}
+/* ══ 알림 벨 배지 = 점 (2026.12.09) — 숫자 없이 빨간 원만 ══ */
+.bl .n{min-width:0!important;width:8px!important;height:8px!important;padding:0!important;top:6px!important;right:7px!important;border-radius:50%!important;font-size:0!important;box-shadow:0 0 0 2px #fff!important;}
+
+/* ══ 연결·소통 A1 (2026.12.09) ══ */
+.cs-tabs{background:var(--n-100);border-radius:var(--r-sm);padding:3px;gap:0!important;}
+.cs-tab{border:none!important;background:transparent!important;color:var(--n-600)!important;font-size:var(--fs-caption)!important;padding:5px 4px!important;border-radius:4px!important;gap:5px;}
+.cs-tab.on{background:#fff!important;color:var(--n-900)!important;box-shadow:0 1px 2px rgba(0,0,0,.06);}
+.tab-badge,.cs-tab.on .tab-badge,.cs-unread{display:inline-block!important;box-sizing:border-box;min-width:16px!important;height:16px!important;padding:0 4px!important;border-radius:8px!important;background:var(--accent-500)!important;color:#fff!important;font-size:10px!important;font-weight:600;line-height:16px!important;text-align:center;font-variant-numeric:tabular-nums;}
+.tab-badge .bnum,.cs-unread .bnum{transform:none!important;}
+.cs-tab{position:relative;justify-content:center!important;} .cs-tab .tab-badge,.cs-tab.on .tab-badge{position:absolute;top:50%;left:calc(50% + 21px);transform:translateY(-50%);margin:0!important;background:none!important;color:var(--accent-600)!important;font-size:var(--fs-caption)!important;font-weight:600!important;padding:0!important;min-width:0!important;}
+.cs-sl{font-size:var(--fs-micro);font-weight:600;color:var(--n-500);padding:10px 14px 4px;}
+.cs-item{border-bottom:none!important;padding:10px 14px!important;}
+.cs-item.active{box-shadow:none!important;}
+.cs-name .pin{color:var(--n-400);margin-left:5px;vertical-align:-2px;}
+.optg{display:inline-flex;align-items:center;height:18px;padding:0 6px;border-radius:4px;font-size:10px;font-weight:600;background:var(--n-100);color:var(--n-600);margin-right:6px;vertical-align:1px;}
+.th-head{position:relative;}
+.bn{display:inline-flex;align-items:center;gap:6px;background:none;border:none;padding:3px 6px;margin-left:-6px;border-radius:var(--r-sm);font:inherit;cursor:pointer;color:var(--n-500);} .bn:hover,.bn.op{background:var(--n-100);} .bn .th-hname{color:var(--n-900);}
+.th-acts{display:flex;gap:6px;margin-left:auto;}
+.th-sys{align-self:center;font-size:var(--fs-micro);color:var(--n-500);text-align:center;}
+.th-attach{width:40px!important;height:40px!important;color:var(--n-600)!important;background:#fff;}
+.th-field{border-radius:var(--r-sm)!important;padding:0 14px!important;}
+.th-send{width:40px;height:40px;padding:0!important;}
+.th-send svg{width:18px;height:18px;}
+.req-panel{background:#fff!important;padding:0!important;gap:0!important;}
+.req-card{border:none!important;border-bottom:1px solid var(--n-100)!important;border-radius:0!important;padding:14px 18px!important;}
+.cs-thread{position:relative;}
+.bdd{position:absolute;left:66px;top:58px;width:320px;background:#fff;border:1px solid var(--n-200);border-radius:var(--r-md);box-shadow:0 8px 24px rgba(26,27,31,.12);padding:14px 16px;z-index:5;display:flex;flex-direction:column;gap:12px;}
+.bdd h4{margin:0 0 6px;font-size:var(--fs-micro);font-weight:600;color:var(--n-500);} .bdd .cr{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--n-100);font-size:var(--fs-caption);} .bdd .cr:last-child{border-bottom:none;} .bdd .cr span{color:var(--n-600);} .bdd .cr b{font-weight:500;color:var(--n-900);}
+.emp2{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;} .emp2 .t{font-size:var(--fs-h3);font-weight:600;color:var(--n-800);} .emp2 .d{font-size:var(--fs-caption);color:var(--n-500);line-height:1.7;} .emp2 .code{display:flex;align-items:center;gap:10px;margin-top:14px;padding:8px 8px 8px 14px;border:1px solid var(--n-200);border-radius:var(--r-sm);background:#fff;font-size:var(--fs-caption);} .emp2 .code span{color:var(--n-500);} .emp2 .code b{font-weight:600;color:var(--n-900);letter-spacing:.3px;}
+.cs-empty{padding:14px;font-size:var(--fs-caption);color:var(--n-400);line-height:1.7;text-align:center;border-top:1px solid var(--n-100);margin-top:6px;}
+
+/* ── 04b 자동 안내 카드 ── */
+.ev{align-self:center;max-width:460px;background:var(--n-100);border-radius:var(--r-sm);padding:7px 12px;font-size:var(--fs-caption);color:var(--n-700);text-align:center;line-height:1.55;}
+.ev b{color:var(--n-900);font-weight:500;}
+.ev .ev-t{color:var(--n-600);font-size:var(--fs-micro);margin-left:6px;white-space:nowrap;}
+.ev a{color:var(--accent-600);font-weight:500;text-decoration:none;margin-left:8px;white-space:nowrap;}
+.ev.todo{background:var(--accent-50);border:1px solid var(--accent-100);}
+.spec-tb{border-collapse:collapse;font-size:12px;margin:8px 0 0;width:100%;max-width:1100px;background:#fff;}
+.spec-tb th,.spec-tb td{border:1px solid var(--n-200);padding:6px 9px;text-align:left;vertical-align:top;}
+.spec-tb th{background:var(--n-50);font-weight:500;color:var(--n-700);}
+/* 사용 가이드 버튼(2026.12.15 · 파트너센터와 같음) */
+.ug-open{display:inline-flex;align-items:center;gap:6px;flex:none;margin:0;height:32px;font-size:var(--fs-caption);padding:0 12px;white-space:nowrap;}
+.ug-rt{display:flex;align-items:center;gap:8px;flex:none;}
+.page-h.ug-h{display:flex;align-items:flex-end;justify-content:space-between;}
+
+/* 12.15 브랜드 프로필 이미지 — 파트너 05와 같은 크기 */
+.cs-items .cs-avatar{width:32px;height:32px;}
+.th-head .cs-avatar{width:32px;height:32px;}
+.rq-h .cs-avatar{width:32px;height:32px;}
+/* 12.15 목록 행 프로필 사진 세로 가운데 */
+.cs-items .cs-item{align-items:center;}
+
+/* 운영팀 채널 카드(13 이용 정지 S8과 같은 틀 · 2026.12.20 5회차 W3a) */
+.b-warning{background:var(--warning-bg);color:var(--warning-text);}
+.res{background:#fff;border:1px solid var(--n-200);border-radius:var(--r-md);padding:14px 16px;max-width:620px;align-self:center;width:100%;}
+.res-h{display:flex;align-items:center;gap:8px;font-size:var(--fs-caption);font-weight:600;color:var(--n-900);margin-bottom:9px;}
+.res-r{display:flex;gap:10px;font-size:var(--fs-caption);padding:5px 0;}
+.res-r .rk{color:var(--n-600);width:84px;flex-shrink:0;}
+.res-r .rv{color:var(--n-900);flex:1;line-height:1.6;}
+.res-r .rsub{display:block;font-size:var(--fs-micro);color:var(--n-500);margin-top:3px;}
+.res-f{display:flex;gap:8px;justify-content:flex-end;margin-top:10px;padding-top:10px;border-top:1px solid var(--n-100);}
+.flink{color:var(--n-600);text-decoration:underline;text-underline-offset:2px;cursor:pointer;}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><path id="sz-wm" d="M69 200Q54 200 43 196.5Q32 193 24.5 188.0Q17 183 12.5 178.0Q8 173 6 170Q1 164 0 159.5Q-1 155 1.5 150.0Q4 145 10 140Q16 135 21 134.5Q26 134 31 137.0Q36 140 41 146Q47 154 53.5 157.0Q60 160 68 160Q77 160 83.5 158.0Q90 156 93 151.0Q96 146 96 138Q96 132 91.5 128.5Q87 125 79.5 122.0Q72 119 62.5 116.5Q53 114 44 110Q38 108 32 104.5Q26 101 20.5 97.0Q15 93 11.5 87.0Q8 81 6 73.5Q4 66 4 57Q4 40 12 27.5Q20 15 34 7.5Q48 0 67 0Q80 0 89 2.0Q98 4 104.5 7.5Q111 11 114.5 13.5Q118 16 120 18Q128 25 128.5 30.5Q129 36 123 45Q116 54 109 55.5Q102 57 93 51Q90 48 86.5 45.5Q83 43 78.5 41.5Q74 40 67 40Q62 40 58.5 41.0Q55 42 52 44.5Q49 47 47.5 50.0Q46 53 46 57Q46 63 50 67.0Q54 71 61 73.5Q68 76 77 78.0Q86 80 95 83Q103 86 111 90.0Q119 94 125 100.0Q131 106 135 115.0Q139 124 139 138Q139 154 132.5 166.0Q126 178 115.5 185.5Q105 193 92.5 196.5Q80 200 69 200ZM310 197Q300 197 295.5 194.0Q291 191 290 186.0Q289 181 289 176V24Q289 19 290 14.0Q291 9 295.5 6.0Q300 3 310 3Q320 3 324.5 6.0Q329 9 330 14.0Q331 19 331 24V176Q331 181 330 186.0Q329 191 324.5 194.0Q320 197 310 197ZM192 197Q182 197 177.5 194.0Q173 191 172 186.0Q171 181 171 176V24Q171 19 172 14.0Q173 9 177.5 6.0Q182 3 192 3Q203 3 207 6.0Q211 9 212 14.0Q213 19 213 24V176Q213 181 212 186.0Q211 191 206.5 194.0Q202 197 192 197ZM206 118V81H293V118ZM459 200Q439 200 421 192.5Q403 185 390 171.5Q377 158 369.5 140.0Q362 122 362 102Q362 81 369 62.5Q376 44 389 30.5Q402 17 419.5 9.0Q437 1 456 1Q476 1 494 8.5Q512 16 525 30.0Q538 44 545.5 62.0Q553 80 553 101Q553 121 545.5 139.0Q538 157 525 170.5Q512 184 495 192.0Q478 200 459 200ZM457 158Q468 158 478 153.5Q488 149 495.5 141.5Q503 134 507 123.5Q511 113 511 101Q511 89 506.5 78.5Q502 68 495 60.0Q488 52 478 47.5Q468 43 457 43Q446 43 436.5 47.5Q427 52 420 60.0Q413 68 408.5 78.5Q404 89 404 101Q404 113 408.5 123.0Q413 133 420 141.0Q427 149 436.5 153.5Q446 158 457 158ZM652 197Q645 197 640.5 194.0Q636 191 634.5 187.5Q633 184 632 183L580 31Q576 19 578.5 13.5Q581 8 593 4Q601 2 606 2.0Q611 2 614 5.5Q617 9 620 17L654 120L683 19Q684 16 686 12.5Q688 9 692 6.0Q696 3 704 3Q712 3 716.5 6.0Q721 9 722.5 12.5Q724 16 725 18L755 121L789 18Q791 10 794.5 6.0Q798 2 803 1.5Q808 1 816 4Q824 7 827.5 10.5Q831 14 831 18.5Q831 23 829 31L777 183Q776 184 774.5 187.5Q773 191 769 194.0Q765 197 757 197Q749 197 744.5 193.5Q740 190 738.5 186.5Q737 183 736 181L704 78L672 181Q672 183 670 186.5Q668 190 664 193.5Q660 197 652 197ZM885 197Q875 197 870.5 194.0Q866 191 865 186.0Q864 181 864 176V24Q864 19 865 14.0Q866 9 870.5 6.0Q875 3 885 3H943Q955 3 966.5 7.0Q978 11 988 20.0Q998 29 1004.5 41.5Q1011 54 1011 72Q1011 83 1007.5 94.0Q1004 105 997 114.0Q990 123 979.5 129.5Q969 136 956 139H906V176Q906 181 905 186.0Q904 191 899.5 194.0Q895 197 885 197ZM1002 192Q992 199 986 197.5Q980 196 973 187L924 117L972 111L1008 162Q1012 169 1013.5 173.5Q1015 178 1012.5 182.0Q1010 186 1002 192ZM906 98H945Q949 98 953 96.0Q957 94 960.5 91.0Q964 88 966 83.0Q968 78 968 71Q968 63 965 57.5Q962 52 956 48.5Q950 45 943 45H906ZM1136 200Q1116 200 1098.5 192.5Q1081 185 1068 171.5Q1055 158 1047 140.0Q1039 122 1039 102Q1039 81 1046.5 62.5Q1054 44 1067 30.5Q1080 17 1097 9.0Q1114 1 1134 1Q1154 1 1171.5 8.5Q1189 16 1202 30.0Q1215 44 1223 62.0Q1231 80 1231 101Q1231 121 1223.5 139.0Q1216 157 1203 170.5Q1190 184 1173 192.0Q1156 200 1136 200ZM1135 158Q1146 158 1155.5 153.5Q1165 149 1172.5 141.5Q1180 134 1184 123.5Q1188 113 1188 101Q1188 89 1184 78.5Q1180 68 1172.5 60.0Q1165 52 1155.5 47.5Q1146 43 1135 43Q1124 43 1114.5 47.5Q1105 52 1097.5 60.0Q1090 68 1085.5 78.5Q1081 89 1081 101Q1081 113 1085.5 123.0Q1090 133 1097.5 141.0Q1105 149 1114.5 153.5Q1124 158 1135 158ZM1351 200Q1331 200 1313.5 192.5Q1296 185 1283 171.5Q1270 158 1262.5 140.0Q1255 122 1255 102Q1255 81 1262 62.5Q1269 44 1282 30.5Q1295 17 1312.5 9.0Q1330 1 1349 1Q1369 1 1387 8.5Q1405 16 1418 30.0Q1431 44 1438.5 62.0Q1446 80 1446 101Q1446 121 1438.5 139.0Q1431 157 1418 170.5Q1405 184 1388 192.0Q1371 200 1351 200ZM1350 158Q1361 158 1371 153.5Q1381 149 1388 141.5Q1395 134 1399 123.5Q1403 113 1403 101Q1403 89 1399 78.5Q1395 68 1387.5 60.0Q1380 52 1370.5 47.5Q1361 43 1350 43Q1339 43 1329.5 47.5Q1320 52 1312.5 60.0Q1305 68 1301 78.5Q1297 89 1297 101Q1297 113 1301 123.0Q1305 133 1312.5 141.0Q1320 149 1329.5 153.5Q1339 158 1350 158ZM1497 197Q1487 197 1483 194.0Q1479 191 1477.5 186.0Q1476 181 1476 176V24Q1476 19 1477.5 14.0Q1479 9 1483.5 6.0Q1488 3 1498 3Q1505 3 1508.5 4.0Q1512 5 1513.5 6.5Q1515 8 1517 10L1580 94H1576L1638 10Q1641 7 1643 5.5Q1645 4 1648.5 3.5Q1652 3 1658 3Q1668 3 1672.5 6.0Q1677 9 1678.5 14.0Q1680 19 1680 24V176Q1680 182 1678.5 186.5Q1677 191 1672.5 194.0Q1668 197 1658 197Q1648 197 1643.5 194.0Q1639 191 1638 186.0Q1637 181 1637 176V77L1596 135Q1595 137 1593 139.0Q1591 141 1587.5 143.0Q1584 145 1578 145Q1572 145 1568.5 143.0Q1565 141 1563 139.0Q1561 137 1560 135L1518 77V176Q1518 182 1517 186.5Q1516 191 1512 194.0Q1508 197 1497 197ZM1731 198Q1722 198 1716 192.0Q1710 186 1710 176Q1710 173 1711 170.5Q1712 168 1713 166L1799 44H1732Q1727 44 1722 43.5Q1717 43 1713.5 38.5Q1710 34 1710 24Q1710 14 1713 9.5Q1716 5 1721 4.0Q1726 3 1731 3H1839Q1848 3 1854 9.0Q1860 15 1860 24Q1860 28 1859 31.0Q1858 34 1856 36L1771 157H1843Q1848 157 1853 158.0Q1858 159 1860.5 163.0Q1863 167 1863 177Q1863 187 1860 191.5Q1857 196 1852.5 197.0Q1848 198 1842 198Z"/></defs></svg>
+<div class="doc-head">
+  <h1>ui-studio-04b-thread-events <span style="font-weight:400;color:var(--n-500)">— 쇼룸 스튜디오 소통 스레드 자동 안내 · rev.3</span></h1>
+  <p class="meta">근거: SHOWROOMZ_소통스레드_자동안내_기획제안_v0.1 (2026.12.10 대표 확정 · P1~P7 · E1~E15 전부 O) · 셸 · 스레드 컴포넌트 = ui-studio-04-connections(A1 정돈형 2단) · 디자인 시스템 쇼룸 스튜디오 v1.4 · 1440×1024 · 상태 5종</p>
+  <div class="rule"><b class="new">[rev.3 · 2026.12.20 · 최종 검토 5회차 — 검토표 3-02 후속]</b> <b>W3a 운영팀 채널 「계약 해지 동의 확인」 카드</b> 추가 — 브랜드 해지 요청(06 S6r · 07 B4r) 때 운영팀 채널에 올라오는 카드 모양 · 13 이용 정지 S8 정지 카드와 같은 틀 · 개발 전달 = 요청서 Z-6</div>
+  <div class="rule"><b class="new">[rev.2 · 2026.12.20 · 최종 검토 2회차 — 바로 고친 것]</b> ① W1~W3 왼쪽 목록 시간 = 알림 규칙(「방금」 → 「1분 전」 · 「1시간」 → 「1시간 전」 · 운영팀 「3일전」 → 08.03, W3은 운영팀 채널 마지막 안내 날짜 07.05) ② W4 표 E1 = 스튜디오 화면에 실제로 보이는 문장 「연결 요청을 수락했어요」(04 S14 · 파트너센터 쪽은 「{쇼룸명}님이 연결 요청을 수락했어요」) ③ E15 고정 지급비 지급 기록은 쓰지 않음으로 표시(12.10 기록 기능 삭제) ④ <b>E16 콘텐츠 초안 회신 줄 추가</b>(04 S20~S23a · 파트너센터 05 E16과 짝) ⑤ 메모 「플랫폼 ↔ 나」 → 「SHOWROOMZ ↔ 나」 ⑥ 문서 제목 rev.</div>
+  <div class="rule">
+    <b class="new">[rev.1 · 2026.12.10 신설]</b> 계약 · 공구 · 정산에서 일이 생기면 그 브랜드와의 1:1 소통 스레드에 <b>자동 안내 카드</b>를 넣는다. 04 연결·소통 파일은 그대로 두고 이 파일에서 따로 기획했다 — 확정된 모양은 나중에 04에 합친다.<br>
+    <b>[원칙]</b> P1 그 브랜드 스레드 안 시간순 · P2 브랜드 · 인플루언서가 같은 문장 · P3 일 이름 + 대상 + 시각 + [보기]만, <b>금액 · 계좌 · 세금 없음</b> · P4 가운데 정렬 회색 카드, 답장 · 삭제 불가 · P5 할 일 없는 안내는 안 읽음 숫자 제외 · P6 할 일 있는 안내만 알림 벨에도 · P7 SHOWROOMZ ↔ 나 사이의 일은 <b>운영팀 채널</b>로.<br>
+    <b>[후속]</b> 파트너센터 소통 스레드에도 같은 안내가 떠야 한다(P2) · 백엔드는 일(이벤트)별 시스템 메시지 기록 + 안 읽음 계산 규칙 필요.
+  </div>
+</div>
+
+<section class="state">
+  <div class="state-bar"><span class="state-id">W1</span><span class="state-label">소통 스레드 · 자동 안내가 섞인 대화<span class="state-id" style="background:var(--accent-500)">신규</span></span>
+  <span class="state-spec">계약 · 공구 · 정산에서 일이 생기면 <b>그 브랜드와의 1:1 스레드</b>에 회색 한 줄 안내가 시간순으로 들어간다(P1) · 브랜드 · 인플루언서가 <b>같은 문장</b>을 본다(P2) · 담는 것 = 일 이름 + 대상 + 시각 + [보기]뿐, <b>금액 · 계좌 · 세금 없음</b>(P3) · 말풍선이 아니라 가운데 정렬 카드 · 답장 · 삭제 불가(P4) · 할 일 없는 안내는 <b>안 읽음 숫자에 넣지 않는다</b>(P5)</span></div>
+  <div class="stage">
+<div class="side">
+  <div class="side-brand"><svg viewBox="0 0 1863.4 200" width="112" height="12" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="var(--logo-dark)"/></svg><span class="sfx">쇼룸 스튜디오</span></div>
+  <div class="side-nav">
+    <div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-5h4v5"/></svg></span><span class="gt">홈</span></div>
+    <div class="gnb-item active"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></span><span class="gt">연결·소통</span><span class="gcnt"><span class="bnum">2</span></span></div>
+    <div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg></span><span class="gt">계약 관리</span><span class="gcnt"><span class="bnum">1</span></span></div>
+    <div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7h12l-1 13H7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg></span><span class="gt">공구 관리</span><span class="gcnt"><span class="bnum">2</span></span></div>
+    <div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg></span><span class="gt">게시물</span></div>
+    <div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span><span class="gt">성과 관리</span></div>
+    <div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 10h20"/><path d="M16 15h2"/></svg></span><span class="gt">정산 관리</span></div>
+    <div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9 4.5 4h15L21 9"/><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M5 12v8h14v-8"/></svg></span><span class="gt">쇼룸 관리</span></div>
+    <div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span><span class="gt">기본정보 관리</span></div>
+  </div>
+</div>
+<div class="top"><div class="crumb">연결·소통</div><div class="sz-tr" style="display:flex;align-items:center;gap:14px;position:relative"><button class="bl" aria-label="새 알림 있음"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg><span class="n"></span></button><span class="tdiv" aria-hidden="true"></span><button class="pf" aria-haspopup="menu" aria-expanded="false"><span class="av" role="img" aria-label="프로필 사진"></span>뷰티 소연<svg class="cv" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>
+<div class="main">
+  <div class="page-h ug-h"><div class="page-t">연결·소통</div><button class="btn btn-secondary ug-open"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4z"/><path d="M20 5h-6a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h6z"/></svg>사용 가이드</button></div>
+  <div class="cs-wrap">
+    <div class="cs-list">
+      <div class="cs-lh"><input class="inp" placeholder="브랜드명 검색">
+        <div class="cs-tabs">
+              <div class="cs-tab on">연결됨</div>
+              <div class="cs-tab">요청함 <span class="tab-badge"><span class="bnum">3</span></span></div>
+            </div>
+      </div>
+      <div class="cs-items">
+        <div class="cs-item op">
+          <div class="cs-meta">
+            <div class="cs-top"><span class="cs-name"><span class="optg">운영</span>SHOWROOMZ 운영팀</span><span class="cs-time">08.03</span></div>
+            <div class="cs-prev-row"><div class="cs-prev">7월 정산 안내드립니다. 확인 부탁드려요.</div></div>
+          </div>
+        </div>
+        <div class="cs-sl">브랜드 2</div><div class="cs-item active">
+          <div class="cs-avatar">IMG</div>
+          <div class="cs-meta">
+            <div class="cs-top"><span class="cs-name">○○ 브랜드</span><span class="cs-time">1분 전</span></div>
+            <div class="cs-prev-row"><div class="cs-prev">신제품 세럼 공구 정산이 만들어졌어요</div></div>
+          </div>
+        </div>
+        <div class="cs-item">
+          <div class="cs-avatar">IMG</div>
+          <div class="cs-meta">
+            <div class="cs-top"><span class="cs-name">글로우랩</span><span class="cs-time">1시간 전</span></div>
+            <div class="cs-prev-row"><div class="cs-prev">지난 공구 정산 확인 감사합니다.</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="cs-thread">
+      <div class="th-head">
+        <div class="cs-avatar">IMG</div>
+        <div class="th-hmeta"><button class="bn"><span class="th-hname">○○ 브랜드</span><svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="th-hstat">07.30 연결</div></div>
+        <div class="th-acts"><button class="btn btn-secondary">계약 보기</button><button class="btn btn-secondary">공구 보기</button></div>
+      </div>
+      <div class="th-body"><div class="th-sys">이 대화는 분쟁이 생기면 운영팀이 확인할 수 있어요</div>
+        <div class="daymark">2026.08.05</div>
+        <div class="ev"><b>신제품 세럼 공구</b> 계약서가 도착했어요<span class="ev-t">14:00</span><a href="ui-studio-06-contracts.html">계약서 보기</a></div>
+        <div class="msg them"><div class="who">○○ 브랜드</div>
+          <div class="msg-row"><div class="msg-body"><div class="bubble">안녕하세요! 신제품 세럼 공구 계약서 보내드렸어요, 확인 부탁드려요</div></div><div class="tstamp">14:02</div></div></div>
+        <div class="msg me">
+          <div class="msg-row"><div class="msg-body"><div class="bubble">네 확인했습니다! 세럼 30ml·50ml 두 옵션 좋아요.</div></div><div class="tstamp">14:05</div></div></div>
+        <div class="ev"><b>신제품 세럼 공구</b> 계약이 체결되었어요<span class="ev-t">16:40</span><a href="ui-studio-06-contracts.html">계약 보기</a></div>
+        <div class="daymark">2026.08.12</div>
+        <div class="ev"><b>신제품 세럼 공구</b>가 <b>08.24(월) 10:00</b>에 열려요<span class="ev-t">11:20</span><a href="ui-studio-07-groupbuys.html">공구 보기</a></div>
+        <div class="msg them"><div class="who">○○ 브랜드</div>
+          <div class="msg-row"><div class="msg-body"><div class="bubble">오픈일 확정됐어요! 게시물 초안 주시면 바로 볼게요</div></div><div class="tstamp">11:25</div></div></div>
+        <div class="msg me">
+          <div class="msg-row"><div class="msg-body"><div class="bubble">넵 이번 주 안에 드릴게요</div></div><div class="tstamp">11:31</div></div></div>
+        <div class="daymark">2026.09.01</div>
+        <div class="ev"><b>신제품 세럼 공구</b> 정산이 만들어졌어요 · <b>09.03까지</b> 확인할 수 있어요<span class="ev-t">09:00</span><a href="ui-studio-10-settlement.html">정산 보기</a></div>
+      </div>
+      <div class="th-input">
+        <div class="th-input-row">
+          <div class="th-attach"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg></div>
+          <div class="th-field">메시지 입력…</div>
+          <button class="btn btn-primary th-send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"></line><polyline points="5 12 12 5 19 12"></polyline></svg></button>
+        </div>
+      </div>
+    </div></div>
+</div>
+  </div>
+</section>
+<section class="state">
+  <div class="state-bar"><span class="state-id">W2</span><span class="state-label">소통 스레드 · 할 일이 생긴 안내<span class="state-id" style="background:var(--accent-500)">신규</span></span>
+  <span class="state-spec"><b>내가 할 일이 생긴 안내</b>(계약서 도착 · 정산 확정 후 세금계산서 제출 · 지급 후 현금영수증 제출 · 반려 후 재제출 등)만 안 읽음 숫자에 넣고 <b>알림 벨에도</b> 보낸다(P5 · P6) · 카드는 연한 인디고 바탕으로 구분(한 화면에 할 일 카드는 보통 1장) · 목록 미리보기는 안내 문장을 그대로 쓴다 · 링크 문구는 할 일 동사로(「계약서 보기」 · 「현금영수증 올리기」)</span></div>
+  <div class="stage">
+<div class="side">
+  <div class="side-brand"><svg viewBox="0 0 1863.4 200" width="112" height="12" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="var(--logo-dark)"/></svg><span class="sfx">쇼룸 스튜디오</span></div>
+  <div class="side-nav">
+    <div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-5h4v5"/></svg></span><span class="gt">홈</span></div>
+    <div class="gnb-item active"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></span><span class="gt">연결·소통</span><span class="gcnt"><span class="bnum">2</span></span></div>
+    <div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg></span><span class="gt">계약 관리</span><span class="gcnt"><span class="bnum">1</span></span></div>
+    <div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7h12l-1 13H7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg></span><span class="gt">공구 관리</span><span class="gcnt"><span class="bnum">2</span></span></div>
+    <div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg></span><span class="gt">게시물</span></div>
+    <div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span><span class="gt">성과 관리</span></div>
+    <div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 10h20"/><path d="M16 15h2"/></svg></span><span class="gt">정산 관리</span></div>
+    <div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9 4.5 4h15L21 9"/><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M5 12v8h14v-8"/></svg></span><span class="gt">쇼룸 관리</span></div>
+    <div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span><span class="gt">기본정보 관리</span></div>
+  </div>
+</div>
+<div class="top"><div class="crumb">연결·소통</div><div class="sz-tr" style="display:flex;align-items:center;gap:14px;position:relative"><button class="bl" aria-label="새 알림 있음"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg><span class="n"></span></button><span class="tdiv" aria-hidden="true"></span><button class="pf" aria-haspopup="menu" aria-expanded="false"><span class="av" role="img" aria-label="프로필 사진"></span>뷰티 소연<svg class="cv" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>
+<div class="main">
+  <div class="page-h ug-h"><div class="page-t">연결·소통</div><button class="btn btn-secondary ug-open"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4z"/><path d="M20 5h-6a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h6z"/></svg>사용 가이드</button></div>
+  <div class="cs-wrap">
+    <div class="cs-list">
+      <div class="cs-lh"><input class="inp" placeholder="브랜드명 검색">
+        <div class="cs-tabs">
+              <div class="cs-tab on">연결됨</div>
+              <div class="cs-tab">요청함 <span class="tab-badge"><span class="bnum">3</span></span></div>
+            </div>
+      </div>
+      <div class="cs-items">
+        <div class="cs-item op">
+          <div class="cs-meta">
+            <div class="cs-top"><span class="cs-name"><span class="optg">운영</span>SHOWROOMZ 운영팀</span><span class="cs-time">08.03</span></div>
+            <div class="cs-prev-row"><div class="cs-prev">7월 정산 안내드립니다. 확인 부탁드려요.</div></div>
+          </div>
+        </div>
+        <div class="cs-sl">브랜드 2</div><div class="cs-item active">
+          <div class="cs-avatar">IMG</div>
+          <div class="cs-meta">
+            <div class="cs-top"><span class="cs-name">데일리랩</span><span class="cs-time">1분 전</span></div>
+            <div class="cs-prev-row"><div class="cs-prev">데일리 선크림 공구 리워드 지급이 완료되었어요</div></div>
+          </div>
+        </div>
+        <div class="cs-item">
+          <div class="cs-avatar">IMG</div>
+          <div class="cs-meta">
+            <div class="cs-top"><span class="cs-name">글로우랩</span><span class="cs-time">1시간 전</span></div>
+            <div class="cs-prev-row"><div class="cs-prev">지난 공구 정산 확인 감사합니다.</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="cs-thread">
+      <div class="th-head">
+        <div class="cs-avatar">IMG</div>
+        <div class="th-hmeta"><button class="bn"><span class="th-hname">데일리랩</span><svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="th-hstat">07.30 연결</div></div>
+        <div class="th-acts"><button class="btn btn-secondary">계약 보기</button><button class="btn btn-secondary">공구 보기</button></div>
+      </div>
+      <div class="th-body"><div class="th-sys">이 대화는 분쟁이 생기면 운영팀이 확인할 수 있어요</div>
+        <div class="daymark">2026.08.28</div>
+        <div class="ev"><b>데일리 선크림 공구</b> 정산이 확정되었어요<span class="ev-t">00:00</span><a href="ui-studio-10-settlement.html">정산 보기</a></div>
+        <div class="daymark">2026.09.02</div>
+        <div class="ev"><b>데일리 선크림 공구</b> 리워드 지급이 완료되었어요<span class="ev-t">10:00</span><a href="ui-studio-10-settlement.html">정산 보기</a></div>
+        <div class="ev todo"><b>데일리 선크림 공구</b> 현금영수증을 올려 주세요<span class="ev-t">10:00</span><a href="ui-studio-10-settlement.html">현금영수증 올리기</a></div>
+        <div class="daymark">2026.09.03</div>
+        <div class="ev"><b>데일리 선크림 공구</b> 현금영수증이 제출되었어요 · 브랜드가 2영업일 안에 확인해요<span class="ev-t">14:20</span></div>
+        <div class="msg them"><div class="who">데일리랩</div>
+          <div class="msg-row"><div class="msg-body"><div class="bubble">받았습니다! 확인해 둘게요</div></div><div class="tstamp">15:02</div></div></div>
+        <div class="daymark">2026.09.07</div>
+        <div class="ev"><b>데일리 선크림 공구</b> 현금영수증이 확인되었어요<span class="ev-t">10:12</span><a href="ui-studio-10-settlement.html">정산 보기</a></div>
+      </div>
+      <div class="th-input">
+        <div class="th-input-row">
+          <div class="th-attach"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg></div>
+          <div class="th-field">메시지 입력…</div>
+          <button class="btn btn-primary th-send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"></line><polyline points="5 12 12 5 19 12"></polyline></svg></button>
+        </div>
+      </div>
+    </div></div>
+</div>
+  </div>
+</section>
+<section class="state">
+  <div class="state-bar"><span class="state-id">W3</span><span class="state-label">운영팀 채널 · 내 정보 안내<span class="state-id" style="background:var(--accent-500)">신규</span></span>
+  <span class="state-spec">SHOWROOMZ ↔ 나 사이의 일(사업자 여부 · 과세유형 · 계좌 변경 승인/반려, 이용 정지 등)은 브랜드 스레드가 아니라 <b>운영팀 채널</b>에 같은 카드로 들어간다(P7) — 브랜드가 알 필요 없는 내 정보다 · [보기]는 12 기본정보 관리로 · 반려 안내도 경고색을 쓰지 않는다(이유 전문은 12 화면에)</span></div>
+  <div class="stage">
+<div class="side">
+  <div class="side-brand"><svg viewBox="0 0 1863.4 200" width="112" height="12" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="var(--logo-dark)"/></svg><span class="sfx">쇼룸 스튜디오</span></div>
+  <div class="side-nav">
+    <div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-5h4v5"/></svg></span><span class="gt">홈</span></div>
+    <div class="gnb-item active"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></span><span class="gt">연결·소통</span><span class="gcnt"><span class="bnum">2</span></span></div>
+    <div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg></span><span class="gt">계약 관리</span><span class="gcnt"><span class="bnum">1</span></span></div>
+    <div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7h12l-1 13H7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg></span><span class="gt">공구 관리</span><span class="gcnt"><span class="bnum">2</span></span></div>
+    <div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg></span><span class="gt">게시물</span></div>
+    <div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span><span class="gt">성과 관리</span></div>
+    <div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 10h20"/><path d="M16 15h2"/></svg></span><span class="gt">정산 관리</span></div>
+    <div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9 4.5 4h15L21 9"/><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M5 12v8h14v-8"/></svg></span><span class="gt">쇼룸 관리</span></div>
+    <div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span><span class="gt">기본정보 관리</span></div>
+  </div>
+</div>
+<div class="top"><div class="crumb">연결·소통</div><div class="sz-tr" style="display:flex;align-items:center;gap:14px;position:relative"><button class="bl" aria-label="새 알림 있음"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg><span class="n"></span></button><span class="tdiv" aria-hidden="true"></span><button class="pf" aria-haspopup="menu" aria-expanded="false"><span class="av" role="img" aria-label="프로필 사진"></span>뷰티 소연<svg class="cv" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>
+<div class="main">
+  <div class="page-h ug-h"><div class="page-t">연결·소통</div><button class="btn btn-secondary ug-open"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4z"/><path d="M20 5h-6a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h6z"/></svg>사용 가이드</button></div>
+  <div class="cs-wrap">
+    <div class="cs-list">
+      <div class="cs-lh"><input class="inp" placeholder="브랜드명 검색">
+        <div class="cs-tabs">
+              <div class="cs-tab on">연결됨</div>
+              <div class="cs-tab">요청함 <span class="tab-badge"><span class="bnum">3</span></span></div>
+            </div>
+      </div>
+      <div class="cs-items">
+        <div class="cs-item op active">
+          <div class="cs-meta">
+            <div class="cs-top"><span class="cs-name"><span class="optg">운영</span>SHOWROOMZ 운영팀</span><span class="cs-time">07.05</span></div>
+            <div class="cs-prev-row"><div class="cs-prev">과세유형 변경이 승인되었어요</div></div>
+          </div>
+        </div>
+        <div class="cs-sl">브랜드 2</div><div class="cs-item">
+          <div class="cs-avatar">IMG</div>
+          <div class="cs-meta">
+            <div class="cs-top"><span class="cs-name">○○ 브랜드</span><span class="cs-time">1분 전</span></div>
+            <div class="cs-prev-row"><div class="cs-prev">계약서 보내드렸어요, 확인 부탁드려요!</div><span class="cs-unread"><span class="bnum">2</span></span></div>
+          </div>
+        </div>
+        <div class="cs-item">
+          <div class="cs-avatar">IMG</div>
+          <div class="cs-meta">
+            <div class="cs-top"><span class="cs-name">글로우랩</span><span class="cs-time">1시간 전</span></div>
+            <div class="cs-prev-row"><div class="cs-prev">지난 공구 정산 확인 감사합니다.</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="cs-thread">
+      <div class="th-head">
+        <div class="th-hmeta"><span class="th-hname"><span class="optg">운영</span>SHOWROOMZ 운영팀</span><div class="th-hstat">항상 고정</div></div>
+      </div>
+      <div class="th-body">
+        <div class="daymark">2026.09.07</div>
+        <div class="ev">계좌 변경 요청이 반려되었어요<span class="ev-t">11:30</span><a href="ui-studio-12-account.html">이유 보기</a></div>
+        <div class="daymark">2026.09.09</div>
+        <div class="ev">개인사업자 변경이 승인되었어요<span class="ev-t">10:05</span><a href="ui-studio-12-account.html">기본정보 보기</a></div>
+        <div class="daymark">2027.07.02</div>
+        <div class="ev">과세유형 변경 요청을 받았어요 · 영업일 3일 안에 확인해요<span class="ev-t">09:40</span></div>
+        <div class="msg them"><div class="who">SHOWROOMZ 운영팀</div>
+          <div class="msg-row"><div class="msg-body"><div class="bubble">홈택스 사업자 정보 화면을 캡처해 주시면 더 빨리 확인할 수 있어요.</div></div><div class="tstamp">10:15</div></div></div>
+        <div class="daymark">2027.07.05</div>
+        <div class="ev">과세유형 변경이 승인되었어요 · 07.05 이후 확정되는 정산부터 현금영수증<span class="ev-t">14:00</span><a href="ui-studio-12-account.html">기본정보 보기</a></div>
+      </div>
+      <div class="th-input">
+        <div class="th-input-row">
+          <div class="th-attach"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg></div>
+          <div class="th-field">메시지 입력…</div>
+          <button class="btn btn-primary th-send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"></line><polyline points="5 12 12 5 19 12"></polyline></svg></button>
+        </div>
+      </div>
+    </div></div>
+</div>
+  </div>
+</section>
+
+<section class="state">
+  <div class="state-bar"><span class="state-id">W3a</span><span class="state-label">운영팀 채널 · 계약 해지 동의 확인 카드</span>
+  <span class="state-spec"><b>[5회차 · 검토표 3-02 후속]</b> 브랜드가 계약 해지를 요청하면(06 S6r · 07 B4r) 내 <b>운영팀 채널</b>에 이 카드가 올라온다(서버 CONTRACT_CLOSE_CONSENT_REQUEST · 제목 「계약 해지 동의 확인」 · 경고색 — 내가 의견을 남길 일이 있음) · 틀은 13 이용 정지 S8의 정지 카드와 같다: 머리 「{브랜드} 요청 · 일시」 / 계약(공구명 · 계약번호) / 사유(서버 4종 라벨) / 브랜드 메모(쓴 그대로) / 처리 방식 · <b>버튼 없이 카드 아래 답글로 의견</b>을 남긴다(동의 · 반대 모두) · [계약 보기] → 06 S6r · 운영팀이 해지하거나 반려하면 결과가 회색 한 줄 안내로 붙고 알림도 간다 · 체결 전에 운영팀이 계약을 취소할 때도 같은 카드(제목 「계약 취소 동의 확인」) · 줄글 안내(.ev)가 아니라 카드인 이유 = 사유 · 메모를 읽고 답해야 해서(P3 「금액 · 계좌 · 세금 없음」은 지킴)</span></div>
+  <div class="stage">
+<div class="side">
+  <div class="side-brand"><svg viewBox="0 0 1863.4 200" width="112" height="12" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="var(--logo-dark)"/></svg><span class="sfx">쇼룸 스튜디오</span></div>
+  <div class="side-nav">
+    <div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-5h4v5"/></svg></span><span class="gt">홈</span></div>
+    <div class="gnb-item active"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></span><span class="gt">연결·소통</span><span class="gcnt"><span class="bnum">2</span></span></div>
+    <div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg></span><span class="gt">계약 관리</span><span class="gcnt"><span class="bnum">1</span></span></div>
+    <div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7h12l-1 13H7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg></span><span class="gt">공구 관리</span><span class="gcnt"><span class="bnum">2</span></span></div>
+    <div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg></span><span class="gt">게시물</span></div>
+    <div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span><span class="gt">성과 관리</span></div>
+    <div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 10h20"/><path d="M16 15h2"/></svg></span><span class="gt">정산 관리</span></div>
+    <div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9 4.5 4h15L21 9"/><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M5 12v8h14v-8"/></svg></span><span class="gt">쇼룸 관리</span></div>
+    <div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span><span class="gt">기본정보 관리</span></div>
+  </div>
+</div>
+<div class="top"><div class="crumb">연결·소통</div><div class="sz-tr" style="display:flex;align-items:center;gap:14px;position:relative"><button class="bl" aria-label="새 알림 있음"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg><span class="n"></span></button><span class="tdiv" aria-hidden="true"></span><button class="pf" aria-haspopup="menu" aria-expanded="false"><span class="av" role="img" aria-label="프로필 사진"></span>뷰티 소연<svg class="cv" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>
+<div class="main">
+  <div class="page-h ug-h"><div class="page-t">연결·소통</div><button class="btn btn-secondary ug-open"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4z"/><path d="M20 5h-6a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h6z"/></svg>사용 가이드</button></div>
+  <div class="cs-wrap">
+    <div class="cs-list">
+      <div class="cs-lh"><input class="inp" placeholder="브랜드명 검색">
+        <div class="cs-tabs">
+              <div class="cs-tab on">연결됨</div>
+              <div class="cs-tab">요청함 <span class="tab-badge"><span class="bnum">3</span></span></div>
+            </div>
+      </div>
+      <div class="cs-items">
+        <div class="cs-item op active">
+          <div class="cs-meta">
+            <div class="cs-top"><span class="cs-name"><span class="optg">운영</span>SHOWROOMZ 운영팀</span><span class="cs-time">3분 전</span></div>
+            <div class="cs-prev-row"><div class="cs-prev">네, 새 계약으로 다시 받을게요. 해지에 동의해요.</div></div>
+          </div>
+        </div>
+        <div class="cs-sl">브랜드 2</div><div class="cs-item">
+          <div class="cs-avatar">IMG</div>
+          <div class="cs-meta">
+            <div class="cs-top"><span class="cs-name">○○ 브랜드</span><span class="cs-time">1분 전</span></div>
+            <div class="cs-prev-row"><div class="cs-prev">계약서 보내드렸어요, 확인 부탁드려요!</div><span class="cs-unread"><span class="bnum">2</span></span></div>
+          </div>
+        </div>
+        <div class="cs-item">
+          <div class="cs-avatar">IMG</div>
+          <div class="cs-meta">
+            <div class="cs-top"><span class="cs-name">글로우랩</span><span class="cs-time">1시간 전</span></div>
+            <div class="cs-prev-row"><div class="cs-prev">지난 공구 정산 확인 감사합니다.</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="cs-thread">
+      <div class="th-head">
+        <div class="th-hmeta"><span class="th-hname"><span class="optg">운영</span>SHOWROOMZ 운영팀</span><div class="th-hstat">항상 고정</div></div>
+      </div>
+      <div class="th-body">
+        <div class="daymark">2026.08.21</div>
+        <div class="res">
+          <div class="res-h"><span class="badge b-warning">계약 해지 동의 확인</span>○○ 브랜드 요청 · 2026.08.21 17:40</div>
+          <div class="res-r"><span class="rk">계약</span><span class="rv">여름 수분 세럼 공구 · CTR-20260813-034 <span class="rsub">08.14 체결 · 공구 준비완료(08.24 오픈 예정)</span></span></div>
+          <div class="res-r"><span class="rk">사유</span><span class="rv">가격·조건 오기</span></div>
+          <div class="res-r"><span class="rk">브랜드 메모</span><span class="rv">크림 공구가를 22,000원이 아니라 24,000원으로 적어야 했어요. 조건을 고쳐 새 계약으로 다시 보내 드릴게요.</span></div>
+          <div class="res-r"><span class="rk">처리</span><span class="rv">운영팀이 내 의견을 확인하고 해지하거나 반려해요 · 결과는 알림으로 와요 <span class="rsub">처리되기 전까지 계약은 그대로예요 · 해지되면 공구는 열리지 않고 계약이 끝나요</span></span></div>
+          <div class="res-f" style="justify-content:space-between;align-items:center"><span style="font-size:var(--fs-micro);color:var(--n-500)">이 카드 아래에 답글로 의견을 남겨 주세요</span><span class="flink">계약 보기</span></div>
+        </div>
+        <div class="msg me"><div class="msg-row"><div class="msg-body"><div class="bubble">네, 새 계약으로 다시 받을게요. 해지에 동의해요.</div></div><div class="tstamp">18:02</div></div></div>
+      </div>
+      <div class="th-input">
+        <div class="th-input-row">
+          <div class="th-attach"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg></div>
+          <div class="th-field">메시지 입력…</div>
+          <button class="btn btn-primary th-send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"></line><polyline points="5 12 12 5 19 12"></polyline></svg></button>
+        </div>
+      </div>
+    </div></div>
+</div>
+  </div>
+</section>
+<section class="state">
+  <div class="state-bar"><span class="state-id">W4</span><span class="state-label">컴포넌트 스펙 · 자동 안내 카드<span class="state-id" style="background:var(--accent-500)">신규</span></span>
+  <span class="state-spec">카드 모양 · 문장 틀 · 안내할 일 16개(E1~E16 · E15는 쓰지 않음) — 백엔드 이벤트 · 파트너센터 스레드와 공유하는 정본</span></div>
+  <div style="padding:20px 24px;background:#fff;border:1px solid var(--n-200);border-radius:var(--r-md);">
+    <div style="display:flex;flex-direction:column;gap:10px;align-items:flex-start;margin-bottom:16px">
+      <div class="ev"><b>신제품 세럼 공구</b> 계약이 체결되었어요<span class="ev-t">16:40</span><a href="ui-studio-06-contracts.html">계약 보기</a></div>
+      <div class="ev todo"><b>데일리 선크림 공구</b> 현금영수증을 올려 주세요<span class="ev-t">10:00</span><a href="ui-studio-10-settlement.html">현금영수증 올리기</a></div>
+    </div>
+    <table class="spec-tb">
+      <tr><th>항목</th><th>값</th></tr>
+      <tr><td>기본 카드</td><td>가운데 정렬 · 최대 폭 460px · 바탕 --n-100 · 모서리 --r-sm · 안쪽 여백 7 × 12px · 본문 Caption(12px) --n-700 · 대상 이름만 500 굵기 --n-900</td></tr>
+      <tr><td>할 일 카드</td><td>바탕 --accent-50 · 테두리 1px --accent-100 · 나머지 같음 · 안 읽음 숫자 +1 · 알림 벨에도 보냄</td></tr>
+      <tr><td>시각 · 링크</td><td>시각 Micro(11px) --n-600, 문장 뒤 6px · 링크 Caption 500 --accent-600, 시각 뒤 8px · 둘 다 줄바꿈 안 함</td></tr>
+      <tr><td>간격</td><td>날짜 구분선 · 말풍선과 같은 세로 간격(스레드 기본 gap) · 같은 시각 안내 여러 개는 붙여 쌓는다</td></tr>
+      <tr><td>긴 이름</td><td>공구 · 계약명은 20자에서 말줄임(…) · 줄은 2줄까지</td></tr>
+      <tr><td>쓰지 않는 것</td><td>아이콘 · 이모지 · 색 막대 · 상태 배지 · 금액 · 계좌 · 원천징수 · 브랜드 몫</td></tr>
+      <tr><td>목록 미리보기</td><td>마지막 항목이 안내면 안내 문장을 그대로 · 할 일 없는 안내는 안 읽음 숫자에 안 셈</td></tr>
+    </table>
+    <table class="spec-tb" style="margin-top:14px">
+      <tr><th>#</th><th>묶음</th><th>일</th><th>문장 틀 (양쪽 같은 문장 · E1 · E16만 쪽마다 다름)</th><th>[보기]</th><th>내 할 일</th></tr>
+<tr><td>E1</td><td>연결</td><td>연결 수락</td><td>연결 요청을 수락했어요 (파트너센터 = 「{쇼룸명}님이 연결 요청을 수락했어요」)</td><td>—</td><td>—</td></tr>
+<tr><td>E2</td><td>계약</td><td>계약서 도착</td><td>{계약명} 계약서가 도착했어요</td><td>06 · 계약서 보기</td><td>서명 (할 일)</td></tr>
+<tr><td>E3</td><td>계약</td><td>계약 체결</td><td>{계약명} 계약이 체결되었어요</td><td>06 · 계약 보기</td><td>—</td></tr>
+<tr><td>E4</td><td>계약</td><td>거절 · 취소 · 기한 만료</td><td>{계약명} 계약이 취소되었어요 / 거절 / 기한이 지났어요</td><td>06</td><td>—</td></tr>
+<tr><td>E5</td><td>계약</td><td>해지</td><td>{계약명} 계약이 해지되었어요</td><td>06</td><td>—</td></tr>
+<tr><td>E6</td><td>공구</td><td>오픈 확정</td><td>{공구명}가 {MM.DD(요일) HH:MM}에 열려요</td><td>07 · 공구 보기</td><td>게시물 준비</td></tr>
+<tr><td>E7</td><td>공구</td><td>시작 · 종료</td><td>{공구명}가 시작되었어요 / 종료되었어요</td><td>07</td><td>—</td></tr>
+<tr><td>E8</td><td>공구</td><td>중단</td><td>{공구명}가 중단되었어요</td><td>07</td><td>—</td></tr>
+<tr><td>E9</td><td>게시물</td><td>운영팀 반려</td><td>{공구명} 게시물이 운영팀 검토에서 반려되었어요</td><td>08 · 다시 올리기</td><td>재등록 (할 일)</td></tr>
+<tr><td>E10</td><td>정산</td><td>정산 생성</td><td>{공구명} 정산이 만들어졌어요 · {MM.DD}까지 확인할 수 있어요</td><td>10 · 정산 보기</td><td>—</td></tr>
+<tr><td>E11</td><td>정산</td><td>조정 요청</td><td>정산 조정 요청이 들어와 이슈 스레드가 열렸어요</td><td>05 · 이슈 스레드 열기</td><td>응답 (할 일)</td></tr>
+<tr><td>E12</td><td>정산</td><td>정산 확정</td><td>{공구명} 정산이 확정되었어요 (+ 세금계산서 발행 사업자면 세금계산서 요청 카드)</td><td>10</td><td>세금계산서 제출 (할 일)</td></tr>
+<tr><td>E13</td><td>정산</td><td>증빙 제출 · 확인 · 반려</td><td>{공구명} 세금계산서/현금영수증이 제출되었어요 / 확인되었어요 / 반려되었어요</td><td>10</td><td>반려 시 재제출 (할 일)</td></tr>
+<tr><td>E14</td><td>정산</td><td>지급 완료</td><td>{공구명} 리워드 지급이 완료되었어요 (+ 현금영수증 대상이면 현금영수증 요청 카드 · 2026.12.11 지급 후 제출로 변경)</td><td>10</td><td>현금영수증 제출 (할 일)</td></tr>
+<tr><td>E15</td><td>고정 지급비</td><td>지급 기록</td><td><s>○○ 브랜드가 고정 지급비 지급을 기록했어요</s> — 쓰지 않음(지급 기록 기능은 2026.12.10에 삭제)</td><td>—</td><td>—</td></tr>
+    <tr><td>E16</td><td>계약</td><td>콘텐츠 초안 회신</td><td>○○ 브랜드가 '{초안 제목}'을 승인했어요 / ○○ 브랜드가 '{초안 제목}' 수정을 요청했어요 / 회신 기한이 지나 '{초안 제목}'이 승인된 것으로 처리됐어요 — 카드가 아니라 그날 대화의 회색 한 줄(04 S18 제안서 답과 같은 모양) · 초안 자체는 04 S21 초안 카드</td><td>— (초안 카드의 [계약에서 보기])</td><td>수정 요청이면 고쳐서 다시 보내기 (할 일)</td></tr>
+    </table>
+    <p style="font-size:12px;color:var(--n-600);margin-top:10px">운영팀 채널로 가는 일(W3) — 사업자 여부 · 과세유형 · 계좌 변경 요청 접수 / 승인 / 반려, 이용 정지 · 해제, 탈퇴 승인 / 반려. 같은 카드 모양을 쓰고 [보기]는 12 기본정보 관리 · 13 이용 정지로.</p>
+  </div>
+</section>
+
+</body>
+</html>

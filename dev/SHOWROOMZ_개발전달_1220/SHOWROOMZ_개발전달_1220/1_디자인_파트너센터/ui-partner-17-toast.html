@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>ui-partner-17-toast — 파트너센터 토스트 rev.3</title>
+<meta name="claude:search" content="파트너센터 토스트 · 위치 · 쌓임 · 화면별 토스트 문구 목록 · 상품 등록 · 저장 · 삭제 토스트">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css">
+<style>
+:root{
+  --n-50:#FAFAFB; --n-100:#F1F2F4; --n-200:#E4E5E9; --n-300:#C7C9D1;
+  --n-400:#A8ACB4; --n-500:#7B7F89; --n-600:#5B5F68; --n-700:#3A3D45; --n-900:#1A1B1F;
+  --accent-50:#EEF1FC; --accent-100:#DCE2F8; --accent-500:#3B5BDB; --accent-600:#2E48B0;
+  --success-bg:#E4F1EA; --success-text:#1F7A54;
+  --warning-bg:#F3E7D2; --warning-text:#8F6620;
+  --danger-bg:#FBE6E6; --danger-text:#B23434;
+  --neutral-bg:#F1F2F4; --neutral-text:#5B5F68;
+  --fs-h1:20px; --fs-h2:16px; --fs-h3:13px; --fs-body:13px; --fs-caption:12px; --fs-micro:11px;
+  --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:20px; --sp-6:24px;
+  --r-sm:6px; --r-md:8px; --r-pill:10px;
+  --shadow-popover:0 8px 24px rgba(26,27,31,0.12), 0 2px 6px rgba(26,27,31,0.08);
+  --logo-dark:#1A1B1F;
+  --pt-sidebar-w:240px; --pt-topbar-h:56px; --pt-pad:24px;
+  /* 토스트 토큰 (신규) */
+  --tst-w:360px; --tst-top:16px; --tst-gap:8px; --tst-z:40;
+}
+*{box-sizing:border-box;}
+body{font-family:'Pretendard',-apple-system,BlinkMacSystemFont,'Malgun Gothic','맑은 고딕',sans-serif;
+  margin:0;padding:32px;background:var(--n-200);color:var(--n-900);font-size:var(--fs-body);line-height:1.6;}
+a{color:var(--accent-600);}
+.doc-head{max-width:1440px;margin:0 auto 24px;}
+.doc-head h1{font-size:var(--fs-h1);font-weight:600;margin:0 0 4px;}
+.doc-head .meta{font-size:var(--fs-caption);color:var(--n-600);margin:0;}
+.rule{font-size:var(--fs-micro);color:var(--n-600);background:#fff;border:1px solid var(--n-300);
+  border-radius:var(--r-sm);padding:10px 12px;margin-top:12px;line-height:1.8;}
+.rule b{color:var(--n-900);} .rule .new{color:var(--accent-600);font-weight:600;}
+.rule .wait{color:var(--danger-text);font-weight:600;}
+.doc-toc{max-width:1440px;margin:0 auto 24px;background:#fff;border:1px solid var(--n-300);border-radius:var(--r-sm);padding:14px 16px;}
+.toc-h{font-size:var(--fs-h3);font-weight:600;color:var(--n-900);margin-bottom:10px;}
+.toc-h span{font-size:var(--fs-micro);font-weight:400;color:var(--n-500);margin-left:6px;}
+.toc-g{display:grid;grid-template-columns:repeat(4,1fr);gap:2px 14px;}
+.toc-i{display:flex;align-items:center;gap:7px;font-size:var(--fs-micro);color:var(--n-600);text-decoration:none;padding:4px 6px;border-radius:var(--r-sm);}
+.toc-i:hover{background:var(--accent-50);color:var(--accent-600);}
+.toc-i .ti{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:17px;background:var(--n-100);color:var(--n-700);border-radius:4px;font-size:10px;font-weight:600;flex-shrink:0;}
+.state{max-width:1440px;margin:0 auto 32px;}
+.state-bar{display:flex;align-items:center;gap:8px;padding:0 0 8px;flex-wrap:wrap;}
+.state-id{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 5px;background:var(--n-900);color:#fff;border-radius:var(--r-sm);font-size:var(--fs-micro);font-weight:600;}
+.state-label{font-size:var(--fs-h3);font-weight:600;}
+.state-spec{font-size:var(--fs-micro);color:var(--n-600);} .state-spec b{color:var(--n-900);}
+
+/* ══ 스펙 보드 ══ */
+.board{background:#fff;border:1px solid var(--n-300);border-radius:var(--r-md);padding:24px;}
+.bd-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px 24px;}
+.bd-cell{display:flex;flex-direction:column;gap:10px;}
+.bd-k{font-size:var(--fs-micro);font-weight:600;color:var(--n-600);display:flex;gap:6px;align-items:center;}
+.bd-k code{font-family:ui-monospace,monospace;font-weight:400;background:var(--n-100);padding:1px 5px;border-radius:4px;color:var(--n-700);}
+.bd-note{font-size:var(--fs-micro);color:var(--n-600);line-height:1.6;}
+.bd-note b{color:var(--n-900);}
+.bd-sub{font-size:var(--fs-h3);font-weight:600;margin:28px 0 12px;padding-top:20px;border-top:1px solid var(--n-100);}
+.bd-sub:first-child{margin-top:0;padding-top:0;border-top:0;}
+.tbl{width:100%;border-collapse:collapse;font-size:var(--fs-caption);}
+.tbl th{text-align:left;font-weight:600;font-size:var(--fs-micro);color:var(--n-600);background:var(--n-50);padding:8px 10px;border-bottom:1px solid var(--n-200);}
+.tbl td{padding:9px 10px;border-bottom:1px solid var(--n-100);vertical-align:top;color:var(--n-700);}
+.tbl td b{color:var(--n-900);font-weight:600;}
+.tbl code{font-family:ui-monospace,monospace;font-size:11px;background:var(--n-100);padding:1px 5px;border-radius:4px;}
+.sw{display:inline-block;width:10px;height:10px;border-radius:50%;vertical-align:-1px;margin-right:6px;}
+.do-dont{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+.dd{border:1px solid var(--n-200);border-radius:var(--r-sm);padding:14px;}
+.dd-h{font-size:var(--fs-micro);font-weight:600;margin-bottom:8px;display:flex;align-items:center;gap:6px;}
+.dd.ok .dd-h{color:var(--success-text);} .dd.no .dd-h{color:var(--danger-text);}
+.dd ul{margin:0;padding-left:16px;font-size:var(--fs-caption);color:var(--n-700);line-height:1.8;}
+
+/* ══ 토스트 컴포넌트 ══ */
+.tst{width:var(--tst-w);display:flex;align-items:flex-start;gap:10px;padding:12px 10px 12px 14px;background:#fff;
+  border:1px solid var(--n-200);border-radius:var(--r-md);box-shadow:var(--shadow-popover);position:relative;overflow:hidden;}
+.tst-ic{width:18px;height:18px;border-radius:50%;flex-shrink:0;margin-top:1px;display:flex;align-items:center;justify-content:center;color:#fff;}
+.tst-ic svg{width:11px;height:11px;}
+.tst.s .tst-ic{background:var(--success-text);}
+.tst.i .tst-ic{background:var(--accent-500);}
+.tst.w .tst-ic{background:var(--warning-text);}
+.tst.d .tst-ic{background:var(--danger-text);}
+.tst.n .tst-ic{background:var(--n-600);}
+.tst.l .tst-ic{background:transparent;}
+.tst.l .tst-ic span{width:16px;height:16px;border-radius:50%;border:2px solid var(--accent-100);border-top-color:var(--accent-500);animation:spin .8s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.tst-b{flex:1;min-width:0;}
+.tst-t{font-size:var(--fs-body);font-weight:500;color:var(--n-900);line-height:1.5;}
+.tst-d{font-size:var(--fs-caption);color:var(--n-600);line-height:1.55;margin-top:2px;}
+.tst-acts{display:flex;align-items:center;gap:2px;flex-shrink:0;}
+.tst-a{font-family:inherit;font-size:var(--fs-caption);font-weight:600;color:var(--accent-500);background:none;border:0;
+  height:22px;padding:0 6px;border-radius:4px;cursor:pointer;white-space:nowrap;}
+.tst-a:hover{background:var(--accent-50);}
+.tst.d .tst-a{color:var(--danger-text);} .tst.d .tst-a:hover{background:var(--danger-bg);}
+.tst-x{width:22px;height:22px;border:0;background:none;border-radius:4px;color:var(--n-500);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;}
+.tst-x:hover{background:var(--n-100);color:var(--n-900);}
+.tst-x svg{width:12px;height:12px;}
+.tst-bar{position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--n-100);}
+.tst-bar i{display:block;height:100%;background:var(--n-300);}
+.tst.hover{border-color:var(--n-300);}
+
+/* 스택 · 위치 */
+.tst-stack{position:absolute;top:calc(var(--pt-topbar-h) + var(--tst-top));right:var(--pt-pad);display:flex;flex-direction:column;gap:var(--tst-gap);z-index:var(--tst-z);}
+.tst-stack .tst.old{opacity:.0;}
+.tst.enter{animation:tin .2s ease-out both;}
+.tst.leave{animation:tout .15s ease-in both;}
+@keyframes tin{from{opacity:0;transform:translateX(16px);}to{opacity:1;transform:none;}}
+@keyframes tout{to{opacity:0;transform:translateX(8px);}}
+@media (prefers-reduced-motion:reduce){.tst.enter,.tst.leave{animation-duration:1ms;}}
+
+/* ══ 셸 (16-home 기준) ══ */
+.stage{position:relative;width:1440px;height:560px;background:var(--n-50);border:1px solid var(--n-300);border-radius:var(--r-md);overflow:hidden;}
+.side{position:absolute;left:0;top:0;bottom:0;width:var(--pt-sidebar-w);background:var(--n-100);border-right:1px solid var(--n-200);}
+.side-brand{height:var(--pt-topbar-h);display:flex;align-items:center;gap:8px;padding:0 var(--sp-4);border-bottom:1px solid var(--n-200);}
+.side-brand .sfx{font-size:var(--fs-micro);color:var(--n-500);font-weight:500;border-left:1px solid var(--n-300);padding-left:8px;margin-left:2px;}
+.side-nav{padding:var(--sp-2);}
+.gnb-item{display:flex;align-items:center;gap:8px;font-size:var(--fs-caption);color:var(--n-600);padding:9px 10px;border-radius:var(--r-sm);margin-bottom:2px;}
+.gnb-item .gn{width:15px;color:var(--n-400);font-size:var(--fs-micro);text-align:center;}
+.gnb-item .gt{flex:1;}
+.gnb-item .gcnt{font-size:10px;font-weight:600;background:var(--n-200);color:var(--n-700);border-radius:9px;min-width:18px;height:18px;padding:0 5px;display:inline-flex;align-items:center;justify-content:center;}
+.gnb-item.active{background:var(--accent-500);color:#fff;font-weight:500;}
+.gnb-item.active .gn{color:rgba(255,255,255,.8);}
+.gnb-item.active .gcnt{background:rgba(255,255,255,.24);color:#fff;}
+.top{position:absolute;left:var(--pt-sidebar-w);right:0;top:0;height:var(--pt-topbar-h);background:#fff;border-bottom:1px solid var(--n-200);display:flex;align-items:center;justify-content:space-between;padding:0 var(--pt-pad);}
+.crumb{font-size:var(--fs-h2);font-weight:600;}
+.top-r{display:flex;align-items:center;gap:10px;}
+.bell{position:relative;width:32px;height:32px;border-radius:var(--r-sm);display:flex;align-items:center;justify-content:center;color:var(--n-600);}
+.bell svg{width:18px;height:18px;}
+.bell.open{background:var(--n-100);color:var(--n-900);}
+.bell-n{position:absolute;top:2px;right:1px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--accent-500);color:#fff;font-size:10px;font-weight:600;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 2px #fff;}
+.brand-chip{font-size:var(--fs-caption);color:var(--n-600);}
+.top-sep{width:1px;height:16px;background:var(--n-200);}
+.logout{font-family:inherit;height:28px;padding:0 10px;border:1px solid var(--n-300);border-radius:var(--r-sm);background:#fff;font-size:var(--fs-micro);color:var(--n-600);}
+.main{position:absolute;left:var(--pt-sidebar-w);right:0;top:var(--pt-topbar-h);bottom:0;padding:var(--pt-pad);overflow:hidden;}
+.page-t{font-size:var(--fs-h1);font-weight:600;}
+.page-d{font-size:var(--fs-caption);color:var(--n-600);margin-top:2px;}
+.btn{font-family:inherit;font-size:var(--fs-caption);font-weight:500;border-radius:var(--r-sm);padding:0 14px;height:32px;display:inline-flex;align-items:center;justify-content:center;gap:6px;border:none;cursor:pointer;white-space:nowrap;}
+.btn-primary{background:var(--accent-500);color:#fff;}
+.btn-secondary{background:#fff;color:var(--n-900);border:1px solid var(--n-300);}
+.btn-secondary:hover{background:var(--n-100);}
+.card{background:#fff;border:1px solid var(--n-200);border-radius:var(--r-md);margin-top:16px;}
+.row{display:grid;grid-template-columns:28px 1.6fr 1fr 1fr 110px;gap:12px;align-items:center;padding:12px 16px;border-top:1px solid var(--n-100);font-size:var(--fs-caption);color:var(--n-700);}
+.row.h{border-top:0;background:var(--n-50);font-size:var(--fs-micro);font-weight:600;color:var(--n-600);border-radius:var(--r-md) var(--r-md) 0 0;}
+.row b{color:var(--n-900);font-weight:500;}
+.cbx{width:14px;height:14px;border:1.5px solid var(--n-300);border-radius:3px;background:#fff;}
+.cbx.on{background:var(--accent-500);border-color:var(--accent-500);}
+.badge{display:inline-flex;align-items:center;gap:5px;font-size:var(--fs-micro);font-weight:500;padding:2px 9px;border-radius:var(--r-pill);white-space:nowrap;width:max-content;}
+.badge::before{content:"";width:5px;height:5px;border-radius:50%;background:currentColor;}
+.b-info{background:var(--accent-50);color:var(--accent-600);}
+.b-ok{background:var(--success-bg);color:var(--success-text);}
+.b-warn{background:var(--warning-bg);color:var(--warning-text);}
+.b-neu{background:var(--neutral-bg);color:var(--neutral-text);}
+.ntf{position:absolute;top:calc(var(--pt-topbar-h) - 6px);right:calc(var(--pt-pad) + 70px);width:380px;background:#fff;border:1px solid var(--n-200);border-radius:var(--r-md);box-shadow:0 8px 24px rgba(26,27,31,.12);z-index:20;overflow:hidden;}
+.ntf-h{display:flex;align-items:center;padding:12px 16px;border-bottom:1px solid var(--n-100);}
+.ntf-t{font-size:var(--fs-caption);font-weight:600;}
+.ntf-a{margin-left:auto;font-size:var(--fs-micro);color:var(--accent-500);}
+.ntf-i{display:flex;gap:10px;padding:11px 16px;border-top:1px solid var(--n-100);}
+.ntf-i:first-of-type{border-top:0;}
+.ntf-i.unread{background:var(--accent-50);}
+.ntf-dot{width:6px;height:6px;border-radius:50%;margin-top:7px;flex-shrink:0;}
+.ntf-i.unread .ntf-dot{background:var(--accent-500);}
+.ntf-who{font-size:var(--fs-micro);color:var(--n-500);}
+.ntf-tx{font-size:var(--fs-caption);line-height:1.5;margin-top:1px;}
+.ntf-tm{font-size:var(--fs-micro);color:var(--n-500);margin-top:3px;}
+.dim{position:absolute;inset:0;background:rgba(26,27,31,.36);z-index:30;}
+.modal{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:420px;background:#fff;border-radius:var(--r-md);box-shadow:var(--shadow-popover);z-index:31;padding:22px;}
+.modal h4{margin:0 0 6px;font-size:var(--fs-h2);}
+.modal p{margin:0;font-size:var(--fs-caption);color:var(--n-600);}
+.modal .ft{display:flex;justify-content:flex-end;gap:8px;margin-top:18px;}
+
+/* 치수 주석 */
+.dim-v,.dim-h{position:absolute;z-index:45;pointer-events:none;}
+.dim-v{border-left:1px dashed var(--accent-500);width:0;}
+.dim-h{border-top:1px dashed var(--accent-500);height:0;}
+.dim-l{position:absolute;font-size:10px;font-weight:600;color:var(--accent-600);background:var(--accent-50);padding:0 4px;border-radius:3px;white-space:nowrap;}
+.callout{position:absolute;z-index:45;font-size:var(--fs-micro);color:var(--accent-600);background:#fff;border:1px solid var(--accent-100);border-radius:var(--r-sm);padding:6px 9px;line-height:1.5;box-shadow:0 2px 6px rgba(26,27,31,.06);max-width:240px;}
+.callout b{color:var(--n-900);}
+
+/* 데모 컨트롤 */
+.demo-ctl{display:flex;flex-wrap:wrap;gap:6px;align-items:center;}
+.demo-ctl .lbl{font-size:var(--fs-micro);color:var(--n-500);margin-right:4px;}
+.top-r{display:flex;align-items:center;}
+.top-r.tr2{gap:12px;position:relative;}
+.bl{position:relative;width:34px;height:34px;border:none;border-radius:var(--r-sm);background:transparent;display:flex;align-items:center;justify-content:center;color:var(--n-600);cursor:pointer;padding:0;}
+.bl svg{width:18px;height:18px;}
+.bl:hover,.bl.on{background:var(--n-100);color:var(--n-900);}
+.bl .n{position:absolute;top:6px;right:7px;width:8px;height:8px;border-radius:50%;background:var(--danger-text);box-shadow:0 0 0 2px #fff;}
+.tdiv{width:1px;height:18px;background:var(--n-200);}
+.pf{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 8px 0 3px;border:none;border-radius:var(--r-sm);background:transparent;cursor:pointer;font-family:inherit;font-size:var(--fs-body);font-weight:500;color:var(--n-900);}
+.pf:hover,.pf.on{background:var(--n-100);}
+.pf .cv{width:12px;height:12px;color:var(--n-400);}
+/* 12.20 최종 검토 6-01 · 브랜드 프로필 이미지 28px 원(IMG = 올린 사진 자리 · .none = 사진 없음) */
+.pf .av{box-sizing:border-box;width:28px;height:28px;border-radius:50%;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;background:var(--n-200);border:1px solid var(--n-300);font-size:8px;font-weight:500;color:var(--n-500);letter-spacing:0;}
+.pf .av.none{background:var(--n-100) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M7.5 12.5V20h13v-7.5' fill='none' stroke='%23A8ACB4' stroke-width='1.5'/%3E%3Cpath d='M6.5 8.5h15l1 3a2.2 2.2 0 0 1-4.3.6 2.2 2.2 0 0 1-4.2 0 2.2 2.2 0 0 1-4.2 0 2.2 2.2 0 0 1-4.3-.6z' fill='%23C7C9D1'/%3E%3Cpath d='M12.5 20v-4.2h3V20' fill='none' stroke='%23A8ACB4' stroke-width='1.5'/%3E%3C/svg%3E") center/22px no-repeat;border-color:var(--n-200);} .pf.on .cv{transform:rotate(180deg);}
+.ntf{right:calc(var(--pt-pad) + 96px);}
+
+/* ══ 알림 드롭다운(안) — 쇼룸 스튜디오 03 H1a rev.5와 같은 문법 ══ */
+.nd{position:absolute;top:calc(100% + 10px);right:0;width:380px;background:#fff;border:1px solid var(--n-200);border-radius:10px;box-shadow:0 8px 24px rgba(26,27,31,.10);z-index:40;overflow:hidden;text-align:left;}
+.nd-h{display:flex;align-items:center;gap:8px;padding:14px 16px 10px;}
+.nd-t{font-size:var(--fs-body);font-weight:600;color:var(--n-900);}
+.nd-cnt{font-size:var(--fs-micro);color:var(--accent-600);font-weight:600;}
+.nd-lk{margin-left:auto;border:none;background:none;padding:0;font-family:inherit;font-size:var(--fs-micro);color:var(--n-500);cursor:pointer;}
+.nd-lk:hover{color:var(--n-900);text-decoration:underline;} .nd-lk:disabled{color:var(--n-300);cursor:default;text-decoration:none;}
+.nd-l{padding:0 6px 6px;} .nd-l.sc{max-height:440px;overflow-y:auto;}
+.nd-i{display:flex;gap:12px;align-items:flex-start;padding:10px;border-radius:8px;color:inherit;text-decoration:none;}
+.nd-i:hover{background:var(--n-50);}
+.nd-ic{width:32px;height:32px;border-radius:50%;background:var(--n-100);color:var(--n-600);display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.nd-i.un .nd-ic{background:var(--accent-50);color:var(--accent-600);}
+.nd-bx{flex:1;min-width:0;display:flex;flex-direction:column;}
+.nd-tt{font-size:var(--fs-caption);color:var(--n-600);line-height:1.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.nd-tt b{color:var(--n-700);font-weight:500;}
+.nd-i.un .nd-tt{color:var(--n-700);} .nd-i.un .nd-tt b{color:var(--n-900);font-weight:600;}
+.nd-sb{font-size:var(--fs-micro);color:var(--n-500);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.nd-rt{display:flex;flex-direction:column;align-items:flex-end;gap:8px;padding-top:2px;}
+.nd-tm{font-size:10px;color:var(--n-500);white-space:nowrap;font-variant-numeric:tabular-nums;}
+.nd-dot{width:7px;height:7px;border-radius:50%;background:var(--accent-500);display:block;}
+.nd-e{padding:36px 16px 40px;text-align:center;font-size:var(--fs-caption);color:var(--n-500);}
+.nd-f{padding:10px 16px;border-top:1px solid var(--n-100);font-size:10px;color:var(--n-500);text-align:center;}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><path id="sz-wm" d="M69 200Q54 200 43 196.5Q32 193 24.5 188.0Q17 183 12.5 178.0Q8 173 6 170Q1 164 0 159.5Q-1 155 1.5 150.0Q4 145 10 140Q16 135 21 134.5Q26 134 31 137.0Q36 140 41 146Q47 154 53.5 157.0Q60 160 68 160Q77 160 83.5 158.0Q90 156 93 151.0Q96 146 96 138Q96 132 91.5 128.5Q87 125 79.5 122.0Q72 119 62.5 116.5Q53 114 44 110Q38 108 32 104.5Q26 101 20.5 97.0Q15 93 11.5 87.0Q8 81 6 73.5Q4 66 4 57Q4 40 12 27.5Q20 15 34 7.5Q48 0 67 0Q80 0 89 2.0Q98 4 104.5 7.5Q111 11 114.5 13.5Q118 16 120 18Q128 25 128.5 30.5Q129 36 123 45Q116 54 109 55.5Q102 57 93 51Q90 48 86.5 45.5Q83 43 78.5 41.5Q74 40 67 40Q62 40 58.5 41.0Q55 42 52 44.5Q49 47 47.5 50.0Q46 53 46 57Q46 63 50 67.0Q54 71 61 73.5Q68 76 77 78.0Q86 80 95 83Q103 86 111 90.0Q119 94 125 100.0Q131 106 135 115.0Q139 124 139 138Q139 154 132.5 166.0Q126 178 115.5 185.5Q105 193 92.5 196.5Q80 200 69 200ZM310 197Q300 197 295.5 194.0Q291 191 290 186.0Q289 181 289 176V24Q289 19 290 14.0Q291 9 295.5 6.0Q300 3 310 3Q320 3 324.5 6.0Q329 9 330 14.0Q331 19 331 24V176Q331 181 330 186.0Q329 191 324.5 194.0Q320 197 310 197ZM192 197Q182 197 177.5 194.0Q173 191 172 186.0Q171 181 171 176V24Q171 19 172 14.0Q173 9 177.5 6.0Q182 3 192 3Q203 3 207 6.0Q211 9 212 14.0Q213 19 213 24V176Q213 181 212 186.0Q211 191 206.5 194.0Q202 197 192 197ZM206 118V81H293V118ZM459 200Q439 200 421 192.5Q403 185 390 171.5Q377 158 369.5 140.0Q362 122 362 102Q362 81 369 62.5Q376 44 389 30.5Q402 17 419.5 9.0Q437 1 456 1Q476 1 494 8.5Q512 16 525 30.0Q538 44 545.5 62.0Q553 80 553 101Q553 121 545.5 139.0Q538 157 525 170.5Q512 184 495 192.0Q478 200 459 200ZM457 158Q468 158 478 153.5Q488 149 495.5 141.5Q503 134 507 123.5Q511 113 511 101Q511 89 506.5 78.5Q502 68 495 60.0Q488 52 478 47.5Q468 43 457 43Q446 43 436.5 47.5Q427 52 420 60.0Q413 68 408.5 78.5Q404 89 404 101Q404 113 408.5 123.0Q413 133 420 141.0Q427 149 436.5 153.5Q446 158 457 158ZM652 197Q645 197 640.5 194.0Q636 191 634.5 187.5Q633 184 632 183L580 31Q576 19 578.5 13.5Q581 8 593 4Q601 2 606 2.0Q611 2 614 5.5Q617 9 620 17L654 120L683 19Q684 16 686 12.5Q688 9 692 6.0Q696 3 704 3Q712 3 716.5 6.0Q721 9 722.5 12.5Q724 16 725 18L755 121L789 18Q791 10 794.5 6.0Q798 2 803 1.5Q808 1 816 4Q824 7 827.5 10.5Q831 14 831 18.5Q831 23 829 31L777 183Q776 184 774.5 187.5Q773 191 769 194.0Q765 197 757 197Q749 197 744.5 193.5Q740 190 738.5 186.5Q737 183 736 181L704 78L672 181Q672 183 670 186.5Q668 190 664 193.5Q660 197 652 197ZM885 197Q875 197 870.5 194.0Q866 191 865 186.0Q864 181 864 176V24Q864 19 865 14.0Q866 9 870.5 6.0Q875 3 885 3H943Q955 3 966.5 7.0Q978 11 988 20.0Q998 29 1004.5 41.5Q1011 54 1011 72Q1011 83 1007.5 94.0Q1004 105 997 114.0Q990 123 979.5 129.5Q969 136 956 139H906V176Q906 181 905 186.0Q904 191 899.5 194.0Q895 197 885 197ZM1002 192Q992 199 986 197.5Q980 196 973 187L924 117L972 111L1008 162Q1012 169 1013.5 173.5Q1015 178 1012.5 182.0Q1010 186 1002 192ZM906 98H945Q949 98 953 96.0Q957 94 960.5 91.0Q964 88 966 83.0Q968 78 968 71Q968 63 965 57.5Q962 52 956 48.5Q950 45 943 45H906ZM1136 200Q1116 200 1098.5 192.5Q1081 185 1068 171.5Q1055 158 1047 140.0Q1039 122 1039 102Q1039 81 1046.5 62.5Q1054 44 1067 30.5Q1080 17 1097 9.0Q1114 1 1134 1Q1154 1 1171.5 8.5Q1189 16 1202 30.0Q1215 44 1223 62.0Q1231 80 1231 101Q1231 121 1223.5 139.0Q1216 157 1203 170.5Q1190 184 1173 192.0Q1156 200 1136 200ZM1135 158Q1146 158 1155.5 153.5Q1165 149 1172.5 141.5Q1180 134 1184 123.5Q1188 113 1188 101Q1188 89 1184 78.5Q1180 68 1172.5 60.0Q1165 52 1155.5 47.5Q1146 43 1135 43Q1124 43 1114.5 47.5Q1105 52 1097.5 60.0Q1090 68 1085.5 78.5Q1081 89 1081 101Q1081 113 1085.5 123.0Q1090 133 1097.5 141.0Q1105 149 1114.5 153.5Q1124 158 1135 158ZM1351 200Q1331 200 1313.5 192.5Q1296 185 1283 171.5Q1270 158 1262.5 140.0Q1255 122 1255 102Q1255 81 1262 62.5Q1269 44 1282 30.5Q1295 17 1312.5 9.0Q1330 1 1349 1Q1369 1 1387 8.5Q1405 16 1418 30.0Q1431 44 1438.5 62.0Q1446 80 1446 101Q1446 121 1438.5 139.0Q1431 157 1418 170.5Q1405 184 1388 192.0Q1371 200 1351 200ZM1350 158Q1361 158 1371 153.5Q1381 149 1388 141.5Q1395 134 1399 123.5Q1403 113 1403 101Q1403 89 1399 78.5Q1395 68 1387.5 60.0Q1380 52 1370.5 47.5Q1361 43 1350 43Q1339 43 1329.5 47.5Q1320 52 1312.5 60.0Q1305 68 1301 78.5Q1297 89 1297 101Q1297 113 1301 123.0Q1305 133 1312.5 141.0Q1320 149 1329.5 153.5Q1339 158 1350 158ZM1497 197Q1487 197 1483 194.0Q1479 191 1477.5 186.0Q1476 181 1476 176V24Q1476 19 1477.5 14.0Q1479 9 1483.5 6.0Q1488 3 1498 3Q1505 3 1508.5 4.0Q1512 5 1513.5 6.5Q1515 8 1517 10L1580 94H1576L1638 10Q1641 7 1643 5.5Q1645 4 1648.5 3.5Q1652 3 1658 3Q1668 3 1672.5 6.0Q1677 9 1678.5 14.0Q1680 19 1680 24V176Q1680 182 1678.5 186.5Q1677 191 1672.5 194.0Q1668 197 1658 197Q1648 197 1643.5 194.0Q1639 191 1638 186.0Q1637 181 1637 176V77L1596 135Q1595 137 1593 139.0Q1591 141 1587.5 143.0Q1584 145 1578 145Q1572 145 1568.5 143.0Q1565 141 1563 139.0Q1561 137 1560 135L1518 77V176Q1518 182 1517 186.5Q1516 191 1512 194.0Q1508 197 1497 197ZM1731 198Q1722 198 1716 192.0Q1710 186 1710 176Q1710 173 1711 170.5Q1712 168 1713 166L1799 44H1732Q1727 44 1722 43.5Q1717 43 1713.5 38.5Q1710 34 1710 24Q1710 14 1713 9.5Q1716 5 1721 4.0Q1726 3 1731 3H1839Q1848 3 1854 9.0Q1860 15 1860 24Q1860 28 1859 31.0Q1858 34 1856 36L1771 157H1843Q1848 157 1853 158.0Q1858 159 1860.5 163.0Q1863 167 1863 177Q1863 187 1860 191.5Q1857 196 1852.5 197.0Q1848 198 1842 198Z"/></defs></svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="ic-ok" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="ic-info" viewBox="0 0 24 24"><line x1="12" y1="11" x2="12" y2="18" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/><circle cx="12" cy="6" r="2" fill="currentColor"/></symbol>
+  <symbol id="ic-warn" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="13" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/><circle cx="12" cy="18.5" r="2" fill="currentColor"/></symbol>
+  <symbol id="ic-err" viewBox="0 0 24 24"><line x1="7" y1="7" x2="17" y2="17" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/><line x1="17" y1="7" x2="7" y2="17" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/></symbol>
+  <symbol id="ic-x" viewBox="0 0 24 24"><line x1="6" y1="6" x2="18" y2="18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><line x1="18" y1="6" x2="6" y2="18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+  <symbol id="ic-bell" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></g></symbol>
+</defs></svg>
+
+<div class="doc-head">
+  <h1>ui-partner-17-toast <span style="font-weight:400;color:var(--n-500)">— 파트너센터 토스트 · rev.3</span></h1>
+  <p class="meta">공통 컴포넌트 · 셸·토큰 출처 <a href="ui-partner-16-home.html">ui-partner-16-home</a> · 위치 = 탑바 아래 우측 · 모든 파트너센터 화면 공통</p>
+  <div class="rule">
+    <b class="new">[rev.3 · 2026.12.20 · 최종 검토 6회차 — 바로 고친 것]</b> ① 모든 토스트 문구 · 작성 규칙 · 데모를 <b>해요체</b>로(작성 규칙의 「존댓말 통일 ~했습니다」 → 「말투는 해요체」, 디자인 시스템 v1.4) ② T6 화면별 목록을 지금 화면에 맞춤 — 메뉴 번호(06 기본정보 → 18 · 07 문의 → 17 · 08 계약 → 07 · 09 공구 → 08 · 16 홈 → 02) · 화면에 없는 동작 2줄 삭제(08 서명 링크 복사 · 10 주문번호 복사) · 판매 관리 송장 등록 2줄 → 「띄우지 않는 곳」(목록 위 결과 배너 · 결과 창이 보여 줌, 판매 관리 · 상품준비중 A2g · E4) · 기본정보 변경 요청 → 접수 완료 창(M3) · 03a 보내기 설명 줄 · 18 브랜드 프로필 · 배송·반품 정책 줄 추가 ③ 예시를 실제로 토스트를 쓰는 흐름으로 — T2 쌓임 = 03a 제안(보내기 → 링크 복사 → 선택 삭제) · T3 진행 중 = 제안서 PDF 만들기 · T5 모달 = 제안서 보내기 창(옛 「서명 안내 메일 다시 보내기」 창은 없는 기능) ④ [실행 취소] 결정 대기 정리(쓰는 곳 없음) · 데모의 [실행 취소] 버튼 삭제 ⑤ T1 계약 목록 배지 이름 = 07 계약(검토 대기 · 체결완료) · 판매 관리 목록 배지 색 = 정보(배송중 · 상품준비중) · 부제 해요체 · 탑바 설명의 「로그아웃 버튼」 → 브랜드 메뉴 ⑥ 사이드바 배지(판매 18 · 반품·교환 5 · 정산 2)<br>
+    <b class="new">[rev.2 · 2026.12.20 · 최종 검토 결정 반영(대표 O)]</b> 1-03 T6 화면별 목록 맨 위에 03 상품 관리 3줄([등록] · [저장] · 삭제 창 [삭제]) — 새 줄은 해요체(디자인 시스템 v1.4), 나머지 줄 · 작성 규칙의 말투는 6회차(20 토스트)에 맞춤 · 2-04 T6 아래 「토스트를 띄우지 않는 곳」의 04 [요청 보내기] 확정<br>
+    <b class="new">[rev.1 · 2026.12.05 · 신규]</b> 파트너센터 우측 상단 토스트를 정의한다. 지금까지 각 화면 규칙에 「토스트 ○○」로만 적혀 있던 피드백(예: 16-home 알림 클릭 시 「이미 삭제된 항목입니다」)을 이 파일 기준으로 통일한다.<br>
+    <b class="new">[토스트의 역할]</b> <b>방금 내가 이 화면에서 한 행동의 결과</b>를 짧게 확인시켜 준다. 남이 처리해 내 상황이 바뀐 일은 <b>종(알림)</b>, 처리할 일은 <b>홈 처리 대기</b>, 입력 오류는 <b>필드 아래 인라인</b>, 되돌릴 수 없는 결정은 <b>확인 모달</b>의 몫이라 토스트로 대신하지 않는다.<br>
+    <b>[위치]</b> 탑바 바로 아래 우측 — 위 <code>56 + 16 = 72px</code>, 오른쪽 <code>24px</code>(본문 패딩과 맞춤), 폭 <code>360px</code> 고정. 탑바를 덮지 않아 알림 종과 브랜드 메뉴는 늘 누를 수 있다.<br>
+    <b>[유형 5 + 진행]</b> 성공(초록) · 안내(인디고) · 주의(갈색) · 오류(빨강) · 중립(회색) · 진행 중(스피너). 색은 18px 원형 아이콘에만 쓰고 면은 흰색 — 종 드롭다운 · 카드와 같은 재질이라 화면 위에서 튀지 않는다.<br>
+    <b>[노출 시간]</b> 성공·안내·중립 4초 · 버튼이 있으면 6초 · 주의 6초 · <b>오류와 진행 중은 자동으로 닫히지 않는다</b>. 마우스를 올리거나 키보드 포커스가 들어오면 타이머가 멈춘다.<br>
+    <b>[쌓기]</b> 새 토스트가 맨 위, 간격 8px, <b>최대 3개</b>. 4번째가 오면 가장 오래된 것부터 닫는다(오류는 마지막까지 남긴다). 같은 문구가 연달아 오면 새로 쌓지 않고 기존 것의 타이머만 다시 시작한다.<br>
+    <b>[실행 취소 · 12.20 정리]</b> 토스트에 [실행 취소]를 두지 않는다 — 쓰던 곳(임시저장 삭제)이 07 계약 C8 확인 창 「삭제하면 되돌릴 수 없어요」로 정해져 남은 곳이 없다. 지우는 동작은 모두 확인 창을 거친다. 버튼은 [보기] · [확인] · [다시 시도] 셋만 쓴다. 다시 필요해지면 서버 되돌림 시간과 함께 정한다.
+  </div>
+</div>
+
+<div class="doc-toc">
+  <div class="toc-h">상태 목차 <span>7장</span></div>
+  <div class="toc-g">
+    <a class="toc-i" href="#T0"><span class="ti">T0</span>컴포넌트 스펙 · 유형</a>
+    <a class="toc-i" href="#T1"><span class="ti">T1</span>위치 · 기본 노출(성공)</a>
+    <a class="toc-i" href="#T2"><span class="ti">T2</span>쌓임 · 최대 3개</a>
+    <a class="toc-i" href="#T3"><span class="ti">T3</span>진행 중 → 완료</a>
+    <a class="toc-i" href="#T4"><span class="ti">T4</span>오류 · 다시 시도</a>
+    <a class="toc-i" href="#T5"><span class="ti">T5</span>종 드롭다운 · 모달과 겹칠 때</a>
+    <a class="toc-i" href="#T6"><span class="ti">T6</span>문구 규칙 · 화면별 목록</a>
+    <a class="toc-i" href="#T7"><span class="ti">T7</span>인터랙션 데모</a>
+  </div>
+</div>
+
+<!-- ═════════ T0 · 스펙 ═════════ -->
+<section class="state" id="T0">
+  <div class="state-bar"><span class="state-id">T0</span><span class="state-label">컴포넌트 스펙 · 유형</span>
+  <span class="state-spec">폭 <b>360</b> · 패딩 12/10/12/14 · 모서리 8 · 테두리 n-200 · 그림자 popover · 아이콘 18 원형 · 제목 13/500 · 설명 12/400 n-600 · 버튼 12/600 텍스트형 · 닫기 22 · 하단 2px 남은 시간 선(자동 닫힘일 때만)</span></div>
+  <div class="board">
+    <div class="bd-sub">유형</div>
+    <div class="bd-grid">
+      <div class="bd-cell"><div class="bd-k">성공 <code>.tst.s</code> 4초</div>
+        <div class="tst s" role="status"><span class="tst-ic"><svg aria-hidden="true"><use href="#ic-ok"/></svg></span><div class="tst-b"><div class="tst-t">브랜드 프로필을 저장했어요</div></div><div class="tst-acts"><button type="button" class="tst-x" aria-label="닫기"><svg aria-hidden="true"><use href="#ic-x"/></svg></button></div><div class="tst-bar"><i style="width:62%"></i></div></div>
+        <div class="bd-note">저장 · 요청 · 발송 · 등록이 <b>끝났을 때</b>. 결과 화면으로 이미 이동했다면 띄우지 않는다(화면이 결과를 보여 준다).</div></div>
+      <div class="bd-cell"><div class="bd-k">성공 + 설명 + 버튼 <code>.tst-d .tst-a</code> 6초</div>
+        <div class="tst s" role="status"><span class="tst-ic"><svg aria-hidden="true"><use href="#ic-ok"/></svg></span><div class="tst-b"><div class="tst-t">「비타 세럼 공구」 계약 검토를 요청했어요</div><div class="tst-d">운영팀 검토 결과는 알림으로 알려 드려요</div></div><div class="tst-acts"><button type="button" class="tst-a">보기</button><button type="button" class="tst-x" aria-label="닫기"><svg aria-hidden="true"><use href="#ic-x"/></svg></button></div><div class="tst-bar"><i style="width:80%"></i></div></div>
+        <div class="bd-note">버튼은 <b>최대 1개 · 2~4자</b>(보기 · 확인 · 다시 시도). 버튼이 있으면 읽고 누를 시간을 주려고 6초.</div></div>
+      <div class="bd-cell"><div class="bd-k">안내 <code>.tst.i</code> 4초</div>
+        <div class="tst i" role="status"><span class="tst-ic"><svg aria-hidden="true"><use href="#ic-info"/></svg></span><div class="tst-b"><div class="tst-t">연장 요청을 보냈어요</div><div class="tst-d">인플루언서가 수락하면 종료일이 바로 바뀌어요</div></div><div class="tst-acts"><button type="button" class="tst-x" aria-label="닫기"><svg aria-hidden="true"><use href="#ic-x"/></svg></button></div><div class="tst-bar"><i style="width:40%"></i></div></div>
+        <div class="bd-note">끝난 게 아니라 <b>다음 단계로 넘어갔음</b>을 알릴 때(상대 수락 대기 · 운영팀 검토 대기). 이후 결과는 종 알림이 받는다.</div></div>
+      <div class="bd-cell"><div class="bd-k">주의 <code>.tst.w</code> 6초</div>
+        <div class="tst w" role="status"><span class="tst-ic"><svg aria-hidden="true"><use href="#ic-warn"/></svg></span><div class="tst-b"><div class="tst-t">일부만 처리했어요</div><div class="tst-d">처리하지 못한 1건은 목록에 남겨 뒀어요</div></div><div class="tst-acts"><button type="button" class="tst-a">확인</button><button type="button" class="tst-x" aria-label="닫기"><svg aria-hidden="true"><use href="#ic-x"/></svg></button></div><div class="tst-bar"><i style="width:55%"></i></div></div>
+        <div class="bd-note"><b>일부만 됐거나</b> 됐지만 알아야 할 조건이 있을 때. [확인]은 처리하지 못한 줄로 스크롤하고 강조한다. <b>지금 화면 중 쓰는 곳은 없다</b> — 목록에서 여러 건을 처리한 결과는 목록 위 결과 배너 · 결과 창이 보여 준다(09~13 판매 관리 송장 등록 · 일괄 업로드).</div></div>
+      <div class="bd-cell"><div class="bd-k">오류 <code>.tst.d</code> 닫을 때까지</div>
+        <div class="tst d" role="alert"><span class="tst-ic"><svg aria-hidden="true"><use href="#ic-err"/></svg></span><div class="tst-b"><div class="tst-t">저장하지 못했어요</div><div class="tst-d">네트워크 연결을 확인한 뒤 다시 시도해 주세요</div></div><div class="tst-acts"><button type="button" class="tst-a">다시 시도</button><button type="button" class="tst-x" aria-label="닫기"><svg aria-hidden="true"><use href="#ic-x"/></svg></button></div></div>
+        <div class="bd-note">서버 · 네트워크 실패처럼 <b>입력과 무관한 실패</b>만. 남은 시간 선이 없다 = 자동으로 닫히지 않는다는 표시.</div></div>
+      <div class="bd-cell"><div class="bd-k">중립 <code>.tst.n</code> 4초</div>
+        <div class="tst n" role="status"><span class="tst-ic"><svg aria-hidden="true"><use href="#ic-ok"/></svg></span><div class="tst-b"><div class="tst-t">링크를 복사했어요</div></div><div class="tst-acts"><button type="button" class="tst-x" aria-label="닫기"><svg aria-hidden="true"><use href="#ic-x"/></svg></button></div><div class="tst-bar"><i style="width:70%"></i></div></div>
+        <div class="bd-note">복사 · 내려받기처럼 <b>상태가 바뀌지 않는 가벼운 동작</b>. 성공색을 아껴 쓰려고 분리했다.</div></div>
+      <div class="bd-cell"><div class="bd-k">진행 중 <code>.tst.l</code> 끝날 때까지</div>
+        <div class="tst l" role="status"><span class="tst-ic"><span></span></span><div class="tst-b"><div class="tst-t">제안서 PDF를 만들고 있어요…</div><div class="tst-d">다 만들면 바로 내려받아져요</div></div></div>
+        <div class="bd-note"><b>3초 이상</b> 걸릴 수 있는 작업에서만(예: 제안서 PDF 만들기). 닫기 버튼 없음 — 끝나면 같은 자리에서 결과 토스트로 바뀐다(T3).</div></div>
+      <div class="bd-cell"><div class="bd-k">마우스 올림 · 포커스 <code>.hover</code></div>
+        <div class="tst s hover" role="status"><span class="tst-ic"><svg aria-hidden="true"><use href="#ic-ok"/></svg></span><div class="tst-b"><div class="tst-t">제안서 2개를 삭제했어요</div></div><div class="tst-acts"><button type="button" class="tst-x" aria-label="닫기"><svg aria-hidden="true"><use href="#ic-x"/></svg></button></div><div class="tst-bar"><i style="width:48%"></i></div></div>
+        <div class="bd-note">테두리 n-300 · 남은 시간 선 <b>멈춤</b>. 벗어나면 남은 시간부터 다시 흐른다(처음부터 다시 세지 않음).</div></div>
+      <div class="bd-cell"><div class="bd-k">긴 문구 · 2줄 한계</div>
+        <div class="tst i" role="status"><span class="tst-ic"><svg aria-hidden="true"><use href="#ic-info"/></svg></span><div class="tst-b"><div class="tst-t">「수분 크림 리필 공구」 연장 요청을 인플루언서에게 보냈어요</div></div><div class="tst-acts"><button type="button" class="tst-x" aria-label="닫기"><svg aria-hidden="true"><use href="#ic-x"/></svg></button></div><div class="tst-bar"><i style="width:30%"></i></div></div>
+        <div class="bd-note">제목 <b>최대 2줄</b>, 넘치면 항목명을 줄여 「…」 처리(전체 이름은 title 속성). 설명도 1줄까지 — 더 길면 토스트가 아니라 화면 안내 영역 몫.</div></div>
+    </div>
+
+    <div class="bd-sub">색 · 접근성</div>
+    <table class="tbl">
+      <thead><tr><th style="width:120px">유형</th><th style="width:190px">아이콘 면</th><th>토큰</th><th style="width:150px">스크린리더</th><th style="width:150px">대비(흰 바탕)</th></tr></thead>
+      <tbody>
+        <tr><td><b>성공</b></td><td><span class="sw" style="background:var(--success-text)"></span>#1F7A54</td><td><code>--success-text</code></td><td><code>role="status"</code></td><td>5.6:1</td></tr>
+        <tr><td><b>안내 · 진행</b></td><td><span class="sw" style="background:var(--accent-500)"></span>#3B5BDB</td><td><code>--accent-500</code></td><td><code>role="status"</code></td><td>5.5:1</td></tr>
+        <tr><td><b>주의</b></td><td><span class="sw" style="background:var(--warning-text)"></span>#8F6620</td><td><code>--warning-text</code></td><td><code>role="status"</code></td><td>5.6:1</td></tr>
+        <tr><td><b>오류</b></td><td><span class="sw" style="background:var(--danger-text)"></span>#B23434</td><td><code>--danger-text</code></td><td><code>role="alert"</code> (즉시 읽음)</td><td>6.4:1</td></tr>
+        <tr><td><b>중립</b></td><td><span class="sw" style="background:var(--n-600)"></span>#5B5F68</td><td><code>--n-600</code></td><td><code>role="status"</code></td><td>6.5:1</td></tr>
+      </tbody>
+    </table>
+    <div class="bd-note" style="margin-top:10px">색만으로 구분하지 않는다 — 유형마다 아이콘 모양(✓ · i · ! · ×)이 다르다. 닫기 버튼은 <code>aria-label="닫기"</code>. 토스트가 떠도 <b>포커스를 옮기지 않는다</b>(작업 흐름을 끊지 않음). <code>Esc</code>는 가장 최근 토스트를 닫는다(모달이 열려 있으면 모달이 먼저). 움직임 줄이기 설정이면 등장 애니메이션을 끈다.</div>
+
+    <div class="bd-sub">언제 쓰고 언제 안 쓰나</div>
+    <div class="do-dont">
+      <div class="dd ok"><div class="dd-h">✓ 토스트로</div><ul>
+        <li>방금 누른 버튼의 결과 — 저장 · 요청 · 발송 · 등록 · 삭제 · 복사</li>
+        <li>오래 걸리는 작업의 진행과 결과(예: 제안서 PDF 만들기)</li>
+        <li>입력과 무관한 실패 — 네트워크 · 서버 · 권한 만료</li>
+        <li>누른 대상이 사라졌거나 바뀐 경우 — 「이미 삭제된 항목이에요」</li>
+      </ul></div>
+      <div class="dd no"><div class="dd-h">× 토스트로 하지 않음</div><ul>
+        <li>입력값 오류 → 필드 아래 인라인(<code>.err</code>)</li>
+        <li>되돌릴 수 없는 결정(삭제 · 해지 요청 · 탈퇴 신청) → 확인 모달</li>
+        <li>운영팀 · 인플루언서 · 시스템이 처리한 일 → 종 알림</li>
+        <li>신규 주문 · 취소 요청 등 소비자 이벤트 → 처리 대기 숫자</li>
+        <li>목록에서 여러 건을 한 번에 처리한 결과 → 목록 위 결과 배너(판매 관리 송장 등록)</li>
+        <li>계정 정지 등 계속 보여야 하는 상태 → 상단 배너</li>
+      </ul></div>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════ T1 · 위치 ═════════ -->
+<section class="state" id="T1">
+  <div class="state-bar"><span class="state-id">T1</span><span class="state-label">위치 · 기본 노출(성공)</span>
+  <span class="state-spec">계약 관리에서 [검토 요청]을 누른 직후 · <b>탑바 아래 16px · 오른쪽 24px</b> · 본문 오른쪽 끝선과 맞춰 탑바의 브랜드 메뉴와 같은 세로선에 선다 · 탑바를 덮지 않는다</span></div>
+  <div class="stage">
+    <div class="side"><div class="side-brand"><svg viewBox="0 0 1863.4 200" width="112" height="12" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="var(--logo-dark)"/></svg><span class="sfx">파트너센터</span></div><div class="side-nav"><div class="gnb-item"><span class="gn">1</span><span class="gt">홈</span></div><div class="gnb-item"><span class="gn">2</span><span class="gt">상품 관리</span></div><div class="gnb-item"><span class="gn">3</span><span class="gt">제안</span></div><div class="gnb-item"><span class="gn">4</span><span class="gt">연결·소통</span><span class="gcnt">2</span></div><div class="gnb-item active"><span class="gn">5</span><span class="gt">계약 관리</span><span class="gcnt">2</span></div><div class="gnb-item"><span class="gn">6</span><span class="gt">공구 관리</span><span class="gcnt">2</span></div><div class="gnb-item"><span class="gn">7</span><span class="gt">판매 관리</span><span class="gcnt">18</span></div><div class="gnb-item"><span class="gn">8</span><span class="gt">반품·교환 관리</span><span class="gcnt">5</span></div><div class="gnb-item"><span class="gn">9</span><span class="gt">정산 관리</span><span class="gcnt">2</span></div><div class="gnb-item"><span class="gn">10</span><span class="gt">성과 관리</span></div><div class="gnb-item"><span class="gn">11</span><span class="gt">문의 관리</span><span class="gcnt">3</span></div><div class="gnb-item"><span class="gn">12</span><span class="gt">기본정보 관리</span></div></div></div>
+    <div class="top"><div class="crumb">계약 관리</div><div class="top-r tr2"><button class="bl" aria-label="알림"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg><span class="n"></span></button><span class="tdiv" aria-hidden="true"></span><button class="pf" aria-haspopup="menu"><span class="av" role="img" aria-label="브랜드 프로필 이미지">IMG</span>○○ 브랜드<svg class="cv" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>
+    <div class="main">
+      <div style="display:flex;justify-content:space-between;align-items:flex-end"><div><div class="page-t">계약 관리</div><div class="page-d">연결된 인플루언서와 공구 계약을 작성 · 검토 요청하고 서명 현황을 관리해요.</div></div><button type="button" class="btn btn-primary">+ 계약 작성</button></div>
+      <div class="card"><div class="row h"><span></span><span>공구명 · 인플루언서</span><span>리워드율</span><span>서명 기한</span><span>상태</span></div><div class="row"><span class="cbx"></span><span><b>비타 세럼 공구</b> · 뷰티로그</span><span>12%</span><span>—</span><span class="badge b-info">검토 대기</span></div><div class="row"><span class="cbx"></span><span><b>아이크림 신제품 공구</b> · 데일리뷰티랩</span><span>10%</span><span>—</span><span class="badge b-warn">검토 반려</span></div><div class="row"><span class="cbx"></span><span><b>수분 크림 리필 공구</b> · 글로우살롱</span><span>15%</span><span>10.20</span><span class="badge b-info">서명 진행중</span></div><div class="row"><span class="cbx"></span><span><b>수분 토너 대용량 공구</b> · 데일리뷰티랩</span><span>12%</span><span>—</span><span class="badge b-neu">작성중</span></div><div class="row"><span class="cbx"></span><span><b>클렌징 폼 공구</b> · 뷰티로그</span><span>10%</span><span>—</span><span class="badge b-ok">체결완료</span></div></div>
+    </div>
+    <div class="tst-stack">
+      <div class="tst s" role="status"><span class="tst-ic"><svg aria-hidden="true"><use href="#ic-ok"/></svg></span><div class="tst-b"><div class="tst-t">「비타 세럼 공구」 계약 검토를 요청했어요</div><div class="tst-d">운영팀 검토 결과는 알림으로 알려 드려요</div></div><div class="tst-acts"><button type="button" class="tst-a">보기</button><button type="button" class="tst-x" aria-label="닫기"><svg aria-hidden="true"><use href="#ic-x"/></svg></button></div><div class="tst-bar"><i style="width:72%"></i></div></div>
+    </div>
+    <div class="dim-v" style="right:300px;top:56px;height:16px"></div><span class="dim-l" style="right:306px;top:57px">16</span>
+    <div class="dim-h" style="right:0;width:24px;top:150px"></div><span class="dim-l" style="right:2px;top:154px">24</span>
+    <div class="callout" style="right:24px;top:178px"><b>폭 360 고정</b> · 내용에 따라 높이만 늘어난다<br>위 72 = 탑바 56 + 16</div>
+  </div>
+</section>
+
+<!-- ═════════ T2 · 쌓임 ═════════ -->
+<section class="state" id="T2">
+  <div class="state-bar"><span class="state-id">T2</span><span class="state-label">쌓임 · 최대 3개</span>
+  <span class="state-spec">제안에서 연달아 작업(보내기 → 링크 복사 → 선택 삭제) · <b>새 것이 맨 위</b>로 들어오고 아래로 밀린다 · 간격 8 · 4번째가 오면 가장 오래된 것(맨 아래)을 닫는다 · 오류는 밀려나지 않고 마지막까지 남는다</span></div>
+  <div class="stage">
+    <div class="side"><div class="side-brand"><svg viewBox="0 0 1863.4 200" width="112" height="12" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="var(--logo-dark)"/></svg><span class="sfx">파트너센터</span></div><div class="side-nav"><div class="gnb-item"><span class="gn">1</span><span class="gt">홈</span></div><div class="gnb-item"><span class="gn">2</span><span class="gt">상품 관리</span></div><div class="gnb-item active"><span class="gn">3</span><span class="gt">제안</span></div><div class="gnb-item"><span class="gn">4</span><span class="gt">연결·소통</span><span class="gcnt">2</span></div><div class="gnb-item"><span class="gn">5</span><span class="gt">계약 관리</span><span class="gcnt">2</span></div><div class="gnb-item"><span class="gn">6</span><span class="gt">공구 관리</span><span class="gcnt">2</span></div><div class="gnb-item"><span class="gn">7</span><span class="gt">판매 관리</span><span class="gcnt">18</span></div><div class="gnb-item"><span class="gn">8</span><span class="gt">반품·교환 관리</span><span class="gcnt">5</span></div><div class="gnb-item"><span class="gn">9</span><span class="gt">정산 관리</span><span class="gcnt">2</span></div><div class="gnb-item"><span class="gn">10</span><span class="gt">성과 관리</span></div><div class="gnb-item"><span class="gn">11</span><span class="gt">문의 관리</span><span class="gcnt">3</span></div><div class="gnb-item"><span class="gn">12</span><span class="gt">기본정보 관리</span></div></div></div>
+    <div class="top"><div class="crumb">제안</div><div class="top-r tr2"><button class="bl" aria-label="알림"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg><span class="n"></span></button><span class="tdiv" aria-hidden="true"></span><button class="pf" aria-haspopup="menu"><span class="av" role="img" aria-label="브랜드 프로필 이미지">IMG</span>○○ 브랜드<svg class="cv" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>
+    <div class="main">
+      <div style="display:flex;justify-content:space-between;align-items:flex-end"><div><div class="page-t">제안</div><div class="page-d">미리 만들어 두고 연결 요청에 붙여 보내요. 한 번 만든 제안서는 여러 인플루언서에게 다시 쓸 수 있어요.</div></div><button type="button" class="btn btn-primary">새 제안서</button></div>
+      <div class="card"><div class="row h"><span></span><span>제안서 제목</span><span>수락 · 거절</span><span>수정일</span><span></span></div><div class="row"><span class="cbx"></span><span><b>글로우 세럼 단독 공구 제안</b></span><span>1 · 1</span><span>2026.12.13</span><span>보내기</span></div><div class="row"><span class="cbx"></span><span><b>가을 진정 라인 공구 제안</b> · 기간 지남</span><span>3 · 1</span><span>2026.10.20</span><span>보내기</span></div></div>
+    </div>
+    <div class="tst-stack">
+      <div class="tst s enter" role="status"><span class="tst-ic"><svg aria-hidden="true"><use href="#ic-ok"/></svg></span><div class="tst-b"><div class="tst-t">제안서 2개를 삭제했어요</div></div><div class="tst-acts"><button type="button" class="tst-x" aria-label="닫기"><svg aria-hidden="true"><use href="#ic-x"/></svg></button></div><div class="tst-bar"><i style="width:94%"></i></div></div>
+      <div class="tst n" role="status"><span class="tst-ic"><svg aria-hidden="true"><use href="#ic-ok"/></svg></span><div class="tst-b"><div class="tst-t">링크를 복사했어요</div></div><div class="tst-acts"><button type="button" class="tst-x" aria-label="닫기"><svg aria-hidden="true"><use href="#ic-x"/></svg></button></div><div class="tst-bar"><i style="width:45%"></i></div></div>
+      <div class="tst s" role="status"><span class="tst-ic"><svg aria-hidden="true"><use href="#ic-ok"/></svg></span><div class="tst-b"><div class="tst-t">코스메 라온님에게 제안서를 보냈어요</div><div class="tst-d">보낸 사람 목록에서 회신을 볼 수 있어요</div></div><div class="tst-acts"><button type="button" class="tst-x" aria-label="닫기"><svg aria-hidden="true"><use href="#ic-x"/></svg></button></div><div class="tst-bar"><i style="width:18%"></i></div></div>
+    </div>
+    <div class="callout" style="right:400px;top:76px"><b>① 새로 들어온 것</b> · 오른쪽 16px에서 밀려 들어오며 나타남(200ms)</div>
+    <div class="callout" style="right:400px;top:236px"><b>③ 가장 오래된 것</b> · 다음 토스트가 오면 먼저 닫힘(150ms 페이드)</div>
+  </div>
+</section>
+
+<!-- ═════════ T3 · 진행 → 완료 ═════════ -->
+<section class="state" id="T3">
+  <div class="state-bar"><span class="state-id">T3</span><span class="state-label">진행 중 → 완료</span>
+  <span class="state-spec">제안서 PDF 만들기처럼 <b>3초 이상</b> 걸릴 수 있는 작업 · 진행 토스트는 닫기 없이 머물고, 끝나면 <b>새로 쌓지 않고 같은 자리에서 바뀐다</b> · 바뀐 순간부터 해당 유형의 노출 시간이 흐른다 · 다른 메뉴로 이동해도 진행 토스트는 따라간다 · 판매 관리 송장 등록 · 일괄 업로드는 토스트가 아니라 목록 위 결과 배너 · 결과 창(판매 관리 · 상품준비중 A2g · E4)</span></div>
+  <div class="board" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;align-items:start">
+    <div class="bd-cell"><div class="bd-k">① 진행 중</div>
+      <div class="tst l" role="status"><span class="tst-ic"><span></span></span><div class="tst-b"><div class="tst-t">제안서 PDF를 만들고 있어요…</div><div class="tst-d">다 만들면 바로 내려받아져요</div></div></div>
+      <div class="bd-note">1초 안에 끝나면 진행 토스트 없이 바로 결과만 띄운다(깜빡임 방지).</div></div>
+    <div class="bd-cell"><div class="bd-k">② 끝남 → 중립 4초</div>
+      <div class="tst n" role="status"><span class="tst-ic"><svg aria-hidden="true"><use href="#ic-ok"/></svg></span><div class="tst-b"><div class="tst-t">PDF를 내려받았어요</div></div><div class="tst-acts"><button type="button" class="tst-x" aria-label="닫기"><svg aria-hidden="true"><use href="#ic-x"/></svg></button></div><div class="tst-bar"><i style="width:100%"></i></div></div>
+      <div class="bd-note">파일은 브라우저 내려받기로 저장된다. 진행 토스트가 있던 자리에서 바뀐다.</div></div>
+    <div class="bd-cell"><div class="bd-k">②′ 실패 → 오류 · 닫을 때까지</div>
+      <div class="tst d" role="alert"><span class="tst-ic"><svg aria-hidden="true"><use href="#ic-err"/></svg></span><div class="tst-b"><div class="tst-t">PDF를 만들지 못했어요</div><div class="tst-d">잠시 뒤 다시 시도해 주세요</div></div><div class="tst-acts"><button type="button" class="tst-a">다시 시도</button><button type="button" class="tst-x" aria-label="닫기"><svg aria-hidden="true"><use href="#ic-x"/></svg></button></div></div>
+      <div class="bd-note">[다시 시도]를 누르면 같은 자리에서 다시 진행 중으로 바뀐다. 남은 시간 선 없음 = 자동으로 닫히지 않음.</div></div>
+  </div>
+</section>
+
+<!-- ═════════ T4 · 오류 ═════════ -->
+<section class="state" id="T4">
+  <div class="state-bar"><span class="state-id">T4</span><span class="state-label">오류 · 다시 시도</span>
+  <span class="state-spec">기본정보 관리에서 저장 중 네트워크 끊김 · <b>자동으로 닫히지 않는다</b>(남은 시간 선 없음) · 입력한 내용은 화면에 그대로 둔다 · [다시 시도]는 같은 요청을 다시 보내고 토스트를 진행 중으로 바꾼다 · 세션 만료는 토스트가 아니라 로그인 화면으로</span></div>
+  <div class="stage" style="height:420px">
+    <div class="side"><div class="side-brand"><svg viewBox="0 0 1863.4 200" width="112" height="12" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="var(--logo-dark)"/></svg><span class="sfx">파트너센터</span></div><div class="side-nav"><div class="gnb-item"><span class="gn">1</span><span class="gt">홈</span></div><div class="gnb-item"><span class="gn">2</span><span class="gt">상품 관리</span></div><div class="gnb-item"><span class="gn">3</span><span class="gt">제안</span></div><div class="gnb-item"><span class="gn">4</span><span class="gt">연결·소통</span><span class="gcnt">2</span></div><div class="gnb-item"><span class="gn">5</span><span class="gt">계약 관리</span><span class="gcnt">2</span></div><div class="gnb-item"><span class="gn">6</span><span class="gt">공구 관리</span><span class="gcnt">2</span></div><div class="gnb-item"><span class="gn">7</span><span class="gt">판매 관리</span><span class="gcnt">18</span></div><div class="gnb-item"><span class="gn">8</span><span class="gt">반품·교환 관리</span><span class="gcnt">5</span></div><div class="gnb-item"><span class="gn">9</span><span class="gt">정산 관리</span><span class="gcnt">2</span></div><div class="gnb-item"><span class="gn">10</span><span class="gt">성과 관리</span></div><div class="gnb-item"><span class="gn">11</span><span class="gt">문의 관리</span><span class="gcnt">3</span></div><div class="gnb-item active"><span class="gn">12</span><span class="gt">기본정보 관리</span></div></div></div>
+    <div class="top"><div class="crumb">기본정보 관리</div><div class="top-r tr2"><button class="bl" aria-label="알림"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg><span class="n"></span></button><span class="tdiv" aria-hidden="true"></span><button class="pf" aria-haspopup="menu"><span class="av" role="img" aria-label="브랜드 프로필 이미지">IMG</span>○○ 브랜드<svg class="cv" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>
+    <div class="main">
+      <div class="page-t">기본정보 관리</div><div class="page-d">사업자 정보, 정산 계좌 등 브랜드 계정 정보를 확인하고 관리해요.</div>
+      <div class="card" style="padding:20px;max-width:720px">
+        <div style="font-size:12px;color:var(--n-600);margin-bottom:6px">담당자 연락처</div>
+        <div style="height:36px;border:1px solid var(--n-300);border-radius:6px;padding:8px 12px;background:#fff;width:320px">010-2345-6789</div>
+        <div style="display:flex;justify-content:flex-end;margin-top:18px"><button type="button" class="btn btn-primary">저장</button></div>
+      </div>
+    </div>
+    <div class="tst-stack">
+      <div class="tst d" role="alert"><span class="tst-ic"><svg aria-hidden="true"><use href="#ic-err"/></svg></span><div class="tst-b"><div class="tst-t">저장하지 못했어요</div><div class="tst-d">네트워크 연결을 확인한 뒤 다시 시도해 주세요</div></div><div class="tst-acts"><button type="button" class="tst-a">다시 시도</button><button type="button" class="tst-x" aria-label="닫기"><svg aria-hidden="true"><use href="#ic-x"/></svg></button></div></div>
+      <div class="tst d" role="alert"><span class="tst-ic"><svg aria-hidden="true"><use href="#ic-err"/></svg></span><div class="tst-b"><div class="tst-t">이미 삭제된 항목이에요</div><div class="tst-d">목록을 새로 고쳤어요</div></div><div class="tst-acts"><button type="button" class="tst-x" aria-label="닫기"><svg aria-hidden="true"><use href="#ic-x"/></svg></button></div></div>
+    </div>
+    <div class="callout" style="right:400px;top:150px"><b>02 홈 알림 클릭 규칙 ④</b>의 토스트도 이 형식 — 대상이 없으면 이동하지 않고 오류 토스트만</div>
+  </div>
+</section>
+
+<!-- ═════════ T5 · 겹침 ═════════ -->
+<section class="state" id="T5">
+  <div class="state-bar"><span class="state-id">T5</span><span class="state-label">종 드롭다운 · 모달과 겹칠 때</span>
+  <span class="state-spec">층 순서 <b>본문 &lt; 종 드롭다운(20) &lt; 모달 딤(30) &lt; 토스트(40)</b> · 토스트는 언제나 맨 위라 모달 안에서 한 작업의 결과도 보인다 · 드롭다운과 겹쳐도 드롭다운을 닫지 않는다 · 토스트를 눌러도 아래 레이어로 클릭이 새지 않는다</span></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+    <div class="stage" style="width:auto;height:460px">
+      <div class="top" style="left:0"><div class="crumb">홈</div><div class="top-r tr2"><button class="bl on" aria-label="알림"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg><span class="n"></span></button><div class="nd" role="dialog" aria-label="알림"><div class="nd-h"><span class="nd-t">알림</span><span class="nd-cnt">안 읽음 2</span><button class="nd-lk">모두 읽음</button></div><div class="nd-l"><a class="nd-i un" href="#"><span class="nd-ic"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/></svg></span><span class="nd-bx"><span class="nd-tt">계약이 <b>반려</b>됐어요</span><span class="nd-sb">아이크림 신제품 공구 · 사유를 확인해 주세요</span></span><span class="nd-rt"><span class="nd-tm">2시간 전</span><i class="nd-dot"></i></span></a><a class="nd-i un" href="#"><span class="nd-ic"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/></svg></span><span class="nd-bx"><span class="nd-tt"><b>뷰티로그</b>가 계약에 서명했어요</span><span class="nd-sb">비타 세럼 공구</span></span><span class="nd-rt"><span class="nd-tm">어제</span><i class="nd-dot"></i></span></a><a class="nd-i" href="#"><span class="nd-ic"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1 12H6z"/><path d="M9 8a3 3 0 0 1 6 0"/></svg></span><span class="nd-bx"><span class="nd-tt">공구가 끝났어요</span><span class="nd-sb">클렌징 폼 공구</span></span><span class="nd-rt"><span class="nd-tm">10.10</span></span></a></div><div class="nd-f">최근 30일 알림까지 보여요</div></div><span class="tdiv" aria-hidden="true"></span><button class="pf" aria-haspopup="menu"><span class="av" role="img" aria-label="브랜드 프로필 이미지">IMG</span>○○ 브랜드<svg class="cv" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>
+      <div class="main" style="left:0"><div class="page-t">홈</div></div>
+      
+      <div class="tst-stack">
+        <div class="tst d" role="alert"><span class="tst-ic"><svg aria-hidden="true"><use href="#ic-err"/></svg></span><div class="tst-b"><div class="tst-t">이미 삭제된 항목이에요</div></div><div class="tst-acts"><button type="button" class="tst-x" aria-label="닫기"><svg aria-hidden="true"><use href="#ic-x"/></svg></button></div></div>
+      </div>
+      <div class="callout" style="left:24px;bottom:20px;max-width:360px"><b>종 드롭다운 위</b> · 알림을 눌렀는데 대상이 없을 때. 드롭다운은 열린 채 두어 다른 알림을 바로 누를 수 있게 한다.</div>
+    </div>
+    <div class="stage" style="width:auto;height:460px">
+      <div class="top" style="left:0"><div class="crumb">제안</div><div class="top-r tr2"><button class="bl" aria-label="알림"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg><span class="n"></span></button><span class="tdiv" aria-hidden="true"></span><button class="pf" aria-haspopup="menu"><span class="av" role="img" aria-label="브랜드 프로필 이미지">IMG</span>○○ 브랜드<svg class="cv" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>
+      <div class="main" style="left:0"><div class="page-t">제안</div></div>
+      <div class="dim"></div>
+      <div class="modal"><h4>제안서 보내기 · 미가입</h4><p>아직 가입하지 않은 인플루언서에게는 제안 링크나 안내문을 복사해 DM · 메일로 보내요. 복사해도 창은 닫히지 않아요.</p><div class="ft"><button type="button" class="btn btn-secondary">PDF 내려받기</button><button type="button" class="btn btn-secondary">안내문 복사</button><button type="button" class="btn btn-secondary">링크 복사</button></div></div>
+      <div class="tst-stack">
+        <div class="tst n" role="status"><span class="tst-ic"><svg aria-hidden="true"><use href="#ic-ok"/></svg></span><div class="tst-b"><div class="tst-t">링크를 복사했어요</div></div><div class="tst-acts"><button type="button" class="tst-x" aria-label="닫기"><svg aria-hidden="true"><use href="#ic-x"/></svg></button></div><div class="tst-bar"><i style="width:60%"></i></div></div>
+      </div>
+      <div class="callout" style="left:24px;bottom:20px;max-width:360px"><b>모달 딤 위</b> · 모달 안 동작(링크 복사)의 결과. 모달을 닫는 동작이면 모달을 먼저 닫고 토스트를 띄운다.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════ T6 · 문구 ═════════ -->
+<section class="state" id="T6">
+  <div class="state-bar"><span class="state-id">T6</span><span class="state-label">문구 규칙 · 화면별 목록</span>
+  <span class="state-spec">문구는 <b>무엇이 · 어떻게 됐는지</b>를 과거형으로 · 느낌표 · 이모지 · 「성공!」 같은 말 없음 · 항목명은 「 」 · 건수는 숫자 + 단위(건 · 개) · 제목 30자 안팎(2줄 한계)</span></div>
+  <div class="board">
+    <div class="bd-sub">작성 규칙</div>
+    <table class="tbl">
+      <thead><tr><th style="width:180px">규칙</th><th>이렇게</th><th>이렇게 쓰지 않음</th></tr></thead>
+      <tbody>
+        <tr><td><b>결과를 과거형으로</b></td><td>계약 검토를 요청했어요</td><td>검토 요청 성공! · 요청이 완료되었습니다</td></tr>
+        <tr><td><b>대상을 밝힌다</b></td><td>「비타 세럼 공구」 계약 검토를 요청했어요</td><td>요청했어요</td></tr>
+        <tr><td><b>건수는 숫자로</b></td><td>제안서 2개를 삭제했어요</td><td>선택한 제안서를 모두 삭제했어요</td></tr>
+        <tr><td><b>실패는 원인 + 할 일</b></td><td>저장하지 못했어요 / 네트워크 연결을 확인한 뒤 다시 시도해 주세요</td><td>오류가 발생했습니다 (code 500)</td></tr>
+        <tr><td><b>다음 단계는 설명 줄에</b></td><td>(설명) 운영팀 검토 결과는 알림으로 알려 드려요</td><td>제목에 모두 담아 3줄로 넘김</td></tr>
+        <tr><td><b>말투는 해요체</b></td><td>~했어요 · ~됐어요 · ~해 주세요(디자인 시스템 v1.4)</td><td>~했습니다 · ~되었습니다 · ~됨</td></tr>
+      </tbody>
+    </table>
+
+    <div class="bd-sub">화면별 토스트 목록 <span style="font-weight:400;font-size:11px;color:var(--n-500)">각 화면 파일의 「토스트」 표기를 이 문구로 맞춘다 · 번호 = 시안 목록의 화면 번호</span></div>
+    <table class="tbl">
+      <thead><tr><th style="width:120px">화면</th><th style="width:210px">계기</th><th style="width:70px">유형</th><th>제목 / 설명</th><th style="width:90px">버튼</th></tr></thead>
+      <tbody>
+        <tr><td>03 상품 관리</td><td>[등록] · 목록으로 이동, 맨 위에 새 상품</td><td><span class="badge b-ok">성공</span></td><td>상품을 등록했어요 / 바로 진열돼요</td><td>—</td></tr>
+        <tr><td>03 상품 관리</td><td>[저장] · 그 화면에 남음</td><td><span class="badge b-ok">성공</span></td><td>저장했어요 · 미진열 · 재검토 대기 상품은 「저장했어요 / 운영팀이 다시 검토해요」</td><td>—</td></tr>
+        <tr><td>03 상품 관리</td><td>삭제 창 [삭제] · 목록으로 이동</td><td><span class="badge b-ok">성공</span></td><td>상품을 삭제했어요</td><td>—</td></tr>
+        <tr><td>03a 제안</td><td>[저장]</td><td><span class="badge b-ok">성공</span></td><td>제안서를 저장했어요</td><td>—</td></tr>
+        <tr><td>03a 제안</td><td>보내기 창 [요청 보내기] · [대화방으로 보내기]</td><td><span class="badge b-ok">성공</span></td><td>○○님에게 제안서를 보냈어요 / 보낸 사람 목록에서 회신을 볼 수 있어요</td><td>—</td></tr>
+        <tr><td>03a 제안</td><td>[PDF 내려받기]</td><td><span class="badge b-neu">중립</span></td><td>PDF를 내려받았어요 · 3초 넘게 걸리면 먼저 「제안서 PDF를 만들고 있어요…」(진행 중 · T3)</td><td>—</td></tr>
+        <tr><td>03a 제안</td><td>[링크 복사] · [제안 링크 복사]</td><td><span class="badge b-neu">중립</span></td><td>링크를 복사했어요</td><td>—</td></tr>
+        <tr><td>03a 제안</td><td>[안내문 복사]</td><td><span class="badge b-neu">중립</span></td><td>안내문을 복사했어요</td><td>—</td></tr>
+        <tr><td>03a 제안</td><td>[선택 삭제] → 확인 창 [지우기]</td><td><span class="badge b-ok">성공</span></td><td>제안서 N개를 삭제했어요</td><td>—</td></tr>
+        <tr><td>04 연결·소통</td><td>보낸 요청 [요청 취소] → 확인 창</td><td><span class="badge b-ok">성공</span></td><td>○○님에게 보낸 연결 요청을 취소했어요</td><td>—</td></tr>
+        <tr><td>07 계약 관리</td><td>[검토 요청] → 확인 창</td><td><span class="badge b-ok">성공</span></td><td>「○○ 공구」 계약 검토를 요청했어요 / 운영팀 검토 결과는 알림으로 알려 드려요</td><td>보기</td></tr>
+        <tr><td>07 계약 관리</td><td>종결 계약 「이 조건으로 새 계약 작성」</td><td><span class="badge b-neu">중립</span></td><td>「봄 클렌저 공구」의 조건을 복사했어요</td><td>—</td></tr>
+        <tr><td>07 계약 관리</td><td>작성 중 계약 삭제 → 확인 창(C8)</td><td><span class="badge b-ok">성공</span></td><td>작성 중인 계약을 삭제했어요</td><td>—</td></tr>
+        <tr><td>08 공구 관리</td><td>[기간 연장 요청] → 확인 창</td><td><span class="badge b-info">안내</span></td><td>「○○ 공구」 연장 요청을 보냈어요 / 인플루언서가 수락하면 종료일이 바로 바뀌어요</td><td>—</td></tr>
+        <tr><td>17 문의 관리</td><td>[답변 등록]</td><td><span class="badge b-ok">성공</span></td><td>답변을 등록했어요 / 상품 상세에 질문과 함께 공개됐어요</td><td>—</td></tr>
+        <tr><td>18 기본정보 관리</td><td>브랜드 프로필 [저장]</td><td><span class="badge b-ok">성공</span></td><td>브랜드 프로필을 저장했어요</td><td>—</td></tr>
+        <tr><td>18 기본정보 관리</td><td>세금계산서 이메일 · 담당자·CS [저장]</td><td><span class="badge b-ok">성공</span></td><td>저장했어요</td><td>—</td></tr>
+        <tr><td>18 기본정보 관리</td><td>배송·반품 정책 [저장]</td><td><span class="badge b-ok">성공</span></td><td>배송·반품 정책을 저장했어요 / 이제부터 결제되는 주문에 적용돼요</td><td>—</td></tr>
+        <tr><td>02 홈 · 종</td><td>삭제된 대상의 알림을 누름</td><td><span class="badge" style="background:var(--danger-bg);color:var(--danger-text)">오류</span></td><td>이미 삭제된 항목이에요</td><td>—</td></tr>
+        <tr><td>공통</td><td>네트워크 · 서버 실패</td><td><span class="badge" style="background:var(--danger-bg);color:var(--danger-text)">오류</span></td><td>저장하지 못했어요 / 네트워크 연결을 확인한 뒤 다시 시도해 주세요</td><td>다시 시도</td></tr>
+      </tbody>
+    </table>
+    <div style="margin-top:8px;font-size:11px;color:var(--n-500);line-height:1.7">[토스트를 띄우지 않는 곳 · 12.19 흐름 점검 · 12.20 최종 검토 2-04 · 6회차] 화면이 결과를 바로 보여 주는 동작 — 04 [요청 보내기](「보낸 요청」 탭의 그 줄이 골라진 채 열림) · 대화방 안 [대화방으로 보내기](대화에 제안서 카드가 올라옴) · 대화방 「보내기 취소」(카드 아래 줄이 바뀜) · 03a [복제](사본 수정 화면으로 이동) · [공용 링크 닫기](「12.16에 닫았어요」로 바뀜) · 07 계약 [임시저장](머리의 「임시저장 08.13 14:20」이 바뀜) · 09~13 판매 관리 [N건 송장 등록](목록 위 결과 배너) · 송장 일괄 업로드(결과 창) · 18 기본정보 변경 요청 제출(접수 완료 창 M3). 6회차에 지운 줄: 07 계약 관리 서명 링크 복사 · 09~13 판매 관리 주문번호 복사(화면에 그런 버튼이 없음) · 임시저장 삭제의 [실행 취소](C8 「되돌릴 수 없어요」).</div>
+  </div>
+</section>
+
+<!-- ═════════ T7 · 데모 ═════════ -->
+<section class="state" id="T7">
+  <div class="state-bar"><span class="state-id">T7</span><span class="state-label">인터랙션 데모</span>
+  <span class="state-spec">아래 버튼으로 실제 동작 확인 · 등장 200ms · 퇴장 150ms · 마우스 올리면 멈춤 · 최대 3개 · 같은 문구는 쌓지 않고 타이머만 갱신 · 진행 중은 3초 뒤 결과로 바뀜</span></div>
+  <div class="board" style="padding:14px 16px;margin-bottom:12px">
+    <div class="demo-ctl"><span class="lbl">띄우기</span>
+      <button type="button" class="btn btn-secondary" data-demo="s">성공</button>
+      <button type="button" class="btn btn-secondary" data-demo="sa">성공 + 보기</button>
+      <button type="button" class="btn btn-secondary" data-demo="i">안내</button>
+      <button type="button" class="btn btn-secondary" data-demo="w">주의</button>
+      <button type="button" class="btn btn-secondary" data-demo="d">오류</button>
+      <button type="button" class="btn btn-secondary" data-demo="n">중립(복사)</button>
+      <button type="button" class="btn btn-secondary" data-demo="l">진행 → 완료</button>
+      <span style="flex:1"></span>
+      <button type="button" class="btn btn-secondary" data-demo="clear">모두 닫기</button>
+    </div>
+  </div>
+  <div class="stage" id="demoStage" style="height:440px">
+    <div class="side"><div class="side-brand"><svg viewBox="0 0 1863.4 200" width="112" height="12" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="var(--logo-dark)"/></svg><span class="sfx">파트너센터</span></div><div class="side-nav"><div class="gnb-item"><span class="gn">1</span><span class="gt">홈</span></div><div class="gnb-item"><span class="gn">2</span><span class="gt">상품 관리</span></div><div class="gnb-item"><span class="gn">3</span><span class="gt">제안</span></div><div class="gnb-item"><span class="gn">4</span><span class="gt">연결·소통</span><span class="gcnt">2</span></div><div class="gnb-item"><span class="gn">5</span><span class="gt">계약 관리</span><span class="gcnt">2</span></div><div class="gnb-item"><span class="gn">6</span><span class="gt">공구 관리</span><span class="gcnt">2</span></div><div class="gnb-item active"><span class="gn">7</span><span class="gt">판매 관리</span><span class="gcnt">18</span></div><div class="gnb-item"><span class="gn">8</span><span class="gt">반품·교환 관리</span><span class="gcnt">5</span></div><div class="gnb-item"><span class="gn">9</span><span class="gt">정산 관리</span><span class="gcnt">2</span></div><div class="gnb-item"><span class="gn">10</span><span class="gt">성과 관리</span></div><div class="gnb-item"><span class="gn">11</span><span class="gt">문의 관리</span><span class="gcnt">3</span></div><div class="gnb-item"><span class="gn">12</span><span class="gt">기본정보 관리</span></div></div></div>
+    <div class="top"><div class="crumb">판매 관리</div><div class="top-r tr2"><button class="bl" aria-label="알림"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg><span class="n"></span></button><span class="tdiv" aria-hidden="true"></span><button class="pf" aria-haspopup="menu"><span class="av" role="img" aria-label="브랜드 프로필 이미지">IMG</span>○○ 브랜드<svg class="cv" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>
+    <div class="main">
+      <div class="page-t">판매 관리</div><div class="page-d">버튼을 눌러 오른쪽 위 토스트를 확인해 보세요.</div>
+      <div class="card"><div class="row h"><span></span><span>주문번호 · 상품</span><span>수령인</span><span>송장번호</span><span>상태</span></div><div class="row"><span class="cbx on"></span><span><b>ORD-23651</b> · 수분 크림 50ml</span><span>김*진</span><span>6012 3456 7890</span><span class="badge b-info">배송중</span></div><div class="row"><span class="cbx on"></span><span><b>ORD-23652</b> · 수분 크림 50ml × 2</span><span>이*수</span><span>6012 3456 7891</span><span class="badge b-info">배송중</span></div><div class="row"><span class="cbx on"></span><span><b>ORD-23653</b> · 수분 크림 리필</span><span>박*영</span><span>6012 3456 7892</span><span class="badge b-info">배송중</span></div><div class="row"><span class="cbx"></span><span><b>ORD-23654</b> · 수분 크림 50ml</span><span>최*하</span><span>—</span><span class="badge b-info">상품준비중</span></div><div class="row"><span class="cbx"></span><span><b>ORD-23655</b> · 수분 크림 리필 × 3</span><span>정*민</span><span>—</span><span class="badge b-info">상품준비중</span></div></div>
+    </div>
+    <div class="tst-stack" id="demoStack" aria-live="polite"></div>
+  </div>
+</section>
+
+<script>
+(function(){
+  var stack=document.getElementById('demoStack');
+  var ICON={s:'ic-ok',i:'ic-info',w:'ic-warn',d:'ic-err',n:'ic-ok'};
+  var DUR={s:4000,i:4000,n:4000,w:6000,d:0,l:0};
+  var MAX=3;
+  var P={
+    s:{t:'s',title:'브랜드 프로필을 저장했어요'},
+    sa:{t:'s',title:'「비타 세럼 공구」 계약 검토를 요청했어요',desc:'운영팀 검토 결과는 알림으로 알려 드려요',act:'보기'},
+    i:{t:'i',title:'연장 요청을 보냈어요',desc:'인플루언서가 수락하면 종료일이 바로 바뀌어요'},
+    w:{t:'w',title:'일부만 처리했어요',desc:'처리하지 못한 1건은 목록에 남겨 뒀어요',act:'확인'},
+    d:{t:'d',title:'저장하지 못했어요',desc:'네트워크 연결을 확인한 뒤 다시 시도해 주세요',act:'다시 시도'},
+    n:{t:'n',title:'링크를 복사했어요'}
+  };
+  function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+  function render(el,o){
+    el.className='tst '+o.t;
+    el.setAttribute('role',o.t==='d'?'alert':'status');
+    var ic=o.t==='l'?'<span class="tst-ic"><span></span></span>':'<span class="tst-ic"><svg aria-hidden="true"><use href="#'+ICON[o.t]+'"/></svg></span>';
+    var acts='';
+    if(o.t!=='l'){acts='<div class="tst-acts">'+(o.act?'<button type="button" class="tst-a">'+esc(o.act)+'</button>':'')+'<button type="button" class="tst-x" aria-label="닫기"><svg aria-hidden="true"><use href="#ic-x"/></svg></button></div>';}
+    el.innerHTML=ic+'<div class="tst-b"><div class="tst-t">'+esc(o.title)+'</div>'+(o.desc?'<div class="tst-d">'+esc(o.desc)+'</div>':'')+'</div>'+acts;
+    var dur=DUR[o.t]; if(dur&&o.act) dur=Math.max(dur,6000);
+    el._dur=dur; el._left=dur; el._key=o.title;
+    if(dur){var bar=document.createElement('div');bar.className='tst-bar';bar.innerHTML='<i></i>';el.appendChild(bar);el._bar=bar.firstChild;}
+    var x=el.querySelector('.tst-x'); if(x) x.onclick=function(){close(el);};
+    var a=el.querySelector('.tst-a'); if(a) a.onclick=function(){
+      if(o.act==='다시 시도'){toLoading(el,{t:'s',title:'저장했어요',loadingTitle:'저장하고 있어요…'});}
+      else close(el);
+    };
+  }
+  function tick(el){
+    if(!el._dur||el._paused||el._closing) return;
+    var now=Date.now(); el._left-=now-el._last; el._last=now;
+    if(el._bar) el._bar.style.width=Math.max(0,el._left/el._dur*100)+'%';
+    if(el._left<=0){close(el);return;}
+    el._raf=requestAnimationFrame(function(){tick(el);});
+  }
+  function start(el){cancelAnimationFrame(el._raf); if(!el._dur) return; el._last=Date.now(); el._raf=requestAnimationFrame(function(){tick(el);});}
+  function close(el){
+    if(el._closing) return; el._closing=true; cancelAnimationFrame(el._raf);
+    el.classList.remove('enter'); el.classList.add('leave');
+    setTimeout(function(){ if(el.parentNode) el.parentNode.removeChild(el); },150);
+  }
+  function live(){return Array.prototype.filter.call(stack.children,function(e){return !e._closing;});}
+  function trim(){
+    var items=live();
+    while(items.length>MAX){
+      var victim=null;
+      for(var k=items.length-1;k>=0;k--){ if(!items[k].classList.contains('d')){victim=items[k];break;} }
+      if(!victim) victim=items[items.length-1];
+      close(victim); items=live();
+    }
+  }
+  function show(o){
+    var dup=live().filter(function(e){return e._key===o.title;})[0];
+    if(dup){ dup._left=dup._dur; start(dup); return dup; }
+    var el=document.createElement('div');
+    render(el,o); el.classList.add('enter');
+    el.addEventListener('mouseenter',function(){el._paused=true;el.classList.add('hover');});
+    el.addEventListener('mouseleave',function(){el._paused=false;el.classList.remove('hover');start(el);});
+    el.addEventListener('focusin',function(){el._paused=true;});
+    el.addEventListener('focusout',function(){el._paused=false;start(el);});
+    stack.insertBefore(el,stack.firstChild);
+    trim(); start(el); return el;
+  }
+  function toLoading(el,done){
+    render(el,{t:'l',title:done.loadingTitle,desc:done.loadingDesc||''});
+    if(el.className.indexOf('enter')<0) el.classList.add('enter');
+    setTimeout(function(){ render(el,done); start(el); },3000);
+  }
+  document.querySelectorAll('[data-demo]').forEach(function(b){
+    b.addEventListener('click',function(){
+      var k=b.getAttribute('data-demo');
+      if(k==='clear'){live().forEach(close);return;}
+      if(k==='l'){var el=show({t:'l',title:'제안서 PDF를 만들고 있어요…',desc:'다 만들면 바로 내려받아져요'}); toLoading(el,{t:'n',title:'PDF를 내려받았어요',loadingTitle:'제안서 PDF를 만들고 있어요…',loadingDesc:'다 만들면 바로 내려받아져요'}); return;}
+      show(P[k]);
+    });
+  });
+  document.addEventListener('keydown',function(e){ if(e.key==='Escape'){var f=live()[0]; if(f) close(f);} });
+})();
+</script>
+</body>
+</html>

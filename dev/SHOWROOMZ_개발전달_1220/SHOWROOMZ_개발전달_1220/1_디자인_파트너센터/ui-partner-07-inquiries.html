@@ -1,0 +1,1078 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>ui-partner-07-inquiries — 파트너센터 문의 관리 rev.6</title>
+<meta name="claude:search" content="파트너센터 문의 관리 rev.6 · 상품 문의 · 답변 · 비밀글 · 삭제 요청 · 답변 템플릿 · 최종 검토 5회차">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css">
+<style>
+:root{
+  --n-50:#FAFAFB; --n-100:#F1F2F4; --n-200:#E4E5E9; --n-300:#C7C9D1;
+  --n-400:#A8ACB4; --n-500:#7B7F89; --n-600:#5B5F68; --n-700:#3A3D45; --n-900:#1A1B1F;
+  --accent-50:#EEF1FC; --accent-100:#DCE2F8; --accent-500:#3B5BDB; --accent-600:#2E48B0;
+  --info-bg:#E9EAF6; --info-text:#3B5BDB;
+  --success-bg:#E4F1EA; --success-text:#1F7A54;
+  --warning-bg:#F3E7D2; --warning-text:#8F6620;
+  --danger-bg:#FBE6E6; --danger-text:#B23434;
+  --neutral-bg:#F1F2F4; --neutral-text:#5B5F68;
+  --fs-h1:20px; --fs-h2:16px; --fs-h3:13px; --fs-body:13px; --fs-caption:12px; --fs-micro:11px;
+  --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:20px; --sp-6:24px;
+  --r-sm:6px; --r-md:8px; --r-pill:10px;
+  --shadow-popover:0 8px 24px rgba(26,27,31,0.12), 0 2px 6px rgba(26,27,31,0.08);
+  --logo-dark:#1A1B1F;
+  --pt-sidebar-w:240px; --pt-topbar-h:56px; --pt-pad:24px;
+}
+*{box-sizing:border-box;}
+body{font-family:'Pretendard',-apple-system,BlinkMacSystemFont,'Malgun Gothic','맑은 고딕',sans-serif;
+  margin:0;padding:32px;background:var(--n-200);color:var(--n-900);font-size:var(--fs-body);line-height:1.6;}
+.doc-head{max-width:1440px;margin:0 auto 24px;}
+.doc-head h1{font-size:var(--fs-h1);font-weight:600;margin:0 0 4px;}
+.doc-head .meta{font-size:var(--fs-caption);color:var(--n-600);margin:0;}
+.rule{font-size:var(--fs-micro);color:var(--n-600);background:#fff;border:1px solid var(--n-300);
+  border-radius:var(--r-sm);padding:10px 12px;margin-top:12px;line-height:1.8;}
+.rule b{color:var(--n-900);} .rule .new{color:var(--accent-600);font-weight:600;}
+.rule code{font-family:ui-monospace,monospace;background:var(--n-100);padding:1px 5px;border-radius:4px;}
+.rule .wait{color:var(--danger-text);font-weight:600;}
+.state{max-width:1440px;margin:0 auto 32px;}
+.state-bar{display:flex;align-items:center;gap:8px;padding:0 0 8px;flex-wrap:wrap;}
+.state-id{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 5px;
+  background:var(--n-900);color:#fff;border-radius:var(--r-sm);font-size:var(--fs-micro);font-weight:600;}
+.state-label{font-size:var(--fs-h3);font-weight:600;}
+.state-spec{font-size:var(--fs-micro);color:var(--n-600);} .state-spec b{color:var(--n-900);}
+.stage{position:relative;width:1440px;min-height:1024px;background:var(--n-50);
+  border:1px solid var(--n-300);border-radius:var(--r-md);overflow:hidden;}
+
+/* ══ 사이드바(플랫 리스트, 서브메뉴 없음) ══ */
+.side{position:absolute;left:0;top:0;bottom:0;width:var(--pt-sidebar-w);background:var(--n-100);
+  border-right:1px solid var(--n-200);display:flex;flex-direction:column;}
+.side-brand{height:var(--pt-topbar-h);display:flex;align-items:center;gap:8px;padding:0 var(--sp-4);
+  border-bottom:1px solid var(--n-200);flex-shrink:0;}
+.side-brand .sfx{font-size:var(--fs-micro);color:var(--n-500);font-weight:500;
+  border-left:1px solid var(--n-300);padding-left:8px;margin-left:2px;}
+.side-nav{flex:1;padding:var(--sp-2) var(--sp-2);}
+.gnb-item{display:flex;align-items:center;gap:8px;font-size:var(--fs-caption);color:var(--n-600);
+  padding:9px 10px;border-radius:var(--r-sm);margin-bottom:2px;}
+.gnb-item .gn{width:15px;color:var(--n-400);font-size:var(--fs-micro);text-align:center;flex-shrink:0;}
+.gnb-item .gt{flex:1;}
+.gnb-item .gcnt{font-size:10px;font-weight:600;background:var(--n-200);color:var(--n-700);
+  border-radius:9px;min-width:18px;height:18px;padding:0 5px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;}
+.gnb-item.active{background:var(--accent-500);color:#fff;font-weight:500;}
+.gnb-item.active .gn{color:rgba(255,255,255,.8);}
+.gnb-item.active .gcnt{background:rgba(255,255,255,.24);color:#fff;}
+
+/* ══ 탑바 ══ */
+.top{position:absolute;left:var(--pt-sidebar-w);right:0;top:0;height:var(--pt-topbar-h);background:#fff;
+  border-bottom:1px solid var(--n-200);display:flex;align-items:center;justify-content:space-between;
+  padding:0 var(--pt-pad);}
+.crumb{font-size:var(--fs-h2);font-weight:600;}
+.crumb .c-sub{font-size:var(--fs-caption);color:var(--n-500);font-weight:400;margin-left:6px;}
+.brand-chip{display:flex;align-items:center;gap:7px;font-size:var(--fs-caption);color:var(--n-600);}
+.brand-chip .st{font-size:var(--fs-micro);font-weight:500;padding:2px 9px;border-radius:var(--r-pill);
+  background:var(--success-bg);color:var(--success-text);}
+
+/* ══ 본문 ══ */
+.main{position:absolute;left:var(--pt-sidebar-w);right:0;top:var(--pt-topbar-h);bottom:0;
+  overflow-y:auto;padding:var(--pt-pad);}
+.page-h{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:var(--sp-4);}
+.page-t{font-size:var(--fs-h1);font-weight:600;}
+.page-d{font-size:var(--fs-caption);color:var(--n-600);margin-top:2px;}
+.navgrp{display:flex;align-items:center;gap:6px;}
+.nav-btn{display:inline-flex;align-items:center;gap:5px;font-size:var(--fs-caption);font-weight:500;
+  color:var(--n-700);padding:0 12px;height:32px;background:#fff;border:1px solid var(--n-300);
+  border-radius:var(--r-sm);white-space:nowrap;cursor:pointer;}
+.nav-btn:hover{background:var(--n-100);color:var(--n-900);border-color:var(--n-400);}
+.nav-sep{width:1px;height:18px;background:var(--n-300);margin:0 2px;}
+
+/* ══ 버튼 ══ */
+.btn{font-family:inherit;font-size:var(--fs-caption);font-weight:500;border-radius:var(--r-sm);
+  padding:0 14px;height:32px;display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  border:none;cursor:pointer;white-space:nowrap;}
+.btn-primary{background:var(--accent-500);color:#fff;}
+.btn-primary:disabled{background:var(--n-100);color:var(--n-400);border:1px solid var(--n-200);cursor:not-allowed;}
+.btn-secondary{background:#fff;color:var(--n-900);border:1px solid var(--n-300);}
+.btn-secondary:disabled{background:var(--n-100);color:var(--n-400);border-color:var(--n-200);cursor:not-allowed;}
+.btn-ghost{background:transparent;color:var(--n-600);}
+.btn-danger{background:#fff;color:var(--danger-text);border:1px solid #E9C9C9;}
+.btn-danger:hover{background:var(--danger-bg);}
+.btn-danger-solid{background:var(--danger-text);color:#fff;}
+.btn-danger-solid:disabled{background:var(--n-200);color:var(--n-400);cursor:not-allowed;}
+
+/* ══ 입력 ══ */
+.inp,.sel,.ta{font-family:inherit;font-size:var(--fs-body);padding:8px 12px;
+  border-radius:var(--r-sm);border:1px solid var(--n-300);background:#fff;color:var(--n-900);height:36px;}
+.inp:focus,.sel:focus,.ta:focus{outline:none;border-color:var(--accent-500);box-shadow:0 0 0 3px var(--accent-50);}
+.inp:disabled,.sel:disabled,.ta:disabled{background:var(--n-100);color:var(--n-500);cursor:not-allowed;}
+.inp::placeholder,.ta::placeholder{color:var(--n-400);}
+.ta{height:auto;min-height:104px;resize:vertical;line-height:1.65;padding-top:9px;width:100%;}
+.ta-wrap{display:flex;flex-direction:column;}
+.ta-count{align-self:flex-end;font-size:var(--fs-micro);color:var(--n-400);margin-top:6px;letter-spacing:.2px;}
+.ta-count.max{color:var(--n-700);font-weight:600;}
+
+/* ══ 배지 ══ */
+.badge{display:inline-flex;align-items:center;gap:5px;font-size:var(--fs-micro);font-weight:500;
+  padding:2px 9px;border-radius:var(--r-pill);white-space:nowrap;}
+.badge::before{content:"";width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.75;}
+.badge.nodot::before{display:none;}
+.b-success{background:var(--success-bg);color:var(--success-text);}
+.b-danger{background:var(--danger-bg);color:var(--danger-text);}
+.b-neutral{background:var(--neutral-bg);color:var(--neutral-text);}
+.b-info{background:var(--info-bg);color:var(--info-text);}
+.b-warning{background:var(--warning-bg);color:var(--warning-text);}
+
+/* ══ 상태 탭(배타적 단일선택) ══ */
+.tabs{display:flex;gap:0;border-bottom:1px solid var(--n-200);margin-bottom:var(--sp-4);}
+.tab{font-size:var(--fs-caption);color:var(--n-500);padding:9px 2px;margin-right:22px;cursor:pointer;
+  border-bottom:2px solid transparent;display:flex;align-items:center;gap:6px;}
+.tab:hover:not(.active){color:var(--n-700);}
+.tab.active{color:var(--accent-500);border-bottom-color:var(--accent-500);font-weight:500;}
+.tab .tn{font-size:10px;background:var(--n-100);color:var(--n-600);border-radius:8px;padding:0 5px;}
+.tab.active .tn{background:var(--accent-50);color:var(--accent-600);}
+
+/* ══ 필터 영역(다중선택) ══ */
+.filter-panel{position:relative;background:#fff;border:1px solid var(--n-200);border-radius:var(--r-md);
+  padding:20px 16px;display:flex;flex-direction:column;gap:16px;margin-bottom:var(--sp-4);}
+.fp-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;}
+.search{display:flex;gap:6px;}
+.search .btn{height:36px;}
+.fp-glabel{font-size:var(--fs-micro);color:var(--n-400);font-weight:600;flex-shrink:0;width:58px;}
+.fp-item{display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:var(--fs-caption);color:var(--n-600);}
+.fp-box{width:15px;height:15px;border:1.5px solid var(--n-300);border-radius:4px;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;background:#fff;}
+.fp-box svg{width:9px;height:9px;display:none;}
+.fp-item.on .fp-box{background:var(--accent-500);border-color:var(--accent-500);}
+.fp-item.on .fp-box svg{display:block;}
+.fp-item.on{color:var(--n-900);font-weight:500;}
+.fp-n{font-size:var(--fs-micro);color:var(--n-400);}
+.fp-reset{position:absolute;top:17px;right:14px;display:inline-flex;align-items:center;gap:5px;
+  height:26px;padding:0 10px;border:1px solid var(--n-300);border-radius:var(--r-sm);background:#fff;
+  color:var(--n-500);font-size:var(--fs-micro);font-weight:500;cursor:pointer;}
+.fp-reset:hover{background:var(--n-100);color:var(--n-700);border-color:var(--n-400);}
+.fp-reset svg{width:11px;height:11px;}
+
+/* ══ 목록 ══ */
+.tbar{display:flex;align-items:center;justify-content:space-between;padding:10px var(--sp-4);border-bottom:1px solid var(--n-200);}
+.tbar-l{font-size:var(--fs-caption);color:var(--n-600);}
+.tbar-l b{color:var(--n-900);}
+.tbar-r{display:flex;align-items:center;gap:8px;}
+.sel-sm{font-family:inherit;font-size:var(--fs-caption);height:28px;padding:0 22px 0 8px;
+  border:1px solid var(--n-300);border-radius:var(--r-sm);background:#fff;color:var(--n-700);
+  appearance:none;-webkit-appearance:none;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='9' height='5'><path d='M0 0L4.5 5L9 0Z' fill='%237B7F89'/></svg>");
+  background-repeat:no-repeat;background-position:right 8px center;cursor:pointer;}
+.tcard{background:#fff;border:1px solid var(--n-200);border-radius:var(--r-md);overflow:hidden;}
+table{width:100%;border-collapse:collapse;table-layout:fixed;}
+thead td{background:var(--n-100);color:var(--n-600);font-size:var(--fs-micro);font-weight:600;
+  padding:11px 16px;white-space:nowrap;border-bottom:1px solid var(--n-200);letter-spacing:.2px;}
+tbody td{padding:13px 16px;font-size:var(--fs-caption);border-top:1px solid var(--n-100);vertical-align:middle;}
+tbody tr:first-child td{border-top:none;}
+tbody tr{cursor:pointer;}
+tbody tr:hover{background:var(--accent-50);}
+tbody tr:hover .t-q{color:var(--accent-600);}
+.t-c{text-align:center;}
+.tnum{font-variant-numeric:tabular-nums;}
+.t-q{font-weight:500;color:var(--n-900);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.t-prod{color:var(--n-700);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.t-date{color:var(--n-500);white-space:nowrap;}
+.pager{display:flex;align-items:center;justify-content:center;gap:4px;padding:12px;border-top:1px solid var(--n-200);}
+.page-item{min-width:26px;height:26px;padding:0 6px;display:flex;align-items:center;justify-content:center;
+  border-radius:var(--r-sm);font-size:var(--fs-caption);color:var(--n-600);cursor:pointer;}
+.page-item:hover:not(.active){background:var(--n-100);}
+.page-item.active{background:var(--accent-500);color:#fff;font-weight:500;}
+.empty{padding:72px 24px;text-align:center;}
+.empty-t{font-size:var(--fs-h3);font-weight:600;color:var(--n-700);margin-bottom:4px;}
+.empty-d{font-size:var(--fs-caption);color:var(--n-500);}
+
+/* ══ 상세 ══ */
+.detail{display:grid;grid-template-columns:1fr 320px;gap:var(--sp-4);align-items:start;}
+.card{background:#fff;border:1px solid var(--n-200);border-radius:var(--r-md);margin-bottom:var(--sp-4);}
+.card:last-child{margin-bottom:0;}
+.card-h{font-size:var(--fs-h3);font-weight:600;padding:11px var(--sp-4);border-bottom:1px solid var(--n-200);
+  background:var(--n-50);border-radius:var(--r-md) var(--r-md) 0 0;display:flex;align-items:center;
+  justify-content:space-between;gap:8px;}
+.card-h .ch-n{font-size:var(--fs-micro);color:var(--n-500);font-weight:400;}
+.card-b{padding:var(--sp-4);}
+
+/* 상세 필드 행 — 라벨 140px · 행 패딩 9px (3서피스 공통 규격) */
+.frow{display:flex;gap:var(--sp-3);padding:9px 0;border-bottom:1px solid var(--n-100);font-size:var(--fs-caption);}
+.frow:last-child{border-bottom:none;}
+.frow:first-child{padding-top:0;}
+.fk{width:140px;flex-shrink:0;color:var(--n-500);}
+.fv{flex:1;color:var(--n-900);min-width:0;}
+.fv .fsub{color:var(--n-500);font-size:var(--fs-micro);margin-top:2px;}
+.flink{color:var(--n-600);text-decoration:underline;text-underline-offset:2px;cursor:pointer;}
+.flink:hover{color:var(--accent-600);}
+
+/* 문답 스레드 */
+.thread{display:flex;flex-direction:column;gap:10px;}
+.tmsg{border:1px solid var(--n-200);border-radius:var(--r-sm);padding:12px 14px;
+  font-size:var(--fs-caption);line-height:1.75;color:var(--n-700);}
+.tmsg.me{background:var(--accent-50);border-color:var(--accent-100);}
+.tmsg .who{font-size:var(--fs-micro);font-weight:600;color:var(--n-700);margin-bottom:5px;
+  display:flex;align-items:center;gap:6px;}
+.tmsg .who .wt{font-weight:400;color:var(--n-500);}
+.tatt{display:flex;gap:8px;margin-top:10px;}
+.tthumb{width:72px;height:72px;border-radius:var(--r-sm);border:1px solid var(--n-200);
+  background:var(--n-100);color:var(--n-400);font-size:var(--fs-micro);flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;cursor:pointer;}
+.tthumb:hover{border-color:var(--accent-500);color:var(--accent-600);}
+.tatt-n{font-size:var(--fs-micro);color:var(--n-500);margin-top:10px;}
+.ans-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:var(--sp-3);}
+
+/* 안내 배너 */
+.notice{display:flex;gap:8px;border-radius:var(--r-sm);padding:11px 13px;font-size:var(--fs-micro);line-height:1.6;}
+.notice.info{background:var(--info-bg);color:var(--info-text);}
+.notice.warn{background:var(--warning-bg);color:var(--warning-text);}
+.notice.danger{background:var(--danger-bg);color:var(--danger-text);}
+.notice.neutral{background:var(--n-100);color:var(--n-600);}
+.notice b{font-weight:600;}
+
+/* 우측 처리 카드 */
+.st-now{padding:var(--sp-4);}
+.st-line{display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding-bottom:var(--sp-3);border-bottom:1px solid var(--n-100);}
+.st-lbl{font-size:var(--fs-caption);color:var(--n-500);flex-shrink:0;}
+.st-meta{padding-top:var(--sp-2);}
+.mrow{display:flex;justify-content:space-between;gap:10px;padding:7px 0;font-size:var(--fs-caption);
+  border-bottom:1px solid var(--n-100);}
+.mrow:last-child{border-bottom:none;}
+.mk{color:var(--n-500);} .mv{color:var(--n-900);font-weight:500;text-align:right;}
+.mv.warn{color:var(--warning-text);}
+.st-acts{display:flex;gap:8px;margin-top:var(--sp-4);}
+.st-acts .btn{flex:1;}
+.st-hint{font-size:var(--fs-micro);color:var(--n-500);margin-top:10px;line-height:1.55;}
+.st-rsn{padding:9px 0 0;border-top:1px solid var(--n-100);margin-top:var(--sp-2);}
+.st-rsn .rk{font-size:var(--fs-micro);color:var(--n-500);display:block;margin-bottom:3px;}
+.st-rsn .rv{font-size:var(--fs-caption);color:var(--n-900);line-height:1.6;}
+.hist{padding:var(--sp-2) var(--sp-4) var(--sp-3);}
+.hitem{display:flex;gap:10px;padding:9px 0;}
+.hdot{width:7px;height:7px;border-radius:50%;background:var(--n-300);margin-top:6px;flex-shrink:0;}
+.hdot.h-info{background:var(--info-text);}
+.hdot.h-success{background:var(--success-text);}
+.hdot.h-warning{background:var(--warning-text);}
+.hdot.h-danger{background:var(--danger-text);}
+.htxt{font-size:var(--fs-caption);}
+.hmeta{font-size:var(--fs-micro);color:var(--n-500);}
+
+/* 모달 */
+.overlay{position:absolute;inset:0;background:rgba(26,27,31,.4);display:flex;align-items:center;justify-content:center;}
+.modal{width:520px;background:#fff;border-radius:var(--r-md);box-shadow:var(--shadow-popover);overflow:hidden;}
+.modal-h{font-size:var(--fs-h3);font-weight:600;padding:14px var(--sp-5);border-bottom:1px solid var(--n-200);
+  display:flex;align-items:center;justify-content:space-between;}
+.modal-x{color:var(--n-400);cursor:pointer;}
+.modal-b{padding:var(--sp-5);font-size:var(--fs-caption);color:var(--n-700);line-height:1.7;}
+.modal-f{padding:12px var(--sp-5);border-top:1px solid var(--n-200);display:flex;justify-content:flex-end;gap:8px;}
+.mlabel{display:block;font-size:var(--fs-caption);font-weight:500;color:var(--n-600);margin:var(--sp-4) 0 4px;}
+.modal-b > .mlabel:first-child{margin-top:0;}
+.mlabel .req{color:var(--danger-text);margin-left:2px;}
+.mlabel .opt{color:var(--n-400);margin-left:4px;font-weight:400;}
+.msel,.mta{width:100%;font-family:inherit;font-size:var(--fs-body);border:1px solid var(--n-300);
+  border-radius:var(--r-sm);background:#fff;color:var(--n-900);padding:6px 10px;}
+.msel:focus,.mta:focus{outline:none;border-color:var(--accent-500);box-shadow:0 0 0 3px var(--accent-50);}
+.msel{height:32px;appearance:none;-webkit-appearance:none;padding-right:32px;cursor:pointer;
+  background-image:url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6' fill='none'%3E%3Cpath d='M1 1L5 5L9 1' stroke='%235B5F68' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 10px center;}
+.mta{min-height:88px;resize:vertical;line-height:1.6;height:auto;padding-top:7px;}
+.mhint{font-size:var(--fs-micro);color:var(--n-500);margin-top:6px;}
+.mwarn{display:flex;gap:8px;background:var(--info-bg);border-radius:var(--r-sm);padding:10px 12px;
+  font-size:var(--fs-micro);color:var(--info-text);line-height:1.6;margin-top:var(--sp-4);}
+
+/* ══ rev.5 · 파트너센터 공통 틀(왼쪽 카드 + 오른쪽 고정 패널 · 조회 1줄 · 행 칩 1개) ══ */
+.sx .ph{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px;}
+.sx .ph .t{font-size:20px;font-weight:700;color:var(--n-900);}
+.sx .ph .d{font-size:var(--fs-caption);color:var(--n-500);margin-top:4px;}
+.sx .ck-3{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start;}
+.sx .v3{display:flex;flex-direction:column;gap:12px;}
+.sx .v3c{background:#fff;border:1px solid var(--n-200);border-radius:var(--r-md);}
+.sx .v3h{display:flex;justify-content:space-between;align-items:center;padding:14px 20px 0;}
+.sx .v3h h3{margin:0;font-size:14px;font-weight:600;color:var(--n-900);}
+.sx .v3h .m{font-size:var(--fs-caption);color:var(--n-500);}
+.sx .v3b{padding:12px 20px 16px;}
+.sx .lead{font-size:15px;font-weight:600;color:var(--n-900);margin:0 0 12px;line-height:1.45;}
+.sx .lead b{color:var(--accent-600);font-weight:600;}
+.sx .foot{font-size:var(--fs-caption);color:var(--n-500);padding-top:10px;line-height:1.5;}
+.sx .foot a{color:var(--accent-600);}
+.sx .wf{width:100%;border-collapse:collapse;font-size:var(--fs-body);}
+.sx .wf td{padding:9px 0;border-bottom:1px solid var(--n-100);color:var(--n-700);}
+.sx .wf td.r{text-align:right;font-variant-numeric:tabular-nums;color:var(--n-900);font-weight:500;white-space:nowrap;}
+.sx .wf td small{display:block;font-size:var(--fs-caption);color:var(--n-500);margin-top:2px;font-weight:400;}
+.sx .wf td.r i{font-style:normal;font-size:var(--fs-caption);color:var(--n-500);font-weight:400;margin-left:8px;}
+.sx .wf tr.minus td.r{color:var(--n-600);}
+.sx .wf tr.sub td{font-weight:600;color:var(--n-900);border-top:1px solid var(--n-200);}
+.sx .wf tr.tot td{font-weight:700;color:var(--n-900);font-size:16px;border-bottom:none;border-top:2px solid var(--n-900);padding-top:12px;}
+.sx .wf tr:last-child td{border-bottom:none;}
+.sx .tb{width:100%;border-collapse:collapse;font-size:var(--fs-body);}
+.sx .tb th{font-weight:500;font-size:var(--fs-caption);color:var(--n-500);text-align:left;padding:8px 0;border-bottom:1px solid var(--n-200);}
+.sx .tb td{padding:10px 0;border-bottom:1px solid var(--n-100);color:var(--n-700);}
+.sx .tb tr:last-child td{border-bottom:none;}
+.sx .tb .r{text-align:right;font-variant-numeric:tabular-nums;}
+.sx .tb td.r b{font-weight:600;color:var(--n-900);}
+.sx .tb td .ex{display:block;font-size:var(--fs-caption);color:var(--n-500);margin-top:2px;}
+.sx .tb tr.off td{color:var(--n-500);}
+.sx .inf{display:grid;grid-template-columns:110px 1fr;gap:8px 12px;font-size:var(--fs-body);}
+.sx .inf span{color:var(--n-600);}
+.sx .inf b{font-weight:500;color:var(--n-900);font-variant-numeric:tabular-nums;}
+.sx .ck-side{position:sticky;top:16px;}
+.sx .ck-card{background:#fff;border:1px solid var(--n-200);border-radius:var(--r-md);}
+.sx .ck-card.pad{padding:16px 18px;}
+.sx .ck-st{display:flex;flex-direction:column;align-items:flex-start;gap:4px;}
+.sx .ck-st b{font-size:var(--fs-h2);font-weight:600;margin-top:4px;}
+.sx .ck-st span:not(.ck-dd){font-size:var(--fs-caption);color:var(--n-600);}
+.sx .ck-dd{display:inline-flex;align-items:center;justify-content:center;min-width:44px;height:28px;padding:0 8px;border-radius:var(--r-sm);background:var(--warning-bg);color:var(--warning-text);font-weight:700;font-size:var(--fs-caption);}
+.sx .ck-dd.info{background:var(--info-bg);color:var(--info-text);}
+.sx .amt{margin-top:14px;padding-top:12px;border-top:1px solid var(--n-100);}
+.sx .amt .lb{font-size:var(--fs-caption);color:var(--n-600);}
+.sx .amt .big{font-size:24px;font-weight:700;color:var(--n-900);font-variant-numeric:tabular-nums;margin:2px 0 4px;}
+.sx .amt .row{display:flex;justify-content:space-between;padding:4px 0;font-size:var(--fs-caption);}
+.sx .amt .row span{color:var(--n-600);}
+.sx .amt .row b{font-weight:500;font-variant-numeric:tabular-nums;}
+.sx .ck-steps{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-direction:column;gap:2px;}
+.sx .ck-steps li{position:relative;padding:4px 0 4px 20px;font-size:var(--fs-caption);color:var(--n-500);display:flex;justify-content:space-between;}
+.sx .ck-steps li span{font-size:var(--fs-micro);}
+.sx .ck-steps li::before{content:"";position:absolute;left:2px;top:10px;width:9px;height:9px;border-radius:50%;border:1.5px solid var(--n-300);background:#fff;}
+.sx .ck-steps li.d{color:var(--n-700);}
+.sx .ck-steps li.d::before{background:var(--success-text);border-color:var(--success-text);}
+.sx .ck-steps li.c{color:var(--accent-600);font-weight:600;}
+.sx .ck-steps li.c::before{background:var(--accent-500);border-color:var(--accent-500);}
+.sx .ck-sbtn{display:flex;flex-direction:column;gap:8px;margin-top:14px;}
+.sx .ck-sbtn .btn{width:100%;justify-content:center;}
+.sx .ck-fine{font-size:var(--fs-micro);color:var(--n-500);margin-top:10px;line-height:1.6;}
+.sx .ck-gt{font-size:var(--fs-micro);font-weight:600;color:var(--n-500);padding:0 0 8px;}
+.sx .ck-hist{list-style:none;margin:0;padding:0;}
+.sx .ck-hist li{display:flex;justify-content:space-between;gap:12px;font-size:var(--fs-caption);padding:6px 0;border-bottom:1px solid var(--n-100);}
+.sx .ck-hist li:last-child{border:none;}
+.sx .ck-hist b{font-weight:500;}
+.sx .ck-hist span{color:var(--n-500);font-variant-numeric:tabular-nums;white-space:nowrap;}
+.sx .ck-file{background:var(--n-50);border-radius:var(--r-sm);padding:10px 12px;margin-top:12px;display:flex;flex-direction:column;gap:2px;}
+.sx .ck-file span{font-size:var(--fs-micro);color:var(--n-500);}
+.sx .ck-file b{font-size:var(--fs-caption);font-weight:600;}
+.sx .ck-file a{font-size:var(--fs-caption);color:var(--accent-600);text-decoration:none;margin-top:4px;}
+.sx .dlb{font-family:inherit;font-size:var(--fs-caption);height:28px;padding:0 10px;border:1px solid var(--n-300);border-radius:var(--r-sm);background:#fff;color:var(--n-900);cursor:pointer;}
+.sx .dlb:disabled{background:var(--n-100);color:var(--n-400);border-color:var(--n-200);cursor:not-allowed;}
+.sx .empty-line{font-size:var(--fs-caption);color:var(--n-500);padding:4px 0 2px;}
+.sx .tb.it td:nth-child(2){white-space:nowrap;}
+.sx .tb.pf th:first-child{width:56%;}
+.sx .tb.pf th:last-child{width:90px;}
+.sx .ck-doc{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--n-100);}
+.sx .ck-gt+.ck-doc{border-top:none;padding-top:0;}
+.sx .ck-doc:last-child{padding-bottom:0;}
+.sx .ck-doc div{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;}
+.sx .ck-doc b{font-size:var(--fs-caption);font-weight:600;}
+.sx .ck-doc span{font-size:var(--fs-micro);color:var(--n-500);}
+.sx .ck-doc span:first-of-type{color:var(--n-700);}
+.mdl-tgt{background:var(--n-50);border-radius:var(--r-sm);padding:10px 12px;margin-bottom:16px;line-height:1.6;color:var(--n-600);}
+.mdl-tgt b{color:var(--n-900);font-weight:600;}
+.mdl-p{margin:12px 0 0;font-size:var(--fs-micro);color:var(--n-600);line-height:1.6;}
+.sx .ph .a{display:flex;gap:8px;align-items:center;}
+.sx .ph .t{display:flex;align-items:center;gap:8px;}
+.sx .btn:disabled,.btn-primary:disabled{background:var(--n-100);color:var(--n-400);border-color:var(--n-200);cursor:not-allowed;}
+.sx .qtext{font-size:15px;font-weight:600;color:var(--n-900);line-height:1.6;margin:0 0 14px;}
+.sx .qimg{display:flex;gap:8px;margin:0 0 14px;}
+.sx .qimg span{width:72px;height:72px;border-radius:var(--r-sm);background:var(--n-100);border:1px solid var(--n-200);display:flex;align-items:center;justify-content:center;font-size:var(--fs-micro);color:var(--n-500);}
+.sx .inf a{color:var(--accent-600);font-weight:400;margin-left:8px;font-size:var(--fs-caption);}
+.sx .ata{width:100%;min-height:132px;font-family:inherit;font-size:var(--fs-body);line-height:1.6;border:1px solid var(--n-300);border-radius:var(--r-sm);padding:9px 11px;color:var(--n-900);resize:vertical;box-sizing:border-box;}
+.sx .ata.sm{min-height:44px;height:36px;resize:none;padding:7px 11px;}
+.sx .arow{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;position:relative;}
+.sx .acnt{font-size:var(--fs-micro);color:var(--n-500);font-variant-numeric:tabular-nums;text-align:right;margin-top:4px;}
+.sx .acnt.max{color:var(--warning-text);font-weight:600;}
+.sx .aread{font-size:var(--fs-body);color:var(--n-900);line-height:1.7;margin:0;}
+.sx .tpl{font-family:inherit;font-size:var(--fs-caption);height:30px;padding:0 28px 0 10px;border:1px solid var(--n-300);border-radius:var(--r-sm);background:#fff;color:var(--n-900);cursor:pointer;position:relative;}
+.sx .tpl::after{content:"";position:absolute;right:10px;top:11px;border:4px solid transparent;border-top-color:var(--n-500);}
+.sx .tpl.on{border-color:var(--accent-500);box-shadow:0 0 0 3px var(--accent-50);}
+.sx .tplmenu{position:absolute;left:0;top:36px;width:340px;background:#fff;border:1px solid var(--n-200);border-radius:var(--r-md);box-shadow:var(--shadow-popover);z-index:5;padding:6px;}
+.sx .tplmenu .g{font-size:var(--fs-micro);color:var(--n-500);font-weight:600;padding:6px 8px 4px;}
+.sx .tplmenu .i{padding:7px 8px;border-radius:var(--r-sm);font-size:var(--fs-caption);color:var(--n-900);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.sx .tplmenu .i.hv{background:var(--accent-50);color:var(--accent-600);}
+.sx .tplmenu .m{border-top:1px solid var(--n-100);margin-top:4px;padding:8px 8px 4px;font-size:var(--fs-caption);color:var(--accent-600);}
+.sx .flab{font-size:var(--fs-caption);font-weight:500;color:var(--n-700);margin:16px 0 6px;display:flex;justify-content:space-between;}
+.sx .flab:first-child{margin-top:0;}
+.sx .flab i{font-style:normal;color:var(--danger-text);margin-left:2px;}
+.sx .flab span{font-weight:400;color:var(--n-500);font-size:var(--fs-micro);font-variant-numeric:tabular-nums;}
+.sx .fin{width:100%;height:36px;font-family:inherit;font-size:var(--fs-body);border:1px solid var(--n-300);border-radius:var(--r-sm);padding:0 11px;color:var(--n-900);box-sizing:border-box;background:#fff;}
+.sx .phr{display:flex;flex-wrap:wrap;gap:6px;}
+.sx .phr button{font-family:inherit;font-size:var(--fs-caption);height:28px;padding:0 10px;border:1px solid var(--n-300);border-radius:14px;background:#fff;color:var(--n-700);cursor:pointer;}
+.sx .rad{display:flex;gap:18px;font-size:var(--fs-body);color:var(--n-900);}
+.sx .rad span{display:inline-flex;align-items:center;gap:6px;}
+.sx .rad span::before{content:"";width:14px;height:14px;border-radius:50%;border:1.5px solid var(--n-400);box-sizing:border-box;}
+.sx .rad span.on::before{border:4px solid var(--accent-500);}
+.sx .fin.err,.sx .ata.err{border-color:var(--danger-text);}
+.sx .ferr{font-size:var(--fs-micro);color:var(--danger-text);margin-top:4px;}
+.sx .exq{background:var(--n-50);border-radius:var(--r-sm);padding:12px 14px;font-size:var(--fs-caption);color:var(--n-700);line-height:1.6;text-align:left;max-width:460px;margin:14px auto 16px;}
+.sx .exq b{display:block;color:var(--n-900);margin-bottom:2px;}
+.modal.sm{width:420px;}
+.modal.sm .modal-b{font-size:var(--fs-body);color:var(--n-700);line-height:1.6;}
+.q1{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--n-200);border-radius:var(--r-md);padding:12px 16px;margin-bottom:var(--sp-4);}
+.q1 .sel-sm{height:36px;min-width:132px;}
+.q1 .inp{flex:1;max-width:360px;height:36px;}
+.q1 .btn{height:36px;}
+.q1 .sp{flex:1;}
+.page-h.hsel{display:flex;justify-content:space-between;align-items:flex-start;}
+.t-lock{display:inline-block;vertical-align:-2px;margin-right:6px;color:var(--n-500);}
+.t-ago{color:var(--n-500);margin-left:6px;}
+.t-q.off{color:var(--n-500);font-weight:400;}
+.cb{display:inline-block;width:14px;height:14px;border:1.5px solid var(--n-400);border-radius:3px;vertical-align:-2px;}
+.overlay.ovt{align-items:flex-start;padding-top:150px;}
+.top-r{display:flex;align-items:center;}
+.top-r.tr2{gap:12px;position:relative;}
+.bl{position:relative;width:34px;height:34px;border:none;border-radius:var(--r-sm);background:transparent;display:flex;align-items:center;justify-content:center;color:var(--n-600);cursor:pointer;padding:0;}
+.bl svg{width:18px;height:18px;}
+.bl:hover,.bl.on{background:var(--n-100);color:var(--n-900);}
+.bl .n{position:absolute;top:6px;right:7px;width:8px;height:8px;border-radius:50%;background:var(--danger-text);box-shadow:0 0 0 2px #fff;}
+.tdiv{width:1px;height:18px;background:var(--n-200);}
+.pf{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 8px 0 3px;border:none;border-radius:var(--r-sm);background:transparent;cursor:pointer;font-family:inherit;font-size:var(--fs-body);font-weight:500;color:var(--n-900);}
+.pf:hover,.pf.on{background:var(--n-100);}
+.pf .cv{width:12px;height:12px;color:var(--n-400);}
+/* 12.20 최종 검토 6-01 · 브랜드 프로필 이미지 28px 원(IMG = 올린 사진 자리 · .none = 사진 없음) */
+.pf .av{box-sizing:border-box;width:28px;height:28px;border-radius:50%;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;background:var(--n-200);border:1px solid var(--n-300);font-size:8px;font-weight:500;color:var(--n-500);letter-spacing:0;}
+.pf .av.none{background:var(--n-100) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M7.5 12.5V20h13v-7.5' fill='none' stroke='%23A8ACB4' stroke-width='1.5'/%3E%3Cpath d='M6.5 8.5h15l1 3a2.2 2.2 0 0 1-4.3.6 2.2 2.2 0 0 1-4.2 0 2.2 2.2 0 0 1-4.2 0 2.2 2.2 0 0 1-4.3-.6z' fill='%23C7C9D1'/%3E%3Cpath d='M12.5 20v-4.2h3V20' fill='none' stroke='%23A8ACB4' stroke-width='1.5'/%3E%3C/svg%3E") center/22px no-repeat;border-color:var(--n-200);} .pf.on .cv{transform:rotate(180deg);}
+.ug-open{display:inline-flex;align-items:center;gap:6px;flex:none;margin:0;height:32px;font-size:var(--fs-caption);padding:0 12px;white-space:nowrap;}
+.ug-rt{display:flex;align-items:center;gap:8px;flex:none;}
+.page-h.ug-h{display:flex;align-items:flex-end;justify-content:space-between;}
+/* ══ 빈 상태 통일(2026.12.13) ══ */
+.empty{padding:72px 24px;text-align:center;}
+.empty-t{font-size:var(--fs-h3);font-weight:600;color:var(--n-700);margin-bottom:4px;}
+.empty-d{font-size:var(--fs-caption);color:var(--n-500);}
+.empty .btn{margin-top:var(--sp-4);flex:none;}
+.res-empty,.nd-e{padding:36px 16px;text-align:center;font-size:var(--fs-caption);color:var(--n-500);}
+.v3-empty,.v3-empty span,.sx .empty-line{font-size:var(--fs-caption);color:var(--n-500);}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><path id="sz-wm" d="M69 200Q54 200 43 196.5Q32 193 24.5 188.0Q17 183 12.5 178.0Q8 173 6 170Q1 164 0 159.5Q-1 155 1.5 150.0Q4 145 10 140Q16 135 21 134.5Q26 134 31 137.0Q36 140 41 146Q47 154 53.5 157.0Q60 160 68 160Q77 160 83.5 158.0Q90 156 93 151.0Q96 146 96 138Q96 132 91.5 128.5Q87 125 79.5 122.0Q72 119 62.5 116.5Q53 114 44 110Q38 108 32 104.5Q26 101 20.5 97.0Q15 93 11.5 87.0Q8 81 6 73.5Q4 66 4 57Q4 40 12 27.5Q20 15 34 7.5Q48 0 67 0Q80 0 89 2.0Q98 4 104.5 7.5Q111 11 114.5 13.5Q118 16 120 18Q128 25 128.5 30.5Q129 36 123 45Q116 54 109 55.5Q102 57 93 51Q90 48 86.5 45.5Q83 43 78.5 41.5Q74 40 67 40Q62 40 58.5 41.0Q55 42 52 44.5Q49 47 47.5 50.0Q46 53 46 57Q46 63 50 67.0Q54 71 61 73.5Q68 76 77 78.0Q86 80 95 83Q103 86 111 90.0Q119 94 125 100.0Q131 106 135 115.0Q139 124 139 138Q139 154 132.5 166.0Q126 178 115.5 185.5Q105 193 92.5 196.5Q80 200 69 200ZM310 197Q300 197 295.5 194.0Q291 191 290 186.0Q289 181 289 176V24Q289 19 290 14.0Q291 9 295.5 6.0Q300 3 310 3Q320 3 324.5 6.0Q329 9 330 14.0Q331 19 331 24V176Q331 181 330 186.0Q329 191 324.5 194.0Q320 197 310 197ZM192 197Q182 197 177.5 194.0Q173 191 172 186.0Q171 181 171 176V24Q171 19 172 14.0Q173 9 177.5 6.0Q182 3 192 3Q203 3 207 6.0Q211 9 212 14.0Q213 19 213 24V176Q213 181 212 186.0Q211 191 206.5 194.0Q202 197 192 197ZM206 118V81H293V118ZM459 200Q439 200 421 192.5Q403 185 390 171.5Q377 158 369.5 140.0Q362 122 362 102Q362 81 369 62.5Q376 44 389 30.5Q402 17 419.5 9.0Q437 1 456 1Q476 1 494 8.5Q512 16 525 30.0Q538 44 545.5 62.0Q553 80 553 101Q553 121 545.5 139.0Q538 157 525 170.5Q512 184 495 192.0Q478 200 459 200ZM457 158Q468 158 478 153.5Q488 149 495.5 141.5Q503 134 507 123.5Q511 113 511 101Q511 89 506.5 78.5Q502 68 495 60.0Q488 52 478 47.5Q468 43 457 43Q446 43 436.5 47.5Q427 52 420 60.0Q413 68 408.5 78.5Q404 89 404 101Q404 113 408.5 123.0Q413 133 420 141.0Q427 149 436.5 153.5Q446 158 457 158ZM652 197Q645 197 640.5 194.0Q636 191 634.5 187.5Q633 184 632 183L580 31Q576 19 578.5 13.5Q581 8 593 4Q601 2 606 2.0Q611 2 614 5.5Q617 9 620 17L654 120L683 19Q684 16 686 12.5Q688 9 692 6.0Q696 3 704 3Q712 3 716.5 6.0Q721 9 722.5 12.5Q724 16 725 18L755 121L789 18Q791 10 794.5 6.0Q798 2 803 1.5Q808 1 816 4Q824 7 827.5 10.5Q831 14 831 18.5Q831 23 829 31L777 183Q776 184 774.5 187.5Q773 191 769 194.0Q765 197 757 197Q749 197 744.5 193.5Q740 190 738.5 186.5Q737 183 736 181L704 78L672 181Q672 183 670 186.5Q668 190 664 193.5Q660 197 652 197ZM885 197Q875 197 870.5 194.0Q866 191 865 186.0Q864 181 864 176V24Q864 19 865 14.0Q866 9 870.5 6.0Q875 3 885 3H943Q955 3 966.5 7.0Q978 11 988 20.0Q998 29 1004.5 41.5Q1011 54 1011 72Q1011 83 1007.5 94.0Q1004 105 997 114.0Q990 123 979.5 129.5Q969 136 956 139H906V176Q906 181 905 186.0Q904 191 899.5 194.0Q895 197 885 197ZM1002 192Q992 199 986 197.5Q980 196 973 187L924 117L972 111L1008 162Q1012 169 1013.5 173.5Q1015 178 1012.5 182.0Q1010 186 1002 192ZM906 98H945Q949 98 953 96.0Q957 94 960.5 91.0Q964 88 966 83.0Q968 78 968 71Q968 63 965 57.5Q962 52 956 48.5Q950 45 943 45H906ZM1136 200Q1116 200 1098.5 192.5Q1081 185 1068 171.5Q1055 158 1047 140.0Q1039 122 1039 102Q1039 81 1046.5 62.5Q1054 44 1067 30.5Q1080 17 1097 9.0Q1114 1 1134 1Q1154 1 1171.5 8.5Q1189 16 1202 30.0Q1215 44 1223 62.0Q1231 80 1231 101Q1231 121 1223.5 139.0Q1216 157 1203 170.5Q1190 184 1173 192.0Q1156 200 1136 200ZM1135 158Q1146 158 1155.5 153.5Q1165 149 1172.5 141.5Q1180 134 1184 123.5Q1188 113 1188 101Q1188 89 1184 78.5Q1180 68 1172.5 60.0Q1165 52 1155.5 47.5Q1146 43 1135 43Q1124 43 1114.5 47.5Q1105 52 1097.5 60.0Q1090 68 1085.5 78.5Q1081 89 1081 101Q1081 113 1085.5 123.0Q1090 133 1097.5 141.0Q1105 149 1114.5 153.5Q1124 158 1135 158ZM1351 200Q1331 200 1313.5 192.5Q1296 185 1283 171.5Q1270 158 1262.5 140.0Q1255 122 1255 102Q1255 81 1262 62.5Q1269 44 1282 30.5Q1295 17 1312.5 9.0Q1330 1 1349 1Q1369 1 1387 8.5Q1405 16 1418 30.0Q1431 44 1438.5 62.0Q1446 80 1446 101Q1446 121 1438.5 139.0Q1431 157 1418 170.5Q1405 184 1388 192.0Q1371 200 1351 200ZM1350 158Q1361 158 1371 153.5Q1381 149 1388 141.5Q1395 134 1399 123.5Q1403 113 1403 101Q1403 89 1399 78.5Q1395 68 1387.5 60.0Q1380 52 1370.5 47.5Q1361 43 1350 43Q1339 43 1329.5 47.5Q1320 52 1312.5 60.0Q1305 68 1301 78.5Q1297 89 1297 101Q1297 113 1301 123.0Q1305 133 1312.5 141.0Q1320 149 1329.5 153.5Q1339 158 1350 158ZM1497 197Q1487 197 1483 194.0Q1479 191 1477.5 186.0Q1476 181 1476 176V24Q1476 19 1477.5 14.0Q1479 9 1483.5 6.0Q1488 3 1498 3Q1505 3 1508.5 4.0Q1512 5 1513.5 6.5Q1515 8 1517 10L1580 94H1576L1638 10Q1641 7 1643 5.5Q1645 4 1648.5 3.5Q1652 3 1658 3Q1668 3 1672.5 6.0Q1677 9 1678.5 14.0Q1680 19 1680 24V176Q1680 182 1678.5 186.5Q1677 191 1672.5 194.0Q1668 197 1658 197Q1648 197 1643.5 194.0Q1639 191 1638 186.0Q1637 181 1637 176V77L1596 135Q1595 137 1593 139.0Q1591 141 1587.5 143.0Q1584 145 1578 145Q1572 145 1568.5 143.0Q1565 141 1563 139.0Q1561 137 1560 135L1518 77V176Q1518 182 1517 186.5Q1516 191 1512 194.0Q1508 197 1497 197ZM1731 198Q1722 198 1716 192.0Q1710 186 1710 176Q1710 173 1711 170.5Q1712 168 1713 166L1799 44H1732Q1727 44 1722 43.5Q1717 43 1713.5 38.5Q1710 34 1710 24Q1710 14 1713 9.5Q1716 5 1721 4.0Q1726 3 1731 3H1839Q1848 3 1854 9.0Q1860 15 1860 24Q1860 28 1859 31.0Q1858 34 1856 36L1771 157H1843Q1848 157 1853 158.0Q1858 159 1860.5 163.0Q1863 167 1863 177Q1863 187 1860 191.5Q1857 196 1852.5 197.0Q1848 198 1842 198Z"/></defs></svg>
+
+<div class="doc-head">
+  <h1>ui-partner-07-inquiries <span style="font-weight:400;color:var(--n-500)">— 파트너센터 문의 관리 · rev.6</span></h1>
+  <p class="meta">근거: <code>ui-admin-07-product-qna.html</code> rev.1(상태·용어·컬럼 정본) · wf-partner-07-문의관리 · 디자인시스템 v1.3 · 셸 출처 ui-partner-04-product-management(rev.32) · GNB #8 · 어드민 「상품 문의 모니터링」과 짝</p>
+  <div class="rule">
+    <b class="new">[rev.6 · 2026.12.20 · 최종 검토 5회차 — 바로 고친 것]</b> ① 부제 해요체(문의 「…답변해요.」 · 템플릿 「…불러와요.」) ② 목록 질문 글을 상세와 같은 글로(4행 · 목록은 한 줄 말줄임) ③ 템플릿 수정(T2a) 아래 안내 = 「저장하면 … 바로 반영돼요」(버튼이 [저장]) ④ 답변 입력칸 안내 「…입력해 주세요」 ⑤ 메모 조사 「[목록]을」. 개발 코드와 다른 점(템플릿 분류 · 제목 글자 수 · 답변 칸 연결)은 최종 검토표 5회차<br>
+    <b class="new">[rev.5 · 2026.12.12 · 파트너센터 공통 틀 맞춤 · Q1~Q9]</b><br>
+&nbsp;&nbsp;· 목록 — 필터 패널 3줄 → <b>조회 1줄</b> · 행의 칩은 <b>상태 하나</b>(문의 유형은 글자 · 비밀글은 자물쇠 · 「공개여부」 열 삭제) · 「답변일」 열 삭제(호버) · 답변대기 건 경과 표시 · 처리 대기 바는 두지 않는다(할 일이 답변대기 하나라 탭 숫자로 충분)<br>
+&nbsp;&nbsp;· 상세 — 3카드 → <b>왼쪽 2카드(문의 · 답변) + 오른쪽 패널</b>(상태 문장 · 버튼 · 이력) · 행동 버튼은 패널에만 · 삭제 요청 · 결과 카드는 맨 위 · 안내 배너는 카드 아래 한 줄 · 패널에 답변 소요<br>
+&nbsp;&nbsp;· <b>답변 템플릿</b>(B2a · T1~T1c · T2~T2d 신설 · 12.12 대표 확정 G1~G12) — 백엔드(/v1/seller/answer-templates) · 프론트에 목록 · 작성 화면이 이미 있어 디자인에 추가 · 불러오기 = 빈 칸이면 채움 / 내용 있으면 이어 붙임 · 같은 유형 먼저 · 답변완료에서 [템플릿으로 저장] · <b>브랜드당 50개</b> · <b>제목 중복 금지</b>(둘 다 백엔드 추가) · 자동 치환 · 기본 제공 템플릿 · 자주 쓰는 문구 · 사용 여부는 두지 않음 · [템플릿 등록]은 표 위 막대 · 진입은 문의 목록의 [답변 템플릿]<br>
+&nbsp;&nbsp;· <b>[근거 대기] 해제</b> — 답변 상한 2,000자 · 답변 수정 허용 · 삭제 사유 5종 · 「기타」만 상세 필수(500자)는 백엔드 구현값과 같아 확정으로 표기. 아래 이전 메모의 「필터 패널」 · 「3카드」 · 「근거 대기」 서술은 이 개정으로 대체<br>
+    <b class="new">[rev.2 · 어드민 정본에 맞춰 전면 수정]</b> rev.1은 와이어(wf-partner-07)만 보고 그려 어드민과 모델이 어긋나 있었다. <code>ui-admin-07-product-qna</code> 기준으로 아래를 바로잡았다 —
+    ① 상태를 미답변·답변완료·숨김 3종에서 <b>답변대기 · 답변완료 · 삭제 요청 · 삭제 4종</b>으로 교체(<b>숨김 개념 폐기</b>). ② <b>비공개 → 비밀글</b>. ③ <b>문의 유형</b> 컬럼 신설(옵션 · 성분·사용법 · 재입고 · 배송 · 기타 — 소비자가 작성 시 필수 선택). ④ 소비자 문의 사양 반영(<b>250자 이내 · 사진 최대 3장</b>) — 상세에 첨부 썸네일 노출. ⑤ 브랜드의 <b>신고</b>를 <b>삭제 요청</b>으로 교체 — 운영자는 삭제 또는 반려로 판단한다. ⑥ 상세 구조를 어드민과 동일한 <b>문의 정보 / 문의 내용 / 브랜드 답변 3카드 + 우측 처리·이력</b>으로 통일(<code>.frow</code> 라벨 140px · 행 9px).<br>
+    <b>[역할]</b> 문의는 <b>소비자가 작성</b>하고 <b>답변은 브랜드가 작성</b>한다 — 파트너센터가 답변의 유일한 작성 창구다. 운영자에겐 답변 입력란이 없다(모니터링·삭제 판단만). 문의 유형은 <b>옵션 · 성분·사용법 · 재입고 · 배송 · 기타</b> 5종이다. 배송 유형은 상품 자체의 발송 조건(합포장·분리 발송·발송 시점 등)을 묻는 문의이며, 개별 주문의 배송 추적·환불은 여전히 운영자 단일 창구가 처리한다.<br>
+    <b class="new">[rev.3 · 상태색 3서피스 동일로 확정]</b> rev.2는 「조치 주체 축」을 적용해 답변대기를 파트너센터에서만 경고로 뒀으나, <b>어드민 정본과 동일한 색으로 통일</b>한다 — 답변대기=<b>정보</b>, 삭제 요청=<b>경고</b>. 같은 상태값이 서피스마다 다른 색으로 보이면 3서피스를 오가는 운영 소통에서 혼선이 생긴다(원칙 ③ 우선). 브랜드의 조치 시급성은 색이 아니라 <b>등록일 아래 경과 시간 표기</b>와 GNB 카운트가 전달한다.<br>
+    <b class="new">[rev.3 · 상태는 탭으로 분리]</b> 상태는 한 번에 하나만 보는 배타적 축이라 <b>1단 탭</b>으로 올렸다(디자인시스템 v1.3 「탐색 위계 3단」 · 어드민 ui-admin-07과 동일한 구성). 필터 패널에는 <b>겹쳐 걸 수 있는 축</b>(문의 유형 × 공개여부)만 남는다. 탭에는 <b>전체</b>가 있고 필터 패널에는 없다 — 단일선택은 되돌아갈 항목이 필요하지만, 다중선택은 <b>미선택이 곧 전체</b>이고 해제는 초기화 버튼이 맡는다.<br>
+    <b class="new">[rev.4 · 반려 시 복귀 규칙]</b> 삭제 요청이 반려되면 상태는 <b>요청 직전 상태로 복귀</b>한다 — 답변완료 건은 답변완료로, <b>답변대기 건은 답변대기로</b>. "항상 답변완료로 복귀"는 틀렸다: 답변하지 않은 문의가 답변완료로 바뀌어 답변 이력이 소실된다. 삭제 요청·삭제는 <b>노출 축</b>이고 답변대기·답변완료는 <b>답변 축</b>이라, 한 열에 표시하는 동안에도 <b>답변 축 값은 내부적으로 보존</b>돼야 한다.<br>
+    <b class="new">[rev.4 · 반려는 위험색]</b> 삭제 요청 반려는 <b>요청이 기각돼 그대로 종결</b>된 결과이고 문의는 <b>그대로 게시</b>된다 — 브랜드가 아무것도 안 해도 진행에 지장이 없는 <b>결과 통보</b>라 디자인시스템 v1.3 「위험 = 부정 결과 확정」에 해당한다. 같은 낱말이라도 <b>반려로 본 흐름이 멈춰 재작업해야 풀리는</b> 경우(공구 게시물 반려)는 경고이며, 판정 기준은 <b>반려 후 본 흐름이 계속 가는가</b>다. 기본정보 관리(ui-partner-06)의 변경 요청 반려와 같은 처리다.<br>
+    <b class="new">[rev.4 · 반려 결과 인지 경로]</b> 반려는 브랜드가 후속 판단해야 하는 이벤트이므로 <b>처리 이력에 "삭제 요청 반려 · 결과 알림 수신"으로 기록</b>하고 알림을 발송한다. 별도 상태값·배지는 만들지 않는다(상태 축을 늘리지 않는다).<br>
+    <b class="new">[rev.4 · 답변 수정 허용]</b> 답변은 <b>수정 가능</b>하다 — 공개 콘텐츠라 잘못된 안내를 고칠 경로가 없으면 브랜드가 삭제 요청으로 우회하게 된다. 대신 조용한 수정은 막는다: <b>답변 카드에 "등록 시각 · 수정 시각" 병기</b>, <b>처리 이력에 「답변 수정」 기록</b>. <span class="wait">[근거 대기]</span> 수정 횟수 제한·소비자 화면의 "수정됨" 노출 여부·어드민에 수정 전 원문을 보여줄지는 미확정.<br>
+    <b class="new">[rev.4 · 삭제 시 답변 처리]</b> 문의가 삭제되면 <b>브랜드 답변도 함께</b> 소비자 화면에서 내려간다. 질문 없는 답변은 성립하지 않는다. 원문·답변 모두 보관되며 파트너센터·어드민 상세에서만 조회된다.<br>
+    <b>[상태색 매핑]</b> 답변대기=<b>정보</b> · 답변완료=<b>중립</b>(성공색 아님, 정상 종결된 일상 상태) · 삭제 요청=<b>경고</b>(운영자 조치 필요) · 삭제=<b>위험</b>(소비자 노출이 실제로 막힌 상태, ui-admin-04 미진열 선례). 전부 어드민 <code>ui-admin-07</code>과 동일하다.<br>
+    <b>[공개여부는 상태가 아니라 분류]</b> 공개/비밀글은 상태 배지 체계에 넣지 않는다 — 점 없는 중립 배지(<code>.nodot</code>)로 표기한다. 문의 유형도 같은 규칙.<br>
+    <b>[상세 진입]</b> 행 전체 클릭. 관리 열에 진입 전용 버튼을 두지 않는다(v1.3 「목록 상호작용 규칙」). 와이어의 [답변]·[보기] 열은 삭제했다.<br>
+    <b>[버튼 비활성 원칙]</b> 답변 미입력 시 [답변 등록]은 <b>에러 문구 없이 비활성</b>(B1). 삭제 요청 모달도 사유 미선택이면 비활성(C1). <b>답변 글자수는 상한에서 입력이 막히므로(<code>maxlength</code>) 초과 상태 자체가 생기지 않는다 — 이 화면에 에러 문구는 없다</b>(B3). 에러 문구는 형식 오류·중복·파일 형식/용량 오류에만 쓴다.<br>
+    <b>[권한 3분류]</b> 답변 등록·수정 = ①직접 수정 / 문의 삭제 = ②변경 요청(운영자 검토 경유 — 브랜드는 요청까지, 집행은 운영자) / 공개↔비밀글 전환·문의 내용 수정 = ③변경 불가.<br>
+    <b>[작성자 표기]</b> 어드민은 실명+회원 상세 링크지만 <b>파트너센터는 닉네임 마스킹만</b> 본다(구****). 회원 상세 링크 없음.<br>
+    <b class="new">[rev.3 · 답변 SLA 표기 제외]</b> 답변 기한(SLA) 경과·잔여 시간 표기는 <b>넣지 않는다</b> — 기한 자체가 운영 정책으로 확정되지 않았고, 근거 없는 수치를 화면에 두면 시급성 신호가 먼저 굳어버린다. 목록의 등록일·답변일은 <b>날짜+시:분</b>까지 표기해 실제 소요를 직접 읽게 한다. SLA가 확정되면 상태값을 늘리지 말고 <b>등록일 아래 보조 텍스트</b>로만 얹는다.<br>
+    <span class="wait">[근거 대기]</span> ① <b>답변 수정 가능 여부·횟수</b> — 우선 수정 가능 + 수정 이력 표기로 그렸다(B4). ② <b>답변 글자수 상한</b> 2,000자는 잠정치(소비자 문의 250자는 어드민 확정값) — 값만 미확정이고 <b>초과 입력을 막는 방식</b>은 확정. ③ <b>삭제 요청 사유 목록</b> 4종 잠정. ④ 답변 후 소비자 알림 발송 여부. ⑤ 상태값 문자열은 기능요구사항 §12·상태정의서 수신 후 최종 대조.
+  </div>
+</div>
+
+<!-- ═════════ A1 ═════════ -->
+<section class="state" id="A1">
+  <div class="state-bar"><span class="state-id">A1</span><span class="state-label">목록 · 기본</span>
+  <span class="state-spec">상태는 <b>탭</b> · <b>조회 1줄</b>(문의 유형 선택 · 공개여부 선택 · 검색 · [검색] 보조 · 초기화) · 행의 <b>칩은 상태 하나</b> — 문의 유형은 글자, 비밀글은 질문 앞 자물쇠 · 「공개여부」 · 「답변일」 열 삭제(답변일은 등록일 칸 호버) · 답변대기 건은 등록일 옆에 경과(「2일 전」) · 행 클릭 진입 · [답변 템플릿] → T1</span></div>
+  <div class="stage">
+<div class="side">
+  <div class="side-brand"><svg viewBox="0 0 1863.4 200" width="112" height="12" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="var(--logo-dark)"/></svg><span class="sfx">파트너센터</span></div>
+  <div class="side-nav">
+    <div class="gnb-item"><span class="gn">1</span><span class="gt">홈</span></div>
+    <div class="gnb-item"><span class="gn">2</span><span class="gt">상품 관리</span></div>
+    <div class="gnb-item"><span class="gn">3</span><span class="gt">제안</span></div>
+    <div class="gnb-item"><span class="gn">4</span><span class="gt">연결·소통</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">5</span><span class="gt">계약 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">6</span><span class="gt">공구 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">7</span><span class="gt">판매 관리</span><span class="gcnt">18</span></div>
+    <div class="gnb-item"><span class="gn">8</span><span class="gt">반품·교환 관리</span><span class="gcnt">5</span></div>
+    <div class="gnb-item"><span class="gn">9</span><span class="gt">정산 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">10</span><span class="gt">성과 관리</span></div>
+    <div class="gnb-item active"><span class="gn">11</span><span class="gt">문의 관리</span><span class="gcnt">3</span></div>
+    <div class="gnb-item"><span class="gn">12</span><span class="gt">기본정보 관리</span></div>
+  </div>
+</div>
+<div class="top"><div class="crumb">문의 관리</div><div class="top-r tr2"><button class="bl" aria-label="알림"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg><span class="n"></span></button><span class="tdiv" aria-hidden="true"></span><button class="pf" aria-haspopup="menu"><span class="av" role="img" aria-label="브랜드 프로필 이미지">IMG</span>○○ 브랜드<svg class="cv" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>
+<div class="main"><div class="page-h hsel"><div><div class="page-t">상품 문의</div><div class="page-d">소비자가 상품 상세에서 남긴 문의에 답변해요.</div></div><div class="ug-rt"><button class="btn btn-secondary ug-open"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4z"/><path d="M20 5h-6a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h6z"/></svg>사용 가이드</button><button class="btn btn-secondary">답변 템플릿</button></div></div><div class="tabs"><div class="tab active">전체 <span class="tn">16</span></div><div class="tab">답변대기 <span class="tn">3</span></div><div class="tab">답변완료 <span class="tn">11</span></div><div class="tab">삭제 요청 <span class="tn">1</span></div><div class="tab">삭제 <span class="tn">1</span></div></div><div class="q1"><select class="sel-sm" aria-label="문의 유형"><option>문의 유형 전체</option><option>옵션</option><option>성분·사용법</option><option>재입고</option><option>배송</option><option>기타</option></select><select class="sel-sm" aria-label="공개여부"><option>공개여부 전체</option><option>공개</option><option>비밀글</option></select><input class="inp" placeholder="상품명 · 질문 검색" value=""><button class="btn btn-secondary">검색</button><span class="sp"></span><button class="btn btn-ghost">초기화</button></div><div class="tcard"><div class="tbar"><div class="tbar-l">총 <b>16</b>건 · 답변대기 <b>3</b>건</div><div class="tbar-r"><select class="sel-sm"><option>답변대기 우선</option><option>등록일순</option></select><select class="sel-sm"><option>20건씩</option><option>50건씩</option><option>100건씩</option></select></div></div><table><thead><tr><td style="width:104px">문의 유형</td><td>질문</td><td style="width:200px">상품</td><td class="t-c" style="width:190px">등록일</td><td class="t-c" style="width:112px">상태</td></tr></thead><tbody><tr><td>성분·사용법</td><td><span class="t-q">이 제품 유통기한이 어떻게 되나요? 개봉 후에는 얼마나 사용 가능한지도 궁금해요.</span></td><td><span class="t-prod">수분진정 세럼 30ml</span></td><td class="t-c t-date tnum">2026.08.11 09:12<span class="t-ago">2일 전</span></td><td class="t-c"><span class="badge b-info">답변대기</span></td></tr><tr><td>성분·사용법</td><td><span class="t-q">민감성 피부도 사용 가능한가요?</span></td><td><span class="t-prod">수분진정 크림 50ml</span></td><td class="t-c t-date tnum">2026.08.12 20:40<span class="t-ago">1일 전</span></td><td class="t-c"><span class="badge b-info">답변대기</span></td></tr><tr><td>옵션</td><td><span class="t-q"><svg class="t-lock" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-label="비밀글"><rect x="2" y="5.2" width="8" height="5.6" rx="1.2" stroke="currentColor" stroke-width="1.2"/><path d="M4 5.2V3.8a2 2 0 0 1 4 0v1.4" stroke="currentColor" stroke-width="1.2"/></svg>30ml랑 50ml 중에 어떤 걸 추천하시나요? 아래 사진처럼 펌프가 헐거운데 정상인지도 봐주세요.</span></td><td><span class="t-prod">수분진정 세럼 30ml</span></td><td class="t-c t-date tnum">2026.08.13 08:05<span class="t-ago">오늘</span></td><td class="t-c"><span class="badge b-info">답변대기</span></td></tr><tr><td>성분·사용법</td><td><span class="t-q">향이 강한 편인가요? 향에 예민해서 여쭤봅니다.</span></td><td><span class="t-prod">저자극 클렌징 오일 150ml</span></td><td class="t-c t-date tnum" title="답변 2026.08.10 16:05">2026.08.10 14:22</td><td class="t-c"><span class="badge b-neutral">답변완료</span></td></tr><tr><td>기타</td><td><span class="t-q">다른 브랜드 제품이 성분이 더 낫다고 들었는데 사실인가요? 아래 사진처럼 발림성도 차이가 난다고 해서요.</span></td><td><span class="t-prod">브라이트닝 아이크림 12ml</span></td><td class="t-c t-date tnum" title="답변 2026.08.09 14:10">2026.08.09 09:24</td><td class="t-c"><span class="badge b-warning">삭제 요청</span></td></tr><tr><td>배송</td><td><span class="t-q"><svg class="t-lock" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-label="비밀글"><rect x="2" y="5.2" width="8" height="5.6" rx="1.2" stroke="currentColor" stroke-width="1.2"/><path d="M4 5.2V3.8a2 2 0 0 1 4 0v1.4" stroke="currentColor" stroke-width="1.2"/></svg>이 상품만 따로 먼저 발송해 주실 수 있나요?</span></td><td><span class="t-prod">수분진정 크림 50ml</span></td><td class="t-c t-date tnum" title="답변 2026.08.08 15:02">2026.08.08 11:16</td><td class="t-c"><span class="badge b-neutral">답변완료</span></td></tr><tr><td>재입고</td><td><span class="t-q">재입고는 언제 되나요?</span></td><td><span class="t-prod">수분진정 토너 200ml</span></td><td class="t-c t-date tnum" title="답변 2026.08.07 18:44">2026.08.07 10:31</td><td class="t-c"><span class="badge b-neutral">답변완료</span></td></tr><tr><td>기타</td><td><span class="t-q off">여기보다 싼 곳 있어요. 타 사이트 최저가 링크입니다 http://…</span></td><td><span class="t-prod">브라이트닝 아이크림 12ml</span></td><td class="t-c t-date tnum">2026.08.05 14:02</td><td class="t-c"><span class="badge b-danger">삭제</span></td></tr></tbody></table><div class="pager"><span class="page-item">‹</span><span class="page-item active">1</span><span class="page-item">2</span><span class="page-item">›</span></div></div></div>
+  </div>
+</section>
+
+<!-- ═════════ A2 ═════════ -->
+<section class="state" id="A2">
+  <div class="state-bar"><span class="state-id">A2</span><span class="state-label">목록 · 검색 결과 없음</span>
+  <span class="state-spec">테이블 헤더는 유지하고 내용 영역만 교체 · 탭 숫자는 전체 기준이라 그대로</span></div>
+  <div class="stage">
+<div class="side">
+  <div class="side-brand"><svg viewBox="0 0 1863.4 200" width="112" height="12" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="var(--logo-dark)"/></svg><span class="sfx">파트너센터</span></div>
+  <div class="side-nav">
+    <div class="gnb-item"><span class="gn">1</span><span class="gt">홈</span></div>
+    <div class="gnb-item"><span class="gn">2</span><span class="gt">상품 관리</span></div>
+    <div class="gnb-item"><span class="gn">3</span><span class="gt">제안</span></div>
+    <div class="gnb-item"><span class="gn">4</span><span class="gt">연결·소통</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">5</span><span class="gt">계약 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">6</span><span class="gt">공구 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">7</span><span class="gt">판매 관리</span><span class="gcnt">18</span></div>
+    <div class="gnb-item"><span class="gn">8</span><span class="gt">반품·교환 관리</span><span class="gcnt">5</span></div>
+    <div class="gnb-item"><span class="gn">9</span><span class="gt">정산 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">10</span><span class="gt">성과 관리</span></div>
+    <div class="gnb-item active"><span class="gn">11</span><span class="gt">문의 관리</span><span class="gcnt">3</span></div>
+    <div class="gnb-item"><span class="gn">12</span><span class="gt">기본정보 관리</span></div>
+  </div>
+</div>
+<div class="top"><div class="crumb">문의 관리</div><div class="top-r tr2"><button class="bl" aria-label="알림"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg><span class="n"></span></button><span class="tdiv" aria-hidden="true"></span><button class="pf" aria-haspopup="menu"><span class="av" role="img" aria-label="브랜드 프로필 이미지">IMG</span>○○ 브랜드<svg class="cv" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>
+<div class="main"><div class="page-h hsel"><div><div class="page-t">상품 문의</div><div class="page-d">소비자가 상품 상세에서 남긴 문의에 답변해요.</div></div><div class="ug-rt"><button class="btn btn-secondary ug-open"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4z"/><path d="M20 5h-6a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h6z"/></svg>사용 가이드</button><button class="btn btn-secondary">답변 템플릿</button></div></div><div class="tabs"><div class="tab active">전체 <span class="tn">16</span></div><div class="tab">답변대기 <span class="tn">3</span></div><div class="tab">답변완료 <span class="tn">11</span></div><div class="tab">삭제 요청 <span class="tn">1</span></div><div class="tab">삭제 <span class="tn">1</span></div></div><div class="q1"><select class="sel-sm" aria-label="문의 유형"><option>문의 유형 전체</option><option>옵션</option><option>성분·사용법</option><option>재입고</option><option>배송</option><option>기타</option></select><select class="sel-sm" aria-label="공개여부"><option>공개여부 전체</option><option>공개</option><option>비밀글</option></select><input class="inp" placeholder="상품명 · 질문 검색" value="리프팅"><button class="btn btn-secondary">검색</button><span class="sp"></span><button class="btn btn-ghost">초기화</button></div><div class="tcard"><div class="empty"><div class="empty-t">검색 결과가 없어요</div><div class="empty-d">검색어나 조건을 바꿔 보세요</div><button class="btn btn-secondary">검색 조건 초기화</button></div></div></div>
+  </div>
+</section>
+
+<!-- ═════════ A3 ═════════ -->
+<section class="state" id="A3">
+  <div class="state-bar"><span class="state-id">A3</span><span class="state-label">목록 · 빈 상태(문의 없음)</span>
+  <span class="state-spec">브랜드가 문의를 만들 수 없으므로 CTA 없음 · 탭 숫자 전부 0</span></div>
+  <div class="stage">
+<div class="side">
+  <div class="side-brand"><svg viewBox="0 0 1863.4 200" width="112" height="12" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="var(--logo-dark)"/></svg><span class="sfx">파트너센터</span></div>
+  <div class="side-nav">
+    <div class="gnb-item"><span class="gn">1</span><span class="gt">홈</span></div>
+    <div class="gnb-item"><span class="gn">2</span><span class="gt">상품 관리</span></div>
+    <div class="gnb-item"><span class="gn">3</span><span class="gt">제안</span></div>
+    <div class="gnb-item"><span class="gn">4</span><span class="gt">연결·소통</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">5</span><span class="gt">계약 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">6</span><span class="gt">공구 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">7</span><span class="gt">판매 관리</span><span class="gcnt">18</span></div>
+    <div class="gnb-item"><span class="gn">8</span><span class="gt">반품·교환 관리</span><span class="gcnt">5</span></div>
+    <div class="gnb-item"><span class="gn">9</span><span class="gt">정산 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">10</span><span class="gt">성과 관리</span></div>
+    <div class="gnb-item active"><span class="gn">11</span><span class="gt">문의 관리</span><span class="gcnt">3</span></div>
+    <div class="gnb-item"><span class="gn">12</span><span class="gt">기본정보 관리</span></div>
+  </div>
+</div>
+<div class="top"><div class="crumb">문의 관리</div><div class="top-r tr2"><button class="bl" aria-label="알림"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg><span class="n"></span></button><span class="tdiv" aria-hidden="true"></span><button class="pf" aria-haspopup="menu"><span class="av" role="img" aria-label="브랜드 프로필 이미지">IMG</span>○○ 브랜드<svg class="cv" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>
+<div class="main"><div class="page-h hsel"><div><div class="page-t">상품 문의</div><div class="page-d">소비자가 상품 상세에서 남긴 문의에 답변해요.</div></div><div class="ug-rt"><button class="btn btn-secondary ug-open"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4z"/><path d="M20 5h-6a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h6z"/></svg>사용 가이드</button><button class="btn btn-secondary">답변 템플릿</button></div></div><div class="tabs"><div class="tab active">전체 <span class="tn">0</span></div><div class="tab">답변대기 <span class="tn">0</span></div><div class="tab">답변완료 <span class="tn">0</span></div><div class="tab">삭제 요청 <span class="tn">0</span></div><div class="tab">삭제 <span class="tn">0</span></div></div><div class="q1"><select class="sel-sm" aria-label="문의 유형"><option>문의 유형 전체</option><option>옵션</option><option>성분·사용법</option><option>재입고</option><option>배송</option><option>기타</option></select><select class="sel-sm" aria-label="공개여부"><option>공개여부 전체</option><option>공개</option><option>비밀글</option></select><input class="inp" placeholder="상품명 · 질문 검색" value=""><button class="btn btn-secondary">검색</button><span class="sp"></span><button class="btn btn-ghost">초기화</button></div><div class="tcard"><div class="empty"><div class="empty-t">아직 문의가 없어요</div><div class="empty-d">소비자가 상품 상세에서 문의를 남기면 여기에 보여요</div></div></div></div>
+  </div>
+</section>
+
+<!-- ═════════ B1 ═════════ -->
+<section class="state" id="B1">
+  <div class="state-bar"><span class="state-id">B1</span><span class="state-label">상세 · 답변대기 · 미입력</span>
+  <span class="state-spec"><b>왼쪽 카드 2장</b>(문의 = 질문 + 상품 · 작성자 · 등록 / 답변) + <b>오른쪽 패널</b>(상태 문장 · [답변 등록] · [문의 삭제 요청] · 이력) · 행동 버튼은 패널에만 · 답변 미입력 → [답변 등록] 비활성 · 작성자는 닉네임 마스킹</span></div>
+  <div class="stage">
+<div class="side">
+  <div class="side-brand"><svg viewBox="0 0 1863.4 200" width="112" height="12" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="var(--logo-dark)"/></svg><span class="sfx">파트너센터</span></div>
+  <div class="side-nav">
+    <div class="gnb-item"><span class="gn">1</span><span class="gt">홈</span></div>
+    <div class="gnb-item"><span class="gn">2</span><span class="gt">상품 관리</span></div>
+    <div class="gnb-item"><span class="gn">3</span><span class="gt">제안</span></div>
+    <div class="gnb-item"><span class="gn">4</span><span class="gt">연결·소통</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">5</span><span class="gt">계약 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">6</span><span class="gt">공구 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">7</span><span class="gt">판매 관리</span><span class="gcnt">18</span></div>
+    <div class="gnb-item"><span class="gn">8</span><span class="gt">반품·교환 관리</span><span class="gcnt">5</span></div>
+    <div class="gnb-item"><span class="gn">9</span><span class="gt">정산 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">10</span><span class="gt">성과 관리</span></div>
+    <div class="gnb-item active"><span class="gn">11</span><span class="gt">문의 관리</span><span class="gcnt">3</span></div>
+    <div class="gnb-item"><span class="gn">12</span><span class="gt">기본정보 관리</span></div>
+  </div>
+</div>
+<div class="top"><div class="crumb">문의 관리<span class="c-sub">/ 상품 문의 상세</span></div><div class="top-r tr2"><button class="bl" aria-label="알림"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg><span class="n"></span></button><span class="tdiv" aria-hidden="true"></span><button class="pf" aria-haspopup="menu"><span class="av" role="img" aria-label="브랜드 프로필 이미지">IMG</span>○○ 브랜드<svg class="cv" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>
+<div class="main"><div class="sx"><div class="ph"><div><div class="t">상품 문의 <span class="badge b-info">답변대기</span></div><div class="d">QNA-20260811-071 · 수분진정 세럼 30ml</div></div><div class="a"><button class="btn btn-secondary">목록</button><button class="btn btn-secondary">‹ 이전</button><button class="btn btn-secondary">다음 ›</button></div></div><div class="ck-3"><div><div class="v3"><div class="v3c"><div class="v3h"><h3>문의</h3><span class="m">성분·사용법 · 공개</span></div><div class="v3b"><p class="qtext">이 제품 유통기한이 어떻게 되나요? 개봉 후에는 얼마나 사용 가능한지도 궁금해요.</p><div class="inf"><span>상품</span><b>수분진정 세럼 30ml<a href="#">상품 상세 보기</a></b><span>작성자</span><b>구****</b><span>등록</span><b>2026.08.11 09:12</b></div></div></div><div class="v3c"><div class="v3h"><h3>답변</h3><span class="m">○○ 브랜드</span></div><div class="v3b"><div class="arow"><button class="tpl">템플릿 불러오기</button></div><textarea class="ata" placeholder="답변을 입력해 주세요" aria-label="답변"></textarea><div class="acnt">0 / 2,000</div><div class="foot">답변을 등록하면 상품 상세에 질문과 함께 공개돼요 · 작성자는 닉네임 일부만 보여요</div></div></div></div></div><div class="ck-side"><div class="ck-card pad rp"><div class="ck-st"><b>답변을 기다리고 있어요</b><span>08.11 09:12 등록 · 2일 지남</span></div><div class="ck-sbtn"><button class="btn btn-primary" disabled>답변 등록</button><button class="btn btn-secondary">문의 삭제 요청</button></div><div class="ck-fine">비방 · 개인정보 · 광고 같은 문의는 운영팀에 삭제를 요청할 수 있어요</div></div><div class="ck-card pad" style="margin-top:12px"><div class="ck-gt">이력</div><ul class="ck-hist"><li><b>문의 등록 · 구****</b><span>08.11 09:12</span></li></ul></div></div></div></div></div>
+  </div>
+</section>
+
+<!-- ═════════ B2 ═════════ -->
+<section class="state" id="B2">
+  <div class="state-bar"><span class="state-id">B2</span><span class="state-label">상세 · 답변대기 · 입력 완료</span>
+  <span class="state-spec">글자수 카운터 갱신 · 패널 [답변 등록] 활성</span></div>
+  <div class="stage">
+<div class="side">
+  <div class="side-brand"><svg viewBox="0 0 1863.4 200" width="112" height="12" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="var(--logo-dark)"/></svg><span class="sfx">파트너센터</span></div>
+  <div class="side-nav">
+    <div class="gnb-item"><span class="gn">1</span><span class="gt">홈</span></div>
+    <div class="gnb-item"><span class="gn">2</span><span class="gt">상품 관리</span></div>
+    <div class="gnb-item"><span class="gn">3</span><span class="gt">제안</span></div>
+    <div class="gnb-item"><span class="gn">4</span><span class="gt">연결·소통</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">5</span><span class="gt">계약 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">6</span><span class="gt">공구 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">7</span><span class="gt">판매 관리</span><span class="gcnt">18</span></div>
+    <div class="gnb-item"><span class="gn">8</span><span class="gt">반품·교환 관리</span><span class="gcnt">5</span></div>
+    <div class="gnb-item"><span class="gn">9</span><span class="gt">정산 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">10</span><span class="gt">성과 관리</span></div>
+    <div class="gnb-item active"><span class="gn">11</span><span class="gt">문의 관리</span><span class="gcnt">3</span></div>
+    <div class="gnb-item"><span class="gn">12</span><span class="gt">기본정보 관리</span></div>
+  </div>
+</div>
+<div class="top"><div class="crumb">문의 관리<span class="c-sub">/ 상품 문의 상세</span></div><div class="top-r tr2"><button class="bl" aria-label="알림"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg><span class="n"></span></button><span class="tdiv" aria-hidden="true"></span><button class="pf" aria-haspopup="menu"><span class="av" role="img" aria-label="브랜드 프로필 이미지">IMG</span>○○ 브랜드<svg class="cv" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>
+<div class="main"><div class="sx"><div class="ph"><div><div class="t">상품 문의 <span class="badge b-info">답변대기</span></div><div class="d">QNA-20260811-071 · 수분진정 세럼 30ml</div></div><div class="a"><button class="btn btn-secondary">목록</button><button class="btn btn-secondary">‹ 이전</button><button class="btn btn-secondary">다음 ›</button></div></div><div class="ck-3"><div><div class="v3"><div class="v3c"><div class="v3h"><h3>문의</h3><span class="m">성분·사용법 · 공개</span></div><div class="v3b"><p class="qtext">이 제품 유통기한이 어떻게 되나요? 개봉 후에는 얼마나 사용 가능한지도 궁금해요.</p><div class="inf"><span>상품</span><b>수분진정 세럼 30ml<a href="#">상품 상세 보기</a></b><span>작성자</span><b>구****</b><span>등록</span><b>2026.08.11 09:12</b></div></div></div><div class="v3c"><div class="v3h"><h3>답변</h3><span class="m">○○ 브랜드</span></div><div class="v3b"><div class="arow"><button class="tpl">템플릿 불러오기</button></div><textarea class="ata" placeholder="답변을 입력해 주세요" aria-label="답변">제조일로부터 30개월이며, 개별 용기 하단에 표기된 사용기한을 확인해 주세요. 개봉 후에는 6개월 이내 사용을 권장드립니다.</textarea><div class="acnt">71 / 2,000</div><div class="foot">답변을 등록하면 상품 상세에 질문과 함께 공개돼요 · 작성자는 닉네임 일부만 보여요</div></div></div></div></div><div class="ck-side"><div class="ck-card pad rp"><div class="ck-st"><b>답변을 기다리고 있어요</b><span>08.11 09:12 등록 · 2일 지남</span></div><div class="ck-sbtn"><button class="btn btn-primary">답변 등록</button><button class="btn btn-secondary">문의 삭제 요청</button></div><div class="ck-fine">비방 · 개인정보 · 광고 같은 문의는 운영팀에 삭제를 요청할 수 있어요</div></div><div class="ck-card pad" style="margin-top:12px"><div class="ck-gt">이력</div><ul class="ck-hist"><li><b>문의 등록 · 구****</b><span>08.11 09:12</span></li></ul></div></div></div></div></div>
+  </div>
+</section>
+
+<!-- ═════════ B2a ═════════ -->
+<section class="state" id="B2a">
+  <div class="state-bar"><span class="state-id">B2a</span><span class="state-label">상세 · 템플릿 불러오기 <b class="new">신규</b></span>
+  <span class="state-spec">[템플릿 불러오기] 펼침 — <b>이 문의와 같은 유형</b>을 먼저, 그 안에서 수정일순 · 10개가 넘으면 목록 위에 제목 검색 · 고르면 <b>빈 칸이면 채우고, 쓰던 내용이 있으면 뒤에 이어 붙인다</b>(덮어쓰지 않아 확인창 없음) · 2,000자를 넘는 만큼은 잘림 · [템플릿 관리 ›] → T1 · 프론트 연결 필요</span></div>
+  <div class="stage">
+<div class="side">
+  <div class="side-brand"><svg viewBox="0 0 1863.4 200" width="112" height="12" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="var(--logo-dark)"/></svg><span class="sfx">파트너센터</span></div>
+  <div class="side-nav">
+    <div class="gnb-item"><span class="gn">1</span><span class="gt">홈</span></div>
+    <div class="gnb-item"><span class="gn">2</span><span class="gt">상품 관리</span></div>
+    <div class="gnb-item"><span class="gn">3</span><span class="gt">제안</span></div>
+    <div class="gnb-item"><span class="gn">4</span><span class="gt">연결·소통</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">5</span><span class="gt">계약 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">6</span><span class="gt">공구 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">7</span><span class="gt">판매 관리</span><span class="gcnt">18</span></div>
+    <div class="gnb-item"><span class="gn">8</span><span class="gt">반품·교환 관리</span><span class="gcnt">5</span></div>
+    <div class="gnb-item"><span class="gn">9</span><span class="gt">정산 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">10</span><span class="gt">성과 관리</span></div>
+    <div class="gnb-item active"><span class="gn">11</span><span class="gt">문의 관리</span><span class="gcnt">3</span></div>
+    <div class="gnb-item"><span class="gn">12</span><span class="gt">기본정보 관리</span></div>
+  </div>
+</div>
+<div class="top"><div class="crumb">문의 관리<span class="c-sub">/ 상품 문의 상세</span></div><div class="top-r tr2"><button class="bl" aria-label="알림"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg><span class="n"></span></button><span class="tdiv" aria-hidden="true"></span><button class="pf" aria-haspopup="menu"><span class="av" role="img" aria-label="브랜드 프로필 이미지">IMG</span>○○ 브랜드<svg class="cv" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>
+<div class="main"><div class="sx"><div class="ph"><div><div class="t">상품 문의 <span class="badge b-info">답변대기</span></div><div class="d">QNA-20260811-071 · 수분진정 세럼 30ml</div></div><div class="a"><button class="btn btn-secondary">목록</button><button class="btn btn-secondary">‹ 이전</button><button class="btn btn-secondary">다음 ›</button></div></div><div class="ck-3"><div><div class="v3"><div class="v3c"><div class="v3h"><h3>문의</h3><span class="m">성분·사용법 · 공개</span></div><div class="v3b"><p class="qtext">이 제품 유통기한이 어떻게 되나요? 개봉 후에는 얼마나 사용 가능한지도 궁금해요.</p><div class="inf"><span>상품</span><b>수분진정 세럼 30ml<a href="#">상품 상세 보기</a></b><span>작성자</span><b>구****</b><span>등록</span><b>2026.08.11 09:12</b></div></div></div><div class="v3c"><div class="v3h"><h3>답변</h3><span class="m">○○ 브랜드</span></div><div class="v3b"><div class="arow"><button class="tpl on">템플릿 불러오기</button><div class="tplmenu"><div class="g">성분·사용법 · 이 문의와 같은 유형</div><div class="i hv">유통기한 · 사용기한 안내</div><div class="i">민감성 피부 사용 안내</div><div class="g">다른 유형</div><div class="i">재입고 일정 안내</div><div class="i">합포장 · 분리 발송 안내</div><div class="m">템플릿 관리 ›</div></div></div><textarea class="ata" placeholder="답변을 입력해 주세요" aria-label="답변"></textarea><div class="acnt">0 / 2,000</div><div class="foot">답변을 등록하면 상품 상세에 질문과 함께 공개돼요 · 작성자는 닉네임 일부만 보여요</div></div></div></div></div><div class="ck-side"><div class="ck-card pad rp"><div class="ck-st"><b>답변을 기다리고 있어요</b><span>08.11 09:12 등록 · 2일 지남</span></div><div class="ck-sbtn"><button class="btn btn-primary" disabled>답변 등록</button><button class="btn btn-secondary">문의 삭제 요청</button></div><div class="ck-fine">비방 · 개인정보 · 광고 같은 문의는 운영팀에 삭제를 요청할 수 있어요</div></div><div class="ck-card pad" style="margin-top:12px"><div class="ck-gt">이력</div><ul class="ck-hist"><li><b>문의 등록 · 구****</b><span>08.11 09:12</span></li></ul></div></div></div></div></div>
+  </div>
+</section>
+
+<!-- ═════════ B3 ═════════ -->
+<section class="state" id="B3">
+  <div class="state-bar"><span class="state-id">B3</span><span class="state-label">상세 · 답변 글자수 상한 도달</span>
+  <span class="state-spec">2,000자에서 입력이 막힌다(maxlength · 백엔드 검증값과 같음 — 확정) · 카운터만 상한 색 · 에러 문구 없음</span></div>
+  <div class="stage">
+<div class="side">
+  <div class="side-brand"><svg viewBox="0 0 1863.4 200" width="112" height="12" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="var(--logo-dark)"/></svg><span class="sfx">파트너센터</span></div>
+  <div class="side-nav">
+    <div class="gnb-item"><span class="gn">1</span><span class="gt">홈</span></div>
+    <div class="gnb-item"><span class="gn">2</span><span class="gt">상품 관리</span></div>
+    <div class="gnb-item"><span class="gn">3</span><span class="gt">제안</span></div>
+    <div class="gnb-item"><span class="gn">4</span><span class="gt">연결·소통</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">5</span><span class="gt">계약 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">6</span><span class="gt">공구 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">7</span><span class="gt">판매 관리</span><span class="gcnt">18</span></div>
+    <div class="gnb-item"><span class="gn">8</span><span class="gt">반품·교환 관리</span><span class="gcnt">5</span></div>
+    <div class="gnb-item"><span class="gn">9</span><span class="gt">정산 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">10</span><span class="gt">성과 관리</span></div>
+    <div class="gnb-item active"><span class="gn">11</span><span class="gt">문의 관리</span><span class="gcnt">3</span></div>
+    <div class="gnb-item"><span class="gn">12</span><span class="gt">기본정보 관리</span></div>
+  </div>
+</div>
+<div class="top"><div class="crumb">문의 관리<span class="c-sub">/ 상품 문의 상세</span></div><div class="top-r tr2"><button class="bl" aria-label="알림"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg><span class="n"></span></button><span class="tdiv" aria-hidden="true"></span><button class="pf" aria-haspopup="menu"><span class="av" role="img" aria-label="브랜드 프로필 이미지">IMG</span>○○ 브랜드<svg class="cv" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>
+<div class="main"><div class="sx"><div class="ph"><div><div class="t">상품 문의 <span class="badge b-info">답변대기</span></div><div class="d">QNA-20260811-071 · 수분진정 세럼 30ml</div></div><div class="a"><button class="btn btn-secondary">목록</button><button class="btn btn-secondary">‹ 이전</button><button class="btn btn-secondary">다음 ›</button></div></div><div class="ck-3"><div><div class="v3"><div class="v3c"><div class="v3h"><h3>문의</h3><span class="m">성분·사용법 · 공개</span></div><div class="v3b"><p class="qtext">이 제품 유통기한이 어떻게 되나요? 개봉 후에는 얼마나 사용 가능한지도 궁금해요.</p><div class="inf"><span>상품</span><b>수분진정 세럼 30ml<a href="#">상품 상세 보기</a></b><span>작성자</span><b>구****</b><span>등록</span><b>2026.08.11 09:12</b></div></div></div><div class="v3c"><div class="v3h"><h3>답변</h3><span class="m">○○ 브랜드</span></div><div class="v3b"><div class="arow"><button class="tpl">템플릿 불러오기</button></div><textarea class="ata" placeholder="답변을 입력해 주세요" aria-label="답변">제조일로부터 30개월이며, 개별 용기 하단에 표기된 사용기한을 확인해 주세요. 개봉 후에는 6개월 이내 사용을 권장드립니다. (이하 상세 안내가 길게 이어지는 경우…)</textarea><div class="acnt max">2,000 / 2,000</div><div class="foot">답변을 등록하면 상품 상세에 질문과 함께 공개돼요 · 작성자는 닉네임 일부만 보여요</div></div></div></div></div><div class="ck-side"><div class="ck-card pad rp"><div class="ck-st"><b>답변을 기다리고 있어요</b><span>08.11 09:12 등록 · 2일 지남</span></div><div class="ck-sbtn"><button class="btn btn-primary">답변 등록</button><button class="btn btn-secondary">문의 삭제 요청</button></div><div class="ck-fine">비방 · 개인정보 · 광고 같은 문의는 운영팀에 삭제를 요청할 수 있어요</div></div><div class="ck-card pad" style="margin-top:12px"><div class="ck-gt">이력</div><ul class="ck-hist"><li><b>문의 등록 · 구****</b><span>08.11 09:12</span></li></ul></div></div></div></div></div>
+  </div>
+</section>
+
+<!-- ═════════ B4 ═════════ -->
+<section class="state" id="B4">
+  <div class="state-bar"><span class="state-id">B4</span><span class="state-label">상세 · 답변완료</span>
+  <span class="state-spec">답변은 읽기 표시 · 카드 머리에 등록 · 수정 시각 · 패널에 <b>답변 소요</b>(백엔드 answerElapsedText) · [답변 수정] 허용(백엔드 구현 — 확정) · <b>[템플릿으로 저장]</b> → T2c(신규제안 확정 12.12)</span></div>
+  <div class="stage">
+<div class="side">
+  <div class="side-brand"><svg viewBox="0 0 1863.4 200" width="112" height="12" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="var(--logo-dark)"/></svg><span class="sfx">파트너센터</span></div>
+  <div class="side-nav">
+    <div class="gnb-item"><span class="gn">1</span><span class="gt">홈</span></div>
+    <div class="gnb-item"><span class="gn">2</span><span class="gt">상품 관리</span></div>
+    <div class="gnb-item"><span class="gn">3</span><span class="gt">제안</span></div>
+    <div class="gnb-item"><span class="gn">4</span><span class="gt">연결·소통</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">5</span><span class="gt">계약 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">6</span><span class="gt">공구 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">7</span><span class="gt">판매 관리</span><span class="gcnt">18</span></div>
+    <div class="gnb-item"><span class="gn">8</span><span class="gt">반품·교환 관리</span><span class="gcnt">5</span></div>
+    <div class="gnb-item"><span class="gn">9</span><span class="gt">정산 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">10</span><span class="gt">성과 관리</span></div>
+    <div class="gnb-item active"><span class="gn">11</span><span class="gt">문의 관리</span><span class="gcnt">3</span></div>
+    <div class="gnb-item"><span class="gn">12</span><span class="gt">기본정보 관리</span></div>
+  </div>
+</div>
+<div class="top"><div class="crumb">문의 관리<span class="c-sub">/ 상품 문의 상세</span></div><div class="top-r tr2"><button class="bl" aria-label="알림"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg><span class="n"></span></button><span class="tdiv" aria-hidden="true"></span><button class="pf" aria-haspopup="menu"><span class="av" role="img" aria-label="브랜드 프로필 이미지">IMG</span>○○ 브랜드<svg class="cv" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>
+<div class="main"><div class="sx"><div class="ph"><div><div class="t">상품 문의 <span class="badge b-neutral">답변완료</span></div><div class="d">QNA-20260810-066 · 저자극 클렌징 오일 150ml</div></div><div class="a"><button class="btn btn-secondary">목록</button><button class="btn btn-secondary">‹ 이전</button><button class="btn btn-secondary">다음 ›</button></div></div><div class="ck-3"><div><div class="v3"><div class="v3c"><div class="v3h"><h3>문의</h3><span class="m">성분·사용법 · 공개</span></div><div class="v3b"><p class="qtext">향이 강한 편인가요? 향에 예민해서 여쭤봅니다.</p><div class="inf"><span>상품</span><b>저자극 클렌징 오일 150ml<a href="#">상품 상세 보기</a></b><span>작성자</span><b>정****</b><span>등록</span><b>2026.08.10 14:22</b></div></div></div><div class="v3c"><div class="v3h"><h3>답변</h3><span class="m">08.10 16:05 등록 · 08.11 09:30 수정</span></div><div class="v3b"><p class="aread">인공 향료를 넣지 않아 원료 자체의 은은한 향만 납니다. 세안 후에는 잔향이 거의 남지 않습니다.</p></div></div></div></div><div class="ck-side"><div class="ck-card pad rp"><div class="ck-st"><b>답변을 등록했어요</b><span>08.10 16:05 · 답변까지 1시간 43분</span></div><div class="ck-sbtn"><button class="btn btn-secondary">답변 수정</button><button class="btn btn-secondary">템플릿으로 저장</button><button class="btn btn-secondary">문의 삭제 요청</button></div><div class="ck-fine">답변을 고치면 수정 시각이 함께 표시돼요 · [템플릿으로 저장]은 이 답변이 채워진 등록 화면으로 가요</div></div><div class="ck-card pad" style="margin-top:12px"><div class="ck-gt">이력</div><ul class="ck-hist"><li><b>답변 수정 · ○○ 브랜드</b><span>08.11 09:30</span></li><li><b>답변 등록 · 공개 시작</b><span>08.10 16:05</span></li><li><b>문의 등록 · 정****</b><span>08.10 14:22</span></li></ul></div></div></div></div></div>
+  </div>
+</section>
+
+<!-- ═════════ B5 ═════════ -->
+<section class="state" id="B5">
+  <div class="state-bar"><span class="state-id">B5</span><span class="state-label">상세 · 비밀글</span>
+  <span class="state-spec">문의 카드 머리에 자물쇠 + 비밀글 · 답변 카드 안내가 비밀글 문장으로 바뀜 · 답변해도 공개 전환 없음</span></div>
+  <div class="stage">
+<div class="side">
+  <div class="side-brand"><svg viewBox="0 0 1863.4 200" width="112" height="12" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="var(--logo-dark)"/></svg><span class="sfx">파트너센터</span></div>
+  <div class="side-nav">
+    <div class="gnb-item"><span class="gn">1</span><span class="gt">홈</span></div>
+    <div class="gnb-item"><span class="gn">2</span><span class="gt">상품 관리</span></div>
+    <div class="gnb-item"><span class="gn">3</span><span class="gt">제안</span></div>
+    <div class="gnb-item"><span class="gn">4</span><span class="gt">연결·소통</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">5</span><span class="gt">계약 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">6</span><span class="gt">공구 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">7</span><span class="gt">판매 관리</span><span class="gcnt">18</span></div>
+    <div class="gnb-item"><span class="gn">8</span><span class="gt">반품·교환 관리</span><span class="gcnt">5</span></div>
+    <div class="gnb-item"><span class="gn">9</span><span class="gt">정산 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">10</span><span class="gt">성과 관리</span></div>
+    <div class="gnb-item active"><span class="gn">11</span><span class="gt">문의 관리</span><span class="gcnt">3</span></div>
+    <div class="gnb-item"><span class="gn">12</span><span class="gt">기본정보 관리</span></div>
+  </div>
+</div>
+<div class="top"><div class="crumb">문의 관리<span class="c-sub">/ 상품 문의 상세</span></div><div class="top-r tr2"><button class="bl" aria-label="알림"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg><span class="n"></span></button><span class="tdiv" aria-hidden="true"></span><button class="pf" aria-haspopup="menu"><span class="av" role="img" aria-label="브랜드 프로필 이미지">IMG</span>○○ 브랜드<svg class="cv" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>
+<div class="main"><div class="sx"><div class="ph"><div><div class="t">상품 문의 <span class="badge b-info">답변대기</span></div><div class="d">QNA-20260813-078 · 수분진정 세럼 30ml</div></div><div class="a"><button class="btn btn-secondary">목록</button><button class="btn btn-secondary">‹ 이전</button><button class="btn btn-secondary">다음 ›</button></div></div><div class="ck-3"><div><div class="v3"><div class="v3c"><div class="v3h"><h3>문의</h3><span class="m">옵션 · <svg class="t-lock" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-label="비밀글"><rect x="2" y="5.2" width="8" height="5.6" rx="1.2" stroke="currentColor" stroke-width="1.2"/><path d="M4 5.2V3.8a2 2 0 0 1 4 0v1.4" stroke="currentColor" stroke-width="1.2"/></svg>비밀글</span></div><div class="v3b"><p class="qtext">30ml랑 50ml 중에 어떤 걸 추천하시나요? 아래 사진처럼 펌프가 헐거운데 정상인지도 봐주세요.</p><div class="qimg"><span>사진 1</span><span>사진 2</span></div><div class="inf"><span>상품</span><b>수분진정 세럼 30ml<a href="#">상품 상세 보기</a></b><span>작성자</span><b>박****</b><span>등록</span><b>2026.08.13 08:05</b></div></div></div><div class="v3c"><div class="v3h"><h3>답변</h3><span class="m">○○ 브랜드</span></div><div class="v3b"><div class="arow"><button class="tpl">템플릿 불러오기</button></div><textarea class="ata" placeholder="답변을 입력해 주세요" aria-label="답변"></textarea><div class="acnt">0 / 2,000</div><div class="foot">비밀글이라 답변해도 작성자에게만 보여요 · 상품 상세에는 잠금 표시만 나와요</div></div></div></div></div><div class="ck-side"><div class="ck-card pad rp"><div class="ck-st"><b>답변을 기다리고 있어요</b><span>08.13 08:05 등록 · 비밀글</span></div><div class="ck-sbtn"><button class="btn btn-primary" disabled>답변 등록</button><button class="btn btn-secondary">문의 삭제 요청</button></div><div class="ck-fine">공개 · 비밀글은 작성자가 정하고 바꿀 수 없어요</div></div><div class="ck-card pad" style="margin-top:12px"><div class="ck-gt">이력</div><ul class="ck-hist"><li><b>문의 등록 · 비밀글 · 박****</b><span>08.13 08:05</span></li></ul></div></div></div></div></div>
+  </div>
+</section>
+
+<!-- ═════════ B6 ═════════ -->
+<section class="state" id="B6">
+  <div class="state-bar"><span class="state-id">B6</span><span class="state-label">상세 · 삭제 요청 중</span>
+  <span class="state-spec">맨 위 「삭제 요청」 카드(사유 · 상세 설명) · 패널 버튼 없음 · 요청 취소 불가 · 검토 중에도 게시</span></div>
+  <div class="stage">
+<div class="side">
+  <div class="side-brand"><svg viewBox="0 0 1863.4 200" width="112" height="12" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="var(--logo-dark)"/></svg><span class="sfx">파트너센터</span></div>
+  <div class="side-nav">
+    <div class="gnb-item"><span class="gn">1</span><span class="gt">홈</span></div>
+    <div class="gnb-item"><span class="gn">2</span><span class="gt">상품 관리</span></div>
+    <div class="gnb-item"><span class="gn">3</span><span class="gt">제안</span></div>
+    <div class="gnb-item"><span class="gn">4</span><span class="gt">연결·소통</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">5</span><span class="gt">계약 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">6</span><span class="gt">공구 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">7</span><span class="gt">판매 관리</span><span class="gcnt">18</span></div>
+    <div class="gnb-item"><span class="gn">8</span><span class="gt">반품·교환 관리</span><span class="gcnt">5</span></div>
+    <div class="gnb-item"><span class="gn">9</span><span class="gt">정산 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">10</span><span class="gt">성과 관리</span></div>
+    <div class="gnb-item active"><span class="gn">11</span><span class="gt">문의 관리</span><span class="gcnt">3</span></div>
+    <div class="gnb-item"><span class="gn">12</span><span class="gt">기본정보 관리</span></div>
+  </div>
+</div>
+<div class="top"><div class="crumb">문의 관리<span class="c-sub">/ 상품 문의 상세</span></div><div class="top-r tr2"><button class="bl" aria-label="알림"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg><span class="n"></span></button><span class="tdiv" aria-hidden="true"></span><button class="pf" aria-haspopup="menu"><span class="av" role="img" aria-label="브랜드 프로필 이미지">IMG</span>○○ 브랜드<svg class="cv" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>
+<div class="main"><div class="sx"><div class="ph"><div><div class="t">상품 문의 <span class="badge b-warning">삭제 요청</span></div><div class="d">QNA-20260809-061 · 브라이트닝 아이크림 12ml</div></div><div class="a"><button class="btn btn-secondary">목록</button><button class="btn btn-secondary">‹ 이전</button><button class="btn btn-secondary">다음 ›</button></div></div><div class="ck-3"><div><div class="v3"><div class="v3c"><div class="v3h"><h3>삭제 요청</h3><span class="m">08.09 15:02 요청</span></div><div class="v3b"><p class="lead">운영팀이 삭제 요청을 <b>검토하고 있어요</b></p><div class="inf"><span>요청 사유</span><b>타 브랜드 비교·비방</b><span>상세 설명</span><b>근거 없는 타사 비교로 상품 이미지가 훼손될 우려가 있습니다.</b></div><div class="foot">삭제되거나, 반려되면 요청 전 상태(답변완료)로 돌아가요</div></div></div><div class="v3c"><div class="v3h"><h3>문의</h3><span class="m">기타 · 공개</span></div><div class="v3b"><p class="qtext">다른 브랜드 제품이 성분이 더 낫다고 들었는데 사실인가요? 아래 사진처럼 발림성도 차이가 난다고 해서요.</p><div class="qimg"><span>사진 1</span><span>사진 2</span></div><div class="inf"><span>상품</span><b>브라이트닝 아이크림 12ml<a href="#">상품 상세 보기</a></b><span>작성자</span><b>한****</b><span>등록</span><b>2026.08.09 09:24</b></div></div></div><div class="v3c"><div class="v3h"><h3>답변</h3><span class="m">08.09 14:10 등록</span></div><div class="v3b"><p class="aread">제품별 성분 구성은 상세 페이지의 전성분 표를 참고해 주세요. 발림성은 피부 타입에 따라 다르게 느껴질 수 있습니다.</p></div></div></div></div><div class="ck-side"><div class="ck-card pad rp"><div class="ck-st"><b>삭제 요청을 검토하고 있어요</b><span>08.09 15:02 요청 · 결과는 알림으로 알려드려요</span></div><div class="ck-fine">요청은 취소할 수 없어요 · 검토 중에도 문의는 그대로 게시돼요</div></div><div class="ck-card pad" style="margin-top:12px"><div class="ck-gt">이력</div><ul class="ck-hist"><li><b>문의 삭제 요청 · 타 브랜드 비교·비방</b><span>08.09 15:02</span></li><li><b>답변 등록 · 공개 시작</b><span>08.09 14:10</span></li><li><b>문의 등록 · 한****</b><span>08.09 09:24</span></li></ul></div></div></div></div></div>
+  </div>
+</section>
+
+<!-- ═════════ B7 ═════════ -->
+<section class="state" id="B7">
+  <div class="state-bar"><span class="state-id">B7</span><span class="state-label">상세 · 삭제 요청 반려됨</span>
+  <span class="state-spec">맨 위 「삭제 요청 결과」 카드(요청 사유 · 반려 사유) · 상태는 요청 직전 상태로 복귀(이 건은 답변완료) · [문의 삭제 재요청] 가능</span></div>
+  <div class="stage">
+<div class="side">
+  <div class="side-brand"><svg viewBox="0 0 1863.4 200" width="112" height="12" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="var(--logo-dark)"/></svg><span class="sfx">파트너센터</span></div>
+  <div class="side-nav">
+    <div class="gnb-item"><span class="gn">1</span><span class="gt">홈</span></div>
+    <div class="gnb-item"><span class="gn">2</span><span class="gt">상품 관리</span></div>
+    <div class="gnb-item"><span class="gn">3</span><span class="gt">제안</span></div>
+    <div class="gnb-item"><span class="gn">4</span><span class="gt">연결·소통</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">5</span><span class="gt">계약 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">6</span><span class="gt">공구 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">7</span><span class="gt">판매 관리</span><span class="gcnt">18</span></div>
+    <div class="gnb-item"><span class="gn">8</span><span class="gt">반품·교환 관리</span><span class="gcnt">5</span></div>
+    <div class="gnb-item"><span class="gn">9</span><span class="gt">정산 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">10</span><span class="gt">성과 관리</span></div>
+    <div class="gnb-item active"><span class="gn">11</span><span class="gt">문의 관리</span><span class="gcnt">3</span></div>
+    <div class="gnb-item"><span class="gn">12</span><span class="gt">기본정보 관리</span></div>
+  </div>
+</div>
+<div class="top"><div class="crumb">문의 관리<span class="c-sub">/ 상품 문의 상세</span></div><div class="top-r tr2"><button class="bl" aria-label="알림"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg><span class="n"></span></button><span class="tdiv" aria-hidden="true"></span><button class="pf" aria-haspopup="menu"><span class="av" role="img" aria-label="브랜드 프로필 이미지">IMG</span>○○ 브랜드<svg class="cv" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>
+<div class="main"><div class="sx"><div class="ph"><div><div class="t">상품 문의 <span class="badge b-neutral">답변완료</span></div><div class="d">QNA-20260809-061 · 브라이트닝 아이크림 12ml</div></div><div class="a"><button class="btn btn-secondary">목록</button><button class="btn btn-secondary">‹ 이전</button><button class="btn btn-secondary">다음 ›</button></div></div><div class="ck-3"><div><div class="v3"><div class="v3c"><div class="v3h"><h3>삭제 요청 결과</h3><span class="m">08.10 11:20 반려</span></div><div class="v3b"><p class="lead">삭제 요청이 <b>반려</b>됐고, 문의는 그대로 게시돼요</p><div class="inf"><span>요청 사유</span><b>타 브랜드 비교·비방</b><span>반려 사유</span><b>단순 비교 질문으로 판단되며 비방 · 허위 사실에 해당하지 않습니다. 답변으로 사실관계를 안내해 주세요.</b></div></div></div><div class="v3c"><div class="v3h"><h3>문의</h3><span class="m">기타 · 공개</span></div><div class="v3b"><p class="qtext">다른 브랜드 제품이 성분이 더 낫다고 들었는데 사실인가요? 아래 사진처럼 발림성도 차이가 난다고 해서요.</p><div class="qimg"><span>사진 1</span><span>사진 2</span></div><div class="inf"><span>상품</span><b>브라이트닝 아이크림 12ml<a href="#">상품 상세 보기</a></b><span>작성자</span><b>한****</b><span>등록</span><b>2026.08.09 09:24</b></div></div></div><div class="v3c"><div class="v3h"><h3>답변</h3><span class="m">08.09 14:10 등록</span></div><div class="v3b"><p class="aread">제품별 성분 구성은 상세 페이지의 전성분 표를 참고해 주세요. 발림성은 피부 타입에 따라 다르게 느껴질 수 있습니다.</p></div></div></div></div><div class="ck-side"><div class="ck-card pad rp"><div class="ck-st"><b>삭제 요청이 반려됐어요</b><span>08.10 11:20 · 답변완료 상태로 돌아왔어요</span></div><div class="ck-sbtn"><button class="btn btn-secondary">답변 수정</button><button class="btn btn-secondary">문의 삭제 재요청</button></div><div class="ck-fine">사유를 보완해 다시 요청할 수 있어요</div></div><div class="ck-card pad" style="margin-top:12px"><div class="ck-gt">이력</div><ul class="ck-hist"><li><b>삭제 요청 반려 · 운영팀</b><span>08.10 11:20</span></li><li><b>문의 삭제 요청 · 타 브랜드 비교·비방</b><span>08.09 15:02</span></li><li><b>답변 등록 · 공개 시작</b><span>08.09 14:10</span></li><li><b>문의 등록 · 한****</b><span>08.09 09:24</span></li></ul></div></div></div></div></div>
+  </div>
+</section>
+
+<!-- ═════════ B8 ═════════ -->
+<section class="state" id="B8">
+  <div class="state-bar"><span class="state-id">B8</span><span class="state-label">상세 · 삭제됨(조회 전용)</span>
+  <span class="state-spec">위험색 칩 · 원문 보관 · 패널 버튼 없음 · 삭제 사유는 브랜드에게 표시하지 않음</span></div>
+  <div class="stage">
+<div class="side">
+  <div class="side-brand"><svg viewBox="0 0 1863.4 200" width="112" height="12" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="var(--logo-dark)"/></svg><span class="sfx">파트너센터</span></div>
+  <div class="side-nav">
+    <div class="gnb-item"><span class="gn">1</span><span class="gt">홈</span></div>
+    <div class="gnb-item"><span class="gn">2</span><span class="gt">상품 관리</span></div>
+    <div class="gnb-item"><span class="gn">3</span><span class="gt">제안</span></div>
+    <div class="gnb-item"><span class="gn">4</span><span class="gt">연결·소통</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">5</span><span class="gt">계약 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">6</span><span class="gt">공구 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">7</span><span class="gt">판매 관리</span><span class="gcnt">18</span></div>
+    <div class="gnb-item"><span class="gn">8</span><span class="gt">반품·교환 관리</span><span class="gcnt">5</span></div>
+    <div class="gnb-item"><span class="gn">9</span><span class="gt">정산 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">10</span><span class="gt">성과 관리</span></div>
+    <div class="gnb-item active"><span class="gn">11</span><span class="gt">문의 관리</span><span class="gcnt">3</span></div>
+    <div class="gnb-item"><span class="gn">12</span><span class="gt">기본정보 관리</span></div>
+  </div>
+</div>
+<div class="top"><div class="crumb">문의 관리<span class="c-sub">/ 상품 문의 상세</span></div><div class="top-r tr2"><button class="bl" aria-label="알림"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg><span class="n"></span></button><span class="tdiv" aria-hidden="true"></span><button class="pf" aria-haspopup="menu"><span class="av" role="img" aria-label="브랜드 프로필 이미지">IMG</span>○○ 브랜드<svg class="cv" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>
+<div class="main"><div class="sx"><div class="ph"><div><div class="t">상품 문의 <span class="badge b-danger">삭제</span></div><div class="d">QNA-20260805-054 · 브라이트닝 아이크림 12ml</div></div><div class="a"><button class="btn btn-secondary">목록</button><button class="btn btn-secondary">‹ 이전</button><button class="btn btn-secondary">다음 ›</button></div></div><div class="ck-3"><div><div class="v3"><div class="v3c"><div class="v3h"><h3>삭제 요청</h3><span class="m">08.05 15:40 요청</span></div><div class="v3b"><p class="lead"><b>08.05 16:30</b>에 삭제돼 소비자 화면에서 내려갔어요</p><div class="inf"><span>요청 사유</span><b>광고·홍보</b><span>상세 설명</span><b>외부 판매처 링크가 포함되어 있습니다.</b></div></div></div><div class="v3c"><div class="v3h"><h3>문의</h3><span class="m">기타 · 공개</span></div><div class="v3b"><p class="qtext">여기보다 싼 곳 있어요. 타 사이트 최저가 링크입니다 http://…</p><div class="inf"><span>상품</span><b>브라이트닝 아이크림 12ml<a href="#">상품 상세 보기</a></b><span>작성자</span><b>한****</b><span>등록</span><b>2026.08.05 14:02</b></div><div class="foot">원문은 분쟁에 대비해 보관하고 이 화면에서만 볼 수 있어요</div></div></div></div></div><div class="ck-side"><div class="ck-card pad rp"><div class="ck-st"><b>삭제된 문의예요</b><span>08.05 16:30 운영팀 삭제</span></div><div class="ck-fine">삭제 사유는 공개되지 않아요 · 되돌리려면 운영팀 채널로 문의해 주세요</div></div><div class="ck-card pad" style="margin-top:12px"><div class="ck-gt">이력</div><ul class="ck-hist"><li><b>문의 삭제 · 운영팀</b><span>08.05 16:30</span></li><li><b>문의 삭제 요청 · 광고·홍보</b><span>08.05 15:40</span></li><li><b>문의 등록 · 한****</b><span>08.05 14:02</span></li></ul></div></div></div></div></div>
+  </div>
+</section>
+
+<!-- ═════════ C1 ═════════ -->
+<section class="state" id="C1">
+  <div class="state-bar"><span class="state-id">C1</span><span class="state-label">모달 · 문의 삭제 요청</span>
+  <span class="state-spec">B4 위 · 대상 정보 회색 상자 · 사유 5종(백엔드와 같음 — 확정) · 사유 미선택이면 [요청 보내기] 비활성 · 「기타」일 때만 상세 설명 필수(500자) · 안내 한 줄</span></div>
+  <div class="stage">
+<div class="side">
+  <div class="side-brand"><svg viewBox="0 0 1863.4 200" width="112" height="12" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="var(--logo-dark)"/></svg><span class="sfx">파트너센터</span></div>
+  <div class="side-nav">
+    <div class="gnb-item"><span class="gn">1</span><span class="gt">홈</span></div>
+    <div class="gnb-item"><span class="gn">2</span><span class="gt">상품 관리</span></div>
+    <div class="gnb-item"><span class="gn">3</span><span class="gt">제안</span></div>
+    <div class="gnb-item"><span class="gn">4</span><span class="gt">연결·소통</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">5</span><span class="gt">계약 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">6</span><span class="gt">공구 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">7</span><span class="gt">판매 관리</span><span class="gcnt">18</span></div>
+    <div class="gnb-item"><span class="gn">8</span><span class="gt">반품·교환 관리</span><span class="gcnt">5</span></div>
+    <div class="gnb-item"><span class="gn">9</span><span class="gt">정산 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">10</span><span class="gt">성과 관리</span></div>
+    <div class="gnb-item active"><span class="gn">11</span><span class="gt">문의 관리</span><span class="gcnt">3</span></div>
+    <div class="gnb-item"><span class="gn">12</span><span class="gt">기본정보 관리</span></div>
+  </div>
+</div>
+<div class="top"><div class="crumb">문의 관리<span class="c-sub">/ 상품 문의 상세</span></div><div class="top-r tr2"><button class="bl" aria-label="알림"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg><span class="n"></span></button><span class="tdiv" aria-hidden="true"></span><button class="pf" aria-haspopup="menu"><span class="av" role="img" aria-label="브랜드 프로필 이미지">IMG</span>○○ 브랜드<svg class="cv" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>
+<div class="main"><div class="sx"><div class="ph"><div><div class="t">상품 문의 <span class="badge b-neutral">답변완료</span></div><div class="d">QNA-20260810-066 · 저자극 클렌징 오일 150ml</div></div><div class="a"><button class="btn btn-secondary">목록</button><button class="btn btn-secondary">‹ 이전</button><button class="btn btn-secondary">다음 ›</button></div></div><div class="ck-3"><div><div class="v3"><div class="v3c"><div class="v3h"><h3>문의</h3><span class="m">성분·사용법 · 공개</span></div><div class="v3b"><p class="qtext">향이 강한 편인가요? 향에 예민해서 여쭤봅니다.</p><div class="inf"><span>상품</span><b>저자극 클렌징 오일 150ml<a href="#">상품 상세 보기</a></b><span>작성자</span><b>정****</b><span>등록</span><b>2026.08.10 14:22</b></div></div></div><div class="v3c"><div class="v3h"><h3>답변</h3><span class="m">08.10 16:05 등록 · 08.11 09:30 수정</span></div><div class="v3b"><p class="aread">인공 향료를 넣지 않아 원료 자체의 은은한 향만 납니다. 세안 후에는 잔향이 거의 남지 않습니다.</p></div></div></div></div><div class="ck-side"><div class="ck-card pad rp"><div class="ck-st"><b>답변을 등록했어요</b><span>08.10 16:05 · 답변까지 1시간 43분</span></div><div class="ck-sbtn"><button class="btn btn-secondary">답변 수정</button><button class="btn btn-secondary">템플릿으로 저장</button><button class="btn btn-secondary">문의 삭제 요청</button></div><div class="ck-fine">답변을 고치면 수정 시각이 함께 표시돼요 · [템플릿으로 저장]은 이 답변이 채워진 등록 화면으로 가요</div></div><div class="ck-card pad" style="margin-top:12px"><div class="ck-gt">이력</div><ul class="ck-hist"><li><b>답변 수정 · ○○ 브랜드</b><span>08.11 09:30</span></li><li><b>답변 등록 · 공개 시작</b><span>08.10 16:05</span></li><li><b>문의 등록 · 정****</b><span>08.10 14:22</span></li></ul></div></div></div></div></div>
+  <div class="overlay ovt"><div class="modal"><div class="modal-h">문의 삭제 요청<span class="modal-x">✕</span></div><div class="modal-b">
+<div class="mdl-tgt"><b>QNA-20260810-066</b> · 저자극 클렌징 오일 150ml<br>향이 강한 편인가요? 향에 예민해서 여쭤봅니다.</div>
+<label class="mlabel" style="margin-top:0">요청 사유<span class="req">*</span></label>
+<select class="msel"><option>선택해 주세요</option><option>비방·욕설</option><option>개인정보 노출</option><option>광고·홍보</option><option>타 브랜드 비교·비방</option><option>기타(직접 입력)</option></select>
+<label class="mlabel">상세 설명<span class="opt">선택 · 「기타」는 필수</span></label>
+<textarea class="mta" placeholder="운영팀이 판단하는 데 도움이 될 내용을 적어 주세요" aria-label="상세 설명"></textarea>
+<p class="mdl-p">운영팀이 검토해 삭제하거나 반려해요 · 검토 중에도 문의는 게시되고, 요청은 취소할 수 없어요</p>
+</div><div class="modal-f"><button class="btn btn-ghost">닫기</button><button class="btn btn-danger-solid" disabled>요청 보내기</button></div></div></div>
+  </div>
+</section>
+
+<!-- ═════════ T1 ═════════ -->
+<section class="state" id="T1">
+  <div class="state-bar"><span class="state-id">T1</span><span class="state-label">답변 템플릿 · 목록 <b class="new">신규</b></span>
+  <span class="state-spec">문의 목록의 [답변 템플릿]으로 들어온다(사이드바는 늘리지 않음) · 조회 1줄 · 조회 = 문의 유형 · 제목 검색 · 열 = 제목 · 문의 유형 · 답변 내용(한 줄) · 수정일 · 수정일 최신순 · 행 클릭 = 수정(T2a) · <b>[템플릿 등록]은 표 위 막대 오른쪽</b>([선택 삭제] 옆 — 문의 목록의 [답변 템플릿] 버튼 자리와 겹치지 않게 · 12.12 대표) · <b>브랜드당 최대 50개</b> · <b>사용 여부 없음</b>(12.12 대표 — 안 쓰는 템플릿은 삭제)</span></div>
+  <div class="stage">
+<div class="side">
+  <div class="side-brand"><svg viewBox="0 0 1863.4 200" width="112" height="12" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="var(--logo-dark)"/></svg><span class="sfx">파트너센터</span></div>
+  <div class="side-nav">
+    <div class="gnb-item"><span class="gn">1</span><span class="gt">홈</span></div>
+    <div class="gnb-item"><span class="gn">2</span><span class="gt">상품 관리</span></div>
+    <div class="gnb-item"><span class="gn">3</span><span class="gt">제안</span></div>
+    <div class="gnb-item"><span class="gn">4</span><span class="gt">연결·소통</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">5</span><span class="gt">계약 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">6</span><span class="gt">공구 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">7</span><span class="gt">판매 관리</span><span class="gcnt">18</span></div>
+    <div class="gnb-item"><span class="gn">8</span><span class="gt">반품·교환 관리</span><span class="gcnt">5</span></div>
+    <div class="gnb-item"><span class="gn">9</span><span class="gt">정산 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">10</span><span class="gt">성과 관리</span></div>
+    <div class="gnb-item active"><span class="gn">11</span><span class="gt">문의 관리</span><span class="gcnt">3</span></div>
+    <div class="gnb-item"><span class="gn">12</span><span class="gt">기본정보 관리</span></div>
+  </div>
+</div>
+<div class="top"><div class="crumb">문의 관리<span class="c-sub">/ 답변 템플릿</span></div><div class="top-r tr2"><button class="bl" aria-label="알림"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg><span class="n"></span></button><span class="tdiv" aria-hidden="true"></span><button class="pf" aria-haspopup="menu"><span class="av" role="img" aria-label="브랜드 프로필 이미지">IMG</span>○○ 브랜드<svg class="cv" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>
+<div class="main"><div class="page-h hsel"><div><div class="page-t">답변 템플릿</div><div class="page-d">자주 쓰는 답변을 저장해 두고 문의 답변에서 불러와요.</div></div><button class="btn btn-secondary">문의 목록으로</button></div><div class="q1"><select class="sel-sm" aria-label="문의 유형"><option>문의 유형 전체</option><option>옵션</option><option>성분·사용법</option><option>재입고</option><option>배송</option><option>기타</option></select><input class="inp" placeholder="템플릿 제목 검색"><button class="btn btn-secondary">검색</button><span class="sp"></span><button class="btn btn-ghost">초기화</button></div><div class="tcard"><div class="tbar"><div class="tbar-l">총 <b>6</b>건 · 최대 50건</div><div class="tbar-r" style="display:flex;gap:8px"><button class="btn btn-secondary" disabled>선택 삭제</button><button class="btn btn-primary">템플릿 등록</button></div></div><table><thead><tr><td style="width:44px" class="t-c"><span class="cb"></span></td><td style="width:230px">템플릿 제목</td><td style="width:110px">문의 유형</td><td>답변 내용</td><td class="t-c" style="width:120px">수정일</td></tr></thead><tbody><tr><td class="t-c"><span class="cb"></span></td><td><span class="t-q">유통기한 · 사용기한 안내</span></td><td>성분·사용법</td><td><span class="t-prod">제조일로부터 30개월이며, 개별 용기 하단에 표기된 사용기한을 확인해 주세요.</span></td><td class="t-c t-date tnum">2026.08.11</td></tr><tr><td class="t-c"><span class="cb"></span></td><td><span class="t-q">민감성 피부 사용 안내</span></td><td>성분·사용법</td><td><span class="t-prod">피부 자극 테스트를 완료한 제품이지만, 처음 쓰실 때는 팔 안쪽에 먼저 발라 확인해 주세요.</span></td><td class="t-c t-date tnum">2026.08.06</td></tr><tr><td class="t-c"><span class="cb"></span></td><td><span class="t-q">재입고 일정 안내</span></td><td>재입고</td><td><span class="t-prod">안녕하세요, 해당 상품은 다음 주 중 재입고 예정입니다.</span></td><td class="t-c t-date tnum">2026.08.02</td></tr><tr><td class="t-c"><span class="cb"></span></td><td><span class="t-q">합포장 · 분리 발송 안내</span></td><td>배송</td><td><span class="t-prod">같은 공구에서 주문하신 상품은 한 박스로 함께 발송됩니다.</span></td><td class="t-c t-date tnum">2026.07.28</td></tr><tr><td class="t-c"><span class="cb"></span></td><td><span class="t-q">용량 선택 안내</span></td><td>옵션</td><td><span class="t-prod">처음 쓰신다면 30ml, 꾸준히 쓰신다면 50ml를 권해 드립니다.</span></td><td class="t-c t-date tnum">2026.07.21</td></tr><tr><td class="t-c"><span class="cb"></span></td><td><span class="t-q">여름 한정 증정 안내</span></td><td>기타</td><td><span class="t-prod">공구 기간 중 구매하시면 미니어처를 함께 보내 드립니다.</span></td><td class="t-c t-date tnum">2026.07.02</td></tr></tbody></table></div></div>
+  </div>
+</section>
+
+<!-- ═════════ T1a ═════════ -->
+<section class="state" id="T1a">
+  <div class="state-bar"><span class="state-id">T1a</span><span class="state-label">답변 템플릿 · 빈 상태 <b class="new">신규</b></span>
+  <span class="state-spec">기본 제공 템플릿은 두지 않는다 · 예시 문장 하나만 보여 주고 [템플릿 등록]으로 안내(빈 상태에서만 가운데 버튼) · 조회 줄 · 표는 숨김</span></div>
+  <div class="stage">
+<div class="side">
+  <div class="side-brand"><svg viewBox="0 0 1863.4 200" width="112" height="12" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="var(--logo-dark)"/></svg><span class="sfx">파트너센터</span></div>
+  <div class="side-nav">
+    <div class="gnb-item"><span class="gn">1</span><span class="gt">홈</span></div>
+    <div class="gnb-item"><span class="gn">2</span><span class="gt">상품 관리</span></div>
+    <div class="gnb-item"><span class="gn">3</span><span class="gt">제안</span></div>
+    <div class="gnb-item"><span class="gn">4</span><span class="gt">연결·소통</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">5</span><span class="gt">계약 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">6</span><span class="gt">공구 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">7</span><span class="gt">판매 관리</span><span class="gcnt">18</span></div>
+    <div class="gnb-item"><span class="gn">8</span><span class="gt">반품·교환 관리</span><span class="gcnt">5</span></div>
+    <div class="gnb-item"><span class="gn">9</span><span class="gt">정산 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">10</span><span class="gt">성과 관리</span></div>
+    <div class="gnb-item active"><span class="gn">11</span><span class="gt">문의 관리</span><span class="gcnt">3</span></div>
+    <div class="gnb-item"><span class="gn">12</span><span class="gt">기본정보 관리</span></div>
+  </div>
+</div>
+<div class="top"><div class="crumb">문의 관리<span class="c-sub">/ 답변 템플릿</span></div><div class="top-r tr2"><button class="bl" aria-label="알림"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg><span class="n"></span></button><span class="tdiv" aria-hidden="true"></span><button class="pf" aria-haspopup="menu"><span class="av" role="img" aria-label="브랜드 프로필 이미지">IMG</span>○○ 브랜드<svg class="cv" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>
+<div class="main"><div class="page-h hsel"><div><div class="page-t">답변 템플릿</div><div class="page-d">자주 쓰는 답변을 저장해 두고 문의 답변에서 불러와요.</div></div><button class="btn btn-secondary">문의 목록으로</button></div><div class="tcard"><div class="sx"><div class="empty"><div class="empty-t">아직 템플릿이 없어요</div><div class="empty-d">자주 받는 문의의 답변을 저장해 두면 한 번에 불러올 수 있어요</div><button class="btn btn-primary">템플릿 등록</button></div></div></div></div>
+  </div>
+</section>
+
+<!-- ═════════ T1b ═════════ -->
+<section class="state" id="T1b">
+  <div class="state-bar"><span class="state-id">T1b</span><span class="state-label">답변 템플릿 · 50개 도달 <b class="new">신규</b></span>
+  <span class="state-spec">[템플릿 등록] 비활성 · 사유는 호버(「템플릿은 50개까지 만들 수 있어요」) · 긴 안내 문장은 두지 않음 · 백엔드 제한 추가 필요</span></div>
+  <div class="stage">
+<div class="side">
+  <div class="side-brand"><svg viewBox="0 0 1863.4 200" width="112" height="12" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="var(--logo-dark)"/></svg><span class="sfx">파트너센터</span></div>
+  <div class="side-nav">
+    <div class="gnb-item"><span class="gn">1</span><span class="gt">홈</span></div>
+    <div class="gnb-item"><span class="gn">2</span><span class="gt">상품 관리</span></div>
+    <div class="gnb-item"><span class="gn">3</span><span class="gt">제안</span></div>
+    <div class="gnb-item"><span class="gn">4</span><span class="gt">연결·소통</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">5</span><span class="gt">계약 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">6</span><span class="gt">공구 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">7</span><span class="gt">판매 관리</span><span class="gcnt">18</span></div>
+    <div class="gnb-item"><span class="gn">8</span><span class="gt">반품·교환 관리</span><span class="gcnt">5</span></div>
+    <div class="gnb-item"><span class="gn">9</span><span class="gt">정산 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">10</span><span class="gt">성과 관리</span></div>
+    <div class="gnb-item active"><span class="gn">11</span><span class="gt">문의 관리</span><span class="gcnt">3</span></div>
+    <div class="gnb-item"><span class="gn">12</span><span class="gt">기본정보 관리</span></div>
+  </div>
+</div>
+<div class="top"><div class="crumb">문의 관리<span class="c-sub">/ 답변 템플릿</span></div><div class="top-r tr2"><button class="bl" aria-label="알림"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg><span class="n"></span></button><span class="tdiv" aria-hidden="true"></span><button class="pf" aria-haspopup="menu"><span class="av" role="img" aria-label="브랜드 프로필 이미지">IMG</span>○○ 브랜드<svg class="cv" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>
+<div class="main"><div class="page-h hsel"><div><div class="page-t">답변 템플릿</div><div class="page-d">자주 쓰는 답변을 저장해 두고 문의 답변에서 불러와요.</div></div><button class="btn btn-secondary">문의 목록으로</button></div><div class="q1"><select class="sel-sm" aria-label="문의 유형"><option>문의 유형 전체</option><option>옵션</option><option>성분·사용법</option><option>재입고</option><option>배송</option><option>기타</option></select><input class="inp" placeholder="템플릿 제목 검색"><button class="btn btn-secondary">검색</button><span class="sp"></span><button class="btn btn-ghost">초기화</button></div><div class="tcard"><div class="tbar"><div class="tbar-l">총 <b>50</b>건 · 최대 50건</div><div class="tbar-r" style="display:flex;gap:8px"><button class="btn btn-secondary" disabled>선택 삭제</button><button class="btn btn-primary" disabled title="템플릿은 50개까지 만들 수 있어요">템플릿 등록</button></div></div><table><thead><tr><td style="width:44px" class="t-c"><span class="cb"></span></td><td style="width:230px">템플릿 제목</td><td style="width:110px">문의 유형</td><td>답변 내용</td><td class="t-c" style="width:120px">수정일</td></tr></thead><tbody><tr><td class="t-c"><span class="cb"></span></td><td><span class="t-q">유통기한 · 사용기한 안내</span></td><td>성분·사용법</td><td><span class="t-prod">제조일로부터 30개월이며, 개별 용기 하단에 표기된 사용기한을 확인해 주세요.</span></td><td class="t-c t-date tnum">2026.08.11</td></tr><tr><td class="t-c"><span class="cb"></span></td><td><span class="t-q">민감성 피부 사용 안내</span></td><td>성분·사용법</td><td><span class="t-prod">피부 자극 테스트를 완료한 제품이지만, 처음 쓰실 때는 팔 안쪽에 먼저 발라 확인해 주세요.</span></td><td class="t-c t-date tnum">2026.08.06</td></tr><tr><td class="t-c"><span class="cb"></span></td><td><span class="t-q">재입고 일정 안내</span></td><td>재입고</td><td><span class="t-prod">안녕하세요, 해당 상품은 다음 주 중 재입고 예정입니다.</span></td><td class="t-c t-date tnum">2026.08.02</td></tr><tr><td class="t-c"><span class="cb"></span></td><td><span class="t-q">합포장 · 분리 발송 안내</span></td><td>배송</td><td><span class="t-prod">같은 공구에서 주문하신 상품은 한 박스로 함께 발송됩니다.</span></td><td class="t-c t-date tnum">2026.07.28</td></tr><tr><td class="t-c"><span class="cb"></span></td><td><span class="t-q">용량 선택 안내</span></td><td>옵션</td><td><span class="t-prod">처음 쓰신다면 30ml, 꾸준히 쓰신다면 50ml를 권해 드립니다.</span></td><td class="t-c t-date tnum">2026.07.21</td></tr><tr><td class="t-c"><span class="cb"></span></td><td><span class="t-q">여름 한정 증정 안내</span></td><td>기타</td><td><span class="t-prod">공구 기간 중 구매하시면 미니어처를 함께 보내 드립니다.</span></td><td class="t-c t-date tnum">2026.07.02</td></tr></tbody></table></div></div>
+  </div>
+</section>
+
+<!-- ═════════ T1c ═════════ -->
+<section class="state" id="T1c">
+  <div class="state-bar"><span class="state-id">T1c</span><span class="state-label">모달 · 템플릿 삭제 확인 <b class="new">신규</b></span>
+  <span class="state-spec">체크 후 [선택 삭제] · 즉시 영구 삭제(백엔드 동작 그대로) · 이미 등록한 답변에는 영향 없음</span></div>
+  <div class="stage">
+<div class="side">
+  <div class="side-brand"><svg viewBox="0 0 1863.4 200" width="112" height="12" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="var(--logo-dark)"/></svg><span class="sfx">파트너센터</span></div>
+  <div class="side-nav">
+    <div class="gnb-item"><span class="gn">1</span><span class="gt">홈</span></div>
+    <div class="gnb-item"><span class="gn">2</span><span class="gt">상품 관리</span></div>
+    <div class="gnb-item"><span class="gn">3</span><span class="gt">제안</span></div>
+    <div class="gnb-item"><span class="gn">4</span><span class="gt">연결·소통</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">5</span><span class="gt">계약 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">6</span><span class="gt">공구 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">7</span><span class="gt">판매 관리</span><span class="gcnt">18</span></div>
+    <div class="gnb-item"><span class="gn">8</span><span class="gt">반품·교환 관리</span><span class="gcnt">5</span></div>
+    <div class="gnb-item"><span class="gn">9</span><span class="gt">정산 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">10</span><span class="gt">성과 관리</span></div>
+    <div class="gnb-item active"><span class="gn">11</span><span class="gt">문의 관리</span><span class="gcnt">3</span></div>
+    <div class="gnb-item"><span class="gn">12</span><span class="gt">기본정보 관리</span></div>
+  </div>
+</div>
+<div class="top"><div class="crumb">문의 관리<span class="c-sub">/ 답변 템플릿</span></div><div class="top-r tr2"><button class="bl" aria-label="알림"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg><span class="n"></span></button><span class="tdiv" aria-hidden="true"></span><button class="pf" aria-haspopup="menu"><span class="av" role="img" aria-label="브랜드 프로필 이미지">IMG</span>○○ 브랜드<svg class="cv" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>
+<div class="main"><div class="page-h hsel"><div><div class="page-t">답변 템플릿</div><div class="page-d">자주 쓰는 답변을 저장해 두고 문의 답변에서 불러와요.</div></div><button class="btn btn-secondary">문의 목록으로</button></div><div class="q1"><select class="sel-sm" aria-label="문의 유형"><option>문의 유형 전체</option><option>옵션</option><option>성분·사용법</option><option>재입고</option><option>배송</option><option>기타</option></select><input class="inp" placeholder="템플릿 제목 검색"><button class="btn btn-secondary">검색</button><span class="sp"></span><button class="btn btn-ghost">초기화</button></div><div class="tcard"><div class="tbar"><div class="tbar-l">총 <b>6</b>건 · 최대 50건</div><div class="tbar-r" style="display:flex;gap:8px"><button class="btn btn-secondary">선택 삭제</button><button class="btn btn-primary">템플릿 등록</button></div></div><table><thead><tr><td style="width:44px" class="t-c"><span class="cb"></span></td><td style="width:230px">템플릿 제목</td><td style="width:110px">문의 유형</td><td>답변 내용</td><td class="t-c" style="width:120px">수정일</td></tr></thead><tbody><tr><td class="t-c"><span class="cb" style="background:var(--accent-500);border-color:var(--accent-500)"></span></td><td><span class="t-q">유통기한 · 사용기한 안내</span></td><td>성분·사용법</td><td><span class="t-prod">제조일로부터 30개월이며, 개별 용기 하단에 표기된 사용기한을 확인해 주세요.</span></td><td class="t-c t-date tnum">2026.08.11</td></tr><tr><td class="t-c"><span class="cb"></span></td><td><span class="t-q">민감성 피부 사용 안내</span></td><td>성분·사용법</td><td><span class="t-prod">피부 자극 테스트를 완료한 제품이지만, 처음 쓰실 때는 팔 안쪽에 먼저 발라 확인해 주세요.</span></td><td class="t-c t-date tnum">2026.08.06</td></tr><tr><td class="t-c"><span class="cb"></span></td><td><span class="t-q">재입고 일정 안내</span></td><td>재입고</td><td><span class="t-prod">안녕하세요, 해당 상품은 다음 주 중 재입고 예정입니다.</span></td><td class="t-c t-date tnum">2026.08.02</td></tr><tr><td class="t-c"><span class="cb"></span></td><td><span class="t-q">합포장 · 분리 발송 안내</span></td><td>배송</td><td><span class="t-prod">같은 공구에서 주문하신 상품은 한 박스로 함께 발송됩니다.</span></td><td class="t-c t-date tnum">2026.07.28</td></tr><tr><td class="t-c"><span class="cb"></span></td><td><span class="t-q">용량 선택 안내</span></td><td>옵션</td><td><span class="t-prod">처음 쓰신다면 30ml, 꾸준히 쓰신다면 50ml를 권해 드립니다.</span></td><td class="t-c t-date tnum">2026.07.21</td></tr><tr><td class="t-c"><span class="cb"></span></td><td><span class="t-q">여름 한정 증정 안내</span></td><td>기타</td><td><span class="t-prod">공구 기간 중 구매하시면 미니어처를 함께 보내 드립니다.</span></td><td class="t-c t-date tnum">2026.07.02</td></tr></tbody></table></div></div>
+  <div class="overlay ovt"><div class="modal sm"><div class="modal-h">답변 템플릿 삭제<span class="modal-x">✕</span></div><div class="modal-b">선택한 템플릿 <b>1개</b>를 삭제할까요?<br>이미 등록한 답변은 그대로 남아요 · 삭제한 템플릿은 되돌릴 수 없어요</div><div class="modal-f"><button class="btn btn-ghost">돌아가기</button><button class="btn btn-danger-solid">삭제</button></div></div></div>
+  </div>
+</section>
+
+<!-- ═════════ T2 ═════════ -->
+<section class="state" id="T2">
+  <div class="state-bar"><span class="state-id">T2</span><span class="state-label">답변 템플릿 · 등록 <b class="new">신규</b></span>
+  <span class="state-spec">왼쪽 카드(제목 30자 · 문의 유형 · 답변 내용 1,000자) + 오른쪽 패널([등록] · [취소]) · <b>자주 쓰는 문구 · 사용 여부는 두지 않는다</b>(12.12 대표) · 자동 치환(상품명 등)은 1차에 넣지 않음</span></div>
+  <div class="stage">
+<div class="side">
+  <div class="side-brand"><svg viewBox="0 0 1863.4 200" width="112" height="12" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="var(--logo-dark)"/></svg><span class="sfx">파트너센터</span></div>
+  <div class="side-nav">
+    <div class="gnb-item"><span class="gn">1</span><span class="gt">홈</span></div>
+    <div class="gnb-item"><span class="gn">2</span><span class="gt">상품 관리</span></div>
+    <div class="gnb-item"><span class="gn">3</span><span class="gt">제안</span></div>
+    <div class="gnb-item"><span class="gn">4</span><span class="gt">연결·소통</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">5</span><span class="gt">계약 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">6</span><span class="gt">공구 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">7</span><span class="gt">판매 관리</span><span class="gcnt">18</span></div>
+    <div class="gnb-item"><span class="gn">8</span><span class="gt">반품·교환 관리</span><span class="gcnt">5</span></div>
+    <div class="gnb-item"><span class="gn">9</span><span class="gt">정산 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">10</span><span class="gt">성과 관리</span></div>
+    <div class="gnb-item active"><span class="gn">11</span><span class="gt">문의 관리</span><span class="gcnt">3</span></div>
+    <div class="gnb-item"><span class="gn">12</span><span class="gt">기본정보 관리</span></div>
+  </div>
+</div>
+<div class="top"><div class="crumb">문의 관리<span class="c-sub">/ 답변 템플릿 등록</span></div><div class="top-r tr2"><button class="bl" aria-label="알림"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg><span class="n"></span></button><span class="tdiv" aria-hidden="true"></span><button class="pf" aria-haspopup="menu"><span class="av" role="img" aria-label="브랜드 프로필 이미지">IMG</span>○○ 브랜드<svg class="cv" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>
+<div class="main"><div class="sx"><div class="ph"><div><div class="t">답변 템플릿 등록 </div><div class="d">문의 답변의 [템플릿 불러오기]에 나타나요</div></div><div class="a"><button class="btn btn-secondary">목록</button></div></div><div class="ck-3"><div><div class="v3"><div class="v3c"><div class="v3h"><h3>템플릿</h3></div><div class="v3b"><div class="flab"><b>템플릿 제목<i>*</i></b><span>13 / 30</span></div><input class="fin" value="유통기한 · 사용기한 안내" placeholder="불러오기 목록에 보이는 이름" aria-label="템플릿 제목"><div class="flab"><b>문의 유형<i>*</i></b></div><select class="fin" aria-label="문의 유형" style="width:220px"><option>옵션</option><option selected>성분·사용법</option><option>재입고</option><option>배송</option><option>기타</option></select><div class="flab"><b>답변 내용<i>*</i></b><span>71 / 1,000</span></div><textarea class="ata" placeholder="답변 내용을 입력해 주세요" aria-label="답변 내용">제조일로부터 30개월이며, 개별 용기 하단에 표기된 사용기한을 확인해 주세요. 개봉 후에는 6개월 이내 사용을 권장드립니다.</textarea><div class="foot">등록하면 문의 답변의 [템플릿 불러오기]에 바로 나타나요</div></div></div></div></div><div class="ck-side"><div class="ck-card pad rp"><div class="ck-st"><b>새 템플릿을 만들고 있어요</b><span>제목 · 문의 유형 · 답변 내용은 꼭 넣어야 해요</span></div><div class="ck-sbtn"><button class="btn btn-primary">등록</button><button class="btn btn-secondary">취소</button></div><div class="ck-fine">불러온 뒤에도 답변은 자유롭게 고칠 수 있어요 · 답변은 2,000자, 템플릿은 1,000자까지</div></div></div></div></div></div>
+  </div>
+</section>
+
+<!-- ═════════ T2a ═════════ -->
+<section class="state" id="T2a">
+  <div class="state-bar"><span class="state-id">T2a</span><span class="state-label">답변 템플릿 · 수정 <b class="new">신규</b></span>
+  <span class="state-spec">등록과 같은 폼 · 제목 「답변 템플릿 수정」 · 패널 [저장] · [취소] · [삭제] · 수정해도 이미 등록한 답변은 바뀌지 않음</span></div>
+  <div class="stage">
+<div class="side">
+  <div class="side-brand"><svg viewBox="0 0 1863.4 200" width="112" height="12" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="var(--logo-dark)"/></svg><span class="sfx">파트너센터</span></div>
+  <div class="side-nav">
+    <div class="gnb-item"><span class="gn">1</span><span class="gt">홈</span></div>
+    <div class="gnb-item"><span class="gn">2</span><span class="gt">상품 관리</span></div>
+    <div class="gnb-item"><span class="gn">3</span><span class="gt">제안</span></div>
+    <div class="gnb-item"><span class="gn">4</span><span class="gt">연결·소통</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">5</span><span class="gt">계약 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">6</span><span class="gt">공구 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">7</span><span class="gt">판매 관리</span><span class="gcnt">18</span></div>
+    <div class="gnb-item"><span class="gn">8</span><span class="gt">반품·교환 관리</span><span class="gcnt">5</span></div>
+    <div class="gnb-item"><span class="gn">9</span><span class="gt">정산 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">10</span><span class="gt">성과 관리</span></div>
+    <div class="gnb-item active"><span class="gn">11</span><span class="gt">문의 관리</span><span class="gcnt">3</span></div>
+    <div class="gnb-item"><span class="gn">12</span><span class="gt">기본정보 관리</span></div>
+  </div>
+</div>
+<div class="top"><div class="crumb">문의 관리<span class="c-sub">/ 답변 템플릿 수정</span></div><div class="top-r tr2"><button class="bl" aria-label="알림"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg><span class="n"></span></button><span class="tdiv" aria-hidden="true"></span><button class="pf" aria-haspopup="menu"><span class="av" role="img" aria-label="브랜드 프로필 이미지">IMG</span>○○ 브랜드<svg class="cv" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>
+<div class="main"><div class="sx"><div class="ph"><div><div class="t">답변 템플릿 수정 </div><div class="d">문의 답변의 [템플릿 불러오기]에 나타나요</div></div><div class="a"><button class="btn btn-secondary">목록</button></div></div><div class="ck-3"><div><div class="v3"><div class="v3c"><div class="v3h"><h3>템플릿</h3></div><div class="v3b"><div class="flab"><b>템플릿 제목<i>*</i></b><span>13 / 30</span></div><input class="fin" value="유통기한 · 사용기한 안내" placeholder="불러오기 목록에 보이는 이름" aria-label="템플릿 제목"><div class="flab"><b>문의 유형<i>*</i></b></div><select class="fin" aria-label="문의 유형" style="width:220px"><option>옵션</option><option selected>성분·사용법</option><option>재입고</option><option>배송</option><option>기타</option></select><div class="flab"><b>답변 내용<i>*</i></b><span>71 / 1,000</span></div><textarea class="ata" placeholder="답변 내용을 입력해 주세요" aria-label="답변 내용">제조일로부터 30개월이며, 개별 용기 하단에 표기된 사용기한을 확인해 주세요. 개봉 후에는 6개월 이내 사용을 권장드립니다.</textarea><div class="foot">저장하면 문의 답변의 [템플릿 불러오기]에 바로 반영돼요</div></div></div></div></div><div class="ck-side"><div class="ck-card pad rp"><div class="ck-st"><b>템플릿을 고치고 있어요</b><span>2026.08.11 수정 · 2026.07.14 등록</span></div><div class="ck-sbtn"><button class="btn btn-primary">저장</button><button class="btn btn-secondary">취소</button><button class="btn btn-secondary">삭제</button></div><div class="ck-fine">고쳐도 이미 등록한 답변은 바뀌지 않아요</div></div></div></div></div></div>
+  </div>
+</section>
+
+<!-- ═════════ T2b ═════════ -->
+<section class="state" id="T2b">
+  <div class="state-bar"><span class="state-id">T2b</span><span class="state-label">답변 템플릿 · 형식 오류 <b class="new">신규</b></span>
+  <span class="state-spec">[등록]을 눌렀을 때만 표시 · <b>제목 중복</b>(같은 브랜드 안 · 백엔드 검증 추가 필요) · 필수 누락 · 칸 빨간 테두리 + 칸 아래 한 줄</span></div>
+  <div class="stage">
+<div class="side">
+  <div class="side-brand"><svg viewBox="0 0 1863.4 200" width="112" height="12" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="var(--logo-dark)"/></svg><span class="sfx">파트너센터</span></div>
+  <div class="side-nav">
+    <div class="gnb-item"><span class="gn">1</span><span class="gt">홈</span></div>
+    <div class="gnb-item"><span class="gn">2</span><span class="gt">상품 관리</span></div>
+    <div class="gnb-item"><span class="gn">3</span><span class="gt">제안</span></div>
+    <div class="gnb-item"><span class="gn">4</span><span class="gt">연결·소통</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">5</span><span class="gt">계약 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">6</span><span class="gt">공구 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">7</span><span class="gt">판매 관리</span><span class="gcnt">18</span></div>
+    <div class="gnb-item"><span class="gn">8</span><span class="gt">반품·교환 관리</span><span class="gcnt">5</span></div>
+    <div class="gnb-item"><span class="gn">9</span><span class="gt">정산 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">10</span><span class="gt">성과 관리</span></div>
+    <div class="gnb-item active"><span class="gn">11</span><span class="gt">문의 관리</span><span class="gcnt">3</span></div>
+    <div class="gnb-item"><span class="gn">12</span><span class="gt">기본정보 관리</span></div>
+  </div>
+</div>
+<div class="top"><div class="crumb">문의 관리<span class="c-sub">/ 답변 템플릿 등록</span></div><div class="top-r tr2"><button class="bl" aria-label="알림"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg><span class="n"></span></button><span class="tdiv" aria-hidden="true"></span><button class="pf" aria-haspopup="menu"><span class="av" role="img" aria-label="브랜드 프로필 이미지">IMG</span>○○ 브랜드<svg class="cv" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>
+<div class="main"><div class="sx"><div class="ph"><div><div class="t">답변 템플릿 등록 </div><div class="d">문의 답변의 [템플릿 불러오기]에 나타나요</div></div><div class="a"><button class="btn btn-secondary">목록</button></div></div><div class="ck-3"><div><div class="v3"><div class="v3c"><div class="v3h"><h3>템플릿</h3></div><div class="v3b"><div class="flab"><b>템플릿 제목<i>*</i></b><span>9 / 30</span></div><input class="fin err" value="재입고 일정 안내" placeholder="불러오기 목록에 보이는 이름" aria-label="템플릿 제목"><div class="ferr">같은 제목의 템플릿이 이미 있어요</div><div class="flab"><b>문의 유형<i>*</i></b></div><select class="fin" aria-label="문의 유형" style="width:220px"><option>옵션</option><option>성분·사용법</option><option selected>재입고</option><option>배송</option><option>기타</option></select><div class="flab"><b>답변 내용<i>*</i></b><span>0 / 1,000</span></div><textarea class="ata err" placeholder="답변 내용을 입력해 주세요" aria-label="답변 내용"></textarea><div class="ferr">답변 내용을 입력해 주세요</div><div class="foot">등록하면 문의 답변의 [템플릿 불러오기]에 바로 나타나요</div></div></div></div></div><div class="ck-side"><div class="ck-card pad rp"><div class="ck-st"><b>고칠 곳이 2개 있어요</b><span>제목이 겹치고 답변 내용이 비어 있어요</span></div><div class="ck-sbtn"><button class="btn btn-primary">등록</button><button class="btn btn-secondary">취소</button></div><div class="ck-fine">제목은 브랜드 안에서 겹칠 수 없어요</div></div></div></div></div></div>
+  </div>
+</section>
+
+<!-- ═════════ T2c ═════════ -->
+<section class="state" id="T2c">
+  <div class="state-bar"><span class="state-id">T2c</span><span class="state-label">답변 템플릿 · 답변에서 저장 <b class="new">신규</b></span>
+  <span class="state-spec">B4 패널 [템플릿으로 저장]으로 들어온 상태 · 문의 유형 · 답변 내용이 채워져 있고 제목만 비어 있음 · 제목을 넣기 전엔 [등록] 비활성 · 1,000자를 넘는 답변은 앞 1,000자만 가져온다</span></div>
+  <div class="stage">
+<div class="side">
+  <div class="side-brand"><svg viewBox="0 0 1863.4 200" width="112" height="12" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="var(--logo-dark)"/></svg><span class="sfx">파트너센터</span></div>
+  <div class="side-nav">
+    <div class="gnb-item"><span class="gn">1</span><span class="gt">홈</span></div>
+    <div class="gnb-item"><span class="gn">2</span><span class="gt">상품 관리</span></div>
+    <div class="gnb-item"><span class="gn">3</span><span class="gt">제안</span></div>
+    <div class="gnb-item"><span class="gn">4</span><span class="gt">연결·소통</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">5</span><span class="gt">계약 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">6</span><span class="gt">공구 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">7</span><span class="gt">판매 관리</span><span class="gcnt">18</span></div>
+    <div class="gnb-item"><span class="gn">8</span><span class="gt">반품·교환 관리</span><span class="gcnt">5</span></div>
+    <div class="gnb-item"><span class="gn">9</span><span class="gt">정산 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">10</span><span class="gt">성과 관리</span></div>
+    <div class="gnb-item active"><span class="gn">11</span><span class="gt">문의 관리</span><span class="gcnt">3</span></div>
+    <div class="gnb-item"><span class="gn">12</span><span class="gt">기본정보 관리</span></div>
+  </div>
+</div>
+<div class="top"><div class="crumb">문의 관리<span class="c-sub">/ 답변 템플릿 등록</span></div><div class="top-r tr2"><button class="bl" aria-label="알림"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg><span class="n"></span></button><span class="tdiv" aria-hidden="true"></span><button class="pf" aria-haspopup="menu"><span class="av" role="img" aria-label="브랜드 프로필 이미지">IMG</span>○○ 브랜드<svg class="cv" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>
+<div class="main"><div class="sx"><div class="ph"><div><div class="t">답변 템플릿 등록 </div><div class="d">문의 답변의 [템플릿 불러오기]에 나타나요</div></div><div class="a"><button class="btn btn-secondary">목록</button></div></div><div class="ck-3"><div><div class="v3"><div class="v3c"><div class="v3h"><h3>템플릿</h3></div><div class="v3b"><div class="flab"><b>템플릿 제목<i>*</i></b><span>0 / 30</span></div><input class="fin" value="" placeholder="불러오기 목록에 보이는 이름" aria-label="템플릿 제목"><div class="flab"><b>문의 유형<i>*</i></b></div><select class="fin" aria-label="문의 유형" style="width:220px"><option>옵션</option><option selected>성분·사용법</option><option>재입고</option><option>배송</option><option>기타</option></select><div class="flab"><b>답변 내용<i>*</i></b><span>54 / 1,000</span></div><textarea class="ata" placeholder="답변 내용을 입력해 주세요" aria-label="답변 내용">인공 향료를 넣지 않아 원료 자체의 은은한 향만 납니다. 세안 후에는 잔향이 거의 남지 않습니다.</textarea><div class="foot">등록하면 문의 답변의 [템플릿 불러오기]에 바로 나타나요</div></div></div></div></div><div class="ck-side"><div class="ck-card pad rp"><div class="ck-st"><b>답변을 템플릿으로 저장해요</b><span>QNA-20260810-066의 답변과 문의 유형을 가져왔어요 · 제목만 넣으면 돼요</span></div><div class="ck-sbtn"><button class="btn btn-primary" disabled>등록</button><button class="btn btn-secondary">취소</button></div><div class="ck-fine">제목은 불러오기 목록에 보이는 이름이에요</div></div></div></div></div></div>
+  </div>
+</section>
+
+<!-- ═════════ T2d ═════════ -->
+<section class="state" id="T2d">
+  <div class="state-bar"><span class="state-id">T2d</span><span class="state-label">모달 · 작성 취소 확인 <b class="new">신규</b></span>
+  <span class="state-spec">내용을 고친 뒤 [취소] · [목록]을 누르면 표시 · 고친 내용이 없으면 바로 나간다</span></div>
+  <div class="stage">
+<div class="side">
+  <div class="side-brand"><svg viewBox="0 0 1863.4 200" width="112" height="12" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="var(--logo-dark)"/></svg><span class="sfx">파트너센터</span></div>
+  <div class="side-nav">
+    <div class="gnb-item"><span class="gn">1</span><span class="gt">홈</span></div>
+    <div class="gnb-item"><span class="gn">2</span><span class="gt">상품 관리</span></div>
+    <div class="gnb-item"><span class="gn">3</span><span class="gt">제안</span></div>
+    <div class="gnb-item"><span class="gn">4</span><span class="gt">연결·소통</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">5</span><span class="gt">계약 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">6</span><span class="gt">공구 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">7</span><span class="gt">판매 관리</span><span class="gcnt">18</span></div>
+    <div class="gnb-item"><span class="gn">8</span><span class="gt">반품·교환 관리</span><span class="gcnt">5</span></div>
+    <div class="gnb-item"><span class="gn">9</span><span class="gt">정산 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">10</span><span class="gt">성과 관리</span></div>
+    <div class="gnb-item active"><span class="gn">11</span><span class="gt">문의 관리</span><span class="gcnt">3</span></div>
+    <div class="gnb-item"><span class="gn">12</span><span class="gt">기본정보 관리</span></div>
+  </div>
+</div>
+<div class="top"><div class="crumb">문의 관리<span class="c-sub">/ 답변 템플릿 등록</span></div><div class="top-r tr2"><button class="bl" aria-label="알림"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg><span class="n"></span></button><span class="tdiv" aria-hidden="true"></span><button class="pf" aria-haspopup="menu"><span class="av" role="img" aria-label="브랜드 프로필 이미지">IMG</span>○○ 브랜드<svg class="cv" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>
+<div class="main"><div class="sx"><div class="ph"><div><div class="t">답변 템플릿 등록 </div><div class="d">문의 답변의 [템플릿 불러오기]에 나타나요</div></div><div class="a"><button class="btn btn-secondary">목록</button></div></div><div class="ck-3"><div><div class="v3"><div class="v3c"><div class="v3h"><h3>템플릿</h3></div><div class="v3b"><div class="flab"><b>템플릿 제목<i>*</i></b><span>13 / 30</span></div><input class="fin" value="유통기한 · 사용기한 안내" placeholder="불러오기 목록에 보이는 이름" aria-label="템플릿 제목"><div class="flab"><b>문의 유형<i>*</i></b></div><select class="fin" aria-label="문의 유형" style="width:220px"><option>옵션</option><option selected>성분·사용법</option><option>재입고</option><option>배송</option><option>기타</option></select><div class="flab"><b>답변 내용<i>*</i></b><span>71 / 1,000</span></div><textarea class="ata" placeholder="답변 내용을 입력해 주세요" aria-label="답변 내용">제조일로부터 30개월이며, 개별 용기 하단에 표기된 사용기한을 확인해 주세요. 개봉 후에는 6개월 이내 사용을 권장드립니다.</textarea><div class="foot">등록하면 문의 답변의 [템플릿 불러오기]에 바로 나타나요</div></div></div></div></div><div class="ck-side"><div class="ck-card pad rp"><div class="ck-st"><b>새 템플릿을 만들고 있어요</b><span>제목 · 문의 유형 · 답변 내용은 꼭 넣어야 해요</span></div><div class="ck-sbtn"><button class="btn btn-primary">등록</button><button class="btn btn-secondary">취소</button></div><div class="ck-fine">불러온 뒤에도 답변은 자유롭게 고칠 수 있어요 · 답변은 2,000자, 템플릿은 1,000자까지</div></div></div></div></div></div>
+  <div class="overlay ovt"><div class="modal sm"><div class="modal-h">답변 템플릿 등록 취소<span class="modal-x">✕</span></div><div class="modal-b">작성 중인 내용이 저장되지 않아요. 취소할까요?</div><div class="modal-f"><button class="btn btn-ghost">돌아가기</button><button class="btn btn-primary">취소</button></div></div></div>
+  </div>
+</section>
+
+</body>
+</html>
