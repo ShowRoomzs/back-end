@@ -111,11 +111,15 @@ public class NotificationDeadlineNoticeService {
         return commands.size();
     }
 
+    private static final java.time.format.DateTimeFormatter MD_DAY_TIME =
+            java.time.format.DateTimeFormatter.ofPattern("MM.dd (E) HH:mm", java.util.Locale.KOREAN);
+
     public int noticeSignatureDeadline(LocalDateTime now) {
         LocalDateTime from = KstDates.startOfDay(KstDates.today(now).plusDays(1));
         LocalDateTime to = from.plusDays(1);
         List<Object[]> rows = em.createQuery("""
-                SELECT c.id, c.market.id, c.creator.id, c.title, c.brandSignedAt, c.creatorSignedAt FROM Contract c
+                SELECT c.id, c.market.id, c.creator.id, c.title, c.brandSignedAt, c.creatorSignedAt,
+                       c.signatureDeadlineAt FROM Contract c
                 WHERE c.status = showroomz.domain.contract.type.ContractStatus.SIGNING
                   AND c.deletedAt IS NULL AND c.sanctionHoldSince IS NULL
                   AND c.signatureDeadlineAt >= :from AND c.signatureDeadlineAt < :to""", Object[].class)
@@ -127,7 +131,8 @@ public class NotificationDeadlineNoticeService {
             String sentence = "「" + title + "」 서명 기한이 내일이에요 · 메일 · 문자로 받은 링크에서 서명해 주세요";
             if (row[4] == null && row[1] != null) {
                 commands.add(NotificationCommand.toSeller((Long) row[1], NotificationType.CONTRACT_SIGN_DEADLINE_D1)
-                        .actorType(NotificationActorType.SYSTEM).title(sentence)
+                        .actorType(NotificationActorType.SYSTEM).title("서명 기한이 내일까지예요")
+                        .body(title + " · " + KstDates.toKst((LocalDateTime) row[6]).format(MD_DAY_TIME))
                         .targetType(NotificationTargetType.CONTRACT).targetId(contractId)
                         .dedupKey("SIGN_D1:SELLER:" + contractId + ":" + KstDates.toKstDate(from)).build());
             }

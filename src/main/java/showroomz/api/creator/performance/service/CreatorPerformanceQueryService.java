@@ -7,6 +7,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import showroomz.api.creator.groupbuy.service.CreatorGroupBuyReader;
+import showroomz.api.common.performance.report.PerformanceReportPdf;
 import showroomz.api.creator.performance.dto.CreatorPerformanceDto;
 import showroomz.api.creator.performance.type.CreatorPerformanceSort;
 import showroomz.api.creator.performance.type.CreatorPerformanceStatus;
@@ -15,6 +16,7 @@ import showroomz.domain.groupbuy.entity.GroupBuy;
 import showroomz.domain.groupbuy.type.GroupBuyStatus;
 import showroomz.domain.member.creator.entity.Creator;
 import showroomz.domain.performance.service.GroupBuyPerformanceReader;
+import showroomz.domain.performance.service.PerformanceDetailFacts;
 import showroomz.domain.performance.service.PerformanceFacts;
 import showroomz.global.dto.PageResponse;
 import showroomz.global.dto.PagingRequest;
@@ -24,6 +26,7 @@ import showroomz.global.utils.Percent;
 import showroomz.global.utils.KstDates;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
@@ -106,8 +109,7 @@ public class CreatorPerformanceQueryService {
         for (PerformanceFacts f : facts.values()) {
             CreatorPerformanceStatus status = CreatorPerformanceStatus.of(f.status());
             counts.merge(status, 1L, Long::sum);
-            // 분배 실패도 금액은 확정이다 — KPI 에 넣는다(2026-11-10 · 지급만 다시 한다).
-            if (status == CreatorPerformanceStatus.SETTLED || status == CreatorPerformanceStatus.PAYOUT_FAILED) {
+            if (status == CreatorPerformanceStatus.SETTLED) {
                 settled.add(f);
             }
         }
@@ -158,6 +160,23 @@ public class CreatorPerformanceQueryService {
 
     public CreatorPerformanceDto.Detail getDetail(String creatorEmail, Long groupBuyId) {
         Creator creator = groupBuyReader.resolveCreator(creatorEmail);
+        GroupBuy groupBuy = requireListed(creator, groupBuyId);
+        return detailAssembler.assemble(groupBuy, creator, performanceReader.readDetail(groupBuy));
+    }
+
+    /** 성과 보고서 재료(63 설계서 6절) — 정산 완료에서만. 그리는 일(Chromium)은 이 트랜잭션 밖에서 한다. */
+    public PerformanceReportPdf.Source getReportSource(String creatorEmail, Long groupBuyId) {
+        Creator creator = groupBuyReader.resolveCreator(creatorEmail);
+        GroupBuy groupBuy = requireListed(creator, groupBuyId);
+        PerformanceDetailFacts facts = performanceReader.readDetail(groupBuy);
+        CreatorPerformanceDto.Detail detail = detailAssembler.assemble(groupBuy, creator, facts);
+        if (!detail.reportAvailable()) {
+            throw new BusinessException(ErrorCode.PERFORMANCE_REPORT_NOT_READY);
+        }
+        return CreatorPerformanceReportBuilder.build(groupBuy, facts, detail, LocalDateTime.now());
+    }
+
+    private GroupBuy requireListed(Creator creator, Long groupBuyId) {
         GroupBuy groupBuy = groupBuyReader.requireMine(creator.getId(), groupBuyId);   // 남의 공구 404(31 설계 0-4)
         if (groupBuy.getStatus() != GroupBuyStatus.ENDED && groupBuy.getStatus() != GroupBuyStatus.SETTLED) {
             throw new BusinessException(ErrorCode.PERFORMANCE_NOT_READY);              // 진행 중 · 중단 — 공구 관리에서 본다
@@ -165,7 +184,7 @@ public class CreatorPerformanceQueryService {
         if (!performanceReader.isListed(groupBuy)) {
             throw new BusinessException(ErrorCode.GROUP_BUY_NOT_FOUND);                // 판매 0건 — 성과 모집단 밖(48 0-3)
         }
-        return detailAssembler.assemble(groupBuy, creator, performanceReader.read(groupBuy));
+        return groupBuy;
     }
 
     // ------------------------------------------------------------------ 내부

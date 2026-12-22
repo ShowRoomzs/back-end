@@ -156,7 +156,7 @@ public class SettlementAdjustmentService {
         settlementPort.recordEvent(adjustment.getSettlementId(), SettlementEventType.ADJUSTMENT_COUNTERED, party,
                 partyId, "%s 다른 금액 제안 · 리워드 %,d원".formatted(party.getLabel(), amount));
         Long settlementId = adjustment.getSettlementId();
-        AfterCommit.run(() -> notifier.adjustmentCountered(settlementId, party.counterpart().name()));
+        AfterCommit.run(() -> notifier.adjustmentCountered(settlementId, party.counterpart().name(), amount));
     }
 
     // ------------------------------------------------------------------ 2-3 동의

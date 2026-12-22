@@ -285,15 +285,14 @@ class CreatorPerformanceScenarioIntegrationTest extends SettlementTestSupport {
     // ------------------------------------------------------------------ 5절 상태별 조립
 
     @Test
-    @DisplayName("P-07 정산 확인 중 · 지급 예정(D2') — 집계 중 배지 · 예정 플래그 전부 false · 안내 없음 · 리워드는 원래 금액만 · 목록은 「—」")
+    @DisplayName("P-07 정산 확인 중(D2') — 집계 중 배지 · 예정 플래그 전부 false · 안내 없음 · 리워드는 원래 금액만 · 목록은 「—」 / 지급 예정은 정산 완료")
     void reviewingAndPayoutScheduled() throws Exception {
         confirmedGroup(creamVariant, 1);
         confirmedGroup(serumVariant, 1);
         endGroupBuy();
         Settlement s = generate(LocalDateTime.now().withNano(0));
 
-        for (String[] step : List.of(new String[]{"REVIEWING", "정산 확인 중"},
-                new String[]{"PAYOUT_SCHEDULED", "지급 예정"})) {
+        for (String[] step : List.<String[]>of(new String[]{"REVIEWING", "정산 확인 중"})) {
             settlementStatus(s, step[0]);
             JsonNode d = detail();
             assertThat(d.at("/groupBuy/status").asText()).isEqualTo("COLLECTING");
@@ -319,6 +318,14 @@ class CreatorPerformanceScenarioIntegrationTest extends SettlementTestSupport {
             assertThat(row.at("/conversionRate").isNull()).isTrue();
             assertThat(row.at("/myRewardAmount").isNull()).isTrue();
         }
+
+        // 정산이 확정되면 지급 전이라도 「정산 완료」다(1220 — 상태 3종 · 지급 여부는 정산 관리에서)
+        settlementStatus(s, "PAYOUT_SCHEDULED");
+        JsonNode d = detail();
+        assertThat(d.at("/groupBuy/status").asText()).isEqualTo("SETTLED");
+        assertThat(d.at("/reward/stage").asText()).isEqualTo("CONFIRMED");
+        assertThat(d.at("/reward/finalRewardAmount").asLong()).isEqualTo(CREAM_REWARD + SERUM_REWARD);
+        assertThat(d.at("/reportAvailable").asBoolean()).isTrue();
     }
 
     @Test
@@ -456,7 +463,7 @@ class CreatorPerformanceScenarioIntegrationTest extends SettlementTestSupport {
     }
 
     @Test
-    @DisplayName("DT-05 합의됐지만 지급 전 — 집계 중 · 「정산 후 확정」 · 합의 안내 · 조정 줄 없음")
+    @DisplayName("DT-05 합의됐지만 지급 전 — 정산 완료 · 합의 금액 확정 · 합의 안내 · 조정 줄")
     void agreedButNotPaid() throws Exception {
         confirmedGroup(creamVariant, 1);
         endGroupBuy();
@@ -469,13 +476,13 @@ class CreatorPerformanceScenarioIntegrationTest extends SettlementTestSupport {
                 original + 500, s.getId());
 
         JsonNode d = detail();
-        assertThat(d.at("/groupBuy/status").asText()).isEqualTo("COLLECTING");
-        assertThat(d.at("/reward/stage").asText()).isEqualTo("AFTER_SETTLEMENT");
-        assertThat(d.at("/notice").isNull()).isTrue();
-        assertThat(d.at("/reward/adjustment").isNull()).isTrue();
-        assertThat(d.at("/sales/adjustmentDelta").isNull()).isTrue();
+        assertThat(d.at("/groupBuy/status").asText()).isEqualTo("SETTLED");
+        assertThat(d.at("/reward/stage").asText()).isEqualTo("CONFIRMED");
+        assertThat(d.at("/notice/link").asText()).isEqualTo("ISSUE_THREAD_HISTORY");
+        assertThat(d.at("/reward/adjustment/delta").asLong()).isEqualTo(500);
+        assertThat(d.at("/sales/adjustmentDelta").asLong()).isEqualTo(500);
         assertThat(d.at("/reward/originalRewardAmount").asLong()).isEqualTo(original);
-        assertThat(d.at("/reward/finalRewardAmount").isNull()).isTrue();
+        assertThat(d.at("/reward/finalRewardAmount").asLong()).isEqualTo(original + 500);
     }
 
     @Test

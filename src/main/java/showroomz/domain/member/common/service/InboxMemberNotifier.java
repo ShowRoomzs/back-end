@@ -44,8 +44,9 @@ public class InboxMemberNotifier implements MemberNotifier {
     public void suspended(MemberType type, Long memberId, String reasonLabel) {
         Channel channel = channel(type, memberId, true);
         publish(type, memberId, NotificationType.ACCOUNT_SUSPENDED,
-                type == MemberType.BRAND ? "계정 이용이 정지되었습니다 · 사유: " + reasonLabel + " — 운영팀 채널에서 소명할 수 있습니다"
+                type == MemberType.BRAND ? "계정 이용이 정지됐어요"
                         : "계정 이용이 정지됐어요 · 사유: " + reasonLabel + " · 운영팀 채널에서 소명할 수 있어요",
+                type == MemberType.BRAND ? "사유와 해제 방법을 확인해 주세요" : null,
                 NotificationTargetType.THREAD, channel.threadId(), channel.cardId());
     }
 
@@ -54,7 +55,8 @@ public class InboxMemberNotifier implements MemberNotifier {
     public void released(MemberType type, Long memberId) {
         Channel channel = channel(type, memberId, false);
         publish(type, memberId, NotificationType.ACCOUNT_RELEASED,
-                type == MemberType.BRAND ? "계정 이용 정지가 해제되었습니다" : "계정 이용 정지가 해제됐어요",
+                type == MemberType.BRAND ? "계정 이용 정지가 풀렸어요" : "계정 이용 정지가 해제됐어요",
+                type == MemberType.BRAND ? "이제 모든 기능을 쓸 수 있어요" : null,
                 NotificationTargetType.THREAD, channel.threadId(), channel.cardId());
     }
 
@@ -73,8 +75,9 @@ public class InboxMemberNotifier implements MemberNotifier {
     public void withdrawalRejected(MemberType type, Long memberId, String recipient, String memberName,
                                    String reasonLabel, String note, LocalDateTime processedAt) {
         publish(type, memberId, NotificationType.WITHDRAWAL_REJECTED,
-                type == MemberType.BRAND ? "탈퇴 신청이 반려되었습니다 · 사유: " + reasonLabel
+                type == MemberType.BRAND ? "탈퇴 신청이 반려됐어요"
                         : "탈퇴 신청이 반려됐어요 · 사유: " + reasonLabel,
+                type == MemberType.BRAND ? "사유를 확인해 주세요" : null,
                 NotificationTargetType.BASIC_INFO_TAB, null, "account");
         if (recipient == null || recipient.isBlank()) {
             log.warn("[알림] {} 탈퇴 반려 메일 수신처 없음 - id: {}", type.getLabel(), memberId);
@@ -179,6 +182,11 @@ public class InboxMemberNotifier implements MemberNotifier {
 
     private void publish(MemberType type, Long memberId, NotificationType notificationType, String title,
                          NotificationTargetType targetType, Long targetId, String targetSub) {
+        publish(type, memberId, notificationType, title, null, targetType, targetId, targetSub);
+    }
+
+    private void publish(MemberType type, Long memberId, NotificationType notificationType, String title, String body,
+                         NotificationTargetType targetType, Long targetId, String targetSub) {
         NotificationCommand.NotificationCommandBuilder builder = switch (type) {
             case BRAND -> NotificationCommand.toSeller(memberId, notificationType);
             case CREATOR -> NotificationCommand.toCreator(memberId, notificationType);
@@ -187,7 +195,7 @@ public class InboxMemberNotifier implements MemberNotifier {
         if (builder == null) {
             return;
         }
-        publisher.publish(builder.actorType(NotificationActorType.OPERATOR).title(title)
+        publisher.publish(builder.actorType(NotificationActorType.OPERATOR).title(title).body(body)
                 .targetType(targetType).targetId(targetId).targetSub(targetSub).build());
     }
 }

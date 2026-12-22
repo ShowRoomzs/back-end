@@ -67,7 +67,7 @@ public final class AdminThreadDto {
             @Schema(description = "운영자 기준 배지 — 응답 대기 · 합의 · 금액 변경 · 기한 만료 · 원래 금액", example = "응답 대기")
             String badgeLabel,
             @Schema(description = "INFO · SUCCESS · NEUTRAL", example = "INFO") String badgeTone,
-            @Schema(description = "「{브랜드명} × {쇼룸명} · 정산 조정 요청」", example = "벨라코스 × 소연_쇼룸 · 정산 조정 요청")
+            @Schema(description = "「{브랜드명} × {쇼룸명} · 정산 조정 요청」", example = "벨라코스 × 소연 쇼룸 · 정산 조정 요청")
             String subtitle,
             Long settlementId,
             @Schema(example = "STL-2609-006") String settlementNumber,
@@ -75,7 +75,7 @@ public final class AdminThreadDto {
             Long marketId,
             @Schema(example = "벨라코스") String brandName,
             Long creatorId,
-            @Schema(example = "소연_쇼룸") String showroomName,
+            @Schema(example = "소연 쇼룸") String showroomName,
             @Schema(description = "합의 기한", example = "2026-09-17T23:59:59") LocalDateTime deadlineAt,
             @Schema(description = "D-N — 종결 뒤 null", nullable = true) Integer remainingBusinessDays) {
     }
@@ -161,7 +161,7 @@ public final class AdminThreadDto {
             @Schema(example = "165528") long rewardAmount,
             @Schema(description = "SELLER · CREATOR", example = "SELLER") String proposerType,
             @Schema(example = "벨라코스") String proposerName,
-            @Schema(description = "답할 쪽 이름", example = "소연_쇼룸") String responderName,
+            @Schema(description = "답할 쪽 이름", example = "소연 쇼룸") String responderName,
             @Schema(description = "PENDING · ACCEPTED · REJECTED · COUNTERED · CLOSED", example = "PENDING") String status) {
     }
 
@@ -175,7 +175,7 @@ public final class AdminThreadDto {
     public record IssueBrand(Long marketId, @Schema(example = "벨라코스") String name) {
     }
 
-    public record IssueInfluencer(Long creatorId, @Schema(example = "소연_쇼룸") String name) {
+    public record IssueInfluencer(Long creatorId, @Schema(example = "소연 쇼룸") String name) {
     }
 
     public record IssueStep(
@@ -195,7 +195,7 @@ public final class AdminThreadDto {
 
     @Schema(description = "브랜드–인플루언서 1:1 스레드 열람 헤더 — 읽기 전용")
     public record PairInfo(Long marketId, @Schema(example = "벨라코스") String brandName,
-                           Long creatorId, @Schema(example = "소연_쇼룸") String showroomName) {
+                           Long creatorId, @Schema(example = "소연 쇼룸") String showroomName) {
     }
 
     @Schema(description = "① 정보 — 브랜드와 인플루언서가 채우는 칸이 다르다. 해당 없는 값은 null")
@@ -288,7 +288,7 @@ public final class AdminThreadDto {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record CardDetail(
             @Schema(description = "[재발송 요청] 요청자 — SELLER · CREATOR", example = "CREATOR") String requesterType,
-            @Schema(description = "[재발송 요청] 요청자 이름", example = "뷰티_소연") String requesterName,
+            @Schema(description = "[재발송 요청] 요청자 이름", example = "뷰티 소연") String requesterName,
             @Schema(description = "[재발송 요청] 요청 시각") LocalDateTime requestedAt,
             @Schema(description = "[직권 취소] 사유 라벨 + 메모 — 당사자에게도 같은 문구가 나간다") String reasonLabel,
             @Schema(description = "[직권 취소] 처리 시각") LocalDateTime processedAt,

@@ -13,6 +13,8 @@ import java.util.Set;
 public enum ChangeRequestField {
     MARKET_NAME("브랜드명", ChangeRequestType.BUSINESS_INFO),
     REPRESENTATIVE_NAME("대표자명", ChangeRequestType.BUSINESS_INFO),
+    /** 대표자 생년월일(1220 V-4) — 항목에는 마스킹 값만 싣고 원문은 요청 행의 암호문 컬럼에 둔다. 대표자명을 바꾸면 필수다. */
+    REPRESENTATIVE_BIRTHDATE("대표자 생년월일", ChangeRequestType.BUSINESS_INFO),
     COMPANY_NAME("사업자등록증 상호", ChangeRequestType.BUSINESS_INFO),
     BUSINESS_CONDITION("업태", ChangeRequestType.BUSINESS_INFO),
     BUSINESS_ADDRESS("사업장 주소", ChangeRequestType.BUSINESS_INFO),

@@ -132,7 +132,7 @@ public interface CreatorSettlementControllerDocs {
                             @ExampleObject(name = "정산 확인 중 · 비사업자", summary = "조정 요청 가능 · 확인 기간 후 지급", value = DETAIL_REVIEWING),
                             @ExampleObject(name = "지급 예정 · 비사업자", summary = "10.12 지급 예정 · 원천징수 18,084(징수 예정액)", value = DETAIL_SCHEDULED),
                             @ExampleObject(name = "조정 협의 · 사업자", summary = "민지의 뷰티룸 시점 — 내 282,000 제안 · 상대 응답 대기 · 전 행 보류 중", value = DETAIL_ADJUSTING),
-                            @ExampleObject(name = "세금계산서 확인 중 · 사업자", summary = "지우_스타일 시점 — 내 몫 보류(확인 중) · 브랜드 몫 지급 완료", value = DETAIL_TAX_INVOICE)
+                            @ExampleObject(name = "세금계산서 확인 중 · 사업자", summary = "지우 스타일 시점 — 내 몫 보류(확인 중) · 브랜드 몫 지급 완료", value = DETAIL_TAX_INVOICE)
                     })),
             @ApiResponse(responseCode = "401", description = "인증 실패",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_UNAUTHORIZED))),
@@ -248,7 +248,7 @@ public interface CreatorSettlementControllerDocs {
 
     @Operation(summary = "현금영수증 파일 제출 (D6 ~ D6c · 간이과세자 세금계산서 발급 불가)",
             description = """
-                    증빙 유형이 현금영수증(`settlement.evidenceType = CASH_RECEIPT`)인 정산이 확정되면, 카드(`cashReceipt`)의 발급 대상(공구 브랜드
+                    증빙 유형이 현금영수증(`settlement.evidenceType = CASH_RECEIPT`)인 정산의 **내 몫 지급이 끝나면**(1220 S-2 — 지급 전에는 카드가 `null`), 카드(`cashReceipt`)의 발급 대상(공구 브랜드
                     사업자등록번호) 앞으로 발급한 **지출증빙용 현금영수증** 파일을 올립니다(2026-12-10). 리워드는 부가세 구분 없이 **전액** 지급됩니다.
 
                     **권한:** CREATOR
@@ -265,11 +265,11 @@ public interface CreatorSettlementControllerDocs {
                     |---|---|
                     | 내 정산 아님 | 404 `SETTLEMENT_NOT_FOUND` |
                     | 현금영수증 증빙 정산이 아님 | 409 `SETTLEMENT_CASH_RECEIPT_NOT_REQUIRED` |
-                    | 확정 전 · 이미 확인 중(`SUBMITTED`) · 확인 완료(`VERIFIED`) | 409 `SETTLEMENT_TAX_INVOICE_NOT_OPEN` |
+                    | 내 몫 지급 전 · 이미 확인 중(`SUBMITTED`) · 확인 완료(`VERIFIED`) | 409 `SETTLEMENT_TAX_INVOICE_NOT_OPEN` |
                     | 파일 없음 · PDF/JPG/PNG 아님 · 10MB 초과 | 400 `INVALID_INPUT` |
 
                     **확인 주체는 브랜드**입니다(세금계산서의 운영팀 확인과 다름). 제출일(비영업일이면 다음 영업일) + **2영업일 끝**까지 브랜드가 반려하지 않으면
-                    자동 확인됩니다(주말 · 공휴일 제외) — 카드의 `autoConfirmAt`. 확인되면 내 몫 지급 예정일 = 확인일 + 3영업일입니다.
+                    자동 확인됩니다(주말 · 공휴일 제외) — 카드의 `autoConfirmAt`. 지급은 이미 끝났으므로 제출 · 확인 · 반려가 정산 상태(지급 완료)를 바꾸지 않습니다.
                     """)
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "제출 — 갱신된 현금영수증 카드",

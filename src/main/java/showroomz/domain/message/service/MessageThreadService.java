@@ -122,18 +122,18 @@ public class MessageThreadService {
 
     /**
      * 스레드 자동 안내(개편정리 12-10 2-4) — 도메인 상태 전이에서만 생긴다. 멱등키가 같으면 기존 행을 돌려준다. 미리보기는 안내 문장이다.
-     * 할 일 없는 안내({@code actionable = false})는 안 읽음 수에 들지 않는다(집계 쿼리 조건).
+     * 할 일이 있는 쪽({@code todoFor})의 안 읽음 수에만 든다 — null 이면 어느 쪽에도 들지 않는다(집계 쿼리 조건).
      */
     @Transactional
     public SendResult postThreadEvent(MessageThread thread, ParticipantType senderType, Long senderId,
                                       String clientMessageId, showroomz.domain.message.type.ThreadEventCode eventCode,
-                                      boolean actionable, MessageRefType refType, Long refId, String text,
+                                      ParticipantType todoFor, MessageRefType refType, Long refId, String text,
                                       MessageCardPayload payload) {
         return messageRepository.findByThreadAndClientMessageId(thread, clientMessageId)
                 .map(existing -> new SendResult(existing, false))
                 .orElseGet(() -> {
                     Message saved = messageRepository.save(Message.createThreadEvent(thread, senderType, senderId,
-                            clientMessageId, eventCode, actionable, refType, refId, text, payload.toJson()));
+                            clientMessageId, eventCode, todoFor, refType, refId, text, payload.toJson()));
                     thread.recordLastMessage(preview(text, List.of()), saved.getCreatedAt(), senderType);
                     return new SendResult(saved, true);
                 });

@@ -45,6 +45,10 @@ public class ContractTerminationRequest {
     @Column(name = "memo", length = 1000)
     private String memo;
 
+    /** 운영팀이 요청을 반려하며 적은 설명 — 브랜드에게 보인다. */
+    @Column(name = "reject_note", length = 500)
+    private String rejectNote;
+
     @Column(name = "group_buy_id")
     private Long groupBuyId;
 
@@ -86,6 +90,11 @@ public class ContractTerminationRequest {
 
     public void attachConsentCard(Long messageId) {
         this.consentCardId = messageId;
+    }
+
+    public void reject(String note, Long operatorId, LocalDateTime now) {
+        close(ContractTerminationRequestStatus.REJECTED, operatorId, now);
+        this.rejectNote = note;
     }
 
     public void close(ContractTerminationRequestStatus target, Long actorId, LocalDateTime now) {

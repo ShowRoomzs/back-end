@@ -23,6 +23,7 @@ public interface CommonCategoryControllerDocs {
     @Operation(
             summary = "카테고리 목록 조회",
             description = "모든 사용자 및 비회원이 카테고리 목록을 조회합니다.\n\n" +
+                    "- 새 목록(대 · 중 · 소)과 함께, 상품이 남아 있는 옛 카테고리(`legacy = true`)도 나옵니다. 상품을 다 옮기면 사라집니다.\n\n" +
                     "**권한:** 없음 (비회원 가능)"
     )
     @ApiResponses(value = {

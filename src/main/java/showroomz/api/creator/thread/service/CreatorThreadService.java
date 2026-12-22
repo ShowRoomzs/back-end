@@ -1,5 +1,7 @@
 package showroomz.api.creator.thread.service;
 
+import showroomz.api.common.thread.dto.ActivityHistoryResponse;
+import showroomz.api.common.thread.service.ActivityHistoryReader;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
@@ -75,6 +77,7 @@ public class CreatorThreadService {
     private final MessageAttachmentRepository messageAttachmentRepository;
     private final MessageAttachmentService messageAttachmentService;
     private final MessageCardReader messageCardReader;
+    private final ActivityHistoryReader activityHistoryReader;
     private final ContractRepository contractRepository;
     private final GroupBuyRepository groupBuyRepository;
     private final ThreadAdjustmentViews adjustmentViews;
@@ -160,7 +163,7 @@ public class CreatorThreadService {
                 ? market.getMarketName() : seller.getCompanyName().trim();
         return new ThreadHeaderResponse(thread.getId(), thread.getKind(), false,
                 new ThreadHeaderResponse.Brand(market.getId(), market.getMarketName(), companyName,
-                        connectedAtOf(creator, market, connection)),
+                        connectedAtOf(creator, market, connection), market.getBrandSiteUrl()),
                 contractRepository.findSigningIdsForPair(creator.getId(), market.getId()),
                 groupBuyRepository.findActiveIdsForPair(creator.getId(), market.getId()));
     }
@@ -307,7 +310,13 @@ public class CreatorThreadService {
         boolean mine = !message.isCard()
                 && message.getSenderType() == ParticipantType.CREATOR && message.getSenderId().equals(myCreatorId);
         return new MessageItem(message.getId(), message.getSenderType(), mine, message.getContent(), attachments,
-                message.getCreatedAt(), message.getMessageType(), MessageCardResponse.from(card, respondableProposalId));
+                message.getCreatedAt(), message.getMessageType(), 
+                MessageCardResponse.from(card, respondableProposalId, ParticipantType.CREATOR));
+    }
+
+    /** 상대 브랜드의 활동 이력(1220 Y-5). */
+    public ActivityHistoryResponse getActivityHistory(String creatorEmail, Long threadId) {
+        return activityHistoryReader.ofBrand(getMyThread(getMyCreator(creatorEmail), threadId));
     }
 
     private MessageThread getMyThread(Creator creator, Long threadId) {

@@ -56,6 +56,10 @@ public class AdminContractController implements AdminContractControllerDocs {
     public ProcessResponse terminate(@PathVariable Long id, @Valid @RequestBody TerminateRequest request, @AuthenticationPrincipal UserPrincipal principal) {
         return commands.terminate(id, operator(principal), request);
     }
+    @PostMapping("/{id}/termination-request/reject")
+    public ProcessResponse rejectTerminationRequest(@PathVariable Long id, @Valid @RequestBody TerminationRejectRequest request, @AuthenticationPrincipal UserPrincipal principal) {
+        return commands.rejectTerminationRequest(id, operator(principal), request);
+    }
     @PostMapping("/{id}/close-consent-card")
     public CardResponse sendCancelConsentCard(@PathVariable Long id, @Valid @RequestBody CancelConsentCardRequest request, @AuthenticationPrincipal UserPrincipal principal) {
         return commands.sendCancelConsentCard(id, operator(principal), request);

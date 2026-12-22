@@ -71,6 +71,12 @@ public class BrandChangeRequestApplier implements ChangeRequestApplier {
         for (ChangeRequestItem item : request.getItems()) {
             applyField(item.getFieldKey(), item.getRequestedValue(), seller, market);
         }
+        if (request.getRepresentativeBirthdateEnc() != null) {
+            // 항목 값은 마스킹이다 — 원문 암호문을 옮긴다(요청 행은 승인 직후 비워진다). 대표자 정보는 PG 서브몰 등록값이라 다시 등록한다.
+            seller.updateRepresentativeBirthdateEnc(request.getRepresentativeBirthdateEnc());
+            Long marketId = market.getId();
+            AfterCommit.run(() -> partnerSync.ifAvailable(sync -> sync.onBrandRepresentativeChanged(marketId)));
+        }
 
         // §7-2 M2 승인 시 통장 사본 교체 — 계좌가 바뀌었는데 옛 사본이 남으면 다음 정산 대조가 어긋난다.
         if (request.getType() == ChangeRequestType.SETTLEMENT_ACCOUNT) {
@@ -86,15 +92,19 @@ public class BrandChangeRequestApplier implements ChangeRequestApplier {
         mailService.sendChangeRequestApprovedEmail(request.getMarket().getSeller().getEmail(), request.getRequestCode(),
                 String.join(", ", request.changedFieldLabels()), request.getProcessedAt());
         notifyBrand(request, NotificationType.CHANGE_REQUEST_APPROVED,
-                "변경 요청(" + request.getRequestCode() + ")이 승인되었습니다 · " + String.join(", ", request.changedFieldLabels()));
+                subject(request) + " 변경이 승인됐어요", "기본정보에 반영됐어요");
     }
 
     /** 파트너 알림 「기본정보 › 해당 탭」(16 알림 표) — 탭 키는 파트너센터 기본정보 탭 키(business · settlement)다. */
-    private void notifyBrand(ChangeRequest request, NotificationType type, String sentence) {
+    private void notifyBrand(ChangeRequest request, NotificationType type, String title, String body) {
         notificationPublisher.publish(NotificationCommand.toSeller(request.getMarket().getId(), type)
-                .actorType(NotificationActorType.OPERATOR).title(sentence)
+                .actorType(NotificationActorType.OPERATOR).title(title).body(body)
                 .targetType(NotificationTargetType.BASIC_INFO_TAB).targetId(request.getId())
                 .targetSub(basicInfoTab(request.getType())).build());
+    }
+
+    private static String subject(ChangeRequest request) {
+        return request.getType() == ChangeRequestType.SETTLEMENT_ACCOUNT ? "정산 계좌" : "사업자 정보";
     }
 
     static String basicInfoTab(ChangeRequestType type) {
@@ -113,13 +123,16 @@ public class BrandChangeRequestApplier implements ChangeRequestApplier {
         mailService.sendChangeRequestRejectedEmail(request.getMarket().getSeller().getEmail(), request.getRequestCode(),
                 request.getProcessedAt(), reason.getDescription(), detail);
         notifyBrand(request, NotificationType.CHANGE_REQUEST_REJECTED,
-                "변경 요청(" + request.getRequestCode() + ")이 반려되었습니다 · 사유: " + reason.getDescription());
+                subject(request) + " 변경이 반려됐어요", "사유를 확인해 주세요");
     }
 
     private void applyField(ChangeRequestField field, String requestedValue, Seller seller, Market market) {
         switch (field) {
             case MARKET_NAME -> market.setMarketName(requestedValue);
             case REPRESENTATIVE_NAME -> seller.setRepresentativeName(requestedValue);
+            case REPRESENTATIVE_BIRTHDATE -> {
+                // 암호문은 apply 가 옮긴다.
+            }
             case COMPANY_NAME -> seller.setCompanyName(requestedValue);
             case BUSINESS_CONDITION -> seller.setBusinessCondition(requestedValue);
             case BUSINESS_ADDRESS -> {

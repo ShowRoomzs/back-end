@@ -166,7 +166,7 @@ final class AdminTransactionDocsExamples {
                 {
                   "deliveryGroupId": 1024, "subOrderNumber": "20261003-000123-01", "marketId": 17, "brandName": "데일리랩",
                   "groupBuyNumber": "GB-2610-012", "groupBuyId": 312, "groupBuyTitle": "데일리 선크림 공구",
-                  "creatorId": 3021, "creatorName": "소연_쇼룸",
+                  "creatorId": 3021, "creatorName": "소연 쇼룸",
                   "status": "PREPARING", "statusLabel": "상품준비중", "statusTone": "INFO",
                   "shipping": {
                     "shipDueAt": "2026-10-07T23:59:59", "shipDueBusinessDays": 3, "shipOverdue": true, "overdueNoticeCount": 3, "lastOverdueNoticeAt": "2026-10-09T15:00:00",
@@ -198,7 +198,7 @@ final class AdminTransactionDocsExamples {
                 {
                   "deliveryGroupId": 1025, "subOrderNumber": "20261003-000123-02", "marketId": 22, "brandName": "글로우코스",
                   "groupBuyNumber": "GB-2610-015", "groupBuyId": 315, "groupBuyTitle": "수분 세럼 공구",
-                  "creatorId": 3044, "creatorName": "하린_뷰티랩",
+                  "creatorId": 3044, "creatorName": "하린 뷰티랩",
                   "status": "SHIPPING", "statusLabel": "배송중", "statusTone": "INFO",
                   "shipping": {
                     "shipDueAt": "2026-10-08T23:59:59", "shipDueBusinessDays": 3, "shipOverdue": false, "overdueNoticeCount": 0, "lastOverdueNoticeAt": null,
@@ -231,7 +231,7 @@ final class AdminTransactionDocsExamples {
                 {
                   "deliveryGroupId": 1024, "subOrderNumber": "20261003-000123-01", "marketId": 17, "brandName": "데일리랩",
                   "groupBuyNumber": "GB-2610-012", "groupBuyId": 312, "groupBuyTitle": "데일리 선크림 공구",
-                  "creatorId": 3021, "creatorName": "소연_쇼룸",
+                  "creatorId": 3021, "creatorName": "소연 쇼룸",
                   "status": "SHIPPING", "statusLabel": "배송중", "statusTone": "INFO",
                   "shipping": {
                     "shipDueAt": "2026-09-07T23:59:59", "shipDueBusinessDays": 3, "shipOverdue": false, "overdueNoticeCount": 0, "lastOverdueNoticeAt": null,
@@ -264,7 +264,7 @@ final class AdminTransactionDocsExamples {
                 {
                   "deliveryGroupId": 1024, "subOrderNumber": "20261003-000123-01", "marketId": 17, "brandName": "데일리랩",
                   "groupBuyNumber": "GB-2610-012", "groupBuyId": 312, "groupBuyTitle": "데일리 선크림 공구",
-                  "creatorId": 3021, "creatorName": "소연_쇼룸",
+                  "creatorId": 3021, "creatorName": "소연 쇼룸",
                   "status": "CONFIRMED", "statusLabel": "구매확정", "statusTone": "SUCCESS",
                   "shipping": {
                     "shipDueAt": "2026-09-07T23:59:59", "shipDueBusinessDays": 3, "shipOverdue": false, "overdueNoticeCount": 0, "lastOverdueNoticeAt": null,
@@ -306,7 +306,7 @@ final class AdminTransactionDocsExamples {
                 {
                   "deliveryGroupId": 1024, "subOrderNumber": "20261003-000123-01", "marketId": 17, "brandName": "데일리랩",
                   "groupBuyNumber": "GB-2610-012", "groupBuyId": 312, "groupBuyTitle": "데일리 선크림 공구",
-                  "creatorId": 3021, "creatorName": "소연_쇼룸",
+                  "creatorId": 3021, "creatorName": "소연 쇼룸",
                   "status": "CANCELLED", "statusLabel": "취소", "statusTone": "NEUTRAL",
                   "shipping": {
                     "shipDueAt": "2026-09-07T23:59:59", "shipDueBusinessDays": 3, "shipOverdue": false, "overdueNoticeCount": 0, "lastOverdueNoticeAt": null,
@@ -347,7 +347,7 @@ final class AdminTransactionDocsExamples {
                 {
                   "deliveryGroupId": 1024, "subOrderNumber": "20261003-000123-01", "marketId": 17, "brandName": "데일리랩",
                   "groupBuyNumber": "GB-2610-012", "groupBuyId": 312, "groupBuyTitle": "데일리 선크림 공구",
-                  "creatorId": 3021, "creatorName": "소연_쇼룸",
+                  "creatorId": 3021, "creatorName": "소연 쇼룸",
                   "status": "DELIVERED", "statusLabel": "배송완료", "statusTone": "SUCCESS",
                   "shipping": {
                     "shipDueAt": "2026-09-07T23:59:59", "shipDueBusinessDays": 3, "shipOverdue": false, "overdueNoticeCount": 0, "lastOverdueNoticeAt": null,
@@ -402,7 +402,7 @@ final class AdminTransactionDocsExamples {
                 {
                   "deliveryGroupId": 1024, "subOrderNumber": "20261003-000123-01", "marketId": 17, "brandName": "데일리랩",
                   "groupBuyNumber": "GB-2610-012", "groupBuyId": 312, "groupBuyTitle": "데일리 선크림 공구",
-                  "creatorId": 3021, "creatorName": "소연_쇼룸",
+                  "creatorId": 3021, "creatorName": "소연 쇼룸",
                   "status": "SHIPPING", "statusLabel": "배송중", "statusTone": "INFO",
                   "shipping": {
                     "shipDueAt": "2026-10-07T23:59:59", "shipDueBusinessDays": 3, "shipOverdue": false, "overdueNoticeCount": 3, "lastOverdueNoticeAt": "2026-10-09T15:00:00",
@@ -435,7 +435,7 @@ final class AdminTransactionDocsExamples {
                 {
                   "deliveryGroupId": 1024, "subOrderNumber": "20261003-000123-01", "marketId": 17, "brandName": "데일리랩",
                   "groupBuyNumber": "GB-2610-012", "groupBuyId": 312, "groupBuyTitle": "데일리 선크림 공구",
-                  "creatorId": 3021, "creatorName": "소연_쇼룸",
+                  "creatorId": 3021, "creatorName": "소연 쇼룸",
                   "status": "CANCELLED", "statusLabel": "취소", "statusTone": "NEUTRAL",
                   "shipping": {
                     "shipDueAt": "2026-10-07T23:59:59", "shipDueBusinessDays": 3, "shipOverdue": false, "overdueNoticeCount": 3, "lastOverdueNoticeAt": "2026-10-09T15:00:00",

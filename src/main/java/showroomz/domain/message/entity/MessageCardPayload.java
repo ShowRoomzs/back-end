@@ -72,10 +72,22 @@ public record MessageCardPayload(
      * 스레드 자동 안내(12-10 2-4)의 스냅샷 — 이벤트 코드 · 표 번호 · 문장 · 링크 대상. 수치(금액 · 계좌 · 세금)는 넣지 않는다.
      *
      * @param linkNumber 화면 표기 번호(계약번호 · 공구번호 · 정산번호) — 운영팀 채널 이벤트는 null
+     * @param todoFor    할 일이 있는 쪽(SELLER · CREATOR) — 할 일이 없거나 1220 이전 안내면 null
+     * @param sellerText 브랜드 쪽 문장 — 공통 문장과 다를 때만(콘텐츠 초안 회신)
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record ThreadEvent(String eventCode, String eventNumber, boolean actionable, String text,
-                              String linkType, Long linkId, String linkNumber) {
+                              String linkType, Long linkId, String linkNumber, String todoFor, String sellerText) {
+
+        /** 보는 쪽의 문장 — 브랜드 쪽 문장이 따로 있으면 그것. */
+        public String textFor(showroomz.domain.message.type.ParticipantType viewer) {
+            return viewer == showroomz.domain.message.type.ParticipantType.SELLER && sellerText != null ? sellerText : text;
+        }
+
+        /** 보는 쪽에 할 일이 있는가 — {@code todoFor}가 없는 옛 안내는 양쪽. */
+        public boolean actionableFor(showroomz.domain.message.type.ParticipantType viewer) {
+            return actionable && (todoFor == null || viewer == null || todoFor.equals(viewer.name()));
+        }
     }
 
     public static MessageCardPayload threadEvent(ThreadEvent event) {
@@ -149,6 +161,8 @@ public record MessageCardPayload(
      * @param reasonClause       [직권 중단] 근거 호(ART17_1_LAW 등)
      * @param counterpartyNoticed [직권 중단] 상대 당사자에게도 같은 통지가 갔는가
      * @param counterpartyType   [직권 중단] 이 카드를 받은 채널의 상대 당사자 — SELLER(브랜드) · CREATOR(인플루언서). 상대가 없으면 null
+     * @param contractEstablishedAt [해지 동의] 계약 체결일 — 1220 이전 카드는 null
+     * @param reasonCode         [해지 동의] 요청 사유 코드
      * @param counterpartyName   [직권 중단] 상대 당사자 이름(브랜드명 · 쇼룸명) — 「브랜드(퓨어랩)에도 같은 통지가 갔습니다」. 양측이 서로 보는
      *                           이름이라 담는다. 1021 초기 카드는 없다(null)
      */
@@ -156,14 +170,30 @@ public record MessageCardPayload(
     public record Notice(String kind, String body, Boolean groupBuyClosed, Long groupBuyId, String groupBuyNumber,
                          String reasonClause, String reasonClauseLabel, LocalDateTime executeScheduledAt,
                          LocalDateTime appealDeadlineAt, Boolean counterpartyNoticed, String counterpartyType,
-                         String counterpartyName) {
+                         String counterpartyName, LocalDateTime contractEstablishedAt, String reasonCode) {
 
         /** 상대 당사자 이름이 없는 안내 카드(계약 취소 · 해지 동의 확인 · 해지 결과). */
         public Notice(String kind, String body, Boolean groupBuyClosed, Long groupBuyId, String groupBuyNumber,
                       String reasonClause, String reasonClauseLabel, LocalDateTime executeScheduledAt,
                       LocalDateTime appealDeadlineAt, Boolean counterpartyNoticed) {
             this(kind, body, groupBuyClosed, groupBuyId, groupBuyNumber, reasonClause, reasonClauseLabel,
-                    executeScheduledAt, appealDeadlineAt, counterpartyNoticed, null, null);
+                    executeScheduledAt, appealDeadlineAt, counterpartyNoticed, null, null, null, null);
+        }
+
+        /** 상대 당사자 이름까지 담는 안내 카드(직권 중단 사전 통지). */
+        public Notice(String kind, String body, Boolean groupBuyClosed, Long groupBuyId, String groupBuyNumber,
+                      String reasonClause, String reasonClauseLabel, LocalDateTime executeScheduledAt,
+                      LocalDateTime appealDeadlineAt, Boolean counterpartyNoticed, String counterpartyType,
+                      String counterpartyName) {
+            this(kind, body, groupBuyClosed, groupBuyId, groupBuyNumber, reasonClause, reasonClauseLabel,
+                    executeScheduledAt, appealDeadlineAt, counterpartyNoticed, counterpartyType, counterpartyName, null, null);
+        }
+
+        /** 계약 해지 동의 확인(1220 Z-6) — 체결일 · 사유 코드를 함께 남긴다. */
+        public static Notice terminationConsent(String memo, Long groupBuyId, LocalDateTime contractEstablishedAt,
+                                                String reasonCode) {
+            return new Notice("TERMINATE", memo, null, groupBuyId, null, null, null, null, null, null, null, null,
+                    contractEstablishedAt, reasonCode);
         }
     }
 

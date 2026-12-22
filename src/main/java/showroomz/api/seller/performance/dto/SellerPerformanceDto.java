@@ -1,5 +1,7 @@
 package showroomz.api.seller.performance.dto;
 
+import showroomz.api.common.performance.dto.PerformanceDailyDto;
+import showroomz.domain.performance.type.PerformanceStage;
 import io.swagger.v3.oas.annotations.media.Schema;
 import showroomz.api.common.performance.dto.PerformanceFigure;
 import showroomz.api.common.settlement.dto.SettlementPartyDto;
@@ -48,7 +50,11 @@ public final class SellerPerformanceDto {
             @Schema(description = "인플루언서") Influencer influencer,
             @Schema(description = "공구 시작", example = "2026-07-18T10:00:00") LocalDateTime periodStart,
             @Schema(description = "공구 종료 — 조기 마감이면 실제 종료 시각", example = "2026-07-25T23:59:00") LocalDateTime periodEnd,
-            @Schema(description = "성과 상태 5종", example = "PAID") PerformanceStatus status,
+            @Schema(description = "화면 상태 3종 — AGGREGATING(집계 중 = 주문 처리 · 정산 확인 기간) · ADJUSTING(조정 협의) · SETTLED(정산 완료 = 정산 확정 이후). "
+                    + "지급 여부는 정산 관리에서만 보인다", example = "SETTLED") PerformanceStage stage,
+            @Schema(description = "화면 상태 라벨", example = "정산 완료") String stageLabel,
+            @Schema(description = "화면 상태 톤 — NEUTRAL · WARNING · SUCCESS", example = "SUCCESS") PerformanceTone stageTone,
+            @Schema(description = "[옛 필드 · 화면은 stage 를 쓴다] 성과 상태 6종", example = "PAID") PerformanceStatus status,
             @Schema(description = "상태 라벨", example = "지급 완료") String statusLabel,
             @Schema(description = "배지 톤 — NEUTRAL · WARNING · SUCCESS", example = "SUCCESS") PerformanceTone statusTone,
             @Schema(description = "쇼룸 방문(명) — 공구 기간 · 고유 방문자") PerformanceFigure<Long> visitors,
@@ -71,7 +77,7 @@ public final class SellerPerformanceDto {
 
     @Schema(name = "SellerPerformanceSummary", description = "모집단 = 지급 예정 + 지급 완료 공구 합산(55 계획서 P1) · 검색어 · 상태 칩과 무관 · 평균은 합산 비율(Σ분자 ÷ Σ분모). 모집단 0건이면 지표 value 는 전부 null")
     public record Summary(
-            @Schema(description = "KPI 모집단 — 「정산 N건 합산(지급 예정 a · 지급 완료 b)」") Population population,
+            @Schema(description = "KPI 모집단 — 「정산 완료 N건 합산」") Population population,
             @Schema(description = "확정 거래액 합(원)") PerformanceFigure<Long> confirmedSales,
             @Schema(description = "쇼룸 방문 누적(명) — 공구별 고유 방문의 합") PerformanceFigure<Long> visitors,
             @Schema(description = "평균 객단가(원) = Σ확정 거래액 ÷ Σ확정 주문") PerformanceFigure<Long> avgAov,
@@ -80,9 +86,12 @@ public final class SellerPerformanceDto {
             @Schema(description = "성비") GenderRatio genderRatio,
             @Schema(description = "평균 구매확정률(%) = Σ구매확정 ÷ Σ주문") PerformanceFigure<BigDecimal> avgConfirmRate,
             @Schema(description = "평균 재구매율(%) = Σ재구매 소비자 ÷ Σ구매확정 소비자") PerformanceFigure<BigDecimal> avgRepurchaseRate,
-            @Schema(description = "상태 칩 숫자 — 모집단 전체 · 다섯 키가 항상 있다(0 포함)",
+            @Schema(description = "[옛 필드] 상태 6종 숫자 — 모집단 전체 · 다섯 키가 항상 있다(0 포함)",
                     example = "{\"AGGREGATING\": 3, \"REVIEWING\": 0, \"ADJUSTING\": 1, \"PAYOUT_SCHEDULED\": 0, \"PAID\": 2}")
-            Map<PerformanceStatus, Long> statusCounts
+            Map<PerformanceStatus, Long> statusCounts,
+            @Schema(description = "화면 상태 3종 숫자 — 요약 줄 「총 N건 · 정산 완료 n · 조정 협의 n · 집계 중 n」 · 세 키가 항상 있다(0 포함)",
+                    example = "{\"AGGREGATING\": 3, \"ADJUSTING\": 1, \"SETTLED\": 2}")
+            Map<PerformanceStage, Long> stageCounts
     ) {
     }
 
@@ -100,7 +109,7 @@ public final class SellerPerformanceDto {
     public record GenderRatio(
             @Schema(description = "여성 %", example = "80", nullable = true) Integer female,
             @Schema(description = "남성 %", example = "20", nullable = true) Integer male,
-            @Schema(description = "보조줄", example = "정산 2건 합산(지급 예정 1 · 지급 완료 1)", nullable = true) String basis) {
+            @Schema(description = "보조줄", example = "정산 완료 2건 합산", nullable = true) String basis) {
     }
 
     // ------------------------------------------------------------------ 상세(3-4)
@@ -113,7 +122,11 @@ public final class SellerPerformanceDto {
             @Schema(description = "[이 인플루언서와 재협업 제안] — 연결·소통 화면 이동용 연결 ID", example = "40", nullable = true) Long connectionId,
             @Schema(description = "공구 시작 — 유입 · 게시물 · 좋아요 · 문의 집계 창의 시작", example = "2026-07-18T10:00:00") LocalDateTime periodStart,
             @Schema(description = "공구 종료 — 조기 마감이면 실제 종료 시각", example = "2026-07-25T23:59:00") LocalDateTime periodEnd,
-            @Schema(description = "성과 상태 5종", example = "PAID") PerformanceStatus status,
+            @Schema(description = "화면 상태 3종 — AGGREGATING(집계 중 = 주문 처리 · 정산 확인 기간) · ADJUSTING(조정 협의) · SETTLED(정산 완료 = 정산 확정 이후). "
+                    + "지급 여부는 정산 관리에서만 보인다", example = "SETTLED") PerformanceStage stage,
+            @Schema(description = "화면 상태 라벨", example = "정산 완료") String stageLabel,
+            @Schema(description = "화면 상태 톤 — NEUTRAL · WARNING · SUCCESS", example = "SUCCESS") PerformanceTone stageTone,
+            @Schema(description = "[옛 필드 · 화면은 stage 를 쓴다] 성과 상태 6종", example = "PAID") PerformanceStatus status,
             @Schema(description = "상태 라벨", example = "지급 완료") String statusLabel,
             @Schema(description = "배지 톤", example = "SUCCESS") PerformanceTone statusTone,
             @Schema(description = "D2 배너 — 집계 중일 때만", nullable = true) Aggregating aggregating,
@@ -125,8 +138,19 @@ public final class SellerPerformanceDto {
             @Schema(description = "③ 취소 · 반품 · 배송 예외 분해") Breakdown breakdown,
             @Schema(description = "④ 소비자") Consumers consumers,
             @Schema(description = "⑤ 원가 · 수익 — 브랜드 전용") Cost cost,
-            @Schema(description = "⑥ 정산 연결 — 집계 중이면 null", nullable = true) SettlementLink settlement
+            @Schema(description = "⑥ 정산 연결 — 집계 중이면 null", nullable = true) SettlementLink settlement,
+            @Schema(description = "콘텐츠 성과 — 날짜별 · 시간대별 조회와 주문") PerformanceDailyDto.Daily daily,
+            @Schema(description = "주문이 전부 종결된 시각 — 집계 중이면 null", example = "2026-10-01T02:00:00Z", nullable = true) LocalDateTime ordersClosedAt,
+            @Schema(description = "정산 확정 시각 — 확정 전이면 null", example = "2026-10-06T14:59:59Z", nullable = true) LocalDateTime settlementConfirmedAt,
+            @Schema(description = "[성과 보고서 다운로드]") Report report
     ) {
+    }
+
+    @Schema(name = "SellerPerformanceReport", description = "성과 보고서 PDF — GET /v1/seller/performance/group-buys/{groupBuyId}/report")
+    public record Report(
+            @Schema(description = "받을 수 있는가 — 정산 완료(stage SETTLED)에서만", example = "true") boolean available,
+            @Schema(description = "「원가 · 수익 쪽 넣기」를 보일까 — 계약 상품의 개당 원가를 모두 입력해 수익이 계산될 때만 · 기본 선택은 꺼짐",
+                    example = "false") boolean profitabilityAvailable) {
     }
 
     @Schema(name = "SellerPerformanceAggregating", description = "D2 배너 — 「미처리 반품 N건이 남아 있습니다」. 미종결 0 이면 배너 없이 「예정」만")
@@ -199,7 +223,8 @@ public final class SellerPerformanceDto {
             @Schema(description = "상품 상세 이동(회) · basis 에 조회 대비 %") PerformanceFigure<Long> productViewCount,
             @Schema(description = "게시물 → 주문(건) — 결제 시점 라스트 터치(24시간)가 이 게시물인 하위주문 · basis 에 상세 대비 %") PerformanceFigure<Long> orderCount,
             @Schema(description = "좋아요(기간)", example = "312") long likeCount,
-            @Schema(description = "공유 — 원천 로그 없음(항상 NOT_AVAILABLE · 「집계 준비 중」)") PerformanceFigure<Long> shareCount
+            @Schema(description = "공유 — 원천 로그 없음(항상 NOT_AVAILABLE · 「집계 준비 중」)") PerformanceFigure<Long> shareCount,
+            @Schema(description = "제목 · 등록 시각 · 노출 기간") PerformanceDailyDto.PostInfo info
     ) {
     }
 
@@ -241,7 +266,26 @@ public final class SellerPerformanceDto {
             @Schema(description = "상품 전환율(%) = 주문 ÷ 고유 조회자") PerformanceFigure<BigDecimal> conversionRate,
             @Schema(description = "확정 수량(개)") PerformanceFigure<Long> confirmedQuantity,
             @Schema(description = "확정 거래액(원)") PerformanceFigure<Long> confirmedSales,
-            @Schema(description = "반품률(%) = 반품 수량 ÷ 확정 수량 — 공구 전체 반품률(건 기준)과 분모가 다르다") PerformanceFigure<BigDecimal> returnRate
+            @Schema(description = "반품률(%) = 반품 수량 ÷ 확정 수량 — 공구 전체 반품률(건 기준)과 분모가 다르다") PerformanceFigure<BigDecimal> returnRate,
+            @Schema(description = "정가(원) — 계약 때 값 · 합계 행은 null", example = "25000", nullable = true) Integer regularPrice,
+            @Schema(description = "공구가(원) — 합계 행은 null", example = "20000", nullable = true) Integer groupBuyPrice,
+            @Schema(description = "할인율(% 정수) — 합계 행은 null", example = "20", nullable = true) Integer discountRate,
+            @Schema(description = "수량 비중(%) = 확정 수량 ÷ 전체 확정 수량 — 확정 0 이면 null", example = "80.3", nullable = true) BigDecimal quantityRatio,
+            @Schema(description = "옵션별 — 옵션이 하나뿐인 상품 · 합계 행은 []") List<OptionRow> options
+    ) {
+    }
+
+    @Schema(name = "SellerPerformanceOptionRow", description = "옵션 한 줄 — 조회 · 조회자 · 전환율은 상품 단위로만 집계해 없다(「–」)")
+    public record OptionRow(
+            @Schema(description = "옵션 ID — 지워진 옵션은 null", example = "9101", nullable = true) Long variantId,
+            @Schema(description = "옵션명", example = "무기자차") String optionName,
+            @Schema(description = "옵션가(원) — 공구가에 더해지는 금액 「+0원」", example = "0", nullable = true) Integer extraPrice,
+            @Schema(description = "주문(건) — 한 주문에 두 옵션이 들면 둘 다 센다", example = "152") int orderCount,
+            @Schema(description = "확정 수량(개)") PerformanceFigure<Long> confirmedQuantity,
+            @Schema(description = "확정 거래액(원)") PerformanceFigure<Long> confirmedSales,
+            @Schema(description = "반품률(%) = 반품 수량 ÷ 확정 수량") PerformanceFigure<BigDecimal> returnRate,
+            @Schema(description = "상품 안 비중(%) = 확정 수량 ÷ 그 상품 확정 수량", example = "60.0", nullable = true) BigDecimal ratioInProduct,
+            @Schema(description = "수량 비중(%) = 확정 수량 ÷ 전체 확정 수량", example = "48.2", nullable = true) BigDecimal quantityRatio
     ) {
     }
 
@@ -302,6 +346,7 @@ public final class SellerPerformanceDto {
             @Schema(description = "신규 소비자(명) = 구매확정 소비자 − 재구매") PerformanceFigure<Long> newBuyerCount,
             @Schema(description = "재구매 소비자(명) — 이 공구 시작 전 이 브랜드의 다른 공구에서 구매확정한 소비자") PerformanceFigure<Long> repurchaseBuyerCount,
             @Schema(description = "쇼룸 팔로워 구매 비중(%) — 결제 시각 팔로워 · 언제나 FINAL") PerformanceFigure<BigDecimal> followerShare,
+            @Schema(description = "쇼룸 팔로워 구매 소비자(명)", example = "128") long followerBuyerCount,
             @Schema(description = "신규 고객 획득 단가(원) = 총 집행비 ÷ 신규 소비자 — 신규 0 이면 null") PerformanceFigure<Long> acquisitionCost,
             @Schema(description = "성별 인원 · 비율") Gender gender,
             @Schema(description = "연령대 × 성별 — 10대 · 20대 · 30대 · 40대 · 50대+ 순 · 구간 5명 미만은 「기타」 합산(merged) · 미확인은 마지막 별도 행 · 0명 구간은 없다") List<AgeBand> ageBands

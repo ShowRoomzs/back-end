@@ -188,6 +188,20 @@ public interface AdminContractControllerDocs {
     ProcessResponse terminate(@Parameter(description = "계약 ID", example = "12") Long id, TerminateRequest request,
                               @Parameter(hidden = true) UserPrincipal principal);
 
+    @Operation(summary = "계약 해지 요청 반려", description = """
+            브랜드의 해지 요청을 반려합니다. 요청만 닫히고(`REJECTED`) **계약 · 공구는 그대로** 이어집니다. 브랜드는 다시 요청할 수 있습니다.
+
+            - `note`(500자 · 필수)는 브랜드 계약 상세의 `terminationRequest.rejectNote`에 보입니다
+            - 양측에 「해지 요청이 반려됐어요」 알림이 가고, 동의 확인 카드가 붙은 인플루언서 운영팀 채널에도 자동 안내가 남습니다""")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "반려 완료", content = @Content(schema = @Schema(implementation = ProcessResponse.class))),
+            @ApiResponse(responseCode = "400", description = "사유 누락 · 길이 초과 (`INVALID_INPUT_VALUE`)", content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "409", description = "처리 대기 요청이 아님 (`CONTRACT_TERMINATION_REQUEST_NOT_PENDING`)", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    ProcessResponse rejectTerminationRequest(@Parameter(description = "계약 ID", example = "12") Long id,
+                                             TerminationRejectRequest request,
+                                             @Parameter(hidden = true) UserPrincipal principal);
+
     @Operation(summary = "계약 취소 동의 확인 카드 발송", description = """
             1021 결정 노트 기-06 【잠정】 — 서명 진행중 계약의 취소 요청이 들어오면, 요청하지 않은 쪽 운영팀 채널에 「계약 취소 동의 확인」 카드를 보냅니다.
             카드에는 버튼이 없습니다 — 동의는 답글로 받고, 확인한 뒤 [계약 취소]에서 `counterpartyConsentConfirmed=true` 로 처리합니다.""")

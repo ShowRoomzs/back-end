@@ -152,6 +152,16 @@ public class SettlementPartnerSyncService {
 
     /** 정산계좌 변경 승인 — 이미 연결된 브랜드 셀러의 계좌를 즉시 갱신한다(4-3 · 4-4). 연결 전이면 다음 확정이 만든다. */
     public void onBrandAccountChanged(Long marketId) {
+        refreshBrand(marketId, false);
+    }
+
+    /** 대표자명 · 생년월일 변경 승인(1220 V-4) — 계좌가 그대로여도 서브몰의 대표자 정보를 다시 보낸다. */
+    public void onBrandRepresentativeChanged(Long marketId) {
+        refreshBrand(marketId, true);
+    }
+
+    /** @param force 계좌 지문이 같아도 보낸다 — 대표자 정보는 지문에 들지 않는다 */
+    private void refreshBrand(Long marketId, boolean force) {
         Prepared prepared;
         try {
             prepared = readTransaction.execute(tx -> prepareBrand(marketRepository.findById(marketId).orElseThrow()));
@@ -162,7 +172,7 @@ public class SettlementPartnerSyncService {
             log.error("브랜드 계좌 변경 — PG 셀러 갱신 준비 실패 - marketId: {}", marketId, e);
             return;
         }
-        if (!gateway.isExternal() || !prepared.profile().existing() || prepared.upToDate()) {
+        if (!gateway.isExternal() || !prepared.profile().existing() || (prepared.upToDate() && !force)) {
             return;
         }
         if (prepared.updateHeld()) {

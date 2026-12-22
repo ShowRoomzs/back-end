@@ -755,7 +755,7 @@ public interface CreatorThreadControllerDocs {
                     | `activeContractIds` | 이 브랜드와 **서명 진행중** 계약 id(최근 순) — 비면 [계약 보기]를 그리지 않는다. 1건이면 바로 상세, 여러 건이면 목록으로 |
                     | `activeGroupBuyIds` | 이 브랜드와 **진행 중 공구** id(최근 순) — 준비중 · 준비완료 · 진행중 · 중단 예정, 그리고 종료 · 중단됐지만 아직 정산이 생기지 않은(주문 처리 중) 공구 |
 
-                    정산 조정 · 공구 3자 스레드도 연결 쌍의 브랜드 기준으로 같은 값을 줍니다. 브랜드 활동 이력은 공개 근거 확인 전이라 내리지 않습니다.
+                    정산 조정 · 공구 3자 스레드도 연결 쌍의 브랜드 기준으로 같은 값을 줍니다. 브랜드 활동 이력은 `GET /v1/creator/connections/threads/{threadId}/activity-history` 로 따로 받습니다.
                     """)
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "헤더",
@@ -763,7 +763,7 @@ public interface CreatorThreadControllerDocs {
                             examples = @ExampleObject(value = """
                                     {
                                       "threadId": 55, "kind": "CONNECTION", "operatorChannel": false,
-                                      "brand": {"marketId": 17, "brandName": "데일리랩", "companyName": "주식회사 데일리랩", "connectedAt": "2026-08-02T01:15:00Z"},
+                                      "brand": {"marketId": 17, "brandName": "데일리랩", "companyName": "주식회사 데일리랩", "connectedAt": "2026-08-02T01:15:00Z", "brandSiteUrl": "https://dailylab.example"},
                                       "activeContractIds": [41],
                                       "activeGroupBuyIds": [88, 72]
                                     }
@@ -774,5 +774,36 @@ public interface CreatorThreadControllerDocs {
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     ResponseEntity<showroomz.api.creator.thread.dto.ThreadHeaderResponse> getHeader(
+            @Parameter(description = "스레드 ID", example = "55", required = true) Long threadId);
+
+    @Operation(
+            summary = "상대 활동 이력",
+            description = """
+                    대화 헤더 「브랜드명 ▾」의 활동 이력 3줄 — 정산 조정 협의 · 운영팀 중재 이슈 · 공구 중단 이력입니다(1220 Y-5).
+
+                    **권한:** CREATOR — 내 스레드 · **연결된 상대만**
+
+                    - 세는 범위는 상대 계정 전체입니다(나와의 거래만이 아닙니다). 0건이면 「없음」으로 그립니다.
+                    - 금액 · 매출 · 누구와 있었던 일인지는 내리지 않습니다.
+                    - `settlementAdjustment.latestResultLabel` — 「1건 · 합의 완료」의 뒷부분
+                    - `joinedAt` — 브랜드 입점 시각(「2026.05」)
+                    """)
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "활동 이력",
+                    content = @Content(schema = @Schema(implementation = showroomz.api.common.thread.dto.ActivityHistoryResponse.class),
+                            examples = @ExampleObject(value = """
+                                    {
+                                      "joinedAt": "2026-05-11T02:00:00Z",
+                                      "settlementAdjustment": {"count": 1, "latestAt": "2026-09-03T05:10:00Z", "latestResultLabel": "합의 완료"},
+                                      "operatorMediation": {"count": 0, "latestAt": null, "latestResultLabel": null},
+                                      "groupBuySuspension": {"count": 0, "latestAt": null, "latestResultLabel": null}
+                                    }
+                                    """))),
+            @ApiResponse(responseCode = "403", description = "본인 스레드가 아님 · 연결이 끊긴 상대 (`THREAD_ACCESS_DENIED`)",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "404", description = "존재하지 않는 스레드 · 운영팀 채널 (`THREAD_NOT_FOUND`)",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    ResponseEntity<showroomz.api.common.thread.dto.ActivityHistoryResponse> getActivityHistory(
             @Parameter(description = "스레드 ID", example = "55", required = true) Long threadId);
 }

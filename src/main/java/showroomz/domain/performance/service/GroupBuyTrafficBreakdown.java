@@ -39,18 +39,7 @@ public class GroupBuyTrafficBreakdown {
 
     /** 기간 [from, to) 의 원본을 나눠 저장한다. 같은 공구에 이미 행이 있으면 호출하지 않는다(확정값과 같이 한 번만). */
     public void capture(Long groupBuyId, Long creatorId, Long postId, LocalDateTime from, LocalDateTime to) {
-        Map<LocalDate, Day> days = new TreeMap<>();
-        for (Object[] row : visitRepository.findVisitsInWindow(creatorId, from, to)) {
-            add(days, (LocalDateTime) row[3], (String) row[0], VISIT);
-        }
-        for (Object[] row : productDetailViewRepository.findViewsForGroupBuy(groupBuyId, from, to)) {
-            add(days, (LocalDateTime) row[1], (String) row[0], PRODUCT_VIEW);
-        }
-        if (postId != null) {
-            for (Object[] row : impressionRepository.findImpressionsInPeriod(postId, from, to)) {
-                add(days, (LocalDateTime) row[1], (String) row[0], POST_IMPRESSION);
-            }
-        }
+        Map<LocalDate, Day> days = count(groupBuyId, creatorId, postId, from, to);
         for (Map.Entry<LocalDate, Day> entry : days.entrySet()) {
             Day d = entry.getValue();
             dailyRepository.save(new GroupBuyTrafficDaily(groupBuyId, entry.getKey(),
@@ -65,6 +54,44 @@ public class GroupBuyTrafficBreakdown {
                 }
             }
         }
+    }
+
+    /**
+     * 날짜(KST) → 0 ~ 23시 게시물 조회(회). 확정값이 있으면({@code stored}) 그 값, 없으면 원본에서 센다.
+     */
+    public Map<LocalDate, long[]> postImpressionsByHour(Long groupBuyId, Long postId, LocalDateTime from, LocalDateTime to,
+                                                        boolean stored) {
+        Map<LocalDate, long[]> result = new TreeMap<>();
+        if (postId == null) {
+            return result;
+        }
+        if (stored) {
+            for (GroupBuyTrafficHourly row : hourlyRepository.findByGroupBuyIdOrderByStatDateAscStatHourAsc(groupBuyId)) {
+                result.computeIfAbsent(row.getStatDate(), k -> new long[24])[row.getStatHour()] = row.getPostImpressionCount();
+            }
+            return result;
+        }
+        for (Object[] row : impressionRepository.findImpressionsInPeriod(postId, from, to)) {
+            LocalDateTime kst = KstDates.toKst((LocalDateTime) row[1]);
+            result.computeIfAbsent(kst.toLocalDate(), k -> new long[24])[kst.getHour()]++;
+        }
+        return result;
+    }
+
+    private Map<LocalDate, Day> count(Long groupBuyId, Long creatorId, Long postId, LocalDateTime from, LocalDateTime to) {
+        Map<LocalDate, Day> days = new TreeMap<>();
+        for (Object[] row : visitRepository.findVisitsInWindow(creatorId, from, to)) {
+            add(days, (LocalDateTime) row[3], (String) row[0], VISIT);
+        }
+        for (Object[] row : productDetailViewRepository.findViewsForGroupBuy(groupBuyId, from, to)) {
+            add(days, (LocalDateTime) row[1], (String) row[0], PRODUCT_VIEW);
+        }
+        if (postId != null) {
+            for (Object[] row : impressionRepository.findImpressionsInPeriod(postId, from, to)) {
+                add(days, (LocalDateTime) row[1], (String) row[0], POST_IMPRESSION);
+            }
+        }
+        return days;
     }
 
     private static void add(Map<LocalDate, Day> days, LocalDateTime serverTime, String viewerKey, int kind) {

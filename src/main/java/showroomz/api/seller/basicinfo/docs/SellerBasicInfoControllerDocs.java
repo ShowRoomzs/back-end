@@ -74,9 +74,9 @@ public interface SellerBasicInfoControllerDocs {
                     - `taxEmail` **필수** · 이메일 형식.
                     - `brandSiteUrl` 선택 — 화면은 **브랜드 프로필 카드로 옮겼다**(Y-15 · `PUT /v1/seller/basic-info/profile`). 이 API 에서는 **보내지 않으면(null) 그대로 두고**, 
                       빈 문자열이면 지운다(소비자 앱 [브랜드 사이트] 버튼이 사라진다). 값을 보내면 `http://` · `https://` 로 시작해야 한다.
-                    - `representativeBirthdate` 선택 — `yyyy-MM-dd` · `yyyyMMdd`. 보내지 않거나 비우면 기존 값 유지(지울 수 없다). PG 지급대행 서브몰
+                    - `representativeBirthdate` 선택 — `yyyy-MM-dd` · `yyyyMMdd`. **미등록일 때의 첫 입력만** 받는다. 이미 등록된 값과 다르면 400 — `POST /v1/seller/change-requests`(`REPRESENTATIVE_BIRTHDATE`)로 바꾼다. PG 지급대행 서브몰
                       등록 필수값이라 비어 있으면 정산 지급이 「정산 정보 미입력」으로 보류된다 — 입력하면 다음 지급 배치가 다시 등록하고 보류를 푼다.
-                      조회 응답은 값 대신 `representativeBirthdateRegistered` 만 내린다.
+                      조회 응답은 `representativeBirthdate`(`yyyy.MM.dd`)로 값을 내린다.
                     - 대표자명 · 상호 · 주소 등 ② 항목은 이 API 로 바꿀 수 없다 — `POST /v1/seller/change-requests`. 브랜드명은 변경 요청이 아니라 브랜드 프로필에서 바로 바꾼다.
 
                     **권한:** SELLER

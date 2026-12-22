@@ -81,8 +81,8 @@ public class MessageContractChannelGateway implements ContractChannelGateway {
                 request.getId(),
                 MessageCardPayload.notice(contract.getId(), contract.getContractNumber(), contract.getTitle(),
                         requester.name(), partyName(contract, requester), request.getRequestedAt(), reason, null, null,
-                        new MessageCardPayload.Notice("TERMINATE", request.getMemo(), null, contract.getGroupBuyId(),
-                                null, null, null, null, null, null))).message();
+                        MessageCardPayload.Notice.terminationConsent(request.getMemo(), contract.getGroupBuyId(),
+                                contract.getEstablishedAt(), request.getReasonCode().name()))).message();
         return new ChannelCard(thread.getId(), card.getId());
     }
 

@@ -124,7 +124,8 @@ public class SettlementClawbackService implements SettlementClawbackLedger {
         historyRecorder.recordBySystem(origin.getId(), SettlementEventType.CLAWBACK_REGISTERED,
                 "차감 발생 · %s · %s · 브랜드 −%,d".formatted(number, reasonLabel(reason), brandAmount), now);
         Long originId = origin.getId();
-        AfterCommit.run(() -> notifier.clawbackRegistered(originId, number));
+        long refundAmount = created.getRefundAmount();
+        AfterCommit.run(() -> notifier.clawbackRegistered(originId, number, refundAmount));
         log.info("정산 차감 발생 - {} · refundTaskId: {} · 브랜드 {}", number, refundTaskId, brandAmount);
         return List.of(created);
     }

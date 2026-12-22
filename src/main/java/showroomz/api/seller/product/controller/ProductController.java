@@ -43,6 +43,12 @@ public class ProductController implements ProductControllerDocs {
     }
 
     @Override
+    @GetMapping("/notice-forms")
+    public ResponseEntity<java.util.List<showroomz.api.common.product.dto.ProductNoticeDto.Form>> getNoticeForms() {
+        return ResponseEntity.ok(showroomz.api.common.product.service.ProductNoticeViews.forms());
+    }
+
+    @Override
     @GetMapping("/{productId}")
     public ResponseEntity<ProductDto.ProductDetailResponse> getProductById(
             @PathVariable Long productId) {

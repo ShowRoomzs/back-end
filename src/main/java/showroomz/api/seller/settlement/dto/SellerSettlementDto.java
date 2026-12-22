@@ -52,7 +52,7 @@ public final class SellerSettlementDto {
     }
 
     @Schema(name = "SellerSettlementInfluencer")
-    public record Influencer(Long creatorId, @Schema(example = "소연_쇼룸") String showroomName) {
+    public record Influencer(Long creatorId, @Schema(example = "소연 쇼룸") String showroomName) {
     }
 
     @Schema(name = "SellerSettlementSchedule", description = "REVIEW_DUE(「09.28까지 확인」) · PAYOUT_DUE(「10.12 예정」) · PAID(「07.24」) · "
@@ -102,7 +102,7 @@ public final class SellerSettlementDto {
             @Schema(description = "지급 정보 — 확정 전 null", nullable = true) Payment payment,
             @Schema(description = "SHOWROOMZ 발행 세금계산서 — 확정 시 생긴다 · 확정 전 null", nullable = true) List<TaxDocument> taxDocuments,
             InfluencerTax influencerTax,
-            @Schema(description = "인플루언서 현금영수증(간이과세자 · 세금계산서 발급 불가 · 2026-12-10) — 증빙 = 현금영수증 ∧ 확정 후만 · 그 밖 null. "
+            @Schema(description = "인플루언서 현금영수증(간이과세자 · 세금계산서 발급 불가 · 2026-12-10) — 증빙 = 현금영수증 ∧ 인플루언서 몫 지급 완료 후만 · 그 밖 null. "
                     + "확인 주체는 브랜드 — 제출일 + 2영업일 끝까지 반려하지 않으면 자동 확인", nullable = true) CashReceipt cashReceipt,
             ClaimShipping claimShipping,
             @Schema(description = "명세 미리보기 5건 — 주문번호 내림차순") List<Item> items,

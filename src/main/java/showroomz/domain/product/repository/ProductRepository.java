@@ -69,6 +69,16 @@ public interface ProductRepository extends JpaRepository<Product, Long>, JpaSpec
                                                     @Param("endDate") Instant endDate, 
                                                     Pageable pageable);
     
+    /** 삭제하지 않은 상품이 아직 쓰는 옛 카테고리(64 설계서 2-2). */
+    @Query("SELECT DISTINCT p.category.categoryId FROM Product p WHERE p.category.legacy = true AND p.deletedAt IS NULL")
+    List<Long> findLegacyCategoryIdsInUse();
+
+    /** 운영팀의 카테고리 옮기기 — 고시 양식 · 칸은 건드리지 않는다. */
+    @org.springframework.data.jpa.repository.Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE Product p SET p.category = :target WHERE p.category = :source")
+    int moveCategory(@Param("source") showroomz.domain.category.entity.Category source,
+                     @Param("target") showroomz.domain.category.entity.Category target);
+
     // 특정 카테고리를 사용하는 상품 조회
     @Query("SELECT p FROM Product p WHERE p.category.categoryId = :categoryId")
     List<Product> findByCategory_CategoryId(@Param("categoryId") Long categoryId);

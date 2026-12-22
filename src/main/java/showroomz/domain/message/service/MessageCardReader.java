@@ -10,6 +10,9 @@ import org.springframework.transaction.annotation.Transactional;
 import showroomz.domain.contract.entity.ContractResendRequest;
 import showroomz.domain.contract.repository.ContractResendRequestRepository;
 import showroomz.domain.contract.type.ContractStatus;
+import showroomz.domain.groupbuy.entity.GroupBuy;
+import showroomz.domain.groupbuy.repository.GroupBuyRepository;
+import showroomz.domain.groupbuy.type.GroupBuyStatus;
 import showroomz.domain.message.entity.Message;
 import showroomz.domain.message.entity.MessageCardPayload;
 import showroomz.domain.message.type.MessageCardActionState;
@@ -51,6 +54,7 @@ public class MessageCardReader {
     private final SettlementAdjustmentProposalRepository proposalRepository;
     private final SettlementAdjustmentRepository adjustmentRepository;
     private final ProposalSendRepository proposalSendRepository;
+    private final GroupBuyRepository groupBuyRepository;
 
     /**
      * @param actionState 재발송 요청 카드만 — 결과 카드는 null
@@ -69,7 +73,40 @@ public class MessageCardReader {
                            MessageCardPayload.ThreadEvent event,
                            MessageCardPayload.ConnectionRequestCard connectionRequest,
                            MessageCardPayload.ProposalSendCard proposalSend,
-                           ProposalCardState proposalState) {
+                           ProposalCardState proposalState,
+                           GroupBuyCardState groupBuyState) {
+
+        /** 공구의 지금 상태가 없는 카드. */
+        public CardView(MessageCardType cardType, String title, MessageCardTone tone,
+                        Long contractId, String contractNumber, String groupBuyTitle,
+                        String requesterType, String requesterName, LocalDateTime requestedAt,
+                        String reasonLabel, LocalDateTime processedAt, Long processedBy,
+                        MessageCardActionState actionState, LocalDateTime doneAt, Long doneBy,
+                        Long noticeMessageId, AdjustmentCard adjustment,
+                        MessageCardPayload.Sanction sanction, MessageCardPayload.Notice notice,
+                        MessageCardPayload.ThreadEvent event,
+                        MessageCardPayload.ConnectionRequestCard connectionRequest,
+                        MessageCardPayload.ProposalSendCard proposalSend, ProposalCardState proposalState) {
+            this(cardType, title, tone, contractId, contractNumber, groupBuyTitle, requesterType, requesterName,
+                    requestedAt, reasonLabel, processedAt, processedBy, actionState, doneAt, doneBy, noticeMessageId,
+                    adjustment, sanction, notice, event, connectionRequest, proposalSend, proposalState, null);
+        }
+
+        CardView withGroupBuyState(GroupBuyCardState state) {
+            return new CardView(cardType, title, tone, contractId, contractNumber, groupBuyTitle, requesterType,
+                    requesterName, requestedAt, reasonLabel, processedAt, processedBy, actionState, doneAt, doneBy,
+                    noticeMessageId, adjustment, sanction, notice, event, connectionRequest, proposalSend, proposalState,
+                    state);
+        }
+    }
+
+    /**
+     * 계약 해지 동의 카드의 공구 상태(1220 Z-6) — 카드에 박지 않고 읽을 때의 값이다(동의를 구하는 동안 공구가 시작될 수 있다).
+     *
+     * @param contractEstablishedAt 체결일 — 카드 스냅샷에 없는 옛 카드가 쓴다
+     */
+    public record GroupBuyCardState(Long groupBuyId, GroupBuyStatus status, LocalDateTime startAt, LocalDateTime endAt,
+                                    LocalDateTime contractEstablishedAt) {
     }
 
     /**
@@ -146,6 +183,7 @@ public class MessageCardReader {
                     .forEach(s -> sendsByRequestId.put(s.getConnectionRequestId(), s));
         }
         LocalDateTime now = LocalDateTime.now();
+        Map<Long, GroupBuyCardState> groupBuyStates = groupBuyStates(cards);
 
         Map<Long, CardView> views = new HashMap<>();
         for (Message card : cards) {
@@ -159,10 +197,30 @@ public class MessageCardReader {
                 view = toConnectionRequestView(card, sendsByRequestId.get(card.getRefId()), now);
             } else {
                 view = toView(card, resends.get(card.getRefId()));
+                if (type == MessageCardType.CONTRACT_CLOSE_CONSENT_REQUEST && view.notice() != null
+                        && view.notice().groupBuyId() != null) {
+                    view = view.withGroupBuyState(groupBuyStates.get(view.notice().groupBuyId()));
+                }
             }
             views.put(card.getId(), view);
         }
         return views;
+    }
+
+    /** 해지 동의 카드가 가리키는 공구의 지금 상태 — 페이지 전체를 한 번에 읽는다. */
+    private Map<Long, GroupBuyCardState> groupBuyStates(List<Message> cards) {
+        List<Long> ids = cards.stream()
+                .filter(card -> card.getCardType() == MessageCardType.CONTRACT_CLOSE_CONSENT_REQUEST)
+                .map(card -> MessageCardPayload.parse(card.getCardPayload()).notice())
+                .filter(Objects::nonNull)
+                .map(MessageCardPayload.Notice::groupBuyId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        return ids.isEmpty() ? Map.of() : groupBuyRepository.findAllById(ids).stream()
+                .collect(Collectors.toMap(GroupBuy::getId, g -> new GroupBuyCardState(g.getId(), g.getStatus(),
+                        g.getStartAt(), g.getEndAt(),
+                        g.getContract() == null ? null : g.getContract().getEstablishedAt())));
     }
 
     private static List<Long> refIds(List<Message> cards, MessageRefType refType) {
@@ -198,7 +256,8 @@ public class MessageCardReader {
             MessageCardPayload.ThreadEvent event = p.event() != null ? p.event()
                     : new MessageCardPayload.ThreadEvent(card.getEventCode() == null ? null : card.getEventCode().name(),
                     card.getEventCode() == null ? null : card.getEventCode().getEventNumber(), card.isActionable(),
-                    card.getContent(), card.getRefType() == null ? null : card.getRefType().name(), card.getRefId(), null);
+                    card.getContent(), card.getRefType() == null ? null : card.getRefType().name(), card.getRefId(), null,
+                    card.getActionableFor() == null ? null : card.getActionableFor().name(), null);
             return new CardView(type, event.text() == null ? type.getTitle() : event.text(),
                     card.isActionable() ? MessageCardTone.WARNING : MessageCardTone.NEUTRAL,
                     null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, event, null, null, null);

@@ -59,6 +59,7 @@ public class ProductService {
     private final WishlistRepository wishlistRepository;
     private final ObjectMapper objectMapper;
     private final GroupBuyPriceResolver priceResolver;
+    private final showroomz.api.common.product.service.ProductNoticeViews noticeViews;
     private final showroomz.domain.order.service.ClaimFeePolicy claimFeePolicy;
     private static final String DEFAULT_SORT = "RECOMMEND";
     private static final String SORT_FILTER_KEY = "sort";
@@ -159,6 +160,9 @@ public class ProductService {
                 .delivery(withWithdrawalRestriction(buildDeliveryInfo(market), product))
                 .description(product.getDescription())
                 .productNotice(productNotice)
+                .noticeType(product.getNoticeType())
+                .noticeTypeLabel(product.getNoticeType().getLabel())
+                .productNoticeItems(noticeViews.items(product))
                 .optionGroups(optionGroups)
                 .variants(variants)
                 .sellerInfo(buildSellerInfo(market))
@@ -488,7 +492,7 @@ public class ProductService {
         }
         boolean restricted = product.isOpenedWithdrawalRestricted();
         delivery.setOpenedWithdrawalRestricted(restricted);
-        delivery.setWithdrawalRestrictionNotice(showroomz.domain.product.type.WithdrawalRestrictionPolicy.noticeOf(restricted));
+        delivery.setWithdrawalRestrictionNotice(showroomz.domain.product.type.WithdrawalRestrictionPolicy.noticeOf(restricted, product.getNoticeType()));
         return delivery;
     }
 

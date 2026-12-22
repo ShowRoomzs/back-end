@@ -1,5 +1,6 @@
 package showroomz.domain.connection.service;
 
+import showroomz.global.utils.KoreanJosa;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
@@ -147,7 +148,7 @@ public class ConnectionRequestService {
         String showroom = creator.getShowroomName();
         notificationPublisher.publish(NotificationCommand.toSeller(connection.getMarket().getId(), NotificationType.CONNECTION_ACCEPTED)
                 .actorType(NotificationActorType.CREATOR).actorName(showroom)
-                .title(showroom + "이 연결을 수락했어요").body("이제 대화하고 계약을 보낼 수 있어요").emphasis(showroom)
+                .title(KoreanJosa.iGa(showroom) + " 연결을 수락했어요").body("이제 대화하고 계약을 보낼 수 있어요").emphasis(showroom)
                 .targetType(NotificationTargetType.THREAD).targetId(thread.getId())
                 .dedupKey("connection-answered:" + request.getId()).build());
         return new AcceptResult(request, thread.getId());
@@ -164,7 +165,7 @@ public class ConnectionRequestService {
         String showroom = creator.getShowroomName();
         notificationPublisher.publish(NotificationCommand.toSeller(request.getMarket().getId(), NotificationType.CONNECTION_REJECTED)
                 .actorType(NotificationActorType.CREATOR).actorName(showroom)
-                .title(showroom + "이 연결을 거절했어요").body("보낸 요청에서 다시 요청할 수 있어요").emphasis(showroom)
+                .title(KoreanJosa.iGa(showroom) + " 연결을 거절했어요").body("보낸 요청에서 다시 요청할 수 있어요").emphasis(showroom)
                 .targetType(NotificationTargetType.CONNECTION_REQUESTS).targetId(request.getId())
                 .dedupKey("connection-answered:" + request.getId()).build());
         return request;
@@ -377,7 +378,7 @@ public class ConnectionRequestService {
         NotificationCommand.NotificationCommandBuilder command = NotificationCommand
                 .toCreator(request.getCreator().getId(), NotificationType.CONNECTION_REQUESTED)
                 .actorType(NotificationActorType.BRAND).actorName(brand)
-                .title(brand + "이 연결을 요청했어요").emphasis(brand)
+                .title(KoreanJosa.iGa(brand) + " 연결을 요청했어요").emphasis(brand)
                 .targetType(NotificationTargetType.CONNECTION_REQUESTS).targetId(request.getId())
                 .dedupKey("connection-requested:" + request.getId());
         for (ConnectionRequestListener l : listeners()) {

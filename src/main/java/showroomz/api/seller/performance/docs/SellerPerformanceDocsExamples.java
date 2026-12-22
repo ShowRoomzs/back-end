@@ -108,7 +108,9 @@ final class SellerPerformanceDocsExamples {
                 "post": {"postId": 301, "impressionCount": 4290, "uniqueViewerCount": 3140,
                   "productViewCount": {"value": 1062, "state": "FINAL", "basis": "조회 대비 24.8%"},
                   "orderCount": {"value": 152, "state": "FINAL", "basis": "상세 대비 14.3%"}, "likeCount": 312,
-                  "shareCount": {"value": null, "state": "NOT_AVAILABLE", "basis": "집계 준비 중"}},
+                  "shareCount": {"value": null, "state": "NOT_AVAILABLE", "basis": "집계 준비 중"},
+                  "info": {"title": "수분 앰플, 일주일만 열어요", "publishedAt": "2026-07-16T11:10:00Z",
+                    "exposedFrom": "2026-07-18T01:00:00Z", "exposedTo": "2026-07-25T14:59:59Z"}},
                 "funnel": {"visitors": 5010, "orders": 313, "notOrdered": 4697, "orderRate": 6.2, "shipped": 305, "delivered": 303,
                   "confirmed": {"value": 291, "state": "FINAL"}, "shippedRate": 97.4, "deliveredRate": 96.8, "confirmedRate": 93.0,
                   "cancelled": 8, "returned": 13, "deliveryException": 1,
@@ -119,6 +121,12 @@ final class SellerPerformanceDocsExamples {
                 "acquisitionCost": {"value": 4670, "state": "FINAL", "basis": "총 집행비 948,000원 ÷ 신규 소비자 203명"},
                 "gender": {"female": 239, "male": 52, "unknown": 0, "femaleRatio": 82.1, "maleRatio": 17.9},
                 "ageBands": [{"band": "TWENTIES", "label": "20대", "female": 104, "male": 15, "total": 119, "ratio": 40.9, "merged": false}]},
+              "daily": {"estimated": false, "postViewsAvailable": true,
+                "days": [{"date": "2026-07-18", "postImpressions": 1099, "orders": 76, "postOrders": 66, "confirmedSales": 1330000,
+                  "salesRatio": 24.3, "peakViewHour": 21, "peakOrderHour": 21,
+                  "hours": [{"hour": 0, "postImpressions": 12, "orders": 1, "postOrders": 1}]}]},
+              "ordersClosedAt": "2026-07-29T02:00:00Z", "settlementConfirmedAt": "2026-07-31T14:59:59Z",
+              "report": {"available": true, "profitabilityAvailable": true},
               "cost": {"editable": true, "lockedReason": null,
                 "items": [{"contractItemId": 81, "productName": "수분 앰플 30ml", "confirmedQuantity": {"value": 220, "state": "FINAL"}, "unitCost": 7200, "subtotal": 1584000}],
                 "packagingCost": 219200, "shippingCost": 918000, "returnDisposalCost": 92000, "etcCost": 0,
@@ -195,6 +203,18 @@ final class SellerPerformanceDocsExamples {
 
     static final String ERR_NOT_FOUND = """
             {"code": "GROUP_BUY_NOT_FOUND", "message": "존재하지 않는 공구입니다."}
+            """;
+
+    static final String ERR_REPORT_NOT_READY = """
+            {"code": "PERFORMANCE_REPORT_NOT_READY", "message": "정산이 완료되면 성과 보고서를 받을 수 있어요."}
+            """;
+
+    static final String ERR_REPORT_COST_REQUIRED = """
+            {"code": "PERFORMANCE_REPORT_COST_REQUIRED", "message": "상품의 개당 원가를 모두 입력하면 원가 · 수익 쪽을 넣을 수 있어요."}
+            """;
+
+    static final String ERR_REPORT_FAILED = """
+            {"code": "PERFORMANCE_REPORT_GENERATION_FAILED", "message": "성과 보고서를 만들지 못했어요. 잠시 뒤 다시 받아 주세요."}
             """;
 
     static final String ERR_COST_LOCKED = """

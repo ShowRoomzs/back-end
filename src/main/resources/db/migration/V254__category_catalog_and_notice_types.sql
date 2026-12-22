@@ -1,0 +1,437 @@
+-- 상품 카테고리 대 · 중 · 소 + 고시 양식 22종(개발전달 1220 · 수정요청 AE · 64 설계서).
+-- 목록 원본: SHOWROOMZ_상품카테고리_목록_v0_5.csv(대 10 · 중 56 · 소 283). 인플루언서 활동 분야 짝은 넣지 않는다(AA-3).
+
+ALTER TABLE category
+    ADD COLUMN catalog_code INT NULL COMMENT '기본 목록 코드 — 대 x 10000 + 중 x 100 + 소. 운영팀이 추가한 카테고리는 NULL',
+    ADD COLUMN legacy BIT(1) NOT NULL DEFAULT 0 COMMENT '새 목록 전의 옛 카테고리 — 새로 고를 수 없다',
+    ADD COLUMN default_notice_type VARCHAR(40) NULL COMMENT '기본 고시 양식(소분류) — NULL 이면 화장품',
+    ADD COLUMN alternative_notice_type VARCHAR(40) NULL COMMENT '품목에 따라 바뀔 수 있는 양식',
+    ADD COLUMN notice_guide VARCHAR(200) NULL COMMENT '양식이 바뀌는 경우 안내',
+    ADD COLUMN notice_extra_rule VARCHAR(30) NULL COMMENT '추가 칸 규칙: KC_REQUIRED, PERMIT_REQUIRED, FEED',
+    ADD CONSTRAINT uk_category_catalog_code UNIQUE (catalog_code);
+
+-- 지금 있는 카테고리는 전부 옛 목록이다. 상품은 그대로 두고 운영팀이 새 소분류로 옮긴다(POST /v1/admin/categories/{id}/move-products).
+UPDATE category SET legacy = 1;
+
+ALTER TABLE product
+    ADD COLUMN notice_type VARCHAR(40) NOT NULL DEFAULT 'COSMETICS' COMMENT '고시 양식 — 기존 상품은 전부 화장품 11칸이다' AFTER product_notice,
+    ADD COLUMN notice_type_overridden BIT(1) NOT NULL DEFAULT 0 COMMENT '브랜드가 소분류 기본과 다른 양식을 직접 골랐다' AFTER notice_type;
+
+-- 대분류
+INSERT INTO category (catalog_code, parent_id, name, `order`) VALUES
+    (10000, NULL, '뷰티', 1),
+    (20000, NULL, '패션', 2),
+    (30000, NULL, '푸드', 3),
+    (40000, NULL, '리빙', 4),
+    (50000, NULL, '주방', 5),
+    (60000, NULL, '가전·디지털', 6),
+    (70000, NULL, '육아·키즈', 7),
+    (80000, NULL, '반려동물', 8),
+    (90000, NULL, '스포츠·레저', 9),
+    (100000, NULL, '도서·문구', 10);
+
+-- 중분류
+INSERT INTO category (catalog_code, parent_id, name, `order`)
+SELECT s.code, p.category_id, s.name, s.ord FROM (
+    SELECT 10100 AS code, 10000 AS parent_code, '스킨케어' AS name, 1 AS ord
+    UNION ALL SELECT 10200, 10000, '마스크·팩', 2
+    UNION ALL SELECT 10300, 10000, '선케어', 3
+    UNION ALL SELECT 10400, 10000, '클렌징', 4
+    UNION ALL SELECT 10500, 10000, '메이크업', 5
+    UNION ALL SELECT 10600, 10000, '헤어', 6
+    UNION ALL SELECT 10700, 10000, '바디', 7
+    UNION ALL SELECT 10800, 10000, '향수', 8
+    UNION ALL SELECT 10900, 10000, '네일', 9
+    UNION ALL SELECT 11000, 10000, '남성', 10
+    UNION ALL SELECT 11100, 10000, '이너뷰티', 11
+    UNION ALL SELECT 11200, 10000, '뷰티 도구', 12
+    UNION ALL SELECT 20100, 20000, '여성 의류', 1
+    UNION ALL SELECT 20200, 20000, '남성 의류', 2
+    UNION ALL SELECT 20300, 20000, '언더웨어·홈웨어', 3
+    UNION ALL SELECT 20400, 20000, '애슬레저', 4
+    UNION ALL SELECT 20500, 20000, '가방', 5
+    UNION ALL SELECT 20600, 20000, '신발', 6
+    UNION ALL SELECT 20700, 20000, '주얼리·시계', 7
+    UNION ALL SELECT 20800, 20000, '패션 소품', 8
+    UNION ALL SELECT 30100, 30000, '신선식품', 1
+    UNION ALL SELECT 30200, 30000, '간편식', 2
+    UNION ALL SELECT 30300, 30000, '간식·디저트', 3
+    UNION ALL SELECT 30400, 30000, '음료', 4
+    UNION ALL SELECT 30500, 30000, '다이어트 식품', 5
+    UNION ALL SELECT 30600, 30000, '건강식품', 6
+    UNION ALL SELECT 30700, 30000, '소스·양념', 7
+    UNION ALL SELECT 40100, 40000, '가구', 1
+    UNION ALL SELECT 40200, 40000, '침구·패브릭', 2
+    UNION ALL SELECT 40300, 40000, '인테리어 소품', 3
+    UNION ALL SELECT 40400, 40000, '홈프래그런스', 4
+    UNION ALL SELECT 40500, 40000, '살균·방충', 5
+    UNION ALL SELECT 40600, 40000, '세제·청소', 6
+    UNION ALL SELECT 40700, 40000, '생활용품', 7
+    UNION ALL SELECT 50100, 50000, '조리도구', 1
+    UNION ALL SELECT 50200, 50000, '식기', 2
+    UNION ALL SELECT 50300, 50000, '보관용기', 3
+    UNION ALL SELECT 60100, 60000, '생활가전', 1
+    UNION ALL SELECT 60200, 60000, '계절가전', 2
+    UNION ALL SELECT 60300, 60000, '주방가전', 3
+    UNION ALL SELECT 60400, 60000, '뷰티 디바이스', 4
+    UNION ALL SELECT 60500, 60000, '음향·소형전자', 5
+    UNION ALL SELECT 60600, 60000, '모바일 액세서리', 6
+    UNION ALL SELECT 70100, 70000, '기저귀·물티슈', 1
+    UNION ALL SELECT 70200, 70000, '유아 스킨케어', 2
+    UNION ALL SELECT 70300, 70000, '유아식', 3
+    UNION ALL SELECT 70400, 70000, '유아용품', 4
+    UNION ALL SELECT 70500, 70000, '장난감', 5
+    UNION ALL SELECT 70600, 70000, '아동 의류·신발', 6
+    UNION ALL SELECT 80100, 80000, '사료·간식', 1
+    UNION ALL SELECT 80200, 80000, '용품', 2
+    UNION ALL SELECT 80300, 80000, '위생·미용', 3
+    UNION ALL SELECT 90100, 90000, '운동용품', 1
+    UNION ALL SELECT 90200, 90000, '캠핑', 2
+    UNION ALL SELECT 100100, 100000, '도서', 1
+    UNION ALL SELECT 100200, 100000, '문구', 2
+) s JOIN category p ON p.catalog_code = s.parent_code
+ORDER BY s.code;
+
+-- 소분류
+-- 뷰티
+INSERT INTO category (catalog_code, parent_id, name, `order`, default_notice_type, alternative_notice_type, notice_guide, notice_extra_rule)
+SELECT s.code, p.category_id, s.name, s.ord, s.notice_type, s.alt_type, s.guide, s.extra_rule FROM (
+    SELECT 10101 AS code, 10100 AS parent_code, '토너' AS name, 1 AS ord, 'COSMETICS' AS notice_type, NULL AS alt_type, NULL AS guide, NULL AS extra_rule
+    UNION ALL SELECT 10102, 10100, '토너패드', 2, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10103, 10100, '미스트', 3, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10104, 10100, '에센스', 4, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10105, 10100, '세럼', 5, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10106, 10100, '앰플', 6, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10107, 10100, '로션', 7, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10108, 10100, '에멀전', 8, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10109, 10100, '수분크림', 9, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10110, 10100, '영양크림', 10, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10111, 10100, '진정크림', 11, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10112, 10100, '아이크림', 12, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10113, 10100, '올인원', 13, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10114, 10100, '페이스 오일', 14, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10115, 10100, '멀티밤', 15, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10201, 10200, '시트마스크', 1, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10202, 10200, '워시오프팩', 2, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10203, 10200, '슬리핑팩', 3, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10204, 10200, '패치', 4, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10301, 10300, '선크림', 1, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10302, 10300, '선스틱', 2, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10303, 10300, '선쿠션', 3, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10304, 10300, '선스프레이', 4, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10305, 10300, '톤업 선크림', 5, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10401, 10400, '클렌징폼', 1, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10402, 10400, '클렌징젤', 2, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10403, 10400, '클렌징 오일', 3, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10404, 10400, '클렌징 밤', 4, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10405, 10400, '클렌징 워터', 5, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10406, 10400, '클렌징 밀크', 6, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10407, 10400, '립앤아이 리무버', 7, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10408, 10400, '필링젤', 8, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10409, 10400, '스크럽', 9, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10410, 10400, '각질 패드', 10, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10501, 10500, '프라이머', 1, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10502, 10500, '톤업크림', 2, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10503, 10500, '쿠션', 3, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10504, 10500, '파운데이션', 4, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10505, 10500, '컨실러', 5, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10506, 10500, '파우더·팩트', 6, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10507, 10500, 'BB·CC', 7, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10508, 10500, '립스틱', 8, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10509, 10500, '틴트', 9, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10510, 10500, '립글로스', 10, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10511, 10500, '립밤', 11, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10512, 10500, '아이섀도', 12, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10513, 10500, '아이라이너', 13, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10514, 10500, '마스카라', 14, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10515, 10500, '아이브로우', 15, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10516, 10500, '블러셔', 16, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10517, 10500, '하이라이터', 17, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10518, 10500, '쉐딩', 18, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10519, 10500, '메이크업 픽서', 19, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10601, 10600, '샴푸', 1, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10602, 10600, '린스·컨디셔너', 2, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10603, 10600, '트리트먼트·헤어팩', 3, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10604, 10600, '탈모 샴푸', 4, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10605, 10600, '두피 스케일러', 5, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10606, 10600, '헤어 에센스·오일', 6, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10607, 10600, '왁스·젤', 7, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10608, 10600, '헤어 스프레이', 8, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10609, 10600, '염색약', 9, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10610, 10600, '펌제', 10, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10701, 10700, '바디워시', 1, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10702, 10700, '바디 스크럽', 2, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10703, 10700, '바디로션', 3, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10704, 10700, '바디크림', 4, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10705, 10700, '바디오일', 5, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10706, 10700, '핸드크림', 6, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10707, 10700, '풋케어', 7, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10708, 10700, '제모크림', 8, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10709, 10700, '데오드란트', 9, 'COSMETICS', 'ETC_GOODS', '땀을 줄이는 액취방지제(의약외품)면 기타 재화 양식을 써요. 허가번호를 꼭 적어 주세요.', 'PERMIT_REQUIRED'
+    UNION ALL SELECT 10801, 10800, '오 드 퍼퓸', 1, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10802, 10800, '오 드 뚜왈렛', 2, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10803, 10800, '고체 향수', 3, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10804, 10800, '바디미스트', 4, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10805, 10800, '헤어 퍼퓸', 5, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10901, 10900, '네일 폴리시', 1, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10902, 10900, '젤 네일', 2, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10903, 10900, '네일 영양제', 3, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10904, 10900, '리무버', 4, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 10905, 10900, '붙이는 네일', 5, 'ETC_GOODS', NULL, NULL, NULL
+    UNION ALL SELECT 11001, 11000, '남성 올인원', 1, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 11002, 11000, '남성 토너·로션', 2, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 11003, 11000, '남성 클렌저', 3, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 11004, 11000, '남성 BB', 4, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 11005, 11000, '쉐이빙 폼·젤', 5, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 11006, 11000, '애프터쉐이브', 6, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 11101, 11100, '콜라겐', 1, 'HEALTH_FOOD', 'PROCESSED_FOOD', '건강기능식품 인증 마크가 없는 일반 식품이면 가공식품 양식을 써요.', NULL
+    UNION ALL SELECT 11102, 11100, '비타민', 2, 'HEALTH_FOOD', 'PROCESSED_FOOD', '건강기능식품 인증 마크가 없는 일반 식품이면 가공식품 양식을 써요.', NULL
+    UNION ALL SELECT 11103, 11100, '유산균', 3, 'HEALTH_FOOD', 'PROCESSED_FOOD', '건강기능식품 인증 마크가 없는 일반 식품이면 가공식품 양식을 써요.', NULL
+    UNION ALL SELECT 11104, 11100, '이너뷰티 젤리·음료', 4, 'HEALTH_FOOD', 'PROCESSED_FOOD', '건강기능식품 인증 마크가 없는 일반 식품이면 가공식품 양식을 써요.', NULL
+    UNION ALL SELECT 11201, 11200, '브러시', 1, 'ETC_GOODS', NULL, NULL, NULL
+    UNION ALL SELECT 11202, 11200, '퍼프·스펀지', 2, 'ETC_GOODS', NULL, NULL, NULL
+    UNION ALL SELECT 11203, 11200, '뷰러', 3, 'ETC_GOODS', NULL, NULL, NULL
+    UNION ALL SELECT 11204, 11200, '거울', 4, 'ETC_GOODS', NULL, NULL, NULL
+    UNION ALL SELECT 11205, 11200, '파우치', 5, 'BAG', NULL, NULL, NULL
+) s JOIN category p ON p.catalog_code = s.parent_code
+ORDER BY s.code;
+
+-- 패션
+INSERT INTO category (catalog_code, parent_id, name, `order`, default_notice_type, alternative_notice_type, notice_guide, notice_extra_rule)
+SELECT s.code, p.category_id, s.name, s.ord, s.notice_type, s.alt_type, s.guide, s.extra_rule FROM (
+    SELECT 20101 AS code, 20100 AS parent_code, '티셔츠' AS name, 1 AS ord, 'CLOTHING' AS notice_type, NULL AS alt_type, NULL AS guide, NULL AS extra_rule
+    UNION ALL SELECT 20102, 20100, '블라우스·셔츠', 2, 'CLOTHING', NULL, NULL, NULL
+    UNION ALL SELECT 20103, 20100, '니트', 3, 'CLOTHING', NULL, NULL, NULL
+    UNION ALL SELECT 20104, 20100, '원피스', 4, 'CLOTHING', NULL, NULL, NULL
+    UNION ALL SELECT 20105, 20100, '스커트', 5, 'CLOTHING', NULL, NULL, NULL
+    UNION ALL SELECT 20106, 20100, '팬츠', 6, 'CLOTHING', NULL, NULL, NULL
+    UNION ALL SELECT 20107, 20100, '데님', 7, 'CLOTHING', NULL, NULL, NULL
+    UNION ALL SELECT 20108, 20100, '아우터', 8, 'CLOTHING', NULL, NULL, NULL
+    UNION ALL SELECT 20109, 20100, '세트', 9, 'CLOTHING', NULL, NULL, NULL
+    UNION ALL SELECT 20201, 20200, '티셔츠', 1, 'CLOTHING', NULL, NULL, NULL
+    UNION ALL SELECT 20202, 20200, '셔츠', 2, 'CLOTHING', NULL, NULL, NULL
+    UNION ALL SELECT 20203, 20200, '니트', 3, 'CLOTHING', NULL, NULL, NULL
+    UNION ALL SELECT 20204, 20200, '팬츠', 4, 'CLOTHING', NULL, NULL, NULL
+    UNION ALL SELECT 20205, 20200, '데님', 5, 'CLOTHING', NULL, NULL, NULL
+    UNION ALL SELECT 20206, 20200, '아우터', 6, 'CLOTHING', NULL, NULL, NULL
+    UNION ALL SELECT 20207, 20200, '세트', 7, 'CLOTHING', NULL, NULL, NULL
+    UNION ALL SELECT 20301, 20300, '브라·팬티', 1, 'CLOTHING', NULL, NULL, NULL
+    UNION ALL SELECT 20302, 20300, '보정속옷', 2, 'CLOTHING', NULL, NULL, NULL
+    UNION ALL SELECT 20303, 20300, '잠옷·홈웨어', 3, 'CLOTHING', NULL, NULL, NULL
+    UNION ALL SELECT 20304, 20300, '양말·스타킹', 4, 'FASHION_GOODS', NULL, NULL, NULL
+    UNION ALL SELECT 20401, 20400, '레깅스', 1, 'CLOTHING', NULL, NULL, NULL
+    UNION ALL SELECT 20402, 20400, '요가복', 2, 'CLOTHING', NULL, NULL, NULL
+    UNION ALL SELECT 20403, 20400, '트레이닝복', 3, 'CLOTHING', NULL, NULL, NULL
+    UNION ALL SELECT 20404, 20400, '수영복', 4, 'CLOTHING', NULL, NULL, NULL
+    UNION ALL SELECT 20501, 20500, '숄더백', 1, 'BAG', NULL, NULL, NULL
+    UNION ALL SELECT 20502, 20500, '크로스백', 2, 'BAG', NULL, NULL, NULL
+    UNION ALL SELECT 20503, 20500, '토트백', 3, 'BAG', NULL, NULL, NULL
+    UNION ALL SELECT 20504, 20500, '백팩', 4, 'BAG', NULL, NULL, NULL
+    UNION ALL SELECT 20505, 20500, '클러치·파우치', 5, 'BAG', NULL, NULL, NULL
+    UNION ALL SELECT 20506, 20500, '지갑', 6, 'FASHION_GOODS', NULL, NULL, NULL
+    UNION ALL SELECT 20601, 20600, '스니커즈', 1, 'SHOES', NULL, NULL, NULL
+    UNION ALL SELECT 20602, 20600, '플랫·로퍼', 2, 'SHOES', NULL, NULL, NULL
+    UNION ALL SELECT 20603, 20600, '힐·펌프스', 3, 'SHOES', NULL, NULL, NULL
+    UNION ALL SELECT 20604, 20600, '샌들·슬리퍼', 4, 'SHOES', NULL, NULL, NULL
+    UNION ALL SELECT 20605, 20600, '부츠', 5, 'SHOES', NULL, NULL, NULL
+    UNION ALL SELECT 20701, 20700, '귀걸이', 1, 'FASHION_GOODS', 'JEWELRY_WATCH', '금 · 은 · 보석 소재면 귀금속/보석/시계류 양식을 써요.', NULL
+    UNION ALL SELECT 20702, 20700, '목걸이', 2, 'FASHION_GOODS', 'JEWELRY_WATCH', '금 · 은 · 보석 소재면 귀금속/보석/시계류 양식을 써요.', NULL
+    UNION ALL SELECT 20703, 20700, '반지', 3, 'FASHION_GOODS', 'JEWELRY_WATCH', '금 · 은 · 보석 소재면 귀금속/보석/시계류 양식을 써요.', NULL
+    UNION ALL SELECT 20704, 20700, '팔찌', 4, 'FASHION_GOODS', 'JEWELRY_WATCH', '금 · 은 · 보석 소재면 귀금속/보석/시계류 양식을 써요.', NULL
+    UNION ALL SELECT 20705, 20700, '시계', 5, 'JEWELRY_WATCH', NULL, NULL, NULL
+    UNION ALL SELECT 20801, 20800, '모자', 1, 'FASHION_GOODS', NULL, NULL, NULL
+    UNION ALL SELECT 20802, 20800, '벨트', 2, 'FASHION_GOODS', NULL, NULL, NULL
+    UNION ALL SELECT 20803, 20800, '스카프·머플러', 3, 'FASHION_GOODS', NULL, NULL, NULL
+    UNION ALL SELECT 20804, 20800, '헤어 액세서리', 4, 'FASHION_GOODS', NULL, NULL, NULL
+    UNION ALL SELECT 20805, 20800, '선글라스', 5, 'FASHION_GOODS', NULL, NULL, NULL
+) s JOIN category p ON p.catalog_code = s.parent_code
+ORDER BY s.code;
+
+-- 푸드
+INSERT INTO category (catalog_code, parent_id, name, `order`, default_notice_type, alternative_notice_type, notice_guide, notice_extra_rule)
+SELECT s.code, p.category_id, s.name, s.ord, s.notice_type, s.alt_type, s.guide, s.extra_rule FROM (
+    SELECT 30101 AS code, 30100 AS parent_code, '과일' AS name, 1 AS ord, 'AGRICULTURAL' AS notice_type, NULL AS alt_type, NULL AS guide, NULL AS extra_rule
+    UNION ALL SELECT 30102, 30100, '채소', 2, 'AGRICULTURAL', NULL, NULL, NULL
+    UNION ALL SELECT 30103, 30100, '쌀·잡곡', 3, 'AGRICULTURAL', NULL, NULL, NULL
+    UNION ALL SELECT 30104, 30100, '정육', 4, 'AGRICULTURAL', NULL, NULL, NULL
+    UNION ALL SELECT 30105, 30100, '수산', 5, 'AGRICULTURAL', NULL, NULL, NULL
+    UNION ALL SELECT 30106, 30100, '계란', 6, 'AGRICULTURAL', NULL, NULL, NULL
+    UNION ALL SELECT 30201, 30200, '밀키트', 1, 'PROCESSED_FOOD', NULL, NULL, NULL
+    UNION ALL SELECT 30202, 30200, '도시락·볶음밥', 2, 'PROCESSED_FOOD', NULL, NULL, NULL
+    UNION ALL SELECT 30203, 30200, '국·탕·찌개', 3, 'PROCESSED_FOOD', NULL, NULL, NULL
+    UNION ALL SELECT 30204, 30200, '김치·반찬', 4, 'PROCESSED_FOOD', NULL, NULL, NULL
+    UNION ALL SELECT 30205, 30200, '닭가슴살', 5, 'PROCESSED_FOOD', 'AGRICULTURAL', '손질 · 냉동만 한 원물이면 농수축산물 양식을 써요.', NULL
+    UNION ALL SELECT 30206, 30200, '샐러드', 6, 'PROCESSED_FOOD', 'AGRICULTURAL', '손질 · 냉동만 한 원물이면 농수축산물 양식을 써요.', NULL
+    UNION ALL SELECT 30301, 30300, '과자', 1, 'PROCESSED_FOOD', NULL, NULL, NULL
+    UNION ALL SELECT 30302, 30300, '베이커리', 2, 'PROCESSED_FOOD', NULL, NULL, NULL
+    UNION ALL SELECT 30303, 30300, '떡', 3, 'PROCESSED_FOOD', NULL, NULL, NULL
+    UNION ALL SELECT 30304, 30300, '견과', 4, 'PROCESSED_FOOD', NULL, NULL, NULL
+    UNION ALL SELECT 30305, 30300, '아이스크림', 5, 'PROCESSED_FOOD', NULL, NULL, NULL
+    UNION ALL SELECT 30401, 30400, '커피', 1, 'PROCESSED_FOOD', NULL, NULL, NULL
+    UNION ALL SELECT 30402, 30400, '차', 2, 'PROCESSED_FOOD', NULL, NULL, NULL
+    UNION ALL SELECT 30403, 30400, '주스', 3, 'PROCESSED_FOOD', NULL, NULL, NULL
+    UNION ALL SELECT 30404, 30400, '단백질 음료', 4, 'PROCESSED_FOOD', NULL, NULL, NULL
+    UNION ALL SELECT 30405, 30400, '생수·탄산수', 5, 'PROCESSED_FOOD', NULL, NULL, NULL
+    UNION ALL SELECT 30501, 30500, '쉐이크', 1, 'PROCESSED_FOOD', NULL, NULL, NULL
+    UNION ALL SELECT 30502, 30500, '곤약·저당 식품', 2, 'PROCESSED_FOOD', NULL, NULL, NULL
+    UNION ALL SELECT 30503, 30500, '단백질 바', 3, 'PROCESSED_FOOD', NULL, NULL, NULL
+    UNION ALL SELECT 30504, 30500, '단백질 파우더', 4, 'PROCESSED_FOOD', NULL, NULL, NULL
+    UNION ALL SELECT 30505, 30500, '효소·분말', 5, 'PROCESSED_FOOD', 'HEALTH_FOOD', '건강기능식품 인증 마크가 있으면 건강기능식품 양식을 써요.', NULL
+    UNION ALL SELECT 30601, 30600, '영양제', 1, 'HEALTH_FOOD', 'PROCESSED_FOOD', '건강기능식품 인증 마크가 없는 일반 식품이면 가공식품 양식을 써요.', NULL
+    UNION ALL SELECT 30602, 30600, '홍삼', 2, 'HEALTH_FOOD', 'PROCESSED_FOOD', '건강기능식품 인증 마크가 없는 일반 식품이면 가공식품 양식을 써요.', NULL
+    UNION ALL SELECT 30603, 30600, '유산균', 3, 'HEALTH_FOOD', 'PROCESSED_FOOD', '건강기능식품 인증 마크가 없는 일반 식품이면 가공식품 양식을 써요.', NULL
+    UNION ALL SELECT 30604, 30600, '오메가3', 4, 'HEALTH_FOOD', 'PROCESSED_FOOD', '건강기능식품 인증 마크가 없는 일반 식품이면 가공식품 양식을 써요.', NULL
+    UNION ALL SELECT 30701, 30700, '소스', 1, 'PROCESSED_FOOD', NULL, NULL, NULL
+    UNION ALL SELECT 30702, 30700, '장류', 2, 'PROCESSED_FOOD', NULL, NULL, NULL
+    UNION ALL SELECT 30703, 30700, '오일·식초', 3, 'PROCESSED_FOOD', NULL, NULL, NULL
+) s JOIN category p ON p.catalog_code = s.parent_code
+ORDER BY s.code;
+
+-- 리빙
+INSERT INTO category (catalog_code, parent_id, name, `order`, default_notice_type, alternative_notice_type, notice_guide, notice_extra_rule)
+SELECT s.code, p.category_id, s.name, s.ord, s.notice_type, s.alt_type, s.guide, s.extra_rule FROM (
+    SELECT 40101 AS code, 40100 AS parent_code, '수납장' AS name, 1 AS ord, 'FURNITURE' AS notice_type, NULL AS alt_type, NULL AS guide, NULL AS extra_rule
+    UNION ALL SELECT 40102, 40100, '테이블', 2, 'FURNITURE', NULL, NULL, NULL
+    UNION ALL SELECT 40103, 40100, '의자', 3, 'FURNITURE', NULL, NULL, NULL
+    UNION ALL SELECT 40104, 40100, '침대', 4, 'FURNITURE', NULL, NULL, NULL
+    UNION ALL SELECT 40105, 40100, '소파', 5, 'FURNITURE', NULL, NULL, NULL
+    UNION ALL SELECT 40201, 40200, '이불', 1, 'BEDDING', NULL, NULL, NULL
+    UNION ALL SELECT 40202, 40200, '베개', 2, 'BEDDING', NULL, NULL, NULL
+    UNION ALL SELECT 40203, 40200, '매트리스 토퍼', 3, 'BEDDING', NULL, NULL, NULL
+    UNION ALL SELECT 40204, 40200, '커튼', 4, 'BEDDING', NULL, NULL, NULL
+    UNION ALL SELECT 40205, 40200, '러그', 5, 'ETC_GOODS', NULL, NULL, NULL
+    UNION ALL SELECT 40301, 40300, '조명', 1, 'SMALL_ELECTRONICS', 'ETC_GOODS', '전기를 쓰지 않는 소품이면 기타 재화 양식을 써요.', NULL
+    UNION ALL SELECT 40302, 40300, '액자·포스터', 2, 'ETC_GOODS', NULL, NULL, NULL
+    UNION ALL SELECT 40303, 40300, '벽시계·탁상시계', 3, 'ETC_GOODS', NULL, NULL, NULL
+    UNION ALL SELECT 40304, 40300, '화병·조화', 4, 'ETC_GOODS', NULL, NULL, NULL
+    UNION ALL SELECT 40401, 40400, '디퓨저', 1, 'HOUSEHOLD_CHEMICAL', NULL, NULL, NULL
+    UNION ALL SELECT 40402, 40400, '캔들', 2, 'HOUSEHOLD_CHEMICAL', NULL, NULL, NULL
+    UNION ALL SELECT 40403, 40400, '룸스프레이', 3, 'HOUSEHOLD_CHEMICAL', NULL, NULL, NULL
+    UNION ALL SELECT 40404, 40400, '섬유향수', 4, 'HOUSEHOLD_CHEMICAL', NULL, NULL, NULL
+    UNION ALL SELECT 40501, 40500, '살균·항균 스프레이', 1, 'BIOCIDE', NULL, NULL, NULL
+    UNION ALL SELECT 40502, 40500, '살충제', 2, 'BIOCIDE', NULL, NULL, NULL
+    UNION ALL SELECT 40503, 40500, '진드기·벌레 기피제', 3, 'BIOCIDE', NULL, NULL, NULL
+    UNION ALL SELECT 40601, 40600, '세탁세제', 1, 'HOUSEHOLD_CHEMICAL', NULL, NULL, NULL
+    UNION ALL SELECT 40602, 40600, '섬유유연제', 2, 'HOUSEHOLD_CHEMICAL', NULL, NULL, NULL
+    UNION ALL SELECT 40603, 40600, '주방세제', 3, 'HOUSEHOLD_CHEMICAL', NULL, NULL, NULL
+    UNION ALL SELECT 40604, 40600, '청소용 세제', 4, 'HOUSEHOLD_CHEMICAL', NULL, NULL, NULL
+    UNION ALL SELECT 40605, 40600, '청소도구', 5, 'ETC_GOODS', NULL, NULL, NULL
+    UNION ALL SELECT 40701, 40700, '수납·정리', 1, 'ETC_GOODS', NULL, NULL, NULL
+    UNION ALL SELECT 40702, 40700, '욕실용품', 2, 'ETC_GOODS', NULL, NULL, NULL
+    UNION ALL SELECT 40703, 40700, '휴지', 3, 'ETC_GOODS', NULL, NULL, NULL
+    UNION ALL SELECT 40704, 40700, '물티슈', 4, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 40705, 40700, '생리대', 5, 'ETC_GOODS', NULL, NULL, 'PERMIT_REQUIRED'
+) s JOIN category p ON p.catalog_code = s.parent_code
+ORDER BY s.code;
+
+-- 주방
+INSERT INTO category (catalog_code, parent_id, name, `order`, default_notice_type, alternative_notice_type, notice_guide, notice_extra_rule)
+SELECT s.code, p.category_id, s.name, s.ord, s.notice_type, s.alt_type, s.guide, s.extra_rule FROM (
+    SELECT 50101 AS code, 50100 AS parent_code, '냄비' AS name, 1 AS ord, 'KITCHENWARE' AS notice_type, NULL AS alt_type, NULL AS guide, NULL AS extra_rule
+    UNION ALL SELECT 50102, 50100, '프라이팬', 2, 'KITCHENWARE', NULL, NULL, NULL
+    UNION ALL SELECT 50103, 50100, '칼·도마', 3, 'KITCHENWARE', NULL, NULL, NULL
+    UNION ALL SELECT 50104, 50100, '조리 소품', 4, 'KITCHENWARE', NULL, NULL, NULL
+    UNION ALL SELECT 50201, 50200, '그릇', 1, 'KITCHENWARE', NULL, NULL, NULL
+    UNION ALL SELECT 50202, 50200, '컵·머그', 2, 'KITCHENWARE', NULL, NULL, NULL
+    UNION ALL SELECT 50203, 50200, '수저', 3, 'KITCHENWARE', NULL, NULL, NULL
+    UNION ALL SELECT 50204, 50200, '텀블러', 4, 'KITCHENWARE', NULL, NULL, NULL
+    UNION ALL SELECT 50301, 50300, '밀폐용기', 1, 'KITCHENWARE', NULL, NULL, NULL
+    UNION ALL SELECT 50302, 50300, '지퍼백·랩', 2, 'KITCHENWARE', NULL, NULL, NULL
+) s JOIN category p ON p.catalog_code = s.parent_code
+ORDER BY s.code;
+
+-- 가전·디지털
+INSERT INTO category (catalog_code, parent_id, name, `order`, default_notice_type, alternative_notice_type, notice_guide, notice_extra_rule)
+SELECT s.code, p.category_id, s.name, s.ord, s.notice_type, s.alt_type, s.guide, s.extra_rule FROM (
+    SELECT 60101 AS code, 60100 AS parent_code, '청소기' AS name, 1 AS ord, 'HOME_APPLIANCE' AS notice_type, NULL AS alt_type, NULL AS guide, NULL AS extra_rule
+    UNION ALL SELECT 60102, 60100, '공기청정기', 2, 'HOME_APPLIANCE', NULL, NULL, NULL
+    UNION ALL SELECT 60103, 60100, '가습기·제습기', 3, 'HOME_APPLIANCE', NULL, NULL, NULL
+    UNION ALL SELECT 60104, 60100, '세탁기·건조기', 4, 'HOME_APPLIANCE', NULL, NULL, NULL
+    UNION ALL SELECT 60201, 60200, '선풍기·서큘레이터', 1, 'SEASONAL_APPLIANCE', NULL, NULL, NULL
+    UNION ALL SELECT 60202, 60200, '휴대용 선풍기', 2, 'SEASONAL_APPLIANCE', NULL, NULL, NULL
+    UNION ALL SELECT 60203, 60200, '온풍기·히터', 3, 'SEASONAL_APPLIANCE', NULL, NULL, NULL
+    UNION ALL SELECT 60204, 60200, '전기요·전기매트', 4, 'SEASONAL_APPLIANCE', NULL, NULL, NULL
+    UNION ALL SELECT 60301, 60300, '에어프라이어', 1, 'HOME_APPLIANCE', NULL, NULL, NULL
+    UNION ALL SELECT 60302, 60300, '커피머신', 2, 'HOME_APPLIANCE', NULL, NULL, NULL
+    UNION ALL SELECT 60303, 60300, '블렌더', 3, 'HOME_APPLIANCE', NULL, NULL, NULL
+    UNION ALL SELECT 60304, 60300, '전기포트', 4, 'HOME_APPLIANCE', NULL, NULL, NULL
+    UNION ALL SELECT 60401, 60400, '피부관리기기', 1, 'SMALL_ELECTRONICS', 'MEDICAL_DEVICE', '의료기기 허가를 받은 제품이면 의료기기 양식을 써요.', NULL
+    UNION ALL SELECT 60402, 60400, '클렌징 디바이스', 2, 'SMALL_ELECTRONICS', 'MEDICAL_DEVICE', '의료기기 허가를 받은 제품이면 의료기기 양식을 써요.', NULL
+    UNION ALL SELECT 60403, 60400, '헤어 드라이어', 3, 'SMALL_ELECTRONICS', 'MEDICAL_DEVICE', '의료기기 허가를 받은 제품이면 의료기기 양식을 써요.', NULL
+    UNION ALL SELECT 60404, 60400, '고데기', 4, 'SMALL_ELECTRONICS', 'MEDICAL_DEVICE', '의료기기 허가를 받은 제품이면 의료기기 양식을 써요.', NULL
+    UNION ALL SELECT 60405, 60400, '제모기', 5, 'SMALL_ELECTRONICS', 'MEDICAL_DEVICE', '의료기기 허가를 받은 제품이면 의료기기 양식을 써요.', NULL
+    UNION ALL SELECT 60501, 60500, '이어폰·헤드폰', 1, 'SMALL_ELECTRONICS', NULL, NULL, NULL
+    UNION ALL SELECT 60502, 60500, '스피커', 2, 'SMALL_ELECTRONICS', NULL, NULL, NULL
+    UNION ALL SELECT 60503, 60500, '보조배터리', 3, 'SMALL_ELECTRONICS', NULL, NULL, NULL
+    UNION ALL SELECT 60601, 60600, '케이스', 1, 'ETC_GOODS', NULL, NULL, NULL
+    UNION ALL SELECT 60602, 60600, '거치대', 2, 'ETC_GOODS', 'SMALL_ELECTRONICS', '무선충전 기능이 있으면 소형전자 양식을 써요.', NULL
+    UNION ALL SELECT 60603, 60600, '충전기·케이블', 3, 'SMALL_ELECTRONICS', NULL, NULL, NULL
+) s JOIN category p ON p.catalog_code = s.parent_code
+ORDER BY s.code;
+
+-- 육아·키즈
+INSERT INTO category (catalog_code, parent_id, name, `order`, default_notice_type, alternative_notice_type, notice_guide, notice_extra_rule)
+SELECT s.code, p.category_id, s.name, s.ord, s.notice_type, s.alt_type, s.guide, s.extra_rule FROM (
+    SELECT 70101 AS code, 70100 AS parent_code, '기저귀' AS name, 1 AS ord, 'ETC_GOODS' AS notice_type, NULL AS alt_type, NULL AS guide, NULL AS extra_rule
+    UNION ALL SELECT 70102, 70100, '아기 물티슈', 2, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 70201, 70200, '로션', 1, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 70202, 70200, '워시', 2, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 70203, 70200, '선크림', 3, 'COSMETICS', NULL, NULL, NULL
+    UNION ALL SELECT 70301, 70300, '이유식', 1, 'PROCESSED_FOOD', NULL, NULL, NULL
+    UNION ALL SELECT 70302, 70300, '아기 간식', 2, 'PROCESSED_FOOD', NULL, NULL, NULL
+    UNION ALL SELECT 70303, 70300, '분유', 3, 'PROCESSED_FOOD', NULL, NULL, NULL
+    UNION ALL SELECT 70401, 70400, '수유용품', 1, 'CHILD_PRODUCT', NULL, NULL, NULL
+    UNION ALL SELECT 70402, 70400, '유모차', 2, 'CHILD_PRODUCT', NULL, NULL, NULL
+    UNION ALL SELECT 70403, 70400, '카시트', 3, 'CHILD_PRODUCT', NULL, NULL, NULL
+    UNION ALL SELECT 70404, 70400, '아기띠', 4, 'CHILD_PRODUCT', NULL, NULL, NULL
+    UNION ALL SELECT 70405, 70400, '식판·식기', 5, 'CHILD_PRODUCT', NULL, NULL, NULL
+    UNION ALL SELECT 70501, 70500, '완구', 1, 'CHILD_PRODUCT', NULL, NULL, NULL
+    UNION ALL SELECT 70502, 70500, '교구', 2, 'CHILD_PRODUCT', NULL, NULL, NULL
+    UNION ALL SELECT 70503, 70500, '책·놀이', 3, 'BOOK', NULL, NULL, NULL
+    UNION ALL SELECT 70601, 70600, '아동복', 1, 'CLOTHING', NULL, NULL, 'KC_REQUIRED'
+    UNION ALL SELECT 70602, 70600, '내의', 2, 'CLOTHING', NULL, NULL, 'KC_REQUIRED'
+    UNION ALL SELECT 70603, 70600, '아동 신발', 3, 'SHOES', NULL, NULL, 'KC_REQUIRED'
+) s JOIN category p ON p.catalog_code = s.parent_code
+ORDER BY s.code;
+
+-- 반려동물
+INSERT INTO category (catalog_code, parent_id, name, `order`, default_notice_type, alternative_notice_type, notice_guide, notice_extra_rule)
+SELECT s.code, p.category_id, s.name, s.ord, s.notice_type, s.alt_type, s.guide, s.extra_rule FROM (
+    SELECT 80101 AS code, 80100 AS parent_code, '강아지 사료' AS name, 1 AS ord, 'ETC_GOODS' AS notice_type, NULL AS alt_type, NULL AS guide, 'FEED' AS extra_rule
+    UNION ALL SELECT 80102, 80100, '고양이 사료', 2, 'ETC_GOODS', NULL, NULL, 'FEED'
+    UNION ALL SELECT 80103, 80100, '간식', 3, 'ETC_GOODS', NULL, NULL, 'FEED'
+    UNION ALL SELECT 80104, 80100, '영양제', 4, 'ETC_GOODS', NULL, NULL, 'FEED'
+    UNION ALL SELECT 80201, 80200, '장난감', 1, 'ETC_GOODS', NULL, NULL, NULL
+    UNION ALL SELECT 80202, 80200, '하우스·방석', 2, 'ETC_GOODS', NULL, NULL, NULL
+    UNION ALL SELECT 80203, 80200, '목줄·하네스', 3, 'ETC_GOODS', NULL, NULL, NULL
+    UNION ALL SELECT 80204, 80200, '이동장', 4, 'ETC_GOODS', NULL, NULL, NULL
+    UNION ALL SELECT 80205, 80200, '의류', 5, 'ETC_GOODS', NULL, NULL, NULL
+    UNION ALL SELECT 80301, 80300, '배변패드', 1, 'ETC_GOODS', NULL, NULL, NULL
+    UNION ALL SELECT 80302, 80300, '모래', 2, 'ETC_GOODS', NULL, NULL, NULL
+    UNION ALL SELECT 80303, 80300, '샴푸', 3, 'ETC_GOODS', NULL, NULL, NULL
+    UNION ALL SELECT 80304, 80300, '탈취제', 4, 'HOUSEHOLD_CHEMICAL', 'BIOCIDE', '항균 · 살균을 내세우는 제품이면 살생물제품 양식을 써요.', NULL
+) s JOIN category p ON p.catalog_code = s.parent_code
+ORDER BY s.code;
+
+-- 스포츠·레저
+INSERT INTO category (catalog_code, parent_id, name, `order`, default_notice_type, alternative_notice_type, notice_guide, notice_extra_rule)
+SELECT s.code, p.category_id, s.name, s.ord, s.notice_type, s.alt_type, s.guide, s.extra_rule FROM (
+    SELECT 90101 AS code, 90100 AS parent_code, '요가매트' AS name, 1 AS ord, 'SPORTS_GOODS' AS notice_type, NULL AS alt_type, NULL AS guide, NULL AS extra_rule
+    UNION ALL SELECT 90102, 90100, '홈트 기구', 2, 'SPORTS_GOODS', NULL, NULL, NULL
+    UNION ALL SELECT 90103, 90100, '폼롤러', 3, 'SPORTS_GOODS', NULL, NULL, NULL
+    UNION ALL SELECT 90104, 90100, '골프용품', 4, 'SPORTS_GOODS', NULL, NULL, NULL
+    UNION ALL SELECT 90201, 90200, '텐트', 1, 'SPORTS_GOODS', NULL, NULL, NULL
+    UNION ALL SELECT 90202, 90200, '의자·테이블', 2, 'SPORTS_GOODS', NULL, NULL, NULL
+    UNION ALL SELECT 90203, 90200, '캠핑 조리도구', 3, 'KITCHENWARE', NULL, NULL, NULL
+) s JOIN category p ON p.catalog_code = s.parent_code
+ORDER BY s.code;
+
+-- 도서·문구
+INSERT INTO category (catalog_code, parent_id, name, `order`, default_notice_type, alternative_notice_type, notice_guide, notice_extra_rule)
+SELECT s.code, p.category_id, s.name, s.ord, s.notice_type, s.alt_type, s.guide, s.extra_rule FROM (
+    SELECT 100101 AS code, 100100 AS parent_code, '도서' AS name, 1 AS ord, 'BOOK' AS notice_type, NULL AS alt_type, NULL AS guide, NULL AS extra_rule
+    UNION ALL SELECT 100201, 100200, '다이어리·노트', 1, 'ETC_GOODS', NULL, NULL, NULL
+    UNION ALL SELECT 100202, 100200, '필기구', 2, 'ETC_GOODS', NULL, NULL, NULL
+    UNION ALL SELECT 100203, 100200, '스티커', 3, 'ETC_GOODS', NULL, NULL, NULL
+) s JOIN category p ON p.catalog_code = s.parent_code
+ORDER BY s.code;

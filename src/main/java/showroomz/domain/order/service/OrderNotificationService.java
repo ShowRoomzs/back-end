@@ -1,5 +1,8 @@
 package showroomz.domain.order.service;
 
+import showroomz.domain.order.type.StallChoice;
+import showroomz.global.utils.BusinessCalendar;
+import showroomz.global.utils.KstDates;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import lombok.RequiredArgsConstructor;
@@ -42,6 +45,12 @@ public class OrderNotificationService {
     private final OrderClaimRepository claimRepository;
     private final NotificationPublisher publisher;
     private final NotificationDeadlineNoticeService lines;
+    private final BusinessCalendar businessCalendar;
+
+    /** 추적 정지에서 소비자가 환불을 고르면 브랜드가 처리해야 하는 기한. */
+    private static final int STALL_REFUND_BUSINESS_DAYS = 3;
+    private static final java.time.format.DateTimeFormatter MD_DAY =
+            java.time.format.DateTimeFormatter.ofPattern("MM.dd (E)", java.util.Locale.KOREAN);
 
     @PersistenceContext
     private EntityManager entityManager;
@@ -65,7 +74,7 @@ public class OrderNotificationService {
         OrderLine line = lines.firstLine(deliveryGroupId);
         String product = line == null ? "주문 상품" : line.label();
         String image = line == null ? null : line.imageUrl();
-        String code = group.getSubOrderNumber() == null ? String.valueOf(group.getId()) : group.getSubOrderNumber();
+        String oneOrder = joinLine(groupBuyName(group), "주문 1건");
 
         switch (eventType) {
             case INVOICE_REGISTERED -> {
@@ -73,7 +82,7 @@ public class OrderNotificationService {
                         deliveryGroupId, image, "SHIPPED:" + deliveryGroupId);
                 if (actorType == FulfillmentActorType.ADMIN) {
                     toSeller(marketId, NotificationType.ORDER_INVOICE_BY_ADMIN, NotificationActorType.OPERATOR,
-                            "주문 " + code + " 송장을 운영팀이 대행 등록했습니다", deliveryGroupId);
+                            "운영팀이 송장을 등록했어요", oneOrder, deliveryGroupId);
                 }
             }
             case DELIVERED -> {
@@ -81,7 +90,7 @@ public class OrderNotificationService {
                         deliveryGroupId, image, "DELIVERED:" + deliveryGroupId);
                 if (actorType == FulfillmentActorType.ADMIN) {
                     toSeller(marketId, NotificationType.ORDER_DELIVERED_BY_ADMIN, NotificationActorType.OPERATOR,
-                            "주문 " + code + "을 운영팀이 배송완료로 처리했습니다", deliveryGroupId);
+                            "운영팀이 배송완료로 처리했어요", oneOrder, deliveryGroupId);
                 }
             }
             case CANCEL_REQUEST_APPROVED -> {
@@ -89,7 +98,7 @@ public class OrderNotificationService {
                         "승인", deliveryGroupId, image, null);
                 if (actorType == FulfillmentActorType.ADMIN) {
                     toSeller(marketId, NotificationType.CANCEL_APPROVED_BY_ADMIN, NotificationActorType.OPERATOR,
-                            "주문 " + code + " 취소 요청을 응답 기한 경과로 운영팀이 승인했습니다", deliveryGroupId);
+                            "운영팀이 취소 요청을 승인했어요", oneOrder, deliveryGroupId);
                 }
             }
             case CANCEL_REQUEST_REJECTED -> toUser(userId, NotificationType.CANCEL_REQUEST_REJECTED,
@@ -102,17 +111,47 @@ public class OrderNotificationService {
                 }
             }
             case REFUND_ENQUEUED_BY_OPERATOR -> toSeller(marketId, NotificationType.ORDER_OPERATOR_REFUND,
-                    NotificationActorType.OPERATOR, "주문 " + code + "에 운영자 사유 환불이 승인되었습니다", deliveryGroupId);
+                    NotificationActorType.OPERATOR, "운영팀이 환불했어요", oneOrder + " · 사유를 확인해 주세요", deliveryGroupId);
             case RETURN_DETECTED -> toSeller(marketId, NotificationType.RETURN_DETECTED, NotificationActorType.SYSTEM,
-                    "주문 " + code + " 반송이 감지되었습니다", deliveryGroupId);
+                    "반송된 주문이 있어요", oneOrder, deliveryGroupId);
             case TRACKING_STALLED -> toSeller(marketId, NotificationType.TRACKING_STALLED, NotificationActorType.SYSTEM,
-                    "주문 " + code + " 배송 추적이 멈췄습니다 — 택배사 확인이 필요합니다", deliveryGroupId);
-            case STALL_CHOICE_MADE -> toSeller(marketId, NotificationType.ORDER_STALL_CHOICE_MADE, NotificationActorType.SYSTEM,
-                    "주문 " + code + " 소비자가 " + (group.getStallChoice() == null ? "처리 방법"
-                            : group.getStallChoice().getLabel()) + "을 선택했어요", deliveryGroupId);
+                    "배송 추적이 멈춘 주문이 있어요", oneOrder, deliveryGroupId);
+            case STALL_CHOICE_MADE -> stallChoiceMade(group);
             default -> {
             }
         }
+    }
+
+    /** 추적 정지 소비자 선택(1220 Y-20) — 고른 것에 따라 브랜드가 할 일이 다르다. 환불은 고른 날 + 3영업일까지다. */
+    private void stallChoiceMade(OrderDeliveryGroup group) {
+        if (group.getStallChoice() == null) {
+            return;
+        }
+        String name = groupBuyName(group);
+        if (group.getStallChoice() == StallChoice.REFUND) {
+            java.time.LocalDateTime chosenAt = group.getStallChoiceAt() == null ? java.time.LocalDateTime.now()
+                    : group.getStallChoiceAt();
+            String due = businessCalendar.addBusinessDays(KstDates.toKstDate(chosenAt), STALL_REFUND_BUSINESS_DAYS)
+                    .format(MD_DAY);
+            toSeller(group.getMarketId(), NotificationType.ORDER_STALL_CHOICE_MADE, NotificationActorType.SYSTEM,
+                    "소비자가 환불을 골랐어요", joinLine(name, due + "까지 환불 처리해 주세요"), group.getId());
+            return;
+        }
+        toSeller(group.getMarketId(), NotificationType.ORDER_STALL_CHOICE_MADE, NotificationActorType.SYSTEM,
+                "소비자가 재발송을 골랐어요", joinLine(name, "다시 보내고 새 송장으로 수정해 주세요"), group.getId());
+    }
+
+    /** 보조 줄의 공구명 — 공구가 없는 주문(공구 도입 전)은 null. */
+    private static String groupBuyName(OrderDeliveryGroup group) {
+        if (group == null || group.getGroupBuy() == null) {
+            return null;
+        }
+        String title = group.getGroupBuy().getContract() == null ? null : group.getGroupBuy().getContract().getTitle();
+        return title == null || title.isBlank() ? group.getGroupBuy().getGroupBuyNumber() : title;
+    }
+
+    private static String joinLine(String name, String tail) {
+        return name == null ? tail : name + " · " + tail;
     }
 
     /**
@@ -197,7 +236,8 @@ public class OrderNotificationService {
             case REQUESTED -> {
                 if (claim.getOpenedBy() == ClaimOpenedBy.OPERATOR) {
                     toSeller(claim.getMarketId(), NotificationType.CLAIM_OPENED_BY_ADMIN, NotificationActorType.OPERATOR,
-                            "운영팀이 " + product + " " + kind + " 클레임을 개설했습니다", claim.getId(),
+                            "운영팀이 " + kind + "을 접수했어요",
+                            joinLine(groupBuyName(claim.getDeliveryGroup()), "주문 1건"), claim.getId(),
                             NotificationTargetType.CLAIM);
                     return;
                 }
@@ -217,7 +257,9 @@ public class OrderNotificationService {
                         kind + " 검수가 끝나 " + product + " 환불이 진행돼요", product, image, collectionId,
                         "CLAIM_PASSED:" + claim.getId(), null, null));
                 toSeller(claim.getMarketId(), NotificationType.CLAIM_INSPECTION_AUTO_APPROVED, NotificationActorType.SYSTEM,
-                        product + " " + kind + " 검수 기한이 지나 자동 승인되었습니다 · 환불이 진행됩니다", claim.getId(),
+                        "검수 기한이 지나 " + kind + "이 승인됐어요",
+                        joinLine(groupBuyName(claim.getDeliveryGroup()),
+                                claim.getType() == ClaimType.EXCHANGE ? "교환 상품을 보내 주세요" : "환불이 진행돼요"), claim.getId(),
                         NotificationTargetType.CLAIM);
             }
             case INSPECTION_PASSED -> publisher.publish(claimCommand(claim, NotificationType.CLAIM_INSPECTION_PASSED,
@@ -256,16 +298,17 @@ public class OrderNotificationService {
                 .imageKind(NotificationImageKind.THUMB).imageRef(image).dedupKey(dedupKey).build());
     }
 
-    private void toSeller(Long marketId, NotificationType type, NotificationActorType actor, String title, Long groupId) {
-        toSeller(marketId, type, actor, title, groupId, NotificationTargetType.ORDER_GROUP);
+    private void toSeller(Long marketId, NotificationType type, NotificationActorType actor, String title, String body,
+                          Long groupId) {
+        toSeller(marketId, type, actor, title, body, groupId, NotificationTargetType.ORDER_GROUP);
     }
 
-    private void toSeller(Long marketId, NotificationType type, NotificationActorType actor, String title, Long targetId,
+    private void toSeller(Long marketId, NotificationType type, NotificationActorType actor, String title, String body, Long targetId,
                           NotificationTargetType targetType) {
         if (marketId == null) {
             return;
         }
-        publisher.publish(NotificationCommand.toSeller(marketId, type).actorType(actor).title(title)
+        publisher.publish(NotificationCommand.toSeller(marketId, type).actorType(actor).title(title).body(body)
                 .targetType(targetType).targetId(targetId).build());
     }
 }

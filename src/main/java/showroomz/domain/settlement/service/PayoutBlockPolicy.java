@@ -20,8 +20,8 @@ import java.util.List;
  * 인플루언서 몫은 세금계산서 · 주민등록번호 · 계좌 확인 · 계정 정지 사유로, 브랜드 몫은 <b>계정 정지(지급 정지 사유)</b>로만 막힌다 — 플랫폼
  * 몫은 예정일에 나간다(§41-5 「인플루언서 몫만 늦어진다」 · §51-3).
  *
- * <p>사업자는 인플루언서 증빙 문서 행이 {@code VERIFIED}일 때만 풀린다 — 세금계산서는 운영자 M4 확인, 간이과세자(발급 불가) 현금영수증은
- * 브랜드 확인 · 2영업일 자동 확인(2026-12-10 2-2).
+ * <p>세금계산서를 내는 사업자는 문서 행이 {@code VERIFIED}(운영자 M4 확인)일 때만 풀린다. 간이과세자(발급 불가)의 현금영수증은 지급 뒤에 내는
+ * 문서라 지급을 막지 않는다(1220 S-1). 그 전 규칙으로 보류된 행은 지급 배치 앞단이 다시 판정해 푼다.
  *
  * <p>인플루언서 계정 정지(정산 정보 불일치 · 53 설계서 4-3)가 맨 앞 사유다 — 정지 중에는 다른 사유가 풀려도 지급하지 않는다. 해제가 이 판정을
  * 다시 불러 남은 사유를 본다({@code PayoutHoldTransitions}). 계좌 확인 보류도 같은 틀이다.
@@ -49,14 +49,10 @@ public class PayoutBlockPolicy {
             // 계좌 변경 확인 중(1021 기-22 · 8-0 ②) — 확인 상태는 기존 값 그대로라 요청을 직접 본다. 확인이 끝날 때까지 기존 계좌로 내보내지 않는다.
             reasons.add(PayoutBlockReason.CREATOR_ACCOUNT_UNVERIFIED);
         }
-        // 증빙 유형(확정 시점 스냅샷 · 2026-12-10 2-2) — 세금계산서는 운영팀 확인, 현금영수증은 브랜드 확인(2영업일 자동 확인) 전에 막는다.
+        // 증빙 유형(확정 시점 스냅샷) — 세금계산서는 운영팀 확인 전에 막는다. 현금영수증은 지급 뒤에 받으므로 막지 않는다(1220 S-1).
         if (settlement.requiresTaxInvoice()
                 && !isCreatorEvidenceVerified(settlement, TaxDocumentType.CREATOR_TAX_INVOICE)) {
             reasons.add(PayoutBlockReason.TAX_INVOICE_UNVERIFIED);
-        }
-        if (settlement.requiresCashReceipt()
-                && !isCreatorEvidenceVerified(settlement, TaxDocumentType.CREATOR_CASH_RECEIPT)) {
-            reasons.add(PayoutBlockReason.CASH_RECEIPT_UNCONFIRMED);
         }
         // 비사업자 주민등록번호 미등록은 지급을 막지 않는다(1021 결정 노트 기-12) — 원천징수영수증 생성만 등록 뒤로 미뤄진다.
         return reasons;

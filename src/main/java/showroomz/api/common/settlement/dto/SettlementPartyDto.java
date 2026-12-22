@@ -51,7 +51,7 @@ public final class SettlementPartyDto {
             @Schema(description = "지급 예정일 — 확인 중이면 자동 확정일 + N영업일로 미리 계산한 날 · 조정 협의 · 증빙 확인 전은 아직 모름(null)",
                     nullable = true) java.time.LocalDate date,
             @Schema(description = "AUTO_CONFIRMED(자동 확정일) · AGREED(합의로 확정된 날) · CONFIRMED(확정된 날 — 기한 만료 · 철회) · "
-                    + "TAX_INVOICE_VERIFIED(발행 확인일) · CASH_RECEIPT_CONFIRMED(현금영수증 확인일)", example = "AUTO_CONFIRMED") String basis,
+                    + "TAX_INVOICE_VERIFIED(발행 확인일) · CASH_RECEIPT_CONFIRMED(폐기 — 옛 규칙으로 보류된 건만)", example = "AUTO_CONFIRMED") String basis,
             @Schema(example = "자동 확정일 + 3영업일") String sentence
     ) {
     }

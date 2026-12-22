@@ -35,6 +35,14 @@ public class CategoryController implements AdminCategoryControllerDocs {
     }
 
     @Override
+    @PostMapping("/categories/{categoryId}/move-products")
+    public ResponseEntity<CategoryDto.MoveProductsResponse> moveProducts(
+            @PathVariable("categoryId") Long categoryId,
+            @Valid @RequestBody CategoryDto.MoveProductsRequest request) {
+        return ResponseEntity.ok(categoryService.moveProducts(categoryId, request.targetCategoryId()));
+    }
+
+    @Override
     @DeleteMapping("/categories/{categoryId}")
     public ResponseEntity<?> deleteCategory(@PathVariable("categoryId") Long categoryId) {
         categoryService.deleteCategory(categoryId);

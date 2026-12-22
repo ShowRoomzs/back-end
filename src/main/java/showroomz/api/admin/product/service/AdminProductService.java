@@ -1,5 +1,8 @@
 package showroomz.api.admin.product.service;
 
+import showroomz.api.common.product.service.CategoryPaths;
+import showroomz.api.common.product.service.ProductNoticeViews;
+import showroomz.domain.product.type.WithdrawalRestrictionPolicy;
 import showroomz.domain.notification.type.NotificationType;
 import showroomz.domain.notification.type.NotificationTargetType;
 import showroomz.domain.notification.type.NotificationActorType;
@@ -44,6 +47,7 @@ public class AdminProductService {
     private final ProductVariantRepository productVariantRepository;
     private final ProductProcessingHistoryService processingHistoryService;
     private final NotificationPublisher notificationPublisher;
+    private final ProductNoticeViews noticeViews;
 
     /**
      * 관리자 상품 목록 조회 (전체 브랜드)
@@ -170,6 +174,15 @@ public class AdminProductService {
                 .processingHistory(processingHistoryService.getHistoryItems(product.getProductId()))
                 .isRecommended(product.getIsRecommended())
                 .productNotice(product.getProductNotice())
+                .categoryPath(CategoryPaths.names(product.getCategory()))
+                .categoryLegacy(product.getCategory() != null && product.getCategory().isLegacy())
+                .noticeType(product.getNoticeType())
+                .noticeTypeLabel(product.getNoticeType().getLabel())
+                .noticeTypeOverridden(product.isNoticeTypeOverridden())
+                .productNoticeItems(noticeViews.items(product))
+                .openedWithdrawalRestricted(product.isOpenedWithdrawalRestricted())
+                .withdrawalRestrictionNotice(WithdrawalRestrictionPolicy.noticeOf(
+                        product.isOpenedWithdrawalRestricted(), product.getNoticeType()))
                 .description(product.getDescription())
                 .createdAt(createdAtStr)
                 .deletedAt(product.getDeletedAt() != null ? product.getDeletedAt().toString() : null)
@@ -384,7 +397,8 @@ public class AdminProductService {
         notificationPublisher.publish(NotificationCommand.toSeller(product.getMarket().getId(),
                         hidden ? NotificationType.PRODUCT_UNLISTED_BY_ADMIN : NotificationType.PRODUCT_RELISTED_BY_ADMIN)
                 .actorType(NotificationActorType.OPERATOR)
-                .title("「" + product.getName() + "」 상품이 " + (hidden ? "운영팀에 의해 미진열 처리되었습니다" : "다시 진열되었습니다"))
+                .title(hidden ? "상품이 노출 중지됐어요" : "상품 노출이 다시 시작됐어요")
+                .body(product.getName() + (hidden ? " · 사유를 확인해 주세요" : ""))
                 .targetType(NotificationTargetType.PRODUCT).targetId(product.getProductId()).build());
     }
 

@@ -323,7 +323,7 @@ class SellerPerformanceListIntegrationTest extends SettlementTestSupport {
         long sales = s.s2().getConfirmedSalesAmount() + s.s4().getConfirmedSalesAmount();
         assertThat(sales).isEqualTo(2L * CREAM_PRICE + 24_000);
         assertThat(summary.at("/confirmedSales/value").asLong()).isEqualTo(sales);
-        assertThat(summary.at("/confirmedSales/basis").asText()).isEqualTo("정산 2건 합산(지급 예정 0 · 지급 완료 1 · 분배 실패 1)");
+        assertThat(summary.at("/confirmedSales/basis").asText()).isEqualTo("정산 완료 2건 합산");
         // 합산 비율 — 전환율 3 ÷ 100(평균의 평균이면 10.6) · 구매확정률 3 ÷ 6(62.5 아님) · AOV 78,400 ÷ 3(25,600 아님)
         assertThat(summary.at("/visitors/value").asLong()).isEqualTo(100);
         assertThat(summary.at("/visitors/basis").asText()).isEqualTo("2건 누적 · 고유 방문");
@@ -339,7 +339,7 @@ class SellerPerformanceListIntegrationTest extends SettlementTestSupport {
         // 성비 — 여 2 · 남 1 → 67 / 33(합 100) · 재구매 0
         assertThat(summary.at("/genderRatio/female").asInt()).isEqualTo(67);
         assertThat(summary.at("/genderRatio/male").asInt()).isEqualTo(33);
-        assertThat(summary.at("/genderRatio/basis").asText()).isEqualTo("정산 2건 합산(지급 예정 0 · 지급 완료 1 · 분배 실패 1)");
+        assertThat(summary.at("/genderRatio/basis").asText()).isEqualTo("정산 완료 2건 합산");
         assertThat(summary.at("/avgRepurchaseRate/value").decimalValue()).isEqualByComparingTo("0.0");
         assertThat(summary.at("/avgRepurchaseRate/basis").asText()).isEqualTo("구매확정 3명 중 재구매 0명");
 
@@ -369,7 +369,7 @@ class SellerPerformanceListIntegrationTest extends SettlementTestSupport {
         assertThat(summary.at("/population/breakdown/PAYOUT_FAILED").asLong()).isEqualTo(1);
         assertThat(summary.at("/confirmedSales/value").asLong())
                 .isEqualTo(s.s2().getConfirmedSalesAmount() + s.s4().getConfirmedSalesAmount());
-        assertThat(summary.at("/confirmedSales/basis").asText()).isEqualTo("정산 2건 합산(지급 예정 1 · 지급 완료 0 · 분배 실패 1)");
+        assertThat(summary.at("/confirmedSales/basis").asText()).isEqualTo("정산 완료 2건 합산");
         // ROAS 분모 — 지급 예정에도 정산 행이 있어 리워드가 그대로 들어간다
         long spend = 2 * FIXED_FEE + s.s2().getRewardAmount() + s.s4().getRewardAmount();
         assertThat(summary.at("/avgRoas/basis").asText()).isEqualTo("확정 거래액 ÷ 총 집행비 %,d원".formatted(spend));
@@ -380,7 +380,7 @@ class SellerPerformanceListIntegrationTest extends SettlementTestSupport {
         assertThat(adjusting.at("/population/count").asLong()).isEqualTo(1);
         assertThat(adjusting.at("/population/breakdown/PAYOUT_SCHEDULED").asLong()).isZero();
         assertThat(adjusting.at("/confirmedSales/value").asLong()).isEqualTo(s.s4().getConfirmedSalesAmount());
-        assertThat(adjusting.at("/confirmedSales/basis").asText()).isEqualTo("정산 1건 합산(지급 예정 0 · 지급 완료 0 · 분배 실패 1)");
+        assertThat(adjusting.at("/confirmedSales/basis").asText()).isEqualTo("정산 완료 1건 합산");
         assertThat(adjusting.at("/statusCounts/REVIEWING").asLong()).isEqualTo(1); // GB1 — 칩에는 있고 모집단에는 없다
         assertThat(adjusting.at("/statusCounts/ADJUSTING").asLong()).isEqualTo(1);
     }

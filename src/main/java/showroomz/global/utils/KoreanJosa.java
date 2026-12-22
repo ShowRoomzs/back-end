@@ -16,6 +16,16 @@ public final class KoreanJosa {
         return word == null ? "" : word + (hasFinal(word) ? "을" : "를");
     }
 
+    /** 따옴표로 감싼 말 뒤에 붙일 목적격 조사만 — 「'릴스 1차 초안'을」. */
+    public static String eulReulOnly(String word) {
+        return hasFinal(word == null ? "" : word) ? "을" : "를";
+    }
+
+    /** 따옴표로 감싼 말 뒤에 붙일 주격 조사만. */
+    public static String iGaOnly(String word) {
+        return hasFinal(word == null ? "" : word) ? "이" : "가";
+    }
+
     static boolean hasFinal(String word) {
         if (word.isEmpty()) {
             return false;

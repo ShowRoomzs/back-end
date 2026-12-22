@@ -49,6 +49,8 @@ class BrandChangeRequestServiceTest {
     private BankRepository bankRepository;
     @Mock
     private ChangeRequestCodeGenerator codeGenerator;
+    @Mock
+    private showroomz.global.utils.PersonalDataCipher cipher;
 
     @InjectMocks
     private BrandChangeRequestService brandChangeRequestService;
@@ -75,7 +77,10 @@ class BrandChangeRequestServiceTest {
         ChangeRequestItemRequest item = new ChangeRequestItemRequest();
         item.setFieldKey(ChangeRequestField.REPRESENTATIVE_NAME);
         item.setRequestedValue(requestedRepresentativeName);
-        request.setItems(List.of(item));
+        ChangeRequestItemRequest birthdate = new ChangeRequestItemRequest();
+        birthdate.setFieldKey(ChangeRequestField.REPRESENTATIVE_BIRTHDATE);
+        birthdate.setRequestedValue("19900102");
+        request.setItems(List.of(item, birthdate));
         request.setReason("대표자 변경");
         request.setEvidenceFileUrl("https://cdn.example.com/a.jpg");
         request.setEvidenceFileName("사업자등록증.jpg");
@@ -164,7 +169,7 @@ class BrandChangeRequestServiceTest {
         ArgumentCaptor<ChangeRequest> captor = ArgumentCaptor.forClass(ChangeRequest.class);
         verify(changeRequestRepository).save(captor.capture());
         ChangeRequest saved = captor.getValue();
-        assertThat(saved.getItems()).hasSize(1);
+        assertThat(saved.getItems()).hasSize(2);
         assertThat(saved.getItems().get(0).getCurrentValue()).isEqualTo("김대표");
         assertThat(saved.getItems().get(0).getRequestedValue()).isEqualTo("이대표");
         assertThat(saved.getRequestCode()).startsWith("CHG-");

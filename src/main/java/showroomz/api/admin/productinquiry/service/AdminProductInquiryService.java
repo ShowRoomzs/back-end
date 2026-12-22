@@ -133,7 +133,7 @@ public class AdminProductInquiryService {
         productInquiryHistoryRepository.save(new ProductInquiryHistory(
                 inquiry, ProductInquiryHistoryType.DELETE_EXECUTED, reason.getDescription(), operatorId));
         if (requestedByBrand) {
-            notifyBrand(inquiry, NotificationType.INQUIRY_DELETE_APPROVED, "상품 문의 삭제 요청이 승인되었습니다");
+            notifyBrand(inquiry, NotificationType.INQUIRY_DELETE_APPROVED, "문의 삭제 요청이 승인됐어요", "");
         }
     }
 
@@ -158,16 +158,17 @@ public class AdminProductInquiryService {
         productInquiryHistoryRepository.save(new ProductInquiryHistory(
                 inquiry, ProductInquiryHistoryType.DELETE_REJECTED, reason.getDescription(), operatorId));
         notifyBrand(inquiry, NotificationType.INQUIRY_DELETE_REJECTED,
-                "상품 문의 삭제 요청이 반려되었습니다 · 사유: " + reason.getDescription());
+                "문의 삭제 요청이 반려됐어요", " · 사유를 확인해 주세요");
     }
 
     /** 파트너 알림 「문의 › 삭제 요청 승인 / 반려」(16 알림 표). */
-    private void notifyBrand(ProductInquiry inquiry, NotificationType type, String sentence) {
+    private void notifyBrand(ProductInquiry inquiry, NotificationType type, String title, String tail) {
         if (inquiry.getProduct() == null || inquiry.getProduct().getMarket() == null) {
             return;
         }
         notificationPublisher.publish(NotificationCommand.toSeller(inquiry.getProduct().getMarket().getId(), type)
-                .actorType(NotificationActorType.OPERATOR).title(sentence)
+                .actorType(NotificationActorType.OPERATOR).title(title)
+                .body(inquiry.getProduct().getName() + " 문의" + tail)
                 .targetType(NotificationTargetType.INQUIRY).targetId(inquiry.getId()).targetSub("PRODUCT").build());
     }
 

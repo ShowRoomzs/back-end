@@ -31,7 +31,7 @@ public record ContractFormSourcesResponse(
             @Schema(example = "88") Long proposalSendId,
             @Schema(example = "겨울 보습 라인 공구 제안") String title,
             Long creatorId,
-            @Schema(example = "뷰티_소연") String showroomName,
+            @Schema(example = "뷰티 소연") String showroomName,
             @Schema(description = "수락한 시각") LocalDateTime acceptedAt
     ) {
     }
@@ -39,7 +39,7 @@ public record ContractFormSourcesResponse(
     @Schema(description = "선택 가능한 계약 상대")
     public record Counterparty(
             Long creatorId,
-            @Schema(example = "글로우_지민") String showroomName,
+            @Schema(example = "글로우 지민") String showroomName,
             @Schema(description = "연결 ID — 계약 생성 시 함께 보내면 「스레드 열기」 딥링크의 출처가 된다")
             Long connectionId,
             @Schema(nullable = true) String profileImageUrl

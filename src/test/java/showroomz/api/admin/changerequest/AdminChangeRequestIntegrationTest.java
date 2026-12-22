@@ -46,6 +46,8 @@ class AdminChangeRequestIntegrationTest extends IntegrationTestSupport {
     private BrandFixture.Brand brand;
     private BrandFixture.Brand otherBrand;
     private Seller operator;
+    @org.springframework.beans.factory.annotation.Autowired
+    private showroomz.global.utils.PersonalDataCipher personalDataCipher;
     private String brandToken;
     private String otherBrandToken;
     private String opsToken;
@@ -268,7 +270,7 @@ class AdminChangeRequestIntegrationTest extends IntegrationTestSupport {
     class Detail {
 
         @Test
-        @DisplayName("사업자 정보 — 요청하지 않은 항목도 라이브 현재값으로 8행 전부 노출하고, 사업자등록번호는 잠긴 행이다")
+        @DisplayName("사업자 정보 — 요청하지 않은 항목도 라이브 현재값으로 9행 전부 노출하고, 사업자등록번호는 잠긴 행이다")
         void businessInfoDetail() throws Exception {
             long requestId = pendingBusinessInfoRequest();
 
@@ -280,10 +282,10 @@ class AdminChangeRequestIntegrationTest extends IntegrationTestSupport {
                     .andExpect(jsonPath("$.status").value("PENDING"))
                     .andExpect(jsonPath("$.requesterName").value("김담당"))
                     .andExpect(jsonPath("$.reason").value("대표자 변경 및 사업장 이전"))
-                    .andExpect(jsonPath("$.changedFieldLabels", contains("대표자명", "사업장 주소")))
-                    .andExpect(jsonPath("$.diff", hasSize(8)))
+                    .andExpect(jsonPath("$.changedFieldLabels", contains("대표자명", "대표자 생년월일", "사업장 주소")))
+                    .andExpect(jsonPath("$.diff", hasSize(9)))
                     .andExpect(jsonPath("$.diff[*].fieldKey", contains(
-                            "BUSINESS_TYPE", "MARKET_NAME", "REPRESENTATIVE_NAME", "COMPANY_NAME",
+                            "BUSINESS_TYPE", "MARKET_NAME", "REPRESENTATIVE_NAME", "REPRESENTATIVE_BIRTHDATE", "COMPANY_NAME",
                             "BUSINESS_REG_NUMBER", "BUSINESS_CONDITION", "BUSINESS_ADDRESS",
                             "MAIL_ORDER_REG_NUMBER")))
                     // 요청 항목: 스냅샷된 현재값 + 요청값
@@ -292,15 +294,17 @@ class AdminChangeRequestIntegrationTest extends IntegrationTestSupport {
                     .andExpect(jsonPath("$.diff[2].requestedValue").value("이대표"))
                     .andExpect(jsonPath("$.diff[2].changed").value(true))
                     .andExpect(jsonPath("$.diff[2].locked").value(false))
+                    // 생년월일은 연도만 보인다(1220 V-4)
+                    .andExpect(jsonPath("$.diff[3].requestedValue").value("1990.**.**"))
                     // 미요청 항목: 요청값 없음
                     .andExpect(jsonPath("$.diff[1].currentValue").value(BRAND_NAME))
                     .andExpect(jsonPath("$.diff[1].requestedValue").value(nullValue()))
                     .andExpect(jsonPath("$.diff[1].changed").value(false))
                     // 변경 불가 항목: 행은 있고 잠겨 있다
-                    .andExpect(jsonPath("$.diff[4].label").value("사업자등록번호"))
-                    .andExpect(jsonPath("$.diff[4].currentValue").value("123-45-67890"))
-                    .andExpect(jsonPath("$.diff[4].locked").value(true))
-                    .andExpect(jsonPath("$.diff[4].changed").value(false))
+                    .andExpect(jsonPath("$.diff[5].label").value("사업자등록번호"))
+                    .andExpect(jsonPath("$.diff[5].currentValue").value("123-45-67890"))
+                    .andExpect(jsonPath("$.diff[5].locked").value(true))
+                    .andExpect(jsonPath("$.diff[5].changed").value(false))
                     .andExpect(jsonPath("$.diff[0].label").value("사업자 유형"))
                     .andExpect(jsonPath("$.diff[0].currentValue").value("일반과세자"))
                     .andExpect(jsonPath("$.evidence.documentLabel").value("사업자등록증"))
@@ -405,18 +409,21 @@ class AdminChangeRequestIntegrationTest extends IntegrationTestSupport {
 
             Seller seller = sellerRepository.findById(brand.seller().getId()).orElseThrow();
             assertThat(seller.getRepresentativeName()).isEqualTo("이대표");
+            assertThat(personalDataCipher.decrypt(seller.getRepresentativeBirthdateEnc()))
+                    .isEqualTo(ChangeRequestSteps.REQUESTED_BIRTHDATE);
             // 주소는 요청값 전체를 businessAddress에 넣고 상세주소를 비운다(§A-1)
             assertThat(seller.getBusinessAddress()).isEqualTo("서울특별시 성동구 성수이로 10, 3층");
             assertThat(seller.getDetailAddress()).isNull();
 
             ChangeRequest approved = changeRequestRepository.findById(requestId).orElseThrow();
             assertThat(approved.getStatus()).isEqualTo(ChangeRequestStatus.APPROVED);
+            assertThat(approved.getRepresentativeBirthdateEnc()).isNull(); // 처리 뒤 원문은 남기지 않는다
             assertThat(approved.getProcessedBy()).isEqualTo(operator.getId());
             assertThat(approved.getProcessedAt()).isNotNull();
 
             verify(mailService).sendChangeRequestApprovedEmail(
                     eq("brand@showroomz.test"), eq(approved.getRequestCode()),
-                    eq("대표자명, 사업장 주소"), any(LocalDateTime.class));
+                    eq("대표자명, 대표자 생년월일, 사업장 주소"), any(LocalDateTime.class));
         }
 
         @Test

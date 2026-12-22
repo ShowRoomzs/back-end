@@ -74,8 +74,8 @@ public class AdminThreadCommandService {
                 && thread.getConnection().getType() == showroomz.domain.connection.type.ConnectionType.OPERATOR_MARKET) {
             notificationPublisher.publish(NotificationCommand.toSeller(thread.getConnection().getMarket().getId(),
                             NotificationType.OPERATOR_CHANNEL_REPLY)
-                    .actorType(NotificationActorType.OPERATOR).title("운영팀 채널에 답장이 도착했습니다")
-                    .body(preview(request.content()))
+                    .actorType(NotificationActorType.OPERATOR).title("운영팀이 답변했어요")
+                    .body("운영팀 채널")
                     .targetType(NotificationTargetType.THREAD).targetId(thread.getId())
                     .targetSub(String.valueOf(result.message().getId())).build());
         }
@@ -86,14 +86,6 @@ public class AdminThreadCommandService {
      * 누가 열든 운영팀의 읽음 위치가 앞으로 간다(0-5). 이슈 쌍의 1:1 스레드는 no-op 이다 — PAIR 스레드에 운영팀 참가자 행을
      * 두지 않는다(44 이슈 스레드 설계서 4-5 · 13-14 §13-4 모니터링 열람 규칙).
      */
-    private static String preview(String content) {
-        if (content == null || content.isBlank()) {
-            return "첨부 파일";
-        }
-        String line = content.strip().replace('\n', ' ');
-        return line.length() > 80 ? line.substring(0, 80) + "…" : line;
-    }
-
     public void markRead(Long threadId) {
         MessageThread thread = access.requireReadable(threadId);
         if (AdminThreadAccess.isPairThread(thread)) {

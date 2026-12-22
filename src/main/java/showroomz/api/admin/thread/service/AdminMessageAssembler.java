@@ -106,7 +106,7 @@ public class AdminMessageAssembler {
         if (view.event() != null) {
             return new Card(view.cardType(), view.title(), view.tone(), null, null, null,
                     new CardDetail(null, null, null, null, null, null, null, null, null, null), null,
-                    MessageCardResponse.EventDetail.of(view.event()));
+                    MessageCardResponse.EventDetail.of(view.event(), null));
         }
         if (view.connectionRequest() != null || view.proposalSend() != null || view.proposalState() != null) {
             // 연결 요청 수락 첫 카드 · 제안서 카드(61 설계서 5-6) — 어드민은 제목만 읽기 전용으로 본다(버튼 없음 · 내용은 당사자 대화).
@@ -120,7 +120,7 @@ public class AdminMessageAssembler {
                 : view.notice() != null
                 ? new CardDetail(view.requesterType(), view.requesterName(), view.requestedAt(), view.reasonLabel(),
                         view.processedAt(), nameOf(view.processedBy(), operatorNames), null, null, null,
-                        MessageCardResponse.NoticeDetail.of(view.notice()))
+                        MessageCardResponse.NoticeDetail.of(view.notice(), view.groupBuyState()))
                 : new CardDetail(null, null, null, view.reasonLabel(), view.processedAt(),
                         nameOf(view.processedBy(), operatorNames), true, null,
                         MessageCardResponse.SanctionDetail.of(view.sanction(), view.processedAt()), null);
@@ -129,7 +129,7 @@ public class AdminMessageAssembler {
                         view.actionState() == MessageCardActionState.PENDING,
                         view.doneAt(), nameOf(view.doneBy(), operatorNames), view.noticeMessageId(), null, false);
         return new Card(view.cardType(), view.title(), view.tone(), view.contractId(), view.contractNumber(),
-                view.groupBuyTitle(), detail, action, MessageCardResponse.EventDetail.of(view.event()));
+                view.groupBuyTitle(), detail, action, null);
     }
 
     private Map<Long, String> loadOperatorNames(List<Message> messages, Map<Long, CardView> cards) {

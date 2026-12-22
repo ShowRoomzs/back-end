@@ -113,10 +113,6 @@ public class AdminContractCommandService {
             history.record(c, ContractEventType.ESTABLISHED, ContractActorType.SYSTEM, null, null, null,
                     c.getEstablishedAt());
             notifier.notifyBothParties(c, "ESTABLISHED");
-            // 1:1 스레드 자동 안내(12-10 2-4) — 계약 체결.
-            threadEvents.publishPair(c.getMarket().getId(), c.getCreator().getId(),
-                    showroomz.domain.message.type.ThreadEventCode.CONTRACT_SIGNED, c.getId(), c.getContractNumber(),
-                    String.valueOf(c.getId()), null);
         }
         record(c, operator, name, ContractEventType.SIGNATURE_UPDATED,
                 changes.isEmpty() ? "변경 없음 · 기준 시각만 갱신" : String.join(" / ", changes), now);
@@ -261,6 +257,29 @@ public class AdminContractCommandService {
         }
         channelGateway.postTerminatedCards(c, request.reasonCode().getLabel(), explanation, groupBuyClosed, operator);
         notifier.notifyBothParties(c, "TERMINATED");
+        return response(c);
+    }
+
+    /**
+     * 해지 요청 반려(수정요청 Y-8 · Y-23 · Z-6) — 계약은 그대로 이어진다. 운영팀이 양측 의견을 듣고 요청만 닫는다. 결과는 양측 알림으로 가고,
+     * 동의 확인 카드가 붙은 인플루언서 운영팀 채널에도 한 줄 남는다. 브랜드는 다시 요청할 수 있다.
+     */
+    public ProcessResponse rejectTerminationRequest(Long id, Long operator, TerminationRejectRequest request) {
+        String name = access.operatorName(operator);
+        Contract c = access.lock(id);
+        ContractTerminationRequest pending = terminationRequests.findPending(c.getId())
+                .filter(r -> r.getId().equals(request.requestId()))
+                .orElseThrow(() -> new BusinessException(ErrorCode.CONTRACT_TERMINATION_REQUEST_NOT_PENDING));
+        LocalDateTime now = LocalDateTime.now();
+        String note = request.note().trim();
+        pending.reject(note, operator, now);
+        record(c, operator, name, ContractEventType.TERMINATION_REQUEST_REJECTED, note, now);
+        notifier.notifyBothParties(c, "TERMINATION_REQUEST_REJECTED");
+        if (c.getCreator() != null) {
+            threadEvents.publishOperator(c.getCreator().getId(),
+                    showroomz.domain.message.type.ThreadEventCode.CONTRACT_TERMINATION_REJECTED, pending.getId(),
+                    String.valueOf(pending.getId()));
+        }
         return response(c);
     }
 

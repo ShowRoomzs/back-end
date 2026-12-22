@@ -72,6 +72,10 @@ class ProductServiceTest {
     private showroomz.domain.order.service.ClaimFeePolicy claimFeePolicy =
             new showroomz.domain.order.service.ClaimFeePolicy(new showroomz.global.config.properties.OrderProperties());
 
+    @org.mockito.Spy
+    private showroomz.api.common.product.service.ProductNoticeViews noticeViews =
+            new showroomz.api.common.product.service.ProductNoticeViews(new ObjectMapper());
+
     @InjectMocks
     private ProductService productService;
 

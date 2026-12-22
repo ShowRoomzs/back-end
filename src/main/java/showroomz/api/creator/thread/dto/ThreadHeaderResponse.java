@@ -9,7 +9,7 @@ import java.util.List;
 /**
  * 연결·소통 대화 헤더(쇼룸 스튜디오 개편정리 2026-12-09 2-3) — 「브랜드명 ▾」 드롭다운의 브랜드 정보와 보조 버튼 [계약 보기] · [공구 보기]
  * 노출 판단. 버튼은 해당 id 가 있을 때만 그린다. 운영팀 채널은 {@code brand = null} · 목록은 빈 배열이다.
- * 브랜드 활동 이력은 공개 근거 확인(법률 검토) 전이라 내리지 않는다.
+ * 브랜드 활동 이력은 {@code GET …/connections/threads/{threadId}/activity-history} 가 따로 내린다(1220 Y-5).
  */
 @Schema(description = "대화 헤더 — 브랜드 정보 · 진행 중 계약 · 공구")
 public record ThreadHeaderResponse(
@@ -29,7 +29,9 @@ public record ThreadHeaderResponse(
             @Schema(description = "브랜드명(쇼룸 표시명)", example = "데일리랩") String brandName,
             @Schema(description = "상호(사업자등록증) — 없으면 브랜드명", example = "주식회사 데일리랩") String companyName,
             @Schema(description = "연결일 — 연결 요청이 수락된 시각", nullable = true, example = "2026-08-02T10:15:00Z")
-            LocalDateTime connectedAt
+            LocalDateTime connectedAt,
+            @Schema(description = "브랜드 사이트 링크 — 「브랜드 사이트 [바로가기 ↗]」. 없으면 null", nullable = true,
+                    example = "https://dailylab.example") String brandSiteUrl
     ) {
     }
 }

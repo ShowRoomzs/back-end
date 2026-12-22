@@ -251,8 +251,7 @@ public class SellerSettlementQueryService {
         return switch (status) {
             case FAILED -> FAILED_LABEL;
             case BLOCKED -> payee != SettlementPayee.CREATOR ? "지급 예정"
-                    : s.requiresCashReceipt() ? "현금영수증 확인 후 지급"
-                    : s.isBusinessCreator() ? "발행 확인 후 지급" : "지급 예정";
+                    : s.requiresTaxInvoice() ? "발행 확인 후 지급" : "지급 예정";
             case REQUESTED -> PayoutStatus.SCHEDULED.getLabel();
             default -> status.getLabel();
         };
@@ -279,7 +278,7 @@ public class SellerSettlementQueryService {
         WithholdingType type = WithholdingType.from(s.getCreatorBusinessType());
         String label = switch (s.getEvidenceTypeOrDefault()) {
             case TAX_INVOICE -> "사업자 · 세금계산서 발행 · 플랫폼 처리";
-            case CASH_RECEIPT -> "사업자(간이과세 · 세금계산서 발급 불가) · 리워드 전액 지급 · 지출증빙용 현금영수증 · 브랜드 확인";
+            case CASH_RECEIPT -> "사업자(간이과세 · 세금계산서 발급 불가) · 리워드 전액 지급 · 지급 뒤 지출증빙용 현금영수증 · 브랜드 확인";
             case WITHHOLDING -> "비사업자 · 원천징수 %s(소득세 %s · 지방소득세 %s) · 원천징수의무자 브랜드 · SHOWROOMZ 위임 처리".formatted(
                     SettlementPartyViews.percent(s.getWithholdingIncomeRate().add(s.getWithholdingLocalRate()).movePointRight(2)),
                     SettlementPartyViews.percent(s.getWithholdingIncomeRate().movePointRight(2)),

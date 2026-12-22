@@ -165,7 +165,7 @@ class CreatorContractLifecycleIntegrationTest extends CreatorContractTestSupport
                 // 카드 순서는 화면 대조(S6)가 본다 — 여기서는 두 장이 발급됐는지만.
                 .andExpect(jsonPath("$.documents[*].documentType").value(containsInAnyOrder("SIGNED_PDF", "AUDIT_TRAIL")))
                 .andExpect(jsonPath("$.permissions.canDownloadDocuments").value(true))
-                .andExpect(jsonPath("$.fixedFee.paymentState").value("NOT_YET"))
+                .andExpect(jsonPath("$.fixedFee.paymentState").doesNotExist())
                 // 공구는 체결 트랜잭션이 함께 만든다 — 「브랜드 생성 대기」가 생기지 않는다(공구 설계서 0-2).
                 .andExpect(jsonPath("$.groupBuy.groupBuyId").exists())
                 .andExpect(jsonPath("$.groupBuy.awaitingBrandCreation").value(false))
@@ -177,16 +177,16 @@ class CreatorContractLifecycleIntegrationTest extends CreatorContractTestSupport
     }
 
     @Test
-    @DisplayName("브랜드가 [지급 완료 기록]을 눌러도 스튜디오는 「지급 완료」가 아니라 「브랜드 기록」으로 받는다 — 이력에도 싣지 않는다")
+    @DisplayName("[지급 완료 기록]은 폐기돼 409다(수정요청 J-6) — 스튜디오에 지급 상태 · 이력이 없다")
     void brandPaymentRecordIsNotShownAsPaid() throws Exception {
         long contractId = concludedThroughApis();
 
         mockMvc.perform(post(SELLER_CONTRACTS + "/" + contractId + "/fixed-fee/payment")
                         .header(HttpHeaders.AUTHORIZATION, brandToken))
-                .andExpect(status().isOk());
+                .andExpect(status().isConflict());
 
         detail(contractId)
-                .andExpect(jsonPath("$.fixedFee.paymentState").value("RECORDED_BY_BRAND"))
+                .andExpect(jsonPath("$.fixedFee.paymentState").doesNotExist())
                 .andExpect(jsonPath("$.fixedFee.paidAt").doesNotExist())
                 .andExpect(jsonPath("$.history[*].eventType", not(hasItem("FIXED_FEE_PAID"))));
     }

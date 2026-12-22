@@ -27,6 +27,7 @@ public class AdminContractQueryService {
     private final AdminContractRepository adminContracts;
     private final ContractRepository contracts;
     private final ContractItemRepository items;
+    private final showroomz.api.common.product.service.ProductNoticeViews noticeViews;
     private final ContractHistoryRepository histories;
     private final ContractDocumentRepository documents;
     private final ContractResendRequestRepository resends;
@@ -145,7 +146,17 @@ public class AdminContractQueryService {
                         pending && signed && completeDocs,
                         ContractTerminationPolicy.isTerminable(c, c.getGroupBuyId() == null ? null
                                 : groupBuys.findById(c.getGroupBuyId()).orElse(null))),
-                history.stream().map(h -> new History(h.getEventType(), h.getActorType(), h.getActorId(), h.getActorDisplayName(), h.getDetail(), h.getOccurredAt())).toList(), c.getVersion());
+                history.stream().map(h -> new History(h.getEventType(), h.getActorType(), h.getActorId(), h.getActorDisplayName(), h.getDetail(), h.getOccurredAt())).toList(), c.getVersion(),
+                productNotices(id));
+    }
+
+    private List<ProductNotice> productNotices(Long contractId) {
+        return items.findWithProductByContractIds(List.of(contractId)).stream()
+                .map(showroomz.domain.contract.entity.ContractItem::getProduct).filter(java.util.Objects::nonNull)
+                .map(p -> new ProductNotice(p.getProductId(), p.getName(),
+                        showroomz.api.common.product.service.CategoryPaths.names(p.getCategory()),
+                        p.getNoticeType().getLabel(), p.isNoticeTypeOverridden(), noticeViews.items(p)))
+                .toList();
     }
 
     /**

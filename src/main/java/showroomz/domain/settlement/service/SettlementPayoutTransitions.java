@@ -305,14 +305,14 @@ public class SettlementPayoutTransitions {
 
     /**
      * 보류 재판정(5-4) — 비사업자의 주민등록번호가 등록되면 인플루언서 행 {@code BLOCKED → SCHEDULED(예정일 = max(지급 예정일, 오늘))}.
-     * 사업자 건(세금계산서 확인)은 운영자 대조(M4)가 푼다.
+     * 세금계산서 건은 운영자 대조(M4)가 푼다. 옛 규칙(현금영수증 확인 전 보류)으로 막힌 간이과세자 건도 여기서 풀린다(1220 S-1).
      *
      * @return 풀었으면 true
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public boolean releaseIfUnblocked(Long settlementId, Long payoutId, LocalDate today) {
         Settlement settlement = settlementRepository.findForUpdate(settlementId).orElse(null);
-        if (settlement == null || settlement.isBusinessCreator() || blockPolicy.isBlocked(settlement)) {
+        if (settlement == null || settlement.requiresTaxInvoice() || blockPolicy.isBlocked(settlement)) {
             return false;
         }
         LocalDate due = settlement.getPayoutDueDate() == null || settlement.getPayoutDueDate().isBefore(today)

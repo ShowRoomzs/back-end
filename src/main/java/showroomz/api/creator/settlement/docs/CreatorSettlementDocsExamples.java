@@ -4,8 +4,8 @@ package showroomz.api.creator.settlement.docs;
  * 쇼룸 스튜디오 정산 관리(12) · 정산 조정 협의(11 이슈 스레드) Swagger 예시 JSON. 기준 시각은 2026-10-10 11:00(토). 금액은 44 어드민 설계서
  * 2-4 산식(전 항목 절사 · 원천징수 3% + 0.3% 각각 절사)으로 검산한 값이고 어드민 · 파트너 예시와 같은 정산이다.
  *
- * <p>목록 · 요약 · 정산 확인 중 · 지급 예정 상세의 뷰어는 「소연_쇼룸」(비사업자 · creatorId 7)이다. 조정 협의 상세와 스레드 예시는
- * 「민지의 뷰티룸」(사업자 · 협의 id 4 · 스레드 812), 세금계산서 예시는 「지우_스타일」(사업자 · STL-2609-005)이 뷰어다.
+ * <p>목록 · 요약 · 정산 확인 중 · 지급 예정 상세의 뷰어는 「소연 쇼룸」(비사업자 · creatorId 7)이다. 조정 협의 상세와 스레드 예시는
+ * 「민지의 뷰티룸」(사업자 · 협의 id 4 · 스레드 812), 세금계산서 예시는 「지우 스타일」(사업자 · STL-2609-005)이 뷰어다.
  */
 final class CreatorSettlementDocsExamples {
 
@@ -58,7 +58,7 @@ final class CreatorSettlementDocsExamples {
             }
             """;
 
-    // ── 상세 — 정산 확인 중(STL-2610-005 · 소연_쇼룸) ─────────────────────────
+    // ── 상세 — 정산 확인 중(STL-2610-005 · 소연 쇼룸) ─────────────────────────
 
     static final String DETAIL_REVIEWING = """
             {
@@ -85,7 +85,7 @@ final class CreatorSettlementDocsExamples {
               "payouts": {
                 "shownAfterConfirm": true,
                 "rows": [
-                  {"payee": "CREATOR", "payeeLabel": "인플루언서", "name": "소연_쇼룸", "amount": 272694,
+                  {"payee": "CREATOR", "payeeLabel": "인플루언서", "name": "소연 쇼룸", "amount": 272694,
                    "note": "리워드 282,000 − 원천징수 9,306(3.3%)", "status": "WAITING", "statusLabel": "확인 기간 후 지급", "date": null},
                   {"payee": "BRAND", "payeeLabel": "브랜드", "name": "글로우코스", "amount": null,
                    "note": null, "status": "WAITING", "statusLabel": "확인 기간 후 지급", "date": null},
@@ -119,7 +119,7 @@ final class CreatorSettlementDocsExamples {
             }
             """;
 
-    // ── 상세 — 지급 예정(STL-2609-006 · 소연_쇼룸) ───────────────────────────
+    // ── 상세 — 지급 예정(STL-2609-006 · 소연 쇼룸) ───────────────────────────
 
     /** 명세 행 — 상세 미리보기와 GET …/items 가 같은 행을 쓴다(소비자 열 없음). */
     private static final String A_ITEM_ROWS = """
@@ -160,7 +160,7 @@ final class CreatorSettlementDocsExamples {
               "payouts": {
                 "shownAfterConfirm": false,
                 "rows": [
-                  {"payee": "CREATOR", "payeeLabel": "인플루언서", "name": "소연_쇼룸", "amount": 529916,
+                  {"payee": "CREATOR", "payeeLabel": "인플루언서", "name": "소연 쇼룸", "amount": 529916,
                    "note": "리워드 548,000 − 원천징수 18,084(3.3%)", "status": "SCHEDULED", "statusLabel": "10.12 지급 예정", "date": "2026-10-12"},
                   {"payee": "BRAND", "payeeLabel": "브랜드", "name": "데일리랩", "amount": null,
                    "note": null, "status": "SCHEDULED", "statusLabel": "10.12 지급 예정", "date": "2026-10-12"},
@@ -260,7 +260,7 @@ final class CreatorSettlementDocsExamples {
             }
             """;
 
-    // ── 상세 — 사업자 세금계산서 확인 중(STL-2609-005 · 지우_스타일) ───────────────────
+    // ── 상세 — 사업자 세금계산서 확인 중(STL-2609-005 · 지우 스타일) ───────────────────
 
     private static final String TAX_INVOICE_SUBMITTED = """
                 "cardStatus": "SUBMITTED",
@@ -300,7 +300,7 @@ final class CreatorSettlementDocsExamples {
               "payouts": {
                 "shownAfterConfirm": false,
                 "rows": [
-                  {"payee": "CREATOR", "payeeLabel": "인플루언서", "name": "지우_스타일", "amount": 602800,
+                  {"payee": "CREATOR", "payeeLabel": "인플루언서", "name": "지우 스타일", "amount": 602800,
                    "note": "리워드 548,000 + 부가세 54,800", "status": "BLOCKED", "statusLabel": "확인 중", "date": null},
                   {"payee": "BRAND", "payeeLabel": "브랜드", "name": "데일리랩", "amount": null,
                    "note": null, "status": "PAID", "statusLabel": "10.07 지급 완료", "date": "2026-10-07"},
@@ -354,7 +354,7 @@ final class CreatorSettlementDocsExamples {
             }
             """;
 
-    // ── 조정 협의 — 미리보기 · 요청(STL-2610-005 · 소연_쇼룸) ──────────────────────
+    // ── 조정 협의 — 미리보기 · 요청(STL-2610-005 · 소연 쇼룸) ──────────────────────
 
     static final String PREVIEW_OPEN = """
             {

@@ -103,6 +103,13 @@ public class SellerThreadController implements SellerThreadControllerDocs {
         return ResponseEntity.ok(sellerThreadService.getDownloadUrls(getCurrentSellerEmail(), request.getAttachmentIds()));
     }
 
+    @Override
+    @GetMapping("/v1/seller/connections/threads/{threadId}/activity-history")
+    public ResponseEntity<showroomz.api.common.thread.dto.ActivityHistoryResponse> getActivityHistory(
+            @PathVariable("threadId") Long threadId) {
+        return ResponseEntity.ok(sellerThreadService.getActivityHistory(getCurrentSellerEmail(), threadId));
+    }
+
     private String getCurrentSellerEmail() {
         Object principal = SecurityContextHolder.getContext().getAuthentication().getPrincipal();
         if (principal == null || !(principal instanceof UserPrincipal)) {

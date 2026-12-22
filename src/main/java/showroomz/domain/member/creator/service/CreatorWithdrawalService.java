@@ -1,5 +1,7 @@
 package showroomz.domain.member.creator.service;
 
+import showroomz.domain.message.service.ThreadEventPublisher;
+import showroomz.domain.message.type.ThreadEventCode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -53,6 +55,7 @@ public class CreatorWithdrawalService {
     private final CreatorMemberQueryRepository queries;
     private final MessageThreadRepository threads;
     private final MemberNotifier notifier;
+    private final ThreadEventPublisher threadEvents;
     private final SuspendedWithdrawalPolicy suspendedWithdrawal;
     private final showroomz.domain.connection.service.ConnectionRequestService connectionRequestService;
     private final showroomz.domain.proposal.service.ProposalSendService proposalSendService;
@@ -176,6 +179,7 @@ public class CreatorWithdrawalService {
         String showroomName = creator.getShowroomName();
         AfterCommit.run(() -> notifier.withdrawalRejected(MemberType.CREATOR, creatorId, businessEmail, showroomName,
                 reasonLabel, normalized, now));
+        threadEvents.publishOperator(creatorId, ThreadEventCode.WITHDRAWAL_REJECTED, requestId, String.valueOf(requestId));
         return creator;
     }
 

@@ -481,10 +481,15 @@ public class SellerContractCommandService {
     }
 
     /**
-     * 고정 지급비 [지급 완료 기록](B5a).
-     * 되돌리는 API를 만들지 않는다 — 시안에 취소 버튼이 없고 정정 경로가 미결이다(설계서 미결 #4).
+     * [기획 제외] 고정 지급비 [지급 완료 기록] — 플랫폼은 직접 지급을 기록하지 않는다(수정요청 J-6). 항상 409.
+     * 폐기 전 동작은 {@link #wouldRecordFixedFeePayment}으로 남긴다(CLAUDE.md 메서드 단위 기획 제외).
      */
     public ContractDetailResponse recordFixedFeePayment(String sellerEmail, Long contractId) {
+        throw new BusinessException(ErrorCode.CONTRACT_STATUS_CONFLICT);
+    }
+
+    /** 폐기 전 지급 완료 기록 — 호출하지 않는다. 기획이 되살리면 {@link #recordFixedFeePayment}이 이것을 부르게 한다. */
+    ContractDetailResponse wouldRecordFixedFeePayment(String sellerEmail, Long contractId) {
         Market market = accessGuard.resolveMarket(sellerEmail);
         Contract contract = accessGuard.loadOwned(contractId, market);
 

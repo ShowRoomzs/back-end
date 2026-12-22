@@ -55,7 +55,7 @@ public final class AdminSettlementDto {
             Long marketId,
             @Schema(example = "벨라코스") String brandName,
             Long creatorId,
-            @Schema(example = "소연_쇼룸") String showroomName,
+            @Schema(example = "소연 쇼룸") String showroomName,
             CreatorBusinessType creatorBusinessType,
             LocalDateTime periodStartAt,
             LocalDateTime periodEndAt,

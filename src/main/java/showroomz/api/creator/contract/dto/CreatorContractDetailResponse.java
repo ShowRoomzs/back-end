@@ -275,8 +275,8 @@ public record CreatorContractDetailResponse(
             @Schema(description = "지급 시점 정의(툴팁 · 1021 기-28)", example = "운영자 오픈 승인 후 게시물이 쇼룸에 노출된 때", nullable = true)
             String triggerDescription,
             @Schema(description = "지급 시점 뒤 N영업일 안에 지급 — null 이면 [정책값 미정]", nullable = true) Integer paymentBusinessDays,
-            @Schema(description = "지급 상태. **fixed_fee_paid_at 원시값은 내리지 않는다**",
-                    example = "NOT_YET") CreatorFixedFeePaymentState paymentState
+            @Schema(description = "[폐기] 지급 상태 — 플랫폼은 직접 지급을 기록하지 않는다(수정요청 J-6). 항상 null",
+                    nullable = true) CreatorFixedFeePaymentState paymentState
     ) {
     }
 

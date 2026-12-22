@@ -29,6 +29,9 @@ import showroomz.domain.product.type.ProductDisplayStatus;
 import showroomz.domain.product.type.ProductGroupBuyStatus;
 import showroomz.domain.product.type.ProductHideReasonType;
 import showroomz.domain.product.type.ProductListSortType;
+import showroomz.domain.product.type.WithdrawalRestrictionPolicy;
+import showroomz.api.common.product.service.CategoryPaths;
+import showroomz.api.common.product.service.ProductNoticeViews;
 import showroomz.global.dto.PagingRequest;
 import showroomz.global.error.exception.BusinessException;
 import showroomz.global.error.exception.ErrorCode;
@@ -50,15 +53,17 @@ public class ProductService {
     private final CategoryRepository categoryRepository;
     private final SellerRepository adminRepository;
     private final MarketRepository marketRepository;
-    private final com.fasterxml.jackson.databind.ObjectMapper objectMapper;
+    private final ProductNoticeWriter noticeWriter;
+    private final ProductNoticeViews noticeViews;
     private final ProductProcessingHistoryService processingHistoryService;
     private final ContractItemRepository contractItemRepository;
     private final OrderProductRepository orderProductRepository;
 
     public ProductDto.CreateProductResponse createProduct(String adminEmail, ProductDto.CreateProductRequest request) {
         // 1. 카테고리 조회 및 검증 (카테고리 ID로 조회)
-        Category category = categoryRepository.findByCategoryId(request.getCategoryId())
-                .orElseThrow(() -> new BusinessException(ErrorCode.CATEGORY_NOT_FOUND));
+        if (!categoryRepository.existsById(request.getCategoryId())) {
+            throw new BusinessException(ErrorCode.CATEGORY_NOT_FOUND);
+        }
 
         // 2. 마켓 조회 (관리자의 마켓 사용)
         Seller admin = adminRepository.findByEmail(adminEmail)
@@ -75,7 +80,8 @@ public class ProductService {
 
         // 4. Product 엔티티 생성
         Product product = new Product();
-        product.setCategory(category);
+        // 카테고리(소분류) · 고시 양식 · 고시 칸(64 설계서 4절)
+        noticeWriter.applyNew(product, request.getCategoryId(), request.getNoticeType(), request.getProductNotice());
         product.setMarket(market);
         product.setName(request.getName());
         product.setSellerProductCode(request.getSellerProductCode());
@@ -88,19 +94,10 @@ public class ProductService {
         product.setIsRecommended(false);
         product.setDescription(request.getDescription());
         product.setProductNumber(productNumber);
-        // 청약철회 제한 표시(수정요청 C) — 생략하면 적용.
-        product.setOpenedWithdrawalRestricted(!Boolean.FALSE.equals(request.getOpenedWithdrawalRestricted()));
-
-        // 5. 상품정보제공고시 JSON 변환
-        if (request.getProductNotice() != null) {
-            try {
-                String productNoticeJson = objectMapper.writeValueAsString(request.getProductNotice());
-                product.setProductNotice(productNoticeJson);
-            } catch (Exception e) {
-                log.error("상품정보제공고시 JSON 변환 실패", e);
-                throw new BusinessException(ErrorCode.INTERNAL_SERVER_ERROR);
-            }
-        }
+        // 청약철회 제한 표시 — 생략하면 화장품 양식만 켠다(Y-2).
+        product.setOpenedWithdrawalRestricted(request.getOpenedWithdrawalRestricted() != null
+                ? request.getOpenedWithdrawalRestricted()
+                : WithdrawalRestrictionPolicy.defaultFor(product.getNoticeType()));
 
         // 6. 대표 이미지 설정
         if (request.getRepresentativeImageUrl() != null) {
@@ -672,7 +669,9 @@ public class ProductService {
 
         ProductDisplayStatus previousDisplayStatus = product.getDisplayStatus();
         int previousTotalStock = sumVariantStock(product);
-        boolean hasInfoChange = hasProductInfoChange(request);
+        // 반품 제한 체크는 값이 달라질 때만 정보 수정이다 — 진열 중 공구 진행 상품은 다른 정보처럼 잠긴다.
+        boolean hasInfoChange = hasProductInfoChange(request) || (request.getOpenedWithdrawalRestricted() != null
+                && request.getOpenedWithdrawalRestricted() != product.isOpenedWithdrawalRestricted());
         boolean hasOptionStructureUpdate = request.getOptionGroups() != null && request.getVariants() != null;
         boolean hasStockOnlyUpdate = !hasOptionStructureUpdate && request.getVariants() != null;
         // 옵션 없는 상품(단일 variant · name=null)의 재고 — variants 로는 이름을 맞출 수 없어 stock 으로 받는다(통합 요청 C3).
@@ -686,12 +685,8 @@ public class ProductService {
             requireOptionStructureUnlocked(product);
         }
 
-        // 3. 카테고리 업데이트 (제공된 경우)
-        if (request.getCategoryId() != null) {
-            Category category = categoryRepository.findByCategoryId(request.getCategoryId())
-                    .orElseThrow(() -> new BusinessException(ErrorCode.CATEGORY_NOT_FOUND));
-            product.setCategory(category);
-        }
+        // 3. 카테고리 · 고시 양식 · 고시 칸 업데이트 (제공된 경우)
+        noticeWriter.applyChange(product, request.getCategoryId(), request.getNoticeType(), request.getProductNotice());
 
         // 4. 기본 정보 업데이트
         if (request.getName() != null) {
@@ -716,17 +711,6 @@ public class ProductService {
         }
         if (request.getOpenedWithdrawalRestricted() != null) {
             product.setOpenedWithdrawalRestricted(request.getOpenedWithdrawalRestricted());
-        }
-
-        // 5. 상품정보제공고시 JSON 변환 (제공된 경우)
-        if (request.getProductNotice() != null) {
-            try {
-                String productNoticeJson = objectMapper.writeValueAsString(request.getProductNotice());
-                product.setProductNotice(productNoticeJson);
-            } catch (Exception e) {
-                log.error("상품정보제공고시 JSON 변환 실패", e);
-                throw new BusinessException(ErrorCode.INTERNAL_SERVER_ERROR);
-            }
         }
 
         // 6. 이미지 업데이트 (제공된 경우)
@@ -997,6 +981,15 @@ public class ProductService {
                 .processingHistory(processingHistoryService.getHistoryItems(product.getProductId()))
                 .isRecommended(product.getIsRecommended())
                 .productNotice(product.getProductNotice())
+                .categoryPath(CategoryPaths.names(product.getCategory()))
+                .categoryLegacy(product.getCategory() != null && product.getCategory().isLegacy())
+                .noticeType(product.getNoticeType())
+                .noticeTypeLabel(product.getNoticeType().getLabel())
+                .noticeTypeOverridden(product.isNoticeTypeOverridden())
+                .productNoticeItems(noticeViews.items(product))
+                .openedWithdrawalRestricted(product.isOpenedWithdrawalRestricted())
+                .withdrawalRestrictionNotice(WithdrawalRestrictionPolicy.noticeOf(
+                        product.isOpenedWithdrawalRestricted(), product.getNoticeType()))
                 .description(product.getDescription())
                 .createdAt(createdAtStr)
                 .optionGroups(optionGroups)
@@ -1158,6 +1151,7 @@ public class ProductService {
                 || request.getGender() != null
                 || request.getDescription() != null
                 || request.getProductNotice() != null
+                || request.getNoticeType() != null
                 || request.getRepresentativeImageUrl() != null
                 || request.getCoverImageUrls() != null;
     }

@@ -1,5 +1,7 @@
 package showroomz.api.common.thread.dto;
 
+import showroomz.domain.message.type.ParticipantType;
+import showroomz.domain.groupbuy.type.GroupBuyStatus;
 import showroomz.domain.message.service.MessageCardReader;
 import showroomz.domain.proposal.type.ProposalSendStatus;
 
@@ -107,19 +109,21 @@ public record MessageCardResponse(
                                  @Schema(example = "application/pdf") String contentType) {
     }
 
-    @Schema(name = "ThreadEventDetail", description = "스레드 자동 안내 — 양쪽 같은 문장 · 금액 · 계좌 · 세금 수치 없음")
+    @Schema(name = "ThreadEventDetail", description = "스레드 자동 안내 — 금액 · 계좌 · 세금 수치 없음. 콘텐츠 초안 회신(E16)만 보는 쪽마다 문장이 다르다")
     public record EventDetail(
             @Schema(description = "이벤트 코드(ThreadEventCode)", example = "SETTLEMENT_CONFIRMED") String eventCode,
-            @Schema(description = "기획 표 번호(E1 ~ E15) — 표 확정 전에는 null", nullable = true) String eventNumber,
-            @Schema(description = "할 일이 남은 안내 — true 만 안 읽음 수에 든다") boolean actionable,
-            @Schema(description = "안내 문장(잠정)", example = "정산이 확정됐어요.") String text,
+            @Schema(description = "기획 표 번호(E1 ~ E16) — 운영팀 채널 안내는 null", nullable = true) String eventNumber,
+            @Schema(description = "보는 쪽에 할 일이 남은 안내 — true 만 안 읽음 수에 든다. 상대의 할 일이면 false") boolean actionable,
+            @Schema(description = "안내 문장(보는 쪽 기준)", example = "「겨울 보습 라인」 정산이 확정됐어요") String text,
             @Schema(description = "링크 대상 — CONTRACT · GROUP_BUY · SETTLEMENT · 운영팀 채널 안내는 null", nullable = true) String linkType,
             @Schema(description = "링크 대상 id", nullable = true) Long linkId,
             @Schema(description = "링크 대상 표기 번호(계약번호 · 공구번호 · 정산번호)", nullable = true) String linkNumber) {
 
-        public static EventDetail of(MessageCardPayload.ThreadEvent event) {
-            return event == null ? null : new EventDetail(event.eventCode(), event.eventNumber(), event.actionable(),
-                    event.text(), event.linkType(), event.linkId(), event.linkNumber());
+        /** @param viewer 보는 쪽 — 어드민은 null(공통 문장 · 어느 쪽이든 할 일이면 true) */
+        public static EventDetail of(MessageCardPayload.ThreadEvent event, ParticipantType viewer) {
+            return event == null ? null : new EventDetail(event.eventCode(), event.eventNumber(),
+                    event.actionableFor(viewer), event.textFor(viewer), event.linkType(), event.linkId(),
+                    event.linkNumber());
         }
     }
 
@@ -127,7 +131,7 @@ public record MessageCardResponse(
     public record Detail(
             @Schema(description = "[재발송 요청] 요청자 — SELLER(브랜드) · CREATOR(인플루언서)", example = "CREATOR")
             String requesterType,
-            @Schema(description = "[재발송 요청] 요청자 이름(브랜드명 · 쇼룸명)", example = "뷰티_소연") String requesterName,
+            @Schema(description = "[재발송 요청] 요청자 이름(브랜드명 · 쇼룸명)", example = "뷰티 소연") String requesterName,
             @Schema(description = "[재발송 요청] 요청 시각", example = "2026-08-14T08:50:00") LocalDateTime requestedAt,
             @Schema(description = "[직권 취소] 사유 — 사유 라벨 + 운영자가 적은 메모", example = "공구 일정 변경 — 조건 재협의")
             String reasonLabel,
@@ -160,12 +164,23 @@ public record MessageCardResponse(
             @Schema(description = "[직권 중단] 이 채널의 상대 당사자 — SELLER(브랜드) · CREATOR(인플루언서). 상대에게 통지가 가지 않았거나 "
                     + "옛 카드면 null", example = "SELLER", nullable = true) String counterpartyType,
             @Schema(description = "[직권 중단] 상대 당사자 이름(브랜드명 · 쇼룸명) — 「브랜드(퓨어랩)에도 같은 통지가 갔습니다」. 옛 카드면 null",
-                    example = "퓨어랩", nullable = true) String counterpartyName) {
+                    example = "퓨어랩", nullable = true) String counterpartyName,
+            @Schema(description = "[해지 동의] 계약 체결일", nullable = true) LocalDateTime contractEstablishedAt,
+            @Schema(description = "[해지 동의] 해지 사유 코드", example = "MUTUAL_AGREEMENT", nullable = true) String reasonCode,
+            @Schema(description = "[해지 동의] 공구의 지금 상태 — 공구가 아직 만들어지지 않았으면 없음", example = "READY", nullable = true)
+            GroupBuyStatus groupBuyStatus,
+            @Schema(description = "[해지 동의] 공구 상태 이름", example = "준비완료", nullable = true) String groupBuyStatusLabel,
+            @Schema(description = "[해지 동의] 공구 시작 시각", nullable = true) LocalDateTime groupBuyStartAt) {
 
-        public static NoticeDetail of(MessageCardPayload.Notice n) {
+        /** @param state 공구의 지금 상태 — 해지 동의 카드만, 그 밖은 null */
+        public static NoticeDetail of(MessageCardPayload.Notice n, MessageCardReader.GroupBuyCardState state) {
             return n == null ? null : new NoticeDetail(n.kind(), n.body(), n.groupBuyClosed(), n.groupBuyId(),
                     n.groupBuyNumber(), n.reasonClause(), n.reasonClauseLabel(), n.executeScheduledAt(),
-                    n.appealDeadlineAt(), n.counterpartyNoticed(), n.counterpartyType(), n.counterpartyName());
+                    n.appealDeadlineAt(), n.counterpartyNoticed(), n.counterpartyType(), n.counterpartyName(),
+                    n.contractEstablishedAt() != null || state == null ? n.contractEstablishedAt()
+                            : state.contractEstablishedAt(), n.reasonCode(),
+                    state == null ? null : state.status(), state == null ? null : state.status().getLabel(),
+                    state == null ? null : state.startAt());
         }
     }
 
@@ -258,15 +273,11 @@ public record MessageCardResponse(
             boolean respondable) {
     }
 
-    /** 응답 버튼이 없는 화면(답할 수 있는 제안이 없음) — 정산 조정 카드의 {@code respondable}은 false. */
-    public static MessageCardResponse from(CardView view) {
-        return from(view, null);
-    }
-
     /**
+     * @param viewer 보는 쪽 — 자동 안내의 문장 · 할 일 · 톤을 고른다
      * @param respondableProposalId 뷰어가 지금 답할 수 있는 제안 id — 이 카드가 그 제안의 카드면 {@code respondable = true}
      */
-    public static MessageCardResponse from(CardView view, Long respondableProposalId) {
+    public static MessageCardResponse from(CardView view, Long respondableProposalId, ParticipantType viewer) {
         if (view == null) {
             return null;
         }
@@ -283,8 +294,10 @@ public record MessageCardResponse(
                     action, null, null, null);
         }
         if (view.event() != null) {
-            return new MessageCardResponse(view.cardType(), view.title(), view.tone(), null, null, null,
-                    new Detail(null, null, null, null, null, null, null, null, null), null, EventDetail.of(view.event()), null, null);
+            EventDetail event = EventDetail.of(view.event(), viewer);
+            return new MessageCardResponse(view.cardType(), event.text() == null ? view.title() : event.text(),
+                    event.actionable() ? MessageCardTone.WARNING : MessageCardTone.NEUTRAL, null, null, null,
+                    new Detail(null, null, null, null, null, null, null, null, null), null, event, null, null);
         }
         if (view.connectionRequest() != null || view.proposalSend() != null || view.proposalState() != null) {
             return new MessageCardResponse(view.cardType(), view.title(), view.tone(), null, null, null,
@@ -297,13 +310,13 @@ public record MessageCardResponse(
                 ? new Detail(view.requesterType(), view.requesterName(), view.requestedAt(), null, null, null, null, null, null)
                 : view.notice() != null
                 ? new Detail(view.requesterType(), view.requesterName(), view.requestedAt(), view.reasonLabel(),
-                        view.processedAt(), null, null, null, NoticeDetail.of(view.notice()))
+                        view.processedAt(), null, null, null, NoticeDetail.of(view.notice(), view.groupBuyState()))
                 : new Detail(null, null, null, view.reasonLabel(), view.processedAt(), true, null,
                         SanctionDetail.of(view.sanction(), view.processedAt()), null);
         Action action = view.actionState() == null ? null
                 : new Action(RESEND_NOTICE, view.actionState(), view.doneAt(), null, false);
         return new MessageCardResponse(view.cardType(), view.title(), view.tone(), view.contractId(),
-                view.contractNumber(), view.groupBuyTitle(), detail, action, EventDetail.of(view.event()), null, null);
+                view.contractNumber(), view.groupBuyTitle(), detail, action, null, null, null);
     }
 
     public static final String RESEND_NOTICE = "RESEND_NOTICE";

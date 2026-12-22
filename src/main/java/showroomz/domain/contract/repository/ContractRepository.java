@@ -305,6 +305,12 @@ public interface ContractRepository extends JpaRepository<Contract, Long>, Contr
             + "AND c.creatorSignedAt IS NOT NULL AND c.brandSignedAt IS NULL")
     long countSigningAwaitingBrand(@Param("marketId") Long marketId);
 
+    /** 파트너 홈 첫 공구 가이드(1220 X-2) — 그 상태의 계약 중 가장 최근 것부터. */
+    @Query("SELECT c FROM Contract c WHERE c.market.id = :marketId AND c.deletedAt IS NULL AND c.status = :status "
+            + "ORDER BY c.modifiedAt DESC, c.id DESC")
+    List<Contract> findGuideCandidates(@Param("marketId") Long marketId, @Param("status") ContractStatus status,
+                                       Pageable pageable);
+
     /** 파트너 홈 「계약 진행」(1017 설계서 4-1) — 체결 전 진행 상태 · 공구 시작일 순. 상대 쇼룸을 함께 읽는다. */
     @Query("SELECT c FROM Contract c JOIN FETCH c.creator WHERE c.market.id = :marketId AND c.deletedAt IS NULL "
             + "AND c.status IN :statuses ORDER BY c.groupBuyStartAt ASC, c.id ASC")

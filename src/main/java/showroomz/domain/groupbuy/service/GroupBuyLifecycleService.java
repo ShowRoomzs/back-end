@@ -44,7 +44,6 @@ public class GroupBuyLifecycleService {
     private final ProductGroupBuyStatusSynchronizer productSynchronizer;
     private final GroupBuyPostExposure postExposure;
     private final GroupBuyNotifier notifier;
-    private final showroomz.domain.message.service.ThreadEventPublisher threadEvents;
     private final GroupBuyTerminator terminator;
     private final GroupBuyProperties properties;
     private final showroomz.domain.contract.repository.ContractTerminationRequestRepository terminationRequestRepository;
@@ -96,12 +95,6 @@ public class GroupBuyLifecycleService {
         postExposure.sync(groupBuy, now);
         productSynchronizer.resync(groupBuy);
         notifier.notifyBothParties(groupBuy, "OPENED");
-        // 1:1 스레드 자동 안내(12-10 2-4) — 공구 시작.
-        if (groupBuy.getCreator() != null) {
-            threadEvents.publishPair(groupBuy.getMarket().getId(), groupBuy.getCreator().getId(),
-                    showroomz.domain.message.type.ThreadEventCode.GROUP_BUY_STARTED, groupBuyId, groupBuy.getGroupBuyNumber(),
-                    String.valueOf(groupBuyId), null);
-        }
         // 오픈되면 해지 요청은 닫힌다 — 그 뒤는 공구 중단 요청이다(1021 설계서 1-4 · 파트너 08 C9 안내). 조건부 UPDATE 가 영속성 컨텍스트를
         // 비우므로 공구 엔티티를 다 쓴 뒤에 부른다.
         terminationRequestRepository.lapseByGroupBuy(groupBuyId, now);

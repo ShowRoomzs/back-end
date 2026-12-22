@@ -509,6 +509,8 @@ class AdminBrandSanctionIntegrationTest extends AdminBrandTestSupport {
     private Map<String, Object> productBody() {
         Long categoryId = jdbc.queryForObject("SELECT category_id FROM product WHERE product_id = ?", Long.class,
                 cream.getProductId());
-        return Map.of("categoryId", categoryId, "name", "정지 중 신상품", "regularPrice", 20_000);
+        Map<String, String> notice = showroomz.domain.product.type.ProductNoticeType.COSMETICS.getFields().stream()
+                .collect(java.util.stream.Collectors.toMap(f -> f.key(), f -> "상품상세 참조"));
+        return Map.of("categoryId", categoryId, "name", "정지 중 신상품", "regularPrice", 20_000, "productNotice", notice);
     }
 }

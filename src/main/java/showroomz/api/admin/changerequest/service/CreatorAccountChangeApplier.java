@@ -1,5 +1,7 @@
 package showroomz.api.admin.changerequest.service;
 
+import showroomz.domain.message.service.ThreadEventPublisher;
+import showroomz.domain.message.type.ThreadEventCode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import showroomz.domain.bank.entity.Bank;
@@ -40,6 +42,7 @@ public class CreatorAccountChangeApplier {
     private final PayoutHoldTransitions payoutHolds;
     private final MemberNotifier notifier;
     private final PersonalDataCipher cipher;
+    private final ThreadEventPublisher threadEvents;
 
     /** 요청 행의 암호문을 읽으므로 {@code request.approve} 보다 먼저 부른다. */
     public void apply(ChangeRequest request, LocalDateTime now) {
@@ -66,6 +69,8 @@ public class CreatorAccountChangeApplier {
         Long creatorId = request.getCreator().getId();
         String code = request.getRequestCode();
         AfterCommit.run(() -> notifier.accountChangeApproved(creatorId, code));
+        threadEvents.publishOperator(creatorId, ThreadEventCode.ACCOUNT_CHANGE_APPROVED, request.getId(),
+                String.valueOf(request.getId()));
     }
 
     /** 반려 — 기존 계좌 그대로 · 요청 때 건 보류를 푼다(기존 계좌가 확인 실패 상태면 그 보류는 남는다). */
@@ -79,5 +84,7 @@ public class CreatorAccountChangeApplier {
         String code = request.getRequestCode();
         String label = reason.descriptionFor(request.getType());
         AfterCommit.run(() -> notifier.accountChangeRejected(creatorId, code, label));
+        threadEvents.publishOperator(creatorId, ThreadEventCode.ACCOUNT_CHANGE_REJECTED, request.getId(),
+                String.valueOf(request.getId()));
     }
 }

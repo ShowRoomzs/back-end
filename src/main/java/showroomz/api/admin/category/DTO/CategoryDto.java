@@ -33,6 +33,9 @@ public class CategoryDto {
 
         @Schema(description = "부모 카테고리 ID (2depth 이상 카테고리 생성 시 필수)", example = "2")
         private Long parentId;
+
+        @Schema(description = "기본 고시 양식 — 소분류에 정한다. 생략하면 화장품", example = "COSMETICS", nullable = true)
+        private showroomz.domain.product.type.ProductNoticeType noticeType;
     }
 
     @Getter
@@ -78,6 +81,9 @@ public class CategoryDto {
 
         @Schema(description = "카테고리 필터 매핑")
         private java.util.List<FilterMappingRequest> filters;
+
+        @Schema(description = "기본 고시 양식 — 소분류에 정한다. 생략하면 그대로 · 이미 등록된 상품의 양식은 바뀌지 않는다", example = "COSMETICS", nullable = true)
+        private showroomz.domain.product.type.ProductNoticeType noticeType;
     }
 
     @Getter
@@ -117,6 +123,48 @@ public class CategoryDto {
 
         @Schema(description = "연결된 필터 목록")
         private java.util.List<FilterInfo> filters;
+
+        @Schema(description = "옛 카테고리인가 — 상품이 남아 있는 동안만 목록에 나온다", example = "false")
+        private boolean legacy;
+
+        @Schema(description = "고시 양식 — 파트너센터 목록의 소분류에만 있다", nullable = true)
+        private NoticeInfo notice;
+    }
+
+    @Getter
+    @Setter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    @Schema(description = "소분류의 고시 양식")
+    public static class NoticeInfo {
+        @Schema(description = "기본 양식 — 소분류를 고르면 바로 적용한다", example = "PROCESSED_FOOD")
+        private showroomz.domain.product.type.ProductNoticeType type;
+
+        @Schema(description = "기본 양식 이름", example = "가공식품")
+        private String label;
+
+        @Schema(description = "품목에 따라 바뀔 수 있는 양식 — 있으면 「이 품목은 양식이 바뀔 수 있어요」", example = "AGRICULTURAL", nullable = true)
+        private showroomz.domain.product.type.ProductNoticeType alternativeType;
+
+        @Schema(description = "바뀌는 경우 안내 문구", example = "손질 · 냉동만 한 원물이면 농수축산물 양식을 써요.", nullable = true)
+        private String guide;
+
+        @Schema(description = "추가 칸 규칙 — 있으면 양식의 `ruleFields` 에서 이 규칙의 칸을 쓴다", example = "KC_REQUIRED", nullable = true)
+        private showroomz.domain.product.type.ProductNoticeExtraRule extraRule;
+    }
+
+    @Schema(description = "카테고리 상품 이동 요청")
+    public record MoveProductsRequest(
+            @jakarta.validation.constraints.NotNull(message = "옮길 소분류를 골라 주세요.")
+            @Schema(description = "옮길 새 소분류 ID", example = "412") Long targetCategoryId) {
+    }
+
+    @Schema(description = "카테고리 상품 이동 결과")
+    public record MoveProductsResponse(
+            @Schema(description = "원래 카테고리 ID", example = "7") Long categoryId,
+            @Schema(description = "옮긴 소분류 ID", example = "412") Long targetCategoryId,
+            @Schema(description = "옮긴 상품 수(삭제한 상품 포함)", example = "12") int movedCount) {
     }
 
     @Getter

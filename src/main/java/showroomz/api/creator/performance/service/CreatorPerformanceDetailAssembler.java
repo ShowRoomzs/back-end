@@ -2,6 +2,7 @@ package showroomz.api.creator.performance.service;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+import showroomz.api.common.performance.service.PerformanceDailyViews;
 import showroomz.api.creator.performance.dto.CreatorPerformanceDto;
 import showroomz.api.creator.performance.type.CreatorPerformanceStatus;
 import showroomz.api.creator.performance.type.RewardStage;
@@ -9,6 +10,7 @@ import showroomz.domain.groupbuy.entity.GroupBuy;
 import showroomz.domain.groupbuy.service.port.GroupBuyThreadGateway;
 import showroomz.domain.member.creator.entity.Creator;
 import showroomz.domain.member.creator.type.CreatorBusinessType;
+import showroomz.domain.performance.service.PerformanceDetailFacts;
 import showroomz.domain.performance.service.PerformanceFacts;
 import showroomz.domain.performance.type.PerformanceSource;
 import showroomz.domain.performance.type.PerformanceTone;
@@ -48,7 +50,8 @@ public class CreatorPerformanceDetailAssembler {
     private final SettlementAdjustmentReader adjustmentReader;
     private final GroupBuyThreadGateway threadGateway;
 
-    public CreatorPerformanceDto.Detail assemble(GroupBuy groupBuy, Creator creator, PerformanceFacts f) {
+    public CreatorPerformanceDto.Detail assemble(GroupBuy groupBuy, Creator creator, PerformanceDetailFacts d) {
+        PerformanceFacts f = d.facts();
         CreatorPerformanceStatus status = CreatorPerformanceStatus.of(f.status());
         RewardStage stage = RewardStage.of(status);
         boolean estimated = f.projected();
@@ -95,9 +98,9 @@ public class CreatorPerformanceDetailAssembler {
                 notice(status, f, adjustment, agreed, s),
                 new CreatorPerformanceDto.RewardBar(salesMoney, fixedMoney, totalMoney),
                 kpi,
-                traffic(f),
+                traffic(d),
                 funnel(f, estimated),
-                sales(f, estimated, agreedDelta),
+                sales(d, estimated, agreedDelta),
                 new CreatorPerformanceDto.Consumers(estimated, buyers, buyers - repeat, repeat, followerBuyers,
                         Percent.oneDecimal(followerBuyers, buyers),
                         CreatorPerformanceDistribution.of(f.buyers().stream()
@@ -107,7 +110,9 @@ public class CreatorPerformanceDetailAssembler {
                 followers(f, estimated),
                 reward(f, stage, status, s, adjustment, agreed, originalReward, finalReward, totalReward, creator),
                 new CreatorPerformanceDto.Recollaboration(groupBuy.getMarket().getId(),
-                        threadGateway.findPairThreadId(groupBuy).orElse(null)));
+                        threadGateway.findPairThreadId(groupBuy).orElse(null)),
+                PerformanceDailyViews.daily(d), d.ordersClosedAt(), d.settlementConfirmedAt(),
+                status == CreatorPerformanceStatus.SETTLED);
     }
 
     private static CreatorPerformanceDto.Header header(GroupBuy g, PerformanceFacts f, CreatorPerformanceStatus status) {
@@ -147,7 +152,8 @@ public class CreatorPerformanceDetailAssembler {
         return null;
     }
 
-    private static CreatorPerformanceDto.Traffic traffic(PerformanceFacts f) {
+    private static CreatorPerformanceDto.Traffic traffic(PerformanceDetailFacts d) {
+        PerformanceFacts f = d.facts();
         PerformanceFacts.Traffic t = f.traffic();
         Map<PerformanceSource, Long> bySource = t.visitorsBySource();
         List<CreatorPerformanceDto.SourceItem> sources = new ArrayList<>();
@@ -160,7 +166,7 @@ public class CreatorPerformanceDetailAssembler {
         CreatorPerformanceDto.PostBlock post = p == null ? null : new CreatorPerformanceDto.PostBlock(p.postId(),
                 p.impressionCount(), p.uniqueViewerCount(), p.productViewCount(),
                 Percent.oneDecimal(p.productViewCount(), p.impressionCount()), p.orderCount(),
-                Percent.oneDecimal(p.orderCount(), p.productViewCount()), p.likeCount(), null);
+                Percent.oneDecimal(p.orderCount(), p.productViewCount()), p.likeCount(), null, PerformanceDailyViews.post(d));
         return new CreatorPerformanceDto.Traffic(t.visitorCount(), sources, post);
     }
 
@@ -173,11 +179,21 @@ public class CreatorPerformanceDetailAssembler {
                 Percent.oneDecimal(o.confirmedCount(), visitors), estimated, Percent.oneDecimal(o.orderCount(), visitors));
     }
 
-    private static CreatorPerformanceDto.Sales sales(PerformanceFacts f, boolean estimated, Long agreedDelta) {
-        List<CreatorPerformanceDto.ProductRow> rows = f.products().stream()
-                .map(p -> new CreatorPerformanceDto.ProductRow(p.productId(), p.productName(), p.detailViewCount(),
-                        p.orderCount(), p.confirmedQuantity(), p.confirmedAmount(), p.rewardRate(), p.rewardAmount()))
-                .toList();
+    private static CreatorPerformanceDto.Sales sales(PerformanceDetailFacts d, boolean estimated, Long agreedDelta) {
+        PerformanceFacts f = d.facts();
+        long allQuantity = f.orders().confirmedQuantity();
+        List<CreatorPerformanceDto.ProductRow> rows = new ArrayList<>();
+        for (int i = 0; i < f.products().size(); i++) {
+            PerformanceFacts.ProductLine p = f.products().get(i);
+            PerformanceDetailFacts.ProductInfo info = d.products().get(i);
+            rows.add(new CreatorPerformanceDto.ProductRow(p.productId(), p.productName(), p.detailViewCount(),
+                    p.orderCount(), p.confirmedQuantity(), p.confirmedAmount(), p.rewardRate(), p.rewardAmount(),
+                    info.regularPrice(), info.groupBuyPrice(), info.discountRate(),
+                    Percent.oneDecimal(p.confirmedQuantity(), allQuantity),
+                    info.options().stream().map(o -> new CreatorPerformanceDto.OptionRow(o.variantId(), o.name(),
+                            o.extraPrice(), o.orderCount(), o.confirmedQuantity(), o.confirmedAmount(), o.rewardAmount(),
+                            Percent.oneDecimal(o.confirmedQuantity(), p.confirmedQuantity()))).toList()));
+        }
         return new CreatorPerformanceDto.Sales(estimated, rows, f.orders().contractRewardAmount(), agreedDelta,
                 CreatorPerformanceHighlights.of(rows, estimated));
     }

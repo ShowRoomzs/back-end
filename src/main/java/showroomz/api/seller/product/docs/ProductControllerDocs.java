@@ -27,9 +27,14 @@ public interface ProductControllerDocs {
             summary = "상품 등록",
             description = "백스테이지 관리자가 새로운 상품을 등록합니다. 카테고리, 가격, 옵션 조합(재고/판매가), 이미지, 상세 설명 및 공시 정보를 포함합니다.\n\n" +
                     "**필수 항목:**\n" +
-                    "- categoryId: 카테고리 ID\n" +
+                    "- categoryId: 카테고리 ID — 소분류만(옛 카테고리 · 대 · 중분류는 400 `CATEGORY_NOT_SELECTABLE`)\n" +
+                    "- productNotice: 고시 칸. 양식의 필수 칸을 모두 적습니다(빠지면 400 `PRODUCT_NOTICE_REQUIRED` · 양식에 없는 칸은 400 `INVALID_INPUT`)\n" +
                     "- name: 상품명\n" +
                     "- regularPrice: 판매가 (정가). 할인가는 계약 단계에서 결정됩니다.\n\n" +
+                    "**고시 양식 (1220 · AE):**\n" +
+                    "- `noticeType` 을 생략하면 소분류 기본 양식입니다. [고시 양식 안내]에서 다른 양식을 골랐을 때만 보냅니다(22종 모두 가능 · 사유 없음 · 「직접 변경」 기록이 남음)\n" +
+                    "- 양식별 칸 목록은 `GET /v1/seller/products/notice-forms`, 소분류의 기본 양식은 `GET /v1/seller/category` 의 `notice`\n" +
+                    "- `openedWithdrawalRestricted` 를 생략하면 화장품 양식만 켜집니다\n\n" +
                     "**옵션 / 재고:**\n" +
                     "- 옵션 없는 상품: `optionGroups`·`variants` 생략(또는 빈 배열)하고 `stock`만 입력\n" +
                     "- 옵션 있는 상품: `optionGroups` + `variants`를 함께 전달 (`variants[].stock`에 조합별 재고)\n" +
@@ -481,7 +486,9 @@ public interface ProductControllerDocs {
                     "- representativeImageUrl: 대표 이미지 URL\n" +
                     "- coverImageUrls: 커버 이미지 URL 목록\n" +
                     "- description: 상세 설명\n" +
-                    "- productNotice: 상품정보제공고시\n" +
+                    "- categoryId · noticeType: 공구에 연결된 상품(`groupBuyStatus` ≠ NOT_CONNECTED)이면 진열 여부와 관계없이 바꿀 수 없습니다 — 409 `PRODUCT_CATEGORY_LOCKED`(같은 값을 보내는 것은 괜찮습니다)\n" +
+                    "- productNotice: 상품정보제공고시 — 보내면 전체를 덮어쓰고 필수 칸을 검사합니다. 양식이 달라지면 함께 보내야 합니다(400 `PRODUCT_NOTICE_REQUIRED`)\n" +
+                    "- openedWithdrawalRestricted: 반품 제한 체크 — 진열 중 공구 진행 상품은 바꿀 수 없습니다\n" +
                     "- optionGroups: 옵션 그룹 목록 (variants와 함께 제공해야 함)\n" +
                     "- variants: 옵션 목록 (optionGroups와 함께 제공 시 옵션 전체 교체, variants만 제공 시 재고만 갱신)\n\n" +
                     "**주의사항:**\n" +
@@ -1045,5 +1052,25 @@ public interface ProductControllerDocs {
     ResponseEntity<ProductDto.BatchUpdateResponse> batchUpdateDisplayStatus(
             @RequestBody ProductDto.BatchDisplayStatusRequest request
     );
-}
 
+    @Operation(
+            summary = "고시 양식 목록 (22종)",
+            description = """
+                    상품 정보 제공 고시 양식별 칸 목록입니다. 상품 등록 · 수정 화면이 소분류에 맞는 칸을 그릴 때 씁니다. 내용이 바뀌지 않으므로 한 번 받아 두고 씁니다.
+
+                    **권한:** SELLER
+
+                    - 소분류의 기본 양식 · 바뀔 수 있는 양식은 `GET /v1/seller/category` 의 `notice` 에 있습니다.
+                    - 소분류에 `notice.extraRule` 이 있고 고른 양식의 `ruleFields` 에 같은 규칙이 있으면 `fields` 대신 그 칸을 그립니다(아동복 KC 인증 · 의약외품 허가번호 · 사료 표시).
+                    - 칸은 모두 글 입력입니다. `multiline` 이면 여러 줄 입력입니다.
+                    - 양식을 바꿀 때 `key` 가 같은 칸은 적은 내용을 남기고, 나머지는 지웁니다.
+                    """)
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "양식 22종"),
+            @ApiResponse(responseCode = "401", description = "인증 실패",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "403", description = "판매자 권한 없음",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    ResponseEntity<java.util.List<showroomz.api.common.product.dto.ProductNoticeDto.Form>> getNoticeForms();
+}

@@ -84,6 +84,8 @@ public class SellerBasicInfoService {
                 .taxEmail(seller.getTaxEmail())
                 .brandSiteUrl(market.getBrandSiteUrl())
                 .representativeBirthdateRegistered(seller.getRepresentativeBirthdateEnc() != null)
+                .representativeBirthdate(seller.getRepresentativeBirthdateEnc() == null ? null
+                        : RepresentativeBirthdates.display(personalDataCipher.decrypt(seller.getRepresentativeBirthdateEnc())))
                 .reviewDocuments(buildReviewDocuments(seller))
                 .changeRequest(brandChangeRequestService.getBanner(sellerEmail, ChangeRequestType.BUSINESS_INFO))
                 .build();
@@ -100,7 +102,12 @@ public class SellerBasicInfoService {
             market.setBrandSiteUrl(normalizeBlank(request.getBrandSiteUrl()));
         }
         String birthdate = RepresentativeBirthdates.normalize(request.getRepresentativeBirthdate(), KstDates.today());
-        if (birthdate != null) {
+        if (birthdate != null && seller.getRepresentativeBirthdateEnc() != null) {
+            // 등록된 값은 변경 요청으로만 바꾼다(1220 V-1 · V-4) — 같은 값이면 그대로 둔다. 비어 있던 브랜드의 첫 입력만 여기서 받는다.
+            if (!birthdate.equals(personalDataCipher.decrypt(seller.getRepresentativeBirthdateEnc()))) {
+                throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE, "대표자 생년월일은 사업자 정보 변경 요청으로 바꿀 수 있습니다.");
+            }
+        } else if (birthdate != null) {
             // PG 지급대행 서브몰 필수값(60 이니시스 전환 계획서 D-4) — 계좌 · 주민번호와 같이 암호화해 둔다. 「정산 정보 미입력」 보류는
             // 지급 배치 앞단이 서브몰을 다시 등록하며 푼다.
             seller.updateRepresentativeBirthdateEnc(personalDataCipher.encrypt(birthdate));
@@ -221,7 +228,7 @@ public class SellerBasicInfoService {
                 .jejuSurcharge(market.getJejuSurcharge())
                 .remoteAreaSurcharge(market.getRemoteAreaSurcharge())
                 .withdrawalRestrictionNotice(market.getWithdrawalRestrictionNotice())
-                .withdrawalRestrictionNoticeShown(showroomz.domain.product.type.WithdrawalRestrictionPolicy.noticeOf(true))
+                .withdrawalRestrictionNoticeShown(showroomz.domain.product.type.WithdrawalRestrictionPolicy.DEFAULT_NOTICE)
                 .build();
     }
 

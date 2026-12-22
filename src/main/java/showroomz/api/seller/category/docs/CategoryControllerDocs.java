@@ -18,7 +18,9 @@ public interface CategoryControllerDocs {
 
     @Operation(
             summary = "전체 카테고리 조회",
-            description = "판매자가 상품 등록 시 사용할 수 있는 전체 카테고리 목록을 조회합니다.\n\n" +
+            description = "판매자가 상품 등록 시 고를 수 있는 카테고리(대 · 중 · 소)를 순서대로 조회합니다. 옛 카테고리는 나오지 않습니다.\n\n" +
+                    "- 소분류에는 `notice`(기본 고시 양식 · 바뀔 수 있는 양식 · 안내 문구 · 추가 칸 규칙)가 붙습니다. 대 · 중분류는 `null` 입니다.\n" +
+                    "- `notice.alternativeType` 이 있으면 「이 품목은 양식이 바뀔 수 있어요」를 보여 줍니다.\n\n" +
                     "**권한:** SELLER\n" +
                     "**요청 헤더:** Authorization: Bearer {accessToken}"
     )
@@ -35,24 +37,25 @@ public interface CategoryControllerDocs {
                                             value = "[\n" +
                                                     "  {\n" +
                                                     "    \"categoryId\": 1,\n" +
-                                                    "    \"name\": \"옷\",\n" +
+                                                    "    \"name\": \"패션\",\n" +
                                                     "    \"order\": 1,\n" +
                                                     "    \"iconUrl\": \"https://example.com/icon/clothing.png\",\n" +
                                                     "    \"parentId\": null\n" +
                                                     "  },\n" +
                                                     "  {\n" +
                                                     "    \"categoryId\": 2,\n" +
-                                                    "    \"name\": \"상의\",\n" +
+                                                    "    \"name\": \"여성 의류\",\n" +
                                                     "    \"order\": 1,\n" +
                                                     "    \"iconUrl\": null,\n" +
                                                     "    \"parentId\": 1\n" +
                                                     "  },\n" +
                                                     "  {\n" +
                                                     "    \"categoryId\": 3,\n" +
-                                                    "    \"name\": \"하의\",\n" +
-                                                    "    \"order\": 2,\n" +
+                                                    "    \"name\": \"니트\",\n" +
+                                                    "    \"order\": 3,\n" +
                                                     "    \"iconUrl\": null,\n" +
-                                                    "    \"parentId\": 1\n" +
+                                                    "    \"parentId\": 2,\n" +
+                                                    "    \"notice\": {\"type\": \"CLOTHING\", \"label\": \"의류\", \"alternativeType\": null, \"guide\": null, \"extraRule\": null}\n" +
                                                     "  }\n" +
                                                     "]"
                                     )

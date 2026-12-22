@@ -235,6 +235,15 @@ public class ProductDto {
         @Schema(description = "상품정보제공고시 (JSON 객체) — 상세정보 탭의 규격 표와 판매자 정보 탭의 고시 표에 함께 쓰인다")
         private JsonNode productNotice;
 
+        @Schema(description = "고시 양식", example = "COSMETICS")
+        private showroomz.domain.product.type.ProductNoticeType noticeType;
+
+        @Schema(description = "고시 양식 이름", example = "화장품")
+        private String noticeTypeLabel;
+
+        @Schema(description = "고시 표에 그릴 줄 — 칸 이름 · 순서는 양식에 따라 다르다. 품목이 늘어 `productNotice` 의 키를 앱에서 이름으로 바꾸지 말고 이 목록을 그대로 그린다")
+        private List<showroomz.api.common.product.dto.ProductNoticeDto.Item> productNoticeItems;
+
         @Schema(description = "옵션 그룹 목록 (옵션 시트의 드롭다운)")
         private List<OptionGroupInfo> optionGroups;
 

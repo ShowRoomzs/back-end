@@ -57,6 +57,7 @@ public interface MessageRepository extends JpaRepository<Message, Long> {
            "    AND p.participantType = :participantType AND p.participantId = :participantId " +
            "LEFT JOIN Message m ON m.thread = t " +
            "    AND (p.lastReadMessageId IS NULL OR m.id > p.lastReadMessageId) AND m.actionable = true " +
+           "    AND (m.actionableFor IS NULL OR m.actionableFor = :participantType) " +
            "    AND NOT (m.senderType = :participantType AND m.senderId = :participantId) " +
            "WHERE t.id IN :threadIds " +
            "GROUP BY t.id")
@@ -92,6 +93,14 @@ public interface MessageRepository extends JpaRepository<Message, Long> {
            "GROUP BY c.type")
     List<Object[]> sumUnreadForOperatorTeamByConnectionType(@Param("types") Collection<ConnectionType> types,
                                                             @Param("teamParticipantId") Long teamParticipantId);
+
+    /** 브랜드 운영팀 채널에 붙은 이 공구의 직권 중단 통지 카드 — 최신순. 알림이 카드 위치로 데려간다(22 알림 N6). */
+    @Query("SELECT m FROM Message m JOIN FETCH m.thread t JOIN t.connection c "
+            + "WHERE c.type = showroomz.domain.connection.type.ConnectionType.OPERATOR_MARKET AND c.market.id = :marketId "
+            + "AND m.refType = showroomz.domain.message.type.MessageRefType.GROUP_BUY_ADMIN_SUSPENSION "
+            + "AND m.refId IN (SELECT s.id FROM GroupBuyAdminSuspension s WHERE s.groupBuy.id = :groupBuyId) "
+            + "ORDER BY m.id DESC")
+    List<Message> findSuspensionNoticeCards(@Param("marketId") Long marketId, @Param("groupBuyId") Long groupBuyId);
 
     /** 보존 기간 경과 파기(연결 해제 + 1년) — 스레드의 메시지 전부. 첨부를 먼저 지운 뒤 부른다(FK). */
     @org.springframework.data.jpa.repository.Modifying(flushAutomatically = true, clearAutomatically = true)

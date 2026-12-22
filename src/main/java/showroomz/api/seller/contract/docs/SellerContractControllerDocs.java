@@ -61,7 +61,7 @@ public interface SellerContractControllerDocs {
                     content = @Content(schema = @Schema(implementation = PageResponse.class),
                             examples = @ExampleObject(value = """
                                     {"content":[{"contractId":128,"contractNumber":"CTR-20260813-001",
-                                      "title":"가을 앰플 신제품 공구","counterpartyName":"글로우_지민",
+                                      "title":"가을 앰플 신제품 공구","counterpartyName":"글로우 지민",
                                       "itemCount":2,"startAt":"2026-09-01T10:00:00","endAt":"2026-09-17T23:59:00",
                                       "createdAt":"2026-08-13T10:00:00","status":"REVIEW_PENDING",
                                       "statusLabel":"검토 대기","statusTone":"INFO","entryMode":"VIEW"}],
@@ -133,7 +133,7 @@ public interface SellerContractControllerDocs {
             @ApiResponse(responseCode = "200", description = "연결된 상대와 진열 상품 전체",
                     content = @Content(schema = @Schema(implementation = ContractFormSourcesResponse.class),
                             examples = @ExampleObject(value = """
-                                    {"counterparties":[{"creatorId":31,"showroomName":"글로우_지민",
+                                    {"counterparties":[{"creatorId":31,"showroomName":"글로우 지민",
                                       "connectionId":54,"profileImageUrl":null}],
                                      "products":[{"productId":87,"productName":"수분진정 세럼 30ml",
                                       "regularPrice":32000,"thumbnailUrl":null,
@@ -636,7 +636,7 @@ public interface SellerContractControllerDocs {
             @Parameter(description = "초안 제출 ID", example = "5") @PathVariable Long submissionId,
             @Valid @RequestBody showroomz.api.seller.contract.dto.ContractDraftRevisionRequest request);
 
-    @Operation(summary = "초안 승인 기록 삭제", description = "잘못 적은 기록을 지웁니다(행은 남습니다).")
+    @Operation(summary = "초안 승인 기록 삭제", description = "잘못 적은 기록을 지웁니다(행은 남습니다). **파트너센터 화면에서는 쓰지 않습니다** — 시안에 삭제 버튼이 없습니다.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "삭제 완료 — 상세(draftApprovals)",
                     content = @Content(schema = @Schema(implementation = ContractDetailResponse.class))),

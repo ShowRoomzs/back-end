@@ -68,7 +68,7 @@ class ChangeRequestApprovalFlowIntegrationTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.changeRequest.requestId").value(requestId))
                 .andExpect(jsonPath("$.changeRequest.status").value("PENDING"))
                 .andExpect(jsonPath("$.changeRequest.cancelable").value(true))
-                .andExpect(jsonPath("$.changeRequest.changedFieldLabels", contains("대표자명", "업태")));
+                .andExpect(jsonPath("$.changeRequest.changedFieldLabels", contains("대표자명", "대표자 생년월일", "업태")));
 
         // 3. 어드민 GNB 배지와 목록에 잡힌다
         mockMvc.perform(get("/v1/admin/change-requests/summary").header(HttpHeaders.AUTHORIZATION, opsToken))
@@ -87,6 +87,7 @@ class ChangeRequestApprovalFlowIntegrationTest extends IntegrationTestSupport {
         mockMvc.perform(get("/v1/seller/basic-info/business").header(HttpHeaders.AUTHORIZATION, brandToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.representativeName").value("이대표"))
+                .andExpect(jsonPath("$.representativeBirthdate").value("1990.01.02"))
                 .andExpect(jsonPath("$.businessCondition").value("제조업"))
                 .andExpect(jsonPath("$.changeRequest.status").value("APPROVED"))
                 .andExpect(jsonPath("$.changeRequest.cancelable").value(false))

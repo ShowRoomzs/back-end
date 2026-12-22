@@ -228,7 +228,7 @@ public interface OrderProductRepository extends JpaRepository<OrderProduct, Long
     @Query("SELECT new showroomz.domain.order.repository.PerformanceSourceRow("
             + "op.id, o.id, u.id, u.gender, u.birthday, o.paidAt, g.id, p.productId, op.quantity, op.returnedQuantity, "
             + "op.price, op.status, op.cancelType, g.fulfillmentStatus, g.cancelType, g.shipDueAt, g.shippedAt, "
-            + "g.deliveredAt, g.confirmedAt, g.returnCompletedAt, g.attributedPostId) "
+            + "g.deliveredAt, g.confirmedAt, g.returnCompletedAt, g.attributedPostId, v.variantId, op.optionName) "
             + "FROM OrderProduct op JOIN op.order o JOIN o.user u JOIN op.deliveryGroup g "
             + "JOIN op.variant v JOIN v.product p "
             + "WHERE g.groupBuy.id = :groupBuyId AND o.paidAt IS NOT NULL "

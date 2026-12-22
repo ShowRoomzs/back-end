@@ -134,6 +134,11 @@ public enum ErrorCode {
     CART_ITEM_NOT_PURCHASABLE(HttpStatus.BAD_REQUEST, "CART_ITEM_NOT_PURCHASABLE", "마감되었거나 품절되어 주문할 수 없는 상품입니다."),
     DUPLICATE_CATEGORY_NAME(HttpStatus.BAD_REQUEST, "DUPLICATE_CATEGORY_NAME", "이미 존재하는 카테고리명입니다."),
     CATEGORY_IN_USE(HttpStatus.BAD_REQUEST, "CATEGORY_IN_USE", "사용 중인 카테고리는 삭제할 수 없습니다."),
+    /* 카테고리 대 · 중 · 소와 고시 양식(수정요청 AE · 64 설계서 4절) */
+    CATEGORY_NOT_SELECTABLE(HttpStatus.BAD_REQUEST, "CATEGORY_NOT_SELECTABLE", "소분류까지 골라 주세요."),
+    PRODUCT_NOTICE_REQUIRED(HttpStatus.BAD_REQUEST, "PRODUCT_NOTICE_REQUIRED", "상품 정보 제공 고시를 적어 주세요."),
+    PRODUCT_CATEGORY_LOCKED(HttpStatus.CONFLICT, "PRODUCT_CATEGORY_LOCKED",
+            "공구에 연결된 상품이라 카테고리와 고시 양식을 바꿀 수 없어요. 공구가 끝나면 바꿀 수 있어요."),
 
     /* * 9. 은행 (Bank)
      */
@@ -529,6 +534,10 @@ public enum ErrorCode {
     // 파트너 성과 원가(48 파트너 성과 설계서 8절)
     /** 집계 중(정산 전) 원가 저장 — 확정 수량이 바뀌면 소계도 달라진다(D2). */
     PERFORMANCE_COST_LOCKED(HttpStatus.CONFLICT, "PERFORMANCE_COST_LOCKED", "집계가 끝나면 원가를 입력할 수 있습니다."),
+    /** 성과 보고서(63 설계서 6절) — 정산 완료 공구만 · 「원가 · 수익 포함」은 개당 원가를 모두 입력했을 때만. */
+    PERFORMANCE_REPORT_NOT_READY(HttpStatus.CONFLICT, "PERFORMANCE_REPORT_NOT_READY", "정산이 완료되면 성과 보고서를 받을 수 있어요."),
+    PERFORMANCE_REPORT_COST_REQUIRED(HttpStatus.CONFLICT, "PERFORMANCE_REPORT_COST_REQUIRED", "상품의 개당 원가를 모두 입력하면 원가 · 수익 쪽을 넣을 수 있어요."),
+    PERFORMANCE_REPORT_GENERATION_FAILED(HttpStatus.SERVICE_UNAVAILABLE, "PERFORMANCE_REPORT_GENERATION_FAILED", "성과 보고서를 만들지 못했어요. 잠시 뒤 다시 받아 주세요."),
     PERFORMANCE_COST_ITEM_MISMATCH(HttpStatus.BAD_REQUEST, "PERFORMANCE_COST_ITEM_MISMATCH", "계약 상품 목록과 원가 항목이 일치하지 않습니다."),
 
     // 어드민 회원 관리 — 브랜드 상세 · 제재 · 탈퇴 심사(52 설계서 9-2)

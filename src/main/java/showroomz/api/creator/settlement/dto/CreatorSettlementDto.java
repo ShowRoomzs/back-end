@@ -93,7 +93,7 @@ public final class CreatorSettlementDto {
             @Schema(nullable = true) SettlementPartyDto.AdjustmentBlock adjustment,
             @Schema(description = "비사업자만 · 사업자 null", nullable = true) Withholding withholding,
             @Schema(description = "증빙 = 세금계산서 ∧ 확정 후만 · 그 밖 null", nullable = true) TaxInvoice taxInvoice,
-            @Schema(description = "증빙 = 현금영수증(간이과세자 · 세금계산서 발급 불가) ∧ 확정 후만 · 그 밖 null(D6 ~ D6c · 2026-12-10)",
+            @Schema(description = "증빙 = 현금영수증(간이과세자 · 세금계산서 발급 불가) ∧ 내 몫 지급 완료 후만 · 그 밖 null(D6 ~ D6c · 2026-12-10)",
                     nullable = true) CashReceipt cashReceipt,
             Items items,
             @Schema(description = "내 몫 지급 실패 — 「지급하지 못했어요 / MM.DD 입금이 은행에서 돌아왔어요 · 운영팀이 다시 보내요」(Z-8 ②). 내 행이 실패일 때만",
@@ -175,7 +175,7 @@ public final class CreatorSettlementDto {
     public record PayoutRow(
             SettlementPayee payee,
             @Schema(example = "인플루언서") String payeeLabel,
-            @Schema(example = "소연_쇼룸") String name,
+            @Schema(example = "소연 쇼룸") String name,
             @Schema(description = "내 행만 — 브랜드 몫 · 결제 수수료(브랜드 · 플랫폼 행)는 null", nullable = true) Long amount,
             @Schema(nullable = true) String note,
             @Schema(description = "분배 실패는 누구 행이든 FAILED(「지급 실패 · 재지급 예정」)") PayoutStatus status,

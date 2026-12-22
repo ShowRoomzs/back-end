@@ -235,7 +235,7 @@ public final class AdminOrderDto {
             @Schema(description = "공구 — 공구 밖 하위주문이면 null", nullable = true) Long groupBuyId,
             @Schema(description = "공구명(계약 제목)", example = "데일리 선크림 공구", nullable = true) String groupBuyTitle,
             @Schema(description = "공구를 연 인플루언서", nullable = true) Long creatorId,
-            @Schema(description = "인플루언서 쇼룸명", example = "소연_쇼룸", nullable = true) String creatorName,
+            @Schema(description = "인플루언서 쇼룸명", example = "소연 쇼룸", nullable = true) String creatorName,
             FulfillmentStatus status,
             String statusLabel,
             OrderBadgeTone statusTone,

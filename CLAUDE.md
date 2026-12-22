@@ -115,7 +115,7 @@ grep -rn "\[기획 제외\]" src/main/java
 
 기능 묶음으로 보면 **쿠폰 전체 · 필터 전체 · 마켓(어드민/셀러/공용) · 공용 리뷰 · 로그인 이력 · 소셜 정책 관리 · 답변 템플릿 · 상품 공지사항** 이다.
 
-### 제외 대상 엔드포인트 — 메서드 단위 (정산관리 6개 · 연결코드 3개 · 계약 1개)
+### 제외 대상 엔드포인트 — 메서드 단위 (정산관리 6개 · 연결코드 3개 · 계약 2개)
 
 컨트롤러 전체가 아니라 **메서드 하나**만 `// [기획 제외]` + `@Hidden` 이다. 서비스 첫 줄에서 항상 409 를 던지고(연간 지급명세 · 연결코드는 예외 — 숨김만), 폐기 전 판정식은 `would…` 메서드로 남겨 두었다(`can…` 은 항상 `false`). 위 작업 규칙을 그대로 적용한다.
 
@@ -131,6 +131,7 @@ grep -rn "\[기획 제외\]" src/main/java
 | Creator | `GET /v1/creator/connections/code` | `api/creator/connection/controller/CreatorConnectionController#getMyConnectionCode` | 위와 같음(스튜디오 약관 v1.2 제12조③) |
 | Creator | `POST /v1/creator/connections/code/reissue` | `api/creator/connection/controller/CreatorConnectionController#reissueConnectionCode` | 위와 같음 |
 | Seller | `DELETE /v1/seller/contracts/{id}/termination-request` | `api/seller/contract/controller/SellerContractController#withdrawTermination` | 해지 요청 철회 폐기(수정요청 Y-8 · 61 수정계획 2-4) — 보낸 뒤 취소할 수 없다. 409 `CONTRACT_TERMINATION_WITHDRAW_NOT_ALLOWED` · 옛 판정은 `SellerContractCommandService#wouldWithdrawTermination` |
+| Seller | `POST /v1/seller/contracts/{id}/fixed-fee/payment` | `api/seller/contract/controller/SellerContractController#recordFixedFeePayment` | 고정 지급비 지급 완료 기록은 만들지 않기로 했다(수정요청 J-6 · 61 수정계획 D4) — 저장된 값은 둔다. 409 `CONTRACT_STATUS_CONFLICT` · 옛 판정은 `SellerContractCommandService#wouldRecordFixedFeePayment` |
 
 ### 주의: 활성 기능이 의존하는 제외 패키지
 

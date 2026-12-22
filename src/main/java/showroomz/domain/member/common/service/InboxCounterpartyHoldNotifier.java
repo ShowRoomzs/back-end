@@ -90,8 +90,8 @@ public class InboxCounterpartyHoldNotifier implements CounterpartyHoldNotifier {
                     .targetType(NotificationTargetType.CONTRACT).targetId(contractId).build());
         } else {
             publisher.publish(NotificationCommand.toSeller((Long) row[1], type).actorType(NotificationActorType.SYSTEM)
-                    .title(started ? "상대 인플루언서 계정 사정으로 「" + title + "」 체결이 보류되었습니다 — 서명 기한이 멈춥니다"
-                            : "「" + title + "」 체결 보류가 해제되었습니다 — 남은 서명 기한부터 이어집니다")
+                    .title(started ? "상대 계정 사정으로 체결이 보류됐어요" : "체결 보류가 풀렸어요")
+                    .body(title + (started ? " · 서명 기한이 멈춰요" : " · 남은 서명 기한부터 이어져요"))
                     .targetType(NotificationTargetType.CONTRACT).targetId(contractId).build());
         }
     }
@@ -107,8 +107,8 @@ public class InboxCounterpartyHoldNotifier implements CounterpartyHoldNotifier {
                     .targetType(NotificationTargetType.GROUP_BUY).targetId(groupBuyId).build());
         } else {
             publisher.publish(NotificationCommand.toSeller((Long) row[1], type).actorType(NotificationActorType.SYSTEM)
-                    .title(started ? "상대 인플루언서 계정 사정으로 「" + title + "」 오픈이 보류되었습니다"
-                            : "「" + title + "」 오픈 보류가 해제되었습니다")
+                    .title(started ? "상대 계정 사정으로 오픈이 보류됐어요" : "오픈 보류가 풀렸어요")
+                    .body(title + (started ? " · 풀리면 이어서 진행돼요" : " · 일정대로 이어져요"))
                     .targetType(NotificationTargetType.GROUP_BUY).targetId(groupBuyId).build());
         }
     }

@@ -247,10 +247,11 @@ public class CreatorContractDetailAssembler {
                 contract.getFixedFeeTrigger() == null ? null : contract.getFixedFeeTrigger().getLabel(),
                 contract.getFixedFeeTrigger() == null ? null : contract.getFixedFeeTrigger().getDescription(),
                 contractProperties.getFixedFeePaymentBusinessDays(),
-                paymentState(contract));
+                null);
     }
 
-    private CreatorFixedFeePaymentState paymentState(Contract contract) {
+    /** [기획 제외] 지급 상태는 내리지 않는다(수정요청 J-6) — 폐기 전 판정만 남긴다. */
+    CreatorFixedFeePaymentState wouldPaymentState(Contract contract) {
         if (!contract.isObligationAlive()) {
             // 계약이 성립하지 않아 지급 없음 — 종결 3종은 「지급 없음」으로만 표기한다(§27-5).
             return CreatorFixedFeePaymentState.NONE;

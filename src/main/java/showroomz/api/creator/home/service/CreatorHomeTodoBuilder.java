@@ -145,10 +145,10 @@ public class CreatorHomeTodoBuilder {
             extra.put("evidenceType", settlement.getEvidenceTypeOrDefault().name());
             String description = rejected
                     ? (cashReceipt ? "현금영수증이" : "세금계산서가") + " 반려됐어요 · 반려 사유를 확인하고 다시 올려 주세요"
-                    : (confirmedAt == null ? "" : KstDates.toKst(confirmedAt).format(MONTH_DAY) + " 정산 자동 확정 · ")
-                    + (cashReceipt ? "브랜드 사업자번호로 지출증빙용 현금영수증을 발급해 파일을 올리면 브랜드 확인 후 지급돼요"
+                    : (confirmedAt == null || cashReceipt ? "" : KstDates.toKst(confirmedAt).format(MONTH_DAY) + " 정산 자동 확정 · ")
+                    + (cashReceipt ? "리워드가 지급됐어요. 브랜드 사업자번호로 지출증빙용 현금영수증을 발급해 파일을 올려 주세요"
                     : "브랜드 앞으로 세금계산서를 발행해 파일을 올리면 확인 후 지급돼요");
-            todos.add(new CreatorHomeDto.Todo(TAX_INVOICE_ISSUE, null, "지급 대기", evidence + " 발행 · " + groupBuyName,
+            todos.add(new CreatorHomeDto.Todo(TAX_INVOICE_ISSUE, null, cashReceipt ? "지급 완료" : "지급 대기", evidence + " 발행 · " + groupBuyName,
                     description, rejected ? "다시 올리기" : "파일 올리기",
                     new CreatorHomeDto.Target("SETTLEMENT", settlement.getId()), null, extra));
         }

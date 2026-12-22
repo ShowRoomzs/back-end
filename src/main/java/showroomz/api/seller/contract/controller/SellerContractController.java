@@ -164,6 +164,8 @@ public class SellerContractController implements SellerContractControllerDocs {
                 sellerContractCommandService.requestResend(getCurrentSellerEmail(), contractId));
     }
 
+    // [기획 제외] 고정 지급비 지급 완료 기록 — 지급 사실을 플랫폼에 기록하지 않는다(수정요청 J-6)
+    @Hidden
     @Override
     @PostMapping("/{contractId}/fixed-fee/payment")
     public ResponseEntity<ContractDetailResponse> recordFixedFeePayment(@PathVariable Long contractId) {

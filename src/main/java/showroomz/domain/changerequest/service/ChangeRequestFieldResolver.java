@@ -12,6 +12,9 @@ import showroomz.domain.member.seller.entity.Seller;
  */
 public final class ChangeRequestFieldResolver {
 
+    /** 등록된 생년월일의 표기 — 어드민 대조표에 원문을 보이지 않는다(1220 V-4). */
+    public static final String REGISTERED_BIRTHDATE_MASK = "****.**.**";
+
     private ChangeRequestFieldResolver() {
     }
 
@@ -19,6 +22,8 @@ public final class ChangeRequestFieldResolver {
         return switch (field) {
             case MARKET_NAME -> market.getMarketName();
             case REPRESENTATIVE_NAME -> seller.getRepresentativeName();
+            // 원문은 암호문이라 여기서 풀지 않는다 — 등록 여부만 가린 표기로. 브랜드 본인에게 보이는 값은 부르는 쪽이 복호화한다.
+            case REPRESENTATIVE_BIRTHDATE -> seller.getRepresentativeBirthdateEnc() == null ? null : REGISTERED_BIRTHDATE_MASK;
             case COMPANY_NAME -> seller.getCompanyName();
             case BUSINESS_CONDITION -> seller.getBusinessCondition();
             case BUSINESS_ADDRESS -> combineAddress(seller.getBusinessAddress(), seller.getDetailAddress());

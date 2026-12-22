@@ -267,7 +267,7 @@ class SellerPerformanceIntegrationTest extends SettlementTestSupport {
         sellerGet(PERF + "/summary")
                 .andExpect(jsonPath("$.population.count").value(1))
                 .andExpect(jsonPath("$.population.breakdown.PAYOUT_SCHEDULED").value(1))
-                .andExpect(jsonPath("$.confirmedSales.basis").value("정산 1건 합산(지급 예정 1 · 지급 완료 0)"));
+                .andExpect(jsonPath("$.confirmedSales.basis").value("정산 완료 1건 합산"));
 
         jdbc.update("UPDATE settlement SET status = 'PAYOUT_FAILED' WHERE settlement_id = ?", s.getId());
         sellerGet(PERF + "/summary")
@@ -279,6 +279,16 @@ class SellerPerformanceIntegrationTest extends SettlementTestSupport {
                 .andExpect(jsonPath("$.avgRoas.value").value(
                         Math.round(s.getConfirmedSalesAmount() * 100.0 / (FIXED_FEE + s.getRewardAmount()))));
         sellerGet(PERF + "/group-buys?status=PAYOUT_FAILED").andExpect(jsonPath("$.content.length()").value(1));
+        // 화면 상태 3종(1220 T-2) — 지급 실패도 「정산 완료」. 옛 값과 같이 오면 둘 다 만족하는 것만
+        sellerGet(PERF + "/summary")
+                .andExpect(jsonPath("$.stageCounts.SETTLED").value(1))
+                .andExpect(jsonPath("$.stageCounts.ADJUSTING").value(0))
+                .andExpect(jsonPath("$.stageCounts.AGGREGATING").value(0));
+        sellerGet(PERF + "/group-buys?stage=SETTLED").andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].stage").value("SETTLED"))
+                .andExpect(jsonPath("$.content[0].stageLabel").value("정산 완료"));
+        sellerGet(PERF + "/group-buys?stage=AGGREGATING&stage=ADJUSTING").andExpect(jsonPath("$.content.length()").value(0));
+        sellerGet(PERF + "/group-buys?stage=SETTLED&status=REVIEWING").andExpect(jsonPath("$.content.length()").value(0));
         sellerGet(PERF + "/group-buys?status=PAID").andExpect(jsonPath("$.content.length()").value(0));
         sellerGet(PERF + "/group-buys?status=AGGREGATING").andExpect(jsonPath("$.content.length()").value(0));
     }

@@ -482,7 +482,7 @@ class CreatorContractScreenSpecIntegrationTest extends CreatorContractTestSuppor
                         .value(contains("https://signed.test/SIGNED_PDF")))
                 .andExpect(jsonPath("$.permissions.canDownloadDocuments").value(true))
                 // 「고정 지급비 지급 전」 — 체결을 입금으로 오해하면 분쟁이 된다.
-                .andExpect(jsonPath("$.fixedFee.paymentState").value("NOT_YET"))
+                .andExpect(jsonPath("$.fixedFee.paymentState").doesNotExist())
                 .andExpect(jsonPath("$.payout.fixedFeeAmount").value(1_200_000))
                 .andExpect(jsonPath("$.payout.platformGuaranteed").value(false))
                 // 「내가 해야 할 일 — 체결로 확정된 약속」
@@ -591,7 +591,7 @@ class CreatorContractScreenSpecIntegrationTest extends CreatorContractTestSuppor
                 .andExpect(jsonPath("$.closure.memo").value(memo))
                 // 금액 카드는 없고, 상태 카드는 「지급 없음」, 계약 조건의 금액은 남는다.
                 .andExpect(jsonPath("$.payout").doesNotExist())
-                .andExpect(jsonPath("$.fixedFee.paymentState").value("NONE"))
+                .andExpect(jsonPath("$.fixedFee.paymentState").doesNotExist())
                 .andExpect(jsonPath("$.fixedFee.amount").value(1_200_000))
                 // 콘텐츠 의무 — 「계약이 성립하지 않아 효력 없음」 · 카드는 남는다.
                 .andExpect(jsonPath("$.content.storyCount").value(3))
@@ -639,7 +639,7 @@ class CreatorContractScreenSpecIntegrationTest extends CreatorContractTestSuppor
                 // 상태 카드 「서명 기한 …」은 남는다.
                 .andExpect(jsonPath("$.signature.deadlineAt").value(iso(deadlineAt)))
                 .andExpect(jsonPath("$.payout").doesNotExist())
-                .andExpect(jsonPath("$.fixedFee.paymentState").value("NONE"))
+                .andExpect(jsonPath("$.fixedFee.paymentState").doesNotExist())
                 .andExpect(jsonPath("$.content.obligationAlive").value(false))
                 .andExpect(jsonPath("$.permissions.canOpenThread").value(true))
                 .andExpect(jsonPath("$.permissions.canDecline").value(false))
@@ -673,7 +673,7 @@ class CreatorContractScreenSpecIntegrationTest extends CreatorContractTestSuppor
                 .andExpect(jsonPath("$.closure.memo").value("생산 일정이 밀려 공구 기간을 다시 잡아야 합니다."))
                 .andExpect(jsonPath("$.closure.closedAt").exists())
                 .andExpect(jsonPath("$.payout").doesNotExist())
-                .andExpect(jsonPath("$.fixedFee.paymentState").value("NONE"))
+                .andExpect(jsonPath("$.fixedFee.paymentState").doesNotExist())
                 .andExpect(jsonPath("$.content.obligationAlive").value(false))
                 .andExpect(jsonPath("$.brand.connected").value(true))
                 .andExpect(jsonPath("$.permissions.canOpenThread").value(true))

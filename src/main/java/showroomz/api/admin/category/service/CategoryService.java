@@ -38,8 +38,8 @@ public class CategoryService {
 
     @SuppressWarnings("null")
     public CategoryDto.CreateCategoryResponse createCategory(CategoryDto.CreateCategoryRequest request) {
-        // 카테고리명 중복 체크
-        if (categoryRepository.existsByName(request.getName())) {
+        // 카테고리명 중복 체크 — 같은 부모 아래만 본다(중분류가 다르면 같은 소분류 이름이 있다)
+        if (categoryRepository.existsByNameInParent(request.getName(), request.getParentId())) {
             throw new BusinessException(ErrorCode.DUPLICATE_CATEGORY_NAME);
         }
 
@@ -56,6 +56,7 @@ public class CategoryService {
         category.setOrder(request.getOrder() != null ? request.getOrder() : 0);
         category.setIconUrl(request.getIconUrl());
         category.setParent(parent);
+        category.setDefaultNoticeType(request.getNoticeType());
 
         @SuppressWarnings("null")
         Category savedCategory = categoryRepository.save(category);
@@ -83,21 +84,58 @@ public class CategoryService {
                 .iconUrl(category.getIconUrl())
                 .parentId(category.getParent() != null ? category.getParent().getCategoryId() : null)
                 .filters(getFiltersForCategory(category.getCategoryId()))
+                .legacy(category.isLegacy())
                 .build();
     }
 
     @Transactional(readOnly = true)
     public java.util.List<CategoryDto.CategoryResponse> getAllCategories() {
-        return categoryRepository.findAll().stream()
+        java.util.List<Category> all = categoryRepository.findAll();
+        java.util.Set<Long> legacyInUse = legacyInUse(all);
+        java.util.Set<Long> withFilters = categoryFilterRepository.findCategoryIdsWithFilters();
+        return all.stream()
+                .filter(category -> !category.isLegacy() || legacyInUse.contains(category.getCategoryId()))
                 .map(category -> CategoryDto.CategoryResponse.builder()
                         .categoryId(category.getCategoryId())
                         .name(category.getName())
                         .order(category.getOrder())
                         .iconUrl(category.getIconUrl())
                         .parentId(category.getParent() != null ? category.getParent().getCategoryId() : null)
-                        .filters(getFiltersForCategory(category.getCategoryId()))
+                        .filters(withFilters.contains(category.getCategoryId())
+                                ? getFiltersForCategory(category.getCategoryId()) : java.util.List.of())
+                        .legacy(category.isLegacy())
                         .build())
                 .toList();
+    }
+
+    /** 상품이 남아 있는 옛 카테고리와 그 상위 — 다 옮기면 목록에서 저절로 사라진다(64 설계서 2-2). */
+    private java.util.Set<Long> legacyInUse(java.util.List<Category> all) {
+        java.util.Map<Long, Category> byId = all.stream()
+                .collect(java.util.stream.Collectors.toMap(Category::getCategoryId, c -> c));
+        java.util.Set<Long> ids = new java.util.HashSet<>();
+        for (Long id : productRepository.findLegacyCategoryIdsInUse()) {
+            for (Category c = byId.get(id); c != null; c = c.getParent()) {
+                ids.add(c.getCategoryId());
+            }
+        }
+        return ids;
+    }
+
+    /**
+     * 한 카테고리의 상품을 모두 새 소분류로 옮긴다(옛 카테고리 이동 · P6). 공구에 연결된 상품도 옮긴다 — 잠금은 브랜드 수정에만 걸린다.
+     * 고시 양식 · 적은 칸은 그대로다.
+     */
+    public CategoryDto.MoveProductsResponse moveProducts(Long categoryId, Long targetCategoryId) {
+        Category source = categoryRepository.findByCategoryId(categoryId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.CATEGORY_NOT_FOUND));
+        Category target = categoryRepository.findByCategoryId(targetCategoryId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.CATEGORY_NOT_FOUND));
+        if (target.isLegacy() || categoryRepository.existsByParent(target) || source.equals(target)) {
+            throw new BusinessException(ErrorCode.CATEGORY_NOT_SELECTABLE);
+        }
+        int moved = productRepository.moveCategory(source, target);
+        log.info("카테고리 상품 이동 - {} → {} · {}건", categoryId, targetCategoryId, moved);
+        return new CategoryDto.MoveProductsResponse(categoryId, targetCategoryId, moved);
     }
 
     @Transactional
@@ -108,7 +146,8 @@ public class CategoryService {
 
         // 카테고리명 변경 및 중복 체크 (이름이 변경된 경우에만)
         if (request.getName() != null && !request.getName().equals(category.getName())) {
-            if (categoryRepository.existsByName(request.getName())) {
+            if (categoryRepository.existsByNameInParent(request.getName(),
+                    category.getParent() != null ? category.getParent().getCategoryId() : null)) {
                 throw new BusinessException(ErrorCode.DUPLICATE_CATEGORY_NAME);
             }
             category.setName(request.getName());
@@ -122,6 +161,11 @@ public class CategoryService {
         // 아이콘 URL 업데이트
         if (request.getIconUrl() != null) {
             category.setIconUrl(request.getIconUrl());
+        }
+
+        // 기본 고시 양식 — 이미 등록된 상품의 양식은 바뀌지 않는다
+        if (request.getNoticeType() != null) {
+            category.setDefaultNoticeType(request.getNoticeType());
         }
 
         Category savedCategory = categoryRepository.save(category);

@@ -120,14 +120,15 @@ public record ContractDetailResponse(
     @Schema(description = "해지 요청")
     public record TerminationRequest(
             Long requestId,
-            @Schema(description = "PENDING(처리 대기) · HANDLED(해지 처리됨) · WITHDRAWN(요청 철회) · LAPSED(공구 오픈으로 닫힘)",
+            @Schema(description = "PENDING(처리 대기) · HANDLED(해지 처리됨) · REJECTED(요청 반려) · WITHDRAWN(요청 철회) · LAPSED(공구 오픈으로 닫힘)",
                     example = "PENDING") String status,
             @Schema(example = "처리 대기") String statusLabel,
             @Schema(description = "사유 코드 — 공구 중단 요청과 같은 4종", example = "QUALITY_ISSUE") String reasonCode,
             @Schema(example = "상품 품질 이슈") String reasonLabel,
             @Schema(nullable = true) String memo,
             LocalDateTime requestedAt,
-            @Schema(nullable = true) LocalDateTime closedAt) {
+            @Schema(nullable = true) LocalDateTime closedAt,
+            @Schema(description = "[REJECTED] 운영팀 반려 사유", nullable = true) String rejectNote) {
     }
 
     @Schema(description = "초안 승인 기록 1건")
@@ -144,7 +145,7 @@ public record ContractDetailResponse(
     @Schema(description = "계약 상대")
     public record Counterparty(
             @Schema(description = "인플루언서 ID — 작성중 미선택이면 null", nullable = true) Long creatorId,
-            @Schema(description = "쇼룸명", example = "글로우_지민", nullable = true) String showroomName,
+            @Schema(description = "쇼룸명", example = "글로우 지민", nullable = true) String showroomName,
             @Schema(description = "연결 ID — 「스레드 열기」 딥링크의 출처", nullable = true) Long connectionId,
             @Schema(description = "스레드 경유로 고정된 상대인지 — true면 변경할 수 없다(§25-5-1)") boolean fixed
     ) {
@@ -309,7 +310,7 @@ public record ContractDetailResponse(
             @Schema(description = "상태상 검토 요청 가능. 필수값 검증은 validate.canSubmit으로 별도 확인") boolean canRequestReview,
             @Schema(description = "검토 요청 취소 가능") boolean canCancelRequest,
             @Schema(description = "서명 안내 재발송 요청 가능") boolean canRequestResend,
-            @Schema(description = "고정 지급비 지급 완료 기록 가능") boolean canRecordPayment,
+            @Schema(description = "[폐기] 고정 지급비 지급 완료 기록 — 항상 false(수정요청 J-6)") boolean canRecordPayment,
             @Schema(description = "이 조건으로 새 계약 작성 가능") boolean canDuplicate,
             @Schema(description = "[해지 요청](B5 · 1021 기-05) — 성립 뒤 · 공구 오픈 전 ∧ 처리 대기 요청 없음") boolean canRequestTermination,
             @Schema(description = "해지 요청 철회 — 처리 대기 요청이 있을 때") boolean canWithdrawTermination,

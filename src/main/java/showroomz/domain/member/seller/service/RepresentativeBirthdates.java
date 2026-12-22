@@ -19,6 +19,17 @@ public final class RepresentativeBirthdates {
     private RepresentativeBirthdates() {
     }
 
+    /** {@code yyyyMMdd} → {@code yyyy.MM.dd}(화면 표기). */
+    public static String display(String basic) {
+        return basic == null || basic.length() != 8 ? null
+                : basic.substring(0, 4) + "." + basic.substring(4, 6) + "." + basic.substring(6);
+    }
+
+    /** 어드민 대조표 표기 — 연도만 남긴다(「1985.**.**」). 대표자명과 함께 사업자등록증과 맞춰 보는 최소한이다. */
+    public static String mask(String basic) {
+        return basic == null || basic.length() != 8 ? null : basic.substring(0, 4) + ".**.**";
+    }
+
     /** {@code yyyy-MM-dd} · {@code yyyyMMdd} → {@code yyyyMMdd}. 비었으면 null · 실제 날짜가 아니거나 미래 · 1900년 이전이면 400. */
     public static String normalize(String value, LocalDate today) {
         if (value == null || value.isBlank()) {

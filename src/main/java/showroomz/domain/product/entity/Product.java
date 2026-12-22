@@ -86,6 +86,15 @@ public class Product {
     @Column(name = "product_notice", columnDefinition = "json")
     private String productNotice;
 
+    /** 고시 양식(수정요청 AE · 64 설계서) — {@link #productNotice} 의 칸 구성을 정한다. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "notice_type", nullable = false, length = 40)
+    private showroomz.domain.product.type.ProductNoticeType noticeType = showroomz.domain.product.type.ProductNoticeType.COSMETICS;
+
+    /** 소분류 기본과 다른 양식을 브랜드가 직접 골랐다 — 공구 전 검토에서 운영팀이 본다. */
+    @Column(name = "notice_type_overridden", nullable = false)
+    private boolean noticeTypeOverridden;
+
     @Column(name = "description", columnDefinition = "text")
     private String description;
 

@@ -29,6 +29,7 @@ public class BrandChangeRequestDetailAssembler implements ChangeRequestDetailAss
             new DiffFieldSpec("BUSINESS_TYPE", "사업자 유형", false),
             new DiffFieldSpec("MARKET_NAME", "브랜드명", false),
             new DiffFieldSpec("REPRESENTATIVE_NAME", "대표자명", false),
+            new DiffFieldSpec("REPRESENTATIVE_BIRTHDATE", "대표자 생년월일", false),
             new DiffFieldSpec("COMPANY_NAME", "사업자등록증 상호", false),
             new DiffFieldSpec("BUSINESS_REG_NUMBER", "사업자등록번호", true),
             new DiffFieldSpec("BUSINESS_CONDITION", "업태", false),
