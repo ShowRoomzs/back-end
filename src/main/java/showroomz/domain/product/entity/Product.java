@@ -95,6 +95,10 @@ public class Product {
     @Column(name = "modified_at")
     private Instant modifiedAt;
 
+    /** 브랜드가 삭제한 시각(1220 수정계획 6-1). 주문 · 계약이 옵션을 참조해 행은 남기고 숨긴다. 삭제 전이면 null. */
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
+
     // 상품 번호 (SRZ-YYYYMMDD-XXX 형식)
     @Column(name = "product_number", unique = true, length = 50)
     private String productNumber;
@@ -107,6 +111,16 @@ public class Product {
 
     @OneToMany(mappedBy = "product", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<ProductVariant> variants = new ArrayList<>();
+
+    /** 삭제 = 숨김. 미진열로 함께 내려 소비자 목록 · 검색 · 결제에서 바로 빠지게 한다. */
+    public void markDeleted(Instant now) {
+        this.deletedAt = now;
+        this.displayStatus = ProductDisplayStatus.HIDDEN;
+    }
+
+    public boolean isDeleted() {
+        return deletedAt != null;
+    }
 
     @PrePersist
     protected void onCreate() {

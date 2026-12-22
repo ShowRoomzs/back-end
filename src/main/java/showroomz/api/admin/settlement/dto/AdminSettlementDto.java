@@ -199,7 +199,7 @@ public final class AdminSettlementDto {
             RateAmount rewardVat,
             ReshipFee reshipFee,
             long consumerDeliveryFee,
-            @Schema(description = "+ 반품 시 차감한 최초 배송비(1021 기-18)") SettlementPartyDto.AmountCount returnDeductionFee,
+            @Schema(description = "+ 반품 시 차감한 배송비 — 무료배송 주문의 최초 배송비 + 반품 배송비(고정 금액) · 소비자 귀책") SettlementPartyDto.AmountCount returnDeductionFee,
             @Schema(description = "± 운임 정산(1021 기-93) — 부호 있음") FreightAdjustment freightAdjustment,
             long payoutBeforeClawback,
             long clawbackAmount,

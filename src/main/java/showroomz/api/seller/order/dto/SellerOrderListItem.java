@@ -33,6 +33,11 @@ public record SellerOrderListItem(
         LocalDateTime shipDueAt,
         @Schema(description = "이 주문에 적용된 발송 기한 N(영업일) — 주문 시점 값. 브랜드가 설정을 바꿔도 그대로다", example = "3")
         int shipDueBusinessDays,
+        @Schema(description = "발송기한 멈춤 — 취소 요청을 검토하는 동안. 멈춘 동안 `shipDueAt`은 멈추기 전 값이고 기한 경과로 세지 않는다", example = "false")
+        boolean shipDuePaused,
+        @Schema(description = "멈춘 발송기한의 남은 영업 시간(분 · 주말 · 공휴일 제외) — 「남은 N시간 M분」. 거부 · 철회 · 일부 승인하면 그때부터 "
+                + "이 시간만큼 다시 센다. 멈춤이 아니거나 공구 진행 중(기한 없음)이면 null", example = "1590", nullable = true)
+        Long shipDueRemainingMinutes,
         @Schema(description = "택배사 — 송장 등록 전이면 null", example = "CJ", nullable = true) DeliveryCarrier carrier,
         @Schema(description = "택배사 표시명", example = "CJ대한통운", nullable = true) String carrierLabel,
         @Schema(description = "송장번호 — 송장 등록 전이면 null", example = "640012345678", nullable = true) String trackingNumber,
@@ -64,7 +69,7 @@ public record SellerOrderListItem(
             @Schema(description = "배송 이상 — PICKUP_UNCONFIRMED 집화 확인 필요 · STALLED 추적 정지. 없으면 null",
                     example = "PICKUP_UNCONFIRMED", nullable = true) TrackingAlert trackingAlert,
             @Schema(description = "배송 이상 배지 문구", example = "집화 확인 필요", nullable = true) String trackingAlertLabel,
-            @Schema(description = "발송기한 경과 — 브랜드 귀책(위험). 신규·상품준비중에서만 판정", example = "false") boolean shipOverdue,
+            @Schema(description = "발송기한 경과 — 브랜드 귀책(위험). 신규·상품준비중에서만 판정 · 취소 요청 검토로 멈춘 동안은 false", example = "false") boolean shipOverdue,
             @Schema(description = "진행 중인 반품·교환 건수(거절 보류 포함) — 배송완료 탭에서 구매확정 D-N 이 왜 비었는지 설명한다. "
                     + "D-N 이 비는 것은 거절되지 않은 진행 중 건이 있을 때뿐이다", example = "0") int openClaimCount
     ) {

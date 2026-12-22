@@ -270,22 +270,22 @@ class SellerClaimReshipIntegrationTest extends SellerOrderTestSupport {
                 .andExpect(jsonPath("$.headline.text").value("검수에서 반려되었어요"));
         userGet(USER_CLAIMS + "/" + claimId + "/reship-tracking").andExpect(status().isConflict());
 
-        userPost(payUrl, Map.of("method", "CARD", "cardIssuer", "SHINHAN", "expectedAmount", DELIVERY_FEE + 1))
+        userPost(payUrl, Map.of("method", "CARD", "cardIssuer", "SHINHAN", "expectedAmount", EXCHANGE_FEE + 1))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CLAIM_AMOUNT_CHANGED"));
-        userPost(payUrl, Map.of("expectedAmount", DELIVERY_FEE)).andExpect(status().isBadRequest());
+        userPost(payUrl, Map.of("expectedAmount", EXCHANGE_FEE)).andExpect(status().isBadRequest());
         assertThat(count("order_claim_payment")).isZero();
 
         JsonNode window = json(userPost(payUrl,
-                Map.of("method", "CARD", "cardIssuer", "SHINHAN", "expectedAmount", DELIVERY_FEE))
+                Map.of("method", "CARD", "cardIssuer", "SHINHAN", "expectedAmount", EXCHANGE_FEE))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.paymentId", startsWith("clm-")))
-                .andExpect(jsonPath("$.totalAmount").value(DELIVERY_FEE))
+                .andExpect(jsonPath("$.totalAmount").value(EXCHANGE_FEE))
                 .andExpect(jsonPath("$.orderName").value("반려 상품 재발송 배송비")));
         String paymentId = window.get("paymentId").asText();
         // 결제창을 열기만 한 것으로는 넘어가지 않는다.
         assertThat(claimRow(claimId)).containsEntry("status", "REJECT_HOLD");
 
-        fake.willReturnPaid(paymentId, DELIVERY_FEE);
+        fake.willReturnPaid(paymentId, EXCHANGE_FEE);
         mockMvc.perform(post(USER_CLAIMS + "/payments/" + paymentId + "/complete")
                         .header(HttpHeaders.AUTHORIZATION, consumerToken))
                 .andExpect(status().isOk())
@@ -338,8 +338,9 @@ class SellerClaimReshipIntegrationTest extends SellerOrderTestSupport {
         Long collecting = returnClaim(deliveredGroup());
 
         sellerGet(CLAIMS + "/reshipments/export/template").andExpect(status().isOk())
-                .andExpect(jsonPath("$.columns", hasSize(7)))
+                .andExpect(jsonPath("$.columns", hasSize(8)))
                 .andExpect(jsonPath("$.columns[0]").value("CLAIM_NUMBER"))
+                .andExpect(jsonPath("$.columns[1]").value("BUNDLE"))
                 .andExpect(jsonPath("$.available", hasSize(ClaimReshipColumn.values().length)));
 
         List<String> columns = List.of("RESHIP_REASON", "CLAIM_NUMBER", "RECIPIENT", "OPTION", "RESHIP_REASON");
@@ -596,10 +597,9 @@ class SellerClaimReshipIntegrationTest extends SellerOrderTestSupport {
         return claimId;
     }
 
-    /** 반려 6항목(1009 기획 수정본 5-b) — 법적 근거 · 소비자 메시지가 필수다. */
     private static Map<String, Object> rejectBody() {
         return Map.of("reasonCode", "USED", "detail", "용기 입구에 사용 흔적이 있습니다.",
-                "legalBasis", "ART17_2_2", "consumerMessage", "용기 입구에 사용 흔적이 있습니다.",
+                "consumerMessage", "용기 입구에 사용 흔적이 있습니다.",
                 "evidenceImageUrls", List.of("https://img.test/e1.jpg"));
     }
 

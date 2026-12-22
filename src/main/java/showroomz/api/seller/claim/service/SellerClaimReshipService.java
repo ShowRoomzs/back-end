@@ -35,8 +35,11 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -57,6 +60,8 @@ public class SellerClaimReshipService {
     private static final Pattern CLAIM_NUMBER = Pattern.compile("^CLM-?(\\d+)$", Pattern.CASE_INSENSITIVE);
     private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
     private static final DateTimeFormatter FILE_STAMP = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss");
+    /** 같은 박스의 신청들이 같은 송장을 쓴 행의 안내. */
+    private static final String SHIPPED_TOGETHER = "함께 발송";
     private static final String HEADER_CLAIM_NUMBER = ClaimReshipColumn.CLAIM_NUMBER.getHeader();
 
     private final SellerOrderAccessGuard accessGuard;
@@ -128,7 +133,14 @@ public class SellerClaimReshipService {
             throw new BusinessException(ErrorCode.CLAIM_EXPORT_EMPTY);
         }
 
-        List<ClaimReshipExcel.Line> lines = claims.stream().map(this::toLine).toList();
+        // 같은 박스는 붙여서 싣는다 — 박스의 순서는 그 박스의 첫 건이 있던 자리다.
+        Map<Long, List<OrderClaim>> boxes = claims.stream().collect(Collectors.groupingBy(
+                claim -> claim.getCollection().getId(), LinkedHashMap::new, Collectors.toList()));
+        Map<Long, String> bundleLabels = new HashMap<>();
+        claimRepository.findByCollectionIds(boxes.keySet()).forEach(claim ->
+                bundleLabels.merge(claim.getCollection().getId(), claim.claimNumber(), (first, next) -> first));
+        List<ClaimReshipExcel.Line> lines = boxes.values().stream().flatMap(List::stream)
+                .map(claim -> toLine(claim, bundleLabels.get(claim.getCollection().getId()))).toList();
         if (Boolean.TRUE.equals(request.saveAsDefault())) {
             upsertTemplate(scope, columns);
         }
@@ -148,13 +160,14 @@ public class SellerClaimReshipService {
      * 상품명·옵션은 <b>보낼 물건</b>이다 — 교환 재발송은 새 옵션, 거절 반송은 원래 옵션. 화면의 「보낼 상품·옵션」과 같은
      * 값이어야 거절 건에 새 옵션을 보내는 사고가 나지 않는다.
      */
-    private ClaimReshipExcel.Line toLine(OrderClaim claim) {
+    private ClaimReshipExcel.Line toLine(OrderClaim claim, String bundleLabel) {
         OrderClaimCollection collection = claim.getCollection();
         OrderProduct product = claim.getOrderProduct();
         OrderDeliveryGroup group = claim.getDeliveryGroup();
         boolean rejected = claim.getRejectedAt() != null;
         Map<ClaimReshipColumn, String> values = new EnumMap<>(ClaimReshipColumn.class);
         values.put(ClaimReshipColumn.CLAIM_NUMBER, claim.claimNumber());
+        values.put(ClaimReshipColumn.BUNDLE, bundleLabel);
         values.put(ClaimReshipColumn.RECIPIENT, collection.getReshipRecipient());
         values.put(ClaimReshipColumn.PHONE, collection.getReshipPhone());
         values.put(ClaimReshipColumn.ZIP_CODE, collection.getReshipZipCode());
@@ -216,6 +229,9 @@ public class SellerClaimReshipService {
     /**
      * 일괄 업로드 검증 — <b>상태를 바꾸지 않는다.</b> 열은 머리글로 찾는다(「접수번호」 「택배사」 「송장번호」) — 컬럼 구성이
      * 브랜드마다 달라 위치가 고정이 아니다. 없는 번호와 남의 마켓 번호는 같은 사유로 답한다(존재를 가르지 않는다).
+     *
+     * <p>같은 박스의 신청끼리는 같은 송장을 써도 정상이고 「함께 발송」으로 답한다. 같은 박스의 다른 행에 송장이 있으면 택배사 · 송장이 빈 행은
+     * 건너뛴다(대신 채워 주지 않는다). 묶음은 파일의 「묶음」 칸이 아니라 접수번호의 실제 박스로 가린다 — 칸을 고쳐도 다른 박스가 묶이지 않는다.
      */
     @Transactional(readOnly = true)
     public SellerClaimReshipDto.ParseResponse parse(String sellerEmail, MultipartFile file) {
@@ -259,11 +275,22 @@ public class SellerClaimReshipService {
                 .collect(Collectors.toMap(OrderClaim::getId, Function.identity()));
 
         Set<Long> seenClaims = new HashSet<>();
-        Set<String> seenInvoices = new HashSet<>();
+        // 파일 안 송장 → 처음 쓴 박스. 같은 박스가 다시 쓰면 함께 발송이다.
+        Map<String, Long> invoiceBoxes = new HashMap<>();
+        // 박스 → 그 박스가 파일에서 쓴 송장(행마다). 비어 있지 않으면 그 박스의 빈 행은 건너뛴다.
+        Map<Long, List<String>> boxInvoices = raws.stream()
+                .filter(raw -> !raw.trackingNumber().isEmpty() && raw.claimId() != null && claims.containsKey(raw.claimId()))
+                .collect(Collectors.groupingBy(raw -> claims.get(raw.claimId()).getCollection().getId(),
+                        Collectors.mapping(raw -> invoiceKey(DeliveryCarrier.fromLabel(raw.carrierText()),
+                                raw.trackingNumber()), Collectors.toList())));
         List<SellerClaimReshipDto.ParsedRow> rows = new ArrayList<>();
         int valid = 0;
         for (Raw raw : raws) {
             OrderClaim claim = raw.claimId() == null ? null : claims.get(raw.claimId());
+            if (claim != null && raw.carrierText().isEmpty() && raw.trackingNumber().isEmpty()
+                    && boxInvoices.containsKey(claim.getCollection().getId())) {
+                continue; // 같은 박스의 빈 행
+            }
             DeliveryCarrier carrier = raw.carrierText().isEmpty() ? null : DeliveryCarrier.fromLabel(raw.carrierText());
             String code = null;
             String message = null;
@@ -283,12 +310,17 @@ public class SellerClaimReshipService {
                 code = "CARRIER_INVALID";
                 message = "지원하지 않는 택배사입니다.";
             } else if (carrier != null) {
-                String duplicate = !seenInvoices.add(carrier.name() + ":" + raw.trackingNumber())
+                Long boxId = claim.getCollection().getId();
+                String key = invoiceKey(carrier, raw.trackingNumber());
+                Long firstBoxId = invoiceBoxes.putIfAbsent(key, boxId);
+                String duplicate = firstBoxId != null && !firstBoxId.equals(boxId)
                         ? "파일 안에서 중복된 송장번호입니다."
                         : claimService.findReshipInvoiceDuplicate(carrier, raw.trackingNumber(), claim.getId(), marketId);
                 if (duplicate != null) {
                     code = "INVOICE_DUPLICATE";
                     message = duplicate;
+                } else if (Collections.frequency(boxInvoices.getOrDefault(boxId, List.of()), key) > 1) {
+                    message = SHIPPED_TOGETHER;
                 }
             }
             if (code == null) {
@@ -298,6 +330,10 @@ public class SellerClaimReshipService {
                     claim == null ? null : claim.getId(), carrier, raw.trackingNumber(), code == null, code, message));
         }
         return new SellerClaimReshipDto.ParseResponse(rows.size(), valid, rows);
+    }
+
+    private static String invoiceKey(DeliveryCarrier carrier, String trackingNumber) {
+        return (carrier == null ? "" : carrier.name()) + ":" + trackingNumber;
     }
 
     private static String cell(List<String> row, int index) {

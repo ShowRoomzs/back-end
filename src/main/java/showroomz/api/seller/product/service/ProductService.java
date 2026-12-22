@@ -394,6 +394,7 @@ public class ProductService {
         
         // 2. 상품 조회 및 권한 확인 (해당 Market의 상품인지 확인)
         Product product = productRepository.findByProductId(productId)
+                .filter(found -> !found.isDeleted())
                 .orElseThrow(() -> new BusinessException(ErrorCode.PRODUCT_NOT_FOUND));
         
         // 3. 해당 seller의 상품인지 확인
@@ -419,13 +420,17 @@ public class ProductService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
 
         Product product = productRepository.findByProductId(productId)
+                .filter(found -> !found.isDeleted())
                 .orElseThrow(() -> new BusinessException(ErrorCode.PRODUCT_NOT_FOUND));
 
         if (product.getMarket() == null || !product.getMarket().getId().equals(market.getId())) {
             throw new BusinessException(ErrorCode.FORBIDDEN);
         }
 
-        productRepository.delete(product);
+        if (isDeleteBlocked(product)) {
+            throw new BusinessException(ErrorCode.PRODUCT_DELETE_NOT_ALLOWED);
+        }
+        softDelete(product);
 
         return ProductDto.DeleteProductResponse.builder()
                 .productId(productId)
@@ -445,7 +450,7 @@ public class ProductService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
         
         // 2. 상품 조회 및 존재 여부 확인
-        List<Product> products = productRepository.findAllById(request.getProductIds());
+        List<Product> products = findUndeleted(request.getProductIds());
         
         // 존재하지 않는 상품 ID 찾기
         Set<Long> foundProductIds = products.stream()
@@ -484,8 +489,16 @@ public class ProductService {
             throw new BusinessException(ErrorCode.FORBIDDEN, errorMessage);
         }
         
-        // 4. 상품 일괄 삭제
-        productRepository.deleteAll(products);
+        // 4. 막힌 상품이 하나라도 있으면 전체를 거부한다 — 일부만 지워지면 무엇이 남았는지 알 수 없다(D7)
+        String blockedProductIds = products.stream()
+                .filter(this::isDeleteBlocked)
+                .map(product -> String.valueOf(product.getProductId()))
+                .collect(java.util.stream.Collectors.joining(", "));
+        if (!blockedProductIds.isEmpty()) {
+            throw new BusinessException(ErrorCode.PRODUCT_DELETE_NOT_ALLOWED,
+                    ErrorCode.PRODUCT_DELETE_NOT_ALLOWED.getMessage() + " (productId: " + blockedProductIds + ")");
+        }
+        products.forEach(this::softDelete);
         
         // 5. 응답 생성
         return ProductDto.BatchDeleteResponse.builder()
@@ -495,6 +508,33 @@ public class ProductService {
                 .build();
     }
     
+    private List<Product> findUndeleted(List<Long> productIds) {
+        return productRepository.findAllById(productIds).stream()
+                .filter(product -> !product.isDeleted())
+                .toList();
+    }
+
+    /**
+     * 공구에 연결됐거나, 운영팀 검토 ~ 공구 생성 사이의 계약에 담긴 상품은 삭제할 수 없다(1220 수정계획 6-1).
+     * 뒤쪽은 아직 공구가 없어 공구 상태로는 「연결없음」이지만, 그대로 체결되면 삭제한 상품으로 공구가 열린다.
+     */
+    private boolean isDeleteBlocked(Product product) {
+        ProductGroupBuyStatus groupBuyStatus = product.getGroupBuyStatus();
+        if (groupBuyStatus != null && groupBuyStatus != ProductGroupBuyStatus.NOT_CONNECTED) {
+            return true;
+        }
+        // 공구 상태를 전부 넘겨 「체결됐는데 공구가 아직 없는」 계약만 남긴다 — 공구가 있으면 위 연결 상태가 판정한다.
+        return contractItemRepository.existsOpenContractForProduct(product.getProductId(),
+                ContractStatus.SUBMITTED_BEFORE_CONCLUSION, List.of(GroupBuyStatus.values()));
+    }
+
+    /** 삭제 = 숨김. 주문 · 계약 · 장바구니가 옵션을 참조해 행은 남긴다. */
+    private void softDelete(Product product) {
+        ProductDisplayStatus previous = product.getDisplayStatus();
+        product.markDeleted(java.time.Instant.now());
+        processingHistoryService.recordDeleted(product, previous);
+    }
+
     /**
      * 선택된 상품들의 품절 상태를 명시적으로 설정
      */
@@ -507,7 +547,7 @@ public class ProductService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
         
         // 2. 상품 조회 및 권한 확인
-        List<Product> products = productRepository.findAllById(request.getProductIds());
+        List<Product> products = findUndeleted(request.getProductIds());
         
         if (products.size() != request.getProductIds().size()) {
             throw new BusinessException(ErrorCode.PRODUCT_NOT_FOUND);
@@ -567,7 +607,7 @@ public class ProductService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
         
         // 2. 상품 조회 및 권한 확인
-        List<Product> products = productRepository.findAllById(request.getProductIds());
+        List<Product> products = findUndeleted(request.getProductIds());
         
         if (products.size() != request.getProductIds().size()) {
             throw new BusinessException(ErrorCode.PRODUCT_NOT_FOUND);
@@ -623,6 +663,7 @@ public class ProductService {
 
         // 2. 상품 조회 및 권한 확인
         Product product = productRepository.findByProductId(productId)
+                .filter(found -> !found.isDeleted())
                 .orElseThrow(() -> new BusinessException(ErrorCode.PRODUCT_NOT_FOUND));
         
         if (product.getMarket() == null || !product.getMarket().getId().equals(market.getId())) {

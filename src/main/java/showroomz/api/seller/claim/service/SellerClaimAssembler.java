@@ -116,15 +116,26 @@ public class SellerClaimAssembler {
                 status != ClaimStatus.REJECT_HOLD ? null : new SellerClaimListItem.Storage(
                         claim.getNoticeCount(),
                         claim.getLastNoticeAt(),
-                        storagePolicy.storageDueAt(claim.getNoticeCount(), claim.getLastNoticeAt()),
-                        storagePolicy.phase(claim.getNoticeCount(), claim.getLastNoticeAt(), now)),
+                        storagePolicy.storageDueAt(claim),
+                        storagePolicy.phase(claim, now)),
                 outcome(claim),
                 amount(claim, product),
                 claim.getCompletedAt(),
                 new SellerClaimListItem.Actions(canConfirmReceipt(status), status == ClaimStatus.RECEIVED,
                         status == ClaimStatus.RESHIP_READY, canDispose(claim, now)),
                 orderItems(boxClaims, groupItems),
-                "%d개 항목 중 %d개 신청".formatted(groupItems.size(), boxClaims.size()));
+                "%d개 항목 중 %d개 신청".formatted(groupItems.size(), boxClaims.size()),
+                dispute(claim));
+    }
+
+    /** 반려 이의(1220 수정계획 4-2) — 이의도 멈춤도 없으면 null. */
+    private static SellerClaimListItem.Dispute dispute(OrderClaim claim) {
+        boolean filed = claim.getDisputedAt() != null;
+        boolean accepted = claim.isDisputeAccepted();
+        boolean paused = claim.isDeadlinePaused();
+        return !filed && !accepted && !paused ? null
+                : new SellerClaimListItem.Dispute(filed, claim.getDisputedAt(), accepted,
+                accepted ? claim.getCompletedAt() : null, paused);
     }
 
     /** 추적이 꺼져 있는 동안에는 도착 감지가 없다 — 설정이 켜져 있으면 회수 중에서도 입고 확인을 받는다(35 설계서 0-7). */
@@ -136,7 +147,7 @@ public class SellerClaimAssembler {
     /** 폐기 기록 가능 — 반려 보류 · 보관 기한 경과(12-03_1 수정요청 C-2). 도메인 가드({@code disposeAfterStorage})와 같은 판정. */
     boolean canDispose(OrderClaim claim, LocalDateTime now) {
         return claim.getStatus() == ClaimStatus.REJECT_HOLD
-                && storagePolicy.phase(claim.getNoticeCount(), claim.getLastNoticeAt(), now) == StoragePhase.EXPIRED;
+                && storagePolicy.phase(claim, now) == StoragePhase.EXPIRED;
     }
 
     /** 기한 ①(회수 대기 방치 — 소비자 미발송) · 기한 ②(검수 — 브랜드 귀책). 「경과」 열과 섞지 않는다. */
@@ -148,11 +159,15 @@ public class SellerClaimAssembler {
     }
 
     /** 반품 환불 예정액의 산정 근거 문구(1-8). */
-    String refundBasisLabel(OrderClaimCollection collection) {
+    String refundBasisLabel(OrderClaimCollection collection, int paidFeeRefund) {
         if (collection.getFeeBearer() == ClaimFeeBearer.SELLER) {
-            return "브랜드 부담 사유 — 배송비 차감 없음";
+            return "브랜드 부담 사유 — 배송비 차감 없음" + (paidFeeRefund > 0 ? " · 최초 결제 배송비 환불" : "");
         }
-        return collection.getReturnDeduction() > 0 ? "상품 금액 − 최초 배송비" : "상품 금액(배송비 차감 없음)";
+        if (collection.totalDeduction() == 0) {
+            return "상품 금액" + (paidFeeRefund > 0 ? " + 최초 결제 배송비" : "(배송비 차감 없음)");
+        }
+        return "상품 금액" + (paidFeeRefund > 0 ? " + 최초 결제 배송비" : "") + (collection.getReturnFeeDeduction() > 0 ? " − 반품 배송비" : "")
+                + (collection.getReturnDeduction() > 0 ? " − 최초 배송비" : "");
     }
 
     /**
@@ -186,7 +201,8 @@ public class SellerClaimAssembler {
             case COMPLETED -> {
                 ClaimResult result = claim.getResult();
                 yield result == null ? null
-                        : new SellerClaimListItem.Outcome(result.name(), result.getLabel(), true);
+                        : new SellerClaimListItem.Outcome(result.name(), claim.isDisputeAccepted()
+                        ? result.getLabel() + " · 반려 이의 인용" : result.getLabel(), true);
             }
             default -> null;
         };

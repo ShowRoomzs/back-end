@@ -51,6 +51,10 @@ class SellerBasicInfoServiceTest {
     @Mock
     private SellerWithdrawalService sellerWithdrawalService;
 
+    @org.mockito.Spy
+    private showroomz.domain.order.service.ClaimFeePolicy claimFeePolicy =
+            new showroomz.domain.order.service.ClaimFeePolicy(new showroomz.global.config.properties.OrderProperties());
+
     @InjectMocks
     private SellerBasicInfoService sellerBasicInfoService;
 

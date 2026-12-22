@@ -125,6 +125,9 @@ public enum ErrorCode {
     INVALID_VARIANT_OPTIONS(HttpStatus.BAD_REQUEST, "INVALID_VARIANT_OPTIONS", "옵션 조합이 올바르지 않습니다."),
     /* 진행 중인 계약·공구가 옵션(variant)을 참조한다 — 재생성하면 계약 옵션 행과 판매 가격이 끊긴다(옵션 계획서 6-1). */
     PRODUCT_OPTION_LOCKED_BY_CONTRACT(HttpStatus.BAD_REQUEST, "PRODUCT_OPTION_LOCKED_BY_CONTRACT", "진행 중인 계약·공구에 포함된 상품은 옵션 구성을 변경할 수 없습니다. 재고만 수정할 수 있습니다."),
+    /* 상품 삭제 = 숨김(1220 수정계획 6-1). 공구 · 진행 중 계약에 묶인 상품은 숨길 수 없다. */
+    PRODUCT_DELETE_NOT_ALLOWED(HttpStatus.CONFLICT, "PRODUCT_DELETE_NOT_ALLOWED", "공구에 연결된 상품은 삭제할 수 없어요"),
+    PRODUCT_ALREADY_DELETED(HttpStatus.CONFLICT, "PRODUCT_ALREADY_DELETED", "브랜드가 삭제한 상품이라 진열 상태를 바꿀 수 없습니다."),
     PRODUCT_EDIT_RESTRICTED(HttpStatus.BAD_REQUEST, "PRODUCT_EDIT_RESTRICTED",
             "진열 중이며 공구 진행 중인 상품은 옵션·재고만 수정할 수 있습니다."),
     CART_ITEM_NOT_FOUND(HttpStatus.NOT_FOUND, "CART_ITEM_NOT_FOUND", "장바구니 항목을 찾을 수 없습니다."),
@@ -486,7 +489,7 @@ public enum ErrorCode {
     CLAIM_INVOICE_NOT_EDITABLE(HttpStatus.CONFLICT, "CLAIM_INVOICE_NOT_EDITABLE", "이미 조회되는 송장이거나 수정 기한이 지나 송장을 수정할 수 없습니다."),
     CLAIM_WITHDRAW_NOT_ALLOWED(HttpStatus.CONFLICT, "CLAIM_WITHDRAW_NOT_ALLOWED", "이미 회수가 시작되어 요청을 철회할 수 없습니다."),
     CLAIM_AMOUNT_CHANGED(HttpStatus.CONFLICT, "CLAIM_AMOUNT_CHANGED", "배송비 금액이 달라졌습니다. 화면을 다시 불러와 확인해 주세요."),
-    CLAIM_REJECT_INCOMPLETE(HttpStatus.BAD_REQUEST, "CLAIM_REJECT_INCOMPLETE", "반려 사유 · 상세 설명 · 법적 근거 · 소비자 메시지 · 증빙 사진을 모두 입력해 주세요."),
+    CLAIM_REJECT_INCOMPLETE(HttpStatus.BAD_REQUEST, "CLAIM_REJECT_INCOMPLETE", "반려 사유 · 상세 설명 · 소비자 메시지 · 증빙 사진을 모두 입력해 주세요."),
     CLAIM_PAYMENT_NOT_REQUIRED(HttpStatus.CONFLICT, "CLAIM_PAYMENT_NOT_REQUIRED", "결제가 필요한 상태가 아닙니다."),
     CLAIM_EXCHANGE_OPTION_INVALID(HttpStatus.BAD_REQUEST, "CLAIM_EXCHANGE_OPTION_INVALID", "교환할 수 없는 옵션입니다."),
     CLAIM_EXCHANGE_SAME_OPTION(HttpStatus.BAD_REQUEST, "CLAIM_EXCHANGE_SAME_OPTION", "같은 옵션은 불량 · 오배송일 때만 교환돼요."),

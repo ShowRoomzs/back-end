@@ -118,14 +118,14 @@ class SellerClaimInspectionIntegrationTest extends SellerOrderTestSupport {
         // 통과 = PG 즉시 자동 환불 — 응답 시점에 이미 환불로 종결돼 있다(1009 기획 수정본 2절).
         sellerPost(CLAIMS + "/" + first + "/inspection/pass", Map.of()).andExpect(status().isOk())
                 .andExpect(jsonPath("$.summary.status").value("COMPLETED"))
-                .andExpect(jsonPath("$.summary.amount").value(CREAM_PRICE))
-                .andExpect(jsonPath("$.refund.requestExpectedAmount").value(CREAM_PRICE));
+                .andExpect(jsonPath("$.summary.amount").value(CREAM_PRICE - RETURN_FEE))
+                .andExpect(jsonPath("$.refund.requestExpectedAmount").value(CREAM_PRICE - RETURN_FEE));
 
         assertThat(items(group).get(0).getReturnedQuantity()).isEqualTo(1);
         assertThat(items(group).get(0).getStatus()).isEqualTo(OrderProductStatus.PAID);
         assertThat(refundTasks(group)).singleElement().satisfies(task -> {
             assertThat(task.get("source")).isEqualTo("CLAIM_RETURN_PASSED");
-            assertThat(((Number) task.get("refund_amount")).intValue()).isEqualTo(CREAM_PRICE);
+            assertThat(((Number) task.get("refund_amount")).intValue()).isEqualTo(CREAM_PRICE - RETURN_FEE);
             assertThat(task.get("status")).isEqualTo("DONE");
         });
 
@@ -134,6 +134,9 @@ class SellerClaimInspectionIntegrationTest extends SellerOrderTestSupport {
 
         assertThat(items(group).get(0).getReturnedQuantity()).isEqualTo(2);
         assertThat(items(group).get(0).getStatus()).isEqualTo(OrderProductStatus.RETURNED);
+        // 마지막 반품으로 주문이 전부 반품됐다 — 처음 결제한 배송비를 함께 돌려준다.
+        assertThat(((Number) refundTasks(group).get(1).get("refund_amount")).intValue())
+                .isEqualTo(CREAM_PRICE + DELIVERY_FEE - RETURN_FEE);
         assertThat(refundTasks(group)).hasSize(2).allSatisfy(task -> assertThat(task.get("status")).isEqualTo("DONE"));
         // 환불로 닫혀 구매확정 정지가 풀렸다 — 예정이 오면 확정되고, 반품된 항목은 구매확정으로 올라가지 않는다.
         assertThat(reload(group).getConfirmPausedAt()).isNull();
@@ -166,21 +169,18 @@ class SellerClaimInspectionIntegrationTest extends SellerOrderTestSupport {
         List<String> photo = List.of("https://img.test/evidence.jpg");
         List<String> sixPhotos = List.of("a", "b", "c", "d", "e", "f");
 
-        // 반려 6항목(1009 기획 수정본 5-b) — 법적 근거 · 소비자 메시지도 빠지면 같은 오류다.
-        String legal = "ART17_2_2";
+        // 소비자 메시지도 빠지면 같은 오류다. 법적 근거는 입력받지 않는다(1220 수정계획 4-1).
         String message = "사용 흔적이 있습니다.";
         for (Map<String, Object> body : List.of(
-                Map.<String, Object>of("detail", "사용 흔적", "legalBasis", legal, "consumerMessage", message,
+                Map.<String, Object>of("detail", "사용 흔적", "consumerMessage", message,
                         "evidenceImageUrls", photo),
-                Map.<String, Object>of("reasonCode", "USED", "detail", " ", "legalBasis", legal, "consumerMessage", message,
+                Map.<String, Object>of("reasonCode", "USED", "detail", " ", "consumerMessage", message,
                         "evidenceImageUrls", photo),
-                Map.<String, Object>of("reasonCode", "USED", "detail", "사용 흔적", "legalBasis", legal,
+                Map.<String, Object>of("reasonCode", "USED", "detail", "사용 흔적",
                         "consumerMessage", message, "evidenceImageUrls", List.of()),
-                Map.<String, Object>of("reasonCode", "USED", "detail", "사용 흔적", "legalBasis", legal,
+                Map.<String, Object>of("reasonCode", "USED", "detail", "사용 흔적",
                         "consumerMessage", message, "evidenceImageUrls", sixPhotos),
-                Map.<String, Object>of("reasonCode", "USED", "detail", "사용 흔적", "consumerMessage", message,
-                        "evidenceImageUrls", photo),
-                Map.<String, Object>of("reasonCode", "USED", "detail", "사용 흔적", "legalBasis", legal,
+                Map.<String, Object>of("reasonCode", "USED", "detail", "사용 흔적",
                         "evidenceImageUrls", photo))) {
             sellerPost(CLAIMS + "/" + claimId + "/inspection/reject", body).andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value("CLAIM_REJECT_INCOMPLETE"));
@@ -208,7 +208,7 @@ class SellerClaimInspectionIntegrationTest extends SellerOrderTestSupport {
         assertThat(refundTasks(group)).isEmpty();
         Map<String, Object> charge = jdbc.queryForMap("SELECT * FROM order_claim_charge");
         assertThat(charge).containsEntry("type", "REJECT_RESHIP").containsEntry("status", "PENDING")
-                .containsEntry("amount", DELIVERY_FEE);
+                .containsEntry("amount", EXCHANGE_FEE);
         assertThat(time(charge.get("due_at"))).isEqualTo(payDue.atTime(LocalTime.of(23, 59, 59)));
         assertThat(events(claimId)).contains("INSPECTION_REJECTED");
 
@@ -224,7 +224,7 @@ class SellerClaimInspectionIntegrationTest extends SellerOrderTestSupport {
                 .andExpect(jsonPath("$.refund.rejectedAmount").value(CREAM_PRICE))
                 .andExpect(jsonPath("$.refund.amount").value(0))
                 .andExpect(jsonPath("$.reshipFee.state").value("PAYABLE"))
-                .andExpect(jsonPath("$.reshipFee.amount").value(DELIVERY_FEE))
+                .andExpect(jsonPath("$.reshipFee.amount").value(EXCHANGE_FEE))
                 .andExpect(jsonPath("$.reshipFee.dueDate").value(payDue.toString()))
                 .andExpect(jsonPath("$.reshipFee.storage").value(nullValue()));
         // 주문 내역에도 할 일이 뜬다.
@@ -252,7 +252,7 @@ class SellerClaimInspectionIntegrationTest extends SellerOrderTestSupport {
                 .andExpect(jsonPath("$.summary.reshipReason").value("REJECT_RETURN"))
                 .andExpect(jsonPath("$.summary.actions.canRegisterReshipment").value(true));
 
-        int expected = CREAM_PRICE - DELIVERY_FEE - DELIVERY_FEE;
+        int expected = CREAM_PRICE - DELIVERY_FEE - RETURN_FEE - (EXCHANGE_FEE - RETURN_FEE);
         assertThat(refundTasks(group)).singleElement()
                 .satisfies(task -> assertThat(((Number) task.get("refund_amount")).intValue()).isEqualTo(expected));
         assertThat(jdbc.queryForObject("SELECT status FROM order_claim_charge", String.class)).isEqualTo("DEDUCTED");
@@ -270,7 +270,7 @@ class SellerClaimInspectionIntegrationTest extends SellerOrderTestSupport {
                 .andExpect(jsonPath("$.refund.rejectedAmount").value(SERUM_PRICE))
                 .andExpect(jsonPath("$.refund.approvedAmount").value(CREAM_PRICE))
                 .andExpect(jsonPath("$.refund.returnDeduction").value(DELIVERY_FEE))
-                .andExpect(jsonPath("$.refund.reshipDeduction").value(DELIVERY_FEE))
+                .andExpect(jsonPath("$.refund.reshipDeduction").value(EXCHANGE_FEE - RETURN_FEE))
                 .andExpect(jsonPath("$.refund.amount").value(expected))
                 .andExpect(jsonPath("$.reshipFee.state").value("DEDUCTED"));
     }
@@ -299,7 +299,7 @@ class SellerClaimInspectionIntegrationTest extends SellerOrderTestSupport {
 
         assertThat(claimRow(serum)).containsEntry("status", "RESHIP_READY");
         assertThat(refundTasks(group)).singleElement().satisfies(task ->
-                assertThat(((Number) task.get("refund_amount")).intValue()).isEqualTo(CREAM_PRICE - 2 * DELIVERY_FEE));
+                assertThat(((Number) task.get("refund_amount")).intValue()).isEqualTo(CREAM_PRICE - DELIVERY_FEE - EXCHANGE_FEE));
         assertThat(jdbc.queryForObject("SELECT status FROM order_claim_charge", String.class)).isEqualTo("DEDUCTED");
     }
 
@@ -343,7 +343,7 @@ class SellerClaimInspectionIntegrationTest extends SellerOrderTestSupport {
             sellerPost(CLAIMS + "/" + received(claimId) + "/inspection/pass", Map.of()).andExpect(status().isOk());
         }
         Long taskId = refundTaskIds(group).get(0);
-        int amount = CREAM_PRICE + SERUM_PRICE - DELIVERY_FEE;
+        int amount = CREAM_PRICE + SERUM_PRICE - DELIVERY_FEE - RETURN_FEE;
         assertThat(((Number) refundTasks(group).get(0).get("refund_amount")).intValue()).isEqualTo(amount);
 
         claimService.completeRefund(taskId, amount, 1L, LocalDateTime.now());
@@ -351,7 +351,7 @@ class SellerClaimInspectionIntegrationTest extends SellerOrderTestSupport {
         assertThat(request.claimIds()).allSatisfy(id -> assertThat(claimRow(id)).containsEntry("status", "COMPLETED")
                 .containsEntry("result", "REFUNDED"));
         // 차감분은 앞 항목에서 뺀다 — 합이 집행액과 같다.
-        assertThat(claimRow(request.claimIds().get(0)).get("refunded_amount")).isEqualTo(CREAM_PRICE - DELIVERY_FEE);
+        assertThat(claimRow(request.claimIds().get(0)).get("refunded_amount")).isEqualTo(CREAM_PRICE - DELIVERY_FEE - RETURN_FEE);
         assertThat(claimRow(request.claimIds().get(1)).get("refunded_amount")).isEqualTo(SERUM_PRICE);
         assertThat(refundTasks(group).get(0)).containsEntry("status", "DONE");
         assertThat(events(request.claimIds().get(0))).contains("REFUND_EXECUTED");
@@ -369,7 +369,7 @@ class SellerClaimInspectionIntegrationTest extends SellerOrderTestSupport {
                 .andExpect(jsonPath("$.refund.amount").value(amount));
         userGet("/v1/user/orders").andExpect(jsonPath("$.content[0].items[0].status").value("RETURNED"))
                 .andExpect(jsonPath("$.content[0].items[0].statusSub").value("완료"))
-                .andExpect(jsonPath("$.content[0].items[0].amount").value(CREAM_PRICE - DELIVERY_FEE));
+                .andExpect(jsonPath("$.content[0].items[0].amount").value(CREAM_PRICE - DELIVERY_FEE - RETURN_FEE));
     }
 
     @Test
@@ -445,7 +445,6 @@ class SellerClaimInspectionIntegrationTest extends SellerOrderTestSupport {
         Map<String, Object> body = new HashMap<>();
         body.put("reasonCode", "USED");
         body.put("detail", "용기 입구에 사용 흔적이 있습니다.");
-        body.put("legalBasis", "ART17_2_2");
         body.put("consumerMessage", "용기 입구에 사용 흔적이 있습니다.");
         body.put("evidenceImageUrls", List.of("https://img.test/e1.jpg", "https://img.test/e2.jpg"));
         return body;

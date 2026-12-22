@@ -45,6 +45,12 @@ class Design1021P4InspectionIntegrationTest extends SettlementTestSupport {
 
     private static final String EVIDENCE = "https://cdn.example.com/claims/evidence-1.jpg";
 
+    /** 옛 규칙(선불 · 편도 배송비)을 지킨다 — 지금 주문의 규칙은 {@code ClaimFixedDeliveryFeeIntegrationTest}. */
+    @Override
+    protected boolean paidBeforeFixedClaimFee() {
+        return true;
+    }
+
     @Autowired private OrderClaimRepository claimRepository;
     @Autowired private OrderClaimFreightAdjustmentRepository freightRepository;
     @Autowired private OrderRefundTaskRepository refundTaskRepository;

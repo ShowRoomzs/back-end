@@ -33,7 +33,6 @@ import showroomz.domain.order.repository.OrderClaimRepository;
 import showroomz.domain.order.repository.OrderDeliveryGroupRepository;
 import showroomz.domain.order.repository.OrderProductRepository;
 import showroomz.domain.order.repository.OrderRefundTaskRepository;
-import showroomz.domain.order.type.ClaimRejectLegalBasis;
 import showroomz.domain.order.type.ClaimAttachmentOwner;
 import showroomz.domain.order.type.ClaimCancelReason;
 import showroomz.domain.order.type.ClaimChargeStatus;
@@ -87,7 +86,7 @@ import java.util.stream.Collectors;
 public class OrderClaimService {
 
     /** 아직 검수 판정을 받지 않은 단계 — 이것이 남아 있으면 요청의 판정이 끝나지 않았다. */
-    private static final Set<ClaimStatus> AWAITING_JUDGEMENT = EnumSet.of(ClaimStatus.REQUESTED,
+    static final Set<ClaimStatus> AWAITING_JUDGEMENT = EnumSet.of(ClaimStatus.REQUESTED,
             ClaimStatus.COLLECTING, ClaimStatus.ARRIVED, ClaimStatus.RECEIVED);
 
     private final OrderClaimRepository claimRepository;
@@ -102,6 +101,7 @@ public class OrderClaimService {
     private final OrderClaimNoticeRepository noticeRepository;
     private final DeliveryTrackingEventRecorder trackingEventRecorder;
     private final ClaimStoragePolicy storagePolicy;
+    private final ClaimDisputeService disputeService;
     private final OrderDeliveryGroupRepository deliveryGroupRepository;
     private final OrderProductRepository orderProductRepository;
     private final DeliveryTrackingEventRepository trackingEventRepository;
@@ -222,7 +222,7 @@ public class OrderClaimService {
                 feeContextReader.contextFor(group, returningAmount));
         Map<Long, ClaimExchangeOptionReader.Option> exchangeOptions = exchange
                 ? reserveExchangeOptions(command.items(), products, feeBearer) : Map.of();
-        // 고객 귀책 교환은 재발송 배송비를 결제해야 접수된다 — 그때까지는 브랜드 화면 어디에도 나오지 않는다.
+        // 고객 귀책 교환은 교환 배송비(고정 금액 전 주문은 재발송 편도)를 결제해야 접수된다 — 그때까지는 브랜드 화면 어디에도 나오지 않는다.
         int exchangeFee = exchange ? feePolicy.exchangeReshipFee(feeBearer, group) : 0;
         boolean paymentRequired = exchangeFee > 0;
         ReshipAddress reshipTo = command.reshipAddress();
@@ -245,6 +245,7 @@ public class OrderClaimService {
                 .returnAddress(market.getShippingAddress())
                 .returnDetailAddress(market.getShippingDetailAddress())
                 .returnDeduction(returnDeduction)
+                .returnFeeDeduction(feePolicy.returnFeeDeduction(command.type(), feeBearer, group))
                 // 재발송 수취지 — 기본은 원 주문 배송지의 사본. 교환은 요청 때 다른 배송지를 고를 수 있다.
                 .reshipRecipient(reshipTo != null ? reshipTo.recipient() : order.getRecipientName())
                 .reshipPhone(reshipTo != null ? reshipTo.phone() : order.getRecipientPhone())
@@ -748,9 +749,10 @@ public class OrderClaimService {
     }
 
     /**
-     * 검수 통과 + 귀책 선택(1021 설계서 4-3 · 파트너 11 M1 · 결정 노트 기-17 · 기-93). 신청 때 소비자 귀책(선불)이었는데 브랜드 귀책으로
-     * 인정하면 — 선불 운임(기본 배송비 정액)과 차감했던 최초 배송비를 소비자에게 돌려주고, 브랜드 정산에서 「− 운임 정산」으로 뺀다.
-     * 교환이면 요청 때 결제한 재발송 배송비도 결제 취소한다. 원래 결제액을 넘는 환급은 운영자 계좌 송금 행으로 선다.
+     * 검수 통과 + 귀책 선택(1021 설계서 4-3 · 파트너 11 M1 · 결정 노트 기-17 · 기-93). 신청 때 소비자 귀책이었는데 브랜드 귀책으로
+     * 인정하면 — 빼려던 배송비(반품 배송비 · 최초 배송비)를 빼지 않고, 교환이면 요청 때 결제한 배송비를 결제 취소한다. 고정 금액 도입 전
+     * 주문은 소비자가 선불로 보냈으므로 선불 운임(기본 배송비 정액)도 돌려주고 브랜드 정산에서 「− 운임 정산」으로 뺀다. 원래 결제액을 넘는
+     * 환급은 운영자 계좌 송금 행으로 선다.
      */
     @Transactional
     public void passInspection(Long claimId, Long marketId, Long sellerId, boolean faultToSeller, LocalDateTime now) {
@@ -761,12 +763,15 @@ public class OrderClaimService {
             OrderClaimCollection collection = collectionRepository.findForUpdate(collectionId)
                     .orElseThrow(() -> new BusinessException(ErrorCode.CLAIM_NOT_FOUND));
             if (collection.getFeeBearer() == ClaimFeeBearer.CONSUMER && claim.getStatus() == ClaimStatus.RECEIVED) {
+                boolean fixedFee = ClaimFeePolicy.isFixedFee(claim.getDeliveryGroup());
                 acceptSellerFaultWithFreight(collection, claim, FreightAdjustmentTrigger.FAULT_TO_SELLER_ON_PASS, now);
                 if (collection.getType() == ClaimType.EXCHANGE) {
                     refundPaidExchangeCharge(collectionId, now);
                 }
                 appendHistory(claimId, ClaimEventType.FAULT_ACCEPTED_ON_PASS, FulfillmentActorType.SELLER, sellerId,
-                        "브랜드 귀책 인정 · 선불 운임 · 최초 배송비 환급", now);
+                        !fixedFee ? "브랜드 귀책 인정 · 선불 운임 · 최초 배송비 환급"
+                                : collection.getType() == ClaimType.EXCHANGE ? "브랜드 귀책 인정 · 교환 배송비 환급"
+                                : "브랜드 귀책 인정 · 배송비 차감 취소", now);
             }
         }
         passInternal(claim, marketId, sellerId, ClaimEventType.INSPECTION_PASSED, FulfillmentActorType.SELLER, null, now);
@@ -776,8 +781,9 @@ public class OrderClaimService {
 
     /**
      * 검수 「사유 번복」(1021 설계서 4-3 · 파트너 11 B2b · 결정 노트 기-17 【잠정】) — 착불(브랜드 귀책)로 신청했는데 검수 결과 소비자 귀책이다.
-     * 상품은 받아들인다(반려가 아니다). 귀책이 소비자로 바뀌어 — 브랜드가 낸 착불 운임(기본 배송비 정액)을 소비자가 부담하고, 반품이면 무료배송
-     * 주문의 최초 배송비 차감도 다시 판정한다. 반품은 환불액에서 빼고, 교환은 재발송 배송비 + 착불 운임을 결제해야 새 상품이 나간다.
+     * 상품은 받아들인다(반려가 아니다). 귀책이 소비자로 바뀌어 — 브랜드가 낸 착불 운임(정액)을 소비자가 부담하고, 반품이면 무료배송
+     * 주문의 최초 배송비 차감도 다시 판정한다. 반품은 환불액에서 빼고(3,000원), 교환은 재발송 배송비 + 착불 운임(왕복 6,000원)을 결제해야 새
+     * 상품이 나간다.
      *
      * @param explanation 소비자에게 그대로 전달되는 판정 근거(필수)
      * @param evidenceImageUrls 증빙 사진 1장 이상
@@ -803,7 +809,7 @@ public class OrderClaimService {
             throw new BusinessException(ErrorCode.CLAIM_OVERTURN_NOT_APPLICABLE);
         }
         OrderDeliveryGroup group = claim.getDeliveryGroup();
-        int collectFreight = feePolicy.freightFlat(group);
+        int collectFreight = feePolicy.collectFreight(group);
         boolean exchange = collection.getType() == ClaimType.EXCHANGE;
         // 귀책이 소비자로 — 반품이면 무료배송 주문의 최초 배송비 차감을 다시 판정한다(이 요청의 수량은 이미 점유 중이라 남는 금액에 빠져 있다).
         int returnDeduction = exchange ? 0 : feePolicy.returnDeduction(ClaimType.RETURN, ClaimFeeBearer.CONSUMER, group,
@@ -828,7 +834,7 @@ public class OrderClaimService {
                     .status(ClaimChargeStatus.PENDING).createdAt(now).build());
             charge.openForPayment(BusinessDayCalculator.endOfDayAfter(now, orderProperties.getClaim().getReshipPayDueDays()));
             freightAdjustmentRepository.save(freightRow(collection, claim, FreightAdjustmentTrigger.REASON_OVERTURNED,
-                    FreightAdjustmentDirection.CHARGE_CONSUMER, collectFreight, 0, 0, FreightSettledVia.CHARGE, now));
+                    FreightAdjustmentDirection.CHARGE_CONSUMER, collectFreight, 0, 0, 0, FreightSettledVia.CHARGE, now));
             if (claimRepository.overturnHold(claimId, marketId, sellerId, now) != 1) {
                 throw new BusinessException(ErrorCode.CLAIM_STATE_CHANGED);
             }
@@ -838,7 +844,7 @@ public class OrderClaimService {
             return;
         }
         freightAdjustmentRepository.save(freightRow(collection, claim, FreightAdjustmentTrigger.REASON_OVERTURNED,
-                FreightAdjustmentDirection.CHARGE_CONSUMER, collectFreight, 0, 0, FreightSettledVia.REFUND_DEDUCTION, now));
+                FreightAdjustmentDirection.CHARGE_CONSUMER, collectFreight, 0, 0, 0, FreightSettledVia.REFUND_DEDUCTION, now));
         appendHistory(claimId, ClaimEventType.REASON_OVERTURNED, FulfillmentActorType.SELLER, sellerId,
                 String.format("사유 번복 · 착불 운임 %,d원 환불액에서 차감", collectFreight), now);
         passInternal(claim, marketId, sellerId, ClaimEventType.INSPECTION_PASSED, FulfillmentActorType.SELLER, null, now);
@@ -846,30 +852,48 @@ public class OrderClaimService {
     }
 
     /**
-     * 귀책을 브랜드로 — 선불 운임 + 차감했던 최초 배송비를 소비자에게 돌려줄 운임 정산 행(정산은 운임만 · 4-3).
+     * 귀책을 브랜드로 — 소비자가 부담한 운임과 차감했던 배송비(최초 배송비 · 반품 배송비)를 돌려줄 운임 정산 행(정산은 운임만 · 4-3).
      *
-     * <p>최초 배송비 환원은 시점에 따라 길이 다르다. 판정 종료 전(검수 통과)이면 요청의 차감액을 0으로 돌려 상품 환불에서 이미 빠지지 않으므로
+     * <p>돌려줄 운임은 고정 금액 도입 전 주문이면 소비자가 택배사에 낸 선불 운임, 고정 금액 주문이면 같은 박스에서 앞서 사유 번복으로 물린 착불
+     * 운임이다(보통 0). 차감 환원은 시점에 따라 길이 다르다. 판정 종료 전(검수 통과)이면 요청의 차감액을 0으로 돌려 상품 환불에서 이미 빠지지 않으므로
      * 따로 돌려줄 돈이 없다. 판정 종료 뒤(이의 인용)면 차감된 채 환불이 나갔으므로 그 몫을 운임 환급에 더한다 — {@link #freightRefundOf}.
      */
     private void acceptSellerFaultWithFreight(OrderClaimCollection collection, OrderClaim claim,
                                               FreightAdjustmentTrigger trigger, LocalDateTime now) {
         // 이의 인용은 판정 종료 뒤다 — 통과 상품이 있어 환불에서 실제로 뺐을 때만 환원할 몫이 있다.
-        boolean deducted = trigger != FreightAdjustmentTrigger.DISPUTE_ACCEPTED
-                || (collection.getRefundAmount() != null && collection.getRefundAmount() > 0);
+        boolean deducted = trigger != FreightAdjustmentTrigger.DISPUTE_ACCEPTED || isDeductedFromRefund(collection);
         int restored = deducted ? collection.getReturnDeduction() : 0;
-        int prepaid = feePolicy.freightFlat(claim.getDeliveryGroup());
+        int returnFeeRestored = deducted ? collection.getReturnFeeDeduction() : 0;
+        int prepaid = freightToReturn(collection, claim.getDeliveryGroup());
         // 행을 먼저 만든다 — 아래 조건부 UPDATE 가 영속성 컨텍스트를 비워 하위주문 프록시를 못 읽게 된다.
         OrderClaimFreightAdjustment row = freightRow(collection, claim, trigger,
-                FreightAdjustmentDirection.REFUND_CONSUMER, 0, prepaid, restored, FreightSettledVia.REFUND_ADDITION, now);
+                FreightAdjustmentDirection.REFUND_CONSUMER, 0, prepaid, restored, returnFeeRestored,
+                FreightSettledVia.REFUND_ADDITION, now);
         collection.acceptSellerFault();
         freightAdjustmentRepository.save(row);
         claimRepository.acceptSellerFault(collection.getId());
     }
 
+    /** 통과분 환불이 나가면서 배송비를 실제로 뺐는가 — 전체 반려면 뺀 적이 없다. */
+    private static boolean isDeductedFromRefund(OrderClaimCollection collection) {
+        return collection.getRefundAmount() != null
+                && (collection.getRefundAmount() > 0 || ClaimFeePolicy.isFixedFee(collection.getDeliveryGroup()));
+    }
+
+    /** 귀책이 브랜드로 바뀔 때 돌려줄 운임 — 선불 운임, 고정 금액 주문은 사유 번복으로 물리고 아직 돌려주지 않은 착불 운임. */
+    private int freightToReturn(OrderClaimCollection collection, OrderDeliveryGroup group) {
+        if (!ClaimFeePolicy.isFixedFee(group)) {
+            return feePolicy.prepaidFreight(group);
+        }
+        int returned = freightAdjustmentRepository.findByClaimCollectionIdOrderByIdAsc(collection.getId()).stream()
+                .mapToInt(OrderClaimFreightAdjustment::getPrepaidFreight).sum();
+        return Math.max(0, freightDeductionOf(collection.getId()) - returned);
+    }
+
     private OrderClaimFreightAdjustment freightRow(OrderClaimCollection collection, OrderClaim claim,
                                                    FreightAdjustmentTrigger trigger, FreightAdjustmentDirection direction,
                                                    int collectFreight, int prepaidFreight, int restored,
-                                                   FreightSettledVia via, LocalDateTime now) {
+                                                   int returnFeeRestored, FreightSettledVia via, LocalDateTime now) {
         OrderDeliveryGroup group = collection.getDeliveryGroup();
         return OrderClaimFreightAdjustment.builder()
                 .claimCollectionId(collection.getId())
@@ -882,6 +906,7 @@ public class OrderClaimService {
                 .collectFreight(collectFreight)
                 .prepaidFreight(prepaidFreight)
                 .initialFeeRestored(restored)
+                .returnFeeRestored(returnFeeRestored)
                 .settledVia(via)
                 .createdAt(now)
                 .build();
@@ -930,12 +955,13 @@ public class OrderClaimService {
     }
 
     /**
-     * 운임 환급으로 돌려줄 돈 — 선불 운임 + (판정 종료 뒤 귀책 변경이면) 이미 차감된 최초 배송비. 판정 종료 전 귀책 변경의 최초 배송비 환원은
+     * 운임 환급으로 돌려줄 돈 — 운임 + (판정 종료 뒤 귀책 변경이면) 이미 차감된 최초 배송비 · 반품 배송비. 판정 종료 전 귀책 변경의 차감 환원은
      * 상품 환불의 차감이 0이 되는 것으로 끝난다 — 여기 더하면 이중 환급이다.
      */
     public static int freightRefundOf(OrderClaimFreightAdjustment row) {
         return row.getPrepaidFreight()
-                + (row.getTrigger() == FreightAdjustmentTrigger.DISPUTE_ACCEPTED ? row.getInitialFeeRestored() : 0);
+                + (row.getTrigger() == FreightAdjustmentTrigger.DISPUTE_ACCEPTED
+                ? row.getInitialFeeRestored() + row.getReturnFeeRestored() : 0);
     }
 
     /** 환불액에서 뺄 운임(사유 번복 착불 운임). */
@@ -966,19 +992,20 @@ public class OrderClaimService {
     }
 
     /**
-     * 검수 반려 입력 6항목(1009 기획 수정본 5-b · 파트너 11 B1r · 소비자 C10-5와 1:1).
+     * 검수 반려 입력(1009 기획 수정본 5-b · 파트너 11 B1r · 소비자 C10-5와 1:1). 법적 근거는 받지 않는다 — 사유가 정한다(1220 수정계획 4-1).
      *
+     * @param reasonCode       지금 고를 수 있는 사유만({@link ClaimRejectReason#isSelectable()})
      * @param rejectedQuantity 반려 수량 — null 이거나 신청 수량과 같으면 전체 반려, 작으면 일부 반려(나머지는 통과)
      * @param faultToSeller    귀책 변경 — 브랜드 귀책으로 인정(반품 배송비 차감 환원 · 반려 재발송비 브랜드 부담)
      * @param consumerMessage  소비자에게 보낼 메시지 — 필수
      */
-    public record RejectCommand(ClaimRejectReason reasonCode, String detail, ClaimRejectLegalBasis legalBasis,
-                                Integer rejectedQuantity, boolean faultToSeller, String consumerMessage,
+    public record RejectCommand(ClaimRejectReason reasonCode, String detail, Integer rejectedQuantity,
+                                boolean faultToSeller, String consumerMessage,
                                 List<String> evidenceImageUrls) {
     }
 
     /**
-     * 검수 반려 — 제출 = 즉시 확정이고 되돌리지 않는다. 사유 · 상세 · 법적 근거 · 소비자 메시지 · 증빙이 전부 있어야 한다.
+     * 검수 반려 — 제출 = 즉시 확정이고 되돌리지 않는다. 사유 · 상세 · 소비자 메시지 · 증빙이 전부 있어야 한다.
      * 반려 상품을 다시 받는 배송비 청구가 선다(같은 박스에 미정산 건이 있으면 합류 — 반송도 한 박스다 · 브랜드 귀책 인정이면
      * 0원). <b>반려는 구매확정 정지를 푼다</b> — 진행 중 클레임이 남지 않으면 남은 일수부터 다시 센다.
      *
@@ -991,11 +1018,15 @@ public class OrderClaimService {
         String consumerMessage = blankToNull(command.consumerMessage());
         List<String> evidenceImageUrls = command.evidenceImageUrls();
         int evidenceCount = evidenceImageUrls == null ? 0 : evidenceImageUrls.size();
-        if (command.reasonCode() == null || rejectDetail == null || command.legalBasis() == null
+        if (command.reasonCode() == null || rejectDetail == null
                 || consumerMessage == null || evidenceCount < 1
                 || evidenceCount > orderProperties.getClaim().getEvidenceMax()
                 || evidenceImageUrls.stream().anyMatch(url -> url == null || url.isBlank())) {
             throw new BusinessException(ErrorCode.CLAIM_REJECT_INCOMPLETE);
+        }
+        if (!command.reasonCode().isSelectable()) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE,
+                    "「" + command.reasonCode().getLabel() + "」은(는) 고를 수 없는 반려 사유입니다.");
         }
         OrderClaim claim = claimRepository.findOwned(claimId, marketId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.CLAIM_NOT_FOUND));
@@ -1015,8 +1046,14 @@ public class OrderClaimService {
         boolean appliedForCollect = collection.getFeeBearer() == ClaimFeeBearer.SELLER;
         if (command.faultToSeller()) {
             if (collection.getFeeBearer() == ClaimFeeBearer.CONSUMER) {
-                // 선불(소비자 귀책) 신청을 브랜드 귀책으로 — 선불 운임 · 최초 배송비 환급(1021 기-93).
+                // 소비자 귀책 신청을 브랜드 귀책으로 — 운임 · 배송비 차감을 되돌린다(1021 기-93).
+                boolean fixedExchange = collection.getType() == ClaimType.EXCHANGE
+                        && ClaimFeePolicy.isFixedFee(claim.getDeliveryGroup());
                 acceptSellerFaultWithFreight(collection, claim, FreightAdjustmentTrigger.FAULT_TO_SELLER_ON_PASS, now);
+                if (fixedExchange) {
+                    // 교환 배송비(왕복)를 이미 냈다 — 브랜드 부담이 됐으므로 통째로 돌려준다.
+                    refundPaidExchangeCharge(collectionId, now);
+                }
             } else {
                 collection.acceptSellerFault();
             }
@@ -1024,11 +1061,12 @@ public class OrderClaimService {
         int reshipFee = command.faultToSeller() ? 0 : feePolicy.rejectReshipFee(claim.getDeliveryGroup());
         // 착불(브랜드 귀책)로 신청한 건의 반려 — 브랜드가 낸 착불 운임을 소비자가 부담한다(1021 기-93 · 파트너 11 B1r).
         // 반려 재발송비 청구에 합쳐 받는다 — 반품 일부 반려면 환불액에서 빠지고, 전체 반려 · 교환이면 결제한다.
-        int collectFreight = appliedForCollect && !command.faultToSeller() ? feePolicy.freightFlat(claim.getDeliveryGroup()) : 0;
+        // 소비자 귀책 신청의 회수 운임은 여기가 아니라 판정 종료 때 정한다 — 통과분이 있으면 환불액에서 이미 뺀다.
+        int collectFreight = appliedForCollect && !command.faultToSeller() ? feePolicy.collectFreight(claim.getDeliveryGroup()) : 0;
         if (collectFreight > 0 && pendingRejectCharge(collectionId) == null) {
             reshipFee += collectFreight;
             freightAdjustmentRepository.save(freightRow(collection, claim, FreightAdjustmentTrigger.REJECT_WITH_COLLECT,
-                    FreightAdjustmentDirection.CHARGE_CONSUMER, collectFreight, 0, 0, FreightSettledVia.CHARGE, now));
+                    FreightAdjustmentDirection.CHARGE_CONSUMER, collectFreight, 0, 0, 0, FreightSettledVia.CHARGE, now));
         }
         if (pendingRejectCharge(collectionId) == null) {
             chargeRepository.save(OrderClaimCharge.builder()
@@ -1053,7 +1091,7 @@ public class OrderClaimService {
         Long exchangeVariantId = target.getExchangeVariantId();
         int rejectedQuantity = target.getQuantity();
         if (claimRepository.rejectInspection(rejectTargetId, marketId, command.reasonCode(), rejectDetail,
-                command.legalBasis(), consumerMessage, command.faultToSeller(), sellerId, now) != 1) {
+                command.reasonCode().getLegalBasis(), consumerMessage, command.faultToSeller(), sellerId, now) != 1) {
             throw new BusinessException(ErrorCode.CLAIM_STATE_CHANGED);
         }
         if (command.faultToSeller()) {
@@ -1115,9 +1153,17 @@ public class OrderClaimService {
             long passedGoods = claims.stream().filter(claim -> claim.getRejectedAt() == null)
                     .mapToLong(claim -> (long) claim.getOrderProduct().getPrice() * claim.getQuantity()).sum();
             if (passedGoods > 0) {
-                // 사유 번복의 착불 운임은 최초 배송비와 함께 환불액에서 뺀다(1021 기-93).
-                ClaimRefundCalculator.Result result = ClaimRefundCalculator.calculate(passedGoods,
-                        collection.getReturnDeduction() + freightDeductionOf(collectionId),
+                // 이번 통과로 주문이 전부 취소 · 반품됐으면 처음 결제한 배송비도 돌려준다(기준서 8-5).
+                int paidFeeRefund = feeContextReader.paidFeeRefundIfAllReturned(group, null, 0);
+                if (paidFeeRefund > 0) {
+                    collection.refundPaidFee(paidFeeRefund);
+                }
+                long refundable = passedGoods + paidFeeRefund;
+                int freightDeduction = freightDeductionOf(collectionId);
+                collection.settleDeductions(refundable - freightDeduction);
+                // 사유 번복의 착불 운임은 배송비 차감과 함께 환불액에서 뺀다(1021 기-93).
+                ClaimRefundCalculator.Result result = ClaimRefundCalculator.calculate(refundable,
+                        collection.totalDeduction() + freightDeduction,
                         rejectCharge == null ? null : rejectCharge.getAmount());
                 refundAmount = result.refund();
                 if (result.reshipDeducted()) {
@@ -1126,6 +1172,16 @@ public class OrderClaimService {
                 }
                 fulfillmentService.enqueueRefund(group, RefundTaskSource.CLAIM_RETURN_PASSED, collectionId,
                         refundAmount);
+            } else {
+                // 전체 반려 — 뺄 환불액이 없다. 착불로 온 회수 운임은 재발송비와 합쳐 받는다(검수 반려 왕복 = 소비자 부담 · W-7).
+                int collectFreight = collection.getReturnFeeDeduction();
+                if (collectFreight > 0 && rejectCharge != null && rejectCharge.isPending()) {
+                    rejectCharge.addCollectFreight(collectFreight);
+                    freightAdjustmentRepository.save(freightRow(collection, null,
+                            FreightAdjustmentTrigger.REJECT_WITH_COLLECT, FreightAdjustmentDirection.CHARGE_CONSUMER,
+                            collectFreight, 0, 0, 0, FreightSettledVia.CHARGE, now));
+                }
+                collection.settleDeductions(0);
             }
         } else if (rejectCharge != null && hasPaidExchangeCharge(collectionId)) {
             rejectCharge.settle(ClaimChargeStatus.COVERED, null, now);
@@ -1230,7 +1286,8 @@ public class OrderClaimService {
     }
 
     /**
-     * 전역 송장 중복 — 종결 전 하위주문의 송장과 재발송 중인 클레임의 재발송 송장 양쪽을 본다.
+     * 전역 송장 중복 — 종결 전 하위주문의 송장과 재발송 중인 클레임의 재발송 송장 양쪽을 본다. <b>같은 박스(요청)의 다른 신청은 같은 송장을
+     * 쓸 수 있다</b> — 한 박스로 함께 다시 보낸다(1220 수정계획 4-3).
      *
      * @return 겹치면 안내 문구(내 마켓 건이면 겹치는 번호를 지목 · 남의 건이면 숨긴다), 아니면 null
      */
@@ -1242,8 +1299,11 @@ public class OrderClaimService {
                     ? group.getOrder().getOrderNumber() + "에 이미 등록된 번호입니다."
                     : "다른 주문에 이미 등록된 번호입니다.";
         }
-        for (OrderClaim other : claimRepository.findReshippingByInvoice(carrier, trackingNumber)) {
-            if (!other.getId().equals(selfClaimId)) {
+        List<OrderClaim> reshipping = claimRepository.findReshippingByInvoice(carrier, trackingNumber);
+        Long selfCollectionId = reshipping.isEmpty() || selfClaimId == null ? null
+                : claimRepository.findById(selfClaimId).map(self -> self.getCollection().getId()).orElse(null);
+        for (OrderClaim other : reshipping) {
+            if (!other.getId().equals(selfClaimId) && !other.getCollection().getId().equals(selfCollectionId)) {
                 return marketId.equals(other.getMarketId())
                         ? other.claimNumber() + "에 이미 등록된 번호입니다."
                         : "다른 주문에 이미 등록된 번호입니다.";
@@ -1380,7 +1440,7 @@ public class OrderClaimService {
     /**
      * 보관 기간 만료 후 폐기 기록(브랜드 · 12-03_1 수정요청 C-2) — 가드는 <b>고지 2회 이상 · 보관 기한 경과</b>다. 기한이 지나면 「폐기할 수
      * 있다」이지 「폐기된다」가 아니라, 배치가 기계적으로 닫지 않고 물건을 가진 브랜드의 이 기록이 종결을 만든다(대상이 소비자 소유물이다).
-     * 가드를 계산한 뒤 고지가 더해져 기한이 밀렸으면 받지 않는다. 자기 마켓의 클레임만 — 아니면 404.
+     * 가드를 계산한 뒤 고지가 더해져 기한이 밀렸거나 반려 이의가 걸려 기한이 멈췄으면 받지 않는다. 자기 마켓의 클레임만 — 아니면 404.
      */
     @Transactional
     public void disposeAfterStorage(Long claimId, Long marketId, Long sellerId, LocalDateTime now) {
@@ -1389,7 +1449,7 @@ public class OrderClaimService {
         Long collectionId = claim.getCollection().getId();
         int noticeCount = claim.getNoticeCount();
         if (claim.getStatus() != ClaimStatus.REJECT_HOLD
-                || storagePolicy.phase(noticeCount, claim.getLastNoticeAt(), now) != StoragePhase.EXPIRED) {
+                || storagePolicy.phase(claim, now) != StoragePhase.EXPIRED) {
             throw new BusinessException(ErrorCode.CLAIM_STORAGE_NOT_EXPIRED);
         }
         collectionRepository.findForUpdate(collectionId)
@@ -1415,9 +1475,9 @@ public class OrderClaimService {
      * 인용 계획 — 환불액과 반려 재발송비 청구의 처리. 같은 박스에 재발송 대상 반려가 더 남아 있으면 청구는 그 건의 것이라
      * {@code charge = null}(건드리지 않는다 · 환원 없음).
      */
-    private record DisputePlan(int goods, OrderClaimCharge charge, int restored) {
+    private record DisputePlan(int goods, OrderClaimCharge charge, int restored, int paidFeeRefund) {
         int amount() {
-            return goods + restored;
+            return goods + restored + paidFeeRefund;
         }
     }
 
@@ -1444,12 +1504,19 @@ public class OrderClaimService {
                 && claim.getInspectNoticeCount() >= orderProperties.getActOnBehalfNoticeThreshold();
     }
 
-    /** 검수 무응답 환불액 — 단가 × 수량(차감 없음 · 브랜드가 판정하지 않았다). 열 수 없으면 null. */
+    /** 검수 무응답 환불액 — 단가 × 수량(차감 없음 · 브랜드가 판정하지 않았다) + 전부 반품이면 최초 결제 배송비. 열 수 없으면 null. */
     @Transactional(readOnly = true)
     public Integer previewUnansweredRefund(Long claimId, LocalDateTime now) {
         return claimRepository.findById(claimId).filter(claim -> isInspectionUnanswered(claim, now))
-                .map(claim -> Math.toIntExact((long) claim.getOrderProduct().getPrice() * claim.getQuantity()))
+                .map(claim -> Math.toIntExact((long) claim.getOrderProduct().getPrice() * claim.getQuantity())
+                        + paidFeeRefundWith(claim))
                 .orElse(null);
+    }
+
+    /** 이 건까지 반품으로 확정하면 돌려줄 최초 결제 배송비 — 주문에 남는 상품이 있으면 0. */
+    private int paidFeeRefundWith(OrderClaim claim) {
+        return feeContextReader.paidFeeRefundIfAllReturned(claim.getDeliveryGroup(), claim.getOrderProduct().getId(),
+                claim.getQuantity());
     }
 
     /**
@@ -1462,7 +1529,7 @@ public class OrderClaimService {
         OrderClaim found = claimRepository.findById(claimId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.CLAIM_NOT_FOUND));
         Long collectionId = found.getCollection().getId();
-        collectionRepository.findForUpdate(collectionId)
+        OrderClaimCollection locked = collectionRepository.findForUpdate(collectionId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.CLAIM_NOT_FOUND));
         OrderClaim claim = claimRepository.findById(claimId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.CLAIM_NOT_FOUND));
@@ -1470,7 +1537,11 @@ public class OrderClaimService {
             throw new BusinessException(ErrorCode.CLAIM_STATE_CHANGED,
                     "검수 대기 중이고 자동 알림이 대행 조건 횟수에 닿은 건만 운영자 환불로 닫을 수 있습니다.");
         }
-        int amount = Math.toIntExact((long) claim.getOrderProduct().getPrice() * claim.getQuantity());
+        int paidFeeRefund = paidFeeRefundWith(claim);
+        int amount = Math.toIntExact((long) claim.getOrderProduct().getPrice() * claim.getQuantity()) + paidFeeRefund;
+        if (paidFeeRefund > 0) {
+            locked.refundPaidFee(paidFeeRefund);
+        }
         Long orderProductId = claim.getOrderProduct().getId();
         int quantity = claim.getQuantity();
         Long exchangeVariantId = claim.getExchangeVariantId();
@@ -1508,19 +1579,22 @@ public class OrderClaimService {
         return claimRepository.findById(claimId).filter(OrderClaimService::isDisputeAcceptable).map(claim -> {
             OrderClaimCollection collection = claim.getCollection();
             if (collection.getFeeBearer() != ClaimFeeBearer.CONSUMER) {
-                return new DisputeFreightPreview(0, 0);
+                return new DisputeFreightPreview(0, 0, 0);
             }
             // 판정 종료 뒤라 통과분 환불에서 실제로 뺐을 때만 환원할 몫이 있다
-            int restored = collection.getRefundAmount() != null && collection.getRefundAmount() > 0
-                    ? collection.getReturnDeduction() : 0;
-            return new DisputeFreightPreview(feePolicy.freightFlat(claim.getDeliveryGroup()), restored);
+            boolean deducted = isDeductedFromRefund(collection);
+            return new DisputeFreightPreview(freightToReturn(collection, claim.getDeliveryGroup()),
+                    deducted ? collection.getReturnDeduction() : 0, deducted ? collection.getReturnFeeDeduction() : 0);
         }).orElse(null);
     }
 
-    /** @param initialFeeRestored 차감했던 최초 배송비 환원 — 인용하면 운임 환급에 더해진다 */
-    public record DisputeFreightPreview(int prepaidFreightRefund, int initialFeeRestored) {
+    /**
+     * @param initialFeeRestored 차감했던 최초 배송비 환원 — 인용하면 운임 환급에 더해진다
+     * @param returnFeeRestored  차감했던 반품 배송비 환원 — 위와 같다
+     */
+    public record DisputeFreightPreview(int prepaidFreightRefund, int initialFeeRestored, int returnFeeRestored) {
         public int total() {
-            return prepaidFreightRefund + initialFeeRestored;
+            return prepaidFreightRefund + initialFeeRestored + returnFeeRestored;
         }
     }
 
@@ -1535,7 +1609,7 @@ public class OrderClaimService {
                 .reduce((first, second) -> second).orElse(null);
         int restored = charge != null && charge.getStatus() == ClaimChargeStatus.DEDUCTED && charge.getAmount() != null
                 ? charge.getAmount() : 0;
-        return new DisputePlan(goods, charge, restored);
+        return new DisputePlan(goods, charge, restored, paidFeeRefundWith(claim));
     }
 
     /**
@@ -1543,7 +1617,8 @@ public class OrderClaimService {
      * 같아지는 것」이다: 상품은 브랜드에 있으므로 반품 수량으로 올리고, 귀책을 브랜드로 돌리고, 돈은 <b>운영자 사유 환불로 편입</b>한다
      * (집행은 환불 관리의 재확인에서만).
      *
-     * <p>환불액은 <b>서버 계산</b>이다 — {@code 단가 × 수량} + 통과분 환불에서 차감했던 재발송비(환원). 반려 재발송비 청구는 같은
+     * <p>환불액은 <b>서버 계산</b>이다 — {@code 단가 × 수량} + 통과분 환불에서 차감했던 재발송비(환원) + 이 반품으로 주문이 전부
+     * 취소 · 반품되면 처음 결제한 배송비. 반려 재발송비 청구는 같은
      * 박스에 재발송 대상 반려가 이 건뿐일 때만 정리한다: 결제 전이면 소멸, 결제됐으면 결제 취소(선점만 — 포트원 취소는 커밋 뒤
      * 호출자가 {@code ClaimPaymentService.cancelRequested}로, 실패분은 정리 배치가), 차감됐으면 소멸 + 환불액에 가산.
      */
@@ -1592,10 +1667,14 @@ public class OrderClaimService {
         }
         OrderRefundTask task = fulfillmentService.enqueueOperatorRefund(group, claimId, amount,
                 showroomz.domain.order.type.OperatorRefundReason.DISPUTE_ACCEPTED, detail, adminId, now);
-        // 귀책이 브랜드로 — 선불로 보낸 반품이면 선불 운임 · 차감했던 최초 배송비를 함께 돌려준다(1021 설계서 4-4 · 기-93). 상품 환불을
+        // 귀책이 브랜드로 — 소비자가 부담한 운임 · 차감했던 배송비를 함께 돌려준다(1021 설계서 4-4 · 기-93). 상품 환불을
         // 먼저 세워야 원래 결제액 잔액이 상품 몫에 먼저 쓰이고 넘는 운임만 계좌 송금으로 간다.
         OrderClaimCollection disputed = collectionRepository.findById(collectionId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.CLAIM_NOT_FOUND));
+        if (plan.paidFeeRefund() > 0) {
+            disputed.refundPaidFee(plan.paidFeeRefund());
+            notes.add(String.format("최초 결제 배송비 %,d원 환불", plan.paidFeeRefund()));
+        }
         if (disputed.getFeeBearer() == ClaimFeeBearer.CONSUMER) {
             acceptSellerFaultWithFreight(disputed, claim, FreightAdjustmentTrigger.DISPUTE_ACCEPTED, now);
             enqueueFreightRefunds(disputed, now);
@@ -1603,6 +1682,8 @@ public class OrderClaimService {
         if (claimRepository.closeRejectedByDispute(claimId, amount, now) != 1) {
             throw new BusinessException(ErrorCode.CLAIM_STATE_CHANGED);
         }
+        // 이 건의 이의는 끝났다 — 같은 박스에 남은 반려 보류 건은 멈췄던 기한이 다시 흐른다.
+        disputeService.resumeIfNoDispute(collectionId, now);
         orderProductRepository.addReturnedQuantity(orderProductId, quantity);
         orderProductRepository.markReturnedIfFull(orderProductId);
         // 선점 UPDATE 가 영속성 컨텍스트를 비운다 — 청구의 변경이 위의 조건부 UPDATE 로 이미 적힌 뒤에 부른다.
@@ -1681,12 +1762,16 @@ public class OrderClaimService {
         if (claimRepository.completeRefundByCollection(collectionId, now) == 0) {
             return false;
         }
-        long shortfall = Math.max(0, goodsByClaim.values().stream().mapToLong(Long::longValue).sum() - amount);
+        long goodsTotal = goodsByClaim.values().stream().mapToLong(Long::longValue).sum();
+        long shortfall = Math.max(0, goodsTotal - amount);
+        // 상품 금액보다 많이 돌려줬으면(전부 반품이라 최초 결제 배송비까지 환불) 넘는 몫을 앞 항목에 더한다 — 항목 합이 집행액과 같아야 한다.
+        long surplus = Math.max(0, amount - goodsTotal);
         for (OrderClaim claim : pending) {
             long goods = goodsByClaim.get(claim.getId());
             long deducted = Math.min(goods, shortfall);
             shortfall -= deducted;
-            claimRepository.setRefundedAmount(claim.getId(), (int) (goods - deducted));
+            claimRepository.setRefundedAmount(claim.getId(), (int) (goods - deducted + surplus));
+            surplus = 0;
             appendHistory(claim.getId(), ClaimEventType.REFUND_EXECUTED, actorType, actorId,
                     String.format("%,d원", amount), now);
         }

@@ -34,6 +34,7 @@ public class WishlistRepositoryImpl implements WishlistRepositoryCustom {
                 .leftJoin(product.market, market).fetchJoin()
                 .where(
                         wishlist.user.id.eq(userId),
+                        product.deletedAt.isNull(),
                         inCategoryIds(categoryIds)
                 )
                 .orderBy(wishlist.createdAt.desc())
@@ -50,6 +51,7 @@ public class WishlistRepositoryImpl implements WishlistRepositoryCustom {
                 .join(wishlist.product, product)
                 .where(
                         wishlist.user.id.eq(userId),
+                        product.deletedAt.isNull(),
                         inCategoryIds(categoryIds)
                 );
 

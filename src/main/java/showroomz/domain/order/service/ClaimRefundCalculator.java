@@ -4,7 +4,7 @@ package showroomz.domain.order.service;
  * 반품 환불액 계산(앱 클레임 설계서 1-4) — 요청(박스)의 판정이 다 끝난 순간 한 번.
  *
  * <pre>
- * 환불 = 통과한 상품 금액 − 반품 배송비 차감
+ * 환불 = 통과한 상품 금액(+ 돌려줄 최초 결제 배송비) − 배송비 차감
  * 일부 반려이고 환불이 재발송비 이상이면: 환불 −= 재발송비 (반려 상품을 결제 없이 돌려보낸다)
  * </pre>
  *
@@ -23,8 +23,8 @@ public final class ClaimRefundCalculator {
     }
 
     /**
-     * @param passedGoods     검수를 통과한 반품 상품 금액의 합 — 0이면 환불할 것이 없다
-     * @param returnDeduction 반품 배송비 차감 — 요청당 한 번
+     * @param passedGoods     검수를 통과한 반품 상품 금액의 합(+ 돌려줄 최초 결제 배송비) — 0이면 환불할 것이 없다
+     * @param returnDeduction 최초 배송비 · 반품 배송비 · 착불 운임 차감의 합
      * @param rejectReshipFee 미정산 반려 재발송비 — 반려가 없으면 null
      */
     public static Result calculate(long passedGoods, int returnDeduction, Integer rejectReshipFee) {

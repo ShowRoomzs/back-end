@@ -973,8 +973,8 @@ class AdminConsumerDetailIntegrationTest extends IntegrationTestSupport {
     private Long claim(Order order, OrderDeliveryGroup group, Users user, String type, String claimStatus, String result) {
         LocalDateTime now = LocalDateTime.now();
         jdbc.update("INSERT INTO order_claim_collection (order_id, delivery_group_id, market_id, user_id, type, reason_code, "
-                        + "fee_bearer, invoice_due_at, return_deduction, auto_received, created_at) "
-                        + "VALUES (?, ?, ?, ?, ?, 'CHANGE_OF_MIND', 'CONSUMER', ?, 0, false, ?)",
+                        + "fee_bearer, invoice_due_at, return_deduction, return_fee_deduction, paid_fee_refund, auto_received, created_at) "
+                        + "VALUES (?, ?, ?, ?, ?, 'CHANGE_OF_MIND', 'CONSUMER', ?, 0, 0, 0, false, ?)",
                 order.getId(), group.getId(), market.getId(), user.getId(), type, now.plusDays(3), now);
         Long collectionId = jdbc.queryForObject("SELECT MAX(collection_id) FROM order_claim_collection", Long.class);
         claimInBox(collectionId, order, group, user, type, claimStatus, result);
@@ -1008,8 +1008,8 @@ class AdminConsumerDetailIntegrationTest extends IntegrationTestSupport {
                 Long.class, order.getId());
         jdbc.update("INSERT INTO order_claim (collection_id, order_id, delivery_group_id, order_product_id, market_id, user_id, "
                         + "type, quantity, reason_code, fee_bearer, status, stage_entered_at, requested_at, collect_due_at, "
-                        + "notice_count, inspect_notice_count, fault_changed_to_seller, opened_by, result) "
-                        + "VALUES (?, ?, ?, ?, ?, ?, ?, 1, 'CHANGE_OF_MIND', 'CONSUMER', ?, ?, ?, ?, 0, 0, false, 'CONSUMER', ?)",
+                        + "notice_count, inspect_notice_count, fault_changed_to_seller, dispute_paused_days, opened_by, result) "
+                        + "VALUES (?, ?, ?, ?, ?, ?, ?, 1, 'CHANGE_OF_MIND', 'CONSUMER', ?, ?, ?, ?, 0, 0, false, 0, 'CONSUMER', ?)",
                 collectionId, order.getId(), group.getId(), orderProductId, market.getId(), user.getId(), type, claimStatus,
                 now, now, now.plusDays(3), result);
     }

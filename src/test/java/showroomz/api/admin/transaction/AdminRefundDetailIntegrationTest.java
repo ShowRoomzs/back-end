@@ -57,7 +57,7 @@ class AdminRefundDetailIntegrationTest extends ClaimTestSupport {
     // ------------------------------------------------------------------ 경로 라벨
 
     @Test
-    @DisplayName("[OC-L07] 반품 일부 반려 — 통과분 PG 자동 환불은 「반품 · 일부 반려」 · 금액 = 통과분 − 차감 재발송비 · 경로 반품 · 참조 CLM-")
+    @DisplayName("[OC-L07] 반품 일부 반려 — 통과분 PG 자동 환불은 「반품 · 일부 반려」 · 금액 = 통과분 − 반품 배송비 − 차감 재발송비 · 경로 반품 · 참조 CLM-")
     void partialRejectLabel() throws Exception {
         Long claimId = received(returnClaim(deliveredGroup(creamVariant, 2)));
         Map<String, Object> body = new HashMap<>(rejectBody());
@@ -72,7 +72,7 @@ class AdminRefundDetailIntegrationTest extends ClaimTestSupport {
         assertThat(row.get("route").asText()).isEqualTo("RETURN");
         assertThat(row.get("sourceRef").asText()).startsWith("CLM-");
         assertThat(row.get("originLabel").asText()).isEqualTo("PG 자동");
-        assertThat(row.get("amount").asInt()).isEqualTo(CREAM_PRICE - fee);
+        assertThat(row.get("amount").asInt()).isEqualTo(CREAM_PRICE - RETURN_FEE - fee);
         assertThat(row.get("statusLabel").asText()).isEqualTo("환불 완료");
         assertThat(row.get("statusNote").isNull() || row.get("statusNote").asText().isEmpty()).isTrue();
     }

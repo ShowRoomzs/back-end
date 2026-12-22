@@ -259,10 +259,10 @@ class Plan1009ScenarioIntegrationTest extends OrderFlowTestSupport {
         sellerPost(SELLER_CLAIMS + "/receive", Map.of("claimIds", List.of(claimId)))
                 .andExpect(jsonPath("$.succeeded").value(1));
 
-        // 6항목 중 법적 근거가 빠지면 같은 오류다.
-        Map<String, Object> missingLegal = rejectBody(1, false);
-        missingLegal.remove("legalBasis");
-        sellerPost(SELLER_CLAIMS + "/" + claimId + "/inspection/reject", missingLegal)
+        // 필수 입력이 빠지면 같은 오류다. 법적 근거는 입력이 아니라 사유에서 정해진다(1220 수정계획 4-1).
+        Map<String, Object> missingMessage = rejectBody(1, false);
+        missingMessage.remove("consumerMessage");
+        sellerPost(SELLER_CLAIMS + "/" + claimId + "/inspection/reject", missingMessage)
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("CLAIM_REJECT_INCOMPLETE"));
 
         sellerPost(SELLER_CLAIMS + "/" + claimId + "/inspection/reject", rejectBody(1, false))
@@ -283,7 +283,7 @@ class Plan1009ScenarioIntegrationTest extends OrderFlowTestSupport {
         // 통과분 환불이 재발송비를 덮는다 — 차감하고 바로 재발송 대기.
         assertThat(split.getStatus()).isEqualTo(ClaimStatus.RESHIP_READY);
         assertThat(refundTasks(group)).containsExactly(
-                new RefundTask("CLAIM_RETURN_PASSED", CREAM_PRICE - DELIVERY_FEE - DELIVERY_FEE, "DONE"));
+                new RefundTask("CLAIM_RETURN_PASSED", CREAM_PRICE - DELIVERY_FEE - EXCHANGE_FEE, "DONE"));
 
         userGet(USER_CLAIMS + "/" + split.getId())
                 .andExpect(jsonPath("$.items[?(@.claimId == " + split.getId() + ")].rejection.legalNote")
@@ -374,7 +374,6 @@ class Plan1009ScenarioIntegrationTest extends OrderFlowTestSupport {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("reasonCode", "USED");
         body.put("detail", "용기 입구에 사용 흔적이 있습니다.");
-        body.put("legalBasis", "ART17_2_2");
         if (rejectedQuantity != null) {
             body.put("rejectedQuantity", rejectedQuantity);
         }

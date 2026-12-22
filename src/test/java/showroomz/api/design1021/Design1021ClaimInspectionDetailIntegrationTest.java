@@ -51,6 +51,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @DisplayName("1021 4절 검수 상세 — 자동 입고 · 교환 번복 결제 · 착불 반려 · 이의 인용 운임 · 송금 대기 · 문의 연결")
 class Design1021ClaimInspectionDetailIntegrationTest extends ClaimTestSupport {
 
+    /** 선불 운임 환급 · 계좌 송금은 고정 금액 도입 전 주문에만 있다(1220 수정계획 4-4). */
+    @Override
+    protected boolean paidBeforeFixedClaimFee() {
+        return true;
+    }
+
     private static final String ADMIN_CLAIMS = "/v1/admin/claims";
     private static final String ADMIN_REFUNDS = "/v1/admin/refunds";
     private static final Map<String, Object> CARD = Map.of("method", "CARD", "cardIssuer", "SHINHAN");

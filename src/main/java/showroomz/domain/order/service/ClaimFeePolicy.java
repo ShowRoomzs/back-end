@@ -1,27 +1,55 @@
 package showroomz.domain.order.service;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import showroomz.domain.order.entity.OrderDeliveryGroup;
 import showroomz.domain.order.type.ClaimFeeBearer;
 import showroomz.domain.order.type.ClaimType;
+import showroomz.global.config.properties.OrderProperties;
 
 /**
- * 클레임 배송비(앱 클레임 설계서 1-4 · 1021 결정 노트 기-18 변경) — 브랜드가 반품비 · 교환비를 따로 정하지 않는다. 전부 <b>주문 시점의 편도
- * 배송비</b>({@code order_delivery_group.base_delivery_fee})와 결제 시점 권역 추가비({@code region_surcharge})로 계산한다. 마켓의 현재 설정은
- * 읽지 않는다 — 소비자가 주문 때 본 값으로 묶는다(기-20). 반송 택배비는 고객이 택배사에 직접 내므로 여기에 없다(기-32).
+ * 클레임 배송비 — 금액이 나오는 곳은 여기 하나다. 전부 <b>결제 시점 스냅샷</b>({@code order_delivery_group})으로 계산하고 지금 설정은 읽지
+ * 않는다(기-20 · 요청 W-2).
  *
+ * <p><b>고정 금액 주문</b>(요청 W · 기준서 v2.1 8-5) — {@code return_delivery_fee}가 있는 주문. 회수는 사유와 상관없이 착불이다.
  * <ul>
- *   <li>단순 변심 반품 — <b>무료배송 주문만</b> 최초 배송비를 환불액에서 뺀다. 일부 반품이면 반품 뒤 남는 상품액이 결제 시점 무료배송 기준 아래로
- *       내려갈 때만 뺀다. 같은 하위주문에서 한 번만.</li>
- *   <li>단순 변심 교환 — 재발송 배송비(편도 + 제주 · 도서산간 추가비)를 결제한다.</li>
- *   <li>브랜드 귀책 — 착불 · 소비자 부담 없음.</li>
+ *   <li>소비자 귀책 반품 — 반품 배송비(편도 고정)를 환불액에서 뺀다. 무료배송 주문이면 최초 배송비도 뺀다.</li>
+ *   <li>소비자 귀책 교환 — 교환 배송비(왕복 고정)를 결제한다.</li>
+ *   <li>검수 반려 — 왕복을 소비자가 낸다: 착불로 온 회수분 + 재발송분(왕복 − 편도).</li>
+ *   <li>제주 · 도서산간 — 가는 길마다 권역 추가비를 한 번 더한다(반품 1회 · 교환 2회).</li>
+ *   <li>하위주문이 전부 취소 · 반품되면 처음 결제한 배송비를 돌려준다.</li>
  * </ul>
+ *
+ * <p><b>그 전 주문</b>(스냅샷 null · 1021 기-18) — 결제 시점 편도 배송비({@code base_delivery_fee})로 계산하고, 소비자 귀책은 선불이라 반송
+ * 택배비가 여기에 없다. 배포 전 마지막 주문의 반품 기한이 끝나면 이 갈래를 지운다.
  */
 @Component
+@RequiredArgsConstructor
 public class ClaimFeePolicy {
 
+    private final OrderProperties orderProperties;
+
+    // ------------------------------------------------------------------ 지금 설정값 — 새 주문의 스냅샷 · 안내 화면만 쓴다
+
+    /** 지금 결제하는 주문의 반품 배송비(편도). */
+    public int currentReturnFee() {
+        return orderProperties.getClaim().getReturnDeliveryFee();
+    }
+
+    /** 지금 결제하는 주문의 교환 배송비(왕복). */
+    public int currentExchangeFee() {
+        return orderProperties.getClaim().getExchangeDeliveryFee();
+    }
+
+    // ------------------------------------------------------------------ 주문 스냅샷 계산
+
+    /** 고정 금액 · 전부 착불 주문인가 — 아니면 종전 규칙(소비자 귀책 선불)이다. */
+    public static boolean isFixedFee(OrderDeliveryGroup group) {
+        return group.getReturnDeliveryFee() != null && group.getExchangeDeliveryFee() != null;
+    }
+
     /**
-     * 최초 배송비 차감(1021 설계서 3-3).
+     * 최초 배송비 차감(1021 설계서 3-3) — 무료배송 주문의 소비자 귀책 반품. 고정 금액 주문도 같다(W-7).
      *
      * @param context 이 요청 뒤 남는 상품액 · 같은 하위주문에서 이미 차감했는가 — {@link ClaimFeeContextReader}
      */
@@ -49,25 +77,50 @@ public class ClaimFeePolicy {
         return returnDeduction(type, feeBearer, group, new ReturnContext(0, alreadyDeducted));
     }
 
-    /** 교환 재발송 배송비 — 고객 귀책 교환만. 편도 + 권역 추가비. 브랜드 귀책이면 0. */
-    public int exchangeReshipFee(ClaimFeeBearer feeBearer, OrderDeliveryGroup group) {
-        return feeBearer == ClaimFeeBearer.CONSUMER ? reshipFee(group) : 0;
+    /**
+     * 반품 배송비 차감 — 소비자 귀책 반품이면 박스마다 한 번(브랜드가 착불로 낸 회수 운임이다). 고정 금액 도입 전 주문은 소비자가 택배사에
+     * 직접 내므로 0.
+     */
+    public int returnFeeDeduction(ClaimType type, ClaimFeeBearer feeBearer, OrderDeliveryGroup group) {
+        return type == ClaimType.RETURN && feeBearer == ClaimFeeBearer.CONSUMER && isFixedFee(group)
+                ? collectFreight(group) : 0;
     }
 
-    /** 검수 반려 상품을 다시 받는 배송비 — 편도 + 권역 추가비. */
+    /** 교환을 요청할 때 결제하는 배송비 — 소비자 귀책만. 고정 금액 주문은 왕복, 그 전 주문은 재발송 편도. */
+    public int exchangeReshipFee(ClaimFeeBearer feeBearer, OrderDeliveryGroup group) {
+        if (feeBearer != ClaimFeeBearer.CONSUMER) {
+            return 0;
+        }
+        return isFixedFee(group) ? collectFreight(group) + reshipFee(group) : reshipFee(group);
+    }
+
+    /** 검수 반려 상품을 다시 받는 배송비(편도) — 착불로 온 회수분은 {@link #collectFreight}를 따로 더한다. */
     public int rejectReshipFee(OrderDeliveryGroup group) {
         return reshipFee(group);
     }
 
-    /** 재발송 배송비 = 편도 기본 배송비 + 결제 시점 권역 추가비(기-18 「편도 · 제주 · 도서산간 추가비 별도」). */
+    /** 재발송 편도 + 권역 추가비 — 고정 금액 주문의 편도는 「교환(왕복) − 반품(편도)」이다. */
     public int reshipFee(OrderDeliveryGroup group) {
-        int surcharge = group.getRegionSurcharge() == null ? 0 : group.getRegionSurcharge();
-        return group.getBaseDeliveryFee() + surcharge;
+        int oneWay = isFixedFee(group) ? group.getExchangeDeliveryFee() - group.getReturnDeliveryFee()
+                : group.getBaseDeliveryFee();
+        return oneWay + surchargeOf(group);
     }
 
-    /** 귀책 변경 운임(기-93 보완) — 그 상품의 기본 배송비(편도) 정액. 소비자가 실제 낸 운임이 아니다. */
-    public int freightFlat(OrderDeliveryGroup group) {
-        return group.getBaseDeliveryFee();
+    /**
+     * 착불 회수 운임(정액) — 브랜드가 택배사에 낸 돈으로 본다. 고정 금액 주문은 반품 배송비 + 권역 추가비, 그 전 주문은 기본 배송비(기-93 보완).
+     * 다른 택배사로 보내 실제 운임이 더 나왔으면 초과분은 브랜드 부담이라 여기 없다(W-7).
+     */
+    public int collectFreight(OrderDeliveryGroup group) {
+        return isFixedFee(group) ? group.getReturnDeliveryFee() + surchargeOf(group) : group.getBaseDeliveryFee();
+    }
+
+    /** 귀책이 브랜드로 바뀔 때 돌려줄 선불 운임 — 고정 금액 주문은 소비자가 선불로 보내지 않으므로 0. */
+    public int prepaidFreight(OrderDeliveryGroup group) {
+        return isFixedFee(group) ? 0 : group.getBaseDeliveryFee();
+    }
+
+    private static int surchargeOf(OrderDeliveryGroup group) {
+        return group.getRegionSurcharge() == null ? 0 : group.getRegionSurcharge();
     }
 
     /**

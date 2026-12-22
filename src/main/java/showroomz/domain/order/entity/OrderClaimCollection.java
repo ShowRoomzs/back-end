@@ -101,9 +101,17 @@ public class OrderClaimCollection {
     @Column(name = "return_detail_address", length = 255)
     private String returnDetailAddress;
 
-    /** 반품 배송비 차감액 — 요청당 한 번. 고객 귀책 반품만, 아니면 0. */
+    /** 최초 배송비 차감액(무료배송 주문) — 하위주문당 한 번. 고객 귀책 반품만, 아니면 0. 판정이 끝나면 실제로 뺀 금액이다. */
     @Column(name = "return_deduction", nullable = false)
     private Integer returnDeduction;
+
+    /** 반품 배송비 차감액(고정 금액 + 권역 추가비 · 요청 W) — 박스마다 한 번. 고정 금액 도입 전 주문이면 0. */
+    @Column(name = "return_fee_deduction", nullable = false)
+    private Integer returnFeeDeduction = 0;
+
+    /** 하위주문이 전부 취소 · 반품돼 돌려준 최초 결제 배송비(기준서 8-5) — 브랜드 정산의 배송비 가산에서 뺀다. */
+    @Column(name = "paid_fee_refund", nullable = false)
+    private Integer paidFeeRefund = 0;
 
     // ── 재발송 수취지 스냅샷 — 교환 새 상품 · 반려 상품이 가는 곳. 기본은 원 주문 배송지 ──
 
@@ -132,6 +140,10 @@ public class OrderClaimCollection {
     @Column(name = "finalized_at")
     private LocalDateTime finalizedAt;
 
+    /** 반려 이의 처리 중이라 재발송비 결제 기한 · 고지 · 보관 기한을 멈춘 시각(1220 수정계획 4-2) — 아니면 null. */
+    @Column(name = "dispute_paused_at")
+    private LocalDateTime disputePausedAt;
+
     /** 검수 판정 요약(1021 기-17) — 통과 · 사유 번복 · 반려. */
     @Enumerated(EnumType.STRING)
     @Column(name = "inspection_result", length = 24)
@@ -153,7 +165,7 @@ public class OrderClaimCollection {
                                 ClaimType type, ClaimReason reasonCode, String reasonDetail, ClaimFeeBearer feeBearer,
                                 String idempotencyKey, LocalDateTime invoiceDueAt, String returnRecipient,
                                 String returnContact, String returnAddress, String returnDetailAddress,
-                                Integer returnDeduction, String reshipRecipient, String reshipPhone,
+                                Integer returnDeduction, Integer returnFeeDeduction, String reshipRecipient, String reshipPhone,
                                 String reshipZipCode, String reshipAddress, String reshipDetailAddress,
                                 String reshipMemo, LocalDateTime createdAt) {
         this.orderId = orderId;
@@ -171,6 +183,7 @@ public class OrderClaimCollection {
         this.returnAddress = returnAddress;
         this.returnDetailAddress = returnDetailAddress;
         this.returnDeduction = returnDeduction != null ? returnDeduction : 0;
+        this.returnFeeDeduction = returnFeeDeduction != null ? returnFeeDeduction : 0;
         this.reshipRecipient = reshipRecipient;
         this.reshipPhone = reshipPhone;
         this.reshipZipCode = reshipZipCode;
@@ -203,6 +216,27 @@ public class OrderClaimCollection {
     public void acceptSellerFault() {
         this.feeBearer = ClaimFeeBearer.SELLER;
         this.returnDeduction = 0;
+        this.returnFeeDeduction = 0;
+    }
+
+    /** 환불액에서 빼는 배송비 합 — 최초 배송비 + 반품 배송비. */
+    public int totalDeduction() {
+        return returnDeduction + returnFeeDeduction;
+    }
+
+    /**
+     * 판정 종료 — 차감액을 <b>실제로 뺄 수 있는 금액</b>으로 맞춘다. 환불할 상품이 없으면(전체 반려) 0이다. 이 값이 그대로 브랜드 정산에
+     * 가산되므로, 소비자에게서 빼지 못한 금액이 남으면 안 된다.
+     */
+    public void settleDeductions(long deductible) {
+        long available = Math.max(0, deductible);
+        this.returnFeeDeduction = (int) Math.min(returnFeeDeduction, available);
+        this.returnDeduction = (int) Math.min(returnDeduction, available - returnFeeDeduction);
+    }
+
+    /** 최초 결제 배송비를 돌려준다 — 하위주문당 한 번. */
+    public void refundPaidFee(int amount) {
+        this.paidFeeRefund = amount;
     }
 
     /** 사유 번복(1021 기-17) — 귀책을 소비자로 돌리고 최초 배송비 차감을 다시 판정한 값으로 둔다. */
@@ -230,6 +264,21 @@ public class OrderClaimCollection {
     public void finalizeWith(Integer refundAmount, LocalDateTime now) {
         this.refundAmount = refundAmount;
         this.finalizedAt = now;
+        if (disputePausedAt != null) {
+            // 결제 기한은 지금 생긴다 — 멈춤도 지금부터 센다.
+            this.disputePausedAt = now;
+        }
+    }
+
+    /** 이의 접수 — 이미 멈췄으면 처음 시각을 지킨다. */
+    public void pauseForDispute(LocalDateTime now) {
+        if (disputePausedAt == null) {
+            disputePausedAt = now;
+        }
+    }
+
+    public void resumeFromDispute() {
+        disputePausedAt = null;
     }
 
     /** 운영자가 집행한 금액으로 환불액을 확정한다 — 예정액과 다를 수 있다. */

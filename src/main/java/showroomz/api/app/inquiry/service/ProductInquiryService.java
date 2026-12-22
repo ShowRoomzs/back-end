@@ -45,6 +45,7 @@ public class ProductInquiryService {
         UserSanctionGuard.requireNotSuspended(user, UserBlockedAction.PRODUCT_INQUIRY);
 
         Product product = productRepository.findById(productId)
+                .filter(found -> !found.isDeleted())
                 .orElseThrow(() -> new BusinessException(ErrorCode.PRODUCT_NOT_FOUND));
 
         ProductInquiry inquiry = ProductInquiry.builder()
@@ -79,7 +80,7 @@ public class ProductInquiryService {
     public PageResponse<PublicProductInquiryResponse> getProductInquiries(Long productId, ProductInquiryType type,
                                                                            InquiryStatus status, Long viewerUserId,
                                                                            Pageable pageable) {
-        if (!productRepository.existsById(productId)) {
+        if (productRepository.findById(productId).filter(product -> !product.isDeleted()).isEmpty()) {
             throw new BusinessException(ErrorCode.PRODUCT_NOT_FOUND);
         }
         return PageResponse.of(productInquiryRepository.findPublicByProductId(productId, type, status, pageable)

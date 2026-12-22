@@ -103,7 +103,8 @@ class ClaimAdminEntryIntegrationTest extends ClaimTestSupport {
         Long rejected = request.claimIds().get(1);
         rejectedClaim(rejected);
         passed(approved);
-        long expected = goodsAmount(approved) - DELIVERY_FEE;
+        // 회수(반품 배송비) + 재발송 편도 = 6,000 — 유료배송 주문이라 최초 배송비 차감은 없다.
+        long expected = goodsAmount(approved) - EXCHANGE_FEE;
         // 판정이 다 끝난 순간 PG 즉시 자동 환불 — 집행 단계가 없다(1009 기획 수정본 2절).
         assertThat(refundTasks(group)).singleElement().satisfies(task -> {
             assertThat(((Number) task.get("refund_amount")).longValue()).isEqualTo(expected);

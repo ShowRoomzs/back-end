@@ -210,9 +210,9 @@ class SellerClaimQueryIntegrationTest extends SellerOrderTestSupport {
                 .andExpect(jsonPath("$.consumerPhone").value("010-****-5678"))
                 .andExpect(jsonPath("$.exchangeFeeCharged").value(nullValue()))
                 .andExpect(jsonPath("$.refund.itemAmount").value(4 * CREAM_PRICE))
-                .andExpect(jsonPath("$.refund.requestDeduction").value(DELIVERY_FEE))
-                .andExpect(jsonPath("$.refund.requestExpectedAmount").value(4 * CREAM_PRICE - DELIVERY_FEE))
-                .andExpect(jsonPath("$.refund.basisLabel").value("상품 금액 − 최초 배송비"))
+                .andExpect(jsonPath("$.refund.requestDeduction").value(DELIVERY_FEE + RETURN_FEE))
+                .andExpect(jsonPath("$.refund.requestExpectedAmount").value(4 * CREAM_PRICE - DELIVERY_FEE - RETURN_FEE))
+                .andExpect(jsonPath("$.refund.basisLabel").value("상품 금액 − 반품 배송비 − 최초 배송비"))
                 .andExpect(jsonPath("$.result").value(nullValue()))
                 .andExpect(jsonPath("$.notices", empty()))
                 .andExpect(jsonPath("$.history[0].eventType").value("REQUESTED"))
@@ -277,7 +277,7 @@ class SellerClaimQueryIntegrationTest extends SellerOrderTestSupport {
                 .andExpect(jsonPath("$.content[0].reshipFee").value(nullValue()));
 
         sellerPost(CLAIMS + "/" + claimId + "/inspection/reject", Map.of("reasonCode", "USED",
-                "detail", "용기 입구에 사용 흔적이 있습니다.", "legalBasis", "ART17_2_2",
+                "detail", "용기 입구에 사용 흔적이 있습니다.",
                 "consumerMessage", "용기 입구에 사용 흔적이 있습니다.", "evidenceImageUrls", List.of("https://img.test/e1.jpg")))
                 .andExpect(status().isOk());
 

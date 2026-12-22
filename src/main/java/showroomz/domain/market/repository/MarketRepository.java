@@ -114,7 +114,7 @@ public interface MarketRepository extends JpaRepository<Market, Long> {
            "c.categoryId, " +
            "c.name, " +
            "s.name, s.phoneNumber, " +
-           "(SELECT COUNT(p) FROM Product p WHERE p.market = m), " +
+           "(SELECT COUNT(p) FROM Product p WHERE p.market = m AND p.deletedAt IS NULL), " +
            "0L, " +
            "m.status, " +
            "s.processedAt) " +

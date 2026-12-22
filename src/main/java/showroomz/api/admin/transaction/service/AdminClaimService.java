@@ -157,18 +157,25 @@ public class AdminClaimService {
 
     private static AdminTransactionDto.DisputePreview disputePreview(OrderClaimService.DisputeFreightPreview preview) {
         return preview == null ? null : new AdminTransactionDto.DisputePreview(preview.prepaidFreightRefund(),
-                preview.initialFeeRestored(), preview.total());
+                preview.initialFeeRestored(), preview.returnFeeRestored(), preview.total());
     }
 
     /**
-     * 최초 배송비 차감 근거(58 계획 5-13 · 1021 설계서 3-3) — 무료배송으로 나간 하위주문을 소비자 귀책으로 반품해 남는 상품액이 기준 아래가 됐다.
+     * 배송비 차감 근거 — 반품 배송비(고정 금액 · 요청 W)와 최초 배송비(58 계획 5-13 · 1021 설계서 3-3) — 무료배송으로 나간 하위주문을 소비자 귀책으로 반품해 남는 상품액이 기준 아래가 됐다.
      * 기준을 모르는 옛 주문은 무료배송 사실만으로 뺐다.
      */
     private static String deductionReason(OrderClaim claim) {
+        int returnFee = claim.getCollection().getReturnFeeDeduction();
+        String returnFeeReason = returnFee <= 0 ? null : String.format("반품 배송비 %,d원 차감(소비자 귀책 반품 · 착불 회수)", returnFee);
         Integer deduction = claim.getCollection().getReturnDeduction();
         if (deduction == null || deduction <= 0) {
-            return null;
+            return returnFeeReason;
         }
+        String initialFeeReason = initialFeeReason(claim, deduction);
+        return returnFeeReason == null ? initialFeeReason : returnFeeReason + " · " + initialFeeReason;
+    }
+
+    private static String initialFeeReason(OrderClaim claim, int deduction) {
         Integer threshold = claim.getDeliveryGroup().getFreeShippingThreshold();
         return threshold == null
                 ? String.format("무료배송으로 발송된 주문이라 최초 배송비 %,d원 차감(소비자 귀책 반품)", deduction)

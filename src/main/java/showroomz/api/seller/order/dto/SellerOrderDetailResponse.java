@@ -81,6 +81,11 @@ public record SellerOrderDetailResponse(
             @Schema(description = "발송기한 = 공구 마감 + N영업일 — 공구 진행 중이면 null", example = "2026-10-04T23:59:59Z",
                     nullable = true) LocalDateTime shipDueAt,
             @Schema(description = "이 주문에 적용된 발송 기한 N(영업일) — 주문 시점 값", example = "3") int shipDueBusinessDays,
+            @Schema(description = "발송기한 멈춤 — 취소 요청을 검토하는 동안. 멈춘 동안 `shipDueAt`은 멈추기 전 값이고 기한 경과로 세지 않는다", example = "false")
+            boolean shipDuePaused,
+            @Schema(description = "멈춘 발송기한의 남은 영업 시간(분 · 주말 · 공휴일 제외) — 「남은 N시간 M분」. 거부 · 철회 · 일부 승인하면 그때부터 "
+                    + "이 시간만큼 다시 센다. 멈춤이 아니거나 공구 진행 중(기한 없음)이면 null", example = "1590", nullable = true)
+            Long shipDueRemainingMinutes,
             @Schema(description = "준비 시작(발주확인) 시각 — 소비자 단순 취소권 종료 시점", example = "2026-10-02T09:00:00Z", nullable = true)
             LocalDateTime prepareStartedAt,
             @Schema(description = "발송 처리(송장 등록 확정) 시각 — 발송기한 판정값 · 송장 수정으로 바뀌지 않는다",

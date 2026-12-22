@@ -32,7 +32,9 @@ class SellerOrderAssemblerTest {
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 10, 3, 15, 0);
     private static final int CONFIRM_DAYS = 7;
 
-    private final SellerOrderAssembler assembler = new SellerOrderAssembler();
+    private final SellerOrderAssembler assembler = new SellerOrderAssembler(
+            new showroomz.domain.order.service.ShipDuePolicy(new showroomz.domain.order.service.BusinessDayCalculator(
+                    new showroomz.global.utils.BusinessCalendar(new String[0]))));
 
     // ------------------------------------------------------------------ 발송기한 경과
 

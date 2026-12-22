@@ -522,7 +522,7 @@ class AdminOrderIntegrationTest extends OrderFlowTestSupport {
     }
 
     @Test
-    @DisplayName("[L-01] 운영자 하자 반품 → 소비자 회수 송장 → 입고 · 검수 통과 → PG 자동 환불(브랜드 귀책 · 차감 0) → 06c 「반품 검수 통과」 → 06a 진행 클레임 없음 · 타이머 정지 해제")
+    @DisplayName("[L-01] 운영자 하자 반품 → 소비자 회수 송장 → 입고 · 검수 통과 → PG 자동 환불(브랜드 귀책 · 차감 0 · 전부 반품이라 최초 결제 배송비 포함) → 06c 「반품 검수 통과」 → 06a 진행 클레임 없음 · 타이머 정지 해제")
     void operatorDefectClaimPassedEndToEnd() throws Exception {
         OrderDeliveryGroup group = deliveredGroup("400060015001", LocalDateTime.now().minusDays(1).withNano(0));
         long claimId = json(defect(group, itemsOf(group).get(0).getId(), "DAMAGED_OR_DEFECTIVE",
@@ -537,10 +537,10 @@ class AdminOrderIntegrationTest extends OrderFlowTestSupport {
         Map<String, Object> task = jdbc.queryForMap("SELECT refund_task_id, source, origin, status, refund_amount "
                 + "FROM order_refund_task WHERE delivery_group_id = ?", group.getId());
         assertThat(task).containsEntry("source", "CLAIM_RETURN_PASSED").containsEntry("origin", "PG_AUTO")
-                .containsEntry("status", "DONE").containsEntry("refund_amount", CREAM_PRICE);
+                .containsEntry("status", "DONE").containsEntry("refund_amount", CREAM_PRICE + DELIVERY_FEE);
         assertThat(jdbc.queryForMap("SELECT status, result, refunded_amount, fee_bearer FROM order_claim WHERE claim_id = ?", claimId))
                 .containsEntry("status", "COMPLETED").containsEntry("result", "REFUNDED")
-                .containsEntry("refunded_amount", CREAM_PRICE).containsEntry("fee_bearer", "SELLER");
+                .containsEntry("refunded_amount", CREAM_PRICE + DELIVERY_FEE).containsEntry("fee_bearer", "SELLER");
         JsonNode done = StreamSupport.stream(json(adminGet("/v1/admin/refunds?tab=DONE&route=RETURN")).get("content").spliterator(), false)
                 .filter(row -> row.get("refundTaskId").asLong() == ((Number) task.get("refund_task_id")).longValue())
                 .findFirst().orElseThrow();
@@ -600,7 +600,7 @@ class AdminOrderIntegrationTest extends OrderFlowTestSupport {
                 .andExpect(status().isOk());
         sellerPost("/v1/seller/claims/receive", Map.of("claimIds", List.of(claimId))).andExpect(jsonPath("$.succeeded").value(1));
         sellerPost("/v1/seller/claims/" + claimId + "/inspection/reject", Map.of("reasonCode", "USED",
-                "detail", "용기 입구에 사용 흔적이 있습니다.", "legalBasis", "ART17_2_2",
+                "detail", "용기 입구에 사용 흔적이 있습니다.",
                 "consumerMessage", "용기 입구에 사용 흔적이 있습니다.", "evidenceImageUrls", List.of("https://img.test/e1.jpg")))
                 .andExpect(status().isOk());
         assertThat(jdbc.queryForObject("SELECT status FROM order_claim WHERE claim_id = ?", String.class, claimId))
@@ -613,11 +613,11 @@ class AdminOrderIntegrationTest extends OrderFlowTestSupport {
         mockMvc.perform(post("/v1/user/inquiries").header(HttpHeaders.AUTHORIZATION, consumerToken)
                 .contentType(MediaType.APPLICATION_JSON).content(toJson(inquiry))).andExpect(status().isCreated());
         adminGet("/v1/admin/claims/" + claimId).andExpect(jsonPath("$.canAcceptDispute").value(true))
-                .andExpect(jsonPath("$.disputeRefundAmount").value(CREAM_PRICE))
+                .andExpect(jsonPath("$.disputeRefundAmount").value(CREAM_PRICE + DELIVERY_FEE))
                 .andExpect(jsonPath("$.feeBearer").value("SELLER"));
 
         adminPost("/v1/admin/claims/" + claimId + "/dispute-acceptance", Map.of("detail", "1:1 문의 사진상 배송 전 파손"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.amount").value(CREAM_PRICE));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.amount").value(CREAM_PRICE + DELIVERY_FEE));
 
         // 처음부터 브랜드 귀책이어도 인용은 faultChangedToSeller 를 참으로 둔다(45 보완 시나리오 9절 #14 — 보조줄 문구 결정 대기).
         assertThat(jdbc.queryForMap("SELECT status, result, fee_bearer, fault_changed_to_seller FROM order_claim WHERE claim_id = ?",
@@ -625,7 +625,7 @@ class AdminOrderIntegrationTest extends OrderFlowTestSupport {
                 .containsEntry("fee_bearer", "SELLER").containsEntry("fault_changed_to_seller", true);
         assertThat(refundTasks(group)).singleElement().satisfies(refund -> {
             assertThat(refund.source()).isEqualTo("OPERATOR_REASON");
-            assertThat(refund.amount()).isEqualTo(CREAM_PRICE);
+            assertThat(refund.amount()).isEqualTo(CREAM_PRICE + DELIVERY_FEE);
             assertThat(refund.status()).isEqualTo("PENDING");
         });
     }

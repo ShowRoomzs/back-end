@@ -153,6 +153,8 @@ public class UserClaimQueryService {
                 .carriers(DeliveryCarrier.selectable().stream()
                         .map(carrier -> new UserClaimDto.FormCarrier(carrier, carrier.getLabel()))
                         .toList())
+                .receivedCarrier(group.getCarrier() == null ? null
+                        : new UserClaimDto.FormCarrier(group.getCarrier(), group.getCarrier().getLabel()))
                 .returnTo(new UserClaimDto.ReturnTo(market.getShippingRecipientName(), market.getShippingContact(),
                         market.getShippingAddress(), market.getShippingDetailAddress()))
                 // 요청 화면의 「받을 곳」은 지금 고르는 값이라 원문이다.
@@ -160,8 +162,11 @@ public class UserClaimQueryService {
                         order.getRecipientPhone(), order.getZipCode(), order.getAddress(), order.getDetailAddress(),
                         order.getDeliveryMemo()))
                 .fees(new UserClaimDto.Fees(consumerFee(type, ClaimFeeBearer.CONSUMER, group), 0,
-                        deductionRule(type, group)))
-                .courierPayment(new UserClaimDto.CourierPayments(CourierPayment.PREPAID, CourierPayment.COLLECT))
+                        deductionRule(type, group),
+                        type == ClaimType.RETURN ? feePolicy.returnFeeDeduction(type, ClaimFeeBearer.CONSUMER, group) : null,
+                        type == ClaimType.RETURN ? fullReturnShippingRefund(group) : null))
+                .courierPayment(new UserClaimDto.CourierPayments(courierPaymentOf(ClaimFeeBearer.CONSUMER, group),
+                        CourierPayment.COLLECT))
                 // 고객 귀책 교환은 요청할 때 재발송비를 결제한다 — 주문서와 같은 목록(반품은 결제가 없다).
                 .paymentMethods(type != ClaimType.EXCHANGE ? null : paymentMethodCatalog.available())
                 .refundMethodLabel(refundMethodLabel(entry.getOrder()))
@@ -220,12 +225,24 @@ public class UserClaimQueryService {
     }
 
     /**
-     * 앱이 다루는 배송비 — 반품은 환불액에서 빼는 최초 배송비(전량 반품 기준 · 일부 반품은 {@link #deductionRule}로 FE 가 다시 판정),
-     * 교환은 요청할 때 결제하는 재발송 배송비(편도 + 권역 추가비).
+     * 앱이 다루는 배송비 — 반품은 환불액에서 빼는 반품 배송비 + 최초 배송비(전량 반품 기준 · 일부 반품은 {@link #deductionRule}로 FE 가 다시
+     * 판정), 교환은 요청할 때 결제하는 교환 배송비.
      */
     private int consumerFee(ClaimType type, ClaimFeeBearer feeBearer, OrderDeliveryGroup group) {
         return type == ClaimType.EXCHANGE ? feePolicy.exchangeReshipFee(feeBearer, group)
-                : feePolicy.returnDeductionForFullReturn(type, feeBearer, group, feeContextReader.alreadyDeducted(group));
+                : feePolicy.returnFeeDeduction(type, feeBearer, group)
+                + feePolicy.returnDeductionForFullReturn(type, feeBearer, group, feeContextReader.alreadyDeducted(group));
+    }
+
+    /** 회수는 전부 착불이다(요청 W-4) — 고정 금액 도입 전 주문의 소비자 귀책만 선불. */
+    private static CourierPayment courierPaymentOf(ClaimFeeBearer feeBearer, OrderDeliveryGroup group) {
+        return feeBearer == ClaimFeeBearer.CONSUMER && !ClaimFeePolicy.isFixedFee(group) ? CourierPayment.PREPAID
+                : CourierPayment.COLLECT;
+    }
+
+    /** 남은 상품을 전부 반품하면 돌려줄 최초 결제 배송비(안내용) — 실제 판정은 판정 종료 때 한다. */
+    private int fullReturnShippingRefund(OrderDeliveryGroup group) {
+        return !ClaimFeePolicy.isFixedFee(group) || group.getDeliveryFee() == null ? 0 : group.getDeliveryFee();
     }
 
     /**
@@ -246,7 +263,8 @@ public class UserClaimQueryService {
         OrderDeliveryGroup group = deliveryGroupRepository.findById(deliveryGroupId)
                 .filter(found -> found.getOrder().isOwnedBy(userId))
                 .orElseThrow(() -> new BusinessException(ErrorCode.ORDER_GROUP_NOT_FOUND));
-        return feePolicy.returnDeduction(ClaimType.RETURN, feeBearer, group,
+        return feePolicy.returnFeeDeduction(ClaimType.RETURN, feeBearer, group)
+                + feePolicy.returnDeduction(ClaimType.RETURN, feeBearer, group,
                 feeContextReader.contextFor(group, returningAmount));
     }
 
@@ -313,8 +331,7 @@ public class UserClaimQueryService {
                 .orderId(order.getId())
                 .orderNumber(order.getOrderNumber())
                 .guide(new UserClaimDto.Guide(awaitingArrival,
-                        collection.getFeeBearer() == ClaimFeeBearer.SELLER ? CourierPayment.COLLECT
-                                : CourierPayment.PREPAID))
+                        courierPaymentOf(collection.getFeeBearer(), focused.getDeliveryGroup())))
                 .items(shown.stream()
                         .map(claim -> item(claim, claimId, rejectCharge, evidences, today)).toList())
                 .info(UserClaimDto.Info.builder()
@@ -366,20 +383,27 @@ public class UserClaimQueryService {
         int collectFreight = rows.stream().mapToInt(showroomz.domain.order.entity.OrderClaimFreightAdjustment::getCollectFreight).sum();
         int prepaid = rows.stream().mapToInt(showroomz.domain.order.entity.OrderClaimFreightAdjustment::getPrepaidFreight).sum();
         int restored = rows.stream().mapToInt(showroomz.domain.order.entity.OrderClaimFreightAdjustment::getInitialFeeRestored).sum();
+        int returnFeeRestored = rows.stream().mapToInt(showroomz.domain.order.entity.OrderClaimFreightAdjustment::getReturnFeeRestored).sum();
+        boolean fixedFee = ClaimFeePolicy.isFixedFee(collection.getDeliveryGroup());
         boolean overturnCharge = charge != null && charge.getType() == ClaimChargeType.OVERTURN_RESHIP;
         String state;
         String headline;
         if (overturned && overturnCharge && charge.isPending()) {
             state = "OVERTURN_PAYMENT_PENDING";
-            headline = "교환 사유가 변경되었어요 · 재발송 배송비와 착불 운임을 결제해 주세요";
+            headline = fixedFee ? "교환 사유가 변경되었어요 · 교환 배송비를 결제해 주세요"
+                    : "교환 사유가 변경되었어요 · 재발송 배송비와 착불 운임을 결제해 주세요";
         } else if (overturned) {
             state = "REASON_OVERTURNED";
             headline = collection.getType() == ClaimType.EXCHANGE ? "교환 사유가 변경되었어요"
+                    : fixedFee ? "반품 사유가 변경되었어요 · " + (collection.getReturnDeduction() > 0
+                    ? "반품 배송비와 최초 배송비가 차감돼요" : "반품 배송비가 차감돼요")
                     : "반품 사유가 변경되었어요 · 착불 운임과 최초 배송비가 차감돼요";
         } else {
             state = "FAULT_CHANGED";
             int refund = rows.stream().mapToInt(showroomz.domain.order.service.OrderClaimService::freightRefundOf).sum();
-            headline = restored > 0 && refund == prepaid
+            headline = refund == 0 ? "판매자 귀책으로 변경되었어요 · "
+                    + (collection.getType() == ClaimType.EXCHANGE ? "결제한 교환 배송비를 돌려드려요" : "배송비 차감 취소")
+                    : restored > 0 && refund == prepaid
                     ? String.format("판매자 귀책으로 변경되었어요 · 최초 배송비 차감 취소 · 운임 환급 +%,d원", refund)
                     : String.format("판매자 귀책으로 변경되었어요 · 운임 환급 +%,d원", refund);
         }
@@ -423,7 +447,7 @@ public class UserClaimQueryService {
                 .headline(headline)
                 .explanation(overturned ? collection.getInspectionNote() : null)
                 .attachments(overturned ? evidences.values().stream().flatMap(List::stream).toList() : List.of())
-                .freight(new UserClaimDto.Freight(collectFreight, prepaid, restored))
+                .freight(new UserClaimDto.Freight(collectFreight, prepaid, restored, returnFeeRestored))
                 .payment(payment)
                 .refundSplit(split)
                 .build();
@@ -472,8 +496,10 @@ public class UserClaimQueryService {
                 .rejection(claim.getRejectedAt() == null ? null : UserClaimDto.Rejection.builder()
                         .reasonLabel(claim.getRejectReasonCode() == null ? null
                                 : claim.getRejectReasonCode().getLabel())
-                        // 법적 근거 · 메시지는 브랜드가 반려 폼에서 고른 값 그대로(1009 기획 수정본 5-b) — 그 전 행은 잠정 문구 · 상세.
-                        .legalNote(claim.getRejectLegalBasis() != null ? claim.getRejectLegalBasis().getLabel() : LEGAL_NOTE)
+                        // 법적 근거는 반려 사유가 정한다 — 상품 불일치 · 기타는 근거가 없어 null 이다. 소비자 메시지가 없는 것은 반려 폼이
+                        // 생기기 전(1009 기획 수정본 5-b) 행이라 잠정 문구 · 상세를 쓴다.
+                        .legalNote(claim.getRejectLegalBasis() != null ? claim.getRejectLegalBasis().getLabel()
+                                : claim.getRejectConsumerMessage() == null ? LEGAL_NOTE : null)
                         .sellerMessage(claim.getRejectConsumerMessage() != null ? claim.getRejectConsumerMessage()
                                 : claim.getRejectDetail())
                         .rejectedQuantity(claim.getQuantity())
@@ -545,11 +571,21 @@ public class UserClaimQueryService {
         int collectFreightDeduction = chargeDeduction == 0 ? 0
                 : Math.min(chargeDeduction, collectFreightOf(collection, FreightAdjustmentTrigger.REJECT_WITH_COLLECT));
         int returnDeduction = approved > 0 ? collection.getReturnDeduction() : 0;
+        int returnFeeDeduction = approved > 0 ? collection.getReturnFeeDeduction() : 0;
+        // 이의 인용으로 돌려준 배송비는 이 환불액이 아니라 인용 환불에 들어 있다.
+        int paidFeeRefund = 0;
+        if (collection.getRefundAmount() == null) {
+            paidFeeRefund = feeContextReader.expectedPaidFeeRefund(collection.getDeliveryGroup(), shown);
+        } else if (shown.stream().noneMatch(OrderClaim::isDisputeAccepted)) {
+            paidFeeRefund = collection.getPaidFeeRefund();
+        }
         long amount = collection.getRefundAmount() != null ? collection.getRefundAmount()
-                : Math.max(0, approved - returnDeduction - chargeDeduction);
+                : Math.max(0, approved + paidFeeRefund - returnDeduction - returnFeeDeduction - chargeDeduction);
         return UserClaimDto.Refund.builder()
                 .rejectedAmount(anyRejected ? rejected : null)
                 .returnDeduction(returnDeduction)
+                .returnFeeDeduction(returnFeeDeduction)
+                .paidFeeRefund(paidFeeRefund)
                 .approvedAmount(approved)
                 .reshipDeduction(chargeDeduction - collectFreightDeduction)
                 .collectFreightDeduction(collectFreightDeduction)
@@ -559,7 +595,7 @@ public class UserClaimQueryService {
                 .build();
     }
 
-    /** 교환 결제 정보 — 요청 때 낸 재발송 배송비. 브랜드 귀책(0원 요청)은 청구가 없다. */
+    /** 교환 결제 정보 — 요청 때 낸 교환 배송비. 브랜드 귀책(0원 요청)은 청구가 없다. */
     private UserClaimDto.ExchangePayment exchangePayment(List<OrderClaimCharge> charges) {
         OrderClaimCharge charge = charges.stream()
                 .filter(found -> found.getType() == ClaimChargeType.EXCHANGE_RESHIP)
@@ -600,7 +636,8 @@ public class UserClaimQueryService {
             case VOID, REFUNDED -> ReshipFeeState.CANCELLED;
         };
         LocalDate dueDate = rejectCharge.getDueAt() == null ? null : KstDates.toKstDate(rejectCharge.getDueAt());
-        boolean overdue = state == ReshipFeeState.PAYABLE && dueDate != null && dueDate.isBefore(today);
+        boolean paused = state == ReshipFeeState.PAYABLE && collection.getDisputePausedAt() != null;
+        boolean overdue = state == ReshipFeeState.PAYABLE && !paused && dueDate != null && dueDate.isBefore(today);
         LocalDateTime now = LocalDateTime.now();
         int total = rejectCharge.getAmount() == null ? 0 : rejectCharge.getAmount();
         int collectFreight = Math.min(total, collectFreightOf(collection, overturn
@@ -613,18 +650,18 @@ public class UserClaimQueryService {
                 .dueDate(state == ReshipFeeState.PAYABLE ? dueDate : null)
                 // 기한 경과(46 수정계획 7-3) — 목록 할 일 줄은 날짜를 빼는데 상세는 지난 날짜를 그대로 내려 「…까지 결제해 주세요」가 됐다.
                 .overdue(overdue)
+                .deadlinePaused(paused)
                 .settledAt(rejectCharge.getSettledAt())
                 .methodLabel(state != ReshipFeeState.PAID || rejectCharge.getPaidPaymentId() == null ? null
                         : claimPaymentRepository.findById(rejectCharge.getPaidPaymentId())
                         .map(OrderClaimPayment::methodLabel).orElse(null))
                 .storage(!overdue || held == null ? null : new UserClaimDto.Storage(held.getNoticeCount(),
-                        storagePolicy.storageDueAt(held.getNoticeCount(), held.getLastNoticeAt()),
-                        storagePolicy.phase(held.getNoticeCount(), held.getLastNoticeAt(), now)))
+                        storagePolicy.storageDueAt(held), storagePolicy.phase(held, now)))
                 .build();
     }
 
     /**
-     * 재발송비 청구에 합쳐 받은 착불 운임(58 계획 2-4 · 1021 기-93) — 착불 신청 반려는 {@code REJECT_WITH_COLLECT}, 교환 사유 번복은
+     * 재발송비 청구에 합쳐 받은 착불 운임(58 계획 2-4 · 1021 기-93) — 검수 반려는 {@code REJECT_WITH_COLLECT}, 교환 사유 번복은
      * {@code REASON_OVERTURNED} 운임 정산 행(소비자 부담)의 착불 운임 합이다.
      */
     private int collectFreightOf(OrderClaimCollection collection, FreightAdjustmentTrigger trigger) {

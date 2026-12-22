@@ -48,7 +48,8 @@ public class ProductProcessingHistoryDto {
                         + "HIDDEN(미진열 처리), "
                         + "REDISPLAYED(다시 진열), "
                         + "HIDE_REQUESTED(미진열 요청), "
-                        + "PENDING_REVIEW(재검토 대기)",
+                        + "PENDING_REVIEW(재검토 대기), "
+                        + "PRODUCT_DELETED(브랜드가 상품 삭제)",
                 example = "HIDDEN",
                 implementation = ProductProcessingHistoryType.class,
                 allowableValues = {
@@ -58,7 +59,8 @@ public class ProductProcessingHistoryDto {
                         "HIDDEN",
                         "REDISPLAYED",
                         "HIDE_REQUESTED",
-                        "PENDING_REVIEW"
+                        "PENDING_REVIEW",
+                        "PRODUCT_DELETED"
                 }
         )
         private ProductProcessingHistoryType historyType;

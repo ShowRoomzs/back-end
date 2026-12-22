@@ -181,7 +181,7 @@ class AdminClaimIntegrationTest extends ClaimTestSupport {
 
         adminGet(ADMIN_CLAIMS + "/" + rejected).andExpect(status().isOk())
                 .andExpect(jsonPath("$.canAcceptDispute").value(true))
-                .andExpect(jsonPath("$.disputeRefundAmount").value(CREAM_PRICE))
+                .andExpect(jsonPath("$.disputeRefundAmount").value(CREAM_PRICE + DELIVERY_FEE))
                 .andExpect(jsonPath("$.inspectOverdueBusinessDays").doesNotExist());
         // 58 계획 5-13 — 인용 전 운임 환급 예정액(합 = 선불 운임 + 최초 배송비 환원)
         JsonNode preview = json(adminGet(ADMIN_CLAIMS + "/" + rejected)).get("disputePreview");
@@ -281,15 +281,15 @@ class AdminClaimIntegrationTest extends ClaimTestSupport {
                 LocalDateTime.now().minusDays(4), claimId);
 
         adminGet(ADMIN_CLAIMS + "/" + claimId).andExpect(jsonPath("$.canRefundUnanswered").value(true))
-                .andExpect(jsonPath("$.unansweredRefundAmount").value(CREAM_PRICE * 2))
+                .andExpect(jsonPath("$.unansweredRefundAmount").value(CREAM_PRICE * 2 + DELIVERY_FEE))
                 .andExpect(jsonPath("$.canAcceptDispute").value(false));
         JsonNode accepted = json(adminPost(ADMIN_CLAIMS + "/" + claimId + "/refund-tasks",
                 Map.of("detail", "자동 알림 3회 무응답 · 소비자 문의 2건")).andExpect(status().isOk()));
 
         long taskId = accepted.get("refundTaskId").asLong();
-        assertThat(accepted.get("amount").asInt()).isEqualTo(CREAM_PRICE * 2);
+        assertThat(accepted.get("amount").asInt()).isEqualTo(CREAM_PRICE * 2 + DELIVERY_FEE);
         assertThat(claimRow(claimId)).containsEntry("status", "COMPLETED").containsEntry("result", "REFUNDED")
-                .containsEntry("refunded_amount", CREAM_PRICE * 2).containsEntry("fault_changed_to_seller", false);
+                .containsEntry("refunded_amount", CREAM_PRICE * 2 + DELIVERY_FEE).containsEntry("fault_changed_to_seller", false);
         assertThat(jdbc.queryForMap("SELECT reason_code, status, origin FROM order_refund_task WHERE refund_task_id = ?", taskId))
                 .containsEntry("reason_code", "INSPECTION_UNANSWERED").containsEntry("status", "PENDING")
                 .containsEntry("origin", "OPERATOR");
@@ -329,12 +329,13 @@ class AdminClaimIntegrationTest extends ClaimTestSupport {
 
         adminPost(ADMIN_CLAIMS + "/" + stuck + "/refund-tasks", Map.of("detail", "무응답")).andExpect(status().isOk());
 
+        // 이 건으로 주문이 전부 반품됐다 — 처음 결제한 배송비도 여기서 돌려준다. 통과분에는 없다(한 번만).
         // 판정이 다 끝나 통과분이 정산된다 — 무응답 건은 통과분에 섞이지 않는다.
         assertThat(claimStatus(passedId)).isEqualTo("COMPLETED");
         List<Map<String, Object>> tasks = jdbc.queryForList("SELECT source, refund_amount, status FROM order_refund_task "
                 + "WHERE delivery_group_id = ? ORDER BY refund_task_id", group.getId());
         assertThat(tasks).hasSize(2);
-        assertThat(tasks.get(0)).containsEntry("source", "OPERATOR_REASON").containsEntry("refund_amount", stuckGoods)
+        assertThat(tasks.get(0)).containsEntry("source", "OPERATOR_REASON").containsEntry("refund_amount", stuckGoods + DELIVERY_FEE)
                 .containsEntry("status", "PENDING");
         assertThat(tasks.get(1)).containsEntry("source", "CLAIM_RETURN_PASSED").containsEntry("refund_amount", passedGoods)
                 .containsEntry("status", "DONE");
@@ -354,14 +355,14 @@ class AdminClaimIntegrationTest extends ClaimTestSupport {
 
         long taskId = accepted.get("refundTaskId").asLong();
         assertThat(accepted.get("refundNo").asText()).isEqualTo("RFD-" + taskId);
-        assertThat(accepted.get("amount").asInt()).isEqualTo(CREAM_PRICE);
+        assertThat(accepted.get("amount").asInt()).isEqualTo(CREAM_PRICE + DELIVERY_FEE);
         assertThat(claimRow(claimId)).containsEntry("status", "COMPLETED").containsEntry("result", "REFUNDED")
-                .containsEntry("refunded_amount", CREAM_PRICE).containsEntry("fault_changed_to_seller", true);
+                .containsEntry("refunded_amount", CREAM_PRICE + DELIVERY_FEE).containsEntry("fault_changed_to_seller", true);
         assertThat(chargeStatusOf(claimId)).isEqualTo("VOID");
         assertThat(jdbc.queryForMap("SELECT * FROM order_refund_task WHERE refund_task_id = ?", taskId))
                 .containsEntry("source", "OPERATOR_REASON").containsEntry("origin", "OPERATOR")
                 .containsEntry("reason_code", "DISPUTE_ACCEPTED").containsEntry("status", "PENDING")
-                .containsEntry("refund_amount", CREAM_PRICE);
+                .containsEntry("refund_amount", CREAM_PRICE + DELIVERY_FEE);
         assertThat(((Number) jdbc.queryForObject("SELECT returned_quantity FROM order_product WHERE order_product_id = ?",
                 Integer.class, items(group).get(0).getId())).intValue()).isEqualTo(1);
         assertThat(events(claimId)).last().isEqualTo("DISPUTE_ACCEPTED");
@@ -369,8 +370,8 @@ class AdminClaimIntegrationTest extends ClaimTestSupport {
                 + "AND event_type = 'DISPUTE_ACCEPTED'", String.class, claimId)).contains("재발송비 결제 요청 취소");
         assertThat(jdbc.queryForList("SELECT event_type FROM order_fulfillment_history WHERE delivery_group_id = ?",
                 String.class, group.getId())).contains("REFUND_ENQUEUED_BY_OPERATOR");
-        // 상품 환불은 편입만 — 돈은 나가지 않았다. 1021 설계서 4-5 의 운임 환급(선불 운임 · 서버 계산)만 별도 행으로 PG 자동 집행된다.
-        assertThat(fake.partialCancelCalls()).singleElement().asString().endsWith(":" + freightRefundOf(claimId));
+        // 편입만 — 돈은 나가지 않았다. 소비자가 선불로 낸 운임이 없어 자동 집행되는 운임 환급 행도 없다(1220 수정계획 4-4).
+        assertThat(fake.partialCancelCalls()).isEmpty();
     }
 
     @Test
@@ -383,10 +384,10 @@ class AdminClaimIntegrationTest extends ClaimTestSupport {
         assertThat(claimStatus(claimId)).isEqualTo("RESHIP_READY");
 
         adminGet(ADMIN_CLAIMS + "/" + claimId).andExpect(jsonPath("$.canAcceptDispute").value(true))
-                .andExpect(jsonPath("$.disputeRefundAmount").value(CREAM_PRICE));
+                .andExpect(jsonPath("$.disputeRefundAmount").value(CREAM_PRICE + DELIVERY_FEE));
         JsonNode accepted = json(accept(claimId).andExpect(status().isOk()));
 
-        assertThat(accepted.get("amount").asInt()).isEqualTo(CREAM_PRICE);
+        assertThat(accepted.get("amount").asInt()).isEqualTo(CREAM_PRICE + DELIVERY_FEE);
         assertThat(claimRow(claimId)).containsEntry("result", "REFUNDED").containsEntry("fault_changed_to_seller", true);
         assertThat(chargeStatusOf(claimId)).isEqualTo("REFUNDED");
         assertThat(fake.cancelCalls()).containsExactly(paymentId);
@@ -410,12 +411,12 @@ class AdminClaimIntegrationTest extends ClaimTestSupport {
                 collectionIdOf(split));
         assertThat(fee).isPositive();
 
-        adminGet(ADMIN_CLAIMS + "/" + split).andExpect(jsonPath("$.disputeRefundAmount").value(CREAM_PRICE + fee));
+        adminGet(ADMIN_CLAIMS + "/" + split).andExpect(jsonPath("$.disputeRefundAmount").value(CREAM_PRICE + fee + DELIVERY_FEE));
         JsonNode accepted = json(accept(split).andExpect(status().isOk()));
 
-        assertThat(accepted.get("amount").asInt()).isEqualTo(CREAM_PRICE + fee);
+        assertThat(accepted.get("amount").asInt()).isEqualTo(CREAM_PRICE + fee + DELIVERY_FEE);
         assertThat(chargeStatusOf(split)).isEqualTo("VOID");
-        assertThat(claimRow(split)).containsEntry("refunded_amount", CREAM_PRICE + fee);
+        assertThat(claimRow(split)).containsEntry("refunded_amount", CREAM_PRICE + fee + DELIVERY_FEE);
         assertThat(jdbc.queryForObject("SELECT detail FROM order_claim_history WHERE claim_id = ? "
                 + "AND event_type = 'DISPUTE_ACCEPTED'", String.class, split)).contains("차감 환원");
     }
@@ -481,8 +482,8 @@ class AdminClaimIntegrationTest extends ClaimTestSupport {
 
         adminPost(ADMIN_REFUNDS + "/" + taskId + "/execute", Map.of()).andExpect(jsonPath("$.outcome").value("DONE"));
         assertThat(claimRow(claimId)).containsEntry("status", "COMPLETED").containsEntry("result", "REFUNDED");
-        // 운임 환급(인용 때 자동 집행) + 상품 환불(운영자 집행) — 두 번.
-        assertThat(fake.partialCancelCalls()).hasSize(2).last().asString().endsWith(":" + CREAM_PRICE);
+        // 상품 대금 + 처음 결제한 배송비를 운영자 집행 한 번으로 — 소비자가 선불로 낸 운임이 없어 따로 돌려줄 것이 없다.
+        assertThat(fake.partialCancelCalls()).hasSize(1).last().asString().endsWith(":" + (CREAM_PRICE + DELIVERY_FEE));
     }
 
     @Test
@@ -500,7 +501,7 @@ class AdminClaimIntegrationTest extends ClaimTestSupport {
                 .andExpect(status().isBadRequest());
 
         adminPost(ADMIN_CLAIMS + "/" + claimId + "/dispute-acceptance", Map.of("amount", 1, "detail", "근거"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.amount").value(CREAM_PRICE));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.amount").value(CREAM_PRICE + DELIVERY_FEE));
     }
 
     // ------------------------------------------------------------------ 동시성 · 커밋 뒤 결제 취소
@@ -521,7 +522,7 @@ class AdminClaimIntegrationTest extends ClaimTestSupport {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM order_refund_task WHERE source = 'OPERATOR_REASON' "
                 + "AND source_id = ?", Integer.class, claimId)).isEqualTo(1);
         assertThat(events(claimId)).filteredOn("DISPUTE_ACCEPTED"::equals).hasSize(1);
-        assertThat(claimRow(claimId)).containsEntry("result", "REFUNDED").containsEntry("refunded_amount", CREAM_PRICE);
+        assertThat(claimRow(claimId)).containsEntry("result", "REFUNDED").containsEntry("refunded_amount", CREAM_PRICE + DELIVERY_FEE);
         assertThat(chargeStatusOf(claimId)).isEqualTo("VOID");
     }
 
@@ -762,11 +763,6 @@ class AdminClaimIntegrationTest extends ClaimTestSupport {
         return claimId;
     }
 
-    /** 1021 4-5 — 반려 이의 인용으로 세운 운임 환급(선불 운임) 행의 금액. */
-    private int freightRefundOf(Long claimId) {
-        return jdbc.queryForObject("SELECT refund_amount FROM order_refund_task WHERE source = 'FREIGHT_REFUND' "
-                + "AND source_id = ?", Integer.class, collectionIdOf(claimId));
-    }
 
     private int operatorTasksOf(Long claimId) {
         return jdbc.queryForObject("SELECT COUNT(*) FROM order_refund_task WHERE source = 'OPERATOR_REASON' AND source_id = ?",

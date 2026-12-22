@@ -1,8 +1,10 @@
 package showroomz.domain.product.type;
 
 /**
- * 화장품 개봉 시 청약철회 제한 표시(수정요청 C · 전자상거래법 제17조②③) — 상품별 적용 여부와 브랜드 문구를 합쳐 소비자에게 보일 문장을 정한다.
- * 브랜드 문구가 없으면 기본 문구다. 하자 · 오배송은 제한 대상이 아니라는 단서를 기본 문구에 둔다.
+ * 화장품 개봉 시 청약철회 제한 표시(수정요청 C · 전자상거래법 제17조②③) — 상품별 적용 여부로 소비자에게 보일 문장을 정한다.
+ * 문구는 고정이다 — 브랜드가 직접 쓰는 문구는 다음 버전이라 저장값이 있어도 보이지 않는다(1220 수정계획 6-2 · AA-11).
+ * 지금은 모든 상품이 화장품 고시 양식(11항목)을 쓴다. 고시 양식 코드가 생기면(AE) 화장품이 아닌 상품은 기본 끔 ·
+ * 첫 마디 「화장품은」을 뺀 문구로 나눈다.
  */
 public final class WithdrawalRestrictionPolicy {
 
@@ -13,10 +15,7 @@ public final class WithdrawalRestrictionPolicy {
     }
 
     /** 표시할 문장 — 제한하지 않는 상품이면 null. */
-    public static String noticeOf(boolean restricted, String brandNotice) {
-        if (!restricted) {
-            return null;
-        }
-        return brandNotice == null || brandNotice.isBlank() ? DEFAULT_NOTICE : brandNotice.trim();
+    public static String noticeOf(boolean restricted) {
+        return restricted ? DEFAULT_NOTICE : null;
     }
 }

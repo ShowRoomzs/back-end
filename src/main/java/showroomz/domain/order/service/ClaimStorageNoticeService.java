@@ -37,6 +37,7 @@ import java.util.Set;
  *   <li>{@code storage-required-notices}(2)회를 채우면 멈춘다 — 더 보내면 「최종 고지일」이 밀려 보관 기한이 늘어난다.</li>
  *   <li>보관 기한 = 마지막 고지일 + 3개월({@link ClaimStoragePolicy}). 지나면 브랜드가 폐기를 기록해 종결한다
  *       ({@link OrderClaimService#disposeAfterStorage}).</li>
+ *   <li>반려 이의를 처리하는 동안은 보내지 않는다 — 그 박스의 기한이 전부 멈춘다({@link ClaimDisputeService}).</li>
  *   <li>고지는 회수 묶음(한 박스)당 한 건 — 같은 박스의 반려 상품은 재발송비 청구가 하나다. 기록은 보류 중인 클레임마다 한다.</li>
  * </ul>
  */
@@ -75,7 +76,8 @@ public class ClaimStorageNoticeService {
         OrderClaimCharge charge = chargeRepository.findByCollectionId(collectionId).stream()
                 .filter(c -> RESHIP_CHARGES.contains(c.getType()) && c.isPending())
                 .findFirst().orElse(null);
-        if (charge == null || charge.getDueAt() == null || !now.isAfter(charge.getDueAt())) {
+        if (charge == null || charge.getDueAt() == null || !now.isAfter(charge.getDueAt())
+                || charge.getCollection().getDisputePausedAt() != null) {
             return 0;
         }
         OrderProperties.Claim config = orderProperties.getClaim();
@@ -127,7 +129,7 @@ public class ClaimStorageNoticeService {
             return false;
         }
         return count == 0 || claim.getLastNoticeAt() == null
-                || !claim.getLastNoticeAt().plusDays(config.getStorageNoticeIntervalDays()).isAfter(now);
+                || !claim.getLastNoticeAt().plusDays(config.getStorageNoticeIntervalDays() + claim.getDisputePausedDays()).isAfter(now);
     }
 
     private static String productLabel(OrderClaim first, int count) {

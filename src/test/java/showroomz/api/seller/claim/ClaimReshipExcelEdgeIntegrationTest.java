@@ -125,7 +125,7 @@ class ClaimReshipExcelEdgeIntegrationTest extends ClaimTestSupport {
     }
 
     @Test
-    @DisplayName("[EX-06] 다운로드 — 13개 컬럼을 전부 골라도 빈 값은 빈 칸으로 나오고 끝에 택배사 · 송장번호가 붙는다")
+    @DisplayName("[EX-06] 다운로드 — 모든 컬럼을 골라도 빈 값은 빈 칸으로 나오고 끝에 택배사 · 송장번호가 붙는다")
     void allColumns() throws Exception {
         Long claimId = passed(exchangeClaim(deliveredGroup(creamVariant, 1), creamVariant));
         List<String> all = Arrays.stream(ClaimReshipColumn.values()).map(Enum::name).toList();

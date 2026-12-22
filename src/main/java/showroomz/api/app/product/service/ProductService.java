@@ -59,6 +59,7 @@ public class ProductService {
     private final WishlistRepository wishlistRepository;
     private final ObjectMapper objectMapper;
     private final GroupBuyPriceResolver priceResolver;
+    private final showroomz.domain.order.service.ClaimFeePolicy claimFeePolicy;
     private static final String DEFAULT_SORT = "RECOMMEND";
     private static final String SORT_FILTER_KEY = "sort";
 
@@ -155,7 +156,7 @@ public class ProductService {
                         ? product.getGroupBuyStatus().name()
                         : ProductGroupBuyStatus.NOT_CONNECTED.name())
                 .status(buildStockStatus(product, variantEntities))
-                .delivery(withWithdrawalRestriction(buildDeliveryInfo(market), product, market))
+                .delivery(withWithdrawalRestriction(buildDeliveryInfo(market), product))
                 .description(product.getDescription())
                 .productNotice(productNotice)
                 .optionGroups(optionGroups)
@@ -477,19 +478,17 @@ public class ProductService {
      * 배송 · 교환 · 반품 값은 브랜드(마켓)의 배송 설정에서 온다. 화면은 이 숫자로 "3,000원",
      * "30,000원 이상 구매시 무료배송", "N일 이내 출발 예정" 문구를 조립하므로 서버는 금액만 내려준다.
      *
-     * <p>반품 · 교환 배송비는 <b>기본 배송비</b>다(앱 클레임 설계서 1-8) — 실제 반품·교환이 주문 시점의 기본 배송비로
-     * 계산되므로 주문 전에 보는 값도 같은 설정을 가리켜야 한다. 마켓의 {@code return_fee} · {@code exchange_fee}는
-     * 더 읽지 않는다.
+     * <p>반품 · 교환 배송비는 <b>플랫폼 고정 금액</b>이다(요청 W) — 지금 주문하면 주문에 저장될 값과 같다. 마켓의
+     * {@code return_fee} · {@code exchange_fee}는 읽지 않는다.
      */
-    /** 청약철회 제한 표시(수정요청 C) — 상품별 적용 여부 + 브랜드 문구(없으면 기본 문구). */
-    private ProductDto.DeliveryInfo withWithdrawalRestriction(ProductDto.DeliveryInfo delivery, Product product, Market market) {
+    /** 청약철회 제한 표시(수정요청 C) — 상품별 적용 여부 + 고정 문구. */
+    private ProductDto.DeliveryInfo withWithdrawalRestriction(ProductDto.DeliveryInfo delivery, Product product) {
         if (delivery == null) {
             return null;
         }
         boolean restricted = product.isOpenedWithdrawalRestricted();
         delivery.setOpenedWithdrawalRestricted(restricted);
-        delivery.setWithdrawalRestrictionNotice(showroomz.domain.product.type.WithdrawalRestrictionPolicy.noticeOf(
-                restricted, market == null ? null : market.getWithdrawalRestrictionNotice()));
+        delivery.setWithdrawalRestrictionNotice(showroomz.domain.product.type.WithdrawalRestrictionPolicy.noticeOf(restricted));
         return delivery;
     }
 
@@ -497,7 +496,6 @@ public class ProductService {
         if (market == null) {
             return null;
         }
-        int claimFee = market.getDefaultDeliveryFee() == null ? 0 : market.getDefaultDeliveryFee();
         return ProductDto.DeliveryInfo.builder()
                 .shippingLeadDays(ShipDuePolicy.businessDaysOf(market))
                 .shipDueText(ShipDuePolicy.noticeText(ShipDuePolicy.businessDaysOf(market)))
@@ -505,8 +503,8 @@ public class ProductService {
                 .freeShippingThreshold(FreeShippingPolicy.thresholdOf(market))
                 .jejuSurcharge(market.getJejuSurcharge())
                 .remoteAreaSurcharge(market.getRemoteAreaSurcharge())
-                .returnFee(claimFee)
-                .exchangeFee(claimFee)
+                .returnFee(claimFeePolicy.currentReturnFee())
+                .exchangeFee(claimFeePolicy.currentExchangeFee())
                 .build();
     }
 

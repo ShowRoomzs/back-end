@@ -335,12 +335,13 @@ public interface SellerBasicInfoControllerDocs {
                     | --- | --- |
                     | `shippingLeadDays` | 발송 기한 N — 공구 마감 후 N영업일(주말·공휴일 제외 · 1~7). 값이 없던 옛 마켓은 기본값으로 내린다 |
                     | `shipDueText` | 소비자 상품 상세에 그대로 나가는 문구 — 「공구 마감 후 N영업일 이내 발송 (주말·공휴일 제외)」 |
-                    | `defaultDeliveryFee` | 기본 배송비 — 반품 배송비 차감 · 교환 재발송비도 이 값이다 |
+                    | `defaultDeliveryFee` | 기본 배송비 |
+                    | `returnDeliveryFee` · `exchangeDeliveryFee` | 반품 배송비(편도) · 교환 배송비(왕복) — 모든 브랜드 같은 고정 금액 · **읽기 전용** |
                     | `freeShippingThreshold` | 무료배송 기준금액 — **null 이면 무료배송 없음**(0 으로 저장된 값도 없음으로 내린다) |
                     | `jejuSurcharge` | 제주 추가비 |
                     | `remoteAreaSurcharge` | 도서산간 추가비 — **제주 제외** |
 
-                    반품비 · 교환비는 따로 없다. 반품 수취 주소는 담당자·CS 탭에 있다.
+                    반품비 · 교환비는 브랜드가 정하지 않는다(저장 요청에 없다). 반품 · 교환 상품은 사유와 상관없이 착불로 받는다. 반품 수취 주소는 담당자·CS 탭에 있다.
 
                     **권한:** SELLER
                     """)

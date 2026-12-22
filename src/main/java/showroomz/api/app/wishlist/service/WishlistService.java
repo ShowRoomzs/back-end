@@ -45,6 +45,7 @@ public class WishlistService {
         UserSanctionGuard.requireNotSuspended(user, UserBlockedAction.LIKE);
 
         Product product = productRepository.findById(productId)
+                .filter(found -> !found.isDeleted())
                 .orElseThrow(() -> new BusinessException(ErrorCode.PRODUCT_NOT_FOUND));
 
         // 이미 위시리스트에 존재하면 아무것도 하지 않고 종료 (200 OK)

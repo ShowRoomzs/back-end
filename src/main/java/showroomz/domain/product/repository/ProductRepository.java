@@ -44,9 +44,13 @@ public interface ProductRepository extends JpaRepository<Product, Long>, JpaSpec
     // 특정 마켓의 상품만 조회
     Page<Product> findByMarket_Id(Long marketId, Pageable pageable);
 
-    List<Product> findAllByMarket(Market market);
+    /** 마켓 상태 변경 때 진열 상태를 함께 바꿀 상품 — 삭제한 상품은 마켓이 다시 활성화돼도 되살아나지 않게 뺀다. */
+    @Query("SELECT p FROM Product p WHERE p.market = :market AND p.deletedAt IS NULL")
+    List<Product> findAllByMarket(@Param("market") Market market);
 
-    long countByMarket_Id(Long marketId);
+    /** 등록 상품 수 — 삭제한 상품은 세지 않는다. */
+    @Query("SELECT COUNT(p) FROM Product p WHERE p.market.id = :marketId AND p.deletedAt IS NULL")
+    long countByMarket_Id(@Param("marketId") Long marketId);
 
     // 검색어로 상품 검색 (상품명, 상품번호, 판매자코드)
     @Query("SELECT p FROM Product p WHERE p.market.id = :marketId " +

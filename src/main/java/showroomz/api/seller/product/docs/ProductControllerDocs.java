@@ -680,6 +680,8 @@ public interface ProductControllerDocs {
     @Operation(
             summary = "상품 개별 삭제",
             description = "백스테이지에서 판매자가 본인 마켓의 상품 1건을 삭제합니다.\n\n" +
+                    "- 삭제하면 브랜드 상품 목록과 소비자 화면에서 숨겨집니다. 되돌릴 수 없습니다. 주문 · 계약 · 정산 기록에는 그대로 남습니다.\n" +
+                    "- 공구에 연결된 상품과, 운영팀 검토 · 서명 · 공구 생성 대기 중인 계약에 담긴 상품은 409 `PRODUCT_DELETE_NOT_ALLOWED` 입니다.\n\n" +
                     "**권한:** SELLER\n" +
                     "**요청 헤더:** Authorization: Bearer {accessToken}"
     )
@@ -755,7 +757,8 @@ public interface ProductControllerDocs {
 
     @Operation(
             summary = "상품 일괄 삭제",
-            description = "선택된 여러 상품을 일괄적으로 삭제합니다.\n\n" +
+            description = "선택된 여러 상품을 일괄적으로 삭제합니다. 삭제의 뜻과 막는 조건은 개별 삭제와 같습니다.\n\n" +
+                    "- 막힌 상품이 하나라도 섞이면 전체를 거부합니다(409 `PRODUCT_DELETE_NOT_ALLOWED` · 메시지에 막힌 productId).\n\n" +
                     "**권한:** SELLER\n" +
                     "**요청 헤더:** Authorization: Bearer {accessToken}"
     )

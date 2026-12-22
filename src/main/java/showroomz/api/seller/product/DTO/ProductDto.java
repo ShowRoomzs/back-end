@@ -62,7 +62,7 @@ public class ProductDto {
         private ProductNoticeRequest productNotice;
 
         @Schema(description = "개봉 · 사용 시 청약철회 제한 표시(수정요청 C · 전자상거래법 제17조②) — 등록 때 생략하면 적용(true), "
-                + "수정 때 생략하면 그대로. 문구는 기본정보의 브랜드 안내 문구(없으면 기본 문구)", example = "true", nullable = true)
+                + "수정 때 생략하면 그대로. 문구는 고정이다", example = "true", nullable = true)
         private Boolean openedWithdrawalRestricted;
 
         @Min(value = 0, message = "재고 수량은 0 이상이어야 합니다.")
@@ -238,7 +238,7 @@ public class ProductDto {
         private ProductNoticeRequest productNotice;
 
         @Schema(description = "개봉 · 사용 시 청약철회 제한 표시(수정요청 C · 전자상거래법 제17조②) — 등록 때 생략하면 적용(true), "
-                + "수정 때 생략하면 그대로. 문구는 기본정보의 브랜드 안내 문구(없으면 기본 문구)", example = "true", nullable = true)
+                + "수정 때 생략하면 그대로. 문구는 고정이다", example = "true", nullable = true)
         private Boolean openedWithdrawalRestricted;
 
         @Min(value = 0, message = "재고는 0 이상이어야 합니다.")
@@ -457,6 +457,9 @@ public class ProductDto {
 
         @Schema(description = "등록일", example = "2025-12-28T14:30:00Z")
         private String createdAt;
+
+        @Schema(description = "브랜드가 삭제한 시각 — 어드민 상세에서만 값이 있을 수 있다(브랜드는 삭제한 상품을 볼 수 없다)", nullable = true)
+        private String deletedAt;
 
         @Schema(description = "옵션 그룹 목록")
         private List<OptionGroupInfo> optionGroups;

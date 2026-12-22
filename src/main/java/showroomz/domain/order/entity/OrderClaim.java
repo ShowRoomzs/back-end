@@ -173,7 +173,7 @@ public class OrderClaim {
 
     // ── 검수 반려 6항목(1009 기획 수정본 5-b) — 사유 · 법적 근거 · 범위 · 귀책 변경 · 증빙 · 소비자 메시지 ─────────
 
-    /** 법적 근거 — 전자상거래법 제17조② 각 호. 소비자에게 그대로 보인다. */
+    /** 법적 근거 — 반려 사유에서 정해진다(근거가 없는 사유는 null). 소비자에게 그대로 보인다. */
     @Enumerated(EnumType.STRING)
     @Column(name = "reject_legal_basis", length = 20)
     private ClaimRejectLegalBasis rejectLegalBasis;
@@ -222,6 +222,10 @@ public class OrderClaim {
     @Column(name = "disputed_at")
     private LocalDateTime disputedAt;
 
+    /** 마지막 고지 뒤 이의로 멈췄던 일수 — 다음 고지일 · 보관 기한에 더한다. 고지를 새로 보내면 0으로 돌아간다. */
+    @Column(name = "dispute_paused_days", nullable = false)
+    private int disputePausedDays;
+
     @Builder
     public OrderClaim(OrderClaimCollection collection, Long orderId, OrderDeliveryGroup deliveryGroup,
                       OrderProduct orderProduct, Long marketId, Long userId, ClaimType type, Integer quantity,
@@ -262,12 +266,29 @@ public class OrderClaim {
         this.disputedAt = now;
     }
 
-    /** 이의 문의가 지워졌을 때 — 그 문의가 지금 걸린 이의일 때만 푼다. */
-    public void clearDispute(Long inquiryId) {
-        if (inquiryId != null && inquiryId.equals(this.disputeInquiryId)) {
-            this.disputeInquiryId = null;
-            this.disputedAt = null;
+    /** 이의 문의가 지워졌을 때 — 그 문의가 지금 걸린 이의일 때만 푼다. 풀었으면 true. */
+    public boolean clearDispute(Long inquiryId) {
+        if (inquiryId == null || !inquiryId.equals(this.disputeInquiryId)) {
+            return false;
         }
+        this.disputeInquiryId = null;
+        this.disputedAt = null;
+        return true;
+    }
+
+    /** 이의로 멈췄던 날수를 고지 간격 · 보관 기한에 더한다. */
+    public void extendByDispute(int days) {
+        this.disputePausedDays += days;
+    }
+
+    /** 이의 처리 중이라 재발송비 결제 · 고지 · 보관 기한이 멈췄는가 — 같은 박스의 다른 건에 걸린 이의도 함께 멈춘다. */
+    public boolean isDeadlinePaused() {
+        return status == ClaimStatus.REJECT_HOLD && collection.getDisputePausedAt() != null;
+    }
+
+    /** 운영자가 이의를 인용해 환불로 닫힌 반려인가 — 반려된 건이 환불로 끝나는 길은 인용뿐이다. */
+    public boolean isDisputeAccepted() {
+        return rejectedAt != null && status == ClaimStatus.COMPLETED && result == ClaimResult.REFUNDED;
     }
 
     /**

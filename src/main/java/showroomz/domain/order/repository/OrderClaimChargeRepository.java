@@ -41,11 +41,11 @@ public interface OrderClaimChargeRepository extends JpaRepository<OrderClaimChar
 
     /**
      * 미결제 고지 후보(12-03_1 수정요청 C) — 결제 기한이 지났는데 아직 결제 대기인 반려 · 사유 번복 재발송비의 회수 묶음. 고지할 건이
-     * 실제로 남았는지(보류 중 · 회차 · 간격)는 서비스가 클레임을 읽어 가린다.
+     * 실제로 남았는지(보류 중 · 회차 · 간격)는 서비스가 클레임을 읽어 가린다. 이의 처리로 멈춘 박스는 뺀다.
      */
     @Query("SELECT DISTINCT h.collection.id FROM OrderClaimCharge h "
             + "WHERE h.status = showroomz.domain.order.type.ClaimChargeStatus.PENDING AND h.type IN :types "
-            + "AND h.dueAt IS NOT NULL AND h.dueAt < :now ORDER BY h.collection.id ASC")
+            + "AND h.dueAt IS NOT NULL AND h.dueAt < :now AND h.collection.disputePausedAt IS NULL ORDER BY h.collection.id ASC")
     List<Long> findOverdueCollectionIds(@Param("types") Collection<showroomz.domain.order.type.ClaimChargeType> types,
                                         @Param("now") java.time.LocalDateTime now,
                                         org.springframework.data.domain.Pageable pageable);

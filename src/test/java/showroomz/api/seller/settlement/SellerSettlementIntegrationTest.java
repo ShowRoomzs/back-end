@@ -210,10 +210,10 @@ class SellerSettlementIntegrationTest extends SettlementTestSupport {
         assertThat(partialRow.at("/settledQuantity").asInt()).isEqualTo(1);
         assertThat(partialRow.at("/consumerNameMasked").asText()).contains("*");
 
-        Long consumerDeduction = jdbc.queryForObject("SELECT return_deduction FROM order_claim_collection "
+        Long consumerDeduction = jdbc.queryForObject("SELECT return_deduction + return_fee_deduction FROM order_claim_collection "
                 + "WHERE delivery_group_id = ?", Long.class, partial.getId());
-        // 브랜드 부담 = 착불 운임 = 주문 시점 편도 기본 배송비 스냅샷(1021 기-18 — 마켓 반품비 설정 폐기).
-        Integer returnFee = jdbc.queryForObject("SELECT base_delivery_fee FROM order_delivery_group WHERE delivery_group_id = ?",
+        // 브랜드 부담 = 착불 회수 운임 = 주문 시점 반품 배송비 스냅샷(1220 수정계획 4-4).
+        Integer returnFee = jdbc.queryForObject("SELECT return_delivery_fee FROM order_delivery_group WHERE delivery_group_id = ?",
                 Integer.class, defect.getId());
         sellerGet(SETTLEMENTS + "/" + s.getId())
                 .andExpect(jsonPath("$.claimShipping.consumer.count").value(1))

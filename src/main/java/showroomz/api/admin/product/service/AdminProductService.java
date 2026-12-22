@@ -172,6 +172,7 @@ public class AdminProductService {
                 .productNotice(product.getProductNotice())
                 .description(product.getDescription())
                 .createdAt(createdAtStr)
+                .deletedAt(product.getDeletedAt() != null ? product.getDeletedAt().toString() : null)
                 .optionGroups(optionGroups)
                 .variants(variants)
                 .build();
@@ -270,6 +271,7 @@ public class AdminProductService {
                         ? product.getGroupBuyStatus()
                         : ProductGroupBuyStatus.NOT_CONNECTED)
                 .stock(stock)
+                .deletedAt(product.getDeletedAt() != null ? product.getDeletedAt().toString() : null)
                 .build();
     }
 
@@ -317,6 +319,9 @@ public class AdminProductService {
     ) {
         Product product = productRepository.findByProductId(productId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.PRODUCT_NOT_FOUND));
+        if (product.isDeleted()) {
+            throw new BusinessException(ErrorCode.PRODUCT_ALREADY_DELETED);
+        }
 
         applyDisplayStatusChange(product, request.getDisplayStatus(), request.getHideReasonType(),
                 request.getHideDetail(), adminSellerId);
@@ -347,6 +352,10 @@ public class AdminProductService {
         List<Product> products = productRepository.findAllById(request.getProductIds());
         if (products.size() != request.getProductIds().size()) {
             throw new BusinessException(ErrorCode.PRODUCT_NOT_FOUND);
+        }
+
+        if (products.stream().anyMatch(Product::isDeleted)) {
+            throw new BusinessException(ErrorCode.PRODUCT_ALREADY_DELETED);
         }
 
         List<Long> processed = new ArrayList<>();

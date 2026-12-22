@@ -213,6 +213,8 @@ order:
     fetch-limit: 1000                               # 유형별 원천 조회 상한 — 닿으면 경고 로그
     stalled-resolve-days: 28                        # 추적 정지 종결 — 마지막 추적 + N일이면 운영자가 분실 · 배송완료 판정(41 보고 3번)
   claim:                                            # 반품·교환(35 설계서 · 앱 클레임 설계서) — 기한·횟수는 미결이 많아 전부 설정값
+    return-delivery-fee: 3000                       # 반품 배송비(편도 고정) — 결제 시점 값을 주문에 저장한다. 제주 · 도서산간은 권역 추가비를 더한다
+    exchange-delivery-fee: 6000                     # 교환 배송비(왕복 고정) — 반품 배송비보다 작을 수 없다(차액 = 재발송 편도)
     collect-due-business-days: 2                    # 기한 ① 회수 대기 방치 — 신청 + N영업일(「지연」 표시)
     inspect-due-business-days: 2                    # 기한 ② 검수 — 회수 배송완료(돌려받은 날) + N영업일. 반품은 기한 경과 시 자동 승인(2026-11-10)
     refund-due-business-days: 1                     # 검수 승인 후 PG 환불 기한 — N영업일(표시값 · 환불 큐는 즉시 집행)

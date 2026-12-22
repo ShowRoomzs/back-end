@@ -148,7 +148,8 @@ public final class SellerSettlementDto {
             RateAmount rewardVat,
             SettlementPartyDto.AmountCount reshipFee,
             @Schema(description = "소비자 결제 배송비 — 브랜드 가산(§46 B-6 미결 행)") long consumerDeliveryFee,
-            @Schema(description = "+ 반품 시 차감한 최초 배송비 — 무료배송 · 소비자 귀책 반품에서 환불액에서 뺀 금액 · 브랜드 정산에 남는다(1021 기-18)")
+            @Schema(description = "+ 반품 시 차감한 배송비 — 소비자 귀책 반품의 환불액에서 뺀 최초 배송비(무료배송 주문) + 반품 배송비(고정 금액). 브랜드가 착불로 낸 "
+                    + "운임이라 브랜드 정산에 더한다")
             SettlementPartyDto.AmountCount returnDeductionFee,
             @Schema(description = "± 운임 정산 — 귀책 변경(사유 번복 · 귀책 인정 · 이의 인용) · amount 는 부호 있음(소비자 부담 +, 환급 −) · 1021 기-93")
             SettlementPartyDto.AmountCount freightAdjustment,

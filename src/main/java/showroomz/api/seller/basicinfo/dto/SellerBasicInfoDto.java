@@ -490,17 +490,21 @@ public class SellerBasicInfoDto {
         private Integer shippingLeadDays;
         @Schema(description = "소비자 상품 상세에 자동 표시되는 문구", example = "공구 마감 후 3영업일 이내 발송 (주말·공휴일 제외)")
         private String shipDueText;
-        @Schema(description = "기본 배송비 — 반품 배송비 차감 · 교환 재발송비도 이 값이다(별도 반품비·교환비 없음)", example = "3000")
+        @Schema(description = "기본 배송비 — 무료배송 주문을 단순 변심으로 반품하면 이 금액(최초 배송비)도 환불액에서 뺀다", example = "3000")
         private Integer defaultDeliveryFee;
+        @Schema(description = "반품 배송비(편도) — 모든 브랜드 같은 고정 금액 · 읽기 전용. 단순 변심 반품이면 환불액에서 빼고 브랜드 정산에 더한다", example = "3000")
+        private Integer returnDeliveryFee;
+        @Schema(description = "교환 배송비(왕복) — 모든 브랜드 같은 고정 금액 · 읽기 전용. 단순 변심 교환이면 소비자가 요청할 때 결제한다", example = "6000")
+        private Integer exchangeDeliveryFee;
         @Schema(description = "무료배송 기준금액 — 없으면 null", example = "50000", nullable = true)
         private Integer freeShippingThreshold;
         @Schema(description = "제주 추가비", example = "5000")
         private Integer jejuSurcharge;
         @Schema(description = "도서산간 추가비 — 제주 제외", example = "5000")
         private Integer remoteAreaSurcharge;
-        @Schema(description = "청약철회 제한 안내 문구(수정요청 C) — 개봉 화장품 반품 제한. 비어 있으면 기본 문구가 표시된다", nullable = true)
+        @Schema(description = "브랜드가 저장한 청약철회 제한 안내 문구 — 지금은 소비자 화면에 쓰지 않는다(다음 버전)", nullable = true)
         private String withdrawalRestrictionNotice;
-        @Schema(description = "소비자 상품 상세에 실제로 보이는 문구 — 브랜드 문구 또는 기본 문구")
+        @Schema(description = "소비자 상품 상세에 실제로 보이는 문구 — 모든 브랜드 공통 고정 문구")
         private String withdrawalRestrictionNoticeShown;
     }
 
@@ -534,7 +538,7 @@ public class SellerBasicInfoDto {
         private Integer remoteAreaSurcharge;
 
         @jakarta.validation.constraints.Size(max = 500, message = "청약철회 제한 안내 문구는 500자 이내로 입력해 주세요.")
-        @Schema(description = "청약철회 제한 안내 문구(수정요청 C) — 비우면 기본 문구. 생략하면 그대로", nullable = true)
+        @Schema(description = "청약철회 제한 안내 문구 — 저장만 하고 소비자 화면에는 쓰지 않는다(다음 버전). 생략하면 그대로", nullable = true)
         private String withdrawalRestrictionNotice;
     }
 }

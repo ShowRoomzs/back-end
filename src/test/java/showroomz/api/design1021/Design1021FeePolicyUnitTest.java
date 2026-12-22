@@ -91,7 +91,7 @@ class Design1021FeePolicyUnitTest {
     @DisplayName("ClaimFeePolicy — 최초 배송비 차감(기-18)")
     class ReturnDeduction {
 
-        private final ClaimFeePolicy policy = new ClaimFeePolicy();
+        private final ClaimFeePolicy policy = new ClaimFeePolicy(new showroomz.global.config.properties.OrderProperties());
 
         @Test
         @DisplayName("무료배송 · 소비자 귀책 반품 — 남는 금액이 기준 이상이면 0 · 미만이면 기본 배송비 · 기준과 같으면 0")
@@ -174,7 +174,7 @@ class Design1021FeePolicyUnitTest {
     @DisplayName("ClaimFeePolicy — 재발송 배송비(기-18 「편도 · 권역 추가비 별도」) · 귀책 변경 운임(기-93)")
     class Reship {
 
-        private final ClaimFeePolicy policy = new ClaimFeePolicy();
+        private final ClaimFeePolicy policy = new ClaimFeePolicy(new showroomz.global.config.properties.OrderProperties());
 
         @Test
         @DisplayName("재발송 배송비 = 기본 배송비 + 결제 시점 권역 추가비 — 무료배송이어도 같다")
@@ -199,7 +199,8 @@ class Design1021FeePolicyUnitTest {
         @Test
         @DisplayName("귀책 변경 운임은 그 상품의 기본 배송비 정액 — 권역 추가비 · 소비자가 실제 낸 운임과 무관")
         void freightIsFlatBaseFee() {
-            assertThat(policy.freightFlat(group(true, 50_000, 4_000))).isEqualTo(BASE_FEE);
+            assertThat(policy.collectFreight(group(true, 50_000, 4_000))).isEqualTo(BASE_FEE);
+            assertThat(policy.prepaidFreight(group(true, 50_000, 4_000))).isEqualTo(BASE_FEE);
         }
 
         @Test
@@ -207,9 +208,54 @@ class Design1021FeePolicyUnitTest {
         void nullSurchargeIsZero() {
             OrderDeliveryGroup legacy = mock(OrderDeliveryGroup.class);
             when(legacy.getBaseDeliveryFee()).thenReturn(BASE_FEE);
+            when(legacy.getReturnDeliveryFee()).thenReturn(null);
+            when(legacy.getExchangeDeliveryFee()).thenReturn(null);
             when(legacy.getRegionSurcharge()).thenReturn(null);
 
             assertThat(policy.reshipFee(legacy)).isEqualTo(BASE_FEE);
+        }
+    }
+
+    @Nested
+    @DisplayName("ClaimFeePolicy — 고정 금액 주문(1220 수정계획 4-4 · 반품 3,000 편도 · 교환 6,000 왕복)")
+    class FixedFee {
+
+        private final ClaimFeePolicy policy = new ClaimFeePolicy(new showroomz.global.config.properties.OrderProperties());
+
+        @Test
+        @DisplayName("권역 추가비는 가는 길마다 한 번 — 반품 1회 · 교환 2회 · 재발송 1회. 기본 배송비가 달라도 쓰지 않는다")
+        void surchargePerTrip() {
+            OrderDeliveryGroup jeju = fixed(4_000);
+            when(jeju.getBaseDeliveryFee()).thenReturn(2_500);
+
+            assertThat(policy.returnFeeDeduction(ClaimType.RETURN, ClaimFeeBearer.CONSUMER, jeju)).isEqualTo(7_000);
+            assertThat(policy.exchangeReshipFee(ClaimFeeBearer.CONSUMER, jeju)).isEqualTo(14_000);
+            assertThat(policy.reshipFee(jeju)).isEqualTo(7_000);
+            assertThat(policy.collectFreight(jeju)).isEqualTo(7_000);
+        }
+
+        @Test
+        @DisplayName("브랜드 귀책 · 교환에는 반품 배송비가 없고, 소비자가 선불로 낸 운임도 없다")
+        void notCharged() {
+            OrderDeliveryGroup group = fixed(0);
+
+            assertThat(policy.returnFeeDeduction(ClaimType.RETURN, ClaimFeeBearer.SELLER, group)).isZero();
+            assertThat(policy.returnFeeDeduction(ClaimType.EXCHANGE, ClaimFeeBearer.CONSUMER, group)).isZero();
+            assertThat(policy.exchangeReshipFee(ClaimFeeBearer.SELLER, group)).isZero();
+            assertThat(policy.prepaidFreight(group)).isZero();
+        }
+
+        @Test
+        @DisplayName("도입 전 주문은 반품 배송비를 빼지 않는다 — 소비자가 택배사에 직접 냈다")
+        void legacyHasNoReturnFee() {
+            assertThat(policy.returnFeeDeduction(ClaimType.RETURN, ClaimFeeBearer.CONSUMER, group(true, 50_000, 0))).isZero();
+        }
+
+        private OrderDeliveryGroup fixed(int surcharge) {
+            OrderDeliveryGroup group = group(true, 50_000, surcharge);
+            when(group.getReturnDeliveryFee()).thenReturn(3_000);
+            when(group.getExchangeDeliveryFee()).thenReturn(6_000);
+            return group;
         }
     }
 
@@ -219,6 +265,9 @@ class Design1021FeePolicyUnitTest {
         when(group.getFreeShippingThreshold()).thenReturn(threshold);
         when(group.getBaseDeliveryFee()).thenReturn(BASE_FEE);
         when(group.getRegionSurcharge()).thenReturn(surcharge);
+        // 고정 금액 도입 전 주문 — 스냅샷이 없다.
+        when(group.getReturnDeliveryFee()).thenReturn(null);
+        when(group.getExchangeDeliveryFee()).thenReturn(null);
         return group;
     }
 }

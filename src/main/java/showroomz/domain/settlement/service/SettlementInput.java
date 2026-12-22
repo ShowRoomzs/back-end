@@ -13,7 +13,7 @@ import showroomz.domain.member.creator.type.CreatorBusinessType;
  * @param consumerDeliveryFeeAmount 소비자 결제 배송비 — 브랜드 가산(13절 B-6)
  * @param brandClawbackPending      이번 정산에서 회수할 브랜드 측 차감 합(이월 전)
  * @param rewardClawbackPending     이번 정산에서 회수할 인플루언서 측 차감 합(이월 전)
- * @param returnDeductionFeeAmount  반품 시 차감한 최초 배송비(무료배송 · 소비자 귀책) — 브랜드 가산(1021 기-18 · 설계서 6-1)
+ * @param returnDeductionFeeAmount  반품 시 차감한 배송비(최초 배송비 · 반품 배송비 · 소비자 귀책) — 브랜드 가산(1021 기-18 · 설계서 6-1)
  * @param freightAdjustmentAmount   귀책 변경 운임 정산 — 부호 있음(소비자 부담 +, 소비자 환급 −) · 브랜드 가감(1021 기-93)
  * @param evidenceType              인플루언서 증빙 유형(2026-12-10) — 현금영수증이면 부가세 구분 없이 리워드 전액을 지급한다
  */

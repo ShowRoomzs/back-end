@@ -326,6 +326,7 @@ public class ProductRepositoryImpl implements ProductRepositoryCustom {
     ) {
         BooleanBuilder where = new BooleanBuilder();
         where.and(product.market.id.eq(marketId));
+        where.and(product.deletedAt.isNull());
 
         if (displayStatus != null) {
             where.and(product.displayStatus.eq(displayStatus));

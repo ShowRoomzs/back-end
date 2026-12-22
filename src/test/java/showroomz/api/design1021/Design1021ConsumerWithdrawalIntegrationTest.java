@@ -24,6 +24,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @DisplayName("1021 7-4 소비자 탈퇴 차단 — 진행 중 주문 · 반품 진행 · 재발송비 미결제 · 송금 대기 · 구매확정 허용 · 결제 전 제외")
 class Design1021ConsumerWithdrawalIntegrationTest extends ClaimTestSupport {
 
+    /** 선불 운임 환급 · 계좌 송금은 고정 금액 도입 전 주문에만 있다(1220 수정계획 4-4). */
+    @Override
+    protected boolean paidBeforeFixedClaimFee() {
+        return true;
+    }
+
     private String admin;
 
     @BeforeEach

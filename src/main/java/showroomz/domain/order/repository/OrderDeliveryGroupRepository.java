@@ -206,15 +206,17 @@ public interface OrderDeliveryGroupRepository extends JpaRepository<OrderDeliver
 
     /**
      * 공구 종결 시 발송기한 확정 — 같은 N 의 그룹을 한 번에. 공구 종결 트랜잭션 안이라 영속성 컨텍스트를 비우지 않는다
-     * (종결 경로가 이어서 공구 엔티티를 고친다).
+     * (종결 경로가 이어서 공구 엔티티를 고친다). 취소 요청으로 멈춰 있으면 멈춘 시각을 공구 종료 시각으로 옮긴다 — 기한은 그때부터 센다.
      */
     @Modifying(flushAutomatically = true)
-    @Query("UPDATE OrderDeliveryGroup g SET g.shipDueAt = :shipDueAt WHERE g.groupBuy.id = :groupBuyId "
+    @Query("UPDATE OrderDeliveryGroup g SET g.shipDueAt = :shipDueAt, "
+            + "g.shipDuePausedAt = CASE WHEN g.shipDuePausedAt < :endedAt THEN :endedAt ELSE g.shipDuePausedAt END "
+            + "WHERE g.groupBuy.id = :groupBuyId "
             + "AND g.shipDueBusinessDays = :businessDays AND g.shipDueAt IS NULL "
             + "AND g.fulfillmentStatus IN (showroomz.domain.order.type.FulfillmentStatus.PENDING, "
             + "showroomz.domain.order.type.FulfillmentStatus.NEW, showroomz.domain.order.type.FulfillmentStatus.PREPARING)")
     int assignShipDue(@Param("groupBuyId") Long groupBuyId, @Param("businessDays") Integer businessDays,
-                      @Param("shipDueAt") LocalDateTime shipDueAt);
+                      @Param("shipDueAt") LocalDateTime shipDueAt, @Param("endedAt") LocalDateTime endedAt);
 
     /** #2 NEW → PREPARING — 소비자 단순 취소권 종료(약관 제17조②). 되돌리기 없음. */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
@@ -588,11 +590,11 @@ public interface OrderDeliveryGroupRepository extends JpaRepository<OrderDeliver
 
     // ------------------------------------------------------------------ 어드민 브랜드 상세(52 설계서 2-5 · 4-1)
 
-    /** 발송 기한 경과 — 작업 큐(신규 · 준비중) 중 기한이 지난 결제 하위주문. 레일 「진행 중」 칩. */
+    /** 발송 기한 경과 — 작업 큐(신규 · 준비중) 중 기한이 지난 결제 하위주문. 취소 요청 검토로 기한이 멈춘 건은 뺀다. 레일 「진행 중」 칩. */
     @Query("SELECT COUNT(g) FROM OrderDeliveryGroup g WHERE g.market.id = :marketId AND g.order.paidAt IS NOT NULL "
             + "AND g.fulfillmentStatus IN (showroomz.domain.order.type.FulfillmentStatus.NEW, "
             + "    showroomz.domain.order.type.FulfillmentStatus.PREPARING) "
-            + "AND g.shipDueAt IS NOT NULL AND g.shipDueAt < :now")
+            + "AND g.shipDueAt IS NOT NULL AND g.shipDueAt < :now AND g.shipDuePausedAt IS NULL")
     long countShipOverdue(@Param("marketId") Long marketId, @Param("now") LocalDateTime now);
 
     /**
@@ -613,12 +615,12 @@ public interface OrderDeliveryGroupRepository extends JpaRepository<OrderDeliver
 
     /**
      * 파트너 홈 달력 「발송 기한」(1017 설계서 4-3) — [공구 id, 발송기한]. 기한은 공구 종료 사건에서 일괄 계산되므로 공구당 1~2개다.
-     * 결제된 하위주문 중 취소되지 않은 것만 본다.
+     * 결제된 하위주문 중 취소되지 않은 것만 본다. 취소 요청 검토로 멈춘 기한은 정해진 날짜가 아니라 뺀다.
      */
     @Query("SELECT DISTINCT g.groupBuy.id, g.shipDueAt FROM OrderDeliveryGroup g WHERE g.market.id = :marketId "
             + "AND g.order.paidAt IS NOT NULL AND g.groupBuy IS NOT NULL "
             + "AND g.fulfillmentStatus <> showroomz.domain.order.type.FulfillmentStatus.CANCELLED "
-            + "AND g.shipDueAt >= :from AND g.shipDueAt < :to")
+            + "AND g.shipDuePausedAt IS NULL AND g.shipDueAt >= :from AND g.shipDueAt < :to")
     List<Object[]> findShipDueForMarket(@Param("marketId") Long marketId, @Param("from") LocalDateTime from,
                                         @Param("to") LocalDateTime to);
 }

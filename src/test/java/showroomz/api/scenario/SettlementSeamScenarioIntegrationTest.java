@@ -55,13 +55,13 @@ class SettlementSeamScenarioIntegrationTest extends SettlementTestSupport {
     private static final String USER_CLAIMS = "/v1/user/claims";
     private static final String SELLER_CLAIMS = "/v1/seller/claims";
     private static final Map<String, Object> REJECT_BODY = Map.of("reasonCode", "USED",
-            "detail", "사용 흔적이 있습니다.", "legalBasis", "ART17_2_2", "consumerMessage", "사용 흔적이 있습니다.",
+            "detail", "사용 흔적이 있습니다.", "consumerMessage", "사용 흔적이 있습니다.",
             "evidenceImageUrls", List.of("https://img.test/e1.jpg"));
 
     // ================================================================== SS-1 클레임 재발송비
 
     @Test
-    @DisplayName("SS-1a 고객 귀책 교환(재발송비 3,000 선결제) → 통과 → 새 옵션 재발송 · 도착 → 정산 재발송비 3,000 · 1건 · 교환 항목은 전액 반영")
+    @DisplayName("SS-1a 고객 귀책 교환(교환 배송비 6,000 선결제) → 통과 → 새 옵션 재발송 · 도착 → 정산 교환 배송비 6,000 · 1건 · 교환 항목은 전액 반영")
     void paidExchangeAddsReshipFee() throws Exception {
         ProductVariant refill = addSamePriceVariant(creamVariant);
         OrderDeliveryGroup group = deliveredFrom(paidGroup(), LocalDateTime.now().minusHours(1));
@@ -71,7 +71,7 @@ class SettlementSeamScenarioIntegrationTest extends SettlementTestSupport {
         assertThat(claimResult(claimId)).isEqualTo("EXCHANGED");
 
         Settlement s = settle(group);
-        assertThat(s.getReshipFeeAmount()).isEqualTo(DELIVERY_FEE);
+        assertThat(s.getReshipFeeAmount()).isEqualTo(EXCHANGE_FEE);
         assertThat(s.getReshipCount()).isEqualTo(1);
         assertThat(itemsOf(s)).singleElement().satisfies(item -> {
             assertThat(item.getStatus()).isEqualTo(SettlementItemStatus.CONFIRMED);
@@ -79,12 +79,12 @@ class SettlementSeamScenarioIntegrationTest extends SettlementTestSupport {
         });
         assertThat(inflowOf(s)).isEqualTo(consumerNet(group));
         adminGet(ADMIN + "/" + s.getId()).andExpect(status().isOk())
-                .andExpect(jsonPath("$.breakdown.brand.reshipFee.amount").value(DELIVERY_FEE))
+                .andExpect(jsonPath("$.breakdown.brand.reshipFee.amount").value(EXCHANGE_FEE))
                 .andExpect(jsonPath("$.breakdown.brand.reshipFee.count").value(1));
     }
 
     @Test
-    @DisplayName("SS-1b 선결제한 교환이 반려 → 반려 재발송비는 선결제분으로 충당(COVERED) → 받은 옵션 반송 · 도착 → 정산 재발송비는 소비자가 낸 3,000 한 번")
+    @DisplayName("SS-1b 선결제한 교환이 반려 → 반려 재발송비는 선결제분으로 충당(COVERED) → 받은 옵션 반송 · 도착 → 정산 재발송비는 소비자가 낸 6,000 한 번")
     void rejectedExchangeCountsPrepaidFeeOnce() throws Exception {
         ProductVariant refill = addSamePriceVariant(creamVariant);
         OrderDeliveryGroup group = deliveredFrom(paidGroup(), LocalDateTime.now().minusHours(1));
@@ -97,16 +97,16 @@ class SettlementSeamScenarioIntegrationTest extends SettlementTestSupport {
         assertThat(claimResult(claimId)).isEqualTo("REJECTED");
 
         Settlement s = settle(group);
-        // 소비자가 낸 돈 — 주문 30,200 + 교환 선결제 3,000. 반려 재발송은 그 선결제로 나갔다.
-        assertThat(consumerNet(group)).isEqualTo(CREAM_PRICE + DELIVERY_FEE + DELIVERY_FEE);
-        assertThat(s.getReshipFeeAmount()).isEqualTo(DELIVERY_FEE);
+        // 소비자가 낸 돈 — 주문 30,200 + 교환 선결제 6,000. 반려 재발송은 그 선결제로 나갔다.
+        assertThat(consumerNet(group)).isEqualTo(CREAM_PRICE + DELIVERY_FEE + EXCHANGE_FEE);
+        assertThat(s.getReshipFeeAmount()).isEqualTo(EXCHANGE_FEE);
         assertThat(inflowOf(s)).isEqualTo(consumerNet(group));
     }
 
     @Test
-    @DisplayName("SS-1c 반품 두 항목 중 하나 반려 → 반려 재발송비를 환불액에서 차감(DEDUCTED) · PG 환불 24,200 → 반려 상품 반송 · 도착 → 정산 재발송비 3,000 · 반품 항목 RETURNED")
+    @DisplayName("SS-1c 반품 두 항목 중 하나 반려 → 반려 재발송비를 환불액에서 차감(DEDUCTED) · PG 환불 21,200 → 반려 상품 반송 · 도착 → 정산 재발송비 3,000 · 반품 항목 RETURNED")
     void partialRejectDeductsReshipFeeFromRefund() throws Exception {
-        // 무료배송이 아니어야 반품 배송비 차감이 끼지 않는다 — 재발송비 한 갈래만 본다.
+        // 무료배송이 아니어야 최초 배송비 차감이 끼지 않는다 — 반품 배송비와 재발송비만 본다.
         jdbc.update("UPDATE market SET free_shipping_threshold = ? WHERE market_id = ?", 100_000, brand.marketId());
         OrderDeliveryGroup group = deliveredFrom(paidGroupWithTwoItems(), LocalDateTime.now().minusHours(1));
         OrderProduct creamItem = itemOf(group, cream);
@@ -122,12 +122,13 @@ class SettlementSeamScenarioIntegrationTest extends SettlementTestSupport {
         sellerPost(SELLER_CLAIMS + "/" + creamClaim + "/inspection/pass", Map.of()).andExpect(status().isOk());
         sellerPost(SELLER_CLAIMS + "/" + serumClaim + "/inspection/reject", REJECT_BODY).andExpect(status().isOk());
         assertThat(chargeStatuses(serumClaim)).containsEntry("REJECT_RESHIP", "DEDUCTED");
-        assertThat(pgRefunded(group)).isEqualTo(CREAM_PRICE - DELIVERY_FEE);
+        assertThat(pgRefunded(group)).isEqualTo(CREAM_PRICE - RETURN_FEE - (EXCHANGE_FEE - RETURN_FEE));
         reshipAndArrive(serumClaim);
 
         Settlement s = settle(group);
         assertThat(s.getConfirmedSalesAmount()).isEqualTo(SERUM_PRICE);
-        assertThat(s.getReshipFeeAmount()).isEqualTo(DELIVERY_FEE);
+        assertThat(s.getReshipFeeAmount()).isEqualTo(EXCHANGE_FEE - RETURN_FEE);
+        assertThat(s.getReturnDeductionFeeAmount()).isEqualTo(RETURN_FEE);
         assertThat(itemsOf(s)).extracting(SettlementItem::getProductId, SettlementItem::getStatus)
                 .containsExactlyInAnyOrder(tuple(cream.getProductId(), SettlementItemStatus.RETURNED),
                         tuple(serum.getProductId(), SettlementItemStatus.CONFIRMED));
@@ -233,13 +234,13 @@ class SettlementSeamScenarioIntegrationTest extends SettlementTestSupport {
         body.put("items", List.of(Map.of("orderProductId", itemsOf(group).get(0).getId(),
                 "exchangeVariantId", exchangeTo.getVariantId())));
         body.put("reasonCode", "CHANGE_OF_MIND");
-        body.put("expectedFee", DELIVERY_FEE);
+        body.put("expectedFee", EXCHANGE_FEE);
         body.put("invoice", Map.of("carrier", "CJ", "trackingNumber", nextTrackingNumber()));
         body.put("payment", Map.of("method", "CARD", "cardIssuer", "SHINHAN"));
         JsonNode created = json(mockMvc.perform(post(USER_CLAIMS).header(HttpHeaders.AUTHORIZATION, consumerToken)
                 .contentType(MediaType.APPLICATION_JSON).content(toJson(body))).andExpect(status().isCreated()));
         String paymentId = created.at("/payment/paymentId").asText();
-        fake.willReturnPaid(paymentId, DELIVERY_FEE);
+        fake.willReturnPaid(paymentId, EXCHANGE_FEE);
         mockMvc.perform(post(USER_CLAIMS + "/payments/" + paymentId + "/complete")
                         .header(HttpHeaders.AUTHORIZATION, consumerToken))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.claimStatus").value("COLLECTING"));
@@ -300,7 +301,8 @@ class SettlementSeamScenarioIntegrationTest extends SettlementTestSupport {
 
     /** 정산의 재원 — 검산식 왼쪽(확정 거래액 + 재발송비 + 소비자 배송비). */
     private static long inflowOf(Settlement s) {
-        return s.getConfirmedSalesAmount() + s.getReshipFeeAmount() + s.getConsumerDeliveryFeeAmount();
+        return s.getConfirmedSalesAmount() + s.getReshipFeeAmount() + s.getConsumerDeliveryFeeAmount()
+                + s.getReturnDeductionFeeAmount();
     }
 
     /** 소비자가 이 하위주문에 실제로 낸 돈 — 주문 결제 − PG 환불 + 클레임 결제. 하위주문이 하나인 주문에만 쓴다. */

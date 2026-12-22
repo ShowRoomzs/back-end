@@ -151,6 +151,15 @@ public class OrderProperties {
     @Setter
     public static class Claim {
 
+        /**
+         * 반품 배송비(편도) — 플랫폼 고정 금액(요청 W-1 · 기준서 8-5). 주문 결제 때 주문에 복사하므로 바꾸면 그 뒤 결제분부터 적용된다.
+         * {@code ClaimFeePolicy}만 읽는다 — 브랜드 · 카테고리별 값이 생기면 그 한 곳에서 고른다.
+         */
+        private int returnDeliveryFee = 3000;
+
+        /** 교환 배송비(왕복) — 플랫폼 고정 금액. 반품 배송비보다 작을 수 없다(차액이 재발송 편도다). */
+        private int exchangeDeliveryFee = 6000;
+
         /** 기한 ① 회수 대기 방치 — 신청 + N영업일. 지나면 파트너센터에 「지연」으로 보인다(자동 취소와 다른 기한). */
         private int collectDueBusinessDays = 2;
 

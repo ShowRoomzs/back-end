@@ -147,6 +147,19 @@ public class ProductProcessingHistoryService {
         );
     }
 
+    public void recordDeleted(Product product, ProductDisplayStatus previousStatus) {
+        record(
+                product,
+                ProductProcessingHistoryType.PRODUCT_DELETED,
+                previousStatus,
+                product.getDisplayStatus(),
+                null,
+                null,
+                null,
+                null
+        );
+    }
+
     /**
      * 브랜드 요청이 아닌 사유로 미진열된 상품이면 재검토 대기로 전환한다.
      * 이력은 호출측에서 상품 정보 수정/재고 수정으로 기록한다.

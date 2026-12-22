@@ -61,7 +61,8 @@ class OrderFulfillmentTypesTest {
     void carrierFromLabel() {
         // 일양로지스 · GS25 편의점택배 추가(1009 기획 수정본 4절) — 쿠팡택배는 기존 행을 읽으려고 enum 에만 남는다.
         assertThat(DeliveryCarrier.values()).hasSize(13);
-        assertThat(DeliveryCarrier.selectable()).hasSize(12).doesNotContain(DeliveryCarrier.COUPANG);
+        assertThat(DeliveryCarrier.selectable()).hasSize(11)
+                .doesNotContain(DeliveryCarrier.COUPANG, DeliveryCarrier.ILYANG);
         assertThat(DeliveryCarrier.fromLabel("CJ대한통운")).isEqualTo(DeliveryCarrier.CJ);
         assertThat(DeliveryCarrier.fromLabel(" 우체국택배 ")).isEqualTo(DeliveryCarrier.EPOST);
         assertThat(DeliveryCarrier.fromLabel("hanjin")).isEqualTo(DeliveryCarrier.HANJIN);

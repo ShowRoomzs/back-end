@@ -30,6 +30,7 @@ import showroomz.domain.order.entity.OrderRefundTask;
 import showroomz.domain.order.repository.OrderClaimRepository;
 import showroomz.domain.order.repository.OrderRefundTaskRepository;
 import showroomz.domain.order.repository.OrderRepository;
+import showroomz.domain.order.service.ClaimDisputeService;
 import showroomz.domain.order.type.ClaimStatus;
 
 import java.time.LocalDateTime;
@@ -55,6 +56,7 @@ public class InquiryService {
     private final UserRepository userRepository;
     private final OrderRepository orderRepository;
     private final OrderClaimRepository claimRepository;
+    private final ClaimDisputeService claimDisputeService;
     private final UserSanctionRepository sanctionRepository;
     private final OrderRefundTaskRepository refundTaskRepository;
 
@@ -85,7 +87,7 @@ public class InquiryService {
 
         inquiryRepository.save(inquiry);
         if (disputed != null) {
-            disputed.markDisputed(inquiry.getId(), LocalDateTime.now());
+            claimDisputeService.file(disputed, inquiry.getId(), LocalDateTime.now());
         }
         return InquiryRegisterResponse.builder()
                 .inquiryId(inquiry.getId())
@@ -294,7 +296,8 @@ public class InquiryService {
         }
 
         if (inquiry.getClaimId() != null) {
-            claimRepository.findById(inquiry.getClaimId()).ifPresent(claim -> claim.clearDispute(inquiryId));
+            claimRepository.findById(inquiry.getClaimId())
+                    .ifPresent(claim -> claimDisputeService.withdraw(claim, inquiryId, LocalDateTime.now()));
         }
         inquiryRepository.delete(inquiry);
     }

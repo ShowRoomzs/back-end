@@ -291,7 +291,8 @@ public class SellerSettlementQueryService {
 
     /**
      * 반품 · 교환 배송비(1-1) — 조회 시 계산 · 정산 행에 저장하지 않는다. 1021 기-18 — 브랜드 반품비 · 교환비 설정은 없다. 브랜드 부담 =
-     * 브랜드 귀책(착불) 요청의 착불 운임 = 주문 시점 편도 기본 배송비 스냅샷 합. 소비자 부담 = 반품 시 차감한 최초 배송비 합.
+     * 브랜드 귀책 요청의 착불 회수 운임 합(고정 금액 주문은 반품 배송비 + 권역 추가비, 그 전 주문은 기본 배송비). 소비자 부담 = 반품 시 차감한
+     * 배송비 합.
      */
     private SellerSettlementDto.ClaimShipping claimShipping(Settlement s, Market market) {
         long consumerCount = 0, consumerAmount = 0, brandCount = 0, brandAmount = 0;

@@ -62,6 +62,9 @@ public abstract class OrderPaymentTestSupport extends GroupBuyTestSupport {
     protected static final int CREAM_PRICE = 27_200;
     protected static final int CREAM_REGULAR = 34_000;
     protected static final int DELIVERY_FEE = 3_000;
+    /** 반품 배송비(편도) · 교환 배송비(왕복) — 플랫폼 고정 금액(1220 수정계획 4-4). 재발송 편도는 둘의 차액이다. */
+    protected static final int RETURN_FEE = 3_000;
+    protected static final int EXCHANGE_FEE = 6_000;
 
     @Autowired protected CartRepository cartRepository;
     @Autowired protected DeliveryAddressRepository deliveryAddressRepository;
@@ -154,8 +157,20 @@ public abstract class OrderPaymentTestSupport extends GroupBuyTestSupport {
     }
 
     protected ResultActions complete(String paymentId) throws Exception {
-        return mockMvc.perform(post(PAYMENTS + "/" + paymentId + "/complete").header(HttpHeaders.AUTHORIZATION, consumerToken)
-                .contentType(MediaType.APPLICATION_JSON).content("{}"));
+        ResultActions result = mockMvc.perform(post(PAYMENTS + "/" + paymentId + "/complete")
+                .header(HttpHeaders.AUTHORIZATION, consumerToken).contentType(MediaType.APPLICATION_JSON).content("{}"));
+        if (paidBeforeFixedClaimFee()) {
+            jdbc.update("UPDATE order_delivery_group SET return_delivery_fee = NULL, exchange_delivery_fee = NULL");
+        }
+        return result;
+    }
+
+    /**
+     * 반품 · 교환 배송비 고정 금액(1220 수정계획 4-4) 도입 전에 결제한 주문으로 둘 것인가 — 옛 규칙(소비자 귀책 선불 · 편도 배송비)을 지키는
+     * 테스트만 true 로 바꾼다. 옛 갈래를 지울 때 이 스위치도 같이 지운다.
+     */
+    protected boolean paidBeforeFixedClaimFee() {
+        return false;
     }
 
     protected ResultActions detail(Long orderId) throws Exception {

@@ -3,6 +3,7 @@ package showroomz.domain.order.service;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import showroomz.domain.market.entity.Market;
+import showroomz.domain.order.entity.OrderDeliveryGroup;
 
 import java.time.LocalDateTime;
 
@@ -39,6 +40,29 @@ public class ShipDuePolicy {
 
     public LocalDateTime dueAt(LocalDateTime groupBuyEndedAt, int businessDays) {
         return businessDayCalculator.dueAt(groupBuyEndedAt, businessDays);
+    }
+
+    /**
+     * 멈춘 발송기한의 남은 영업 시간(초 · 1220 수정계획 3-1) — 멈추지 않았거나 기한이 아직 없으면 null, 멈추기 전에 이미 지났으면 0.
+     */
+    public Long remainingSeconds(OrderDeliveryGroup group) {
+        if (!group.isShipDuePaused() || group.getShipDueAt() == null) {
+            return null;
+        }
+        return businessDayCalculator.businessSecondsBetween(group.getShipDuePausedAt(), group.getShipDueAt());
+    }
+
+    /** 화면 「남은 N시간 M분」 — 분 단위 내림. */
+    public Long remainingMinutes(OrderDeliveryGroup group) {
+        Long seconds = remainingSeconds(group);
+        return seconds == null ? null : seconds / 60;
+    }
+
+    /** 멈춤을 풀 때의 새 기한 — {@code now} + 남은 영업 시간. 기한이 없거나 멈추기 전에 이미 지났으면 그대로다. */
+    public LocalDateTime resumedDueAt(OrderDeliveryGroup group, LocalDateTime now) {
+        Long seconds = remainingSeconds(group);
+        return seconds == null || !group.getShipDueAt().isAfter(group.getShipDuePausedAt())
+                ? group.getShipDueAt() : businessDayCalculator.plusBusinessSeconds(now, seconds);
     }
 
     /** 소비자 상품 상세 · 결제 화면의 고지 문구(전자상거래법 제15조① 공급 시기 약정). */

@@ -68,6 +68,10 @@ class ProductServiceTest {
     @Mock
     private showroomz.domain.groupbuy.service.GroupBuyPriceResolver priceResolver;
 
+    @org.mockito.Spy
+    private showroomz.domain.order.service.ClaimFeePolicy claimFeePolicy =
+            new showroomz.domain.order.service.ClaimFeePolicy(new showroomz.global.config.properties.OrderProperties());
+
     @InjectMocks
     private ProductService productService;
 
@@ -375,7 +379,7 @@ class ProductServiceTest {
         }
 
         @Test
-        @DisplayName("배송 블록은 마켓의 배송 설정을 싣고, 반품·교환 배송비는 기본 배송비다")
+        @DisplayName("배송 블록은 마켓의 배송 설정을 싣고, 반품·교환 배송비는 플랫폼 고정 금액이다")
         void deliveryBlockComesFromMarketSettings() {
             Product target = product(ProductGroupBuyStatus.IN_PROGRESS);
             target.setMarket(market());
@@ -390,11 +394,11 @@ class ProductServiceTest {
             assertThat(delivery.getJejuSurcharge()).isEqualTo(3000);
             assertThat(delivery.getRemoteAreaSurcharge()).isEqualTo(5000);
             assertThat(delivery.getReturnFee()).isEqualTo(3000);
-            assertThat(delivery.getExchangeFee()).isEqualTo(3000);
+            assertThat(delivery.getExchangeFee()).isEqualTo(6000);
         }
 
         @Test
-        @DisplayName("[ON-04] 마켓에 기본 배송비가 없으면 반품·교환 배송비는 0 이다 — 마켓의 반품비·교환비(3,000 / 6,000)를 읽지 않는다")
+        @DisplayName("[ON-04] 마켓에 기본 배송비가 없어도 반품·교환 배송비는 고정 금액이다 — 마켓의 반품비·교환비(3,000 / 6,000)를 읽지 않는다")
         void claimFeesWithoutDefaultDeliveryFee() {
             Market market = market();
             market.setDefaultDeliveryFee(null);
@@ -404,8 +408,8 @@ class ProductServiceTest {
 
             ProductDto.DeliveryInfo delivery = productService.getProductDetail(PRODUCT_ID, null).getDelivery();
 
-            assertThat(delivery.getReturnFee()).isZero();
-            assertThat(delivery.getExchangeFee()).isZero();
+            assertThat(delivery.getReturnFee()).isEqualTo(3000);
+            assertThat(delivery.getExchangeFee()).isEqualTo(6000);
         }
 
         @Test

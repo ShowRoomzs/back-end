@@ -56,6 +56,7 @@ public class SellerBasicInfoService {
     private final SellerWithdrawalService withdrawalService;
     private final BrandWithdrawalGuard withdrawalGuard;
     private final PersonalDataCipher personalDataCipher;
+    private final showroomz.domain.order.service.ClaimFeePolicy claimFeePolicy;
 
     public SellerBasicInfoDto.BusinessInfoResponse getBusinessInfo(String sellerEmail) {
         Market market = getMyMarket(sellerEmail);
@@ -214,12 +215,13 @@ public class SellerBasicInfoService {
                 .shippingLeadDays(businessDays)
                 .shipDueText(ShipDuePolicy.noticeText(businessDays))
                 .defaultDeliveryFee(market.getDefaultDeliveryFee())
+                .returnDeliveryFee(claimFeePolicy.currentReturnFee())
+                .exchangeDeliveryFee(claimFeePolicy.currentExchangeFee())
                 .freeShippingThreshold(market.getFreeShippingThreshold())
                 .jejuSurcharge(market.getJejuSurcharge())
                 .remoteAreaSurcharge(market.getRemoteAreaSurcharge())
                 .withdrawalRestrictionNotice(market.getWithdrawalRestrictionNotice())
-                .withdrawalRestrictionNoticeShown(showroomz.domain.product.type.WithdrawalRestrictionPolicy.noticeOf(true,
-                        market.getWithdrawalRestrictionNotice()))
+                .withdrawalRestrictionNoticeShown(showroomz.domain.product.type.WithdrawalRestrictionPolicy.noticeOf(true))
                 .build();
     }
 
