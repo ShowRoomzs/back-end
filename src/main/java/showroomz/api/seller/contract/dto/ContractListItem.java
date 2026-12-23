@@ -23,7 +23,7 @@ public record ContractListItem(
                 example = "가을 앰플 신제품 공구", nullable = true)
         String title,
 
-        @Schema(description = "계약 상대 표시명(쇼룸명) — 미선택이면 null", example = "글로우_지민", nullable = true)
+        @Schema(description = "계약 상대 표시명(쇼룸명) — 미선택이면 null", example = "글로우 지민", nullable = true)
         String counterpartyName,
 
         @Schema(description = "상품 항목 수", example = "2")

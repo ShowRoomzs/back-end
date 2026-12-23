@@ -5,10 +5,10 @@ package showroomz.api.admin.settlement.docs;
  * (전 항목 절사 · PG 3% · 플랫폼 0% · 리워드 부가세 10% · 원천징수 3% + 0.3% 각각 절사)으로 검산한 값이다.
  *
  * <ul>
- *   <li>{@code STL-2609-006}(id 26) — 데일리랩 × 소연_쇼룸(비사업자) · 자동 확정 · 지급 예정. 설계서 더미(5,480,000) 그대로</li>
+ *   <li>{@code STL-2609-006}(id 26) — 데일리랩 × 소연 쇼룸(비사업자) · 자동 확정 · 지급 예정. 설계서 더미(5,480,000) 그대로</li>
  *   <li>{@code STL-2610-002}(id 29) — 데일리랩 × 민지의 뷰티룸(사업자) · 조정 협의(브랜드 요청 270,000 → 인플루언서 282,000)</li>
  *   <li>{@code STL-2609-004}(id 24) — 벨라코스 × 하늘의 화장대(비사업자) · 브랜드 행 분배 실패(예금주 불일치)</li>
- *   <li>{@code STL-2609-005}(id 25) — 데일리랩 × 지우_스타일(사업자) · 인플루언서 세금계산서 확인 대기 · 인플루언서 몫 지급 보류</li>
+ *   <li>{@code STL-2609-005}(id 25) — 데일리랩 × 지우 스타일(사업자) · 인플루언서 세금계산서 확인 대기 · 인플루언서 몫 지급 보류</li>
  * </ul>
  *
  * <p>상세는 응답이 크므로 블록을 상수로 나눠 이어 붙인다(컴파일 타임 상수 결합이라 어노테이션에 쓸 수 있다).
@@ -33,7 +33,7 @@ final class AdminSettlementDocsExamples {
                 },
                 {
                   "settlementId": 32, "settlementNumber": "STL-2610-005", "groupBuyId": 58, "groupBuyTitle": "가을 보습 크림 공구",
-                  "marketId": 22, "brandName": "글로우코스", "creatorId": 7, "showroomName": "소연_쇼룸", "creatorBusinessType": "INDIVIDUAL",
+                  "marketId": 22, "brandName": "글로우코스", "creatorId": 7, "showroomName": "소연 쇼룸", "creatorBusinessType": "INDIVIDUAL",
                   "periodStartAt": "2026-09-21T00:00:00", "periodEndAt": "2026-09-27T23:59:59",
                   "confirmedSalesAmount": 2350000, "brandPayoutAmount": 1969300, "creatorPayoutAmount": 272694,
                   "status": "REVIEWING", "statusLabel": "정산 확인 중", "statusTone": "INFO",
@@ -41,7 +41,7 @@ final class AdminSettlementDocsExamples {
                 },
                 {
                   "settlementId": 26, "settlementNumber": "STL-2609-006", "groupBuyId": 41, "groupBuyTitle": "여름 수분 세럼 공구",
-                  "marketId": 17, "brandName": "데일리랩", "creatorId": 7, "showroomName": "소연_쇼룸", "creatorBusinessType": "INDIVIDUAL",
+                  "marketId": 17, "brandName": "데일리랩", "creatorId": 7, "showroomName": "소연 쇼룸", "creatorBusinessType": "INDIVIDUAL",
                   "periodStartAt": "2026-09-01T00:00:00", "periodEndAt": "2026-09-07T23:59:59",
                   "confirmedSalesAmount": 5480000, "brandPayoutAmount": 4712800, "creatorPayoutAmount": 529916,
                   "status": "PAYOUT_SCHEDULED", "statusLabel": "지급 예정", "statusTone": "NEUTRAL",
@@ -57,7 +57,7 @@ final class AdminSettlementDocsExamples {
                 },
                 {
                   "settlementId": 25, "settlementNumber": "STL-2609-005", "groupBuyId": 39, "groupBuyTitle": "가을 쿠션 팩트 공구",
-                  "marketId": 17, "brandName": "데일리랩", "creatorId": 27, "showroomName": "지우_스타일", "creatorBusinessType": "BUSINESS",
+                  "marketId": 17, "brandName": "데일리랩", "creatorId": 27, "showroomName": "지우 스타일", "creatorBusinessType": "BUSINESS",
                   "periodStartAt": "2026-09-08T00:00:00", "periodEndAt": "2026-09-14T23:59:59",
                   "confirmedSalesAmount": 5480000, "brandPayoutAmount": 4712800, "creatorPayoutAmount": 602800,
                   "status": "PAYOUT_SCHEDULED", "statusLabel": "지급 예정", "statusTone": "NEUTRAL",
@@ -117,7 +117,7 @@ final class AdminSettlementDocsExamples {
                   "documentId": 61, "settlementId": 24, "settlementNumber": "STL-2609-004", "groupBuyTitle": "산뜻 선크림 공구",
                   "counterpartyName": "벨라코스", "creatorBusinessType": "INDIVIDUAL",
                   "type": "BRAND_TAX_INVOICE", "typeLabel": "브랜드 세금계산서", "direction": "플랫폼 → 브랜드",
-                  "inputAt": null, "dueAt": "2026-11-10", "status": "PENDING_ISSUE", "statusLabel": "발행 대기", "payoutImpact": "NONE"
+                  "inputAt": null, "dueAt": "2026-11-10", "status": "PENDING_ISSUE", "statusLabel": "발행 대기", "payoutImpact": "NONE", "submitOverdue": false
                 },
                 {
                   "documentId": 64, "settlementId": 26, "settlementNumber": "STL-2609-006", "groupBuyTitle": "여름 수분 세럼 공구",
@@ -133,7 +133,7 @@ final class AdminSettlementDocsExamples {
                 },
                 {
                   "documentId": 63, "settlementId": 25, "settlementNumber": "STL-2609-005", "groupBuyTitle": "가을 쿠션 팩트 공구",
-                  "counterpartyName": "지우_스타일", "creatorBusinessType": "BUSINESS",
+                  "counterpartyName": "지우 스타일", "creatorBusinessType": "BUSINESS",
                   "type": "CREATOR_TAX_INVOICE", "typeLabel": "인플루언서 세금계산서", "direction": "인플루언서 → 플랫폼",
                   "inputAt": "2026-10-08T16:40:00", "dueAt": null, "status": "SUBMITTED", "statusLabel": "확인 대기", "payoutImpact": "BLOCKING"
                 }
@@ -144,12 +144,27 @@ final class AdminSettlementDocsExamples {
             }
             """;
 
+    static final String LIST_CASH_RECEIPT_OVERDUE = """
+            {
+              "content": [
+                {
+                  "documentId": 71, "settlementId": 33, "settlementNumber": "STL-2610-006", "groupBuyId": 60, "groupBuyTitle": "촉촉 앰플 공구",
+                  "marketId": 12, "brandName": "데일리랩", "creatorId": 34, "showroomName": "하루 살롱",
+                  "amount": 200000, "paidDate": "2026-10-14", "submitDueDate": "2026-10-19", "overdueDays": 1
+                }
+              ],
+              "pageInfo": {"currentPage": 1, "totalPages": 1, "totalResults": 1, "limit": 20, "hasNext": false},
+              "footer": null,
+              "toolbar": {"count": 1}
+            }
+            """;
+
     static final String LIST_CLAWBACK = """
             {
               "content": [
                 {
                   "clawbackNumber": "CLW-0003", "originSettlementId": 11, "originSettlementNumber": "STL-2608-011",
-                  "orderNumber": "20260801-000207", "productName": "수분 앰플 30ml", "brandName": "데일리랩", "showroomName": "소연_쇼룸",
+                  "orderNumber": "20260801-000207", "productName": "수분 앰플 30ml", "brandName": "데일리랩", "showroomName": "소연 쇼룸",
                   "reasonLabel": "구매확정 후 하자", "refundAmount": 30000, "brandAmount": 26700, "creatorAmount": 3000,
                   "brandStatus": "PENDING", "brandStatusLabel": "차감 예정", "creatorStatus": "PENDING", "creatorStatusLabel": "차감 예정",
                   "appliedSettlementNumber": null, "unrecoverableReasonLabel": null, "createdAt": "2026-10-08T15:32:00"
@@ -170,7 +185,7 @@ final class AdminSettlementDocsExamples {
 
     static final String SUMMARY = """
             {
-              "tabCounts": {"ALL": 12, "REVIEWING": 2, "ADJUSTING": 1, "PAYOUT_FAILED": 1, "EVIDENCE": 4, "CLAWBACK": 2},
+              "tabCounts": {"ALL": 12, "REVIEWING": 2, "ADJUSTING": 1, "PAYOUT_FAILED": 1, "EVIDENCE": 4, "CASH_RECEIPT_OVERDUE": 1, "CLAWBACK": 2},
               "gnbBadge": 5
             }
             """;
@@ -183,7 +198,7 @@ final class AdminSettlementDocsExamples {
               "status": "PAYOUT_SCHEDULED", "statusLabel": "지급 예정", "statusTone": "NEUTRAL",
               "overview": {
                 "groupBuyId": 41, "groupBuyNumber": "GB-20260814-041", "groupBuyTitle": "여름 수분 세럼 공구", "contractId": 52,
-                "marketId": 17, "brandName": "데일리랩", "creatorId": 7, "showroomName": "소연_쇼룸", "creatorBusinessType": "INDIVIDUAL",
+                "marketId": 17, "brandName": "데일리랩", "creatorId": 7, "showroomName": "소연 쇼룸", "creatorBusinessType": "INDIVIDUAL",
                 "periodStartAt": "2026-09-01T00:00:00", "periodEndAt": "2026-09-07T23:59:59",
                 "ordersClosedAt": "2026-09-30T13:52:00", "createdAt": "2026-09-30T14:00:00", "orderCount": 142, "closedCount": 142
               },
@@ -214,7 +229,7 @@ final class AdminSettlementDocsExamples {
                     "requestedAt": null, "paidAt": null, "failedAt": null, "failCode": null, "failReason": null, "pgReference": null, "attempt": 0
                   },
                   {
-                    "payoutId": 77, "payee": "CREATOR", "payeeLabel": "인플루언서", "payeeName": "소연_쇼룸", "amount": 529916,
+                    "payoutId": 77, "payee": "CREATOR", "payeeLabel": "인플루언서", "payeeName": "소연 쇼룸", "amount": 529916,
                     "bankName": "카카오뱅크", "accountNumber": "3333-05-1234567", "accountHolder": "이소연", "accountSource": "CURRENT_PROFILE",
                     "status": "SCHEDULED", "statusLabel": "지급 예정", "statusTone": "NEUTRAL", "dueDate": "2026-10-12",
                     "requestedAt": null, "paidAt": null, "failedAt": null, "failCode": null, "failReason": null, "pgReference": null, "attempt": 0
@@ -688,7 +703,7 @@ final class AdminSettlementDocsExamples {
               "status": "PAYOUT_SCHEDULED", "statusLabel": "지급 예정", "statusTone": "NEUTRAL",
               "overview": {
                 "groupBuyId": 39, "groupBuyNumber": "GB-20260822-039", "groupBuyTitle": "가을 쿠션 팩트 공구", "contractId": 48,
-                "marketId": 17, "brandName": "데일리랩", "creatorId": 27, "showroomName": "지우_스타일", "creatorBusinessType": "BUSINESS",
+                "marketId": 17, "brandName": "데일리랩", "creatorId": 27, "showroomName": "지우 스타일", "creatorBusinessType": "BUSINESS",
                 "periodStartAt": "2026-09-08T00:00:00", "periodEndAt": "2026-09-14T23:59:59",
                 "ordersClosedAt": "2026-09-29T14:46:00", "createdAt": "2026-09-29T15:00:00", "orderCount": 138, "closedCount": 138
               },
@@ -723,7 +738,7 @@ final class AdminSettlementDocsExamples {
 
     private static final String E_CREATOR_BLOCKED = """
                   {
-                    "payoutId": 74, "payee": "CREATOR", "payeeLabel": "인플루언서", "payeeName": "지우_스타일", "amount": 602800,
+                    "payoutId": 74, "payee": "CREATOR", "payeeLabel": "인플루언서", "payeeName": "지우 스타일", "amount": 602800,
                     "bankName": "카카오뱅크", "accountNumber": "3333-01-2345678", "accountHolder": "김지우", "accountSource": "CURRENT_PROFILE",
                     "status": "BLOCKED", "statusLabel": "지급 보류", "statusTone": "WARNING", "dueDate": null,
                     "requestedAt": null, "paidAt": null, "failedAt": null, "failCode": null, "failReason": null, "pgReference": null, "attempt": 0
@@ -732,7 +747,7 @@ final class AdminSettlementDocsExamples {
 
     private static final String E_CREATOR_RELEASED = """
                   {
-                    "payoutId": 74, "payee": "CREATOR", "payeeLabel": "인플루언서", "payeeName": "지우_스타일", "amount": 602800,
+                    "payoutId": 74, "payee": "CREATOR", "payeeLabel": "인플루언서", "payeeName": "지우 스타일", "amount": 602800,
                     "bankName": "카카오뱅크", "accountNumber": "3333-01-2345678", "accountHolder": "김지우", "accountSource": "CURRENT_PROFILE",
                     "status": "SCHEDULED", "statusLabel": "지급 예정", "statusTone": "NEUTRAL", "dueDate": "2026-10-14",
                     "requestedAt": null, "paidAt": null, "failedAt": null, "failCode": null, "failReason": null, "pgReference": null, "attempt": 0
@@ -878,7 +893,7 @@ final class AdminSettlementDocsExamples {
             """;
 
     private static final String E_HISTORY = """
-                {"eventType": "TAX_INVOICE_SUBMITTED", "label": "세금계산서 파일 제출", "actorType": "CREATOR", "actorLabel": "지우_스타일",
+                {"eventType": "TAX_INVOICE_SUBMITTED", "label": "세금계산서 파일 제출", "actorType": "CREATOR", "actorLabel": "지우 스타일",
                  "detail": "승인번호 입력 · 대조 대기", "occurredAt": "2026-10-08T16:40:00"},
                 {"eventType": "BRAND_INVOICE_ISSUED", "label": "브랜드 세금계산서 발행본 등록", "actorType": "ADMIN", "actorLabel": "김운영",
                  "detail": "브랜드 세금계산서 발행본 등록 · 발행일 2026-10-08", "occurredAt": "2026-10-08T14:10:00"},

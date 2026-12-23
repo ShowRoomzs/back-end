@@ -15,6 +15,7 @@ import showroomz.domain.changerequest.repository.ChangeRequestRepository;
 import showroomz.domain.connection.entity.Connection;
 import showroomz.domain.connection.type.ConnectionStatus;
 import showroomz.domain.contract.entity.Contract;
+import showroomz.domain.contract.type.FixedFeeTrigger;
 import showroomz.domain.contract.type.WithholdingType;
 import showroomz.domain.groupbuy.type.GroupBuyEventType;
 import showroomz.domain.history.type.DeviceType;
@@ -369,8 +370,11 @@ public class AdminCreatorQueryService {
         Map<Long, LocalDateTime> paidAt = queries.findSettlementPaidAt(groupBuyIds);
         List<ContractRow> content = rows.stream().map(c -> {
             LocalDateTime reached = null;
-            if (c.getFixedFeeTrigger() != null && c.getGroupBuyId() != null) {
+            if (c.getFixedFeeTrigger() == FixedFeeTrigger.CONTRACT_SIGNED) {
+                reached = c.getEstablishedAt();
+            } else if (c.getFixedFeeTrigger() != null && c.getGroupBuyId() != null) {
                 reached = switch (c.getFixedFeeTrigger()) {
+                    case CONTRACT_SIGNED -> c.getEstablishedAt();
                     case POST_REGISTERED -> postApprovedAt.get(c.getGroupBuyId());
                     case GROUP_BUY_ENDED -> endedAt.get(c.getGroupBuyId());
                     case SETTLEMENT_COMPLETED -> paidAt.get(c.getGroupBuyId());

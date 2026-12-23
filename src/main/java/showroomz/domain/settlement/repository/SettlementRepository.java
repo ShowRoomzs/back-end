@@ -69,6 +69,18 @@ public interface SettlementRepository extends JpaRepository<Settlement, Long>, S
     @Query("SELECT s.status, COUNT(s) FROM Settlement s WHERE s.creator.id = :creatorId GROUP BY s.status")
     List<Object[]> countByStatusForCreator(@Param("creatorId") Long creatorId);
 
+    /** 파트너 상태 칩 — [정산 상태, 브랜드 몫 지급 상태(없으면 null), 건수]. 화면 상태는 내 몫 결과로 센다(수정요청 Y-14 · SettlementPartyViews#viewerStatus). */
+    @Query("SELECT s.status, p.status, COUNT(s) FROM Settlement s LEFT JOIN SettlementPayout p ON p.settlementId = s.id "
+            + "AND p.payee = showroomz.domain.settlement.type.SettlementPayee.BRAND "
+            + "WHERE s.market.id = :marketId GROUP BY s.status, p.status")
+    List<Object[]> countPartyStatusForMarket(@Param("marketId") Long marketId);
+
+    /** 스튜디오 상태 칩 — [정산 상태, 인플루언서 몫 지급 상태(없으면 null), 건수](수정요청 Z-8 ③). */
+    @Query("SELECT s.status, p.status, COUNT(s) FROM Settlement s LEFT JOIN SettlementPayout p ON p.settlementId = s.id "
+            + "AND p.payee = showroomz.domain.settlement.type.SettlementPayee.CREATOR "
+            + "WHERE s.creator.id = :creatorId GROUP BY s.status, p.status")
+    List<Object[]> countPartyStatusForCreator(@Param("creatorId") Long creatorId);
+
     /** 요청 가능 창이 열린 정산 확인 중 — [건수, 가장 임박한 마감]. GNB 「정산 관리」 배지(공통 결정 #19). */
     @Query("SELECT COUNT(s), MIN(s.reviewDueAt) FROM Settlement s WHERE s.market.id = :marketId "
             + "AND s.status = showroomz.domain.settlement.type.SettlementStatus.REVIEWING AND s.reviewDueAt >= :now")

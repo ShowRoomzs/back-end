@@ -26,6 +26,8 @@ public enum NotificationTargetType {
     BASIC_INFO_TAB,
     /** 연결 요청함 */
     CONNECTION_REQUESTS,
+    /** 파트너센터 제안서 상세(P4 · 61 설계서 10-1) */
+    PROPOSAL,
     TERMS,
     /** 앱 설정 · 알림 설정 */
     SETTINGS,

@@ -770,4 +770,34 @@ public interface SellerThreadControllerDocs {
     ResponseEntity<List<AttachmentDownloadResponse>> getDownloadUrls(
             @Valid @RequestBody AttachmentDownloadRequest request
     );
+
+    @Operation(
+            summary = "상대 활동 이력",
+            description = """
+                    대화 헤더 「인플루언서명 ▾」의 활동 이력 3줄 — 정산 조정 협의 · 운영팀 중재 이슈 · 공구 중단 이력입니다(1220 Y-5).
+
+                    **권한:** SELLER — 내 스레드 · **연결된 상대만**
+
+                    - 세는 범위는 상대 계정 전체입니다(나와의 거래만이 아닙니다). 0건이면 「없음」으로 그립니다.
+                    - 금액 · 매출 · 누구와 있었던 일인지는 내리지 않습니다.
+                    - `settlementAdjustment.latestResultLabel` — 「1건 · 합의 완료」의 뒷부분
+                    """)
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "활동 이력",
+                    content = @Content(schema = @Schema(implementation = showroomz.api.common.thread.dto.ActivityHistoryResponse.class),
+                            examples = @ExampleObject(value = """
+                                    {
+                                      "joinedAt": null,
+                                      "settlementAdjustment": {"count": 1, "latestAt": "2026-09-03T05:10:00Z", "latestResultLabel": "합의 완료"},
+                                      "operatorMediation": {"count": 0, "latestAt": null, "latestResultLabel": null},
+                                      "groupBuySuspension": {"count": 0, "latestAt": null, "latestResultLabel": null}
+                                    }
+                                    """))),
+            @ApiResponse(responseCode = "403", description = "본인 스레드가 아님 · 연결이 끊긴 상대 (`THREAD_ACCESS_DENIED`)",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "404", description = "존재하지 않는 스레드 · 운영팀 채널 (`THREAD_NOT_FOUND`)",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    ResponseEntity<showroomz.api.common.thread.dto.ActivityHistoryResponse> getActivityHistory(
+            @Parameter(description = "스레드 ID", example = "55", required = true) Long threadId);
 }

@@ -1,5 +1,6 @@
 package showroomz.api.seller.performance.controller;
 
+import showroomz.domain.performance.type.PerformanceStage;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -12,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import showroomz.api.app.auth.entity.UserPrincipal;
+import showroomz.api.common.performance.report.PerformanceReportPdf;
 import showroomz.api.seller.performance.docs.SellerPerformanceControllerDocs;
 import showroomz.api.seller.performance.dto.SellerPerformanceDto;
 import showroomz.api.seller.performance.service.SellerPerformanceCostService;
@@ -31,15 +33,17 @@ public class SellerPerformanceController implements SellerPerformanceControllerD
 
     private final SellerPerformanceQueryService queryService;
     private final SellerPerformanceCostService costService;
+    private final PerformanceReportPdf reportPdf;
 
     @Override
     @GetMapping("/group-buys")
     public ResponseEntity<SellerPerformanceDto.ListPage> getList(
+            @RequestParam(value = "stage", required = false) Set<PerformanceStage> stage,
             @RequestParam(value = "status", required = false) Set<PerformanceStatus> status,
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "sort", required = false) GroupBuyPerformanceSort sort,
             @ModelAttribute PagingRequest pagingRequest) {
-        return ResponseEntity.ok(queryService.getList(getCurrentSellerEmail(), status, keyword, sort, pagingRequest));
+        return ResponseEntity.ok(queryService.getList(getCurrentSellerEmail(), stage, status, keyword, sort, pagingRequest));
     }
 
     @Override
@@ -59,6 +63,13 @@ public class SellerPerformanceController implements SellerPerformanceControllerD
     public ResponseEntity<SellerPerformanceDto.Detail> saveCost(@PathVariable Long groupBuyId,
                                                                 @RequestBody SellerPerformanceDto.CostRequest request) {
         return ResponseEntity.ok(costService.save(getCurrentSellerEmail(), groupBuyId, request));
+    }
+
+    @Override
+    @GetMapping("/group-buys/{groupBuyId}/report")
+    public ResponseEntity<byte[]> downloadReport(@PathVariable Long groupBuyId,
+                                                 @RequestParam(defaultValue = "false") boolean includeProfitability) {
+        return reportPdf.render(queryService.getReportSource(getCurrentSellerEmail(), groupBuyId, includeProfitability)).toResponse();
     }
 
     private String getCurrentSellerEmail() {

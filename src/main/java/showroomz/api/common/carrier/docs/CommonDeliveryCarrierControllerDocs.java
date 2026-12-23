@@ -39,7 +39,6 @@ public interface CommonDeliveryCarrierControllerDocs {
                                       {"code": "LOGEN", "label": "로젠택배"},
                                       {"code": "KYUNGDONG", "label": "경동택배"},
                                       {"code": "DAESIN", "label": "대신택배"},
-                                      {"code": "ILYANG", "label": "일양로지스"},
                                       {"code": "CU", "label": "CU 편의점택배"},
                                       {"code": "GS25", "label": "GS25 편의점택배"},
                                       {"code": "HAPDONG", "label": "합동택배"},

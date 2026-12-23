@@ -95,6 +95,9 @@ import java.lang.annotation.Target;
                 "message.retention-purge-scheduler-enabled=false",
                 "member.marketing-reconfirm-scheduler-enabled=false",
                 "admin.inquiry-deadline-scheduler-enabled=false",
+                "proposal.attachment-cleanup-scheduler-enabled=false",
+                "proposal.reply-expiry-scheduler-enabled=false",
+                "proposal.invite-base-url=https://studio.test/invite/",
                 // 리워드 부가세 — 기존 정산 시나리오(1021 시안 숫자)는 별도 부담 산식으로 짜여 있다. 부가세 포함 산식(2026-11-10 · 운영 기본값)은
                 // SettlementVatInclusiveIntegrationTest · SettlementCalculatorTest 가 설정을 켜고 따로 본다.
                 "settlement.reward-vat-inclusive=false",

@@ -107,7 +107,7 @@ class SellerCompleteRegistrationIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("[I-6] 대표자 생년월일 — 암호화해 저장(yyyyMMdd) · 사업자 정보 조회는 값 대신 등록 여부만")
+    @DisplayName("[I-6] 대표자 생년월일 — 암호화해 저장(yyyyMMdd) · 사업자 정보 조회는 본인 브랜드에게 값을 보인다(1220 V-1)")
     void representativeBirthdateStoredEncrypted() throws Exception {
         complete(registerToken(), fullRequest()).andExpect(status().isCreated());
 
@@ -118,7 +118,8 @@ class SellerCompleteRegistrationIntegrationTest extends IntegrationTestSupport {
         mockMvc.perform(get("/v1/seller/basic-info/business")
                         .header(HttpHeaders.AUTHORIZATION, sellerToken(brand.seller())))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.representativeBirthdateRegistered").value(true));
+                .andExpect(jsonPath("$.representativeBirthdateRegistered").value(true))
+                .andExpect(jsonPath("$.representativeBirthdate").value("1985.03.14"));
     }
 
     @Test

@@ -31,20 +31,67 @@ public record MessageCardPayload(
         Adjustment adjustment,
         Sanction sanction,
         Notice notice,
-        ThreadEvent event) {
+        ThreadEvent event,
+        ConnectionRequestCard connectionRequest,
+        ProposalSendCard proposalSend) {
+
+    /**
+     * 연결 요청 수락 첫 카드(61 설계서 5-6)의 스냅샷 — 요청 메시지 · 첨부 · 보낸 때 · 수락 때 · 양쪽 이름. 첨부 파일은 id 로
+     * {@code GET …/connection-requests/attachments/{id}/download} 에서 받는다. 붙은 제안서 요약은 P2 에서 칸을 더한다(NON_NULL — 이 카드는 그대로 읽힌다).
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record ConnectionRequestCard(Long requestId, String message, java.util.List<RequestAttachment> attachments,
+                                        LocalDateTime requestedAt, LocalDateTime acceptedAt,
+                                        String brandName, String showroomName, ProposalSendCard proposal) {
+    }
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record RequestAttachment(Long attachmentId, String name, Long sizeBytes, String contentType) {
+    }
+
+    /**
+     * 제안서 카드 · 회색 한 줄(61 설계서 5-6)의 스냅샷 — 보낸 때 사본 요약. <b>상태는 넣지 않는다</b> — 읽을 때 보낸 건 행에서 붙인다.
+     *
+     * @param periodText   「01.12 ~ 01.18」 · 「7일」
+     * @param responderName 회색 한 줄의 주어(수락 · 거절 = 쇼룸명 · 취소 = 브랜드명)
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record ProposalSendCard(Long sendId, Long proposalId, String title, Integer productCount, String periodText,
+                                   LocalDateTime replyDeadlineAt, String responderName, String brandName) {
+    }
+
+    public static MessageCardPayload proposalSend(ProposalSendCard card) {
+        return new MessageCardPayload(null, null, null, null, null, null, null, null, null, null, null, null, null, null, card);
+    }
+
+    public static MessageCardPayload connectionRequest(ConnectionRequestCard card) {
+        return new MessageCardPayload(null, null, null, null, null, null, null, null, null, null, null, null, null, card, null);
+    }
 
     /**
      * 스레드 자동 안내(12-10 2-4)의 스냅샷 — 이벤트 코드 · 표 번호 · 문장 · 링크 대상. 수치(금액 · 계좌 · 세금)는 넣지 않는다.
      *
      * @param linkNumber 화면 표기 번호(계약번호 · 공구번호 · 정산번호) — 운영팀 채널 이벤트는 null
+     * @param todoFor    할 일이 있는 쪽(SELLER · CREATOR) — 할 일이 없거나 1220 이전 안내면 null
+     * @param sellerText 브랜드 쪽 문장 — 공통 문장과 다를 때만(콘텐츠 초안 회신)
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record ThreadEvent(String eventCode, String eventNumber, boolean actionable, String text,
-                              String linkType, Long linkId, String linkNumber) {
+                              String linkType, Long linkId, String linkNumber, String todoFor, String sellerText) {
+
+        /** 보는 쪽의 문장 — 브랜드 쪽 문장이 따로 있으면 그것. */
+        public String textFor(showroomz.domain.message.type.ParticipantType viewer) {
+            return viewer == showroomz.domain.message.type.ParticipantType.SELLER && sellerText != null ? sellerText : text;
+        }
+
+        /** 보는 쪽에 할 일이 있는가 — {@code todoFor}가 없는 옛 안내는 양쪽. */
+        public boolean actionableFor(showroomz.domain.message.type.ParticipantType viewer) {
+            return actionable && (todoFor == null || viewer == null || todoFor.equals(viewer.name()));
+        }
     }
 
     public static MessageCardPayload threadEvent(ThreadEvent event) {
-        return new MessageCardPayload(null, null, null, null, null, null, null, null, null, null, null, null, event);
+        return new MessageCardPayload(null, null, null, null, null, null, null, null, null, null, null, null, event, null, null);
     }
 
     private static final ObjectMapper MAPPER = new ObjectMapper()
@@ -84,13 +131,13 @@ public record MessageCardPayload(
                                                    String requesterType, String requesterName,
                                                    LocalDateTime requestedAt) {
         return new MessageCardPayload(contractId, contractNumber, groupBuyTitle, requesterType, requesterName,
-                requestedAt, null, null, null, null, null, null, null);
+                requestedAt, null, null, null, null, null, null, null, null, null);
     }
 
     public static MessageCardPayload adminCanceled(Long contractId, String contractNumber, String groupBuyTitle,
                                                    String reasonLabel, LocalDateTime processedAt, Long operatorId) {
         return new MessageCardPayload(contractId, contractNumber, groupBuyTitle, null, null, null,
-                reasonLabel, processedAt, operatorId, null, null, null, null);
+                reasonLabel, processedAt, operatorId, null, null, null, null, null, null);
     }
 
     /**
@@ -102,7 +149,7 @@ public record MessageCardPayload(
                                             String reasonLabel, LocalDateTime processedAt, Long operatorId,
                                             Notice notice) {
         return new MessageCardPayload(contractId, contractNumber, groupBuyTitle, requesterType, requesterName,
-                requestedAt, reasonLabel, processedAt, operatorId, null, null, notice, null);
+                requestedAt, reasonLabel, processedAt, operatorId, null, null, notice, null, null, null);
     }
 
     /**
@@ -114,6 +161,8 @@ public record MessageCardPayload(
      * @param reasonClause       [직권 중단] 근거 호(ART17_1_LAW 등)
      * @param counterpartyNoticed [직권 중단] 상대 당사자에게도 같은 통지가 갔는가
      * @param counterpartyType   [직권 중단] 이 카드를 받은 채널의 상대 당사자 — SELLER(브랜드) · CREATOR(인플루언서). 상대가 없으면 null
+     * @param contractEstablishedAt [해지 동의] 계약 체결일 — 1220 이전 카드는 null
+     * @param reasonCode         [해지 동의] 요청 사유 코드
      * @param counterpartyName   [직권 중단] 상대 당사자 이름(브랜드명 · 쇼룸명) — 「브랜드(퓨어랩)에도 같은 통지가 갔습니다」. 양측이 서로 보는
      *                           이름이라 담는다. 1021 초기 카드는 없다(null)
      */
@@ -121,14 +170,30 @@ public record MessageCardPayload(
     public record Notice(String kind, String body, Boolean groupBuyClosed, Long groupBuyId, String groupBuyNumber,
                          String reasonClause, String reasonClauseLabel, LocalDateTime executeScheduledAt,
                          LocalDateTime appealDeadlineAt, Boolean counterpartyNoticed, String counterpartyType,
-                         String counterpartyName) {
+                         String counterpartyName, LocalDateTime contractEstablishedAt, String reasonCode) {
 
         /** 상대 당사자 이름이 없는 안내 카드(계약 취소 · 해지 동의 확인 · 해지 결과). */
         public Notice(String kind, String body, Boolean groupBuyClosed, Long groupBuyId, String groupBuyNumber,
                       String reasonClause, String reasonClauseLabel, LocalDateTime executeScheduledAt,
                       LocalDateTime appealDeadlineAt, Boolean counterpartyNoticed) {
             this(kind, body, groupBuyClosed, groupBuyId, groupBuyNumber, reasonClause, reasonClauseLabel,
-                    executeScheduledAt, appealDeadlineAt, counterpartyNoticed, null, null);
+                    executeScheduledAt, appealDeadlineAt, counterpartyNoticed, null, null, null, null);
+        }
+
+        /** 상대 당사자 이름까지 담는 안내 카드(직권 중단 사전 통지). */
+        public Notice(String kind, String body, Boolean groupBuyClosed, Long groupBuyId, String groupBuyNumber,
+                      String reasonClause, String reasonClauseLabel, LocalDateTime executeScheduledAt,
+                      LocalDateTime appealDeadlineAt, Boolean counterpartyNoticed, String counterpartyType,
+                      String counterpartyName) {
+            this(kind, body, groupBuyClosed, groupBuyId, groupBuyNumber, reasonClause, reasonClauseLabel,
+                    executeScheduledAt, appealDeadlineAt, counterpartyNoticed, counterpartyType, counterpartyName, null, null);
+        }
+
+        /** 계약 해지 동의 확인(1220 Z-6) — 체결일 · 사유 코드를 함께 남긴다. */
+        public static Notice terminationConsent(String memo, Long groupBuyId, LocalDateTime contractEstablishedAt,
+                                                String reasonCode) {
+            return new Notice("TERMINATE", memo, null, groupBuyId, null, null, null, null, null, null, null, null,
+                    contractEstablishedAt, reasonCode);
         }
     }
 
@@ -138,7 +203,7 @@ public record MessageCardPayload(
      */
     public static MessageCardPayload sanction(String reasonLabel, LocalDateTime processedAt, Long operatorId) {
         return new MessageCardPayload(null, null, null, null, null, null, reasonLabel, processedAt, operatorId, null, null,
-                null, null);
+                null, null, null, null);
     }
 
     /**
@@ -149,7 +214,7 @@ public record MessageCardPayload(
     public static MessageCardPayload sanction(String reasonText, LocalDateTime processedAt, Long operatorId,
                                               Sanction sanction) {
         return new MessageCardPayload(null, null, null, null, null, null, reasonText, processedAt, operatorId, null,
-                sanction, null, null);
+                sanction, null, null, null, null);
     }
 
     /**
@@ -172,7 +237,7 @@ public record MessageCardPayload(
     public static MessageCardPayload settlementAdjustment(Long contractId, String contractNumber, String groupBuyTitle,
                                                           Adjustment adjustment) {
         return new MessageCardPayload(contractId, contractNumber, groupBuyTitle, null, null, null, null, null, null,
-                adjustment, null, null, null);
+                adjustment, null, null, null, null, null);
     }
 
     public String toJson() {
@@ -196,6 +261,6 @@ public record MessageCardPayload(
     }
 
     private static MessageCardPayload empty() {
-        return new MessageCardPayload(null, null, null, null, null, null, null, null, null, null, null, null, null);
+        return new MessageCardPayload(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
     }
 }

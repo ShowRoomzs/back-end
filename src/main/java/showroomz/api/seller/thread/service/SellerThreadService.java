@@ -1,5 +1,7 @@
 package showroomz.api.seller.thread.service;
 
+import showroomz.api.common.thread.dto.ActivityHistoryResponse;
+import showroomz.api.common.thread.service.ActivityHistoryReader;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
@@ -56,12 +58,14 @@ public class SellerThreadService {
     private static final String OPERATOR_CHANNEL_NAME = "SHOWROOMZ 운영팀";
 
     private final SellerRepository sellerRepository;
+    private final showroomz.domain.connection.repository.ConnectionRequestRepository connectionRequestRepository;
     private final MarketRepository marketRepository;
     private final MessageThreadRepository messageThreadRepository;
     private final MessageThreadService messageThreadService;
     private final MessageAttachmentRepository messageAttachmentRepository;
     private final MessageAttachmentService messageAttachmentService;
     private final MessageCardReader messageCardReader;
+    private final ActivityHistoryReader activityHistoryReader;
     private final GroupBuyRepository groupBuyRepository;
     private final ThreadAdjustmentViews adjustmentViews;
     private final SettlementAdjustmentThreadGuard adjustmentThreadGuard;
@@ -96,7 +100,10 @@ public class SellerThreadService {
 
     /** GNB 배지용 — 폴링 대상(§0)이라 스레드 수와 무관하게 쿼리 2회로 고정한다. */
     public ThreadSummaryResponse getSummary(String sellerEmail) {
-        return new ThreadSummaryResponse(countUnread(getMyMarket(sellerEmail)));
+        Market market = getMyMarket(sellerEmail);
+        return new ThreadSummaryResponse(countUnread(market),
+                connectionRequestRepository.countByMarket_IdAndStatus(market.getId(),
+                        showroomz.domain.connection.type.ConnectionRequestStatus.PENDING));
     }
 
     /** 안 읽은 메시지 합 — 파트너 GNB 배지 API(1017 설계서 4-7)도 이 값을 쓴다. */
@@ -243,8 +250,17 @@ public class SellerThreadService {
                                       MessageCardReader.CardView card, Long respondableProposalId) {
         boolean mine = !message.isCard()
                 && message.getSenderType() == ParticipantType.SELLER && message.getSenderId().equals(myMarketId);
-        return new MessageItem(message.getId(), message.getSenderType(), mine, message.getContent(), attachments,
-                message.getCreatedAt(), message.getMessageType(), MessageCardResponse.from(card, respondableProposalId));
+        // 자동 안내는 보는 쪽 문장으로 — 콘텐츠 초안 회신(E16)만 브랜드 문장이 따로 있다.
+        String content = card != null && card.event() != null && card.event().textFor(ParticipantType.SELLER) != null
+                ? card.event().textFor(ParticipantType.SELLER) : message.getContent();
+        return new MessageItem(message.getId(), message.getSenderType(), mine, content, attachments,
+                message.getCreatedAt(), message.getMessageType(), 
+                MessageCardResponse.from(card, respondableProposalId, ParticipantType.SELLER));
+    }
+
+    /** 상대 인플루언서의 활동 이력(1220 Y-5). */
+    public ActivityHistoryResponse getActivityHistory(String sellerEmail, Long threadId) {
+        return activityHistoryReader.ofCreator(getMyThread(getMyMarket(sellerEmail), threadId));
     }
 
     private MessageThread getMyThread(Market market, Long threadId) {

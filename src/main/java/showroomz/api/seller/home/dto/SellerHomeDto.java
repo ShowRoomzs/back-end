@@ -38,16 +38,49 @@ public final class SellerHomeDto {
     public record Guide(
             @Schema(description = "표시 여부 = 숨기지 않음 ∧ 오픈된 공구가 아직 없음") boolean visible,
             @Schema(description = "[가이드 숨기기]를 눌렀는가") boolean hidden,
-            @Schema(description = "완료 단계 수(0 ~ 6)", example = "3") int completed,
+            @Schema(description = "완료 단계 수(0 ~ 5)", example = "3") int completed,
             @Schema(description = "지금 할 단계 — 첫 미완 단계. 모두 끝났으면 null", example = "CONTRACT", nullable = true)
             String currentStep,
-            @Schema(description = "6단계 — BRAND_INFO · PRODUCT · CONNECTION · CONTRACT · OPEN · ORDERS 순") List<GuideStep> steps,
+            @Schema(description = "5단계 — BRAND_INFO · PRODUCT · CONNECTION · CONTRACT · OPEN 순(1220 X-1)") List<GuideStep> steps,
+            @Schema(description = "지금 할 단계(`currentStep`)의 안쪽 상태(1220 X-2) — CONNECTION · CONTRACT · OPEN 일 때만 그 칸이 채워진다. 그 밖은 null",
+                    nullable = true) GuideCurrent current,
             @Schema(description = "연결된 쇼룸 수(「연결 1명」)", example = "1") long connectedCreatorCount,
             @Schema(description = "가장 최근 연결된 쇼룸 이름(「뷰티로그와 연결되었습니다」)", example = "뷰티로그", nullable = true)
             String connectedCreatorName,
             @Schema(description = "브랜드가 설정한 발송 영업일(규칙 카드 「설정한 영업일(N)」)", example = "3", nullable = true)
             Integer shippingLeadDays
     ) {
+    }
+
+    @Schema(name = "SellerHomeGuideCurrent", description = "지금 단계의 상태 — 단계에 맞는 한 칸만 있다")
+    public record GuideCurrent(
+            @Schema(description = "[CONNECTION] 답을 기다리는 연결 요청", nullable = true) GuideConnection connection,
+            @Schema(description = "[CONTRACT] 가장 앞선 계약", nullable = true) GuideContract contract,
+            @Schema(description = "[OPEN] 가장 먼저 열릴 공구", nullable = true) GuideOpen open
+    ) {
+    }
+
+    @Schema(name = "SellerHomeGuideConnection")
+    public record GuideConnection(
+            @Schema(description = "요청중 — 보내고 답을 기다리는 연결 요청 수", example = "2") long pendingRequestCount) {
+    }
+
+    @Schema(name = "SellerHomeGuideContract")
+    public record GuideContract(
+            @Schema(description = "가장 앞선 계약 id — 계약이 없으면 null", nullable = true) Long contractId,
+            @Schema(description = "가장 앞선 계약의 상태 — CONCLUSION_PENDING(공구 생성 대기) · SIGNING(서명 진행중) · REVIEW_PENDING(검토 대기) · "
+                    + "REVIEW_REJECTED(검토 반려) · DRAFT(작성중). 계약이 없으면 null(작성 전)", example = "SIGNING", nullable = true)
+            ContractStatus status,
+            @Schema(description = "[서명 진행중] 브랜드가 서명했는가", nullable = true) Boolean brandSigned,
+            @Schema(description = "[서명 진행중] 서명 기한", nullable = true) LocalDateTime signatureDeadlineAt) {
+    }
+
+    @Schema(name = "SellerHomeGuideOpen")
+    public record GuideOpen(
+            @Schema(description = "가장 먼저 열릴 공구 id — 오픈을 기다리는 공구가 없으면 null", nullable = true) Long groupBuyId,
+            @Schema(description = "오픈 예정 시각", nullable = true) LocalDateTime startAt,
+            @Schema(description = "공구 게시물 상태", example = "PENDING_APPROVAL", nullable = true) GroupBuyPostStatus postStatus,
+            @Schema(example = "승인대기", nullable = true) String postStatusLabel) {
     }
 
     @Schema(name = "SellerHomeGuideStep")

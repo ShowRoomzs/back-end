@@ -15,7 +15,9 @@ import java.util.Set;
 
 @Repository
 public interface WishlistRepository extends JpaRepository<Wishlist, Long>, WishlistRepositoryCustom {
-    long countByUser_Id(Long userId);
+    /** 찜 수 — 목록과 같게 삭제한 상품은 세지 않는다. */
+    @Query("SELECT COUNT(w) FROM Wishlist w WHERE w.user.id = :userId AND w.product.deletedAt IS NULL")
+    long countByUser_Id(@Param("userId") Long userId);
 
     boolean existsByUserAndProduct(Users user, Product product);
 

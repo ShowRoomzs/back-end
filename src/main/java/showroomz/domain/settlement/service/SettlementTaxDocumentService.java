@@ -119,38 +119,70 @@ public class SettlementTaxDocumentService implements SettlementTaxDocumentHook {
                     creator.getBusinessEmail(), null, confirmedAt));
             detail.append(detail.isEmpty() ? "" : " · ").append("인플루언서 세금계산서 입력 대기");
         }
-        // 간이과세자(발급 불가 · 2026-12-10 2-2) — 브랜드 사업자번호 앞 지출증빙용 현금영수증. 부가세 구분 없이 리워드 전액 한 값이다.
-        if (settlement.requiresCashReceipt() && settlement.getRewardAfterClawback() > 0
-                && documentRepository.findBySettlementIdAndTypeAndClawbackIdIsNull(settlementId,
-                TaxDocumentType.CREATOR_CASH_RECEIPT).isEmpty()) {
-            Creator creator = settlement.getCreator();
-            documentRepository.save(SettlementTaxDocument.create(settlementId, TaxDocumentType.CREATOR_CASH_RECEIPT,
-                    TaxDocumentStatus.PENDING_INPUT, settlement.getRewardAfterClawback(), 0,
-                    creator.getRealName() == null ? creator.getShowroomName() : creator.getRealName(),
-                    creator.getBusinessRegistrationNumber(), creator.getBusinessEmail(), null, confirmedAt));
-            detail.append(detail.isEmpty() ? "" : " · ").append("인플루언서 현금영수증 입력 대기");
-        }
+        // 간이과세자(발급 불가) 현금영수증은 확정이 아니라 인플루언서 몫 지급 완료가 요청한다(1220 S-2) — onCreatorPaid.
         if (!detail.isEmpty()) {
             historyRecorder.recordBySystem(settlementId, SettlementEventType.TAX_INVOICE_REQUESTED, detail.toString(),
                     confirmedAt);
         }
     }
 
-    /** 인플루언서 몫 지급 완료(5-3) — 비사업자면 원천징수영수증 생성 대기 행 + 커밋 뒤 생성(비동기 · 실패해도 지급은 끝났다). */
+    /**
+     * 인플루언서 몫 지급 완료(5-3) — 비사업자면 원천징수영수증 생성 대기 행 + 커밋 뒤 생성(비동기 · 실패해도 지급은 끝났다). 간이과세자(세금계산서
+     * 발급 불가)면 브랜드 사업자번호 앞 지출증빙용 현금영수증 입력 대기 행을 만든다(1220 S-2 — 현금영수증은 돈을 받은 때 발급하는 문서다).
+     */
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
-    public void onCreatorPaid(Long settlementId, LocalDateTime paidAt) {
+    public void onCreatorPaid(Long settlementId, LocalDateTime paidAt, LocalDateTime now) {
         Settlement settlement = settlementRepository.findById(settlementId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.SETTLEMENT_NOT_FOUND));
+        if (settlement.requiresCashReceipt()) {
+            requestCashReceipt(settlement, paidAt, now);
+            return;
+        }
         if (settlement.isBusinessCreator() || documentRepository.findBySettlementIdAndTypeAndClawbackIdIsNull(
                 settlementId, TaxDocumentType.WITHHOLDING_RECEIPT).isPresent()) {
             return;
         }
         SettlementTaxDocument receipt = documentRepository.save(SettlementTaxDocument.create(settlementId,
                 TaxDocumentType.WITHHOLDING_RECEIPT, TaxDocumentStatus.PENDING_ISSUE,
-                settlement.getRewardAfterClawback(), 0, null, null, null, null, paidAt));
+                settlement.getRewardAfterClawback(), 0, null, null, null, null, now));
         Long documentId = receipt.getId();
         AfterCommit.run(() -> receiptGenerator.generateAsync(documentId));
+    }
+
+    /**
+     * 부가세 구분 없이 리워드 전액 한 값 · 제출 기한 = 입금일 + 5일(1222 S-4). 규칙이 바뀌기 전에 확정된 정산은 행이 이미 있다 — 아직 올리지
+     * 않았으면 기한만 채워 요청하고, 이미 올렸거나 확인 · 반려된 건이면 요청하지 않는다.
+     */
+    private void requestCashReceipt(Settlement settlement, LocalDateTime paidAt, LocalDateTime now) {
+        if (settlement.getRewardAfterClawback() <= 0) {
+            return;
+        }
+        Long settlementId = settlement.getId();
+        LocalDate dueDate = cashReceiptSubmitDueDate(paidAt);
+        SettlementTaxDocument existing = documentRepository.findBySettlementIdAndTypeAndClawbackIdIsNull(settlementId,
+                TaxDocumentType.CREATOR_CASH_RECEIPT).orElse(null);
+        Long documentId;
+        if (existing == null) {
+            Creator creator = settlement.getCreator();
+            documentId = documentRepository.save(SettlementTaxDocument.create(settlementId,
+                    TaxDocumentType.CREATOR_CASH_RECEIPT, TaxDocumentStatus.PENDING_INPUT,
+                    settlement.getRewardAfterClawback(), 0,
+                    creator.getRealName() == null ? creator.getShowroomName() : creator.getRealName(),
+                    creator.getBusinessRegistrationNumber(), creator.getBusinessEmail(), dueDate, now)).getId();
+        } else if (documentRepository.fillCashReceiptDueDate(existing.getId(), dueDate) == 1) {
+            documentId = existing.getId();
+        } else {
+            return;
+        }
+        historyRecorder.recordBySystem(settlementId, SettlementEventType.TAX_INVOICE_REQUESTED,
+                "인플루언서 현금영수증 입력 대기 · 기한 " + DAY.format(dueDate), now);
+        notifier.cashReceiptRequested(settlementId, documentId, dueDate);
+    }
+
+    /** 현금영수증 제출 기한 — 입금일(한국 날짜) 다음 날부터 달력 N일째. 주말 · 공휴일도 센다. */
+    public LocalDate cashReceiptSubmitDueDate(LocalDateTime paidAt) {
+        return KstDates.toKstDate(paidAt).plusDays(properties.getCashReceiptSubmitDays());
     }
 
     // ------------------------------------------------------------------ 5-2 인플루언서 파일 제출
@@ -240,7 +272,7 @@ public class SettlementTaxDocumentService implements SettlementTaxDocumentHook {
     }
 
     /**
-     * 증빙 확인 뒤 인플루언서 몫 보류를 푼다 — 세금계산서 승인 · 현금영수증 확인(브랜드 · 자동)이 같은 식을 쓴다. 지급 예정일 = 확인일 + N영업일.
+     * 세금계산서 승인 뒤 인플루언서 몫 보류를 푼다. 지급 예정일 = 확인일 + N영업일.
      * 정지 · 계좌 확인 같은 다른 사유가 남아 있으면 확인만 남기고 보류는 유지한다 — 그 사유를 푸는 경로가 같은 판정으로 다시 올린다.
      */
     private void releaseAfterEvidence(Long settlementId, SettlementEventType event, SettlementActorType actorType,
@@ -289,14 +321,12 @@ public class SettlementTaxDocumentService implements SettlementTaxDocumentHook {
         if (!settlement.requiresCashReceipt()) {
             throw new BusinessException(ErrorCode.SETTLEMENT_CASH_RECEIPT_NOT_REQUIRED);
         }
-        if (settlement.getStatus() != SettlementStatus.PAYOUT_SCHEDULED
-                && settlement.getStatus() != SettlementStatus.PAYOUT_FAILED) {
-            throw new BusinessException(ErrorCode.SETTLEMENT_TAX_INVOICE_NOT_OPEN);
-        }
+        // 낼 수 있는지는 문서 행이 정한다 — 내 몫 지급 완료가 행을 만든다(정산 전체 상태는 다른 몫 때문에 지급 예정 · 실패일 수 있다).
         SettlementTaxDocument document = documentRepository.findBySettlementIdAndTypeAndClawbackIdIsNull(settlementId,
                         TaxDocumentType.CREATOR_CASH_RECEIPT)
                 .filter(d -> TaxDocumentStatus.OPEN_FOR_INPUT.contains(d.getStatus()))
-                .orElseThrow(() -> new BusinessException(ErrorCode.SETTLEMENT_TAX_INVOICE_NOT_OPEN));
+                .orElseThrow(() -> new BusinessException(ErrorCode.SETTLEMENT_TAX_INVOICE_NOT_OPEN,
+                        "지금은 현금영수증을 제출할 수 없습니다."));
         if (attachment == null) {
             throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE, "현금영수증 파일을 올려 주세요.");
         }
@@ -313,7 +343,7 @@ public class SettlementTaxDocumentService implements SettlementTaxDocumentHook {
         historyRecorder.record(settlementId, SettlementEventType.CASH_RECEIPT_SUBMITTED, SettlementActorType.CREATOR,
                 creatorId, (resubmit ? "현금영수증 파일 재제출" : "현금영수증 파일 제출") + " · 브랜드 확인 대기 · "
                         + DAY.format(KstDates.toKstDate(autoConfirmAt)) + " 자동 확인", now);
-        AfterCommit.run(() -> notifier.cashReceiptSubmitted(settlementId));
+        AfterCommit.run(() -> notifier.cashReceiptSubmitted(settlementId, autoConfirmAt));
         return documentRepository.findById(documentId).orElseThrow();
     }
 
@@ -323,7 +353,7 @@ public class SettlementTaxDocumentService implements SettlementTaxDocumentHook {
     }
 
     /**
-     * 브랜드 확인 / 반려(파트너센터) — 세금계산서(운영팀 M4)와 확인 주체가 다르다. 확인이면 인플루언서 몫 보류를 풀고(확인일 + N영업일), 반려면
+     * 브랜드 확인 / 반려(파트너센터) — 세금계산서(운영팀 M4)와 확인 주체가 다르다. 지급은 이미 끝났으므로 확인은 기록만 남기고(1220 S-3), 반려면
      * 사유와 함께 스튜디오 재제출로 돌아간다(자동 확인은 멈추고 재제출 때 다시 시작).
      *
      * @param rejectNote null 이면 확인 · 아니면 반려 사유(필수 · 500자)
@@ -358,8 +388,9 @@ public class SettlementTaxDocumentService implements SettlementTaxDocumentHook {
         if (documentRepository.confirmCashReceipt(documentId, now, sellerId, CashReceiptConfirmedBy.BRAND) != 1) {
             throw new BusinessException(ErrorCode.SETTLEMENT_TAX_DOCUMENT_STATE_CHANGED);
         }
-        releaseAfterEvidence(settlementId, SettlementEventType.CASH_RECEIPT_CONFIRMED, SettlementActorType.SELLER,
-                sellerId, "현금영수증 브랜드 확인", now, () -> notifier.cashReceiptConfirmed(settlementId));
+        historyRecorder.record(settlementId, SettlementEventType.CASH_RECEIPT_CONFIRMED, SettlementActorType.SELLER,
+                sellerId, "현금영수증 브랜드 확인", now);
+        AfterCommit.run(() -> notifier.cashReceiptConfirmed(settlementId, false));
     }
 
     /** 자동 확인 대상 — 제출 + N영업일이 지난 확인 대기 현금영수증. */
@@ -388,9 +419,9 @@ public class SettlementTaxDocumentService implements SettlementTaxDocumentHook {
         if (documentRepository.confirmCashReceipt(documentId, now, null, CashReceiptConfirmedBy.AUTO) != 1) {
             return false;
         }
-        releaseAfterEvidence(settlementId, SettlementEventType.CASH_RECEIPT_CONFIRMED, SettlementActorType.SYSTEM,
-                null, "현금영수증 자동 확인(제출 + %d영업일)".formatted(properties.getCashReceiptAutoConfirmBusinessDays()),
-                now, () -> notifier.cashReceiptConfirmed(settlementId));
+        historyRecorder.recordBySystem(settlementId, SettlementEventType.CASH_RECEIPT_CONFIRMED,
+                "현금영수증 자동 확인(제출 + %d영업일)".formatted(properties.getCashReceiptAutoConfirmBusinessDays()), now);
+        AfterCommit.run(() -> notifier.cashReceiptConfirmed(settlementId, true));
         return true;
     }
 

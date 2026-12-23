@@ -1,5 +1,6 @@
 package showroomz.api.creator.performance.dto;
 
+import showroomz.api.common.performance.dto.PerformanceDailyDto;
 import io.swagger.v3.oas.annotations.media.Schema;
 import showroomz.api.creator.performance.type.CreatorPerformanceStatus;
 import showroomz.api.creator.performance.type.RewardStage;
@@ -109,7 +110,12 @@ public final class CreatorPerformanceDto {
             @Schema(description = "③ 소비자") Consumers consumers,
             @Schema(description = "④ 팔로워") Followers followers,
             @Schema(description = "⑤ 리워드") Reward reward,
-            @Schema(description = "[이 브랜드와 재협업 제안] 링크 재료") Recollaboration recollaboration) {
+            @Schema(description = "[이 브랜드와 재협업 제안] 링크 재료") Recollaboration recollaboration,
+            @Schema(description = "콘텐츠 성과 — 날짜별 · 시간대별 조회와 주문") PerformanceDailyDto.Daily daily,
+            @Schema(description = "주문이 전부 종결된 시각 — 집계 중이면 null", example = "2026-08-25T02:00:00Z", nullable = true) LocalDateTime ordersClosedAt,
+            @Schema(description = "정산 확정 시각 — 확정 전이면 null", example = "2026-08-28T14:59:59Z", nullable = true) LocalDateTime settlementConfirmedAt,
+            @Schema(description = "[성과 보고서 다운로드] 활성 — 정산 완료에서만 · GET /v1/creator/performance/{groupBuyId}/report",
+                    example = "true") boolean reportAvailable) {
     }
 
     @Schema(name = "CreatorPerformanceHeader", description = "상세 헤더")
@@ -219,7 +225,8 @@ public final class CreatorPerformanceDto {
             @Schema(description = "게시물 → 주문(건) — 결제 시점 라스트 터치(24시간)가 이 게시물인 하위주문", example = "152") long orders,
             @Schema(description = "주문률(%) = orders ÷ productViews", example = "14.3", nullable = true) Double orderRate,
             @Schema(description = "좋아요(기간)", example = "312") long likes,
-            @Schema(description = "공유 — 앱에 공유 이벤트가 없어 항상 null(「—」)", nullable = true) Long shares) {
+            @Schema(description = "공유 — 앱에 공유 이벤트가 없어 항상 null(「—」)", nullable = true) Long shares,
+            @Schema(description = "제목 · 등록 시각 · 노출 기간") PerformanceDailyDto.PostInfo info) {
     }
 
     @Schema(name = "CreatorPerformanceFunnel",
@@ -260,7 +267,24 @@ public final class CreatorPerformanceDto {
             @Schema(description = "확정 수량(개)", example = "135") long confirmedQuantity,
             @Schema(description = "확정 거래액(원)", example = "2700000") long confirmedAmount,
             @Schema(description = "리워드율(%) — 계약 상품의 율", example = "10.0") BigDecimal rewardRate,
-            @Schema(description = "판매 리워드(원) — 계약 기준 · 단가별 1원 절사", example = "270000") long rewardAmount) {
+            @Schema(description = "판매 리워드(원) — 계약 기준 · 단가별 1원 절사", example = "270000") long rewardAmount,
+            @Schema(description = "정가(원) — 계약 때 값", example = "25000", nullable = true) Integer regularPrice,
+            @Schema(description = "공구가(원)", example = "20000", nullable = true) Integer groupBuyPrice,
+            @Schema(description = "할인율(% 정수)", example = "20", nullable = true) Integer discountRate,
+            @Schema(description = "수량 비중(%) = 확정 수량 ÷ 전체 확정 수량", example = "80.3", nullable = true) Double quantityRatio,
+            @Schema(description = "옵션별 — 옵션이 하나뿐인 상품은 []") List<OptionRow> options) {
+    }
+
+    @Schema(name = "CreatorPerformanceOptionRow", description = "옵션 한 줄 — 조회는 상품 단위로만 집계해 없다(「–」)")
+    public record OptionRow(
+            @Schema(description = "옵션 ID — 지워진 옵션은 null", example = "9101", nullable = true) Long variantId,
+            @Schema(description = "옵션명", example = "무기자차") String optionName,
+            @Schema(description = "옵션가(원) — 공구가에 더해지는 금액 「+0원」", example = "0", nullable = true) Integer extraPrice,
+            @Schema(description = "주문(건) — 한 주문에 두 옵션이 들면 둘 다 센다", example = "152") long orders,
+            @Schema(description = "확정 수량(개)", example = "132") long confirmedQuantity,
+            @Schema(description = "확정 거래액(원)", example = "2640000") long confirmedAmount,
+            @Schema(description = "판매 리워드(원) — 계약 기준", example = "264000") long rewardAmount,
+            @Schema(description = "상품 안 비중(%) = 확정 수량 ÷ 그 상품 확정 수량", example = "60.0", nullable = true) Double ratioInProduct) {
     }
 
     @Schema(name = "CreatorPerformanceHighlights",

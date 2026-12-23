@@ -1,5 +1,6 @@
 package showroomz.api.seller.performance.service;
 
+import showroomz.domain.performance.type.PerformanceStage;
 import com.querydsl.core.Tuple;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -8,6 +9,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import showroomz.api.seller.groupbuy.service.GroupBuyAccessGuard;
+import showroomz.api.common.performance.report.PerformanceReportPdf;
 import showroomz.api.seller.performance.dto.SellerPerformanceDto;
 import showroomz.domain.groupbuy.entity.GroupBuy;
 import showroomz.domain.groupbuy.repository.GroupBuyRepository;
@@ -15,6 +17,7 @@ import showroomz.domain.market.entity.Market;
 import showroomz.domain.performance.repository.GroupBuyCostRepository;
 import showroomz.domain.performance.repository.PerformanceGroupBuyQueryRepository;
 import showroomz.domain.performance.service.GroupBuyPerformanceReader;
+import showroomz.domain.performance.service.PerformanceDetailFacts;
 import showroomz.domain.performance.service.PerformanceFacts;
 import showroomz.domain.performance.type.GroupBuyPerformanceSort;
 import showroomz.domain.performance.type.PerformanceStatus;
@@ -56,9 +59,21 @@ public class SellerPerformanceQueryService {
 
     // ------------------------------------------------------------------ 목록(3-2)
 
-    public SellerPerformanceDto.ListPage getList(String sellerEmail, Set<PerformanceStatus> statuses, String keyword,
+    public SellerPerformanceDto.ListPage getList(String sellerEmail, Set<PerformanceStage> stages,
+                                                 Set<PerformanceStatus> requested, String keyword,
                                                  GroupBuyPerformanceSort sort, PagingRequest paging) {
         Market market = accessGuard.resolve(sellerEmail).market();
+        Set<PerformanceStatus> statuses = requested;
+        if (stages != null && !stages.isEmpty()) {
+            // 화면은 묶음(3종)으로 거른다. 옛 상태값과 같이 오면 둘 다 만족하는 것만.
+            statuses = PerformanceStage.statusesOf(stages);
+            if (requested != null && !requested.isEmpty()) {
+                statuses.retainAll(requested);
+            }
+            if (statuses.isEmpty()) {
+                return new SellerPerformanceDto.ListPage(List.of(), new PaginationInfo(Page.empty(pageable(paging))), null);
+            }
+        }
         Page<GroupBuy> page = queryRepository.searchForMarket(market.getId(), statuses, keyword,
                 sort == null ? GroupBuyPerformanceSort.ENDED_DESC : sort, pageable(paging));
         Map<Long, PerformanceFacts> rows = reader.readRows(page.getContent());
@@ -107,8 +122,28 @@ public class SellerPerformanceQueryService {
     public SellerPerformanceDto.Detail getDetail(String sellerEmail, Long groupBuyId) {
         Market market = accessGuard.resolve(sellerEmail).market();
         GroupBuy groupBuy = loadListed(groupBuyId, market);
-        return assembler.detail(groupBuy, reader.read(groupBuy),
+        return assembler.detail(groupBuy, reader.readDetail(groupBuy),
                 costRepository.findWithItemsByGroupBuyId(groupBuyId).orElse(null));
+    }
+
+    /**
+     * 성과 보고서 재료(63 설계서 6절) — 정산 완료에서만. 그리는 일(Chromium)은 이 트랜잭션 밖에서 한다.
+     *
+     * @param includeProfitability 「원가 · 수익 쪽 넣기」 — 개당 원가를 모두 입력해 수익이 계산될 때만
+     */
+    public PerformanceReportPdf.Source getReportSource(String sellerEmail, Long groupBuyId, boolean includeProfitability) {
+        Market market = accessGuard.resolve(sellerEmail).market();
+        GroupBuy groupBuy = loadListed(groupBuyId, market);
+        PerformanceDetailFacts facts = reader.readDetail(groupBuy);
+        SellerPerformanceDto.Detail detail = assembler.detail(groupBuy, facts,
+                costRepository.findWithItemsByGroupBuyId(groupBuyId).orElse(null));
+        if (!detail.report().available()) {
+            throw new BusinessException(ErrorCode.PERFORMANCE_REPORT_NOT_READY);
+        }
+        if (includeProfitability && !detail.report().profitabilityAvailable()) {
+            throw new BusinessException(ErrorCode.PERFORMANCE_REPORT_COST_REQUIRED);
+        }
+        return SellerPerformanceReportBuilder.build(groupBuy, facts, detail, includeProfitability, LocalDateTime.now());
     }
 
     /** 내 브랜드 · 모집단 안의 공구 — 아니면 404(남의 공구 · 진행 중 · 중단 · 판매 0건의 존재를 알리지 않는다). */

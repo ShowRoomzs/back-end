@@ -70,8 +70,23 @@ public record SellerClaimListItem(
         @Schema(description = "종결일시", nullable = true) LocalDateTime completedAt,
         Actions actions,
         @Schema(description = "행 확장(▸) — 그 하위주문의 항목 전체. 신청분과 살아 있는 분이 갈린다") List<OrderItem> orderItems,
-        @Schema(example = "3개 항목 중 1개 신청") String orderSummary
+        @Schema(example = "3개 항목 중 1개 신청") String orderSummary,
+        @Schema(description = "반려 이의 — 이의가 있었거나 기한이 멈췄을 때만, 그 외 null", nullable = true) Dispute dispute
 ) {
+
+    /** 반려 이의(1220 수정계획 4-2) — 문의 원문은 브랜드에 내리지 않는다. */
+    @Schema(name = "SellerClaimDispute")
+    public record Dispute(
+            @Schema(description = "소비자가 이 건에 이의를 제기했다", example = "true") boolean filed,
+            @Schema(description = "가장 최근 이의 접수 시각", nullable = true) LocalDateTime filedAt,
+            @Schema(description = "운영팀이 이의를 인용해 환불로 닫았다 — 결과 라벨 「환불 완료 · 반려 이의 인용」", example = "false")
+            boolean accepted,
+            @Schema(description = "인용 시각", nullable = true) LocalDateTime acceptedAt,
+            @Schema(description = "재발송비 결제 기한 · 미결제 고지 · 보관 기한이 멈췄다. 박스 단위라 **같은 박스의 다른 건에 걸린 이의로도 멈춘다**(그때 "
+                    + "`filed`는 false). 멈춘 동안 `reshipFee.dueAt` · `storage.storageDueAt`은 멈추기 전 값이고, 이의가 끝나면 멈췄던 날수만큼 늘어난다",
+                    example = "true") boolean deadlinePaused
+    ) {
+    }
 
     /** 회수 묶음(박스) — 같은 요청의 클레임들이 회수 송장 하나를 나눠 갖는다. */
     @Schema(name = "SellerClaimCollection")
@@ -115,7 +130,7 @@ public record SellerClaimListItem(
     public record Outcome(
             @Schema(description = "REFUND_PENDING · RESHIPPING · REFUNDED · EXCHANGED · REJECTED · CANCELLED", example = "REFUNDED")
             String code,
-            @Schema(example = "환불 완료") String label,
+            @Schema(description = "반려 이의 인용으로 닫혔으면 「환불 완료 · 반려 이의 인용」(code 는 REFUNDED)", example = "환불 완료") String label,
             @Schema(description = "종결됐는가 — 환불 대기 · 재발송 중은 false", example = "true") boolean finalized
     ) {
     }

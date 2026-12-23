@@ -55,6 +55,7 @@ public class AdminEvidenceRows {
                 .stream().collect(Collectors.toMap(Settlement::getId, Function.identity()));
 
         List<AdminSettlementDto.EvidenceItem> items = new ArrayList<>();
+        java.time.LocalDate today = showroomz.global.utils.KstDates.today();
         long verifyPending = 0;
         long issuePending = 0;
         long payoutBlocked = 0;
@@ -76,7 +77,8 @@ public class AdminEvidenceRows {
                     s.getContract().getTitle(), d.getType().isBrandInvoice() ? s.getMarket().getMarketName()
                     : s.getCreator().getShowroomName(), s.getCreatorBusinessType(), d.getType().name(),
                     d.getType().getLabel(), d.getType().getDirection(), d.getSubmittedAt(), d.getDueDate(),
-                    d.getStatus().name(), d.getStatus().getLabel(), blocking ? "BLOCKING" : "NONE"));
+                    d.getStatus().name(), d.statusLabel(today), blocking ? "BLOCKING" : "NONE",
+                    d.isSubmitOverdue(today)));
         }
         Comparator<AdminSettlementDto.EvidenceItem> byDue = Comparator.comparing(AdminSettlementDto.EvidenceItem::dueAt,
                         Comparator.nullsLast(Comparator.naturalOrder()))

@@ -1,5 +1,8 @@
 package showroomz.api.seller.changerequest.service;
 
+import showroomz.domain.member.seller.service.RepresentativeBirthdates;
+import showroomz.global.utils.KstDates;
+import showroomz.global.utils.PersonalDataCipher;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
@@ -39,22 +42,30 @@ public class BrandChangeRequestService {
     private static final Set<ChangeRequestField> SETTLEMENT_ACCOUNT_FIELDS =
             Set.of(ChangeRequestField.BANK_CODE, ChangeRequestField.ACCOUNT_NUMBER, ChangeRequestField.ACCOUNT_HOLDER);
     private static final String ACCOUNT_NUMBER_PATTERN = "^\\d{10,16}$";
+    /**
+     * 브랜드가 더는 변경 요청으로 낼 수 없는 항목 — 브랜드명은 브랜드 프로필에서 바로 바꾼다(Y-15 · 12.15 대표 결정).
+     * enum 에서 지우지 않는 것은 이미 들어온 요청의 표시 · 승인 반영(`BrandChangeRequestApplier`) 때문이다.
+     */
+    private static final Set<ChangeRequestField> RETIRED_FIELDS = Set.of(ChangeRequestField.MARKET_NAME);
 
     private final SellerRepository sellerRepository;
     private final MarketRepository marketRepository;
     private final ChangeRequestRepository changeRequestRepository;
     private final BankRepository bankRepository;
     private final ChangeRequestCodeGenerator codeGenerator;
+    private final PersonalDataCipher cipher;
 
     public List<ChangeRequestFieldOption> getFields(String sellerEmail, ChangeRequestType type) {
         requireBrandType(type);
         Market market = getMyMarket(sellerEmail);
         Seller seller = market.getSeller();
-        return ChangeRequestField.of(type).stream()
+        return submittableFields(type).stream()
                 .map(field -> ChangeRequestFieldOption.builder()
                         .fieldKey(field)
                         .label(field.getLabel())
-                        .currentValue(ChangeRequestFieldResolver.currentValue(field, seller, market))
+                        .currentValue(field == ChangeRequestField.REPRESENTATIVE_BIRTHDATE
+                                ? RepresentativeBirthdates.display(birthdateOf(seller))
+                                : ChangeRequestFieldResolver.currentValue(field, seller, market))
                         .build())
                 .toList();
     }
@@ -90,9 +101,14 @@ public class BrandChangeRequestService {
                 request.getEvidenceFileUrl(), request.getEvidenceFileName(), request.getEvidenceFileSize());
 
         int sortOrder = 0;
-        for (ChangeRequestField field : ChangeRequestField.of(type)) {
+        for (ChangeRequestField field : submittableFields(type)) {
             ChangeRequestItemRequest item = findItem(request.getItems(), field);
             if (item == null) {
+                continue;
+            }
+            if (field == ChangeRequestField.REPRESENTATIVE_BIRTHDATE) {
+                addBirthdate(changeRequest, seller, item.getRequestedValue(), sortOrder++,
+                        findItem(request.getItems(), ChangeRequestField.REPRESENTATIVE_NAME) != null);
                 continue;
             }
             String currentValue = ChangeRequestFieldResolver.currentValue(field, seller, market);
@@ -137,6 +153,38 @@ public class BrandChangeRequestService {
         changeRequest.acknowledge();
     }
 
+    /**
+     * 대표자 생년월일(1220 V-4) — 항목 행에는 마스킹만, 원문은 요청 행의 암호문에. 대표자명과 함께 온 값은 지금과 같아도 받는다(개명이면
+     * 생년월일은 그대로다).
+     */
+    private void addBirthdate(ChangeRequest changeRequest, Seller seller, String input, int sortOrder, boolean withName) {
+        String requested = normalizeBirthdate(input);
+        String current = birthdateOf(seller);
+        if (requested.equals(current) && !withName) {
+            throw new BusinessException(ErrorCode.CHANGE_REQUEST_VALUE_UNCHANGED);
+        }
+        changeRequest.addItem(ChangeRequestField.REPRESENTATIVE_BIRTHDATE, RepresentativeBirthdates.mask(current),
+                RepresentativeBirthdates.mask(requested), sortOrder);
+        changeRequest.attachRepresentativeBirthdate(cipher.encrypt(requested));
+    }
+
+    private static String normalizeBirthdate(String input) {
+        String normalized;
+        try {
+            normalized = RepresentativeBirthdates.normalize(input, KstDates.today());
+        } catch (BusinessException e) {
+            normalized = null;
+        }
+        if (normalized == null) {
+            throw new BusinessException(ErrorCode.INVALID_BIRTHDAY_FORMAT, "생년월일 8자리를 입력해 주세요. (예: 19850315)");
+        }
+        return normalized;
+    }
+
+    private String birthdateOf(Seller seller) {
+        return seller.getRepresentativeBirthdateEnc() == null ? null : cipher.decrypt(seller.getRepresentativeBirthdateEnc());
+    }
+
     private ChangeRequest getOwnedRequest(String sellerEmail, Long requestId) {
         Market market = getMyMarket(sellerEmail);
         ChangeRequest changeRequest = changeRequestRepository.findById(requestId)
@@ -146,6 +194,10 @@ public class BrandChangeRequestService {
             throw new BusinessException(ErrorCode.CHANGE_REQUEST_ACCESS_DENIED);
         }
         return changeRequest;
+    }
+
+    private static List<ChangeRequestField> submittableFields(ChangeRequestType type) {
+        return ChangeRequestField.of(type).stream().filter(field -> !RETIRED_FIELDS.contains(field)).toList();
     }
 
     /** 셀러 API 는 브랜드 유형(M1 · M2)만 받는다 — 인플루언서 사업자 구분 변경 유형으로 요청을 만들 수 없다(16 설계서 1-12). */
@@ -160,9 +212,14 @@ public class BrandChangeRequestService {
             throw new BusinessException(ErrorCode.CHANGE_REQUEST_ITEMS_REQUIRED);
         }
         for (ChangeRequestItemRequest item : request.getItems()) {
-            if (!ChangeRequestField.of(type).contains(item.getFieldKey())) {
+            if (!submittableFields(type).contains(item.getFieldKey())) {
                 throw new BusinessException(ErrorCode.CHANGE_REQUEST_FIELD_NOT_ALLOWED);
             }
+        }
+        if (findItem(request.getItems(), ChangeRequestField.REPRESENTATIVE_NAME) != null
+                && findItem(request.getItems(), ChangeRequestField.REPRESENTATIVE_BIRTHDATE) == null) {
+            throw new BusinessException(ErrorCode.CHANGE_REQUEST_ITEMS_REQUIRED,
+                    "대표자명을 바꿀 때는 대표자 생년월일도 함께 입력해 주세요.");
         }
         if (type == ChangeRequestType.SETTLEMENT_ACCOUNT) {
             Set<ChangeRequestField> submitted = request.getItems().stream()

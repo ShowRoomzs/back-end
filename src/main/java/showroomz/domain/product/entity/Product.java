@@ -86,6 +86,15 @@ public class Product {
     @Column(name = "product_notice", columnDefinition = "json")
     private String productNotice;
 
+    /** 고시 양식(수정요청 AE · 64 설계서) — {@link #productNotice} 의 칸 구성을 정한다. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "notice_type", nullable = false, length = 40)
+    private showroomz.domain.product.type.ProductNoticeType noticeType = showroomz.domain.product.type.ProductNoticeType.COSMETICS;
+
+    /** 소분류 기본과 다른 양식을 브랜드가 직접 골랐다 — 공구 전 검토에서 운영팀이 본다. */
+    @Column(name = "notice_type_overridden", nullable = false)
+    private boolean noticeTypeOverridden;
+
     @Column(name = "description", columnDefinition = "text")
     private String description;
 
@@ -94,6 +103,10 @@ public class Product {
 
     @Column(name = "modified_at")
     private Instant modifiedAt;
+
+    /** 브랜드가 삭제한 시각(1220 수정계획 6-1). 주문 · 계약이 옵션을 참조해 행은 남기고 숨긴다. 삭제 전이면 null. */
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
 
     // 상품 번호 (SRZ-YYYYMMDD-XXX 형식)
     @Column(name = "product_number", unique = true, length = 50)
@@ -107,6 +120,16 @@ public class Product {
 
     @OneToMany(mappedBy = "product", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<ProductVariant> variants = new ArrayList<>();
+
+    /** 삭제 = 숨김. 미진열로 함께 내려 소비자 목록 · 검색 · 결제에서 바로 빠지게 한다. */
+    public void markDeleted(Instant now) {
+        this.deletedAt = now;
+        this.displayStatus = ProductDisplayStatus.HIDDEN;
+    }
+
+    public boolean isDeleted() {
+        return deletedAt != null;
+    }
 
     @PrePersist
     protected void onCreate() {

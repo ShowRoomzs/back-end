@@ -12,6 +12,7 @@ import org.springframework.http.ResponseEntity;
 import showroomz.api.app.auth.DTO.ErrorResponse;
 import showroomz.api.seller.performance.dto.SellerPerformanceDto;
 import showroomz.domain.performance.type.GroupBuyPerformanceSort;
+import showroomz.domain.performance.type.PerformanceStage;
 import showroomz.domain.performance.type.PerformanceStatus;
 import showroomz.global.dto.PagingRequest;
 
@@ -44,7 +45,8 @@ public interface SellerPerformanceControllerDocs {
                     **권한:** SELLER
 
                     **파라미터**
-                    - `status` — `AGGREGATING`(집계 중) · `REVIEWING`(정산 확인 중) · `ADJUSTING`(조정 협의) · `PAYOUT_SCHEDULED`(지급 예정) · `PAID`(지급 완료) 복수 · 생략 시 전부
+                    - `stage` — `AGGREGATING`(집계 중 = 주문 처리 · 정산 확인 기간) · `ADJUSTING`(조정 협의) · `SETTLED`(정산 완료 = 정산 확정 이후) 복수 · 생략하면 전체. **화면은 이 값으로 거릅니다**(1220 T-2). 기간 필터는 없습니다(종료된 공구 전체)
+                    - `status` — [옛 값] `AGGREGATING`(집계 중) · `REVIEWING`(정산 확인 중) · `ADJUSTING`(조정 협의) · `PAYOUT_SCHEDULED`(지급 예정) · `PAID`(지급 완료) 복수 · 생략 시 전부
                     - `keyword` — 공구명 · 인플루언서 쇼룸명 부분 일치
                     - `sort` — `ENDED_DESC`(종료일 최신순 · 기본) · `SALES_DESC`(확정 거래액 높은순 · 집계 중 행은 맨 뒤)
                     - `page`(1부터) · `size`(기본 20 · 1~100)
@@ -65,7 +67,8 @@ public interface SellerPerformanceControllerDocs {
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_FORBIDDEN)))
     })
     ResponseEntity<SellerPerformanceDto.ListPage> getList(
-            @Parameter(description = "상태 필터(복수)", example = "PAID") Set<PerformanceStatus> status,
+            @Parameter(description = "화면 상태 필터(복수)", example = "SETTLED") Set<PerformanceStage> stage,
+            @Parameter(description = "[옛 값] 상태 6종 필터(복수)", example = "PAID") Set<PerformanceStatus> status,
             @Parameter(description = "공구명 · 인플루언서 쇼룸명 부분 일치", example = "앰플") String keyword,
             @Parameter(description = "정렬 — ENDED_DESC(기본) · SALES_DESC", example = "ENDED_DESC") GroupBuyPerformanceSort sort,
             PagingRequest pagingRequest);
@@ -117,6 +120,10 @@ public interface SellerPerformanceControllerDocs {
                     정산 연결 `settlement.breakdown` 은 정산 관리(13) 분해 그대로입니다 — 이 화면은 돈을 계산하지 않습니다.
                     응답 버튼(동의 · 제안 · 반대)은 없습니다 — 조정 협의 응답은 이슈 스레드(`settlement.adjustment.threadId`)에서만 합니다.
                     원가(`cost`)는 이 응답에만 있고 인플루언서 · 운영자 API 에는 없습니다.
+
+                    **콘텐츠 성과 · 옵션별(1220 · AD)** — `daily.days[]` 는 공구 기간 하루 1줄(KST · 숫자 0 인 날 포함)이고 `hours` 24칸이 시간대 그래프입니다.
+                    화면의 날짜별 · 시간대별 주문 막대는 `postOrders`(게시물에서 이어진 주문), 보고서 일자별 표는 `orders`(전체)입니다. 옛 공구라 날짜별 조회 기록이 없으면
+                    `postViewsAvailable = false` 이고 조회 칸이 `null` 입니다. 옵션 줄은 `options[]` — 조회 · 전환율은 상품 단위로만 있어 「–」로 둡니다.
 
                     """ + FIGURE)
     @ApiResponses({
@@ -172,4 +179,34 @@ public interface SellerPerformanceControllerDocs {
             @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(
                     schema = @Schema(implementation = SellerPerformanceDto.CostRequest.class),
                     examples = @ExampleObject(value = COST_REQUEST))) SellerPerformanceDto.CostRequest request);
+
+    @Operation(summary = "성과 보고서 PDF 받기",
+            description = """
+                    [성과 보고서 다운로드] — 확정 수치를 A4 PDF 로 만들어 바로 내려 줍니다(저장하지 않음). 상세 응답 `report.available` 이 `true`(정산 완료)일 때만 버튼을 켭니다.
+
+                    **권한:** SELLER
+
+                    - `includeProfitability` — 「원가 · 수익 쪽 넣기」. 기본 `false`. `report.profitabilityAvailable` 이 `true` 일 때만 선택지를 보여 줍니다(계약 상품의 개당 원가를 모두 입력).
+                    - 파일명 `SHOWROOMZ_성과보고서_{공구번호}.pdf`(`Content-Disposition: attachment; filename*=UTF-8''…`). 쪽수는 상품 · 옵션 · 공구 기간에 따라 다릅니다.
+                    - 만드는 데 몇 초 걸립니다 — 누른 뒤 버튼에 진행 중 표시를 둡니다.
+
+                    **검사 순서:** 소유 · 모집단(404) → 정산 완료(409) → 원가 입력(409)
+                    """)
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "PDF 파일", content = @Content(mediaType = "application/pdf")),
+            @ApiResponse(responseCode = "401", description = "인증 실패",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_UNAUTHORIZED))),
+            @ApiResponse(responseCode = "403", description = "판매자 권한 없음",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_FORBIDDEN))),
+            @ApiResponse(responseCode = "404", description = "남의 공구 · 없음 · 모집단 밖 (`GROUP_BUY_NOT_FOUND`)",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_NOT_FOUND))),
+            @ApiResponse(responseCode = "409", description = "정산 완료 전 (`PERFORMANCE_REPORT_NOT_READY`) · 원가 미입력 (`PERFORMANCE_REPORT_COST_REQUIRED`)",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = {
+                            @ExampleObject(name = "정산 완료 전", value = ERR_REPORT_NOT_READY),
+                            @ExampleObject(name = "원가 미입력", value = ERR_REPORT_COST_REQUIRED)})),
+            @ApiResponse(responseCode = "503", description = "PDF 생성 실패 (`PERFORMANCE_REPORT_GENERATION_FAILED`)",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_REPORT_FAILED)))
+    })
+    ResponseEntity<byte[]> downloadReport(@Parameter(description = "공구 id", example = "55") Long groupBuyId,
+                                          @Parameter(description = "원가 · 수익 쪽 넣기", example = "false") boolean includeProfitability);
 }

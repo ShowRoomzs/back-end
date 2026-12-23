@@ -91,6 +91,14 @@ public class OrderDeliveryGroup extends BaseTimeEntity {
     @Column(name = "region_surcharge", nullable = false)
     private Integer regionSurcharge = 0;
 
+    /** 결제 시점 반품 배송비(편도 고정 · 요청 W-2) — null 이면 고정 금액 도입 전 주문이라 종전 규칙으로 계산한다({@code ClaimFeePolicy}). */
+    @Column(name = "return_delivery_fee")
+    private Integer returnDeliveryFee;
+
+    /** 결제 시점 교환 배송비(왕복 고정) — {@link #returnDeliveryFee}와 함께 채운다. */
+    @Column(name = "exchange_delivery_fee")
+    private Integer exchangeDeliveryFee;
+
     @Column(name = "market_name", length = 100)
     private String marketName;
 
@@ -113,6 +121,13 @@ public class OrderDeliveryGroup extends BaseTimeEntity {
      */
     @Column(name = "ship_due_at")
     private LocalDateTime shipDueAt;
+
+    /**
+     * 발송기한을 멈춘 시각(1220 수정계획 3-1) — 취소 요청을 검토하는 동안 남은 시간이 흐르지 않는다. 남은 시간은 저장하지 않고 이 시각과
+     * {@link #shipDueAt} 사이의 영업 시간으로 계산한다. 멈춘 사이 공구가 끝나 기한이 처음 정해지면 그 종료 시각으로 옮긴다. 멈춤이 아니면 null.
+     */
+    @Column(name = "ship_due_paused_at")
+    private LocalDateTime shipDuePausedAt;
 
     /** 이 주문에 적용된 발송 기한 N(영업일) — 주문 생성 때 마켓 설정의 스냅샷. 브랜드가 뒤에 바꿔도 그대로다. */
     @Column(name = "ship_due_business_days", nullable = false)
@@ -239,7 +254,10 @@ public class OrderDeliveryGroup extends BaseTimeEntity {
     public OrderDeliveryGroup(Order order, GroupBuy groupBuy, Market market, Integer productTotal, Integer deliveryFee,
                               Integer baseDeliveryFee, boolean freeShippingApplied, String marketName,
                               String groupBuyNumber, Integer shipDueBusinessDays, Integer freeShippingThreshold,
-                              showroomz.domain.order.type.DeliveryRegion deliveryRegion, Integer regionSurcharge) {
+                              showroomz.domain.order.type.DeliveryRegion deliveryRegion, Integer regionSurcharge,
+                              Integer returnDeliveryFee, Integer exchangeDeliveryFee) {
+        this.returnDeliveryFee = returnDeliveryFee;
+        this.exchangeDeliveryFee = exchangeDeliveryFee;
         // 지정하지 않으면 마켓 설정에서 — 결제 시점 값으로 고정한다(기-20).
         this.freeShippingThreshold = freeShippingThreshold != null ? freeShippingThreshold
                 : showroomz.domain.order.service.FreeShippingPolicy.thresholdOf(market);
@@ -280,6 +298,23 @@ public class OrderDeliveryGroup extends BaseTimeEntity {
         LocalDateTime reference = confirmPausedAt != null ? confirmPausedAt : now;
         long minutes = java.time.Duration.between(reference, base.plusDays(confirmDays)).toMinutes();
         return Math.max(0, (long) Math.ceil(minutes / (24.0 * 60)));
+    }
+
+    /** 취소 요청 접수 — 발송기한을 멈춘다. 공구 진행 중(기한 없음)이어도 표시해 둔다. 이미 멈췄으면 처음 시각을 지킨다. */
+    public void pauseShipDue(LocalDateTime now) {
+        if (shipDuePausedAt == null) {
+            shipDuePausedAt = now;
+        }
+    }
+
+    /** 멈춤 해제 — {@code newShipDueAt}은 남은 영업 시간을 다시 센 기한이다({@code ShipDuePolicy#resumedDueAt}). */
+    public void resumeShipDue(LocalDateTime newShipDueAt) {
+        this.shipDueAt = newShipDueAt;
+        this.shipDuePausedAt = null;
+    }
+
+    public boolean isShipDuePaused() {
+        return shipDuePausedAt != null;
     }
 
     public Long getGroupBuyId() {

@@ -148,7 +148,7 @@ class Design1021P0IntegrationTest extends SettlementTestSupport {
     }
 
     @Test
-    @DisplayName("기-07 — 검토 대기 계약에 서명 기한 제안값(공구 시작 3일 전 23:55) · 기-28 고정 지급비 시점 정의")
+    @DisplayName("기-07 — 검토 대기 계약에 서명 기한 제안값(공구 시작 3일 전 23:59:59 · K-3) · 기-28 고정 지급비 시점 정의")
     void signatureDeadlineSuggestionAndFixedFeeDescription() throws Exception {
         Contract contract = groupBuy.getContract();
         LocalDateTime startAt = LocalDateTime.now().plusDays(20).withHour(10).withMinute(0).withSecond(0).withNano(0);
@@ -157,7 +157,7 @@ class Design1021P0IntegrationTest extends SettlementTestSupport {
 
         adminGet("/v1/admin/contracts/" + contract.getId()).andExpect(status().isOk())
                 .andExpect(jsonPath("$.signature.deadlineSuggestedAt")
-                        .value(org.hamcrest.Matchers.startsWith(startAt.toLocalDate().minusDays(3) + "T23:55")))
+                        .value(org.hamcrest.Matchers.startsWith(startAt.toLocalDate().minusDays(3) + "T23:59:59")))
                 .andExpect(jsonPath("$.signature.deadlineOverdueWhileHeld").value(false));
 
         String trigger = jdbc.queryForObject("SELECT fixed_fee_trigger FROM contract WHERE contract_id = ?",

@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SHOWROOMZ 공동구매 계약서 양식 v1.5</title><style>
+*{box-sizing:border-box}
+html{background:#6b6d72}
+body{margin:0;font-family:"Malgun Gothic","맑은 고딕","Apple SD Gothic Neo","Noto Sans CJK KR",sans-serif;font-size:9.3pt;line-height:1.5;color:#000}
+.bar{position:sticky;top:0;z-index:50;background:#24262b;color:#e9eaec;padding:10px 20px;display:flex;align-items:center;gap:18px;flex-wrap:wrap;font-size:12px}
+.bar strong{font-size:13px;color:#fff}
+.bar .tag{background:#3d4046;border-radius:3px;padding:2px 7px;color:#c9cbd0}
+.bar label{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.wrap{padding:26px 0 60px}
+.sheet{width:210mm;margin:0 auto 18px;padding:17mm 18mm 16mm;background:#fff;box-shadow:0 2px 14px rgba(0,0,0,.38)}
+h1.doc{text-align:center;font-size:15pt;font-weight:700;letter-spacing:7px;margin:0 0 2mm}
+h1.doc.small{font-size:14pt;letter-spacing:5px;margin-bottom:4mm}
+.doc-sub{text-align:center;font-size:8.2pt;color:#555;margin-bottom:5mm}
+h2.art{font-size:10pt;font-weight:700;margin:4.5mm 0 1.4mm;padding-bottom:.9mm;border-bottom:.8pt solid #222;break-after:avoid}
+p{margin:0 0 1.2mm;text-align:justify}
+ol.cl{margin:0;padding-left:6.5mm}
+ol.cl>li{margin-bottom:1mm}
+ol.ho{margin:1mm 0 0;padding-left:6mm;list-style:none;counter-reset:ho}
+ol.ho>li{counter-increment:ho;margin-bottom:.6mm}
+ol.ho>li::before{content:counter(ho) ". ";}
+.lead{margin:4mm 0 2mm}
+table{width:100%;border-collapse:collapse;margin:1.6mm 0 2mm;font-size:8.7pt}
+th,td{border:.5pt solid #8a8a8a;padding:1mm 2mm;vertical-align:middle}
+th{background:#efefef;font-weight:700;text-align:center;line-height:1.3}
+td.l{text-align:left}td.c{text-align:center}td.r{text-align:right}
+td.lab{background:#f6f6f6;font-weight:700;text-align:center;white-space:nowrap}
+table.prod{font-size:8.3pt;break-inside:avoid}
+tr{break-inside:avoid}
+.v{padding:0 1px;border-radius:1.5px}
+body.hl .v{background:#fff3c4;box-shadow:0 0 0 .5pt #e3c34d inset}
+body.hl .v::after{content:attr(data-k);font-size:6.2pt;color:#8a6a00;vertical-align:super;margin-left:1px}
+.cond{border-left:2pt solid transparent;padding-left:0;margin:0}
+body.hl .cond{border-left-color:#e3a000;background:#fffdf3;padding-left:3mm}
+.cond-k{display:none;font-size:7.4pt;color:#8a6a00;font-weight:700;margin-bottom:.8mm}
+body.hl .cond-k{display:block}
+.signpage{break-before:page}
+.newart{break-inside:avoid}
+.signclose{text-align:center;font-size:10.2pt;margin:6mm 0 6mm}
+.sgrid{display:flex;gap:8mm}
+.sparty{flex:1;border:.8pt solid #555;padding:3mm 3.5mm 3.5mm}
+.sparty h4{margin:0 0 2mm;font-size:10pt;border-bottom:.5pt solid #999;padding-bottom:1.6mm}
+.sparty dl{margin:0;font-size:8.4pt}
+.sparty dl div{display:flex;margin-bottom:1mm}
+.sparty dt{width:16mm;flex:none;color:#444;font-weight:700}
+.sparty dd{margin:0;flex:1;word-break:break-all}
+.sslot{margin-top:3mm;height:21mm;border:.5pt solid #9a9a9a;position:relative}
+.sslot .cap{position:absolute;right:2.5mm;bottom:1.8mm;font-size:8.4pt;color:#555}
+.drow{display:flex;align-items:center;gap:2.5mm;margin-top:2.5mm}
+.drow span{font-size:9pt;font-weight:700;white-space:nowrap}
+.msfield{flex:1;border:.5pt solid #9a9a9a;height:8mm;position:relative}
+.ms{display:none}
+body.hl .newart{background:#eef3ff;box-shadow:0 0 0 .5pt #8fa8e8 inset;padding:0 2mm 1mm}
+body.hl .newart h2.art::after{content:"  [당사 추가 · 2026.12.04 확정]";font-size:7pt;color:#3b5bdb}
+td.memo{white-space:pre-line}
+body.ms .sslot .ms{display:flex;position:absolute;inset:2mm 2mm 6mm 2mm;border:1pt dashed #c9a227;background:rgba(245,179,1,.1);align-items:center;justify-content:center;font-size:7.6pt;color:#8a6a00;font-weight:700;text-align:center}
+body.ms .msfield .ms{display:flex;position:absolute;inset:1mm;border:1pt dashed #c9a227;background:rgba(245,179,1,.1);align-items:center;justify-content:center;font-size:7.4pt;color:#8a6a00;font-weight:700}
+.ack{margin-top:5mm;border:.8pt solid #555;padding:3mm 3.5mm}
+.ack h4{margin:0 0 1.8mm;font-size:10pt}
+.ack p{font-size:8.4pt}
+.ackrow{display:flex;align-items:flex-start;gap:3mm;margin-top:2mm}
+.ackbox{width:7mm;height:7mm;flex:none;border:.6pt solid #777;position:relative}
+body.ms .ackbox .ms{display:block;position:absolute;inset:-.6pt;border:1pt dashed #c9a227;background:rgba(245,179,1,.14)}
+.ackrow span{font-size:8.4pt;padding-top:.6mm}
+.note{font-size:8pt;color:#333;background:#f5f5f5;border:.5pt solid #c9c9c9;padding:1.8mm 2.4mm;margin-top:5mm}
+@page{size:A4;margin:17mm 18mm 16mm}
+@media print{
+  html,body{background:#fff}
+  .bar{display:none!important}
+  .wrap{padding:0}
+  .sheet{width:auto;margin:0;padding:0;box-shadow:none}
+}
+@media (max-width:900px){.sheet{width:100%;padding:18px 16px}.sgrid{flex-direction:column}}
+</style></head>
+<body class="hl ms">
+<div class="bar"><strong>SHOWROOMZ 공동구매 계약서 양식</strong><span class="tag">v1.5 · 변호사 문안(2026.11) + 대표 확정(2026.12.04 · 12.10 · 12.20)</span>
+<label><input type="checkbox" id="t1" checked> 치환 변수 표시</label>
+<label><input type="checkbox" id="t2" checked> 모두싸인 입력란 영역 표시</label>
+<span class="tag">인쇄 시 두 표시는 자동 제거</span></div>
+<div class="wrap">
+<section class="sheet">
+  <h1 class="doc">공동구매 계약서</h1>
+  <div class="doc-sub">계약번호 <span class="v" data-k="계약번호">CTR-20260813-017</span> · 제출본 기준 <span class="v" data-k="제출본일시">2026년 08월 13일 16:52</span></div>
+  
+<table class="party">
+  <colgroup><col style="width:30mm"><col><col></colgroup>
+  <thead><tr><th>구분</th><th>갑(브랜드)</th><th>을(인플루언서)</th></tr></thead>
+  <tbody>
+    <tr><td class="lab">상호 / 성명</td><td><span class="v" data-k="브랜드_상호">주식회사 글로우랩</span></td><td><span class="v" data-k="인플루언서_성명">김지민</span></td></tr>
+    <tr><td class="lab">대표자 / 활동명</td><td><span class="v" data-k="브랜드_대표자">박서연</span></td><td><span class="v" data-k="인플루언서_활동명">글로우_지민</span></td></tr>
+    <tr><td class="lab">사업자등록번호</td><td><span class="v" data-k="브랜드_사업자등록번호">214-88-01234</span></td><td><span class="v" data-k="인플루언서_사업자등록번호|비사업자면 해당 없음(개인)">해당 없음 (개인)</span></td></tr>
+    <tr><td class="lab">주소</td><td><span class="v" data-k="브랜드_주소">서울특별시 강남구 테헤란로 152, 7층</span></td><td><span class="v" data-k="인플루언서_주소">서울특별시 마포구 양화로 45, 3층</span></td></tr>
+    <tr><td class="lab">SNS 계정</td><td><span class="v" data-k="브랜드_SNS|없으면 —">@glowlab.official</span></td><td>@<span class="v" data-k="인플루언서_인스타그램">glow_jimin</span></td></tr>
+    <tr><td class="lab">연락처</td><td><span class="v" data-k="브랜드_담당자명">이수민</span> · <span class="v" data-k="브랜드_연락처">02-1234-5678</span><br><span class="v" data-k="브랜드_이메일">contact@glowlab.co.kr</span></td>
+        <td><span class="v" data-k="인플루언서_연락처">010-2345-6789</span><br><span class="v" data-k="인플루언서_이메일">jimin@example.com</span></td></tr>
+  </tbody>
+</table>
+  <p class="lead">브랜드(이하 "갑")와 인플루언서(이하 "을")는 SHOWROOMZ 플랫폼(이하 "플랫폼")에서 진행하는 공동구매와 그에 따른 콘텐츠 제작 및 게시에 관하여 아래와 같이 공동구매 계약(이하 "본 계약")을 체결한다.</p>
+  <h2 class="art">제1조 (목적)</h2>
+<p>본 계약은 을이 갑의 상품을 추천하는 콘텐츠를 제작 및 게시하고, 갑이 플랫폼에서 그 상품을 공동구매 방식으로 판매하는 데 필요한 갑과 을의 권리와 의무를 정한다.</p>
+<h2 class="art">제2조 (당사자와 플랫폼의 지위)</h2>
+<ol class="cl"><li>본 계약의 당사자는 갑과 을이다. 플랫폼을 운영하는 쇼룸즈는 통신판매중개자로서 본 계약의 당사자가 아니다.</li><li>갑은 소비자와 매매계약을 체결하는 판매자이고, 을은 상품을 추천하는 콘텐츠를 제작 및 게시하는 추천인이다.</li><li>갑과 을 사이에서 상품의 품질 · 하자, 배송 및 표시 · 광고에 대한 책임은 갑이 진다. 다만 제13조 제3항 및 제14조 제3항에 따라 을이 책임지는 부분은 그러하지 아니하다.</li><li>제3항은 갑과 을 사이의 책임 분담을 정한 것이며, 관계 법령에 따라 플랫폼이 소비자에게 지는 의무에는 영향을 미치지 아니한다.</li></ol>
+<h2 class="art">제3조 (계약의 성립)</h2>
+<ol class="cl"><li>본 계약은 갑과 을이 모두 전자서명을 마친 때에 성립한다.</li><li><span class="v" data-k="서명기한">2026년 08월 20일 23:55</span>까지 어느 한쪽이라도 서명하지 아니하면 본 계약은 성립하지 아니하며, 갑과 을은 이를 이유로 서로 책임을 묻지 아니한다.</li></ol>
+<h2 class="art">제4조 (공동구매 기간)</h2>
+<ol class="cl"><li>공동구매명: <span class="v" data-k="공구명">가을 앰플 신제품 공구</span></li><li>기간: <span class="v" data-k="공구_시작일시">2026년 09월 01일 10:00</span>부터 <span class="v" data-k="공구_종료일시">2026년 09월 14일 23:59</span>까지</li></ol>
+<h2 class="art">제5조 (대상 상품)</h2>
+
+<table class="prod">
+  <thead><tr><th>상품명</th><th style="width:19mm">정가<br>(원)</th><th style="width:27mm">공구가<br>(원, 부가세 포함)</th>
+  <th style="width:16mm">리워드율<br>(%)</th><th style="width:20mm">1개당<br>리워드(원)</th><th style="width:36mm">옵션</th><th style="width:17mm">최소<br>물량(개)</th></tr></thead>
+  <tbody><tr><td class="l" rowspan="2"><span class="v" data-k="상품명[1]">글로우 세럼 앰플 30ml</span></td><td class="r" rowspan="2"><span class="v" data-k="정가[1]">38,000</span></td><td class="r" rowspan="2"><span class="v" data-k="공구가[1]">29,900</span></td><td class="c" rowspan="2"><span class="v" data-k="리워드율[1]">12.0</span></td><td class="r"><span class="v" data-k="개당리워드[1-1]">3,588</span></td><td class="l"><span class="v" data-k="옵션명[1-1]">기본</span></td><td class="r"><span class="v" data-k="최소물량[1-1]">200</span></td></tr><tr><td class="r"><span class="v" data-k="개당리워드[1-2]">3,948</span></td><td class="l"><span class="v" data-k="옵션명[1-2]">리미티드 패키지</span> (+<span class="v" data-k="옵션추가금[1-2]|0원이면 생략">3,000</span>원)</td><td class="r"><span class="v" data-k="최소물량[1-2]">100</span></td></tr><tr><td class="l" rowspan="2"><span class="v" data-k="상품명[2]">글로우 리페어 크림 50ml</span></td><td class="r" rowspan="2"><span class="v" data-k="정가[2]">45,000</span></td><td class="r" rowspan="2"><span class="v" data-k="공구가[2]">35,900</span></td><td class="c" rowspan="2"><span class="v" data-k="리워드율[2]">10.0</span></td><td class="r"><span class="v" data-k="개당리워드[2-1]">3,590</span></td><td class="l"><span class="v" data-k="옵션명[2-1]">무향</span></td><td class="r"><span class="v" data-k="최소물량[2-1]">120</span></td></tr><tr><td class="r"><span class="v" data-k="개당리워드[2-2]">3,590</span></td><td class="l"><span class="v" data-k="옵션명[2-2]">라벤더향</span></td><td class="r"><span class="v" data-k="최소물량[2-2]">80</span></td></tr></tbody>
+</table><ol class="cl"><li>정가, 공구가 및 리워드율은 상품별로, 최소 물량은 옵션별로 정한다.</li><li>공구가는 부가가치세를 포함한 소비자 판매가로서 정가를 넘을 수 없다.</li><li>표의 1개당 리워드는 공구가(옵션 추가금 포함)에 리워드율을 곱한 참고 금액이며, 실제 리워드는 제6조에 따라 산정한다.</li><li>갑은 공동구매 기간 동안 옵션별 최소 물량을 확보하여야 하며, 이를 확보하지 못하여 생기는 소비자 응대와 손해는 갑이 부담한다.</li><li>본 조의 상품, 옵션, 가격, 리워드율 및 최소 물량은 계약 성립 후 변경할 수 없다. 변경이 필요하면 갑과 을이 합의하여 본 계약을 해지하고 새 계약을 체결한다.</li><li>갑은 제시한 정가가 공동구매 시작 전 실제로 판매하던 가격임을 보증하며, 정가와 공구가를 비교한 할인 표시에 따른 표시 및 광고 책임은 갑이 진다.</li></ol>
+<h2 class="art">제6조 (리워드와 정산)</h2>
+<ol class="cl"><li>리워드는 대상 상품의 확정 거래액에 해당 상품의 리워드율을 곱한 금액으로 하며, 부가가치세를 포함한 금액이다.</li><li>확정 거래액은 공동구매 기간에 결제된 금액에서 취소 · 반품된 금액을 뺀 금액을 말한다.</li><li>플랫폼 수수료와 결제 수수료는 리워드에서 공제하지 아니한다.</li><li>을이 사업자가 아닌 경우 리워드는 관계 법령에 따라 원천징수한 세액(3.3%)을 뺀 금액으로 지급되고, 을이 사업자인 경우 을은 관계 법령에 따라 리워드에 대한 세금계산서를 발행한다.</li><li>취소되거나 반품된 주문에 대하여는 리워드가 발생하지 아니한다. 다만 리워드가 이미 지급된 후에 환불된 주문에 대하여는 을에게 지급된 리워드를 차감하지 아니하며, 그 금액은 갑이 부담한다.</li><li>정산 주기, 지급일 및 지급 방법은 제26조에 따라 플랫폼의 정산 정책에 따른다.</li></ol>
+<h2 class="art">제7조 (고정 지급비)</h2>
+<div class="cond"><div class="cond-k">분기 — 고정 지급비 0원이면 금액 「없음」 · 지급 기준일 「해당 없음」으로 인쇄(조문은 그대로)</div><ol class="cl"><li>갑은 을에게 고정 지급비 금 <span class="v" data-k="고정지급비_금액_한글">일백오십만</span>원(₩<span class="v" data-k="고정지급비_금액">1,500,000</span>)을 지급한다. 고정 지급비는 판매 실적과 관계없이 지급하며 리워드와 별개이다. 금액란에 "없음"으로 적은 경우 본 조는 적용하지 아니한다.</li><li>갑은 <span class="v" data-k="고정지급비_지급시점|4택 중 선택값(계약 체결 후 · 게시물 등록 후 · 공동구매 종료 후 · 정산 완료 후)">공동구매가 종료(중단을 포함한다)된 날</span>부터 7영업일 이내에 을이 지정한 계좌로 고정 지급비를 지급한다.</li><li>플랫폼은 고정 지급비를 보관 또는 중개하거나 그 지급을 보증하지 아니한다.</li><li>갑이 제2항의 기한까지 지급하지 아니하면 을은 본 계약을 근거로 갑에게 직접 지급을 청구할 수 있다. 이 경우 갑은 지급 기한의 다음 날부터 실제로 지급한 날까지 「상법」에서 정한 법정이율에 따른 지연손해금을 함께 지급한다. 플랫폼은 미지급금을 대신 회수하지 아니한다.</li><li>고정 지급비가 지급된 후 을이 제8조의 게시 의무를 이행하지 아니한 경우, 갑은 제19조 제2항에 따라 을에게 그 반환을 청구할 수 있다.</li><li>고정 지급비에 대하여 관계 법령에 따라 원천징수할 세액이 있는 경우 갑은 이를 뺀 금액을 지급한다.</li></ol></div>
+<h2 class="art">제8조 (콘텐츠 제작 및 게시)</h2>
+
+<table class="grid">
+  <thead><tr><th>채널</th><th>피드</th><th>릴스</th><th>스토리</th><th>게시 완료 기한</th><th>게시 유지</th><th>사전 검수</th></tr></thead>
+  <tbody><tr><td class="c">인스타그램</td><td class="c"><span class="v" data-k="게시_피드수">2</span>건</td><td class="c"><span class="v" data-k="게시_릴스수">1</span>건</td><td class="c"><span class="v" data-k="게시_스토리수">3</span>건</td>
+  <td class="c"><span class="v" data-k="게시완료기한">2026년 09월 14일</span></td><td class="c"><span class="v" data-k="게시유지기간|30일 · 60일 · 90일 중 선택값">30일</span></td><td class="c"><span class="v" data-k="브랜드사전검수">있음</span></td></tr>
+</tbody>
+</table><ol class="cl"><li>을은 게시 완료 기한까지 위 수량의 콘텐츠를 을의 인스타그램 계정에 게시한다. 기한까지 게시하지 아니한 수량은 미이행으로 본다.</li><li>사전 검수를 "있음"으로 정한 경우, 을은 게시 전에 콘텐츠 초안을 갑에게 제출한다. 갑이 초안을 받은 날부터 3영업일 이내에 회신하지 아니하면 승인한 것으로 본다.</li><li>을은 게시한 콘텐츠를 공동구매 종료일부터 위 표의 게시 유지 기간 동안 삭제하거나 비공개로 바꾸지 아니한다. 다만 스토리처럼 형식상 일정 시간이 지나면 노출이 끝나는 콘텐츠는 그러하지 아니하다.</li><li>갑과 을이 직접 이행 여부를 확인하며, 플랫폼은 이행 여부를 판정하지 아니한다.</li></ol>
+<h2 class="art">제9조 (2차 활용)</h2>
+
+<table class="grid">
+  <thead><tr><th style="width:30mm">2차 활용</th><th style="width:40mm">기간</th><th>범위</th></tr></thead>
+  <tbody><tr><td class="c"><span class="v" data-k="2차활용권|허용 / 불허">허용</span></td><td class="c"><span class="v" data-k="2차활용기간|N개월 / 무기한 · 불허면 —">12개월</span></td>
+  <td class="l"><span class="v" data-k="2차활용범위|빈 값이면 「따로 정하지 않음」 · 불허면 —">갑의 공식 인스타그램 및 자사몰 상세페이지</span></td></tr></tbody>
+</table><ol class="cl"><li>2차 활용을 '허용'으로 정한 경우, 을은 갑이 을이 제8조에 따라 게시한 콘텐츠를 위 기간 동안 2차로 활용하는 것을 허락한다. '불허'로 정한 경우 갑은 콘텐츠를 2차로 활용할 수 없다.</li><li>활용 범위는 위 표에서 정한 범위로 하며, 따로 정하지 않으면 갑이 직접 운영하는 채널로 한정한다. 유상 광고 소재로 쓰려면 을의 별도 동의를 받아야 한다.</li><li>갑은 콘텐츠의 본질적 내용을 바꾸어 활용할 수 없다.</li><li>갑은 본 조에 따른 활용 기간이 끝나면 콘텐츠 사용을 중단한다.</li><li>제1항의 허락에는 콘텐츠에 포함된 을의 초상 · 성명 · 음성을 본 조에서 정한 기간과 범위에서 이용하는 것이 포함된다.</li></ol>
+<h2 class="art">제10조 (최저가 판매)</h2>
+<ol class="cl"><li>갑은 공동구매 기간 동안 갑이 직접 운영하거나 판매 가격을 정하는 모든 판매 채널에서 대상 상품을 공구가보다 낮은 가격으로 판매하지 아니한다.</li><li>갑이 부담하거나 정한 쿠폰, 적립금 등으로 실제 구매가가 공구가보다 낮아지는 경우에도 제1항의 판매로 본다.</li><li>갑이 본 조를 위반한 경우 을은 본 계약을 해지할 수 있다.</li></ol>
+<h2 class="art">제11조 (단독 판매)</h2>
+<ol class="cl"><li>갑은 공동구매 기간 동안 대상 상품으로 다른 공동구매를 진행하지 아니한다.</li><li>제1항은 갑이 평소 운영하는 상시 판매 채널의 판매를 제한하지 아니한다.</li></ol>
+<h2 class="art">제12조 (샘플 제공)</h2>
+
+<table class="grid">
+  <thead><tr><th>샘플</th><th>구성</th></tr></thead>
+  <tbody><tr><td class="c"><span class="v" data-k="샘플제공|제공 · 제공 안 함">제공</span></td><td><span class="v" data-k="샘플구성|40자 · 빈 값이면 「따로 정하지 않음」 · 제공 안 함이면 「—」">글로우 세럼 앰플 30ml 본품 1개</span></td></tr>
+</tbody>
+</table><ol class="cl"><li>위 표에서 샘플을 "제공"으로 정한 경우, 갑은 콘텐츠 제작에 필요한 대상 상품의 샘플을 을에게 무상으로 제공하며, 그 대가를 정산 금액에서 차감하지 아니한다. 표에 구성을 적은 경우에는 그 구성에 따른다.</li><li>갑은 본 계약이 성립한 날부터 3영업일 이내에 샘플을 발송한다. 본 계약이 성립하기 전에 갑이 을에게 이미 보낸 샘플은 본 조에 따라 제공한 것으로 본다.</li><li>을은 제공받은 샘플을 다시 판매하지 아니한다.</li><li>샘플 배송비는 갑이 부담한다.</li><li>콘텐츠 제작에 드는 비용은 본 계약에서 따로 정한 경우를 제외하고 을이 부담한다.</li><li>위 표에서 샘플을 "제공 안 함"으로 정한 경우 제1항부터 제4항까지는 적용하지 아니한다.</li></ol>
+<h2 class="art">제13조 (표시 및 광고 기준 준수)</h2>
+<ol class="cl"><li>을은 콘텐츠를 제작 및 게시할 때 화장품법 등 관계 법령의 표시 · 광고 기준을 지킨다.</li><li>갑은 을에게 상품 정보와 표시 · 광고에 쓸 수 있는 문구를 제공하며, 그 정확성에 책임을 진다.</li><li>을이 갑이 제공하지 아니한 내용을 임의로 추가하여 생긴 손해와 행정 제재는 을이 부담하며, 이로 인하여 갑이 행정 제재를 받거나 손해를 입은 경우 을은 갑에게 그 손해를 배상한다.</li></ol>
+<h2 class="art">제14조 (대가관계 표시)</h2>
+<ol class="cl"><li>을은 「추천 · 보증 등에 관한 표시 · 광고 심사지침」에 따라 갑으로부터 경제적 대가를 받았다는 사실을 콘텐츠에 표시한다.</li><li>표시는 소비자가 쉽게 알아볼 수 있는 위치에 두며, '더보기' 등 접힌 영역 안에 두지 아니한다.</li><li>표시 누락으로 상대방이 행정 제재를 받거나 손해를 입은 경우, 표시 의무를 이행하지 아니한 당사자는 상대방에게 그 손해를 배상한다.</li></ol>
+<h2 class="art">제15조 (지식재산권)</h2>
+<ol class="cl"><li>을이 제작한 콘텐츠의 저작권은 을에게 있다. 갑은 제9조에서 정한 범위에서만 이를 이용할 수 있다.</li><li>갑의 상표와 제품 이미지에 관한 권리는 갑에게 있으며, 을은 본 계약의 이행에 필요한 범위에서 이를 사용할 수 있다.</li><li>갑과 을은 본 계약이 끝난 후 상대방의 상표나 성명 · 활동명을 사용하여 제휴 관계가 계속되는 것처럼 보이게 하지 아니한다. 다만 제9조에 따른 2차 활용은 그러하지 아니하다.</li></ol>
+<h2 class="art">제16조 (비밀유지의무)</h2>
+<ol class="cl"><li>갑과 을은 본 계약의 조건과 계약 이행 중 알게 된 상대방의 영업상 정보를 상대방의 동의 없이 제3자에게 공개하지 아니한다. 다만 제14조에 따른 표시와 법령에 따른 공개는 그러하지 아니하다.</li><li>본 조의 의무는 계약이 끝난 날부터 1년 동안 유지된다.</li></ol>
+<h2 class="art">제17조 (고객 응대와 상품 책임)</h2>
+<ol class="cl"><li>갑과 을 사이에서 주문, 배송, 교환 및 반품에 관한 소비자 응대는 갑이 책임진다.</li><li>을은 소비자 문의를 받으면 갑 또는 플랫폼 고객센터로 안내한다. 을에게는 환불을 확정하거나 보상을 약속할 권한이 없다.</li><li>갑은 대상 상품이 화장품법 등 관계 법령에 따라 적법하게 제조 · 수입 · 판매되는 것이고, 관계 법령의 안전 기준에 맞음을 보증한다.</li><li>대상 상품의 하자 · 안전 문제 또는 갑이 제공한 정보로 인하여 소비자 등 제3자가 을에게 손해배상 등을 청구하는 경우, 갑은 자신의 비용으로 이를 처리하고 을이 입은 손해를 배상한다. 다만 제13조 제3항에 해당하는 경우에는 그러하지 아니하다.</li></ol>
+<h2 class="art">제18조 (위반 시 조치)</h2>
+<ol class="cl"><li>한쪽 당사자가 본 계약을 위반하면 상대방은 시정을 요구할 수 있다.</li><li>시정 요구를 받은 당사자가 그 날부터 7일 이내에 시정하지 아니하면 상대방은 본 계약을 해지할 수 있다.</li><li>플랫폼이 이용약관에 따라 계정 이용을 제한하는 것은 플랫폼 이용 관계에서의 조치이며, 본 계약에 따른 금전을 회수하는 조치가 아니다.</li></ol>
+<h2 class="art">제19조 (손해배상)</h2>
+<ol class="cl"><li>한쪽 당사자가 자신의 귀책사유로 본 계약을 위반하여 상대방에게 손해를 입힌 경우 그 손해를 배상한다.</li><li>을이 자신의 귀책사유로 제8조의 게시 의무를 이행하지 아니한 경우, 갑은 이미 지급한 고정 지급비의 반환을 청구할 수 있다. 일부만 이행한 경우에는 약정 수량 중 미이행 수량의 비율만큼 반환을 청구할 수 있다.</li><li>제2항에 따른 반환은 손해배상과 별개로 청구할 수 있다.</li></ol>
+<h2 class="art">제20조 (계약 기간과 해지)</h2>
+<ol class="cl"><li>본 계약은 성립한 날부터 제8조의 게시 의무와 제6조의 정산(고정 지급비가 있는 경우 제7조의 지급을 포함한다)이 모두 끝나는 때까지 효력이 있다.</li><li>갑과 을은 합의하여 본 계약을 해지할 수 있으며, 계약 성립 후 공동구매 시작 전에도 같다. 제10조 제3항, 제18조 제2항, 본 조 제3항, 제23조 제3항 및 제24조 제2항의 경우가 아니면 한쪽 당사자가 일방적으로 해지할 수 없다. 다만 민법 등 관계 법령에 따른 해제권 또는 해지권은 그러하지 아니하다.</li><li>다음 각 호의 어느 하나에 해당하면 상대방은 최고 없이 본 계약을 해지할 수 있다.<ol class="ho"><li>한쪽 당사자에게 파산, 회생 또는 이에 준하는 절차가 개시된 경우</li><li>한쪽 당사자의 플랫폼 계정이 정지되어 본 계약을 이행할 수 없게 된 경우</li><li>한쪽 당사자가 본 계약과 관련하여 행정처분을 받은 경우</li></ol></li><li>공동구매가 시작된 후 본 계약이 해지되더라도 갑은 이미 접수된 주문을 이행하고, 을은 그 주문에 대한 리워드를 제6조에 따라 지급받는다.</li></ol>
+<h2 class="art">제21조 (양도 금지)</h2>
+<p>갑과 을은 상대방의 서면 동의 없이 본 계약상 지위나 권리 · 의무를 제3자에게 양도하거나 담보로 제공할 수 없다.</p>
+<h2 class="art">제22조 (통지)</h2>
+<ol class="cl"><li>본 계약에 따른 통지는 플랫폼의 연결 · 소통 대화방으로 한다. 다만 시정 요구와 해지 통지는 대화방과 함께 당사자 표시에 적힌 이메일로도 보내야 하며, 계정 정지 등으로 대화방을 이용할 수 없는 경우에는 이메일로 통지한다.</li><li>통지는 대화방에 등록된 때 또는 이메일이 상대방의 수신 서버에 기록된 때 중 먼저 이른 때에 도달한 것으로 보며, 도달한 때에 효력이 생긴다.</li><li>당사자의 연락처가 바뀐 경우 지체 없이 상대방에게 알려야 하며, 알리지 않아 생긴 불이익은 그 당사자가 부담한다.</li></ol>
+<h2 class="art">제23조 (불가항력)</h2>
+<ol class="cl"><li>천재지변, 전쟁, 감염병, 정부의 조치, 플랫폼의 시스템 장애 등 당사자가 통제할 수 없는 사유로 본 계약상 의무를 이행하지 못한 경우, 그 당사자는 그 범위에서 책임을 지지 아니한다.</li><li>제1항의 사유가 생긴 당사자는 지체 없이 그 사실과 예상 기간을 상대방에게 알리고, 그 사유가 없어지면 이행을 재개한다.</li><li>제1항의 사유가 30일 이상 계속되어 본 계약의 목적을 달성할 수 없는 경우 각 당사자는 본 계약을 해지할 수 있다.</li></ol>
+<h2 class="art">제24조 (품위 유지)</h2>
+<ol class="cl"><li>갑과 을은 본 계약 기간 동안 상대방 또는 대상 상품의 평판을 현저히 해치는 행위를 하지 아니한다.</li><li>한쪽 당사자의 행위 또는 대상 상품의 회수 · 판매 중지 등으로 상대방의 평판이 현저히 훼손되었거나 훼손될 것이 명백한 경우, 상대방은 본 계약을 해지할 수 있다.</li></ol>
+<h2 class="art">제25조 (계약서의 작성과 보관)</h2>
+<ol class="cl"><li>본 계약서는 전자문서 1부로 작성하고, 갑과 을은 각자 플랫폼에서 내려받아 보관한다.</li><li>본 계약에서 정하지 아니한 사항은 관계 법령과 일반 상관례에 따른다.</li><li>갑을 위하여 전자서명하는 사람이 갑의 대표자가 아닌 경우, 갑은 그 사람에게 본 계약을 체결할 권한이 있음을 보증한다.</li><li>을은 본 계약 체결 당시 성년이며, 미성년자인 경우에는 법정대리인의 동의를 받았음을 보증한다.</li><li>본 계약의 일부 조항이 무효이거나 집행할 수 없더라도 나머지 조항의 효력에는 영향을 미치지 아니한다.</li><li>본 계약은 갑과 을이 서면(전자문서를 포함한다)으로 합의한 경우에만 변경할 수 있다. 다만 제5조 제5항의 사항은 그 조에 따른다.</li></ol>
+<h2 class="art">제26조 (플랫폼 정산 정책과의 관계)</h2>
+<ol class="cl"><li>리워드의 산정 기준은 본 계약에 따르고, 리워드의 정산 주기, 지급일, 지급 방법 및 차감 절차는 플랫폼의 정산 정책에 따른다.</li><li>갑과 을 사이의 권리 · 의무에 관하여 본 계약과 플랫폼의 정산 정책 또는 이용약관이 다르게 정한 경우에는 본 계약을 우선하여 적용한다. 다만 제1항의 정산 절차에 관하여는 정산 정책을 우선한다.</li></ol>
+<h2 class="art">제27조 (준거법과 관할)</h2>
+<ol class="cl"><li>본 계약은 대한민국 법에 따라 해석한다.</li><li>본 계약에 관한 분쟁은 먼저 당사자 간 협의로 해결한다.</li><li>협의로 해결되지 아니하는 분쟁은 민사소송법에 따른 관할 법원에 제기한다.</li></ol>
+<div class="newart"><h2 class="art">제28조 (비고)</h2>
+
+<table class="grid"><tbody><tr><td class="l memo" style="height:14mm;vertical-align:top"><span class="v" data-k="비고|500자 · 줄바꿈 보존 · 빈 값이면 없음">샘플은 공동구매 시작 7일 전까지 을에게 도착하도록 발송한다.
+공동구매 종료 후 을의 쇼룸에 상품 후기 게시물 1건을 추가로 게시한다.</span></td></tr></tbody></table><ol class="cl"><li>갑과 을이 위 비고란에 적은 사항은 본 계약의 내용으로 한다.</li><li>비고란의 내용이 본 계약의 다른 조항과 다른 경우에는 본 계약의 다른 조항을 우선하여 적용한다.</li></ol>
+</div>
+</section>
+
+<section class="sheet signpage">
+  <h1 class="doc small">서 명 란</h1>
+  <table class="grid">
+    <tbody>
+      <tr><td class="lab">계약번호</td><td class="c"><span class="v" data-k="계약번호">CTR-20260813-017</span></td><td class="lab">공동구매명</td><td class="l"><span class="v" data-k="공구명">가을 앰플 신제품 공구</span></td></tr>
+      <tr><td class="lab">공동구매 기간</td><td class="c" colspan="3"><span class="v" data-k="공구_시작일시">2026.09.01 10:00</span> – <span class="v" data-k="공구_종료일시">2026.09.14 23:59</span></td></tr>
+    </tbody>
+  </table>
+  <p class="signclose">갑과 을은 본 계약서의 내용을 확인하고 이에 동의하여 아래와 같이 전자서명한다.</p>
+  <div class="sgrid">
+    <div class="sparty">
+      <h4>갑 · 브랜드</h4>
+      <dl>
+        <div><dt>상호</dt><dd><span class="v" data-k="브랜드_상호">주식회사 글로우랩</span></dd></div>
+        <div><dt>대표자</dt><dd><span class="v" data-k="브랜드_대표자">박서연</span></dd></div>
+        <div><dt>서명자</dt><dd><span class="v" data-k="브랜드_담당자명">이수민</span> (<span class="v" data-k="브랜드_이메일">contact@glowlab.co.kr</span>)</dd></div>
+      </dl>
+      <div class="sslot"><div class="ms">모두싸인 「사인·도장」<br>서명자 1 (갑) 55×18mm</div><span class="cap">(서명 또는 인)</span></div>
+      <div class="drow"><span>서명일</span><div class="msfield"><div class="ms">모두싸인 「서명한 날짜」 · 자동</div></div></div>
+    </div>
+    <div class="sparty">
+      <h4>을 · 인플루언서</h4>
+      <dl>
+        <div><dt>성명</dt><dd><span class="v" data-k="인플루언서_성명">김지민</span></dd></div>
+        <div><dt>활동명</dt><dd><span class="v" data-k="인플루언서_활동명">글로우_지민</span></dd></div>
+        <div><dt>서명자</dt><dd><span class="v" data-k="인플루언서_성명">김지민</span> (<span class="v" data-k="인플루언서_이메일">jimin@example.com</span>)</dd></div>
+      </dl>
+      <div class="sslot"><div class="ms">모두싸인 「사인·도장」<br>서명자 2 (을) 55×18mm</div><span class="cap">(서명 또는 인)</span></div>
+      <div class="drow"><span>서명일</span><div class="msfield"><div class="ms">모두싸인 「서명한 날짜」 · 자동</div></div></div>
+    </div>
+  </div>
+  <div class="cond">
+    <div class="cond-k">분기 — 고정 지급비가 있을 때만 삽입 · 을(서명자 2) 전용 · [당사 추가 · 2026.12.04 확정]</div>
+    <div class="ack">
+      <h4>고정 지급비에 관한 확인</h4>
+      <p>본 계약 제7조의 고정 지급비 ₩<span class="v" data-k="고정지급비_금액">1,500,000</span>은 갑이 을에게 직접 지급하는 금액이며, 플랫폼은 이를 보관 · 중개하거나 그 지급을 보증하지 아니합니다(제7조 제3항).</p>
+      <div class="ackrow"><div class="ackbox"><div class="ms"></div></div><span>위 내용을 확인하였습니다. <b>(필수)</b></span></div>
+    </div>
+  </div>
+  <div class="note">본 계약서는 SHOWROOMZ 플랫폼이 갑이 입력한 계약 조건으로 생성하였으며, 전자서명은 모두싸인을 통해 이루어집니다. 체결이 완료되면 서명 완료 계약서와 감사추적인증서가 각 당사자의 플랫폼 화면에 등록됩니다.</div>
+</section>
+</div>
+<script>
+var b=document.body;
+document.getElementById('t1').addEventListener('change',function(){b.classList.toggle('hl',this.checked)});
+document.getElementById('t2').addEventListener('change',function(){b.classList.toggle('ms',this.checked)});
+</script>
+</body></html>

@@ -101,9 +101,11 @@ public final class AdminTransactionDto {
 
     @Schema(name = "AdminClaimDisputePreview", description = "B2 인용 전 운임 환급 예정액(1021 설계서 4-3 · 4-4)")
     public record DisputePreview(
-            @Schema(description = "선불 운임 환급 — 귀책이 브랜드로 바뀌어 소비자가 낸 반품 운임을 돌려준다. 이미 브랜드 귀책이면 0", example = "3000")
+            @Schema(description = "선불 운임 환급 — 귀책이 브랜드로 바뀌어 소비자가 낸 반품 운임을 돌려준다. 착불로 보낸 주문 · 이미 브랜드 귀책이면 0",
+                    example = "0")
             int prepaidFreightRefund,
             @Schema(description = "차감했던 최초 배송비 환원 — 통과분 환불에서 실제로 뺐을 때만", example = "3000") int initialFeeRestored,
+            @Schema(description = "차감했던 반품 배송비(고정 금액) 환원 — 통과분 환불에서 실제로 뺐을 때만", example = "3000") int returnFeeRestored,
             @Schema(description = "합계", example = "6000") int total
     ) {
     }

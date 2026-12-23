@@ -62,7 +62,8 @@ public class OrderDeliveryGroupRepositoryImpl implements OrderDeliveryGroupRepos
             // 판정은 목록 오버레이 shipOverdue · 홈 숫자(countShipOverdue)와 같다.
             where.and(g.fulfillmentStatus.in(FulfillmentStatus.WORKABLE))
                     .and(g.shipDueAt.isNotNull())
-                    .and(g.shipDueAt.lt(condition.now()));
+                    .and(g.shipDueAt.lt(condition.now()))
+                    .and(g.shipDuePausedAt.isNull());
         }
 
         List<SellerOrderRow> content = queryFactory

@@ -54,6 +54,11 @@ public enum NotificationType {
     CONNECTION_REQUESTED("연결", false),
     CONNECTION_ACCEPTED("연결·소통", false),
     CONNECTION_REJECTED("연결·소통", false),
+    /** 스튜디오 — 대화방으로 제안서가 옴(61 설계서 10-1). */
+    PROPOSAL_RECEIVED("연결", false),
+    /** 브랜드 — 제안 수락 · 거절. */
+    PROPOSAL_ACCEPTED("연결·소통", false),
+    PROPOSAL_REJECTED("연결·소통", false),
     OPERATOR_CHANNEL_REPLY("연결·소통", false),
 
     CONTRACT_REVIEW_PASSED("계약", false),
@@ -71,12 +76,16 @@ public enum NotificationType {
     CONTRACT_DRAFT_SUBMITTED("계약", false),
     /** 사전 검수 수정 요청 — 인플루언서에게(B-13). */
     CONTRACT_DRAFT_REVISION_REQUESTED("계약", false),
+    /** 사전 검수 승인 — 인플루언서에게(1220 Y-22). */
+    CONTRACT_DRAFT_APPROVED("계약", false),
     /** 사전 검수 승인 간주 — 양측(B-13). */
     CONTRACT_DRAFT_DEEMED_APPROVED("계약", false),
     /** 양측 서명 완료 · 계약 성립(1021 기-05). */
     CONTRACT_ESTABLISHED("계약", false),
     /** 상대가 해지를 요청했다(1021 설계서 1-4) — 의견은 운영팀 채널. */
     CONTRACT_TERMINATION_REQUESTED("계약", false),
+    /** 해지 요청을 운영팀이 반려 — 양측(1220 Y-23). 계약은 그대로. */
+    CONTRACT_TERMINATION_REJECTED("계약", false),
     /** 해지 처리됨 — 양측. */
     CONTRACT_TERMINATED("계약", false),
 
@@ -119,6 +128,8 @@ public enum NotificationType {
     SETTLEMENT_RECALCULATED("정산", false),
     SETTLEMENT_CONFIRMED("정산", false),
     SETTLEMENT_PAID("정산", false),
+    /** 브랜드 몫 지급 실패(1220 Y-23) — 정산 계좌를 확인할 차례. */
+    SETTLEMENT_PAYOUT_FAILED("정산", false),
     REWARD_PAID("정산", false),
     CLAWBACK_APPLIED("정산", false),
     TAX_INVOICE_NEEDED("정산", false),
@@ -128,6 +139,8 @@ public enum NotificationType {
     CASH_RECEIPT_NEEDED("정산", false),
     CASH_RECEIPT_SUBMITTED("정산", false),
     CASH_RECEIPT_CONFIRMED("정산", false),
+    /** 현금영수증이 2영업일 지나 자동으로 확인됐다 — 브랜드에게(1220 Y-23). */
+    CASH_RECEIPT_AUTO_CONFIRMED("정산", false),
     CASH_RECEIPT_REJECTED("정산", false),
     ADJUSTMENT_REQUESTED("정산", false),
     ADJUSTMENT_COUNTERED("정산", false),

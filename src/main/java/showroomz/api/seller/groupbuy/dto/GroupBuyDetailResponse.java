@@ -108,7 +108,7 @@ public record GroupBuyDetailResponse(
 
     public record Counterparty(
             @Schema(description = "인플루언서 id") Long creatorId,
-            @Schema(description = "인플루언서 표시명(쇼룸명)", example = "글로우_지민") String name,
+            @Schema(description = "인플루언서 표시명(쇼룸명)", example = "글로우 지민") String name,
             @Schema(description = "「스레드 열기」 대상 PAIR 스레드 — 연결이 끊겼으면 null", nullable = true) Long pairThreadId
     ) {
     }
@@ -120,7 +120,7 @@ public record GroupBuyDetailResponse(
             @Schema(description = "체결 시각") LocalDateTime concludedAt,
             @Schema(description = "체결 서명자 — 양측 중 나중에 서명한 쪽의 표시명(인플루언서는 쇼룸명, 브랜드는 브랜드명). "
                     + "이력 맨 아래 「계약 체결완료 · concludedAt · 서명자」 줄은 FE 가 그린다. 서명 시각이 없으면 null",
-                    example = "글로우_지민", nullable = true) String concludedSignerName
+                    example = "글로우 지민", nullable = true) String concludedSignerName
     ) {
     }
 

@@ -92,7 +92,7 @@ public class Connection extends BaseTimeEntity {
                 .build();
     }
 
-    /** REJECTED/DISCONNECTED 상태였던 기존 행을 재요청 상태로 되돌린다(같은 쌍은 스레드 기록 보존을 위해 같은 행을 재사용, §13-4). */
+    /** REJECTED/DISCONNECTED/CLOSED 상태였던 기존 행을 재요청 상태로 되돌린다(같은 쌍은 스레드 기록 보존을 위해 같은 행을 재사용, §13-4). */
     public void markRequested() {
         this.status = ConnectionStatus.REQUESTED;
         this.requestedAt = LocalDateTime.now();
@@ -108,6 +108,19 @@ public class Connection extends BaseTimeEntity {
     public void markRejected() {
         this.status = ConnectionStatus.REJECTED;
         this.respondedAt = LocalDateTime.now();
+    }
+
+    /** 기다리던 요청이 취소 · 기한 지남으로 끝남(61 설계서 1-3) — 요청 중일 때만 바꾼다. */
+    public void markClosed() {
+        if (this.status == ConnectionStatus.REQUESTED) {
+            this.status = ConnectionStatus.CLOSED;
+            this.respondedAt = LocalDateTime.now();
+        }
+    }
+
+    /** 막 만든 쌍 행 — 첫 요청 판정 전에 「이전 요청이 끝난 쌍」과 같은 자리에 둔다. 바로 {@link #markRequested()} 가 이어진다. */
+    public void markClosedForNewRequest() {
+        this.status = ConnectionStatus.CLOSED;
     }
 
     public void markDisconnected() {

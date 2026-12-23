@@ -68,8 +68,7 @@ public class AdminContractDocumentService {
     public DownloadResponse download(Long id, ContractDocumentType type) {
         Contract c = access.read(id);
         ContractDocument d = find(id, type);
-        if (type == ContractDocumentType.GENERATED_DRAFT
-                && !java.util.Objects.equals(d.getSourceReviewRequestedAt(), c.getReviewRequestedAt())) {
+        if (type == ContractDocumentType.GENERATED_DRAFT && !ContractDraftGenerator.matchesSubmission(d, c)) {
             throw new BusinessException(ErrorCode.CONTRACT_DOCUMENT_NOT_FOUND);
         }
         return storage.download(d);

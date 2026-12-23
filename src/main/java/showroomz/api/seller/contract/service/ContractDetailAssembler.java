@@ -104,7 +104,7 @@ public class ContractDetailAssembler {
         return terminationRequestRepository.findFirstByContract_IdOrderByRequestedAtDescIdDesc(contract.getId())
                 .map(r -> new ContractDetailResponse.TerminationRequest(r.getId(), r.getStatus().name(),
                         r.getStatus().getLabel(), r.getReasonCode().name(), r.getReasonCode().getLabel(), r.getMemo(),
-                        r.getRequestedAt(), r.getClosedAt()))
+                        r.getRequestedAt(), r.getClosedAt(), r.getRejectNote()))
                 .orElse(null);
     }
 
@@ -205,7 +205,11 @@ public class ContractDetailAssembler {
                 contract.getSecondaryUsePeriodType(),
                 contract.getSecondaryUseMonths(),
                 contract.getBrandPreReview(),
-                contract.getNote());
+                contract.getNote(),
+                contract.getSecondaryUseScope(),
+                contract.getPostRetentionDays(),
+                contract.getSampleProvided(),
+                contract.getSampleComposition());
     }
 
     private ContractDetailResponse.Review review(Contract contract) {
@@ -298,9 +302,7 @@ public class ContractDetailAssembler {
                 // [서명 안내 다시 받기]는 「내 서명 안내」를 다시 보내달라는 요청이다 —
                 // 내가 이미 서명했으면 받을 안내가 없어 B4a에서는 버튼이 사라진다(§26-B4a).
                 status == ContractStatus.SIGNING && contract.getBrandSignedAt() == null && !suspended,
-                status == ContractStatus.CONCLUDED
-                        && contract.hasFixedFee()
-                        && contract.getFixedFeePaidAt() == null,
+                false, // [기획 제외] 고정 지급비 지급 완료 기록(수정요청 J-6)
                 ContractStatus.DUPLICABLE.contains(status) && !suspended,
                 canRequestTermination(contract),
                 contract.getId() != null && terminationRequestRepository.findPending(contract.getId()).isPresent(),

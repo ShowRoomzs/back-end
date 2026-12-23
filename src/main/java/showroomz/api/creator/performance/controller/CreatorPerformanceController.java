@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import showroomz.api.app.auth.entity.UserPrincipal;
+import showroomz.api.common.performance.report.PerformanceReportPdf;
 import showroomz.api.creator.performance.docs.CreatorPerformanceControllerDocs;
 import showroomz.api.creator.performance.dto.CreatorPerformanceDto;
 import showroomz.api.creator.performance.service.CreatorPerformanceQueryService;
@@ -28,6 +29,7 @@ import java.util.Set;
 public class CreatorPerformanceController implements CreatorPerformanceControllerDocs {
 
     private final CreatorPerformanceQueryService queryService;
+    private final PerformanceReportPdf reportPdf;
 
     @Override
     @GetMapping
@@ -52,6 +54,12 @@ public class CreatorPerformanceController implements CreatorPerformanceControlle
     @GetMapping("/{groupBuyId}")
     public ResponseEntity<CreatorPerformanceDto.Detail> getDetail(@PathVariable Long groupBuyId) {
         return ResponseEntity.ok(queryService.getDetail(getCurrentUserEmail(), groupBuyId));
+    }
+
+    @Override
+    @GetMapping("/{groupBuyId}/report")
+    public ResponseEntity<byte[]> downloadReport(@PathVariable Long groupBuyId) {
+        return reportPdf.render(queryService.getReportSource(getCurrentUserEmail(), groupBuyId)).toResponse();
     }
 
     private String getCurrentUserEmail() {

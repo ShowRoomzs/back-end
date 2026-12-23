@@ -1,5 +1,14 @@
 package showroomz.api.seller.home.service;
 
+import java.util.EnumSet;
+import java.util.Set;
+import showroomz.domain.connection.type.ConnectionRequestStatus;
+import showroomz.domain.connection.repository.ConnectionRequestRepository;
+import showroomz.domain.groupbuy.repository.GroupBuyPostRepository;
+import showroomz.domain.groupbuy.type.GroupBuyPostStatus;
+import showroomz.domain.groupbuy.type.GroupBuyStatus;
+import showroomz.domain.groupbuy.entity.GroupBuy;
+import showroomz.domain.contract.entity.Contract;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -36,13 +45,19 @@ public class SellerHomeGuideService {
     static final String CONNECTION = "CONNECTION";
     static final String CONTRACT = "CONTRACT";
     static final String OPEN = "OPEN";
-    static final String ORDERS = "ORDERS";
+
+    /** 앞선 순서 — 공구에 가까운 상태가 먼저다. 끝난 계약(거절 · 만료 · 취소 · 해지)은 가이드에 남기지 않는다. */
+    private static final List<ContractStatus> CONTRACT_ORDER = List.of(ContractStatus.CONCLUSION_PENDING,
+            ContractStatus.SIGNING, ContractStatus.REVIEW_PENDING, ContractStatus.REVIEW_REJECTED, ContractStatus.DRAFT);
+    private static final Set<GroupBuyStatus> WAITING_OPEN = EnumSet.of(GroupBuyStatus.PREPARING, GroupBuyStatus.READY);
 
     private final ProductRepository productRepository;
     private final ConnectionRepository connectionRepository;
     private final ContractRepository contractRepository;
     private final GroupBuyRepository groupBuyRepository;
     private final MarketRepository marketRepository;
+    private final ConnectionRequestRepository connectionRequestRepository;
+    private final GroupBuyPostRepository groupBuyPostRepository;
 
     public SellerHomeDto.Guide read(Market market) {
         Long marketId = market.getId();
@@ -56,7 +71,6 @@ public class SellerHomeGuideService {
         done.put(CONNECTION, connected >= 1);
         done.put(CONTRACT, hasConcluded(marketId));
         done.put(OPEN, opened);
-        done.put(ORDERS, opened); // 오픈 뒤에는 주문이 저절로 들어온다
 
         List<SellerHomeDto.GuideStep> steps = new ArrayList<>();
         String currentStep = null;
@@ -73,7 +87,8 @@ public class SellerHomeGuideService {
                 : connectionRepository.findLatestConnectedPairsByMarket(marketId, PageRequest.of(0, 1)).stream()
                         .findFirst().map(Connection::getCreator).map(c -> c.getShowroomName()).orElse(null);
         boolean hidden = market.getHomeGuideHiddenAt() != null;
-        return new SellerHomeDto.Guide(!hidden && !opened, hidden, completed, currentStep, steps, connected,
+        return new SellerHomeDto.Guide(!hidden && !opened, hidden, completed, currentStep, steps,
+                current(marketId, currentStep), connected,
                 connectedName, market.getShippingLeadDays());
     }
 
@@ -84,6 +99,47 @@ public class SellerHomeGuideService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.MARKET_NOT_FOUND));
         market.updateHomeGuideHidden(hidden, LocalDateTime.now());
         return read(market);
+    }
+
+    /** 지금 단계의 안쪽 상태(1220 X-2) — 지금 단계 하나만 읽는다. */
+    private SellerHomeDto.GuideCurrent current(Long marketId, String step) {
+        if (CONNECTION.equals(step)) {
+            return new SellerHomeDto.GuideCurrent(new SellerHomeDto.GuideConnection(
+                    connectionRequestRepository.countByMarket_IdAndStatus(marketId, ConnectionRequestStatus.PENDING)), null, null);
+        }
+        if (CONTRACT.equals(step)) {
+            return new SellerHomeDto.GuideCurrent(null, frontContract(marketId), null);
+        }
+        if (OPEN.equals(step)) {
+            return new SellerHomeDto.GuideCurrent(null, null, firstOpening(marketId));
+        }
+        return null;
+    }
+
+    private SellerHomeDto.GuideContract frontContract(Long marketId) {
+        for (ContractStatus status : CONTRACT_ORDER) {
+            Contract contract = contractRepository.findGuideCandidates(marketId, status, PageRequest.of(0, 1)).stream()
+                    .findFirst().orElse(null);
+            if (contract == null) {
+                continue;
+            }
+            boolean signing = status == ContractStatus.SIGNING;
+            return new SellerHomeDto.GuideContract(contract.getId(), status,
+                    signing ? contract.getBrandSignedAt() != null : null,
+                    signing ? contract.getSignatureDeadlineAt() : null);
+        }
+        return new SellerHomeDto.GuideContract(null, null, null, null);
+    }
+
+    private SellerHomeDto.GuideOpen firstOpening(Long marketId) {
+        GroupBuy first = groupBuyRepository.findByMarketAndStatuses(marketId, WAITING_OPEN).stream()
+                .min(java.util.Comparator.comparing(GroupBuy::getStartAt)).orElse(null);
+        if (first == null) {
+            return new SellerHomeDto.GuideOpen(null, null, null, null);
+        }
+        GroupBuyPostStatus post = GroupBuyPostStatus.of(
+                groupBuyPostRepository.findByGroupBuyId(first.getId()).orElse(null), first);
+        return new SellerHomeDto.GuideOpen(first.getId(), first.getStartAt(), post, post.getLabel());
     }
 
     private boolean hasConcluded(Long marketId) {

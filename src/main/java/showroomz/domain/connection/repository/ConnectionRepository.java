@@ -2,7 +2,9 @@ package showroomz.domain.connection.repository;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -27,27 +29,52 @@ public interface ConnectionRepository extends JpaRepository<Connection, Long> {
 
     Optional<Connection> findByTypeAndMarket(ConnectionType type, Market market);
 
+    /**
+     * 쌍 행을 잠가 읽는다 — 연결 요청 · 수락 · 거절 · 취소 · 마감 · 탈퇴 정리가 모두 이 잠금을 먼저 잡는다(61 설계서 4-4 · 잠금 순서
+     * {@code connection → proposal → proposal_send}). 「쌍당 기다리는 요청 1건」을 이 잠금으로 지킨다.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT c FROM Connection c WHERE c.type = showroomz.domain.connection.type.ConnectionType.PAIR " +
+           "AND c.market.id = :marketId AND c.creator.id = :creatorId")
+    Optional<Connection> findPairForUpdate(@Param("marketId") Long marketId, @Param("creatorId") Long creatorId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT c FROM Connection c WHERE c.id = :id")
+    Optional<Connection> findByIdForUpdate(@Param("id") Long id);
+
     Optional<Connection> findByTypeAndCreator(ConnectionType type, Creator creator);
 
     /**
-     * §13-6 쇼룸명 검색 — 상대별 현재 연결 상태(이 브랜드 기준)를 함께 내려준다.
-     * status는 <b>REQUESTED/CONNECTED일 때만</b> 채워지고 그 외에는 null이다 — 시안(B1·B4)의 배지는
-     * "요청중"·"연결됨" 두 가지뿐이고, REJECTED/DISCONNECTED 이력은 재요청이 허용되므로
-     * (requestConnection이 같은 행을 재사용한다) 이력이 없는 상대와 똑같이 [요청] 버튼이 떠야 한다.
+     * 쇼룸 검색(Y-4 · ui-partner-05 B1 · 제안 보내기도 같은 규칙) — 쇼룸명 · 쇼룸 아이디(@handle = {@code showroomAddress})
+     * 둘 다 부분 일치로 찾는다. 양쪽 모두 띄어쓰기 · 밑줄(_)을 빼고 소문자로 비교하므로 {@code keyword}도 같은 모양으로
+     * 정규화해서 넘긴다({@code SellerConnectionService.normalizeKeyword}). LIKE 대신 LOCATE를 써서 검색어의 %가 와일드카드로
+     * 먹지 않는다.
+     *
+     * <p>순서 = 쇼룸명(또는 아이디)이 검색어와 똑같은 쇼룸 먼저 → 팔로워 많은 순. 개수는 {@code pageable}로 자른다(최대 20명 · 페이지 없음).
+     *
+     * <p>status는 <b>REQUESTED/CONNECTED일 때만</b> 채워지고 그 외에는 null이다 — REJECTED/DISCONNECTED 이력은
+     * 재요청이 허용되므로(requestConnection이 같은 행을 재사용한다) 이력이 없는 상대와 똑같이 보여야 한다.
+     * 요청 중이면 보낸 시각(「12.14에 보냈어요」), 연결됨이면 대화방 id([대화방 열기])를 함께 내린다.
      * 탈퇴한 인플루언서는 검색 결과에서 제외한다.
      */
     @Query("SELECT new showroomz.api.seller.connection.dto.ConnectionCreatorSearchItem(" +
-           "cr.id, cr.showroomName, cr.followerCount, cr.user.profileImageUrl, c.status, cr.status) " +
+           "cr.id, cr.showroomName, cr.showroomAddress, cr.followerCount, cr.user.profileImageUrl, c.status, cr.status, " +
+           "c.requestedAt, t.id) " +
            "FROM Creator cr " +
            "LEFT JOIN Connection c ON c.creator = cr AND c.type = showroomz.domain.connection.type.ConnectionType.PAIR " +
            "    AND c.market.id = :marketId " +
            "    AND c.status IN (showroomz.domain.connection.type.ConnectionStatus.REQUESTED, " +
            "                     showroomz.domain.connection.type.ConnectionStatus.CONNECTED) " +
-           "WHERE cr.showroomName LIKE CONCAT('%', :keyword, '%') " +
+           "LEFT JOIN MessageThread t ON t.connection = c AND t.kind = showroomz.domain.message.type.ThreadKind.CONNECTION " +
+           "    AND c.status = showroomz.domain.connection.type.ConnectionStatus.CONNECTED " +
+           "WHERE (LOCATE(:keyword, LOWER(REPLACE(REPLACE(cr.showroomName, ' ', ''), '_', ''))) > 0 " +
+           "    OR LOCATE(:keyword, LOWER(REPLACE(REPLACE(cr.showroomAddress, ' ', ''), '_', ''))) > 0) " +
            "AND cr.user.status <> :withdrawnStatus " +
            "AND cr.status <> showroomz.domain.member.creator.type.CreatorStatus.WITHDRAWN " +
-           "ORDER BY cr.showroomName ASC")
-    Page<ConnectionCreatorSearchItem> searchConnectableCreators(
+           "ORDER BY CASE WHEN LOWER(REPLACE(REPLACE(cr.showroomName, ' ', ''), '_', '')) = :keyword " +
+           "              OR LOWER(REPLACE(REPLACE(cr.showroomAddress, ' ', ''), '_', '')) = :keyword THEN 0 ELSE 1 END, " +
+           "         cr.followerCount DESC, cr.id ASC")
+    List<ConnectionCreatorSearchItem> searchConnectableCreators(
             @Param("marketId") Long marketId,
             @Param("keyword") String keyword,
             @Param("withdrawnStatus") UserStatus withdrawnStatus,

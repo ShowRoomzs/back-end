@@ -7,6 +7,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import showroomz.api.creator.home.dto.CreatorHomeDto;
 import showroomz.domain.connection.entity.Connection;
+import showroomz.domain.connection.entity.ConnectionRequest;
+import showroomz.domain.connection.repository.ConnectionRequestRepository;
+import showroomz.domain.connection.type.ConnectionRequestStatus;
 import showroomz.domain.connection.repository.ConnectionRepository;
 import showroomz.domain.connection.type.ConnectionStatus;
 import showroomz.domain.contract.entity.Contract;
@@ -19,7 +22,14 @@ import showroomz.domain.groupbuy.repository.GroupBuyPostRepository;
 import showroomz.domain.groupbuy.repository.GroupBuyRepository;
 import showroomz.domain.groupbuy.type.GroupBuyPostStatus;
 import showroomz.domain.groupbuy.type.GroupBuyStatus;
+import showroomz.domain.market.entity.Market;
+import showroomz.domain.market.repository.MarketRepository;
 import showroomz.domain.member.creator.entity.Creator;
+import showroomz.domain.proposal.entity.ProposalSend;
+import showroomz.domain.proposal.entity.ProposalSnapshot;
+import showroomz.domain.proposal.repository.ProposalSendRepository;
+import showroomz.domain.proposal.repository.ProposalSnapshotRepository;
+import showroomz.domain.proposal.service.ProposalSnapshotFactory;
 import showroomz.domain.settlement.adjustment.service.SettlementAdjustmentReader;
 import showroomz.domain.settlement.adjustment.type.AdjustmentTurn;
 import showroomz.domain.settlement.adjustment.type.SettlementParty;
@@ -38,6 +48,7 @@ import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -64,6 +75,8 @@ public class CreatorHomeTodoBuilder {
     static final String GROUP_BUY_POST_HIDDEN_FIX = "GROUP_BUY_POST_HIDDEN_FIX";
     static final String CONNECTION_REQUESTS = "CONNECTION_REQUESTS";
     static final String SETTLEMENT_ADJUSTMENT_RESPOND = "SETTLEMENT_ADJUSTMENT_RESPOND";
+    static final String PROPOSAL_RESPOND = "PROPOSAL_RESPOND";
+    static final String PROPOSAL_ACCEPT_BLOCKED = "제안 수락은 정지 해제 후 할 수 있어요";
     static final String EXTENSION_ACCEPT_BLOCKED = "연장 수락은 정지 해제 후 할 수 있어요";
     /** 게시물 할 일을 볼 공구 — 작성 · 재등록은 준비중, 숨김 수정은 준비완료 · 진행중(공구 GNB 배지 판정과 같다). */
     static final EnumSet<GroupBuyStatus> POST_TODO_STATUSES =
@@ -77,6 +90,10 @@ public class CreatorHomeTodoBuilder {
     private final ConnectionRepository connectionRepository;
     private final MemberProperties memberProperties;
     private final SettlementAdjustmentReader adjustmentReader;
+    private final ConnectionRequestRepository connectionRequestRepository;
+    private final ProposalSendRepository proposalSendRepository;
+    private final ProposalSnapshotRepository proposalSnapshotRepository;
+    private final MarketRepository marketRepository;
 
     public List<CreatorHomeDto.Todo> build(Creator creator, LocalDateTime now) {
         boolean suspended = creator.isSuspended();
@@ -94,11 +111,12 @@ public class CreatorHomeTodoBuilder {
         for (Dated adjustment : adjustmentResponds(creator.getId())) {
             dated.add(adjustment);
         }
+        dated.addAll(proposalResponds(creator.getId(), suspended, now));
 
         dated.sort(Comparator.comparing(Dated::sortKey, Comparator.nullsLast(Comparator.naturalOrder())));
         dated.forEach(d -> todos.add(d.todo()));
         todos.addAll(undated);
-        CreatorHomeDto.Todo connections = connectionRequests(creator, suspended);
+        CreatorHomeDto.Todo connections = connectionRequests(creator, suspended, now);
         if (connections != null) {
             todos.add(connections);
         }
@@ -127,10 +145,16 @@ public class CreatorHomeTodoBuilder {
             extra.put("evidenceType", settlement.getEvidenceTypeOrDefault().name());
             String description = rejected
                     ? (cashReceipt ? "현금영수증이" : "세금계산서가") + " 반려됐어요 · 반려 사유를 확인하고 다시 올려 주세요"
-                    : (confirmedAt == null ? "" : KstDates.toKst(confirmedAt).format(MONTH_DAY) + " 정산 자동 확정 · ")
-                    + (cashReceipt ? "브랜드 사업자번호로 지출증빙용 현금영수증을 발급해 파일을 올리면 브랜드 확인 후 지급돼요"
+                    : (confirmedAt == null || cashReceipt ? "" : KstDates.toKst(confirmedAt).format(MONTH_DAY) + " 정산 자동 확정 · ")
+                    + (cashReceipt ? "리워드가 지급됐어요. 브랜드 사업자번호로 지출증빙용 현금영수증을 발급해 파일을 올려 주세요"
                     : "브랜드 앞으로 세금계산서를 발행해 파일을 올리면 확인 후 지급돼요");
-            todos.add(new CreatorHomeDto.Todo(TAX_INVOICE_ISSUE, null, "지급 대기", evidence + " 발행 · " + groupBuyName,
+            // 현금영수증 제출 기한(1222 S-4) — 아직 올리지 않은 건만. 반려 건은 기한을 다시 세지 않는다.
+            boolean awaitingFirst = cashReceipt && !rejected && document.getDueDate() != null;
+            String dueLabel = !cashReceipt ? "지급 대기" : !awaitingFirst ? "지급 완료"
+                    : document.isSubmitOverdue(KstDates.today()) ? SettlementTaxDocument.SUBMIT_OVERDUE_LABEL
+                    : document.getDueDate().format(MONTH_DAY) + "까지";
+            todos.add(new CreatorHomeDto.Todo(TAX_INVOICE_ISSUE,
+                    awaitingFirst ? KstDates.endOfDay(document.getDueDate()) : null, dueLabel, evidence + " 발행 · " + groupBuyName,
                     description, rejected ? "다시 올리기" : "파일 올리기",
                     new CreatorHomeDto.Target("SETTLEMENT", settlement.getId()), null, extra));
         }
@@ -253,7 +277,11 @@ public class CreatorHomeTodoBuilder {
 
     // ------------------------------------------------------------------ 연결 요청(맨 아래 · 한 장)
 
-    private CreatorHomeDto.Todo connectionRequests(Creator creator, boolean suspended) {
+    /**
+     * 연결 요청은 한 장 · 기한 없는 일로 맨 아래(기존 규칙). 제안서가 붙은 요청이 있으면 가장 이른 회신 기한을 칩으로 보여 준다(61 설계서 10-2) —
+     * 정렬 자리는 그대로(dueAt 은 비움) · 쌍당 기다리는 요청은 1건이라 쌍 수 = 요청 수다.
+     */
+    private CreatorHomeDto.Todo connectionRequests(Creator creator, boolean suspended, LocalDateTime now) {
         Page<Connection> page = connectionRepository.findRequestsByCreator(creator, List.of(ConnectionStatus.REQUESTED),
                 null, PageRequest.of(0, 2));
         long count = page.getTotalElements();
@@ -263,11 +291,63 @@ public class CreatorHomeTodoBuilder {
         String names = page.getContent().stream().map(c -> c.getMarket().getMarketName())
                 .collect(Collectors.joining(" · "));
         String title = "연결 요청 · " + names + (count > 2 ? " 외 " + (count - 2) + "곳" : "");
-        return new CreatorHomeDto.Todo(CONNECTION_REQUESTS, null, null, title,
-                "브랜드가 연결을 요청했어요 · 수락하면 계약을 받을 수 있어요", "요청 보기",
+        List<ConnectionRequest> withProposal = connectionRequestRepository.findByCreator_IdAndStatus(creator.getId(),
+                        ConnectionRequestStatus.PENDING).stream()
+                .filter(r -> r.getProposalSendId() != null && r.getReplyDeadlineAt() != null && !r.getReplyDeadlineAt().isBefore(now))
+                .toList();
+        LocalDateTime earliest = withProposal.stream().map(ConnectionRequest::getReplyDeadlineAt).min(Comparator.naturalOrder())
+                .orElse(null);
+        Map<String, Object> extra = new LinkedHashMap<>();
+        extra.put("count", count);
+        extra.put("withProposalCount", withProposal.size());
+        if (earliest != null) {
+            extra.put("earliestProposalDeadlineAt", earliest);
+        }
+        return new CreatorHomeDto.Todo(CONNECTION_REQUESTS, null,
+                earliest == null ? null : "회신 기한 " + KstDates.toKst(earliest).format(MONTH_DAY), title,
+                earliest == null ? "브랜드가 연결을 요청했어요 · 수락하면 계약을 받을 수 있어요"
+                        : "브랜드가 연결을 요청했어요 · 제안서가 함께 온 요청은 기한 안에 답해 주세요",
+                "요청 보기",
                 new CreatorHomeDto.Target("CONNECTION_REQUESTS", null),
                 suspended ? new CreatorHomeDto.Blocked("연결 수락은 정지 해제 후 할 수 있어요") : null,
-                Map.of("count", count));
+                extra);
+    }
+
+    // ------------------------------------------------------------------ 제안 답하기(61 설계서 10-2)
+
+    /**
+     * 연결된 브랜드에게 대화방으로 받은 기다리는 건마다 한 장(첫 카드에 붙어 온 건 포함 · 요청함에 있는 건은 위 연결 요청 카드가 맡는다) —
+     * 기한 가까운 순 · 버튼 → 그 카드. 정지 중에는 수락만 막힌다(거절은 된다 · 연장 응답 카드와 같은 모양).
+     */
+    private List<Dated> proposalResponds(Long creatorId, boolean suspended, LocalDateTime now) {
+        List<ProposalSend> sends = proposalSendRepository.findAnswerableInThreads(creatorId, now);
+        if (sends.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, String> titles = proposalSnapshotRepository.findAllById(sends.stream().map(ProposalSend::getSnapshotId)
+                        .filter(Objects::nonNull).distinct().toList()).stream()
+                .collect(Collectors.toMap(ProposalSnapshot::getId, ss -> ProposalSnapshotFactory.read(ss).title()));
+        Map<Long, String> brands = marketRepository.findAllById(sends.stream().map(ProposalSend::getMarketId).distinct().toList())
+                .stream().collect(Collectors.toMap(Market::getId, Market::getMarketName));
+        List<Dated> cards = new ArrayList<>();
+        for (ProposalSend send : sends) {
+            String title = titles.getOrDefault(send.getSnapshotId(), "제안서");
+            String brandName = brands.get(send.getMarketId());
+            Map<String, Object> extra = new LinkedHashMap<>();
+            extra.put("proposalSendId", send.getId());
+            extra.put("messageId", send.getThreadMessageId());
+            extra.put("brandName", brandName);
+            extra.put("acceptBlocked", suspended);
+            if (suspended) {
+                extra.put("acceptBlockedMessage", PROPOSAL_ACCEPT_BLOCKED);
+            }
+            cards.add(new Dated(send.getReplyDeadlineAt(), new CreatorHomeDto.Todo(PROPOSAL_RESPOND, send.getReplyDeadlineAt(),
+                    send.getReplyDeadlineAt() == null ? null : "회신 기한 " + KstDates.toKst(send.getReplyDeadlineAt()).format(MONTH_DAY),
+                    "제안 답하기 · " + title,
+                    (brandName == null ? "브랜드" : brandName + " 브랜드") + "가 공구를 제안했어요 · 기한이 지나면 자동으로 마감돼요",
+                    "제안서 보기", new CreatorHomeDto.Target("THREAD", send.getThreadId()), null, extra)));
+        }
+        return cards;
     }
 
     /** @param sortKey 정렬 기준 — 기한(게시물 작성은 오픈일) */

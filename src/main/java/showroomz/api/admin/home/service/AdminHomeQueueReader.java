@@ -473,7 +473,7 @@ public class AdminHomeQueueReader {
         return parts.isEmpty() ? null : String.join(" · ", parts) + "은 위에";
     }
 
-    /** 오픈 승인 건별 행 보조줄(56 E2) — 「글로우랩 × 하린_뷰티랩」(오늘 일정의 공구 표기와 같다). 비어 있는 쪽은 뺀다. */
+    /** 오픈 승인 건별 행 보조줄(56 E2) — 「글로우랩 × 하린 뷰티랩」(오늘 일정의 공구 표기와 같다). 비어 있는 쪽은 뺀다. */
     private static String pair(String marketName, String showroomName) {
         String pair = java.util.stream.Stream.of(marketName, showroomName).filter(s -> s != null && !s.isBlank())
                 .collect(Collectors.joining(" × "));

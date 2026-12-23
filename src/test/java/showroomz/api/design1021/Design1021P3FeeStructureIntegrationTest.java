@@ -30,6 +30,12 @@ class Design1021P3FeeStructureIntegrationTest extends SettlementTestSupport {
 
     private static final int JEJU_SURCHARGE = 4_000;
 
+    /** 옛 규칙(선불 · 편도 배송비)을 지킨다 — 지금 주문의 규칙은 {@code ClaimFixedDeliveryFeeIntegrationTest}. */
+    @Override
+    protected boolean paidBeforeFixedClaimFee() {
+        return true;
+    }
+
     @Autowired private OrderClaimRepository claimRepository;
     @Autowired private ClaimFeePolicy feePolicy;
 

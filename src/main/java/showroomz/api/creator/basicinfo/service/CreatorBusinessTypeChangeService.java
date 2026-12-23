@@ -1,5 +1,7 @@
 package showroomz.api.creator.basicinfo.service;
 
+import showroomz.domain.message.service.ThreadEventPublisher;
+import showroomz.domain.message.type.ThreadEventCode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -38,6 +40,7 @@ public class CreatorBusinessTypeChangeService {
     private final ChangeRequestRepository changeRequestRepository;
     private final ChangeRequestCodeGenerator codeGenerator;
     private final PersonalDataCipher cipher;
+    private final ThreadEventPublisher threadEvents;
 
     @Transactional
     public CreatorBasicInfoDto.BusinessTypeChangeCreated create(Long userId, CreatorBasicInfoDto.BusinessTypeChangeRequest body) {
@@ -137,6 +140,9 @@ public class CreatorBusinessTypeChangeService {
         } catch (DataIntegrityViolationException e) {
             throw new BusinessException(ErrorCode.CHANGE_REQUEST_PROFILE_PENDING);
         }
+        threadEvents.publishOperator(creator.getId(), request.getType() == ChangeRequestType.CREATOR_TAX_TYPE
+                        ? ThreadEventCode.TAX_TYPE_CHANGE_RECEIVED : ThreadEventCode.BUSINESS_TYPE_CHANGE_RECEIVED,
+                request.getId(), String.valueOf(request.getId()));
         return CreatorBasicInfoDto.BusinessTypeChangeCreated.builder()
                 .requestId(request.getId())
                 .requestCode(request.getRequestCode())

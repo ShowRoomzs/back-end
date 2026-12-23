@@ -81,10 +81,13 @@ public interface GroupBuyRepository extends JpaRepository<GroupBuy, Long>, Group
      * 기간 종료 전이 — 상태에 더해 <b>종료 시각이 지났는지를 UPDATE 조건으로 다시 본다</b>(31 설계 5-1).
      * 스케줄러가 대상을 고른 뒤 인플루언서가 연장을 수락했으면 {@code end_at}이 미래로 옮겨 0행이 된다 —
      * 23:54:59 수락과 23:55:00 종료가 겹쳐도 하나만 통과한다.
+     *
+     * <p>{@code now}는 <b>초 단위로 자른 시각</b>이고 비교는 {@code <}다 — 종료 23:59:59면 그 초(…59.999)까지 판매하고
+     * 00:00:00에 끝난다(수정요청 K-2 · K-4). {@link showroomz.domain.groupbuy.entity.GroupBuy#isOngoing}과 같은 규칙.
      */
     @Modifying(flushAutomatically = true)
     @Query("UPDATE GroupBuy g SET g.status = :to "
-            + "WHERE g.id = :groupBuyId AND g.status IN :from AND g.endAt <= :now")
+            + "WHERE g.id = :groupBuyId AND g.status IN :from AND g.endAt < :now")
     int transitionIfDue(@Param("groupBuyId") Long groupBuyId,
                         @Param("from") Collection<GroupBuyStatus> from,
                         @Param("to") GroupBuyStatus to,
@@ -173,7 +176,7 @@ public interface GroupBuyRepository extends JpaRepository<GroupBuy, Long>, Group
     @Query("SELECT g.id FROM GroupBuy g "
             + "WHERE g.status IN (showroomz.domain.groupbuy.type.GroupBuyStatus.IN_PROGRESS, "
             + "                   showroomz.domain.groupbuy.type.GroupBuyStatus.SUSPENSION_SCHEDULED) "
-            + "AND g.endAt <= :now "
+            + "AND g.endAt < :now "
             + "ORDER BY g.endAt ASC, g.id ASC")
     List<Long> findIdsToEnd(@Param("now") LocalDateTime now, Pageable pageable);
 
@@ -210,10 +213,10 @@ public interface GroupBuyRepository extends JpaRepository<GroupBuy, Long>, Group
 
     /**
      * 이 상품을 담은 <b>지금 판매 중인</b> 공구 — C7에 {@code groupBuyId} 없이 들어왔을 때 가격을 정할 공구 후보
-     * (가격 계획서 4절). 판매 상태 ∧ 종료 시각 전 — {@link GroupBuy#isOngoing}과 같은 식이다.
+     * (가격 계획서 4절). 판매 상태 ∧ 종료 시각의 그 초까지 — {@link GroupBuy#isOngoing}과 같은 식이라 {@code now}는 초 단위로 잘라 넘긴다.
      */
     @Query("SELECT DISTINCT g FROM GroupBuy g JOIN g.contract c JOIN c.items ci "
-            + "WHERE ci.product.productId = :productId AND g.status IN :sellingStatuses AND g.endAt > :now")
+            + "WHERE ci.product.productId = :productId AND g.status IN :sellingStatuses AND g.endAt >= :now")
     List<GroupBuy> findSellingByProductId(@Param("productId") Long productId,
                                           @Param("sellingStatuses") Collection<GroupBuyStatus> sellingStatuses,
                                           @Param("now") LocalDateTime now);

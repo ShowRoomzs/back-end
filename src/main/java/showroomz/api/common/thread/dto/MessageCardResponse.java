@@ -1,5 +1,10 @@
 package showroomz.api.common.thread.dto;
 
+import showroomz.domain.message.type.ParticipantType;
+import showroomz.domain.groupbuy.type.GroupBuyStatus;
+import showroomz.domain.message.service.MessageCardReader;
+import showroomz.domain.proposal.type.ProposalSendStatus;
+
 import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.Schema;
 import showroomz.domain.member.common.service.SanctionTermPolicy;
@@ -39,21 +44,86 @@ public record MessageCardResponse(
         Action action,
         @Schema(description = "[스레드 자동 안내 · cardType = THREAD_EVENT](12-10 2-4) — 이벤트 코드 · 할 일 여부 · 링크 대상. 그 밖의 카드는 null",
                 nullable = true)
-        EventDetail event) {
+        EventDetail event,
+        @Schema(description = "[연결 요청 수락 · cardType = CONNECTION_REQUEST_ACCEPTED](61 설계서 5-6) — 연결된 대화방의 첫 카드. "
+                + "요청 메시지 · 첨부 · 보낸 때 · 수락 때. 그 밖의 카드는 null", nullable = true)
+        ConnectionRequestDetail connectionRequest,
+        @Schema(description = "[제안서 카드 · PROPOSAL_*] 사본 요약 + 상태 줄 · [연결 요청 수락 첫 카드] 붙은 제안서(없으면 null)(61 설계서 5-6)",
+                nullable = true)
+        ProposalDetail proposal) {
 
-    @Schema(name = "ThreadEventDetail", description = "스레드 자동 안내 — 양쪽 같은 문장 · 금액 · 계좌 · 세금 수치 없음")
+    @Schema(name = "ProposalCardDetail", description = "제안서 카드 — 요약은 보낸 때 사본, 상태는 지금 보낸 건에서. 회색 한 줄(수락 · 거절 · 취소)은 state 가 없다")
+    public record ProposalDetail(
+            @Schema(example = "88") Long sendId,
+            @Schema(example = "12") Long proposalId,
+            @Schema(example = "겨울 보습 라인 공구 제안") String title,
+            @Schema(example = "3") Integer productCount,
+            @Schema(description = "공구 기간 — 「01.12 ~ 01.18」 · 「7일」", example = "01.12 ~ 01.18") String periodText,
+            @Schema(description = "회색 한 줄의 주어 — 수락 · 거절은 쇼룸명, 취소는 브랜드명", nullable = true) String responderName,
+            @Schema(description = "상태 줄 · 버튼 — 제안서 카드 · 첫 카드에만", nullable = true) State state) {
+
+        public static ProposalDetail of(MessageCardPayload.ProposalSendCard c, MessageCardReader.ProposalCardState st) {
+            if (c == null && st == null) {
+                return null;
+            }
+            State state = st == null ? null : new State(st.status(), st.replyDeadlineAt(), st.respondedAt(), st.canRespond(),
+                    st.canCancel(), st.canCreateContract());
+            return c == null ? new ProposalDetail(st.sendId(), null, null, null, null, null, state)
+                    : new ProposalDetail(c.sendId(), c.proposalId(), c.title(), c.productCount(), c.periodText(), c.responderName(), state);
+        }
+    }
+
+    @Schema(name = "ProposalCardState")
+    public record State(
+            @Schema(description = "PENDING · ACCEPTED · REJECTED · EXPIRED · CANCELED — 기한이 지났는데 배치가 아직이면 EXPIRED") ProposalSendStatus status,
+            @Schema(description = "회신 기한(「MM.DD까지」 — FE 가 KST 로)") LocalDateTime replyDeadlineAt,
+            @Schema(nullable = true) LocalDateTime respondedAt,
+            @Schema(description = "[스튜디오] [거절] [수락] 버튼") boolean canRespond,
+            @Schema(description = "[파트너센터] 「보내기 취소」") boolean canCancel,
+            @Schema(description = "[파트너센터] [이 조건으로 계약 작성]") boolean canCreateContract) {
+    }
+
+    @Schema(name = "ConnectionRequestCardDetail", description = "연결 요청 수락 첫 카드 — 「MM.DD ○○님이 연결 요청을 수락했어요」")
+    public record ConnectionRequestDetail(
+            @Schema(description = "연결 요청 id", example = "31") Long requestId,
+            @Schema(description = "요청 메시지 — 없으면 null", nullable = true) String message,
+            @Schema(description = "요청 첨부 — 받기는 GET /v1/{seller|creator}/connection-requests/attachments/{attachmentId}/download")
+            java.util.List<AttachmentItem> attachments,
+            @Schema(description = "요청 보낸 시각") LocalDateTime requestedAt,
+            @Schema(description = "수락 시각") LocalDateTime acceptedAt,
+            @Schema(description = "브랜드명", example = "퓨어랩") String brandName,
+            @Schema(description = "쇼룸명", example = "뷰티 소연") String showroomName) {
+
+        public static ConnectionRequestDetail of(MessageCardPayload.ConnectionRequestCard c) {
+            return c == null ? null : new ConnectionRequestDetail(c.requestId(), c.message(),
+                    c.attachments() == null ? java.util.List.of() : c.attachments().stream()
+                            .map(a -> new AttachmentItem(a.attachmentId(), a.name(), a.sizeBytes(), a.contentType())).toList(),
+                    c.requestedAt(), c.acceptedAt(), c.brandName(), c.showroomName());
+        }
+    }
+
+    @Schema(name = "ConnectionRequestCardAttachment")
+    public record AttachmentItem(Long attachmentId,
+                                 @Schema(example = "브랜드소개서.pdf") String name,
+                                 @Schema(example = "2483011") Long sizeBytes,
+                                 @Schema(example = "application/pdf") String contentType) {
+    }
+
+    @Schema(name = "ThreadEventDetail", description = "스레드 자동 안내 — 금액 · 계좌 · 세금 수치 없음. 콘텐츠 초안 회신(E16)만 보는 쪽마다 문장이 다르다")
     public record EventDetail(
             @Schema(description = "이벤트 코드(ThreadEventCode)", example = "SETTLEMENT_CONFIRMED") String eventCode,
-            @Schema(description = "기획 표 번호(E1 ~ E15) — 표 확정 전에는 null", nullable = true) String eventNumber,
-            @Schema(description = "할 일이 남은 안내 — true 만 안 읽음 수에 든다") boolean actionable,
-            @Schema(description = "안내 문장(잠정)", example = "정산이 확정됐어요.") String text,
+            @Schema(description = "기획 표 번호(E1 ~ E16) — 운영팀 채널 안내는 null", nullable = true) String eventNumber,
+            @Schema(description = "보는 쪽에 할 일이 남은 안내 — true 만 안 읽음 수에 든다. 상대의 할 일이면 false") boolean actionable,
+            @Schema(description = "안내 문장(보는 쪽 기준)", example = "「겨울 보습 라인」 정산이 확정됐어요") String text,
             @Schema(description = "링크 대상 — CONTRACT · GROUP_BUY · SETTLEMENT · 운영팀 채널 안내는 null", nullable = true) String linkType,
             @Schema(description = "링크 대상 id", nullable = true) Long linkId,
             @Schema(description = "링크 대상 표기 번호(계약번호 · 공구번호 · 정산번호)", nullable = true) String linkNumber) {
 
-        public static EventDetail of(MessageCardPayload.ThreadEvent event) {
-            return event == null ? null : new EventDetail(event.eventCode(), event.eventNumber(), event.actionable(),
-                    event.text(), event.linkType(), event.linkId(), event.linkNumber());
+        /** @param viewer 보는 쪽 — 어드민은 null(공통 문장 · 어느 쪽이든 할 일이면 true) */
+        public static EventDetail of(MessageCardPayload.ThreadEvent event, ParticipantType viewer) {
+            return event == null ? null : new EventDetail(event.eventCode(), event.eventNumber(),
+                    event.actionableFor(viewer), event.textFor(viewer), event.linkType(), event.linkId(),
+                    event.linkNumber());
         }
     }
 
@@ -61,7 +131,7 @@ public record MessageCardResponse(
     public record Detail(
             @Schema(description = "[재발송 요청] 요청자 — SELLER(브랜드) · CREATOR(인플루언서)", example = "CREATOR")
             String requesterType,
-            @Schema(description = "[재발송 요청] 요청자 이름(브랜드명 · 쇼룸명)", example = "뷰티_소연") String requesterName,
+            @Schema(description = "[재발송 요청] 요청자 이름(브랜드명 · 쇼룸명)", example = "뷰티 소연") String requesterName,
             @Schema(description = "[재발송 요청] 요청 시각", example = "2026-08-14T08:50:00") LocalDateTime requestedAt,
             @Schema(description = "[직권 취소] 사유 — 사유 라벨 + 운영자가 적은 메모", example = "공구 일정 변경 — 조건 재협의")
             String reasonLabel,
@@ -94,12 +164,23 @@ public record MessageCardResponse(
             @Schema(description = "[직권 중단] 이 채널의 상대 당사자 — SELLER(브랜드) · CREATOR(인플루언서). 상대에게 통지가 가지 않았거나 "
                     + "옛 카드면 null", example = "SELLER", nullable = true) String counterpartyType,
             @Schema(description = "[직권 중단] 상대 당사자 이름(브랜드명 · 쇼룸명) — 「브랜드(퓨어랩)에도 같은 통지가 갔습니다」. 옛 카드면 null",
-                    example = "퓨어랩", nullable = true) String counterpartyName) {
+                    example = "퓨어랩", nullable = true) String counterpartyName,
+            @Schema(description = "[해지 동의] 계약 체결일", nullable = true) LocalDateTime contractEstablishedAt,
+            @Schema(description = "[해지 동의] 해지 사유 코드", example = "MUTUAL_AGREEMENT", nullable = true) String reasonCode,
+            @Schema(description = "[해지 동의] 공구의 지금 상태 — 공구가 아직 만들어지지 않았으면 없음", example = "READY", nullable = true)
+            GroupBuyStatus groupBuyStatus,
+            @Schema(description = "[해지 동의] 공구 상태 이름", example = "준비완료", nullable = true) String groupBuyStatusLabel,
+            @Schema(description = "[해지 동의] 공구 시작 시각", nullable = true) LocalDateTime groupBuyStartAt) {
 
-        public static NoticeDetail of(MessageCardPayload.Notice n) {
+        /** @param state 공구의 지금 상태 — 해지 동의 카드만, 그 밖은 null */
+        public static NoticeDetail of(MessageCardPayload.Notice n, MessageCardReader.GroupBuyCardState state) {
             return n == null ? null : new NoticeDetail(n.kind(), n.body(), n.groupBuyClosed(), n.groupBuyId(),
                     n.groupBuyNumber(), n.reasonClause(), n.reasonClauseLabel(), n.executeScheduledAt(),
-                    n.appealDeadlineAt(), n.counterpartyNoticed(), n.counterpartyType(), n.counterpartyName());
+                    n.appealDeadlineAt(), n.counterpartyNoticed(), n.counterpartyType(), n.counterpartyName(),
+                    n.contractEstablishedAt() != null || state == null ? n.contractEstablishedAt()
+                            : state.contractEstablishedAt(), n.reasonCode(),
+                    state == null ? null : state.status(), state == null ? null : state.status().getLabel(),
+                    state == null ? null : state.startAt());
         }
     }
 
@@ -192,15 +273,11 @@ public record MessageCardResponse(
             boolean respondable) {
     }
 
-    /** 응답 버튼이 없는 화면(답할 수 있는 제안이 없음) — 정산 조정 카드의 {@code respondable}은 false. */
-    public static MessageCardResponse from(CardView view) {
-        return from(view, null);
-    }
-
     /**
+     * @param viewer 보는 쪽 — 자동 안내의 문장 · 할 일 · 톤을 고른다
      * @param respondableProposalId 뷰어가 지금 답할 수 있는 제안 id — 이 카드가 그 제안의 카드면 {@code respondable = true}
      */
-    public static MessageCardResponse from(CardView view, Long respondableProposalId) {
+    public static MessageCardResponse from(CardView view, Long respondableProposalId, ParticipantType viewer) {
         if (view == null) {
             return null;
         }
@@ -214,24 +291,32 @@ public record MessageCardResponse(
                     view.contractNumber(), view.groupBuyTitle(),
                     new Detail(null, null, null, null, null, null,
                             AdjustmentDetail.of(adjustment.snapshot(), view.cardType()), null, null),
-                    action, null);
+                    action, null, null, null);
         }
         if (view.event() != null) {
+            EventDetail event = EventDetail.of(view.event(), viewer);
+            return new MessageCardResponse(view.cardType(), event.text() == null ? view.title() : event.text(),
+                    event.actionable() ? MessageCardTone.WARNING : MessageCardTone.NEUTRAL, null, null, null,
+                    new Detail(null, null, null, null, null, null, null, null, null), null, event, null, null);
+        }
+        if (view.connectionRequest() != null || view.proposalSend() != null || view.proposalState() != null) {
             return new MessageCardResponse(view.cardType(), view.title(), view.tone(), null, null, null,
-                    new Detail(null, null, null, null, null, null, null, null, null), null, EventDetail.of(view.event()));
+                    new Detail(null, null, null, null, null, null, null, null, null), null, null,
+                    ConnectionRequestDetail.of(view.connectionRequest()),
+                    ProposalDetail.of(view.proposalSend(), view.proposalState()));
         }
         boolean resend = view.cardType() == MessageCardType.CONTRACT_RESEND_REQUEST;
         Detail detail = resend
                 ? new Detail(view.requesterType(), view.requesterName(), view.requestedAt(), null, null, null, null, null, null)
                 : view.notice() != null
                 ? new Detail(view.requesterType(), view.requesterName(), view.requestedAt(), view.reasonLabel(),
-                        view.processedAt(), null, null, null, NoticeDetail.of(view.notice()))
+                        view.processedAt(), null, null, null, NoticeDetail.of(view.notice(), view.groupBuyState()))
                 : new Detail(null, null, null, view.reasonLabel(), view.processedAt(), true, null,
                         SanctionDetail.of(view.sanction(), view.processedAt()), null);
         Action action = view.actionState() == null ? null
                 : new Action(RESEND_NOTICE, view.actionState(), view.doneAt(), null, false);
         return new MessageCardResponse(view.cardType(), view.title(), view.tone(), view.contractId(),
-                view.contractNumber(), view.groupBuyTitle(), detail, action, EventDetail.of(view.event()));
+                view.contractNumber(), view.groupBuyTitle(), detail, action, null, null, null);
     }
 
     public static final String RESEND_NOTICE = "RESEND_NOTICE";

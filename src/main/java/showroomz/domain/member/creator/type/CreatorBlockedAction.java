@@ -14,6 +14,8 @@ public enum CreatorBlockedAction {
     POST_PUBLISH("새 게시물을 등록할"),
     GROUP_BUY_POST_SUBMIT("공구 게시물을 등록할"),
     CONNECTION_ACCEPT("새 연결을 수락할"),
+    /** 제안 수락(61 설계서 6-6) — 거절은 허용 · 정지 중에도 회신 기한은 멈추지 않는다. */
+    PROPOSAL_ACCEPT("제안을 수락할"),
     /** 연장 수락(S4a) — 판매 기간을 늘리는 일. 연장 거절 · 중단 요청은 허용. */
     GROUP_BUY_EXTENSION_ACCEPT("기간 연장을 수락할"),
     /** 쇼룸명 변경(S7) — 소비자 · 브랜드가 정지된 계정을 다른 계정으로 오인한다. 소개 · 프로필 이미지는 허용. */

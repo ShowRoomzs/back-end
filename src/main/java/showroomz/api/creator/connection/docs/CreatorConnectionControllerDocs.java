@@ -267,7 +267,8 @@ public interface CreatorConnectionControllerDocs {
 
     @Operation(
             summary = "내 연결코드 조회",
-            description = "쇼룸별로 고정(영구) 발급된 연결코드를 조회한다(§13-6). 화면은 아직 미설계(§13-12 #1·§14-8)이나 " +
+            description = "**[기획 제외 · 2026-12-16 화면 삭제] Swagger 숨김.** 동작은 그대로 남겨 두었다 — 아래는 숨기기 전 설명이다.\n\n" +
+                    "쇼룸별로 고정(영구) 발급된 연결코드를 조회한다(§13-6). 화면은 아직 미설계(§13-12 #1·§14-8)이나 " +
                     "API는 먼저 열어둔다.\n\n**권한:** CREATOR"
     )
     @ApiResponses(value = {
@@ -310,7 +311,8 @@ public interface CreatorConnectionControllerDocs {
 
     @Operation(
             summary = "연결코드 재발급",
-            description = "인플루언서가 원하면 언제든 재발급할 수 있다(§13-6). 기존 코드는 즉시 무효화된다.\n\n**권한:** CREATOR"
+            description = "**[기획 제외 · 2026-12-16 화면 삭제] Swagger 숨김.** 동작은 그대로 남겨 두었다 — 아래는 숨기기 전 설명이다.\n\n" +
+                    "인플루언서가 원하면 언제든 재발급할 수 있다(§13-6). 기존 코드는 즉시 무효화된다.\n\n**권한:** CREATOR"
     )
     @ApiResponses(value = {
             @ApiResponse(

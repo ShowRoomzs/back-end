@@ -129,12 +129,12 @@ class OrderClaimCycleScenarioIntegrationTest extends OrderFlowTestSupport {
         appOrder(orderId).andExpect(jsonPath("$.items[0].actions[*].type",
                 contains("TRACK_DELIVERY", "RETURN_REQUEST", "EXCHANGE_REQUEST")));
 
-        // 0-9 상품 상세의 반품·교환 배송비 = 실제 계산에 쓰이는 기본 배송비
+        // 0-9 상품 상세의 반품·교환 배송비 = 실제 계산에 쓰이는 고정 금액
         mockMvc.perform(get("/v1/common/products/" + cream.getProductId()))
-                .andExpect(jsonPath("$.delivery.returnFee").value(DELIVERY_FEE))
-                .andExpect(jsonPath("$.delivery.exchangeFee").value(DELIVERY_FEE));
+                .andExpect(jsonPath("$.delivery.returnFee").value(RETURN_FEE))
+                .andExpect(jsonPath("$.delivery.exchangeFee").value(EXCHANGE_FEE));
         userGet(USER_CLAIMS + "/form?orderProductId=" + orderProductId + "&type=EXCHANGE")
-                .andExpect(jsonPath("$.fees.consumerFault").value(DELIVERY_FEE));
+                .andExpect(jsonPath("$.fees.consumerFault").value(EXCHANGE_FEE));
     }
 
     // ================================================================== CY-R
@@ -150,9 +150,9 @@ class OrderClaimCycleScenarioIntegrationTest extends OrderFlowTestSupport {
         userGet(USER_CLAIMS + "/form?orderProductId=" + orderProductId + "&type=RETURN")
                 // 반품 폼은 「기타」까지 5종 · 택배사는 추적 연동 목록 하나(1009 기획 수정본 5-a · 5-c)
                 .andExpect(jsonPath("$.reasons.length()").value(5))
-                .andExpect(jsonPath("$.carriers.length()").value(12))
+                .andExpect(jsonPath("$.carriers.length()").value(11))
                 .andExpect(jsonPath("$.returnTo.address").value(notNullValue()))
-                .andExpect(jsonPath("$.fees.consumerFault").value(0));
+                .andExpect(jsonPath("$.fees.consumerFault").value(RETURN_FEE));
 
         // R1-2 요청(송장 나중에) — 회수 대기 · 할 일 · 보류 시작
         Long claimId = appReturnWithoutInvoice(group);
@@ -221,7 +221,7 @@ class OrderClaimCycleScenarioIntegrationTest extends OrderFlowTestSupport {
 
         // R1-10 환불 완료
         assertThat(claimRow(claimId)).containsEntry("status", "COMPLETED").containsEntry("result", "REFUNDED");
-        assertThat(refundTasks(group)).containsExactly(new RefundTask("CLAIM_RETURN_PASSED", CREAM_PRICE, "DONE"));
+        assertThat(refundTasks(group)).containsExactly(new RefundTask("CLAIM_RETURN_PASSED", CREAM_PRICE + DELIVERY_FEE - RETURN_FEE, "DONE"));
         userGet(USER_CLAIMS + "/" + claimId).andExpect(jsonPath("$.refund.confirmed").value(true));
         appOrder(orderId).andExpect(jsonPath("$.items[0].status").value("RETURNED"))
                 .andExpect(jsonPath("$.items[0].actions[*].type", contains("CLAIM_DETAIL")))
@@ -239,12 +239,12 @@ class OrderClaimCycleScenarioIntegrationTest extends OrderFlowTestSupport {
     void returnTwoItemsAtOrderTimeFee() throws Exception {
         OrderDeliveryGroup group = shipAndDeliver(paidGroupWithTwoItems(), LocalDateTime.now().minusHours(1));
         userGet(USER_CLAIMS + "/form?orderProductId=" + itemsOf(group).get(0).getId() + "&type=RETURN")
-                .andExpect(jsonPath("$.fees.consumerFault").value(DELIVERY_FEE))
+                .andExpect(jsonPath("$.fees.consumerFault").value(DELIVERY_FEE + RETURN_FEE))
                 .andExpect(jsonPath("$.items.length()").value(2));
 
         Map<String, Object> body = claimBody(group, "RETURN", "CHANGE_OF_MIND", itemsOf(group), null);
         body.put("invoice", invoice());
-        body.put("expectedFee", DELIVERY_FEE);
+        body.put("expectedFee", DELIVERY_FEE + RETURN_FEE);
         List<Long> claimIds = claimIds(userPost(USER_CLAIMS, body).andExpect(status().isCreated()));
         assertThat(claimIds).hasSize(2);
         assertThat(collection(claimIds.get(0))).containsEntry("return_deduction", DELIVERY_FEE);
@@ -255,7 +255,7 @@ class OrderClaimCycleScenarioIntegrationTest extends OrderFlowTestSupport {
             receiveAndPass(claimId);
         }
 
-        int expected = CREAM_PRICE + SERUM_PRICE - DELIVERY_FEE;
+        int expected = CREAM_PRICE + SERUM_PRICE - DELIVERY_FEE - RETURN_FEE;
         assertThat(refundTasks(group)).containsExactly(new RefundTask("CLAIM_RETURN_PASSED", expected, "DONE"));
 
         assertThat(claimIds.stream().mapToInt(id -> jdbc.queryForObject(
@@ -332,12 +332,12 @@ class OrderClaimCycleScenarioIntegrationTest extends OrderFlowTestSupport {
 
         Map<String, Object> body = claimBody(group, "EXCHANGE", "CHANGE_OF_MIND", itemsOf(group).subList(0, 1),
                 refill.getVariantId());
-        body.put("expectedFee", DELIVERY_FEE);
+        body.put("expectedFee", EXCHANGE_FEE);
         body.put("reshipAddressId", second);
         JsonNode created = json(userPost(USER_CLAIMS, body).andExpect(status().isCreated()));
         Long claimId = created.get("claimIds").get(0).asLong();
         String paymentId = created.get("payment").get("paymentId").asText();
-        fake.willReturnPaid(paymentId, DELIVERY_FEE);
+        fake.willReturnPaid(paymentId, EXCHANGE_FEE);
         completeClaimPayment(paymentId).andExpect(jsonPath("$.claimStatus").value("REQUESTED"));
         assertThat(collection(claimId)).containsEntry("reship_recipient", "회사");
 
@@ -418,7 +418,7 @@ class OrderClaimCycleScenarioIntegrationTest extends OrderFlowTestSupport {
                 .andExpect(jsonPath("$.code").value("CLAIM_NOT_ELIGIBLE"));
 
         String paymentId = json(userPost(USER_CLAIMS + "/" + claimId + "/reship-fee/payments",
-                Map.of("method", "CARD", "cardIssuer", "SHINHAN", "expectedAmount", DELIVERY_FEE))
+                Map.of("method", "CARD", "cardIssuer", "SHINHAN", "expectedAmount", EXCHANGE_FEE))
                 .andExpect(status().isOk())).get("paymentId").asText();
         completeClaimPayment(paymentId).andExpect(jsonPath("$.claimStatus").value("RESHIP_READY"));
         String reshipInvoice = "300040005201";
@@ -452,7 +452,7 @@ class OrderClaimCycleScenarioIntegrationTest extends OrderFlowTestSupport {
         assertThat(refundTasks(group)).isEmpty();
 
         receiveAndPass(approved);
-        int expected = CREAM_PRICE - DELIVERY_FEE - DELIVERY_FEE;
+        int expected = CREAM_PRICE - DELIVERY_FEE - EXCHANGE_FEE;
         assertThat(refundTasks(group)).containsExactly(new RefundTask("CLAIM_RETURN_PASSED", expected, "DONE"));
         assertThat(chargeStatus(rejected)).isEqualTo("DEDUCTED");
         assertThat(claimStatus(rejected)).isEqualTo("RESHIP_READY");
@@ -481,7 +481,7 @@ class OrderClaimCycleScenarioIntegrationTest extends OrderFlowTestSupport {
         receiveAndReject(rejected);
 
         assertThat(refundTasks(group)).containsExactly(
-                new RefundTask("CLAIM_RETURN_PASSED", CREAM_PRICE - DELIVERY_FEE - DELIVERY_FEE, "DONE"));
+                new RefundTask("CLAIM_RETURN_PASSED", CREAM_PRICE - DELIVERY_FEE - EXCHANGE_FEE, "DONE"));
         assertThat(chargeStatus(rejected)).isEqualTo("DEDUCTED");
         assertThat(claimStatus(rejected)).isEqualTo("RESHIP_READY");
         String reshipInvoice = "300040005601";
@@ -507,7 +507,7 @@ class OrderClaimCycleScenarioIntegrationTest extends OrderFlowTestSupport {
         assertThat(claimStatus(claimId)).isEqualTo("REJECT_HOLD");
         // 브랜드 귀책 교환이라 회수는 착불 — 반려되면 착불 운임이 재발송비 청구에 합산된다(1021 설계서 4-3).
         userGet(USER_CLAIMS + "/" + claimId).andExpect(jsonPath("$.reshipFee.state").value("PAYABLE"))
-                .andExpect(jsonPath("$.reshipFee.amount").value(DELIVERY_FEE * 2));
+                .andExpect(jsonPath("$.reshipFee.amount").value(EXCHANGE_FEE));
         String paymentId = json(userPost(USER_CLAIMS + "/" + claimId + "/reship-fee/payments", CARD)
                 .andExpect(status().isOk())).get("paymentId").asText();
         completeClaimPayment(paymentId).andExpect(jsonPath("$.claimStatus").value("RESHIP_READY"));
@@ -642,7 +642,7 @@ class OrderClaimCycleScenarioIntegrationTest extends OrderFlowTestSupport {
         assertThat(stockOf(refill)).isEqualTo(5);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM order_claim WHERE delivery_group_id = ?", Integer.class,
                 draftGroup.getId())).isZero();
-        fake.willReturnPaid(draftPayment, DELIVERY_FEE);
+        fake.willReturnPaid(draftPayment, EXCHANGE_FEE);
         webhook("wh-cycle-c5", "Transaction.Paid", draftPayment).andExpect(status().isOk());
         assertThat(claimPaymentStatus(draftPayment)).isEqualTo("CANCELLED");
 
@@ -658,7 +658,7 @@ class OrderClaimCycleScenarioIntegrationTest extends OrderFlowTestSupport {
     // ================================================================== CY-Q
 
     @Test
-    @DisplayName("[CY-Q] 수량 일부 — 3개 중 1개 반품(환불 27,200 · 남는 금액이 무료배송 기준 이상이라 최초 배송비 차감 없음 · 1021 기-18) → 남은 2개 교환 → 새 상품 도착 + 7일 구매확정 · 판매 집계 2개")
+    @DisplayName("[CY-Q] 수량 일부 — 3개 중 1개 반품(환불 24,200 · 남는 금액이 무료배송 기준 이상이라 최초 배송비 차감 없음 · 1021 기-18) → 남은 2개 교환 → 새 상품 도착 + 7일 구매확정 · 판매 집계 2개")
     void partialQuantityCycle() throws Exception {
         ProductVariant refill = addSamePriceVariant(creamVariant, 5);
         OrderDeliveryGroup group = shipAndDeliver(purchase(creamVariant, 3).group(), LocalDateTime.now().minusHours(1));
@@ -672,19 +672,19 @@ class OrderClaimCycleScenarioIntegrationTest extends OrderFlowTestSupport {
         Long returnId = claimIds(userPost(USER_CLAIMS, returnBody).andExpect(status().isCreated())).get(0);
         receiveAndPass(returnId);
         assertThat(refundTasks(group)).containsExactly(
-                new RefundTask("CLAIM_RETURN_PASSED", CREAM_PRICE, "DONE"));
+                new RefundTask("CLAIM_RETURN_PASSED", CREAM_PRICE - RETURN_FEE, "DONE"));
         appOrder(group.getOrder().getId()).andExpect(jsonPath("$.items[0].status").value("DELIVERED"))
                 .andExpect(jsonPath("$.items[0].returnedQuantity").value(1))
                 .andExpect(jsonPath("$.items[0].actions[*].type", hasItem("RETURN_REQUEST")));
 
-        // Q-3 · Q-4 남은 2개 교환 — 재고 2개 · 재발송비 3,000
+        // Q-3 · Q-4 남은 2개 교환 — 재고 2개 · 교환 배송비 6,000
         userGet(formUrl).andExpect(jsonPath("$.items[0].claimableQuantity").value(2));
         Map<String, Object> exchangeBody = withInvoice(claimBody(group, "EXCHANGE", "CHANGE_OF_MIND", List.of(item),
                 refill.getVariantId()));
         quantity(exchangeBody, 2);
-        exchangeBody.put("expectedFee", DELIVERY_FEE);
+        exchangeBody.put("expectedFee", EXCHANGE_FEE);
         JsonNode created = json(userPost(USER_CLAIMS, exchangeBody).andExpect(status().isCreated())
-                .andExpect(jsonPath("$.payment.totalAmount").value(DELIVERY_FEE)));
+                .andExpect(jsonPath("$.payment.totalAmount").value(EXCHANGE_FEE)));
         Long exchangeId = created.get("claimIds").get(0).asLong();
         completeClaimPayment(created.get("payment").get("paymentId").asText());
         assertThat(stockOf(refill)).isEqualTo(3);
@@ -766,7 +766,7 @@ class OrderClaimCycleScenarioIntegrationTest extends OrderFlowTestSupport {
         sellerPost(SELLER_CLAIMS + "/receive", Map.of("claimIds", List.of(claimId)))
                 .andExpect(jsonPath("$.succeeded").value(1));
         sellerPost(SELLER_CLAIMS + "/" + claimId + "/inspection/reject", Map.of("reasonCode", "USED",
-                "detail", "사용 흔적이 있습니다.", "legalBasis", "ART17_2_2", "consumerMessage", "사용 흔적이 있습니다.",
+                "detail", "사용 흔적이 있습니다.", "consumerMessage", "사용 흔적이 있습니다.",
                 "evidenceImageUrls", List.of("https://img.test/e1.jpg")))
                 .andExpect(status().isOk());
     }

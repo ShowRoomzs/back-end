@@ -1,6 +1,7 @@
 package showroomz.api.seller.contract.controller;
 
 import jakarta.validation.Valid;
+import io.swagger.v3.oas.annotations.Hidden;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
@@ -70,6 +71,13 @@ public class SellerContractController implements SellerContractControllerDocs {
     @GetMapping("/form-sources")
     public ResponseEntity<ContractFormSourcesResponse> getFormSources() {
         return ResponseEntity.ok(sellerContractQueryService.getFormSources(getCurrentSellerEmail()));
+    }
+
+    @Override
+    @GetMapping("/proposal-import")
+    public ResponseEntity<showroomz.api.seller.contract.dto.ContractProposalImportResponse> proposalImport(
+            @RequestParam("proposalSendId") Long proposalSendId) {
+        return ResponseEntity.ok(sellerContractCommandService.previewProposalImport(getCurrentSellerEmail(), proposalSendId));
     }
 
     @Override
@@ -156,6 +164,8 @@ public class SellerContractController implements SellerContractControllerDocs {
                 sellerContractCommandService.requestResend(getCurrentSellerEmail(), contractId));
     }
 
+    // [기획 제외] 고정 지급비 지급 완료 기록 — 지급 사실을 플랫폼에 기록하지 않는다(수정요청 J-6)
+    @Hidden
     @Override
     @PostMapping("/{contractId}/fixed-fee/payment")
     public ResponseEntity<ContractDetailResponse> recordFixedFeePayment(@PathVariable Long contractId) {
@@ -179,6 +189,8 @@ public class SellerContractController implements SellerContractControllerDocs {
                 sellerContractCommandService.requestTermination(getCurrentSellerEmail(), contractId, request));
     }
 
+    // [기획 제외] 해지 요청 취소 — 보낸 해지 요청은 취소할 수 없다(수정요청 Y-8 · 2026-12-03). 서비스가 항상 409.
+    @Hidden
     @Override
     @DeleteMapping("/{contractId}/termination-request")
     public ResponseEntity<ContractDetailResponse> withdrawTermination(@PathVariable Long contractId) {

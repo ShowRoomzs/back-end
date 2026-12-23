@@ -120,6 +120,26 @@ public class Contract extends BaseTimeEntity {
     @Column(name = "note", length = 500)
     private String note;
 
+    /** 2차 활용 범위(제9조 표) — 불허면 null. 비어 있으면 계약서에 「따로 정하지 않음」(생성규격 §4-4). */
+    @Column(name = "secondary_use_scope", length = 200)
+    private String secondaryUseScope;
+
+    /** 게시 유지 기간(일) — 30 · 60 · 90(제8조③ · 생성규격 v1.4 ⓖ). 배포 전 계약은 null(61 수정계획 D14 — 기본값으로 채우지 않는다). */
+    @Column(name = "post_retention_days")
+    private Integer postRetentionDays;
+
+    /** 샘플 제공 여부(제12조 · ⓗ). 배포 전 계약은 null — 고른 적 없는 무상 제공 의무를 찍지 않는다(D14). */
+    @Column(name = "sample_provided")
+    private Boolean sampleProvided;
+
+    /** 샘플 구성(40자) — 제공 안 함이면 null. */
+    @Column(name = "sample_composition", length = 40)
+    private String sampleComposition;
+
+    /** 「제안서에서 가져오기」의 근거 — 수락한 보낸 건(61 설계서 9절). 값은 사본에서 왔다. */
+    @Column(name = "source_proposal_send_id")
+    private Long sourceProposalSendId;
+
     /** 표준 조항 스냅샷 — 검토 요청 시 현행 버전으로 고정된다(설계서 1-6). */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "clause_version_id")
@@ -271,6 +291,11 @@ public class Contract extends BaseTimeEntity {
         return status.isDeletable();
     }
 
+    /** 제안서에서 가져온 근거를 남긴다(61 설계서 9-1) — 마지막으로 가져온 건. */
+    public void markImportedFrom(Long proposalSendId) {
+        this.sourceProposalSendId = proposalSendId;
+    }
+
     /** 스레드 경유로 상대가 고정된 계약인지 — 고정된 상대는 PUT에서 바꿀 수 없다(§25-5-1). */
     public boolean isCounterpartyFixed() {
         return connection != null;
@@ -309,7 +334,7 @@ public class Contract extends BaseTimeEntity {
                             Integer secondaryUseMonths, Boolean brandPreReview, String note) {
         this.title = title;
         this.groupBuyStartAt = groupBuyStartAt;
-        this.groupBuyEndAt = groupBuyEndAt;
+        this.groupBuyEndAt = endOfMinute(groupBuyEndAt);
         this.fixedFeeAmount = fixedFeeAmount;
         this.fixedFeeTrigger = fixedFeeTrigger;
         this.fixedFeeNoticeAgreedAt = fixedFeeNoticeAgreedAt;
@@ -322,6 +347,29 @@ public class Contract extends BaseTimeEntity {
         this.secondaryUseMonths = secondaryUseMonths;
         this.brandPreReview = brandPreReview;
         this.note = note;
+    }
+
+    /**
+     * 종료 시각이 HH:59면 그 분의 마지막 초(HH:59:59)로 맞춘다 — 「그 초까지 결제 완료된 주문 포함」(수정요청 K-2).
+     * 분은 UTC · KST가 같으므로 저장 시각(UTC) 그대로 본다. 다른 분 값은 손대지 않는다.
+     */
+    static LocalDateTime endOfMinute(LocalDateTime endAt) {
+        if (endAt == null || endAt.getMinute() != 59) {
+            return endAt;
+        }
+        return endAt.withSecond(59).withNano(0);
+    }
+
+    /**
+     * 계약서 v1.4 · v1.5 새 칸(제8조③ 게시 유지 · 제12조 샘플 · 제9조 범위). 임시저장이라 비워 둘 수 있다.
+     * 샘플 「제공 안 함」이면 구성을, 2차 활용 불허면 범위를 지운다 — 계약서가 「—」로 찍는 값이라 남겨 둘 이유가 없다.
+     */
+    public void updateAgreementTerms(Integer postRetentionDays, Boolean sampleProvided, String sampleComposition,
+                                     String secondaryUseScope) {
+        this.postRetentionDays = postRetentionDays;
+        this.sampleProvided = sampleProvided;
+        this.sampleComposition = Boolean.FALSE.equals(sampleProvided) ? null : sampleComposition;
+        this.secondaryUseScope = Boolean.FALSE.equals(this.secondaryUseAllowed) ? null : secondaryUseScope;
     }
 
     // ── 상태 전이에 딸린 부수 필드 ────────────────────────────────────────────

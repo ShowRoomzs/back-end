@@ -235,7 +235,7 @@ public final class AdminOrderDto {
             @Schema(description = "공구 — 공구 밖 하위주문이면 null", nullable = true) Long groupBuyId,
             @Schema(description = "공구명(계약 제목)", example = "데일리 선크림 공구", nullable = true) String groupBuyTitle,
             @Schema(description = "공구를 연 인플루언서", nullable = true) Long creatorId,
-            @Schema(description = "인플루언서 쇼룸명", example = "소연_쇼룸", nullable = true) String creatorName,
+            @Schema(description = "인플루언서 쇼룸명", example = "소연 쇼룸", nullable = true) String creatorName,
             FulfillmentStatus status,
             String statusLabel,
             OrderBadgeTone statusTone,
@@ -301,6 +301,7 @@ public final class AdminOrderDto {
     public record Shipping(
             @Schema(description = "발송 기한 = 공구 마감 + N영업일 — 공구 진행 중이면 null", nullable = true) LocalDateTime shipDueAt,
             @Schema(description = "이 주문에 적용된 발송 기한 N(영업일) — 주문 시점 값", example = "3") int shipDueBusinessDays,
+            @Schema(description = "발송 기한 멈춤 — 취소 요청 검토 중. 멈춘 동안 기한 경과로 세지 않는다") boolean shipDuePaused,
             boolean shipOverdue,
             @Schema(description = "발송 기한 경과 자동 알림 횟수 — 독촉 버튼은 없다", example = "2") int overdueNoticeCount,
             @Schema(description = "B4 「마지막 자동 알림」 시각 — 알림 전이면 null", nullable = true) LocalDateTime lastOverdueNoticeAt,

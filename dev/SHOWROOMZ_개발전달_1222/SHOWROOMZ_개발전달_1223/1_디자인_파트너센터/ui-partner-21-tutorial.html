@@ -1,0 +1,1200 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>ui-partner-21-tutorial — 파트너센터 사용 가이드 rev.5</title>
+<meta name="claude:search" content="파트너센터 사용 가이드 · 사이드바 12개 메뉴(홈 · 상품 관리 · 제안 · 연결·소통 · 계약 관리 · 공구 관리 · 판매 관리 · 반품·교환 관리 · 정산 관리 · 성과 관리 · 문의 관리 · 기본정보 관리) 가이드 모달 108장 · 실제 화면 사진 + 단계별 설명">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css">
+<style>
+:root{
+  --n-50:#FAFAFB; --n-100:#F1F2F4; --n-200:#E4E5E9; --n-300:#C7C9D1;
+  --n-400:#A8ACB4; --n-500:#7B7F89; --n-600:#5B5F68; --n-700:#3A3D45; --n-900:#1A1B1F;
+  --accent-50:#EEF1FC; --accent-100:#DCE2F8; --accent-500:#3B5BDB; --accent-600:#2E48B0;
+  --info-bg:#E9EAF6; --info-text:#3B5BDB;
+  --success-bg:#E4F1EA; --success-text:#1F7A54;
+  --warning-bg:#F3E7D2; --warning-text:#8F6620;
+  --danger-bg:#FBE6E6; --danger-text:#B23434;
+  --neutral-bg:#F1F2F4; --neutral-text:#5B5F68;
+  --fs-h1:20px; --fs-h2:16px; --fs-h3:13px; --fs-body:13px; --fs-caption:12px; --fs-micro:11px;
+  --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:20px; --sp-6:24px;
+  --r-sm:6px; --r-md:8px; --r-pill:10px;
+  --shadow-popover:0 8px 24px rgba(26,27,31,0.12), 0 2px 6px rgba(26,27,31,0.08);
+  --logo-dark:#1A1B1F;
+  --pt-sidebar-w:240px; --pt-topbar-h:56px; --pt-pad:24px;
+}
+*{box-sizing:border-box;}
+body{font-family:'Pretendard',-apple-system,BlinkMacSystemFont,'Malgun Gothic','맑은 고딕',sans-serif;
+  margin:0;padding:32px;background:var(--n-200);color:var(--n-900);font-size:var(--fs-body);line-height:1.6;}
+.doc-head{max-width:1440px;margin:0 auto 24px;}
+.doc-head h1{font-size:var(--fs-h1);font-weight:600;margin:0 0 4px;}
+.doc-head .meta{font-size:var(--fs-caption);color:var(--n-600);margin:0;}
+.rule{font-size:var(--fs-micro);color:var(--n-600);background:#fff;border:1px solid var(--n-300);
+  border-radius:var(--r-sm);padding:10px 12px;margin-top:12px;line-height:1.8;}
+.rule b{color:var(--n-900);} .rule .new{color:var(--accent-600);font-weight:600;}
+.rule code{font-family:ui-monospace,monospace;background:var(--n-100);padding:1px 5px;border-radius:4px;}
+.rule .wait{color:var(--danger-text);font-weight:600;}
+.state{max-width:1440px;margin:0 auto 32px;}
+.state-bar{display:flex;align-items:center;gap:8px;padding:0 0 8px;flex-wrap:wrap;}
+.state-id{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 5px;
+  background:var(--n-900);color:#fff;border-radius:var(--r-sm);font-size:var(--fs-micro);font-weight:600;}
+.state-label{font-size:var(--fs-h3);font-weight:600;}
+.state-spec{font-size:var(--fs-micro);color:var(--n-600);} .state-spec b{color:var(--n-900);}
+.stage.tall{height:auto;min-height:1024px;}
+.stage.tall .main{position:static;margin:var(--pt-topbar-h) 0 0 var(--pt-sidebar-w);overflow:visible;}
+.stage{position:relative;width:1440px;min-height:1024px;background:var(--n-50);
+  border:1px solid var(--n-300);border-radius:var(--r-md);overflow:hidden;}
+
+/* ══ 사이드바 ══ */
+.side{position:absolute;left:0;top:0;bottom:0;width:var(--pt-sidebar-w);background:var(--n-100);
+  border-right:1px solid var(--n-200);display:flex;flex-direction:column;}
+.side-brand{height:var(--pt-topbar-h);display:flex;align-items:center;gap:8px;padding:0 var(--sp-4);
+  border-bottom:1px solid var(--n-200);flex-shrink:0;}
+.side-brand .sfx{font-size:var(--fs-micro);color:var(--n-500);font-weight:500;
+  border-left:1px solid var(--n-300);padding-left:8px;margin-left:2px;}
+.side-nav{flex:1;padding:var(--sp-2) var(--sp-2);}
+.gnb-item{display:flex;align-items:center;gap:8px;font-size:var(--fs-caption);color:var(--n-600);
+  padding:9px 10px;border-radius:var(--r-sm);margin-bottom:2px;}
+.gnb-item .gn{width:15px;color:var(--n-400);font-size:var(--fs-micro);text-align:center;flex-shrink:0;}
+.gnb-item .gt{flex:1;}
+.gnb-item .gcnt{font-size:10px;font-weight:600;background:var(--n-200);color:var(--n-700);
+  border-radius:9px;min-width:18px;height:18px;padding:0 5px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;}
+.gnb-item.active{background:var(--accent-500);color:#fff;font-weight:500;}
+.gnb-item.active .gn{color:rgba(255,255,255,.8);}
+.gnb-item.active .gcnt{background:rgba(255,255,255,.24);color:#fff;}
+
+/* ══ 탑바 ══ */
+.top{position:absolute;left:var(--pt-sidebar-w);right:0;top:0;height:var(--pt-topbar-h);background:#fff;
+  border-bottom:1px solid var(--n-200);display:flex;align-items:center;justify-content:space-between;
+  padding:0 var(--pt-pad);}
+.crumb{font-size:var(--fs-h2);font-weight:600;}
+.crumb .c-sub{font-size:var(--fs-caption);color:var(--n-500);font-weight:400;margin-left:6px;}
+.brand-chip{display:flex;align-items:center;gap:7px;font-size:var(--fs-caption);color:var(--n-600);}
+.brand-chip .st{font-size:var(--fs-micro);font-weight:500;padding:2px 9px;border-radius:var(--r-pill);
+  background:var(--success-bg);color:var(--success-text);}
+
+/* ══ 본문 ══ */
+.main{position:absolute;left:var(--pt-sidebar-w);right:0;top:var(--pt-topbar-h);bottom:0;
+  overflow-y:auto;padding:var(--pt-pad);}
+.page-h{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:var(--sp-4);}
+.page-t{font-size:var(--fs-h1);font-weight:600;}
+.page-d{font-size:var(--fs-caption);color:var(--n-600);margin-top:2px;}
+.navgrp{display:flex;align-items:center;gap:6px;}
+.nav-btn{display:inline-flex;align-items:center;gap:5px;font-size:var(--fs-caption);font-weight:500;
+  color:var(--n-700);padding:0 12px;height:32px;background:#fff;border:1px solid var(--n-300);
+  border-radius:var(--r-sm);white-space:nowrap;cursor:pointer;}
+.nav-btn:hover{background:var(--n-100);color:var(--n-900);border-color:var(--n-400);}
+.nav-sep{width:1px;height:18px;background:var(--n-300);margin:0 2px;}
+
+/* ══ 버튼 ══ */
+.btn{font-family:inherit;font-size:var(--fs-caption);font-weight:500;border-radius:var(--r-sm);
+  padding:0 14px;height:32px;display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  border:none;cursor:pointer;white-space:nowrap;}
+.btn-primary{background:var(--accent-500);color:#fff;}
+.btn-primary:disabled{background:var(--n-100);color:var(--n-400);border:1px solid var(--n-200);cursor:not-allowed;}
+.btn-secondary{background:#fff;color:var(--n-900);border:1px solid var(--n-300);}
+.btn-secondary:disabled{background:var(--n-100);color:var(--n-400);border-color:var(--n-200);cursor:not-allowed;}
+.btn-ghost{background:transparent;color:var(--n-600);}
+.btn-danger{background:#fff;color:var(--danger-text);border:1px solid #E9C9C9;}
+.btn-danger:hover{background:var(--danger-bg);}
+.btn-danger:disabled{background:var(--n-100);color:var(--n-400);border-color:var(--n-200);cursor:not-allowed;}
+.btn-lg{height:38px;padding:0 20px;font-size:var(--fs-body);}
+
+/* ══ 입력 ══ */
+.inp,.sel,.ta{font-family:inherit;font-size:var(--fs-body);padding:8px 12px;
+  border-radius:var(--r-sm);border:1px solid var(--n-300);background:#fff;color:var(--n-900);height:36px;}
+.inp:focus,.sel:focus,.ta:focus{outline:none;border-color:var(--accent-500);box-shadow:0 0 0 3px var(--accent-50);}
+.inp:disabled,.sel:disabled,.ta:disabled{background:var(--n-100);color:var(--n-500);cursor:not-allowed;}
+.inp::placeholder,.ta::placeholder{color:var(--n-400);}
+.inp.is-error{border-color:var(--danger-text);}
+.ta{height:auto;min-height:76px;resize:vertical;line-height:1.65;padding-top:9px;width:100%;}
+.sel{appearance:none;-webkit-appearance:none;padding-right:30px;cursor:pointer;
+  background-image:url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6' fill='none'%3E%3Cpath d='M1 1L5 5L9 1' stroke='%235B5F68' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 10px center;}
+.err{font-size:var(--fs-micro);color:var(--danger-text);margin-top:5px;}
+.hint{font-size:var(--fs-micro);color:var(--n-500);margin-top:5px;line-height:1.55;}
+.hint b{color:var(--n-700);}
+
+/* 세그먼트 · 칩 */
+.seg{display:inline-flex;border:1px solid var(--n-300);border-radius:var(--r-sm);overflow:hidden;background:#fff;}
+.seg .sg{padding:0 15px;height:34px;display:flex;align-items:center;font-size:var(--fs-caption);
+  color:var(--n-600);cursor:pointer;border-right:1px solid var(--n-200);}
+.seg .sg:last-child{border-right:none;}
+.seg .sg.on{background:var(--accent-500);color:#fff;font-weight:500;}
+.seg.dis .sg{background:var(--n-100);color:var(--n-400);cursor:not-allowed;}
+.chips{display:inline-flex;gap:6px;}
+.chip{border:1px solid var(--n-300);border-radius:16px;padding:5px 13px;font-size:var(--fs-caption);
+  color:var(--n-600);background:#fff;cursor:pointer;}
+.chip.on{background:var(--accent-50);border-color:var(--accent-500);color:var(--accent-600);font-weight:500;}
+.numinp{width:62px;text-align:center;padding-left:6px;padding-right:6px;}
+.unit{font-size:var(--fs-caption);color:var(--n-600);}
+
+/* ══ 배지 ══ */
+.badge{display:inline-flex;align-items:center;gap:5px;font-size:var(--fs-micro);font-weight:500;
+  padding:2px 9px;border-radius:var(--r-pill);white-space:nowrap;}
+.badge::before{content:"";width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.75;}
+.badge.nodot::before{display:none;}
+.b-success{background:var(--success-bg);color:var(--success-text);}
+.b-danger{background:var(--danger-bg);color:var(--danger-text);}
+.b-neutral{background:var(--neutral-bg);color:var(--neutral-text);}
+.b-info{background:var(--info-bg);color:var(--info-text);}
+.b-warning{background:var(--warning-bg);color:var(--warning-text);}
+
+/* ══ 상태 탭 ══ */
+.tabs{display:flex;gap:0;border-bottom:1px solid var(--n-200);margin-bottom:var(--sp-4);}
+.tab{font-size:var(--fs-caption);color:var(--n-500);padding:9px 2px;margin-right:22px;cursor:pointer;
+  border-bottom:2px solid transparent;display:flex;align-items:center;gap:6px;}
+.tab:hover:not(.active){color:var(--n-700);}
+.tab.active{color:var(--accent-500);border-bottom-color:var(--accent-500);font-weight:500;}
+.tab .tn{font-size:10px;background:var(--n-100);color:var(--n-600);border-radius:8px;padding:0 5px;}
+.tab.active .tn{background:var(--accent-50);color:var(--accent-600);}
+
+/* ══ 툴바 ══ */
+.toolbar{display:flex;align-items:center;gap:8px;margin-bottom:var(--sp-4);flex-wrap:wrap;}
+.toolbar .spacer{flex:1;}
+.tl-lbl{font-size:var(--fs-micro);color:var(--n-500);font-weight:600;}
+
+/* ══ 목록 ══ */
+.tbar{display:flex;align-items:center;justify-content:space-between;padding:10px var(--sp-4);border-bottom:1px solid var(--n-200);}
+.tbar-l{font-size:var(--fs-caption);color:var(--n-600);} .tbar-l b{color:var(--n-900);}
+.tbar-r{display:flex;align-items:center;gap:8px;}
+.sel-sm{font-family:inherit;font-size:var(--fs-caption);height:28px;padding:0 22px 0 8px;
+  border:1px solid var(--n-300);border-radius:var(--r-sm);background:#fff;color:var(--n-700);
+  appearance:none;-webkit-appearance:none;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='9' height='5'><path d='M0 0L4.5 5L9 0Z' fill='%237B7F89'/></svg>");
+  background-repeat:no-repeat;background-position:right 8px center;cursor:pointer;}
+.tcard{background:#fff;border:1px solid var(--n-200);border-radius:var(--r-md);overflow:hidden;}
+table{width:100%;border-collapse:collapse;table-layout:fixed;}
+thead td{background:var(--n-100);color:var(--n-600);font-size:var(--fs-micro);font-weight:600;
+  padding:11px 16px;white-space:nowrap;border-bottom:1px solid var(--n-200);letter-spacing:.2px;}
+tbody td{padding:13px 16px;font-size:var(--fs-caption);border-top:1px solid var(--n-100);vertical-align:middle;}
+tbody tr:first-child td{border-top:none;}
+tbody tr{cursor:pointer;}
+tbody tr:hover{background:var(--accent-50);}
+tbody tr:hover .t-nm{color:var(--accent-600);}
+.t-prod{color:var(--n-700);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.t-c{text-align:center;}
+.tnum{font-variant-numeric:tabular-nums;}
+.duty{border:1px solid var(--n-200);border-radius:var(--r-sm);overflow:hidden;}
+.duty-r{display:flex;align-items:center;gap:10px;padding:11px 13px;border-bottom:1px solid var(--n-100);font-size:var(--fs-caption);}
+.duty-r:last-child{border-bottom:none;}
+.duty-r.wait{background:#FDFAF4;}
+.duty-r .dl{flex:1;}
+.duty-r .dw{display:block;font-size:var(--fs-micro);color:var(--n-500);margin-top:2px;}
+.duty-r .ds{font-size:var(--fs-micro);color:var(--n-500);flex-shrink:0;font-variant-numeric:tabular-nums;}
+.duty-r.ro .dl{color:var(--n-600);}
+.duty-r.ro .dw{color:var(--n-400);}
+.duty-r .ds.ok{color:var(--success-text);font-weight:600;}
+.duty-r .ds.bad{color:var(--danger-text);font-weight:600;}
+.jrow{border:1px solid var(--n-200);border-radius:var(--r-sm);padding:11px 13px;margin-bottom:8px;}
+.jrow:last-of-type{margin-bottom:0;}
+.jrow .jt{font-size:var(--fs-caption);color:var(--n-900);font-weight:500;}
+.jrow .jd{font-size:var(--fs-micro);color:var(--n-500);margin-top:2px;line-height:1.6;}
+.jpick{display:flex;gap:7px;margin-top:9px;}
+.jopt{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;height:32px;border:1px solid var(--n-300);
+  border-radius:var(--r-sm);font-size:var(--fs-micro);font-weight:500;color:var(--n-600);background:#fff;cursor:pointer;}
+.jopt.on{border-color:var(--accent-500);background:var(--accent-50);color:var(--accent-600);}
+.jopt.on.bad{border-color:var(--danger-text);background:var(--danger-bg);color:var(--danger-text);}
+.modal.wide{width:560px;}
+.t-note{font-size:var(--fs-micro);color:var(--n-600);}
+.t-note.em{color:var(--danger-text);font-weight:500;}
+.t-nm{font-weight:500;color:var(--n-900);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.t-sub{color:var(--n-500);font-size:var(--fs-micro);display:block;margin-top:2px;}
+.t-dim{color:var(--n-400);}
+.t-date{color:var(--n-500);white-space:nowrap;}
+.pager{display:flex;align-items:center;justify-content:center;gap:4px;padding:12px;border-top:1px solid var(--n-200);}
+.page-item{min-width:26px;height:26px;padding:0 6px;display:flex;align-items:center;justify-content:center;
+  border-radius:var(--r-sm);font-size:var(--fs-caption);color:var(--n-600);cursor:pointer;}
+.page-item:hover:not(.active){background:var(--n-100);}
+.page-item.active{background:var(--accent-500);color:#fff;font-weight:500;}
+.empty{padding:72px 24px;text-align:center;}
+.empty-t{font-size:var(--fs-h3);font-weight:600;color:var(--n-700);margin-bottom:4px;}
+.empty-d{font-size:var(--fs-caption);color:var(--n-500);}
+.empty .btn{margin-top:var(--sp-4);}
+
+/* ══ 카드 ══ */
+.card{background:#fff;border:1px solid var(--n-200);border-radius:var(--r-md);margin-bottom:var(--sp-4);}
+.card:last-child{margin-bottom:0;}
+.card-h{font-size:var(--fs-h3);font-weight:600;padding:11px var(--sp-4);border-bottom:1px solid var(--n-200);
+  background:var(--n-50);border-radius:var(--r-md) var(--r-md) 0 0;display:flex;align-items:center;
+  justify-content:space-between;gap:8px;}
+.card-h .ch-n{font-size:var(--fs-micro);color:var(--n-500);font-weight:400;}
+.card-b{padding:var(--sp-4);}
+.detail{display:grid;grid-template-columns:1fr 320px;gap:var(--sp-4);align-items:start;}
+
+/* 폼 행 — 라벨 140px */
+.frow{display:flex;gap:var(--sp-3);padding:9px 0;border-bottom:1px solid var(--n-100);font-size:var(--fs-caption);}
+.frow:last-child{border-bottom:none;}
+.frow:first-child{padding-top:0;}
+.fk{width:140px;flex-shrink:0;color:var(--n-500);padding-top:8px;}
+.frow.ro .fk{padding-top:0;}
+.fk .req{color:var(--danger-text);margin-left:2px;}
+.fv{flex:1;color:var(--n-900);min-width:0;}
+.fv .fsub{color:var(--n-500);font-size:var(--fs-micro);margin-top:2px;}
+.fline{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.tk .flink{color:var(--n-900);}
+.tk .flink:hover{color:var(--accent-600);}
+.flink{color:var(--n-600);text-decoration:underline;text-underline-offset:2px;cursor:pointer;}
+.flink:hover{color:var(--accent-600);}
+
+/* 계약 상품 항목 */
+.items{border:1px solid var(--n-200);border-radius:var(--r-sm);overflow:hidden;}
+.it-h{display:flex;gap:56px;padding:8px 28px 8px 12px;background:var(--n-50);border-bottom:1px solid var(--n-200);
+  font-size:var(--fs-micro);color:var(--n-500);font-weight:600;}
+.it-r{display:flex;gap:56px;padding:10px 28px 10px 12px;border-bottom:1px solid var(--n-100);align-items:flex-start;}
+.it-r:last-child{border-bottom:none;}
+.c-prod{width:300px;flex-shrink:0;min-width:0;} .c-price{width:96px;flex-shrink:0;} .c-rw{width:62px;flex-shrink:0;}
+.c-del{width:26px;flex-shrink:0;text-align:center;color:var(--n-400);cursor:pointer;padding-top:8px;}
+.c-del:hover{color:var(--danger-text);}
+.c-prod .inp,.c-prod .sel,.c-price .inp,.c-rw .inp,.c-qty .inp{width:100%;}
+.it-r .pmeta{font-size:var(--fs-micro);color:var(--n-500);margin-top:4px;}
+.addrow{border:1px dashed var(--n-300);border-radius:var(--r-sm);text-align:center;padding:9px;
+  font-size:var(--fs-caption);color:var(--n-600);margin-top:8px;cursor:pointer;background:#fff;}
+.addrow:hover{border-color:var(--accent-500);color:var(--accent-600);background:var(--accent-50);}
+
+/* 조항 박스(읽기 전용 표준 조항) */
+.terms{border:1px solid var(--n-200);border-radius:var(--r-sm);background:var(--n-50);padding:2px 14px;}
+.trow{display:flex;gap:14px;padding:9px 0;border-bottom:1px solid var(--n-200);font-size:var(--fs-caption);}
+.trow:last-child{border-bottom:none;}
+.tk{width:118px;flex-shrink:0;color:var(--n-500);}
+.tv{color:var(--n-700);line-height:1.6;flex:1;}
+.tv b{color:var(--n-900);}
+.wtag{display:inline-block;border:1px dashed var(--n-400);border-radius:4px;padding:0 5px;
+  font-size:10px;color:var(--n-500);margin-left:4px;white-space:nowrap;}
+
+/* 진행 단계 */
+.steps{display:flex;align-items:center;gap:3px;flex-wrap:wrap;}
+.stp{border:1px solid var(--n-200);border-radius:var(--r-sm);padding:6px 10px;font-size:var(--fs-micro);
+  color:var(--n-400);background:#fff;line-height:1.35;}
+.stp .who{display:block;font-size:10px;color:var(--n-400);margin-top:1px;}
+.stp.done{background:var(--n-100);color:var(--n-600);border-color:var(--n-200);}
+.stp.done .who{color:var(--n-500);}
+.stp.cur{border-color:var(--accent-500);color:var(--accent-600);font-weight:600;background:var(--accent-50);}
+.stp.cur .who{color:var(--accent-600);}
+.stp.stop{border-color:#E9C9C9;color:var(--danger-text);font-weight:600;background:var(--danger-bg);}
+.stp.stop .who{color:var(--danger-text);}
+.stp.halt{border-color:var(--n-300);color:var(--n-600);font-weight:600;background:var(--n-100);}
+.stp.halt .who{color:var(--n-500);}
+.stp-ar{color:var(--n-300);font-size:var(--fs-micro);}
+
+/* 서명 박스 */
+.signs{display:flex;gap:12px;}
+.sbox{flex:1;border:1px solid var(--n-200);border-radius:var(--r-sm);padding:14px;background:var(--n-50);}
+.sbox.mine{background:var(--accent-50);border-color:var(--accent-100);}
+.s-who{font-size:var(--fs-micro);color:var(--n-500);}
+.s-name{font-size:var(--fs-caption);font-weight:600;color:var(--n-900);margin:4px 0 10px;}
+.s-done{font-size:var(--fs-micro);color:var(--success-text);font-weight:500;}
+.s-wait{font-size:var(--fs-micro);color:var(--n-500);}
+
+/* 안내 배너 */
+.notice{display:flex;gap:8px;border-radius:var(--r-sm);padding:11px 13px;font-size:var(--fs-micro);line-height:1.6;}
+.notice.info{background:var(--info-bg);color:var(--info-text);}
+.notice.warn{background:var(--warning-bg);color:var(--warning-text);}
+.notice.danger{background:var(--danger-bg);color:var(--danger-text);}
+.notice.neutral{background:var(--n-100);color:var(--n-600);}
+.notice.consent{background:var(--n-50);border:1px solid var(--n-200);color:var(--n-700);}
+.notice.consent b{color:var(--n-900);}
+.notice b{font-weight:600;}
+
+/* 우측 카드 */
+.st-now{padding:var(--sp-4);}
+.st-line{display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding-bottom:var(--sp-3);border-bottom:1px solid var(--n-100);}
+.st-lbl{font-size:var(--fs-caption);color:var(--n-500);flex-shrink:0;}
+.st-meta{padding-top:var(--sp-2);}
+.mrow{display:flex;justify-content:space-between;gap:10px;padding:7px 0;font-size:var(--fs-caption);
+  border-bottom:1px solid var(--n-100);}
+.mrow:last-child{border-bottom:none;}
+.mk{color:var(--n-500);} .mv{color:var(--n-900);font-weight:500;text-align:right;}
+.st-acts{display:flex;flex-direction:column;gap:8px;margin-top:var(--sp-4);}
+.st-hint{font-size:var(--fs-micro);color:var(--n-500);margin-top:10px;line-height:1.55;}
+.hist{padding:var(--sp-2) var(--sp-4) var(--sp-3);}
+.hitem{display:flex;gap:10px;padding:9px 0;}
+.hdot{width:7px;height:7px;border-radius:50%;background:var(--n-300);margin-top:6px;flex-shrink:0;}
+.hdot.h-info{background:var(--info-text);}
+.hdot.h-success{background:var(--success-text);}
+.hdot.h-warning{background:var(--warning-text);}
+.hdot.h-danger{background:var(--danger-text);}
+.htxt{font-size:var(--fs-caption);}
+.hmeta{font-size:var(--fs-micro);color:var(--n-500);}
+
+/* 폼 하단 액션바 */
+.formbar{display:flex;justify-content:flex-end;gap:8px;padding:var(--sp-4) 0 0;}
+
+
+/* 접미사 붙은 입력(%· 원) */
+.iw{position:relative;display:inline-flex;align-items:center;}
+.iw .inp{padding-right:26px;width:100%;}
+.iw .sfx-u{position:absolute;right:9px;font-size:var(--fs-caption);color:var(--n-500);pointer-events:none;}
+.iw.w-full{display:flex;}
+
+/* 공구 기간 트리거(달력 모달 호출) */
+.dtrig{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 12px;background:#fff;
+  border:1px solid var(--n-300);border-radius:var(--r-sm);font-size:var(--fs-body);color:var(--n-900);
+  cursor:pointer;min-width:340px;}
+.dtrig:hover{border-color:var(--accent-500);}
+.dtrig.ph{color:var(--n-400);}
+.dtrig.dis{background:var(--n-100);border-color:var(--n-200);color:var(--n-400);cursor:not-allowed;}
+.dtrig.dis:hover{border-color:var(--n-200);}
+.dtrig{min-width:260px;}
+.dtrig .cal{width:14px;height:14px;color:var(--n-500);flex-shrink:0;}
+.dtrig .dur{margin-left:auto;font-size:var(--fs-micro);color:var(--n-500);}
+
+/* 달력 */
+.modal.cal{width:392px;}
+.cal-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:2px;}
+.cal-mh{font-size:var(--fs-h3);font-weight:600;color:var(--n-900);font-variant-numeric:tabular-nums;}
+.cal-nav{width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:var(--r-sm);
+  color:var(--n-600);cursor:pointer;font-size:15px;line-height:1;border:1px solid var(--n-200);background:#fff;}
+.cal-nav:hover{background:var(--n-100);color:var(--n-900);border-color:var(--n-300);}
+.cal-nav.dis{color:var(--n-300);border-color:var(--n-100);cursor:not-allowed;}
+.cal-nav.dis:hover{background:#fff;color:var(--n-300);border-color:var(--n-100);}
+.cal-note{font-size:var(--fs-micro);color:var(--n-500);line-height:1.6;margin:8px 0 12px;}
+.cal-note b{color:var(--n-700);font-weight:600;}
+.cal-g{display:grid;grid-template-columns:repeat(7,1fr);row-gap:2px;}
+.cal-wd{font-size:10px;color:var(--n-400);text-align:center;padding:0 0 8px;font-weight:600;letter-spacing:.4px;}
+.cal-d{height:38px;display:flex;align-items:center;justify-content:center;font-size:var(--fs-caption);
+  color:var(--n-700);cursor:pointer;border-radius:var(--r-sm);font-variant-numeric:tabular-nums;
+  position:relative;transition:background .1s;}
+.cal-d:hover:not(.off):not(.on):not(.mid):not(.blank){background:var(--n-100);}
+.cal-d.off{color:var(--n-300);cursor:not-allowed;}
+.cal-d.blank{cursor:default;}
+.cal-d.mid{background:var(--accent-50);border-radius:0;color:var(--accent-600);}
+.cal-d.on{background:var(--accent-500);color:#fff;font-weight:600;}
+.cal-d.on.s{border-radius:var(--r-sm) 0 0 var(--r-sm);}
+.cal-d.on.e{border-radius:0 var(--r-sm) var(--r-sm) 0;}
+/* 줄바꿈 지점의 구간 끝은 둥글게 — 행 끝에서 잘린 것처럼 보이지 않게 */
+.cal-g .cal-d.mid:nth-child(7n+1){border-radius:var(--r-sm) 0 0 var(--r-sm);}
+.cal-g .cal-d.mid:nth-child(7n){border-radius:0 var(--r-sm) var(--r-sm) 0;}
+.cal-g .cal-d.on.s:nth-child(7n){border-radius:var(--r-sm);}
+.cal-g .cal-d.on.e:nth-child(7n+1){border-radius:var(--r-sm);}
+.cal-d.today::after{content:"";position:absolute;bottom:5px;left:50%;margin-left:-2px;
+  width:4px;height:4px;border-radius:50%;background:var(--n-400);}
+.cal-d.on.today::after{background:rgba(255,255,255,.9);}
+.cal-time{display:flex;align-items:center;justify-content:space-between;gap:12px;
+  margin-top:16px;padding-top:14px;border-top:1px solid var(--n-100);}
+.cal-tl{font-size:var(--fs-caption);color:var(--n-600);font-weight:500;}
+.tsel{display:flex;align-items:center;gap:5px;}
+.tsel .sel{width:70px;padding-right:24px;height:34px;}
+.tsep{font-size:var(--fs-caption);color:var(--n-500);}
+.cal-anchor{display:flex;align-items:center;gap:8px;background:var(--n-50);border:1px solid var(--n-200);
+  border-radius:var(--r-sm);padding:9px 12px;font-size:var(--fs-caption);color:var(--n-900);margin-bottom:14px;}
+.cal-anchor .ak{color:var(--n-500);}
+.cal-anchor .flink{margin-left:auto;}
+.cal-sum{margin-right:auto;align-self:center;font-size:var(--fs-caption);color:var(--n-700);
+  font-variant-numeric:tabular-nums;}
+.cal-sum .d{color:var(--accent-600);font-weight:600;}
+/* 체크박스(고지 확인) */
+.chk{display:inline-flex;align-items:center;gap:7px;font-size:var(--fs-micro);color:inherit;cursor:pointer;font-weight:500;}
+.cbox{width:15px;height:15px;border:1.5px solid var(--n-400);border-radius:4px;background:#fff;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;}
+.cbox svg{width:10px;height:10px;}
+.chk.on .cbox{background:var(--accent-500);border-color:var(--accent-500);}
+.chk .req{color:var(--danger-text);}
+
+/* 잠긴 세그먼트 값 */
+.seg .sg.locked{color:var(--n-400);background:var(--n-100);cursor:not-allowed;}
+
+/* 상품 항목 컬럼(정가·예상 리워드 추가) */
+.c-list{width:78px;flex-shrink:0;}
+.c-est{width:82px;flex-shrink:0;}
+.c-qty{width:80px;flex-shrink:0;}
+.ro-cell{font-size:var(--fs-caption);color:var(--n-600);padding-top:9px;font-variant-numeric:tabular-nums;}
+.c-del.dis{color:var(--n-300);cursor:not-allowed;}
+.c-del.dis:hover{color:var(--n-300);}
+
+
+/* 비고 글자수 */
+.ta-count{text-align:right;font-size:var(--fs-micro);color:var(--n-400);margin-top:6px;}
+
+/* 모달 */
+.overlay{position:absolute;inset:0;background:rgba(26,27,31,.4);display:flex;align-items:center;justify-content:center;}
+.modal{width:480px;background:#fff;border-radius:var(--r-md);box-shadow:var(--shadow-popover);overflow:hidden;}
+.modal-h{font-size:var(--fs-h3);font-weight:600;padding:14px var(--sp-5);border-bottom:1px solid var(--n-200);
+  display:flex;align-items:center;justify-content:space-between;}
+.modal-x{color:var(--n-400);cursor:pointer;}
+.modal-b{padding:var(--sp-5);font-size:var(--fs-caption);color:var(--n-700);line-height:1.7;}
+.modal-f{padding:12px var(--sp-5);border-top:1px solid var(--n-200);display:flex;justify-content:flex-end;gap:8px;}
+.msum{border:1px solid var(--n-200);border-radius:var(--r-sm);background:var(--n-50);padding:2px 12px;margin-bottom:var(--sp-4);}
+.msum .trow{padding:8px 0;} .msum .tk{width:96px;}
+.mlabel{display:block;font-size:var(--fs-caption);font-weight:500;color:var(--n-600);margin:var(--sp-4) 0 4px;}
+.modal-b > .mlabel:first-child{margin-top:0;}
+.mlabel .req{color:var(--danger-text);margin-left:2px;}
+.mlabel .opt{color:var(--n-400);margin-left:4px;font-weight:400;}
+.msel,.mta{width:100%;font-family:inherit;font-size:var(--fs-body);border:1px solid var(--n-300);
+  border-radius:var(--r-sm);background:#fff;color:var(--n-900);padding:6px 10px;}
+.msel:focus,.mta:focus{outline:none;border-color:var(--accent-500);box-shadow:0 0 0 3px var(--accent-50);}
+.msel{height:34px;appearance:none;-webkit-appearance:none;padding-right:32px;cursor:pointer;
+  background-image:url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6' fill='none'%3E%3Cpath d='M1 1L5 5L9 1' stroke='%235B5F68' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 10px center;}
+.mta{min-height:76px;resize:vertical;line-height:1.6;height:auto;padding-top:8px;}
+.mhint{font-size:var(--fs-micro);color:var(--n-500);margin-top:6px;}
+.mwarn{display:flex;gap:8px;background:var(--n-50);border:1px solid var(--n-200);border-radius:var(--r-sm);
+  padding:11px 13px;font-size:var(--fs-micro);color:var(--n-700);line-height:1.7;margin-top:var(--sp-4);}
+.mwarn b{color:var(--n-900);font-weight:600;}
+
+.doc-toc{max-width:1440px;margin:0 auto 24px;background:#fff;border:1px solid var(--n-300);border-radius:var(--r-sm);padding:14px 16px;}
+.toc-h{font-size:var(--fs-h3);font-weight:600;color:var(--n-900);margin-bottom:10px;}
+.toc-h span{font-size:var(--fs-micro);font-weight:400;color:var(--n-500);margin-left:6px;}
+.toc-g{display:grid;grid-template-columns:repeat(4,1fr);gap:2px 14px;}
+.toc-i{display:flex;align-items:center;gap:7px;font-size:var(--fs-micro);color:var(--n-600);
+  text-decoration:none;padding:4px 6px;border-radius:var(--r-sm);}
+.toc-i:hover{background:var(--accent-50);color:var(--accent-600);}
+.toc-i .ti{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:17px;
+  background:var(--n-100);color:var(--n-700);border-radius:4px;font-size:10px;font-weight:600;flex-shrink:0;}
+.toc-i:hover .ti{background:var(--accent-500);color:#fff;}
+a{color:var(--accent-600);}
+a:hover{color:var(--accent-500);}
+
+/* ── 준비 조건 체크리스트 ── */
+.ck{border:1px solid var(--n-200);border-radius:var(--r-sm);overflow:hidden;}
+.ck-i{display:flex;align-items:center;gap:10px;padding:12px 13px;font-size:var(--fs-caption);
+  color:var(--n-900);border-bottom:1px solid var(--n-100);}
+.ck-i:last-child{border-bottom:none;}
+.ck-i .cm{width:18px;height:18px;border-radius:50%;background:var(--success-bg);color:var(--success-text);
+  display:flex;align-items:center;justify-content:center;font-size:10px;flex-shrink:0;font-weight:700;}
+.ck-i .cl{flex:1;}
+.ck-i .cw{display:block;font-size:var(--fs-micro);color:var(--n-500);margin-top:2px;}
+.ck-i .cs{font-size:var(--fs-micro);color:var(--n-500);font-variant-numeric:tabular-nums;flex-shrink:0;}
+.ck-i .fp-item{flex-shrink:0;}
+.ck-i .fp-item svg{width:9px;height:9px;}
+.ck-i.wait{background:#FDFAF4;}
+.ck-i.wait .cm{background:var(--warning-bg);color:var(--warning-text);}
+.ck-i.wait .cl{font-weight:600;}
+.ck-i.todo .cm{background:var(--n-100);color:var(--n-400);}
+.ck-i.todo{color:var(--n-500);}
+
+/* ── 실적 KPI ── */
+.kpi{display:flex;gap:12px;}
+.kpi .k{flex:1;background:#fff;border:1px solid var(--n-200);border-radius:var(--r-sm);padding:12px 14px;}
+.kpi .kn{font-size:19px;font-weight:600;color:var(--n-900);font-variant-numeric:tabular-nums;}
+.kpi .kl{font-size:var(--fs-micro);color:var(--n-600);margin-top:3px;}
+.kpi .ks{font-size:10px;color:var(--n-400);margin-top:2px;font-variant-numeric:tabular-nums;}
+
+/* ── 진행 마대 ── */
+.pbar{height:5px;border-radius:3px;background:var(--n-200);overflow:hidden;}
+.pbar i{display:block;height:100%;border-radius:3px;background:var(--accent-500);}
+.pbar.done i{background:var(--success-text);}
+
+/* ── 게시물 열람 ── */
+.post{border:1px solid var(--n-200);border-radius:var(--r-sm);padding:14px 16px;}
+.post .pb{min-width:0;}
+.post .pitems{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;}
+.post .pchip{font-size:var(--fs-micro);color:var(--n-700);background:var(--n-100);
+  border-radius:var(--r-sm);padding:4px 9px;}
+.post .ptt{font-size:var(--fs-caption);font-weight:600;color:var(--n-900);margin-bottom:3px;}
+.post .pd2{font-size:var(--fs-micro);color:var(--n-600);line-height:1.65;}
+.post .pm2{font-size:var(--fs-micro);color:var(--n-500);margin-top:6px;font-variant-numeric:tabular-nums;}
+
+.act-btn{height:26px;padding:0 11px;font-size:var(--fs-micro);font-weight:500;border:1px solid var(--n-300);
+  background:#fff;border-radius:var(--r-sm);color:var(--n-700);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;}
+.act-btn:hover{background:var(--n-100);border-color:var(--n-400);}
+.act-btn.primary{background:var(--accent-500);border-color:var(--accent-500);color:#fff;}
+.act-btn.primary:hover{background:var(--accent-600);border-color:var(--accent-600);}
+.stage.tall.xl{min-height:1400px;}
+/* ── 조회 조건 블록 ── */
+.qform{background:#fff;border:1px solid var(--n-200);border-radius:var(--r-md);padding:14px 16px;margin-bottom:var(--sp-3);}
+.qrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.qrow+.qrow{margin-top:10px;padding-top:10px;border-top:1px solid var(--n-100);}
+.qlab{font-size:var(--fs-micro);color:var(--n-500);font-weight:600;width:62px;flex-shrink:0;}
+.preset{display:flex;gap:0;border:1px solid var(--n-300);border-radius:var(--r-sm);overflow:hidden;}
+.pbtn{padding:0 13px;height:32px;font-size:var(--fs-caption);color:var(--n-600);background:#fff;
+  border-right:1px solid var(--n-200);display:inline-flex;align-items:center;cursor:pointer;white-space:nowrap;}
+.pbtn:last-child{border-right:none;}
+.pbtn:hover:not(.on){background:var(--n-50);color:var(--n-900);}
+.pbtn.on{background:var(--accent-500);color:#fff;font-weight:500;}
+.qsub{font-size:var(--fs-micro);color:var(--n-500);}
+
+/* ── 일괄 액션 바(테이블 위 상시) ── */
+.abar{display:flex;align-items:center;gap:8px;padding:10px var(--sp-4);border-bottom:1px solid var(--n-200);
+  background:var(--n-50);flex-wrap:wrap;}
+.abar .asel{font-size:var(--fs-caption);color:var(--n-600);margin-left:4px;}
+.abar .asel b{color:var(--accent-600);}
+.abar .ar{margin-left:auto;display:flex;gap:8px;}
+
+/* ── 행 확장 ── */
+.xt{width:16px;height:16px;display:inline-flex;align-items:center;justify-content:center;
+  color:var(--n-400);font-size:9px;cursor:pointer;border-radius:3px;}
+.xt:hover{background:var(--n-100);color:var(--n-700);}
+.xt.on{color:var(--accent-600);}
+tr.xrow td{background:var(--n-50);padding:0 16px 12px 68px;border-top:none;}
+tr.xrow .xtab{width:100%;border-collapse:collapse;font-size:var(--fs-micro);background:#fff;
+  border:1px solid var(--n-200);border-radius:var(--r-sm);overflow:hidden;}
+tr.xrow .xtab td{background:#fff;padding:8px 12px;border-top:1px solid var(--n-100);}
+tr.xrow .xtab tr:first-child td{border-top:none;}
+tr.xrow .xtab thead td{background:var(--n-100);color:var(--n-600);font-weight:600;border-top:none;}
+.sort{color:var(--n-400);font-size:8px;margin-left:3px;}
+.sort.on{color:var(--accent-600);}
+.qbar{display:flex;background:#fff;border:1px solid var(--n-200);border-radius:var(--r-md);overflow:hidden;margin-bottom:var(--sp-4);}
+.qb{flex:1;padding:12px 16px;border-right:1px solid var(--n-100);cursor:pointer;}
+.qb:last-child{border-right:none;}
+.qb:hover{background:var(--n-50);}
+.qb .qn{font-size:20px;font-weight:600;color:var(--n-400);font-variant-numeric:tabular-nums;line-height:1.2;}
+.qb .ql{font-size:var(--fs-micro);color:var(--n-600);margin-top:3px;}
+.qb.on{background:var(--accent-50);}
+.qb.on .qn{color:var(--accent-600);}
+.qb.on .ql{color:var(--accent-600);font-weight:500;}
+.tabs1{display:flex;gap:2px;border-bottom:1px solid var(--n-200);margin-bottom:var(--sp-4);}
+.tab1{padding:9px 18px;font-size:var(--fs-body);color:var(--n-500);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;}
+.tab1.on{color:var(--accent-600);font-weight:600;border-bottom-color:var(--accent-500);}
+.tab1 .t1n{font-size:var(--fs-micro);color:var(--n-400);margin-left:5px;font-variant-numeric:tabular-nums;}
+.tab1.on .t1n{color:var(--accent-500);}
+.cb{width:15px;height:15px;border:1.5px solid var(--n-300);border-radius:4px;background:#fff;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;cursor:pointer;vertical-align:middle;}
+.cb svg{width:9px;height:9px;display:none;}
+.cb.on{background:var(--accent-500);border-color:var(--accent-500);}
+.cb.on svg{display:block;}
+tbody tr.sel{background:var(--accent-50);}
+.bulk{position:absolute;left:calc(var(--pt-sidebar-w) + var(--pt-pad));right:var(--pt-pad);bottom:var(--pt-pad);background:var(--n-900);border-radius:var(--r-md);padding:12px 16px;display:flex;align-items:center;gap:14px;box-shadow:var(--shadow-popover);}
+.bulk .bn{font-size:var(--fs-caption);color:#fff;font-weight:500;}
+.bulk .bs{font-size:var(--fs-micro);color:rgba(255,255,255,.6);}
+.bulk .ba{margin-left:auto;display:flex;gap:8px;}
+.bulk .btn-ghost{color:rgba(255,255,255,.8);}
+.otab{width:100%;border-collapse:collapse;font-size:var(--fs-caption);table-layout:fixed;}
+.otab thead td{background:var(--n-50);color:var(--n-600);font-size:var(--fs-micro);font-weight:600;padding:9px 12px;border-bottom:1px solid var(--n-200);}
+.otab tbody td{padding:11px 12px;border-top:1px solid var(--n-100);vertical-align:middle;}
+.otab tbody tr:first-child td{border-top:none;}
+.otab tbody tr.void td{color:var(--n-400);}
+.otab .oname{color:var(--n-900);display:block;}
+.otab .oopt{font-size:var(--fs-micro);color:var(--n-500);margin-top:2px;}
+.otab tbody tr.void .oname{color:var(--n-400);text-decoration:line-through;}
+.sum{border-top:1px solid var(--n-200);margin-top:var(--sp-3);padding-top:var(--sp-3);}
+.sumrow{display:flex;justify-content:space-between;font-size:var(--fs-caption);padding:5px 0;}
+.sumrow .sk{color:var(--n-600);} .sumrow .sv{color:var(--n-900);font-variant-numeric:tabular-nums;}
+.sumrow.minus .sv{color:var(--danger-text);}
+.sumrow.total{border-top:1px solid var(--n-200);margin-top:6px;padding-top:10px;font-weight:600;}
+.sumrow.total .sk,.sumrow.total .sv{font-size:var(--fs-h2);color:var(--n-900);}
+.ship{padding:var(--sp-4);}
+.shiprow{display:flex;justify-content:space-between;gap:10px;font-size:var(--fs-caption);padding:6px 0;}
+.shiprow .sk{color:var(--n-500);flex-shrink:0;}
+.shiprow .sv{color:var(--n-900);text-align:right;}
+.track{background:var(--n-50);border:1px solid var(--n-200);border-radius:var(--r-sm);padding:10px 12px;margin-top:var(--sp-2);}
+.track .tl{font-size:var(--fs-caption);color:var(--n-900);font-weight:500;}
+.track .tm{font-size:var(--fs-micro);color:var(--n-500);margin-top:3px;font-variant-numeric:tabular-nums;}
+.dcount{display:inline-flex;align-items:baseline;gap:6px;}
+.dcount .dn{font-size:19px;font-weight:600;color:var(--accent-600);font-variant-numeric:tabular-nums;}
+.dcount .dl{font-size:var(--fs-micro);color:var(--n-500);}
+
+/* ══ rev.2 ══ */
+.modal.wide{width:1040px;display:flex;flex-direction:column;}
+.modal.wide .modal-h{flex-shrink:0;}
+.mh-l{display:flex;align-items:center;gap:10px;}
+.mh-r{display:flex;align-items:center;gap:6px;margin-left:auto;}
+.modal.wide .mbody{padding:var(--sp-4) var(--sp-5) var(--sp-5);display:grid;grid-template-columns:1fr 300px;gap:var(--sp-4);align-items:start;}
+.modal.wide .mcol{min-width:0;display:flex;flex-direction:column;gap:var(--sp-3);}
+.mbox{border:1px solid var(--n-200);border-radius:var(--r-md);background:#fff;}
+.mbox-h{font-size:var(--fs-h3);font-weight:600;padding:11px var(--sp-4);border-bottom:1px solid var(--n-200);background:var(--n-50);border-radius:var(--r-md) var(--r-md) 0 0;display:flex;align-items:center;gap:8px;}
+.mbox-h .bn2{font-size:var(--fs-micro);color:var(--n-500);font-weight:400;}
+.mbox-b{padding:var(--sp-4);}
+.mbox-b.tight{padding:var(--sp-3) var(--sp-4);}
+
+/* 인라인 입력(우 레일) */
+.inl{border:1px solid var(--accent-100);background:var(--accent-50);border-radius:var(--r-sm);padding:var(--sp-3);margin-top:var(--sp-3);}
+.inl-t{font-size:var(--fs-caption);font-weight:600;color:var(--accent-600);margin-bottom:var(--sp-2);}
+.inl label{display:block;font-size:var(--fs-micro);color:var(--n-600);margin:8px 0 3px;}
+.inl label:first-of-type{margin-top:0;}
+.inl .fi{width:100%;font-family:inherit;font-size:var(--fs-caption);height:30px;padding:0 9px;border:1px solid var(--n-300);border-radius:var(--r-sm);background:#fff;color:var(--n-900);}
+.inl .fi.err{border-color:var(--danger-text);}
+.inl .fi.wn{border-color:var(--warning-text);}
+.inl select.fi{appearance:none;-webkit-appearance:none;padding-right:26px;cursor:pointer;
+  background-image:url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6' fill='none'%3E%3Cpath d='M1 1L5 5L9 1' stroke='%235B5F68' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 9px center;}
+.inl .ie{font-size:10px;color:var(--danger-text);margin-top:4px;line-height:1.5;}
+.inl .iw2{font-size:10px;color:var(--warning-text);margin-top:4px;line-height:1.5;}
+.inl .ih{font-size:10px;color:var(--n-500);margin-top:4px;line-height:1.5;}
+.inl-a{display:flex;gap:6px;margin-top:var(--sp-3);}
+.inl-a .btn{flex:1;height:28px;font-size:var(--fs-micro);}
+
+/* 메모 아이콘 */
+.memo{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:4px;background:var(--warning-bg);color:var(--warning-text);cursor:help;}
+.memo svg{width:11px;height:11px;}
+.memo-none{color:var(--n-300);font-size:var(--fs-micro);}
+
+/* 드롭존 */
+.drop{border:1.5px dashed var(--n-300);border-radius:var(--r-md);background:var(--n-50);padding:32px 20px;text-align:center;}
+.drop-t{font-size:var(--fs-h3);font-weight:600;color:var(--n-700);margin-bottom:5px;}
+.drop-d{font-size:var(--fs-caption);color:var(--n-500);line-height:1.7;}
+.drop-b{margin-top:var(--sp-4);display:flex;gap:8px;justify-content:center;}
+
+/* 검증 결과 */
+.vres{border:1px solid var(--n-200);border-radius:var(--r-sm);overflow:hidden;}
+.vrow{display:flex;align-items:center;gap:9px;padding:11px 13px;font-size:var(--fs-caption);border-bottom:1px solid var(--n-100);}
+.vrow:last-child{border-bottom:none;}
+.vrow .vi{width:18px;height:18px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;flex-shrink:0;}
+.vrow.ok .vi{background:var(--success-bg);color:var(--success-text);}
+.vrow.sub{background:#fff;color:var(--n-600);font-size:var(--fs-micro);padding-left:34px;}
+.vrow.sub .vn{color:var(--n-500);}
+.vrow.bad{background:#FEF7F7;}
+.vrow.bad .vi{background:var(--danger-bg);color:var(--danger-text);}
+.vrow .vt{flex:1;} .vrow .vt b{color:var(--n-900);}
+.vrow .vn{font-size:var(--fs-micro);color:var(--n-500);font-variant-numeric:tabular-nums;}
+.verr{background:#FEF7F7;border:1px solid #F0DADA;border-radius:var(--r-sm);padding:var(--sp-3);margin-top:var(--sp-2);}
+.verr-i{display:flex;gap:8px;font-size:var(--fs-micro);color:var(--n-700);padding:4px 0;line-height:1.6;}
+.verr-i .vl{color:var(--n-500);flex-shrink:0;font-variant-numeric:tabular-nums;width:78px;}
+.verr-a{margin-top:var(--sp-2);}
+
+/* 컬럼 양식 안내표 */
+.grow{display:flex;align-items:center;gap:9px;background:var(--n-50);border:1px solid var(--n-200);border-radius:var(--r-sm);padding:10px 12px;margin-bottom:var(--sp-3);flex-wrap:wrap;}
+.glab{font-size:var(--fs-micro);color:var(--n-600);font-weight:600;}
+.gsub{font-size:var(--fs-micro);color:var(--n-500);}
+.gtab{width:100%;border-collapse:collapse;font-size:var(--fs-caption);table-layout:fixed;border:1px solid var(--n-200);border-radius:var(--r-sm);overflow:hidden;}
+.gtab thead td{background:var(--n-100);color:var(--n-600);font-size:var(--fs-micro);font-weight:600;padding:9px 12px;}
+.gtab tbody td{padding:8px 12px;border-top:1px solid var(--n-100);vertical-align:top;}
+tbody tr.filled{background:var(--accent-50);}
+tbody tr.filled.err{background:#FDF6F6;}
+.act-btn:disabled{background:var(--n-100);color:var(--n-400);border-color:var(--n-200);cursor:not-allowed;}
+.act-btn:disabled:hover{background:var(--n-100);border-color:var(--n-200);}
+.gtab tbody tr.err{background:#FDF6F6;}
+.gsel{width:100%;height:30px;font-family:inherit;font-size:var(--fs-caption);border:1px solid var(--n-300);border-radius:var(--r-sm);background:#fff;color:var(--n-900);padding:0 24px 0 8px;appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6' fill='none'%3E%3Cpath d='M1 1L5 5L9 1' stroke='%235B5F68' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 8px center;}
+.ginp{width:100%;height:30px;font-family:inherit;font-size:var(--fs-caption);border:1px solid var(--n-300);border-radius:var(--r-sm);background:#fff;color:var(--n-900);padding:0 9px;}
+.ginp.bad{border-color:var(--danger-text);}
+.gerr{display:block;font-size:var(--fs-micro);color:var(--danger-text);margin-top:4px;line-height:1.5;}
+.chkrow{display:flex;gap:9px;align-items:flex-start;background:var(--n-50);border:1px solid var(--n-200);
+  border-radius:var(--r-sm);padding:11px 13px;}
+.chkt{font-size:var(--fs-caption);color:var(--n-900);line-height:1.55;}
+.chks{display:block;font-size:var(--fs-micro);color:var(--n-500);margin-top:3px;}
+.cols{display:flex;flex-wrap:wrap;gap:5px;}
+.cols span{font-size:var(--fs-micro);color:var(--n-700);background:var(--n-100);border-radius:4px;padding:4px 8px;}
+
+/* ═══ studio 06 K3 + 07 v3 ═══ */
+.navgrp{display:flex;align-items:center;gap:6px;}
+.nav-btn{display:inline-flex;align-items:center;gap:5px;font-size:var(--fs-caption);font-weight:500;
+  color:var(--n-700);padding:0 12px;height:32px;background:#fff;border:1px solid var(--n-300);
+  border-radius:var(--r-sm);white-space:nowrap;cursor:pointer;}
+.nav-btn:hover{background:var(--n-100);color:var(--n-900);border-color:var(--n-400);}
+.nav-sep{width:1px;height:18px;background:var(--n-300);margin:0 2px;}
+.ck-i{display:flex;align-items:center;gap:9px;padding:11px 13px;font-size:var(--fs-caption);
+  color:var(--n-900);border-bottom:1px solid var(--n-100);}
+.ck-i:last-child{border-bottom:none;}
+.ck-i .cm{width:17px;height:17px;border-radius:50%;background:var(--success-bg);color:var(--success-text);
+  display:flex;align-items:center;justify-content:center;font-size:10px;flex-shrink:0;font-weight:700;}
+.ck-i .cs{margin-left:auto;font-size:var(--fs-micro);color:var(--n-500);font-variant-numeric:tabular-nums;}
+/* 기한 칩 — 상태 배지가 아니라 남은 시간 표시(도트 없음·별개 요소) */
+.due{color:var(--warning-text);font-weight:600;}
+/* ══ 계약 상세 대안 ══ */
+.ck-act{display:flex;align-items:center;justify-content:space-between;gap:16px;background:#fff;border:1px solid var(--n-200);border-radius:var(--r-md);padding:14px 18px;margin-bottom:16px;}
+.ck-act-t{display:flex;align-items:center;gap:14px;}
+.ck-act-t b{display:block;font-size:var(--fs-body);font-weight:600;}
+.ck-act-t span{font-size:var(--fs-caption);color:var(--n-600);}
+.ck-act-b{display:flex;gap:8px;flex-shrink:0;}
+.ck-dd{display:inline-flex;align-items:center;justify-content:center;min-width:44px;height:28px;padding:0 8px;border-radius:var(--r-sm);background:var(--warning-bg);color:var(--warning-text);font-weight:700;font-size:var(--fs-caption);flex-shrink:0;}
+.ck-sum{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px;}
+.ck-s{background:#fff;border:1px solid var(--n-200);border-radius:var(--r-md);padding:16px 18px;display:flex;flex-direction:column;gap:2px;}
+.ck-s .l{font-size:var(--fs-micro);color:var(--n-500);}
+.ck-s b{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;}
+.ck-s b small{font-size:var(--fs-caption);font-weight:500;color:var(--n-500);}
+.ck-s .d{font-size:var(--fs-caption);color:var(--n-600);margin-top:2px;}
+.ck-s .d b{font-size:inherit;}
+.ck-acc{background:#fff;border:1px solid var(--n-200);border-radius:var(--r-md);margin-bottom:8px;overflow:hidden;}
+.ck-acc summary{list-style:none;display:flex;align-items:center;gap:12px;padding:14px 18px;cursor:pointer;}
+.ck-acc summary::-webkit-details-marker{display:none;}
+.ck-acc summary .t{font-size:var(--fs-body);font-weight:600;}
+.ck-acc summary .m{font-size:var(--fs-caption);color:var(--n-500);}
+.ck-acc summary .ar{margin-left:auto;color:var(--n-400);transition:transform .15s;}
+.ck-acc[open] summary .ar{transform:rotate(180deg);}
+.ck-acc summary:hover{background:var(--n-50);}
+.ck-acc-b{padding:4px 18px 16px;border-top:1px solid var(--n-100);}
+.ck-dl{display:grid;grid-template-columns:120px 1fr;gap:10px 16px;margin:12px 0 0;font-size:var(--fs-caption);}
+.ck-dl dt{color:var(--n-500);}
+.ck-dl dd{margin:0;color:var(--n-900);}
+.ck-dl .n,.ck-tb .n{display:block;font-size:var(--fs-micro);color:var(--n-500);margin-top:2px;}
+.ck-tb{width:100%;border-collapse:collapse;font-size:var(--fs-caption);margin-top:8px;}
+.ck-tb th{text-align:left;font-weight:500;color:var(--n-500);font-size:var(--fs-micro);padding:8px 0;border-bottom:1px solid var(--n-100);}
+.ck-tb td{padding:10px 0;border-bottom:1px solid var(--n-100);}
+.ck-tb .r{text-align:right;font-variant-numeric:tabular-nums;}
+.ck-hist{list-style:none;margin:8px 0 0;padding:0;}
+.ck-hist li{display:flex;justify-content:space-between;font-size:var(--fs-caption);padding:6px 0;border-bottom:1px solid var(--n-100);}
+.ck-hist li:last-child{border:none;}
+.ck-hist b{font-weight:500;}
+.ck-hist span{color:var(--n-500);font-variant-numeric:tabular-nums;}
+.ck-sign{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;}
+.ck-sb{border:1px solid var(--n-200);border-radius:var(--r-sm);padding:10px 12px;display:flex;flex-direction:column;line-height:1.45;}
+.ck-sb span{font-size:var(--fs-micro);color:var(--n-500);}
+.ck-sb b{font-size:var(--fs-caption);}
+.ck-sb em{font-style:normal;font-size:var(--fs-micro);}
+.ck-sb.done em{color:var(--success-text);}
+.ck-sb.me{border-color:var(--accent-100);background:var(--accent-50);}
+.ck-sb.me em{color:var(--accent-600);font-weight:600;}
+.ck-fine{font-size:var(--fs-micro);color:var(--n-500);margin-top:10px;line-height:1.6;}
+.ck-foot{display:flex;align-items:center;gap:14px;margin-top:12px;font-size:var(--fs-micro);color:var(--n-500);}
+.ck-foot a{font-size:var(--fs-caption);color:var(--accent-600);font-weight:500;text-decoration:none;}
+.ck-2,.ck-3{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start;}
+.ck-card{background:#fff;border:1px solid var(--n-200);border-radius:var(--r-md);margin-bottom:8px;}
+.ck-card.pad{padding:16px 18px;}
+.ck-ch{display:flex;flex-direction:column;padding:16px 18px 6px;font-size:var(--fs-body);font-weight:600;}
+.ck-ch span{font-size:var(--fs-micro);font-weight:400;color:var(--n-500);}
+.ck-ci{display:flex;gap:14px;padding:14px 18px;border-top:1px solid var(--n-100);}
+.ck-no{width:22px;height:22px;border-radius:50%;background:var(--n-100);color:var(--n-600);font-size:var(--fs-micro);font-weight:600;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px;}
+.ck-cb{display:flex;flex-direction:column;}
+.ck-cb .l{font-size:var(--fs-micro);color:var(--n-500);}
+.ck-cb b{font-size:var(--fs-body);font-weight:500;color:var(--n-900);}
+.ck-cb b b{font-weight:700;}
+.ck-cb .d{font-size:var(--fs-caption);color:var(--n-500);margin-top:2px;}
+.ck-side{position:sticky;top:16px;}
+.ck-st{display:flex;flex-direction:column;align-items:flex-start;gap:4px;}
+.ck-st b{font-size:var(--fs-h2);font-weight:600;margin-top:4px;}
+.ck-st span:not(.ck-dd){font-size:var(--fs-caption);color:var(--n-600);}
+.ck-sbtn{display:flex;flex-direction:column;gap:8px;margin-top:14px;}
+.ck-row2{display:flex;justify-content:space-between;align-items:center;margin-top:2px;}
+.ck-row2 a{font-size:var(--fs-caption);color:var(--accent-600);text-decoration:none;}
+.ck-rej{font-family:inherit;border:none;background:none;font-size:var(--fs-caption);color:var(--danger-text);cursor:pointer;padding:0;}
+.ck-g{padding:6px 0;border-top:1px solid var(--n-100);}
+.ck-g:first-child{border-top:none;}
+.ck-gt{font-size:var(--fs-micro);font-weight:600;color:var(--n-500);padding:10px 18px 4px;letter-spacing:.2px;}
+.ck-r{display:grid;grid-template-columns:150px 1fr 20px;gap:12px;align-items:center;padding:8px 18px;font-size:var(--fs-caption);}
+.ck-r .k{color:var(--n-500);}
+.ck-r .v{color:var(--n-900);}
+.ck-r .i{width:16px;height:16px;border-radius:50%;border:1px solid var(--n-300);color:var(--n-500);font-size:10px;font-weight:600;display:flex;align-items:center;justify-content:center;cursor:help;}
+.ck-steps{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-direction:column;gap:2px;}
+.ck-steps li{position:relative;padding:4px 0 4px 20px;font-size:var(--fs-caption);color:var(--n-500);display:flex;justify-content:space-between;}
+.ck-steps li span{font-size:var(--fs-micro);}
+.ck-steps li::before{content:"";position:absolute;left:2px;top:10px;width:9px;height:9px;border-radius:50%;border:1.5px solid var(--n-300);background:#fff;}
+.ck-steps li.d{color:var(--n-700);}
+.ck-steps li.d::before{background:var(--success-text);border-color:var(--success-text);}
+.ck-steps li.c{color:var(--accent-600);font-weight:600;}
+.ck-steps li.c::before{background:var(--accent-500);border-color:var(--accent-500);}
+.ck-r{grid-template-columns:140px 1fr 20px;align-items:start;padding:9px 18px;}
+.ck-r .v{font-weight:500;font-variant-numeric:tabular-nums;}
+.ck-g{padding:8px 0;}
+.ck-gt{padding:10px 18px 2px;}
+.ck-r .v .s{display:block;font-size:var(--fs-micro);font-weight:400;color:var(--n-500);margin-top:3px;line-height:1.5;}
+.ck-r .i{position:relative;margin-top:2px;}
+.ck-r .i:hover::after,.ck-r .i:focus::after{content:attr(data-tip);position:absolute;right:0;top:22px;width:240px;background:var(--n-900);color:#fff;font-size:var(--fs-micro);font-weight:400;line-height:1.5;padding:8px 10px;border-radius:var(--r-sm);z-index:5;white-space:normal;}
+.ck-tfoot{font-size:var(--fs-micro);color:var(--n-500);padding:10px 18px 14px;border-top:1px solid var(--n-100);}
+.ck-dd.danger{background:var(--danger-bg);color:var(--danger-text);}
+.ck-steps li.x{color:var(--n-700);}
+.ck-steps li.x::before{background:var(--n-400);border-color:var(--n-400);}
+.ck-steps li.s{color:var(--n-400);text-decoration:line-through;}
+.ck-dis{font-size:var(--fs-micro);color:var(--n-400);}
+.ck-gs{font-weight:400;color:var(--n-500);margin-left:6px;}
+.ck-doc{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--n-100);}
+.ck-doc:first-of-type{border-top:none;}
+.ck-doc .pdf{width:34px;height:40px;border-radius:4px;background:var(--danger-bg);color:var(--danger-text);font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;}
+.ck-doc div{flex:1;display:flex;flex-direction:column;}
+.ck-doc b{font-size:var(--fs-caption);font-weight:600;}
+.ck-doc span{font-size:var(--fs-micro);color:var(--n-500);}
+.ck-dl-btn{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;font-size:var(--fs-caption);font-weight:500;border-radius:var(--r-sm);cursor:pointer;font-family:inherit;flex-shrink:0;}
+.ck-dl-btn:hover{background:var(--n-50);}
+.ck-ap-d{font-size:var(--fs-caption);color:var(--n-600);margin:4px 0 10px;line-height:1.6;}
+.ck-ap-d b{color:var(--n-900);font-weight:600;}
+.ck-ap{display:grid;grid-template-columns:80px 1fr auto;align-items:center;gap:12px;padding:9px 0;border-top:1px solid var(--n-100);font-size:var(--fs-caption);}
+.ck-ap .k{color:var(--n-500);}
+.ck-ap .v{font-variant-numeric:tabular-nums;}
+.ck-ap-f{padding-top:10px;border-top:1px solid var(--n-100);}
+.ck-ap-f a{font-size:var(--fs-caption);color:var(--accent-600);font-weight:500;text-decoration:none;}
+.ck-appr{display:flex;gap:8px;}
+.ck-appr span{flex:1;border:1px solid var(--n-200);border-radius:var(--r-sm);padding:8px 12px;font-size:var(--fs-caption);display:flex;justify-content:space-between;}
+.ck-appr em{font-style:normal;font-size:var(--fs-micro);color:var(--n-500);}
+.ck-reason{margin-bottom:8px;}
+.ck-rh{display:block;font-size:var(--fs-h2);font-weight:600;}
+.ck-rs{display:block;font-size:var(--fs-caption);color:var(--n-600);margin-top:2px;}
+.ck-rrows{margin:10px -18px -6px;border-top:1px solid var(--n-100);padding-top:4px;}
+.ck-closed{font-size:var(--fs-caption);color:var(--n-500);padding-top:12px;}
+.ck-ov{position:absolute;inset:0;background:rgba(26,27,31,.45);display:flex;align-items:flex-start;justify-content:center;padding-top:160px;z-index:50;}
+.ck-md{width:440px;background:#fff;border-radius:var(--r-md);box-shadow:var(--shadow-popover);padding:20px;}
+.ck-mh{display:flex;align-items:center;justify-content:space-between;}
+.ck-mh b{font-size:var(--fs-h2);font-weight:600;}
+.ck-x{font-family:inherit;border:none;background:none;color:var(--n-500);font-size:14px;cursor:pointer;width:28px;height:28px;border-radius:var(--r-sm);}
+.ck-x:hover{background:var(--n-100);}
+.ck-msum{display:flex;flex-direction:column;background:var(--n-50);border-radius:var(--r-sm);padding:10px 12px;margin-top:12px;font-size:var(--fs-caption);}
+.ck-msum span:first-child{font-weight:600;}
+.ck-msum span:last-child{color:var(--n-600);}
+.ck-ml{display:block;font-size:var(--fs-caption);font-weight:500;color:var(--n-600);margin:16px 0 6px;}
+.ck-ml .req{color:var(--danger-text);}
+.ck-ml .opt{color:var(--n-400);font-weight:400;}
+.ck-chips{display:flex;flex-wrap:wrap;gap:6px;}
+.ck-chips button{font-family:inherit;font-size:var(--fs-caption);border:1px solid var(--n-300);background:#fff;border-radius:var(--r-pill);padding:5px 11px;cursor:pointer;color:var(--n-700);}
+.ck-chips button.on{border-color:var(--n-900);background:var(--n-900);color:#fff;}
+.ck-ta{width:100%;min-height:72px;border:1px solid var(--n-300);border-radius:var(--r-sm);padding:8px 10px;font-family:inherit;font-size:var(--fs-caption);resize:vertical;}
+.ck-mwarn{font-size:var(--fs-micro);color:var(--n-600);background:var(--n-50);border-radius:var(--r-sm);padding:10px 12px;margin-top:14px;line-height:1.6;}
+.ck-mf{display:flex;justify-content:flex-end;gap:8px;margin-top:16px;}
+.ck-danger{background:var(--danger-text);color:#fff;border:none;}
+.ck-danger:hover{background:#952B2B;}
+.ck-pv{max-width:880px;margin:0 auto;border:1px solid var(--n-300);border-radius:var(--r-md);overflow:hidden;background:var(--n-100);}
+.ck-pvbar{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;background:#fff;border-bottom:1px solid var(--n-200);font-size:var(--fs-caption);color:var(--n-600);}
+.ck-pvb{display:flex;gap:6px;}
+.ck-paper{background:#fff;margin:24px auto;width:640px;padding:40px 48px;box-shadow:0 1px 3px rgba(0,0,0,.08);font-size:var(--fs-caption);line-height:1.8;}
+.ck-paper h3{text-align:center;font-size:18px;margin:0 0 16px;}
+.ck-paper .c{text-align:center;color:var(--n-600);}
+.ck-paper .fade{color:var(--n-400);text-align:center;}
+.ck-sb.done{background:var(--success-bg);border-color:transparent;}
+.ck-sb.done em{font-weight:600;}
+.ck-rej{font-family:inherit;border:none;background:none;font-size:var(--fs-caption);color:var(--n-500);cursor:pointer;padding:4px 0;}
+.ck-rej:hover{color:var(--danger-text);text-decoration:underline;}
+.v3{display:flex;flex-direction:column;gap:12px;}
+.v3c{background:#fff;border:1px solid var(--n-200);border-radius:var(--r-md);}
+.v3h{display:flex;justify-content:space-between;align-items:center;padding:14px 20px 0;}
+.v3h h3{margin:0;font-size:14px;font-weight:600;color:var(--n-900);}
+.v3h .m{font-size:var(--fs-caption);color:var(--n-500);}
+.v3h .st{font-size:var(--fs-caption);font-weight:600;}
+.v3h .st.ok{color:var(--success-text);}
+.v3h .st.neu{color:var(--n-500);}
+.v3h .st.w{color:var(--warning-text);}
+.v3b{padding:12px 20px 16px;}
+.v3-sum{display:grid;grid-template-columns:repeat(4,1fr);}
+.v3-sum div{display:flex;flex-direction:column;gap:4px;padding-right:16px;}
+.v3-sum div+div{border-left:1px solid var(--n-100);padding-left:20px;}
+.v3-sum span{font-size:var(--fs-caption);color:var(--n-600);}
+.v3-sum b{font-size:18px;font-weight:600;color:var(--n-900);font-variant-numeric:tabular-nums;letter-spacing:-.2px;}
+.v3-sum b small{font-size:var(--fs-body);font-weight:500;margin-left:1px;}
+.v3-sum em{font-style:normal;font-size:var(--fs-micro);color:var(--n-500);}
+.v3-tb{width:100%;border-collapse:collapse;font-size:var(--fs-body);}
+.v3-tb th{font-weight:500;font-size:var(--fs-caption);color:var(--n-500);text-align:left;padding:8px 0;border-bottom:1px solid var(--n-200);}
+.v3-tb td{padding:11px 0;border-bottom:1px solid var(--n-100);color:var(--n-800);}
+.v3-tb .r{text-align:right;font-variant-numeric:tabular-nums;}
+.v3-tb td.r b{font-weight:600;color:var(--n-900);}
+.v3-tb tfoot td{border-bottom:none;font-weight:600;color:var(--n-900);padding-top:12px;}
+.v3-foot{font-size:var(--fs-caption);color:var(--n-500);margin-top:10px;}
+.v3-post{display:grid;grid-template-columns:72px 1fr;gap:14px;align-items:start;}
+.v3-thumb{width:72px;height:72px;border-radius:var(--r-sm);background:var(--n-100);display:flex;align-items:center;justify-content:center;color:var(--n-400);font-size:var(--fs-micro);}
+.v3-post b{display:block;font-size:var(--fs-body);font-weight:600;color:var(--n-900);margin-bottom:4px;}
+.v3-post p{margin:0 0 8px;font-size:var(--fs-body);color:var(--n-600);line-height:1.55;}
+.v3-meta{font-size:var(--fs-caption);color:var(--n-500);}
+.v3-empty{display:flex;justify-content:space-between;align-items:center;font-size:var(--fs-body);color:var(--n-600);}
+.v3-empty a{font-size:var(--fs-caption);color:var(--accent-600);text-decoration:none;font-weight:500;}
+.v3-chk{list-style:none;margin:0;padding:0;}
+.v3-chk li{display:grid;grid-template-columns:24px 1fr auto;gap:10px;align-items:center;padding:11px 0;border-bottom:1px solid var(--n-100);font-size:var(--fs-body);color:var(--n-800);}
+.v3-chk li:last-child{border-bottom:none;}
+.v3-chk .ic{width:20px;height:20px;border-radius:50%;border:1.5px solid var(--n-300);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--n-400);}
+.v3-chk .done .ic{background:var(--success-text);border-color:var(--success-text);color:#fff;}
+.v3-chk .now .ic{border-color:var(--warning-text);color:var(--warning-text);}
+.v3-chk em{font-style:normal;font-size:var(--fs-caption);color:var(--n-500);}
+.v3-chk .now em{color:var(--warning-text);font-weight:600;}
+.v3-chk .now span:nth-child(2){font-weight:600;color:var(--n-900);}
+.v3c .ck-r{padding:9px 20px;font-size:var(--fs-body);}
+.v3c .ck-r .k{color:var(--n-600);}
+.v3c .ck-g{padding:4px 0 8px;}
+.v3-reason{background:var(--n-50);border-radius:var(--r-sm);padding:10px 12px;margin-bottom:12px;font-size:var(--fs-body);color:var(--n-800);line-height:1.55;}
+.v3-reason b{display:block;font-size:var(--fs-caption);font-weight:600;color:var(--n-600);margin-bottom:2px;}
+.v3-chk .wait em{color:var(--n-700);font-weight:500;}
+.v3-flow{font-size:var(--fs-caption);color:var(--n-500);margin-top:10px;}
+.ck-dd.info{background:var(--info-bg);color:var(--info-text);}
+.cmp{width:100%;border-collapse:collapse;font-size:var(--fs-caption);background:#fff;margin-top:10px;}
+.cmp th,.cmp td{border:1px solid var(--n-200);padding:7px 9px;text-align:left;vertical-align:top;line-height:1.55;}
+.cmp th{background:var(--n-100);font-weight:600;color:var(--n-700);white-space:nowrap;}
+.tag-new{display:inline-block;font-size:10px;font-weight:600;color:var(--accent-600);margin-left:4px;}
+.qline{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#fff;border:1px solid var(--n-200);border-radius:var(--r-md);padding:10px 14px;margin-bottom:12px;}
+.qline .qlab{font-size:var(--fs-caption);color:var(--n-600);font-weight:500;margin-right:2px;}
+.qline .vsep{width:1px;height:20px;background:var(--n-200);margin:0 6px;}
+.mk3{padding:var(--sp-4) var(--sp-5) var(--sp-5);background:var(--n-50);}
+.mk3 .ck-3{grid-template-columns:minmax(0,1fr) 300px;}
+.split{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:12px;align-items:start;}
+.split tr.sel td{background:var(--accent-50);}
+.sp-panel{background:#fff;border:1px solid var(--n-200);border-radius:var(--r-md);position:sticky;top:16px;}
+.sp-panel .sp-h{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid var(--n-100);font-weight:600;font-size:var(--fs-body);}
+.sp-panel .sp-b{padding:12px 16px;}
+.sp-panel .sp-sec{padding:12px 16px;border-top:1px solid var(--n-100);}
+.sp-panel .sp-t{font-size:var(--fs-caption);font-weight:600;color:var(--n-600);margin-bottom:6px;}
+.sp-panel .sp-r{display:flex;justify-content:space-between;gap:10px;font-size:var(--fs-caption);padding:3px 0;}
+.sp-panel .sp-r span:first-child{color:var(--n-500);flex-shrink:0;}
+.sp-panel .sp-r span:last-child{color:var(--n-800);text-align:right;}
+/* 12.11 주문 항목 합계 정리 */
+.v3-tb tfoot td{font-weight:400;color:var(--n-600);font-size:var(--fs-caption);padding:4px 0;}
+.v3-tb tfoot tr:first-child td{padding-top:12px;}
+.v3-tb tfoot tr:last-child td{font-weight:600;color:var(--n-900);font-size:var(--fs-body);padding-top:10px;border-top:1px solid var(--n-200);}
+.v3-tb tfoot tr:last-child td b{font-weight:600;}
+.top-r{display:flex;align-items:center;}
+.top-r.tr2{gap:12px;position:relative;}
+.bl{position:relative;width:34px;height:34px;border:none;border-radius:var(--r-sm);background:transparent;display:flex;align-items:center;justify-content:center;color:var(--n-600);cursor:pointer;padding:0;}
+.bl svg{width:18px;height:18px;}
+.bl:hover,.bl.on{background:var(--n-100);color:var(--n-900);}
+.bl .n{position:absolute;top:6px;right:7px;width:8px;height:8px;border-radius:50%;background:var(--danger-text);box-shadow:0 0 0 2px #fff;}
+.tdiv{width:1px;height:18px;background:var(--n-200);}
+.pf{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 8px 0 3px;border:none;border-radius:var(--r-sm);background:transparent;cursor:pointer;font-family:inherit;font-size:var(--fs-body);font-weight:500;color:var(--n-900);}
+.pf:hover,.pf.on{background:var(--n-100);}
+.pf .cv{width:12px;height:12px;color:var(--n-400);}
+/* 12.20 최종 검토 6-01 · 브랜드 프로필 이미지 28px 원(IMG = 올린 사진 자리 · .none = 사진 없음) */
+.pf .av{box-sizing:border-box;width:28px;height:28px;border-radius:50%;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;background:var(--n-200);border:1px solid var(--n-300);font-size:8px;font-weight:500;color:var(--n-500);letter-spacing:0;}
+.pf .av.none{background:var(--n-100) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M7.5 12.5V20h13v-7.5' fill='none' stroke='%23A8ACB4' stroke-width='1.5'/%3E%3Cpath d='M6.5 8.5h15l1 3a2.2 2.2 0 0 1-4.3.6 2.2 2.2 0 0 1-4.2 0 2.2 2.2 0 0 1-4.2 0 2.2 2.2 0 0 1-4.3-.6z' fill='%23C7C9D1'/%3E%3Cpath d='M12.5 20v-4.2h3V20' fill='none' stroke='%23A8ACB4' stroke-width='1.5'/%3E%3C/svg%3E") center/22px no-repeat;border-color:var(--n-200);} .pf.on .cv{transform:rotate(180deg);}
+.ug-open{display:inline-flex;align-items:center;gap:6px;flex:none;margin:0;height:32px;font-size:var(--fs-caption);padding:0 12px;white-space:nowrap;}
+.ug-rt{display:flex;align-items:center;gap:8px;flex:none;}
+.page-h.ug-h{display:flex;align-items:flex-end;justify-content:space-between;}
+/* ══ 빈 상태 통일(2026.12.13) ══ */
+.empty{padding:72px 24px;text-align:center;}
+.empty-t{font-size:var(--fs-h3);font-weight:600;color:var(--n-700);margin-bottom:4px;}
+.empty-d{font-size:var(--fs-caption);color:var(--n-500);}
+.empty .btn{margin-top:var(--sp-4);flex:none;}
+.res-empty,.nd-e{padding:36px 16px;text-align:center;font-size:var(--fs-caption);color:var(--n-500);}
+.v3-empty,.v3-empty span,.sx .empty-line{font-size:var(--fs-caption);color:var(--n-500);}
+/* 조회 줄은 한 줄 고정(2026.12.13) */
+.qline{flex-wrap:nowrap;}
+.qline>*{flex-shrink:0;}
+.qline>.inp[placeholder]{flex-shrink:1;min-width:140px;}
+
+/* ══ 사용 가이드 모달(rev.2 디자인 그대로) ══ */
+.ug-dim{position:absolute;inset:0;background:rgba(26,27,31,.45);z-index:50;}
+.ug{position:absolute;left:50%;top:150px;transform:translateX(-50%);width:980px;height:500px;background:#fff;border-radius:12px;box-shadow:0 16px 48px rgba(26,27,31,.22);z-index:51;display:flex;overflow:hidden;text-align:left;}
+.ug-l{flex:none;width:640px;background:var(--n-100);padding:24px;display:flex;align-items:center;}
+.ug-fr{position:relative;width:100%;aspect-ratio:780/546;border:1px solid var(--n-200);border-radius:8px;overflow:hidden;background:#fff;}
+.ug-sl{position:absolute;inset:0;opacity:0;transition:opacity .18s;} .ug-sl.on{opacity:1;}
+.ug-sl img{display:block;width:100%;height:100%;}
+.ug-hl{position:absolute;border:2px solid var(--accent-500);border-radius:6px;box-shadow:0 0 0 4px rgba(59,91,219,.16);}
+.ug-r{flex:1;min-width:0;display:flex;flex-direction:column;padding:20px 24px 20px;}
+.ug-hd{display:flex;align-items:center;justify-content:space-between;font-size:var(--fs-caption);color:var(--n-500);}
+.ug-x{border:none;background:none;padding:6px;margin:-6px;border-radius:var(--r-sm);color:var(--n-500);cursor:pointer;display:flex;} .ug-x:hover{background:var(--n-100);color:var(--n-900);}
+.ug-bd{flex:1;position:relative;margin-top:56px;}
+.ug-tx{position:absolute;inset:0;opacity:0;pointer-events:none;transition:opacity .18s;} .ug-tx.on{opacity:1;pointer-events:auto;}
+.ug-n{font-size:var(--fs-caption);font-weight:600;color:var(--accent-600);font-variant-numeric:tabular-nums;}
+.ug-t{font-size:18px;font-weight:600;color:var(--n-900);line-height:1.4;margin-top:8px;word-break:keep-all;}
+.ug-d{font-size:var(--fs-body);color:var(--n-600);line-height:1.7;margin-top:10px;word-break:keep-all;}
+.ug-ft{display:flex;align-items:center;justify-content:space-between;gap:12px;}
+.ug-dots{display:flex;gap:6px;} .ug-dots.many{gap:4px;} .ug-dot{flex:none;width:7px;height:7px;border-radius:50%;border:none;padding:0;background:var(--n-300);cursor:pointer;} .ug-dot.on{background:var(--accent-500);}
+.ug-bt{display:flex;gap:8px;flex:none;} .ug-bt .btn{flex:none;margin:0;height:34px;font-size:var(--fs-body);padding:0 16px;}
+/* 문서용: 메뉴 대표 화면 위에 띄운 모습 + 장별 문구표 */
+.ug-st{position:relative;width:1440px;height:720px;background:var(--n-50);border:1px solid var(--n-300);border-radius:var(--r-md);overflow:hidden;}
+.ug-bg{position:absolute;left:0;top:0;width:1440px;height:720px;display:block;}
+.ug-tb{width:1440px;margin-top:12px;background:#fff;border:1px solid var(--n-200);border-radius:var(--r-md);overflow:hidden;box-sizing:border-box;} .ug-tb table{width:100%;border-collapse:collapse;font-size:var(--fs-caption);line-height:1.6;} .ug-tb td{padding:8px 14px;border-top:1px solid var(--n-100);vertical-align:top;word-break:keep-all;} .ug-tb thead td{background:var(--n-50);border-top:none;font-size:var(--fs-micro);color:var(--n-600);font-weight:600;} .ug-tb td.c{color:var(--accent-600);font-weight:600;font-variant-numeric:tabular-nums;} .ug-tb td.s{color:var(--n-500);white-space:nowrap;}
+</style>
+
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><path id="sz-wm" d="M69 200Q54 200 43 196.5Q32 193 24.5 188.0Q17 183 12.5 178.0Q8 173 6 170Q1 164 0 159.5Q-1 155 1.5 150.0Q4 145 10 140Q16 135 21 134.5Q26 134 31 137.0Q36 140 41 146Q47 154 53.5 157.0Q60 160 68 160Q77 160 83.5 158.0Q90 156 93 151.0Q96 146 96 138Q96 132 91.5 128.5Q87 125 79.5 122.0Q72 119 62.5 116.5Q53 114 44 110Q38 108 32 104.5Q26 101 20.5 97.0Q15 93 11.5 87.0Q8 81 6 73.5Q4 66 4 57Q4 40 12 27.5Q20 15 34 7.5Q48 0 67 0Q80 0 89 2.0Q98 4 104.5 7.5Q111 11 114.5 13.5Q118 16 120 18Q128 25 128.5 30.5Q129 36 123 45Q116 54 109 55.5Q102 57 93 51Q90 48 86.5 45.5Q83 43 78.5 41.5Q74 40 67 40Q62 40 58.5 41.0Q55 42 52 44.5Q49 47 47.5 50.0Q46 53 46 57Q46 63 50 67.0Q54 71 61 73.5Q68 76 77 78.0Q86 80 95 83Q103 86 111 90.0Q119 94 125 100.0Q131 106 135 115.0Q139 124 139 138Q139 154 132.5 166.0Q126 178 115.5 185.5Q105 193 92.5 196.5Q80 200 69 200ZM310 197Q300 197 295.5 194.0Q291 191 290 186.0Q289 181 289 176V24Q289 19 290 14.0Q291 9 295.5 6.0Q300 3 310 3Q320 3 324.5 6.0Q329 9 330 14.0Q331 19 331 24V176Q331 181 330 186.0Q329 191 324.5 194.0Q320 197 310 197ZM192 197Q182 197 177.5 194.0Q173 191 172 186.0Q171 181 171 176V24Q171 19 172 14.0Q173 9 177.5 6.0Q182 3 192 3Q203 3 207 6.0Q211 9 212 14.0Q213 19 213 24V176Q213 181 212 186.0Q211 191 206.5 194.0Q202 197 192 197ZM206 118V81H293V118ZM459 200Q439 200 421 192.5Q403 185 390 171.5Q377 158 369.5 140.0Q362 122 362 102Q362 81 369 62.5Q376 44 389 30.5Q402 17 419.5 9.0Q437 1 456 1Q476 1 494 8.5Q512 16 525 30.0Q538 44 545.5 62.0Q553 80 553 101Q553 121 545.5 139.0Q538 157 525 170.5Q512 184 495 192.0Q478 200 459 200ZM457 158Q468 158 478 153.5Q488 149 495.5 141.5Q503 134 507 123.5Q511 113 511 101Q511 89 506.5 78.5Q502 68 495 60.0Q488 52 478 47.5Q468 43 457 43Q446 43 436.5 47.5Q427 52 420 60.0Q413 68 408.5 78.5Q404 89 404 101Q404 113 408.5 123.0Q413 133 420 141.0Q427 149 436.5 153.5Q446 158 457 158ZM652 197Q645 197 640.5 194.0Q636 191 634.5 187.5Q633 184 632 183L580 31Q576 19 578.5 13.5Q581 8 593 4Q601 2 606 2.0Q611 2 614 5.5Q617 9 620 17L654 120L683 19Q684 16 686 12.5Q688 9 692 6.0Q696 3 704 3Q712 3 716.5 6.0Q721 9 722.5 12.5Q724 16 725 18L755 121L789 18Q791 10 794.5 6.0Q798 2 803 1.5Q808 1 816 4Q824 7 827.5 10.5Q831 14 831 18.5Q831 23 829 31L777 183Q776 184 774.5 187.5Q773 191 769 194.0Q765 197 757 197Q749 197 744.5 193.5Q740 190 738.5 186.5Q737 183 736 181L704 78L672 181Q672 183 670 186.5Q668 190 664 193.5Q660 197 652 197ZM885 197Q875 197 870.5 194.0Q866 191 865 186.0Q864 181 864 176V24Q864 19 865 14.0Q866 9 870.5 6.0Q875 3 885 3H943Q955 3 966.5 7.0Q978 11 988 20.0Q998 29 1004.5 41.5Q1011 54 1011 72Q1011 83 1007.5 94.0Q1004 105 997 114.0Q990 123 979.5 129.5Q969 136 956 139H906V176Q906 181 905 186.0Q904 191 899.5 194.0Q895 197 885 197ZM1002 192Q992 199 986 197.5Q980 196 973 187L924 117L972 111L1008 162Q1012 169 1013.5 173.5Q1015 178 1012.5 182.0Q1010 186 1002 192ZM906 98H945Q949 98 953 96.0Q957 94 960.5 91.0Q964 88 966 83.0Q968 78 968 71Q968 63 965 57.5Q962 52 956 48.5Q950 45 943 45H906ZM1136 200Q1116 200 1098.5 192.5Q1081 185 1068 171.5Q1055 158 1047 140.0Q1039 122 1039 102Q1039 81 1046.5 62.5Q1054 44 1067 30.5Q1080 17 1097 9.0Q1114 1 1134 1Q1154 1 1171.5 8.5Q1189 16 1202 30.0Q1215 44 1223 62.0Q1231 80 1231 101Q1231 121 1223.5 139.0Q1216 157 1203 170.5Q1190 184 1173 192.0Q1156 200 1136 200ZM1135 158Q1146 158 1155.5 153.5Q1165 149 1172.5 141.5Q1180 134 1184 123.5Q1188 113 1188 101Q1188 89 1184 78.5Q1180 68 1172.5 60.0Q1165 52 1155.5 47.5Q1146 43 1135 43Q1124 43 1114.5 47.5Q1105 52 1097.5 60.0Q1090 68 1085.5 78.5Q1081 89 1081 101Q1081 113 1085.5 123.0Q1090 133 1097.5 141.0Q1105 149 1114.5 153.5Q1124 158 1135 158ZM1351 200Q1331 200 1313.5 192.5Q1296 185 1283 171.5Q1270 158 1262.5 140.0Q1255 122 1255 102Q1255 81 1262 62.5Q1269 44 1282 30.5Q1295 17 1312.5 9.0Q1330 1 1349 1Q1369 1 1387 8.5Q1405 16 1418 30.0Q1431 44 1438.5 62.0Q1446 80 1446 101Q1446 121 1438.5 139.0Q1431 157 1418 170.5Q1405 184 1388 192.0Q1371 200 1351 200ZM1350 158Q1361 158 1371 153.5Q1381 149 1388 141.5Q1395 134 1399 123.5Q1403 113 1403 101Q1403 89 1399 78.5Q1395 68 1387.5 60.0Q1380 52 1370.5 47.5Q1361 43 1350 43Q1339 43 1329.5 47.5Q1320 52 1312.5 60.0Q1305 68 1301 78.5Q1297 89 1297 101Q1297 113 1301 123.0Q1305 133 1312.5 141.0Q1320 149 1329.5 153.5Q1339 158 1350 158ZM1497 197Q1487 197 1483 194.0Q1479 191 1477.5 186.0Q1476 181 1476 176V24Q1476 19 1477.5 14.0Q1479 9 1483.5 6.0Q1488 3 1498 3Q1505 3 1508.5 4.0Q1512 5 1513.5 6.5Q1515 8 1517 10L1580 94H1576L1638 10Q1641 7 1643 5.5Q1645 4 1648.5 3.5Q1652 3 1658 3Q1668 3 1672.5 6.0Q1677 9 1678.5 14.0Q1680 19 1680 24V176Q1680 182 1678.5 186.5Q1677 191 1672.5 194.0Q1668 197 1658 197Q1648 197 1643.5 194.0Q1639 191 1638 186.0Q1637 181 1637 176V77L1596 135Q1595 137 1593 139.0Q1591 141 1587.5 143.0Q1584 145 1578 145Q1572 145 1568.5 143.0Q1565 141 1563 139.0Q1561 137 1560 135L1518 77V176Q1518 182 1517 186.5Q1516 191 1512 194.0Q1508 197 1497 197ZM1731 198Q1722 198 1716 192.0Q1710 186 1710 176Q1710 173 1711 170.5Q1712 168 1713 166L1799 44H1732Q1727 44 1722 43.5Q1717 43 1713.5 38.5Q1710 34 1710 24Q1710 14 1713 9.5Q1716 5 1721 4.0Q1726 3 1731 3H1839Q1848 3 1854 9.0Q1860 15 1860 24Q1860 28 1859 31.0Q1858 34 1856 36L1771 157H1843Q1848 157 1853 158.0Q1858 159 1860.5 163.0Q1863 167 1863 177Q1863 187 1860 191.5Q1857 196 1852.5 197.0Q1848 198 1842 198Z"/></defs></svg>
+<div class="doc-head">
+  <h1>ui-partner-21-tutorial <span style="font-weight:400;color:var(--n-500)">— 파트너센터 사용 가이드 · rev.5</span></h1>
+  <p class="meta">사이드바 12개 메뉴의 가이드 모달 · 모달 디자인 = rev.2 그대로 · 사진 = 각 메뉴 파일의 실제 상태 화면(G 섹션마다 출처 표기) · 버튼 예시 바탕 = 10a 판매 관리 A1</p>
+  <div class="rule">
+    <b class="new">[rev.5 · 2026.12.22 · 현금영수증 제출 기한 · 미제출 처리(요청서 S-4 대표 O)]</b> 정산 관리 7장 — 설명에 「지급일부터 5일 안에」 추가 · 사진 다시(정산 13 rev.17의 가산세 안내 문구)<br>
+    <b class="new">[rev.4 · 2026.12.20 · 쇼룸 스튜디오 최종 검토 1-03 · 1-04(대표 O)]</b> 예시 인플루언서 이름의 밑줄을 띄어쓰기로 바꾼 화면(「뷰티 소연」 · 「글로우 지민」 · 「코스메 라온」 등)으로 사진 28장 · 뒤에 깐 화면 3장을 다시 찍었다(연결·소통 9 · 계약 관리 9 · 공구 관리 8 · 제안 2). 테두리 · 문구는 그대로.</div>
+  <div class="rule">
+    <b class="new">[rev.4 · 2026.12.20 · 최종 검토 마무리]</b> 1~6회차에서 바뀐 메뉴 화면으로 사진을 다시 찍었다 — 사진 108장 중 107장 · 뒤에 깐 화면 12장(탑바 브랜드 프로필 이미지 · 사이드바 회색 배지 숫자 · 해요체 · 「운영팀」 · 「대화방」 · 상태 색 · [목록] · 「○○을 선택해 주세요」 · 대화 목록 시간 등) · 테두리 위치가 달라진 장 8개 · 문구 고친 곳 2곳(공구 관리 4장 「[인플루언서 스레드 열기]」 → 「[인플루언서 대화방 열기]」(화면 버튼 이름) · 계약 관리 6장 「플랫폼은」 → 「SHOWROOMZ는」) · U1 바탕을 지금 판매 관리 A1로(해요체 · 전체 89 · 취소 3) · 사진 속 기획 태그(공구 관리 4장 「[미정: 재등록 횟수]」)는 사진에서 뺐다. 그대로인 사진 1장.<br>
+    <b>[rev.3 · 2026.12.20 · 대표 지시]</b> 처음 쓰는 브랜드가 가이드를 보면서 바로 따라 할 수 있게 <b>12개 메뉴 가이드를 모두 만들었다</b> — 모두 108장 (홈 7 · 상품 관리 10 · 제안 12 · 연결·소통 9 · 계약 관리 13 · 공구 관리 10 · 판매 관리 10 · 반품·교환 관리 9 · 정산 관리 7 · 성과 관리 6 · 문의 관리 7 · 기본정보 관리 8). rev.2의 판매 관리 4장 예시(U2 · U3)와 메뉴별 구성(안) 표(U4)는 G1~G12로 바뀌었다.<br>
+    <b>[쓰는 법]</b> 한 장 = 한 가지 동작 · 일하는 순서대로(시작 버튼 → 칸 채우기 → 보내기 · 저장 → 그다음 단계) · 제목 = 지금 할 일 한 줄 · 설명 = 두세 문장(어디를 누르는지 · 넣는 값의 범위 · 누르면 어떻게 되는지 · 기한) · 버튼 이름은 화면 글자 그대로 [ ] · 해요체.<br>
+    <b>[사진]</b> 각 메뉴 파일의 실제 상태 화면을 잘라 쓰고, 설명하는 곳에 파란 테두리(한 장에 두 곳이면 테두리 두 개) · 1184 × 829 webp(모달 사진 칸 592 × 414의 2배) · 기획 메모 상자는 사진에서 뺌 · 화면이 바뀌면 그 장 사진도 같이 바꾼다(장마다 출처 상태 표기).<br>
+    <b>[개발 전달]</b> 사진 = <code>guide/g-&lt;메뉴&gt;-&lt;장&gt;.webp</code> · 문구 · 테두리 위치(사진 기준 %, 왼쪽 · 위 · 너비 · 높이) · 출처를 한 파일로 = <code>guide/guide-content.json</code> · 메뉴마다 가이드 뒤에 깐 화면(<code>guide/bg-*.webp</code>)은 이 문서 보기용이라 개발에는 쓰지 않는다.<br>
+    <b class="new">[rev.2 · 2026.12.13 · 대표 지시]</b> 사용 가이드를 <b>메뉴별 모달</b>로 바꿨다 — rev.1의 화면 위 말풍선 투어와 메뉴 카드 · 버튼 위치 3안은 접었다.<br>
+    <b>[버튼]</b> 화면 제목 줄 오른쪽 끝 · 보조 버튼 「사용 가이드」 · 목록(대표) 화면에만. 브랜드 메뉴(탑바)에는 넣지 않는다(대표 결정).<br>
+    <b>[모달]</b> 980 × 500 · 왼쪽 640 = 사진(비율 고정 · 설명하는 곳에 파란 테두리) / 오른쪽 = 「N / 전체」 · 제목 · 설명 · 아래 점 + [이전] [다음](마지막 장은 [닫기]). 사진과 설명은 장 번호 하나로 함께 바뀐다 · ← → 키 · 점을 눌러 이동 · 장이 10개를 넘으면 점 사이만 4px로 좁힌다.<br>
+    <b>[내용 관리]</b> 사진 · 문구는 서버 값이 아니라 프론트에 넣어 둔다(화면이 바뀔 때 같이 고침). 봤는지 기록하지 않고, 자동으로 띄우지 않는다 <span class="wait">[신규제안]</span>.
+  </div>
+</div>
+<div class="doc-toc">
+  <div class="toc-h">상태 목차 <span>13개</span></div>
+  <div class="toc-g">
+    <a class="toc-i" href="#U1"><span class="ti">U1</span>[사용 가이드] 버튼 위치 · 예시 = 판매 관리</a>
+    <a class="toc-i" href="#G1"><span class="ti">G1</span>홈 사용 가이드 · 7장</a>
+    <a class="toc-i" href="#G2"><span class="ti">G2</span>상품 관리 사용 가이드 · 10장</a>
+    <a class="toc-i" href="#G3"><span class="ti">G3</span>제안 사용 가이드 · 12장</a>
+    <a class="toc-i" href="#G4"><span class="ti">G4</span>연결·소통 사용 가이드 · 9장</a>
+    <a class="toc-i" href="#G5"><span class="ti">G5</span>계약 관리 사용 가이드 · 13장</a>
+    <a class="toc-i" href="#G6"><span class="ti">G6</span>공구 관리 사용 가이드 · 10장</a>
+    <a class="toc-i" href="#G7"><span class="ti">G7</span>판매 관리 사용 가이드 · 10장</a>
+    <a class="toc-i" href="#G8"><span class="ti">G8</span>반품·교환 관리 사용 가이드 · 9장</a>
+    <a class="toc-i" href="#G9"><span class="ti">G9</span>정산 관리 사용 가이드 · 7장</a>
+    <a class="toc-i" href="#G10"><span class="ti">G10</span>성과 관리 사용 가이드 · 6장</a>
+    <a class="toc-i" href="#G11"><span class="ti">G11</span>문의 관리 사용 가이드 · 7장</a>
+    <a class="toc-i" href="#G12"><span class="ti">G12</span>기본정보 관리 사용 가이드 · 8장</a>
+  </div>
+</div>
+
+<section class="state" id="U1">
+  <div class="state-bar"><span class="state-id">U1</span><span class="state-label">[사용 가이드] 버튼 위치 · 예시 = 판매 관리</span>
+  <span class="state-spec"><b>사이드바 메뉴의 대표 화면마다</b> 화면 제목 줄 오른쪽 끝에 [사용 가이드] 보조 버튼 하나 · 상세 화면 · 모달 안에는 두지 않는다 · 누르면 그 메뉴의 가이드 모달(G1~G12)이 뜬다 · 처음 들어왔을 때 자동으로 띄우지 않는다</span></div>
+  <div class="stage tall">
+<div class="side">
+  <div class="side-brand"><svg viewBox="0 0 1863.4 200" width="112" height="12" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="var(--logo-dark)"/></svg><span class="sfx">파트너센터</span></div>
+  <div class="side-nav">
+    <div class="gnb-item"><span class="gn">1</span><span class="gt">홈</span></div>
+    <div class="gnb-item"><span class="gn">2</span><span class="gt">상품 관리</span></div>
+    <div class="gnb-item"><span class="gn">3</span><span class="gt">제안</span></div>
+    <div class="gnb-item"><span class="gn">4</span><span class="gt">연결·소통</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">5</span><span class="gt">계약 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">6</span><span class="gt">공구 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item active"><span class="gn">7</span><span class="gt">판매 관리</span><span class="gcnt">18</span></div>
+    <div class="gnb-item"><span class="gn">8</span><span class="gt">반품·교환 관리</span><span class="gcnt">5</span></div>
+    <div class="gnb-item"><span class="gn">9</span><span class="gt">정산 관리</span><span class="gcnt">2</span></div>
+    <div class="gnb-item"><span class="gn">10</span><span class="gt">성과 관리</span></div>
+    <div class="gnb-item"><span class="gn">11</span><span class="gt">문의 관리</span><span class="gcnt">3</span></div>
+    <div class="gnb-item"><span class="gn">12</span><span class="gt">기본정보 관리</span></div>
+  </div>
+</div>
+<div class="top"><div class="crumb">판매 관리</div><div class="top-r tr2"><button class="bl" aria-label="알림"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg><span class="n"></span></button><span class="tdiv" aria-hidden="true"></span><button class="pf" aria-haspopup="menu"><span class="av" role="img" aria-label="브랜드 프로필 이미지">IMG</span>○○ 브랜드<svg class="cv" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>
+<div class="main">
+  <div class="page-h"><div><div class="page-t">판매 관리</div><div class="page-d">공구 주문의 준비 · 배송 · 취소를 처리해요.</div></div><button class="btn btn-secondary ug-open"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4z"/><path d="M20 5h-6a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h6z"/></svg>사용 가이드</button></div>
+  <div class="qbar">
+    <div class="qb on"><div class="qn">5</div><div class="ql">준비 시작</div></div>
+    <div class="qb on"><div class="qn">8</div><div class="ql">송장 등록</div></div>
+    <div class="qb on"><div class="qn">3</div><div class="ql">배송 이상</div></div>
+  </div>
+  <div class="tabs">
+    <div class="tab">전체 <span class="tn">89</span></div>
+    <div class="tab active">신규(준비 대기) <span class="tn">5</span></div>
+    <div class="tab">취소 요청 <span class="tn">2</span></div>
+    <div class="tab">상품준비중 <span class="tn">8</span></div>
+    <div class="tab">배송중 <span class="tn">12</span></div>
+    <div class="tab">반송중 <span class="tn">1</span></div>
+    <div class="tab">배송완료 <span class="tn">42</span></div>
+    <div class="tab">구매확정 <span class="tn">16</span></div>
+    <div class="tab">취소 <span class="tn">3</span></div>
+  </div>
+  <div class="qline"><span class="qlab">기간</span><select class="sel-sm" style="height:32px;padding-right:26px"><option selected>결제일</option><option>발주확인일</option><option>발송처리일</option><option>배송완료일</option><option>구매확정일</option></select><div class="preset"><span class="pbtn">오늘</span><span class="pbtn on">7일</span><span class="pbtn">1개월</span><span class="pbtn">3개월</span><span class="pbtn">직접 입력</span></div><span class="qsub tnum">2026.08.13 ~ 2026.08.19</span><span class="vsep"></span><select class="sel-sm" style="height:32px;padding-right:26px"><option selected>주문번호</option><option>수취인명</option><option>송장번호</option><option>상품명</option></select><input class="inp" placeholder="검색어 입력" style="width:200px;height:32px"><button class="btn btn-secondary">검색</button></div>
+  <div class="tcard">
+    <div class="tbar">
+      <div class="tbar-l">총 <b>5</b>건 · <span style="color:var(--n-500)">조회기간 2026.08.13~08.19</span></div>
+      <div class="tbar-r"><select class="sel-sm"><option>주문일시 오래된순</option><option>최신순</option></select><select class="sel-sm"><option>20건씩</option><option>50건씩</option></select></div>
+    </div>
+    <div class="abar">
+      <button class="btn btn-secondary" disabled>준비 시작</button>
+      <button class="btn btn-secondary" disabled>판매 취소</button>
+      <span class="asel" style="color:var(--n-400)">주문을 선택하면 일괄 처리할 수 있어요</span>
+      <span class="ar">
+        <button class="btn btn-secondary">발주서 다운로드</button>
+      </span>
+    </div>
+    <table>
+      <thead><tr>
+        <td style="width:34px"><span class="cb"><svg viewBox="0 0 9 9"><path d="M1 4.5L3.3 7L8 1.5" stroke="#fff" stroke-width="1.6" fill="none"/></svg></span></td>
+        <td style="width:26px"></td>
+        <td style="width:114px">주문번호</td><td style="width:126px">공구명</td><td style="width:70px">소비자</td>
+        <td>상품</td><td class="t-c" style="width:52px">수량</td><td class="t-c" style="width:134px" title="송장을 등록한 시각으로 판정해요 · 공구 마감 시각부터 브랜드가 정한 N영업일">발송기한</td>
+        <td class="t-c" style="width:134px">주문일시</td><td class="t-c" style="width:100px">관리</td>
+      </tr></thead>
+      <tbody>
+        <tr>
+          <td><span class="cb"><svg viewBox="0 0 9 9"><path d="M1 4.5L3.3 7L8 1.5" stroke="#fff" stroke-width="1.6" fill="none"/></svg></span></td>
+          <td class="t-c"><span class="xt">▶</span></td>
+          <td class="tnum">ORD-24118</td><td><span class="t-prod">글로우 크림 앵콜 공구</span></td><td>김민서</td>
+          <td><span class="t-nm">글로우 크림 50ml 외 1건</span></td>
+          <td class="t-c tnum">2</td><td class="t-c t-date tnum">2026.08.20 18:00</td>
+          <td class="t-c t-date tnum">2026.08.19 09:42</td>
+          <td class="t-c"><button class="act-btn primary">준비 시작</button></td>
+        </tr>
+        <tr>
+          <td><span class="cb"><svg viewBox="0 0 9 9"><path d="M1 4.5L3.3 7L8 1.5" stroke="#fff" stroke-width="1.6" fill="none"/></svg></span></td>
+          <td class="t-c"><span class="xt">▶</span></td>
+          <td class="tnum">ORD-24117</td><td><span class="t-prod">글로우 크림 앵콜 공구</span></td><td>이준호</td>
+          <td><span class="t-nm">글로우 세럼 30ml</span></td>
+          <td class="t-c tnum">1</td><td class="t-c t-date tnum">2026.08.20 18:00</td>
+          <td class="t-c t-date tnum">2026.08.19 08:15</td>
+          <td class="t-c"><button class="act-btn primary">준비 시작</button></td>
+        </tr>
+        <tr>
+          <td><span class="cb"><svg viewBox="0 0 9 9"><path d="M1 4.5L3.3 7L8 1.5" stroke="#fff" stroke-width="1.6" fill="none"/></svg></span></td>
+          <td class="t-c"><span class="xt">▶</span></td>
+          <td class="tnum">ORD-24115</td><td><span class="t-prod">데일리 선크림 공구</span></td><td>박서연</td>
+          <td><span class="t-nm">데일리 선크림 50ml</span></td>
+          <td class="t-c tnum">1</td><td class="t-c t-date tnum" style="color:var(--warning-text);font-weight:500">2026.08.18 18:00</td>
+          <td class="t-c t-date tnum">2026.08.18 22:31</td>
+          <td class="t-c"><button class="act-btn primary">준비 시작</button></td>
+        </tr>
+        <tr>
+          <td><span class="cb"><svg viewBox="0 0 9 9"><path d="M1 4.5L3.3 7L8 1.5" stroke="#fff" stroke-width="1.6" fill="none"/></svg></span></td>
+          <td class="t-c"><span class="xt">▶</span></td>
+          <td class="tnum">ORD-24114</td><td><span class="t-prod">글로우 크림 앵콜 공구</span></td><td>최지우</td>
+          <td><span class="t-nm">글로우 크림 50ml</span></td>
+          <td class="t-c tnum">1</td><td class="t-c t-date tnum" style="color:var(--warning-text);font-weight:500">2026.08.18 18:00</td>
+          <td class="t-c t-date tnum">2026.08.18 20:07</td>
+          <td class="t-c"><button class="act-btn primary">준비 시작</button></td>
+        </tr>
+        <tr>
+          <td><span class="cb"><svg viewBox="0 0 9 9"><path d="M1 4.5L3.3 7L8 1.5" stroke="#fff" stroke-width="1.6" fill="none"/></svg></span></td>
+          <td class="t-c"><span class="xt">▶</span></td>
+          <td class="tnum">ORD-24112</td><td><span class="t-prod">데일리 선크림 공구</span></td><td>정하늘</td>
+          <td><span class="t-nm">데일리 선크림 50ml 외 2건</span></td>
+          <td class="t-c tnum">4</td><td class="t-c t-date tnum" style="color:var(--warning-text);font-weight:500">2026.08.18 18:00</td>
+          <td class="t-c t-date tnum">2026.08.18 17:52</td>
+          <td class="t-c"><button class="act-btn primary">준비 시작</button></td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="pager"><span class="page-item">‹</span><span class="page-item active">1</span><span class="page-item">›</span></div>
+  </div>
+</div>
+  </div>
+</section>
+
+<section class="state" id="G1">
+  <div class="state-bar"><span class="state-id">G1</span><span class="state-label">홈 사용 가이드 · 7장 <b style="color:var(--accent-600)">(눌러 볼 수 있음)</b></span>
+  <span class="state-spec">버튼 = 02 홈 · H1 제목 줄 오른쪽 [사용 가이드] · 사진 출처 = 16-home H3 · H1 · H1a</span></div>
+  <div class="ug-st"><img class="ug-bg" src="guide/bg-home.webp" alt="" width="1440" height="720" loading="lazy"><div class="ug-dim"></div><div class="ug ug-live" role="dialog" aria-label="홈 사용 가이드"><div class="ug-l"><div class="ug-fr"><div class="ug-sl on"><img src="guide/g-home-01.webp" alt="홈 화면 1" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:1.8%;top:20.6%;width:97.9%;height:37.82%"></i></div><div class="ug-sl"><img src="guide/g-home-02.webp" alt="홈 화면 2" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:1.8%;top:20.03%;width:97.9%;height:18.34%"></i></div><div class="ug-sl"><img src="guide/g-home-03.webp" alt="홈 화면 3" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:1.8%;top:38.94%;width:97.9%;height:15.94%"></i></div><div class="ug-sl"><img src="guide/g-home-04.webp" alt="홈 화면 4" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:1.91%;top:5.14%;width:81.31%;height:89.72%"></i></div><div class="ug-sl"><img src="guide/g-home-05.webp" alt="홈 화면 5" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:50.12%;top:23.96%;width:47.56%;height:52.08%"></i></div><div class="ug-sl"><img src="guide/g-home-06.webp" alt="홈 화면 6" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:50.12%;top:42.0%;width:47.56%;height:32.57%"></i></div><div class="ug-sl"><img src="guide/g-home-07.webp" alt="홈 화면 7" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:49.88%;top:8.62%;width:47.8%;height:76.25%"></i></div></div></div><div class="ug-r"><div class="ug-hd"><span>홈 사용 가이드</span><button class="ug-x" aria-label="닫기"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="ug-bd"><div class="ug-tx on"><div class="ug-n">1 / 7</div><div class="ug-t">처음이라면 첫 공구 가이드를 따라 해요</div><div class="ug-d">가입하면 홈 맨 위에 「지금 할 일」이 보여요. 큰 버튼을 누르면 그 단계를 하는 화면으로 바로 가요. 상품 등록, 인플루언서 연결, 계약 · 서명, 공구 오픈 순서로 진행되고, 첫 공구가 열리면 사라져요.</div></div><div class="ug-tx"><div class="ug-n">2 / 7</div><div class="ug-t">처리 대기 칸에서 오늘 할 일을 봐요</div><div class="ug-d">판매 · 반품·교환 · 문의 · 계약 · 정산에서 내가 처리할 건수가 모여 있어요. 칸을 누르면 그 메뉴의 처리할 목록으로 바로 가요. 빨간 「기한 경과」가 보이면 그것부터 처리해 주세요.</div></div><div class="ug-tx"><div class="ug-n">3 / 7</div><div class="ug-t">진행 중인 공구의 판매 상황을 봐요</div><div class="ug-d">지금 판매 중인 공구의 종료까지 남은 시간, 결제 금액, 주문 수, 남은 재고가 보여요. 재고가 많이 줄었으면 상품 관리에서 재고 수량을 늘려 주세요. 공구 중에도 재고는 고칠 수 있어요.</div></div><div class="ug-tx"><div class="ug-n">4 / 7</div><div class="ug-t">공구 일정 달력으로 한 달을 봐요</div><div class="ug-d">막대는 공구 기간이고, 주황 칩은 계약 서명 · 발송 기한처럼 내가 지켜야 할 기한이에요. 오늘은 날짜에 동그라미가 쳐져요. ‹ › 를 눌러 다른 달을 볼 수 있어요.</div></div><div class="ug-tx"><div class="ug-n">5 / 7</div><div class="ug-t">급한 일은 오른쪽에서 먼저 처리해요</div><div class="ug-d">기한이 지났거나 오늘까지인 일만 한 줄씩 모아 보여 줘요. 줄을 누르면 그 건을 처리하는 화면으로 가요. 급한 일이 없으면 이 칸은 보이지 않아요.</div></div><div class="ug-tx"><div class="ug-n">6 / 7</div><div class="ug-t">정산 칸에서 다음 지급을 봐요</div><div class="ug-d">다음 지급 예정일과 금액, 금액 확인이 필요한 정산 건수가 보여요. 자세한 내역은 [정산 관리 ›]를 눌러 확인해요.</div></div><div class="ug-tx"><div class="ug-n">7 / 7</div><div class="ug-t">알림은 위쪽 종에서 확인해요</div><div class="ug-d">계약 반려, 상대 서명, 게시물 승인처럼 다른 사람이 한 일이 알림으로 와요. 알림을 누르면 그 건의 화면으로 가고 읽음으로 바뀌어요. 최근 30일 알림까지 볼 수 있어요.</div></div></div><div class="ug-ft"><div class="ug-dots"><button class="ug-dot on" aria-label="1번째 장"></button><button class="ug-dot" aria-label="2번째 장"></button><button class="ug-dot" aria-label="3번째 장"></button><button class="ug-dot" aria-label="4번째 장"></button><button class="ug-dot" aria-label="5번째 장"></button><button class="ug-dot" aria-label="6번째 장"></button><button class="ug-dot" aria-label="7번째 장"></button></div><div class="ug-bt"><button class="btn btn-secondary ug-prev" disabled>이전</button><button class="btn btn-primary ug-next">다음</button></div></div></div></div></div>
+  <div class="ug-tb"><table><thead><tr><td style="width:44px">장</td><td style="width:300px">제목</td><td>설명</td><td style="width:200px">사진 출처</td></tr></thead><tbody><tr><td class="c">1</td><td><b>처음이라면 첫 공구 가이드를 따라 해요</b></td><td>가입하면 홈 맨 위에 「지금 할 일」이 보여요. 큰 버튼을 누르면 그 단계를 하는 화면으로 바로 가요. 상품 등록, 인플루언서 연결, 계약 · 서명, 공구 오픈 순서로 진행되고, 첫 공구가 열리면 사라져요.</td><td class="s">16-home · H3</td></tr><tr><td class="c">2</td><td><b>처리 대기 칸에서 오늘 할 일을 봐요</b></td><td>판매 · 반품·교환 · 문의 · 계약 · 정산에서 내가 처리할 건수가 모여 있어요. 칸을 누르면 그 메뉴의 처리할 목록으로 바로 가요. 빨간 「기한 경과」가 보이면 그것부터 처리해 주세요.</td><td class="s">16-home · H1</td></tr><tr><td class="c">3</td><td><b>진행 중인 공구의 판매 상황을 봐요</b></td><td>지금 판매 중인 공구의 종료까지 남은 시간, 결제 금액, 주문 수, 남은 재고가 보여요. 재고가 많이 줄었으면 상품 관리에서 재고 수량을 늘려 주세요. 공구 중에도 재고는 고칠 수 있어요.</td><td class="s">16-home · H1</td></tr><tr><td class="c">4</td><td><b>공구 일정 달력으로 한 달을 봐요</b></td><td>막대는 공구 기간이고, 주황 칩은 계약 서명 · 발송 기한처럼 내가 지켜야 할 기한이에요. 오늘은 날짜에 동그라미가 쳐져요. ‹ › 를 눌러 다른 달을 볼 수 있어요.</td><td class="s">16-home · H1</td></tr><tr><td class="c">5</td><td><b>급한 일은 오른쪽에서 먼저 처리해요</b></td><td>기한이 지났거나 오늘까지인 일만 한 줄씩 모아 보여 줘요. 줄을 누르면 그 건을 처리하는 화면으로 가요. 급한 일이 없으면 이 칸은 보이지 않아요.</td><td class="s">16-home · H1</td></tr><tr><td class="c">6</td><td><b>정산 칸에서 다음 지급을 봐요</b></td><td>다음 지급 예정일과 금액, 금액 확인이 필요한 정산 건수가 보여요. 자세한 내역은 [정산 관리 ›]를 눌러 확인해요.</td><td class="s">16-home · H1</td></tr><tr><td class="c">7</td><td><b>알림은 위쪽 종에서 확인해요</b></td><td>계약 반려, 상대 서명, 게시물 승인처럼 다른 사람이 한 일이 알림으로 와요. 알림을 누르면 그 건의 화면으로 가고 읽음으로 바뀌어요. 최근 30일 알림까지 볼 수 있어요.</td><td class="s">16-home · H1a</td></tr></tbody></table></div>
+</section>
+
+<section class="state" id="G2">
+  <div class="state-bar"><span class="state-id">G2</span><span class="state-label">상품 관리 사용 가이드 · 10장 <b style="color:var(--accent-600)">(눌러 볼 수 있음)</b></span>
+  <span class="state-spec">버튼 = 03 상품 관리 · A1 제목 줄 오른쪽 [사용 가이드] · 사진 출처 = 04-product-management A1 · B1a · B4</span></div>
+  <div class="ug-st"><img class="ug-bg" src="guide/bg-product.webp" alt="" width="1440" height="720" loading="lazy"><div class="ug-dim"></div><div class="ug ug-live" role="dialog" aria-label="상품 관리 사용 가이드"><div class="ug-l"><div class="ug-fr"><div class="ug-sl on"><img src="guide/g-product-01.webp" alt="상품 관리 화면 1" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:86.1%;top:16.76%;width:11.58%;height:7.67%"></i></div><div class="ug-sl"><img src="guide/g-product-02.webp" alt="상품 관리 화면 2" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:1.97%;top:22.49%;width:90.83%;height:40.82%"></i></div><div class="ug-sl"><img src="guide/g-product-03.webp" alt="상품 관리 화면 3" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:1.97%;top:11.49%;width:90.83%;height:77.02%"></i></div><div class="ug-sl"><img src="guide/g-product-04.webp" alt="상품 관리 화면 4" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:4.46%;top:31.0%;width:90.39%;height:37.99%"></i></div><div class="ug-sl"><img src="guide/g-product-05.webp" alt="상품 관리 화면 5" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:4.46%;top:34.66%;width:90.39%;height:30.68%"></i></div><div class="ug-sl"><img src="guide/g-product-06.webp" alt="상품 관리 화면 6" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:1.97%;top:27.25%;width:90.83%;height:45.51%"></i></div><div class="ug-sl"><img src="guide/g-product-07.webp" alt="상품 관리 화면 7" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:4.46%;top:45.65%;width:90.39%;height:8.69%"></i></div><div class="ug-sl"><img src="guide/g-product-08.webp" alt="상품 관리 화면 8" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:57.93%;top:14.63%;width:38.05%;height:70.75%"></i></div><div class="ug-sl"><img src="guide/g-product-09.webp" alt="상품 관리 화면 9" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:1.8%;top:20.6%;width:97.9%;height:22.91%"></i></div><div class="ug-sl"><img src="guide/g-product-10.webp" alt="상품 관리 화면 10" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:4.46%;top:32.78%;width:90.39%;height:34.44%"></i></div></div></div><div class="ug-r"><div class="ug-hd"><span>상품 관리 사용 가이드</span><button class="ug-x" aria-label="닫기"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="ug-bd"><div class="ug-tx on"><div class="ug-n">1 / 10</div><div class="ug-t">[+ 상품 등록]을 눌러 시작해요</div><div class="ug-d">공구와 제안서에는 등록한 상품만 넣을 수 있어요. 상품 목록 오른쪽 위 [+ 상품 등록]을 누르면 등록 화면이 열려요.</div></div><div class="ug-tx"><div class="ug-n">2 / 10</div><div class="ug-t">상품명과 카테고리를 정해요</div><div class="ug-d">상품명은 100자까지 써요. 브랜드상품코드는 선택이에요. 카테고리는 대분류, 중분류, 소분류 순서로 고르고, 고른 소분류에 맞춰 아래 상품 정보 제공 고시 양식이 정해져요.</div></div><div class="ug-tx"><div class="ug-n">3 / 10</div><div class="ug-t">정가와 상품 이미지를 넣어요</div><div class="ug-d">정가는 숫자만 넣으면 콤마가 자동으로 붙어요(최대 9,999,999원). 대표 이미지는 꼭 1장 넣고, 커버 이미지는 4장까지 더 넣을 수 있어요.</div></div><div class="ug-tx"><div class="ug-n">4 / 10</div><div class="ug-t">옵션이 있으면 [옵션 그룹 사용]을 켜요</div><div class="ug-d">용량이나 색상처럼 소비자가 고르는 값이 있을 때 켜요. 그룹명을 쓰고 [+ 항목 추가]로 항목을 넣어요. 그룹은 3개, 항목은 그룹마다 30개까지이고, 그룹이 2개 이상이면 조합이 자동으로 만들어져요.</div></div><div class="ug-tx"><div class="ug-n">5 / 10</div><div class="ug-t">옵션마다 옵션가와 재고를 적어요</div><div class="ug-d">대표 옵션은 정가로 팔려요. 다른 옵션은 정가에 더할 금액을 옵션가에 적어요. 재고가 0이 되면 자동으로 품절로 보이고, 진열 여부를 끄면 그 옵션만 숨겨요.</div></div><div class="ug-tx"><div class="ug-n">6 / 10</div><div class="ug-t">상품 설명을 써요</div><div class="ug-d">소비자 앱 상품 상세에 그대로 보이는 글이에요. 위 도구 줄로 제목, 굵게, 목록, 링크, 이미지를 넣을 수 있어요.</div></div><div class="ug-tx"><div class="ug-n">7 / 10</div><div class="ug-t">상품 정보 제공 고시를 채워요</div><div class="ug-d">소분류에 맞는 양식이 자동으로 골라지고, 칸은 모두 직접 적어요. 상품 상세에 이미 적은 내용은 「상품상세 참조」라고 적어도 돼요. 양식이 상품과 맞지 않으면 [고시 양식 안내]에서 바꿀 수 있어요.</div></div><div class="ug-tx"><div class="ug-n">8 / 10</div><div class="ug-t">빠진 칸을 확인하고 [등록]을 눌러요</div><div class="ug-d">오른쪽 바로가기에서 섹션마다 다 채웠는지 보이고, 누르면 그 섹션으로 이동해요. 필수 항목(*)을 모두 채우면 아래 [등록]이 켜지고, 누르면 바로 진열돼요.</div></div><div class="ug-tx"><div class="ug-n">9 / 10</div><div class="ug-t">목록에서 진열 · 공구 상태를 확인해요</div><div class="ug-d">진열은 소비자 앱에 보이는 상태예요. 운영팀이 노출을 멈추면 미진열이 되고, 고쳐서 저장하면 재검토 대기로 바뀌어요. 공구 상태는 이 상품이 들어간 공구의 진행 단계예요.</div></div><div class="ug-tx"><div class="ug-n">10 / 10</div><div class="ug-t">공구 중에는 재고만 고칠 수 있어요</div><div class="ug-d">진행 중인 공구에 들어간 진열 상품은 계약 내용과 어긋나지 않게 재고 수량 말고는 잠겨요. 카테고리와 고시 양식도 공구에 연결된 동안 잠기고, 공구에 들어간 상품은 삭제할 수 없어요.</div></div></div><div class="ug-ft"><div class="ug-dots"><button class="ug-dot on" aria-label="1번째 장"></button><button class="ug-dot" aria-label="2번째 장"></button><button class="ug-dot" aria-label="3번째 장"></button><button class="ug-dot" aria-label="4번째 장"></button><button class="ug-dot" aria-label="5번째 장"></button><button class="ug-dot" aria-label="6번째 장"></button><button class="ug-dot" aria-label="7번째 장"></button><button class="ug-dot" aria-label="8번째 장"></button><button class="ug-dot" aria-label="9번째 장"></button><button class="ug-dot" aria-label="10번째 장"></button></div><div class="ug-bt"><button class="btn btn-secondary ug-prev" disabled>이전</button><button class="btn btn-primary ug-next">다음</button></div></div></div></div></div>
+  <div class="ug-tb"><table><thead><tr><td style="width:44px">장</td><td style="width:300px">제목</td><td>설명</td><td style="width:200px">사진 출처</td></tr></thead><tbody><tr><td class="c">1</td><td><b>[+ 상품 등록]을 눌러 시작해요</b></td><td>공구와 제안서에는 등록한 상품만 넣을 수 있어요. 상품 목록 오른쪽 위 [+ 상품 등록]을 누르면 등록 화면이 열려요.</td><td class="s">04-product-management · A1</td></tr><tr><td class="c">2</td><td><b>상품명과 카테고리를 정해요</b></td><td>상품명은 100자까지 써요. 브랜드상품코드는 선택이에요. 카테고리는 대분류, 중분류, 소분류 순서로 고르고, 고른 소분류에 맞춰 아래 상품 정보 제공 고시 양식이 정해져요.</td><td class="s">04-product-management · B1a</td></tr><tr><td class="c">3</td><td><b>정가와 상품 이미지를 넣어요</b></td><td>정가는 숫자만 넣으면 콤마가 자동으로 붙어요(최대 9,999,999원). 대표 이미지는 꼭 1장 넣고, 커버 이미지는 4장까지 더 넣을 수 있어요.</td><td class="s">04-product-management · B1a</td></tr><tr><td class="c">4</td><td><b>옵션이 있으면 [옵션 그룹 사용]을 켜요</b></td><td>용량이나 색상처럼 소비자가 고르는 값이 있을 때 켜요. 그룹명을 쓰고 [+ 항목 추가]로 항목을 넣어요. 그룹은 3개, 항목은 그룹마다 30개까지이고, 그룹이 2개 이상이면 조합이 자동으로 만들어져요.</td><td class="s">04-product-management · B1a</td></tr><tr><td class="c">5</td><td><b>옵션마다 옵션가와 재고를 적어요</b></td><td>대표 옵션은 정가로 팔려요. 다른 옵션은 정가에 더할 금액을 옵션가에 적어요. 재고가 0이 되면 자동으로 품절로 보이고, 진열 여부를 끄면 그 옵션만 숨겨요.</td><td class="s">04-product-management · B1a</td></tr><tr><td class="c">6</td><td><b>상품 설명을 써요</b></td><td>소비자 앱 상품 상세에 그대로 보이는 글이에요. 위 도구 줄로 제목, 굵게, 목록, 링크, 이미지를 넣을 수 있어요.</td><td class="s">04-product-management · B1a</td></tr><tr><td class="c">7</td><td><b>상품 정보 제공 고시를 채워요</b></td><td>소분류에 맞는 양식이 자동으로 골라지고, 칸은 모두 직접 적어요. 상품 상세에 이미 적은 내용은 「상품상세 참조」라고 적어도 돼요. 양식이 상품과 맞지 않으면 [고시 양식 안내]에서 바꿀 수 있어요.</td><td class="s">04-product-management · B1a</td></tr><tr><td class="c">8</td><td><b>빠진 칸을 확인하고 [등록]을 눌러요</b></td><td>오른쪽 바로가기에서 섹션마다 다 채웠는지 보이고, 누르면 그 섹션으로 이동해요. 필수 항목(*)을 모두 채우면 아래 [등록]이 켜지고, 누르면 바로 진열돼요.</td><td class="s">04-product-management · B1a</td></tr><tr><td class="c">9</td><td><b>목록에서 진열 · 공구 상태를 확인해요</b></td><td>진열은 소비자 앱에 보이는 상태예요. 운영팀이 노출을 멈추면 미진열이 되고, 고쳐서 저장하면 재검토 대기로 바뀌어요. 공구 상태는 이 상품이 들어간 공구의 진행 단계예요.</td><td class="s">04-product-management · A1</td></tr><tr><td class="c">10</td><td><b>공구 중에는 재고만 고칠 수 있어요</b></td><td>진행 중인 공구에 들어간 진열 상품은 계약 내용과 어긋나지 않게 재고 수량 말고는 잠겨요. 카테고리와 고시 양식도 공구에 연결된 동안 잠기고, 공구에 들어간 상품은 삭제할 수 없어요.</td><td class="s">04-product-management · B4</td></tr></tbody></table></div>
+</section>
+
+<section class="state" id="G3">
+  <div class="state-bar"><span class="state-id">G3</span><span class="state-label">제안 사용 가이드 · 12장 <b style="color:var(--accent-600)">(눌러 볼 수 있음)</b></span>
+  <span class="state-spec">버튼 = 03a 제안 · P1 제목 줄 오른쪽 [사용 가이드] · 사진 출처 = 05c-proposals P1 · P2 · P4 · P3d · P3b · P3e</span></div>
+  <div class="ug-st"><img class="ug-bg" src="guide/bg-proposal.webp" alt="" width="1440" height="720" loading="lazy"><div class="ug-dim"></div><div class="ug ug-live" role="dialog" aria-label="제안 사용 가이드"><div class="ug-l"><div class="ug-fr"><div class="ug-sl on"><img src="guide/g-proposal-01.webp" alt="제안 화면 1" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:85.31%;top:27.04%;width:10.3%;height:7.67%"></i></div><div class="ug-sl"><img src="guide/g-proposal-02.webp" alt="제안 화면 2" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:1.98%;top:22.85%;width:90.77%;height:54.31%"></i></div><div class="ug-sl"><img src="guide/g-proposal-03.webp" alt="제안 화면 3" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:1.98%;top:22.57%;width:90.77%;height:54.85%"></i></div><div class="ug-sl"><img src="guide/g-proposal-04.webp" alt="제안 화면 4" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:4.12%;top:23.47%;width:90.39%;height:53.06%"></i></div><div class="ug-sl"><img src="guide/g-proposal-05.webp" alt="제안 화면 5" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:1.98%;top:12.99%;width:90.77%;height:74.02%"></i></div><div class="ug-sl"><img src="guide/g-proposal-06.webp" alt="제안 화면 6" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:1.98%;top:16.85%;width:90.77%;height:66.29%"></i></div><div class="ug-sl"><img src="guide/g-proposal-07.webp" alt="제안 화면 7" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:1.8%;top:4.86%;width:82.6%;height:94.71%"></i></div><div class="ug-sl"><img src="guide/g-proposal-08.webp" alt="제안 화면 8" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:64.9%;top:4.86%;width:33.2%;height:91.92%"></i></div><div class="ug-sl"><img src="guide/g-proposal-09.webp" alt="제안 화면 9" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:56.22%;top:0.64%;width:37.2%;height:6.86%"></i><i class="ug-hl" style="left:1.9%;top:10.14%;width:33.2%;height:89.43%"></i></div><div class="ug-sl"><img src="guide/g-proposal-10.webp" alt="제안 화면 10" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:20.37%;top:5.03%;width:59.27%;height:89.94%"></i></div><div class="ug-sl"><img src="guide/g-proposal-11.webp" alt="제안 화면 11" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:21.4%;top:4.86%;width:57.2%;height:94.71%"></i></div><div class="ug-sl"><img src="guide/g-proposal-12.webp" alt="제안 화면 12" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:57.2%;top:11.07%;width:40.49%;height:77.86%"></i></div></div></div><div class="ug-r"><div class="ug-hd"><span>제안 사용 가이드</span><button class="ug-x" aria-label="닫기"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="ug-bd"><div class="ug-tx on"><div class="ug-n">1 / 12</div><div class="ug-t">제안서는 만들어 두고 여러 번 보내요</div><div class="ug-d">제안서에는 상품, 공구가, 리워드, 일정 같은 공구 조건이 들어가요. 한 번 만들면 여러 인플루언서에게 보낼 수 있고, 10개까지 만들 수 있어요. [새 제안서]를 눌러 시작해요.</div></div><div class="ug-tx"><div class="ug-n">2 / 12</div><div class="ug-t">제목, 회신 기한, 담당자를 정해요</div><div class="ug-d">제목은 2~30자예요. 회신 기한은 보낸 날부터 7일 · 14일 · 30일 중에서 골라요. 기한이 지나면 자동으로 마감돼 답을 받을 수 없어요. 담당자는 계정 정보로 미리 채워져 있어요.</div></div><div class="ug-tx"><div class="ug-n">3 / 12</div><div class="ug-t">브랜드 소개와 상품 특장점을 써요</div><div class="ug-d">브랜드 소개는 기본정보 관리의 브랜드 프로필과 같은 값이라, 여기서 고치면 프로필도 같이 바뀌어요. 상품 소개에는 상품마다 특장점을 3줄까지 쓸 수 있어요(선택).</div></div><div class="ug-tx"><div class="ug-n">4 / 12</div><div class="ug-t">제안할 상품과 공구가 · 리워드율을 넣어요</div><div class="ug-d">진열 중인 상품에서 10개까지 골라요. 공구가는 정가 이하 10원 단위, 리워드율은 0~90%이고 할인율과 1개당 리워드는 자동으로 계산돼요. 「공구 기간 최저가」는 모든 제안서에 들어가니 다른 판매처 가격을 먼저 확인해 주세요.</div></div><div class="ug-tx"><div class="ug-n">5 / 12</div><div class="ug-t">고정 지급비, 공구 기간, 샘플을 정해요</div><div class="ug-d">고정 지급비는 판매 리워드와 별도로 주는 금액이고, 없으면 [없음]을 눌러요. 공구 기간은 3~30일이고 시작일은 회신 기한 7일 뒤부터 고를 수 있어요. 샘플은 먼저 보낼지, 공구 확정 뒤 보낼지 골라요.</div></div><div class="ug-tx"><div class="ug-n">6 / 12</div><div class="ug-t">진행 일정은 자동으로 채워져요</div><div class="ug-d">회신 기한과 공구 기간에 맞춰 샘플 발송, 초안 공유, 계약 날짜가 자동으로 들어가요. 줄마다 [바꾸기]로 간격을 바꿀 수 있고, 문서에는 「예정」으로 표시돼요.</div></div><div class="ug-tx"><div class="ug-n">7 / 12</div><div class="ug-t">콘텐츠 가이드를 적어요</div><div class="ug-d">피드 · 릴스 · 스토리 수량(합계 1개 이상), 게시 시점, 게시 유지 기간을 정해요. 강조할 점, 꼭 넣을 태그, 피해야 할 표현을 적고 사전 검수와 2차 활용 여부를 골라요.</div></div><div class="ug-tx"><div class="ug-n">8 / 12</div><div class="ug-t">빠진 칸을 확인하고 [저장]해요</div><div class="ug-d">배송은 기본정보 관리의 배송 설정에서 자동으로 가져와요. 비고에는 전화번호, 이메일, 외부 링크를 넣을 수 없어요. 오른쪽 바로가기에서 남은 필수 칸을 확인하고 [저장]을 눌러요.</div></div><div class="ug-tx"><div class="ug-n">9 / 12</div><div class="ug-t">[미리보기]로 받는 쪽 화면을 봐요</div><div class="ug-d">위 탭에서 문서(PDF), 제안 링크, 안내문 모습을 바꿔 볼 수 있어요. 비어서 빠지는 줄은 왼쪽 「확인할 것」에 나오고, [채우러 가기]를 누르면 그 칸으로 가요.</div></div><div class="ug-tx"><div class="ug-n">10 / 12</div><div class="ug-t">입점 인플루언서에게는 연결 요청으로 보내요</div><div class="ug-d">[보내기]를 누르고 「입점 인플루언서」 탭에서 쇼룸명이나 @아이디로 찾아요. 메시지(200자)와 첨부 파일을 넣고 [요청 보내기]를 누르면 상대 요청함에 제안서가 함께 가요. 이미 연결된 사람에게는 대화방으로 가요.</div></div><div class="ug-tx"><div class="ug-n">11 / 12</div><div class="ug-t">미가입 인플루언서에게는 직접 전해요</div><div class="ug-d">「미가입 인플루언서」 탭에서 받는 사람 아이디를 넣고 [PDF 내려받기] · [링크 복사] · [안내문 복사] 중 하나를 눌러요. 메일이나 DM으로 보내면 받은 사람이 쇼룸 스튜디오에 가입한 뒤 답해요.</div></div><div class="ug-tx"><div class="ug-n">12 / 12</div><div class="ug-t">수락 · 거절은 보낸 사람 목록에서 봐요</div><div class="ug-d">제안서를 열면 오른쪽에 보낸 사람과 상태(기다리는 중 · 수락 · 거절 · 기한 지남)가 보여요. 수락한 사람은 [대화방 열기]로 대화를 이어 가고 계약을 작성해요. [전체 보기]로 모두 볼 수 있어요.</div></div></div><div class="ug-ft"><div class="ug-dots many"><button class="ug-dot on" aria-label="1번째 장"></button><button class="ug-dot" aria-label="2번째 장"></button><button class="ug-dot" aria-label="3번째 장"></button><button class="ug-dot" aria-label="4번째 장"></button><button class="ug-dot" aria-label="5번째 장"></button><button class="ug-dot" aria-label="6번째 장"></button><button class="ug-dot" aria-label="7번째 장"></button><button class="ug-dot" aria-label="8번째 장"></button><button class="ug-dot" aria-label="9번째 장"></button><button class="ug-dot" aria-label="10번째 장"></button><button class="ug-dot" aria-label="11번째 장"></button><button class="ug-dot" aria-label="12번째 장"></button></div><div class="ug-bt"><button class="btn btn-secondary ug-prev" disabled>이전</button><button class="btn btn-primary ug-next">다음</button></div></div></div></div></div>
+  <div class="ug-tb"><table><thead><tr><td style="width:44px">장</td><td style="width:300px">제목</td><td>설명</td><td style="width:200px">사진 출처</td></tr></thead><tbody><tr><td class="c">1</td><td><b>제안서는 만들어 두고 여러 번 보내요</b></td><td>제안서에는 상품, 공구가, 리워드, 일정 같은 공구 조건이 들어가요. 한 번 만들면 여러 인플루언서에게 보낼 수 있고, 10개까지 만들 수 있어요. [새 제안서]를 눌러 시작해요.</td><td class="s">05c-proposals · P1</td></tr><tr><td class="c">2</td><td><b>제목, 회신 기한, 담당자를 정해요</b></td><td>제목은 2~30자예요. 회신 기한은 보낸 날부터 7일 · 14일 · 30일 중에서 골라요. 기한이 지나면 자동으로 마감돼 답을 받을 수 없어요. 담당자는 계정 정보로 미리 채워져 있어요.</td><td class="s">05c-proposals · P2</td></tr><tr><td class="c">3</td><td><b>브랜드 소개와 상품 특장점을 써요</b></td><td>브랜드 소개는 기본정보 관리의 브랜드 프로필과 같은 값이라, 여기서 고치면 프로필도 같이 바뀌어요. 상품 소개에는 상품마다 특장점을 3줄까지 쓸 수 있어요(선택).</td><td class="s">05c-proposals · P2</td></tr><tr><td class="c">4</td><td><b>제안할 상품과 공구가 · 리워드율을 넣어요</b></td><td>진열 중인 상품에서 10개까지 골라요. 공구가는 정가 이하 10원 단위, 리워드율은 0~90%이고 할인율과 1개당 리워드는 자동으로 계산돼요. 「공구 기간 최저가」는 모든 제안서에 들어가니 다른 판매처 가격을 먼저 확인해 주세요.</td><td class="s">05c-proposals · P2</td></tr><tr><td class="c">5</td><td><b>고정 지급비, 공구 기간, 샘플을 정해요</b></td><td>고정 지급비는 판매 리워드와 별도로 주는 금액이고, 없으면 [없음]을 눌러요. 공구 기간은 3~30일이고 시작일은 회신 기한 7일 뒤부터 고를 수 있어요. 샘플은 먼저 보낼지, 공구 확정 뒤 보낼지 골라요.</td><td class="s">05c-proposals · P4</td></tr><tr><td class="c">6</td><td><b>진행 일정은 자동으로 채워져요</b></td><td>회신 기한과 공구 기간에 맞춰 샘플 발송, 초안 공유, 계약 날짜가 자동으로 들어가요. 줄마다 [바꾸기]로 간격을 바꿀 수 있고, 문서에는 「예정」으로 표시돼요.</td><td class="s">05c-proposals · P4</td></tr><tr><td class="c">7</td><td><b>콘텐츠 가이드를 적어요</b></td><td>피드 · 릴스 · 스토리 수량(합계 1개 이상), 게시 시점, 게시 유지 기간을 정해요. 강조할 점, 꼭 넣을 태그, 피해야 할 표현을 적고 사전 검수와 2차 활용 여부를 골라요.</td><td class="s">05c-proposals · P4</td></tr><tr><td class="c">8</td><td><b>빠진 칸을 확인하고 [저장]해요</b></td><td>배송은 기본정보 관리의 배송 설정에서 자동으로 가져와요. 비고에는 전화번호, 이메일, 외부 링크를 넣을 수 없어요. 오른쪽 바로가기에서 남은 필수 칸을 확인하고 [저장]을 눌러요.</td><td class="s">05c-proposals · P2</td></tr><tr><td class="c">9</td><td><b>[미리보기]로 받는 쪽 화면을 봐요</b></td><td>위 탭에서 문서(PDF), 제안 링크, 안내문 모습을 바꿔 볼 수 있어요. 비어서 빠지는 줄은 왼쪽 「확인할 것」에 나오고, [채우러 가기]를 누르면 그 칸으로 가요.</td><td class="s">05c-proposals · P3d</td></tr><tr><td class="c">10</td><td><b>입점 인플루언서에게는 연결 요청으로 보내요</b></td><td>[보내기]를 누르고 「입점 인플루언서」 탭에서 쇼룸명이나 @아이디로 찾아요. 메시지(200자)와 첨부 파일을 넣고 [요청 보내기]를 누르면 상대 요청함에 제안서가 함께 가요. 이미 연결된 사람에게는 대화방으로 가요.</td><td class="s">05c-proposals · P3b</td></tr><tr><td class="c">11</td><td><b>미가입 인플루언서에게는 직접 전해요</b></td><td>「미가입 인플루언서」 탭에서 받는 사람 아이디를 넣고 [PDF 내려받기] · [링크 복사] · [안내문 복사] 중 하나를 눌러요. 메일이나 DM으로 보내면 받은 사람이 쇼룸 스튜디오에 가입한 뒤 답해요.</td><td class="s">05c-proposals · P3e</td></tr><tr><td class="c">12</td><td><b>수락 · 거절은 보낸 사람 목록에서 봐요</b></td><td>제안서를 열면 오른쪽에 보낸 사람과 상태(기다리는 중 · 수락 · 거절 · 기한 지남)가 보여요. 수락한 사람은 [대화방 열기]로 대화를 이어 가고 계약을 작성해요. [전체 보기]로 모두 볼 수 있어요.</td><td class="s">05c-proposals · P4</td></tr></tbody></table></div>
+</section>
+
+<section class="state" id="G4">
+  <div class="state-bar"><span class="state-id">G4</span><span class="state-label">연결·소통 사용 가이드 · 9장 <b style="color:var(--accent-600)">(눌러 볼 수 있음)</b></span>
+  <span class="state-spec">버튼 = 04 연결·소통 · A1 제목 줄 오른쪽 [사용 가이드] · 사진 출처 = 05-connections A1 · B1 · B3 · B7 · A12 · A13 · A16 · A14</span></div>
+  <div class="ug-st"><img class="ug-bg" src="guide/bg-conn.webp" alt="" width="1440" height="720" loading="lazy"><div class="ug-dim"></div><div class="ug ug-live" role="dialog" aria-label="연결·소통 사용 가이드"><div class="ug-l"><div class="ug-fr"><div class="ug-sl on"><img src="guide/g-conn-01.webp" alt="연결·소통 화면 1" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:0.3%;top:4.86%;width:32.3%;height:94.71%"></i></div><div class="ug-sl"><img src="guide/g-conn-02.webp" alt="연결·소통 화면 2" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:17.17%;top:5.58%;width:65.67%;height:88.85%"></i></div><div class="ug-sl"><img src="guide/g-conn-03.webp" alt="연결·소통 화면 3" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:21.4%;top:4.86%;width:57.2%;height:94.71%"></i></div><div class="ug-sl"><img src="guide/g-conn-04.webp" alt="연결·소통 화면 4" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:0.3%;top:4.86%;width:32.3%;height:94.71%"></i></div><div class="ug-sl"><img src="guide/g-conn-05.webp" alt="연결·소통 화면 5" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:18.78%;top:23.77%;width:62.44%;height:52.46%"></i></div><div class="ug-sl"><img src="guide/g-conn-06.webp" alt="연결·소통 화면 6" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:9.14%;top:18.19%;width:90.55%;height:11.15%"></i></div><div class="ug-sl"><img src="guide/g-conn-07.webp" alt="연결·소통 화면 7" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:59.3%;top:4.86%;width:40.4%;height:94.71%"></i></div><div class="ug-sl"><img src="guide/g-conn-08.webp" alt="연결·소통 화면 8" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:19.44%;top:5.19%;width:61.12%;height:89.62%"></i></div><div class="ug-sl"><img src="guide/g-conn-09.webp" alt="연결·소통 화면 9" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:52.8%;top:42.45%;width:45.37%;height:24.46%"></i></div></div></div><div class="ug-r"><div class="ug-hd"><span>연결·소통 사용 가이드</span><button class="ug-x" aria-label="닫기"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="ug-bd"><div class="ug-tx on"><div class="ug-n">1 / 9</div><div class="ug-t">왼쪽 목록에서 대화 상대를 골라요</div><div class="ug-d">맨 위는 SHOWROOMZ 운영팀, 그 아래는 연결된 인플루언서예요. 안 읽은 메시지가 있으면 숫자가 붙어요. 위 칸에서 쇼룸명으로 찾을 수 있어요.</div></div><div class="ug-tx"><div class="ug-n">2 / 9</div><div class="ug-t">[+ 연결 요청]으로 인플루언서를 찾아요</div><div class="ug-d">대화는 연결된 인플루언서와만 할 수 있어요. 쇼룸명이나 @아이디를 2글자 이상 치면 목록이 펼쳐지고, [고르기]로 받을 사람을 정해요. 이미 요청했거나 연결된 쇼룸은 아래에 따로 모여요.</div></div><div class="ug-tx"><div class="ug-n">3 / 9</div><div class="ug-t">메시지, 제안서, 첨부를 넣고 보내요</div><div class="ug-d">메시지(200자)와 제안서는 선택이에요. 제안서를 붙이면 상대 요청함에 함께 보여요. 첨부는 PDF · JPG · PNG로 1개 20MB, 3개까지예요. [요청 보내기]를 누르면 보내져요.</div></div><div class="ug-tx"><div class="ug-n">4 / 9</div><div class="ug-t">[보낸 요청] 탭에서 답을 기다려요</div><div class="ug-d">보낸 요청은 기다리는 중과 처리함으로 나뉘어요. 기한까지 답이 없으면 자동으로 마감돼요. 잘못 보냈으면 줄을 골라 [요청 취소]를 누르고 다시 보낼 수 있어요.</div></div><div class="ug-tx"><div class="ug-n">5 / 9</div><div class="ug-t">수락되면 대화방이 열려요</div><div class="ug-d">상대가 수락하면 왼쪽 목록에 대화방이 생기고, 맨 위에 보낸 메시지 · 제안서 · 첨부가 첫 카드로 남아요. 이제부터 메시지와 파일을 주고받을 수 있어요.</div></div><div class="ug-tx"><div class="ug-n">6 / 9</div><div class="ug-t">대화방 위에서 계약 · 공구로 바로 가요</div><div class="ug-d">대화방 머리의 [계약 보기] · [공구 보기]로 이 사람과의 계약과 공구를 열어요. 새 계약은 [계약 작성]으로 시작해요. 이 대화는 분쟁이 생기면 운영팀이 확인할 수 있어요.</div></div><div class="ug-tx"><div class="ug-n">7 / 9</div><div class="ug-t">[제안서]에서 보낸 제안서를 다시 봐요</div><div class="ug-d">대화방 위 [제안서]를 누르면 오른쪽에 이 사람에게 보낸 제안서가 모여요. 상태와 요약을 보고 [문서로 보기] · [PDF 내려받기]로 열 수 있어요. 보낸 때 내용 그대로 남아요.</div></div><div class="ug-tx"><div class="ug-n">8 / 9</div><div class="ug-t">대화 중에도 제안서를 더 보낼 수 있어요</div><div class="ug-d">패널의 [제안서 보내기]를 눌러 제안서를 고르고 [대화방으로 보내기]를 눌러요. 대화에 제안서 카드로 가고, 상대가 카드 아래에서 수락이나 거절을 눌러요.</div></div><div class="ug-tx"><div class="ug-n">9 / 9</div><div class="ug-t">수락되면 [이 조건으로 계약 작성]을 눌러요</div><div class="ug-d">카드 아래가 「수락했어요」로 바뀌면 [이 조건으로 계약 작성]이 보여요. 누르면 계약 작성 화면이 열리고 제안서의 상품, 공구가, 리워드율, 기간이 미리 채워져요.</div></div></div><div class="ug-ft"><div class="ug-dots"><button class="ug-dot on" aria-label="1번째 장"></button><button class="ug-dot" aria-label="2번째 장"></button><button class="ug-dot" aria-label="3번째 장"></button><button class="ug-dot" aria-label="4번째 장"></button><button class="ug-dot" aria-label="5번째 장"></button><button class="ug-dot" aria-label="6번째 장"></button><button class="ug-dot" aria-label="7번째 장"></button><button class="ug-dot" aria-label="8번째 장"></button><button class="ug-dot" aria-label="9번째 장"></button></div><div class="ug-bt"><button class="btn btn-secondary ug-prev" disabled>이전</button><button class="btn btn-primary ug-next">다음</button></div></div></div></div></div>
+  <div class="ug-tb"><table><thead><tr><td style="width:44px">장</td><td style="width:300px">제목</td><td>설명</td><td style="width:200px">사진 출처</td></tr></thead><tbody><tr><td class="c">1</td><td><b>왼쪽 목록에서 대화 상대를 골라요</b></td><td>맨 위는 SHOWROOMZ 운영팀, 그 아래는 연결된 인플루언서예요. 안 읽은 메시지가 있으면 숫자가 붙어요. 위 칸에서 쇼룸명으로 찾을 수 있어요.</td><td class="s">05-connections · A1</td></tr><tr><td class="c">2</td><td><b>[+ 연결 요청]으로 인플루언서를 찾아요</b></td><td>대화는 연결된 인플루언서와만 할 수 있어요. 쇼룸명이나 @아이디를 2글자 이상 치면 목록이 펼쳐지고, [고르기]로 받을 사람을 정해요. 이미 요청했거나 연결된 쇼룸은 아래에 따로 모여요.</td><td class="s">05-connections · B1</td></tr><tr><td class="c">3</td><td><b>메시지, 제안서, 첨부를 넣고 보내요</b></td><td>메시지(200자)와 제안서는 선택이에요. 제안서를 붙이면 상대 요청함에 함께 보여요. 첨부는 PDF · JPG · PNG로 1개 20MB, 3개까지예요. [요청 보내기]를 누르면 보내져요.</td><td class="s">05-connections · B3</td></tr><tr><td class="c">4</td><td><b>[보낸 요청] 탭에서 답을 기다려요</b></td><td>보낸 요청은 기다리는 중과 처리함으로 나뉘어요. 기한까지 답이 없으면 자동으로 마감돼요. 잘못 보냈으면 줄을 골라 [요청 취소]를 누르고 다시 보낼 수 있어요.</td><td class="s">05-connections · B7</td></tr><tr><td class="c">5</td><td><b>수락되면 대화방이 열려요</b></td><td>상대가 수락하면 왼쪽 목록에 대화방이 생기고, 맨 위에 보낸 메시지 · 제안서 · 첨부가 첫 카드로 남아요. 이제부터 메시지와 파일을 주고받을 수 있어요.</td><td class="s">05-connections · A12</td></tr><tr><td class="c">6</td><td><b>대화방 위에서 계약 · 공구로 바로 가요</b></td><td>대화방 머리의 [계약 보기] · [공구 보기]로 이 사람과의 계약과 공구를 열어요. 새 계약은 [계약 작성]으로 시작해요. 이 대화는 분쟁이 생기면 운영팀이 확인할 수 있어요.</td><td class="s">05-connections · A1</td></tr><tr><td class="c">7</td><td><b>[제안서]에서 보낸 제안서를 다시 봐요</b></td><td>대화방 위 [제안서]를 누르면 오른쪽에 이 사람에게 보낸 제안서가 모여요. 상태와 요약을 보고 [문서로 보기] · [PDF 내려받기]로 열 수 있어요. 보낸 때 내용 그대로 남아요.</td><td class="s">05-connections · A13</td></tr><tr><td class="c">8</td><td><b>대화 중에도 제안서를 더 보낼 수 있어요</b></td><td>패널의 [제안서 보내기]를 눌러 제안서를 고르고 [대화방으로 보내기]를 눌러요. 대화에 제안서 카드로 가고, 상대가 카드 아래에서 수락이나 거절을 눌러요.</td><td class="s">05-connections · A16</td></tr><tr><td class="c">9</td><td><b>수락되면 [이 조건으로 계약 작성]을 눌러요</b></td><td>카드 아래가 「수락했어요」로 바뀌면 [이 조건으로 계약 작성]이 보여요. 누르면 계약 작성 화면이 열리고 제안서의 상품, 공구가, 리워드율, 기간이 미리 채워져요.</td><td class="s">05-connections · A14</td></tr></tbody></table></div>
+</section>
+
+<section class="state" id="G5">
+  <div class="state-bar"><span class="state-id">G5</span><span class="state-label">계약 관리 사용 가이드 · 13장 <b style="color:var(--accent-600)">(눌러 볼 수 있음)</b></span>
+  <span class="state-spec">버튼 = 07 계약 관리 · A1 제목 줄 오른쪽 [사용 가이드] · 사진 출처 = 08-contracts A1 · B1p · B1 · C1 · B3 · C3 · B3d · B4c · B5 · B5b</span></div>
+  <div class="ug-st"><img class="ug-bg" src="guide/bg-contract.webp" alt="" width="1440" height="720" loading="lazy"><div class="ug-dim"></div><div class="ug ug-live" role="dialog" aria-label="계약 관리 사용 가이드"><div class="ug-l"><div class="ug-fr"><div class="ug-sl on"><img src="guide/g-contract-01.webp" alt="계약 관리 화면 1" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:86.1%;top:35.26%;width:11.58%;height:7.67%"></i></div><div class="ug-sl"><img src="guide/g-contract-02.webp" alt="계약 관리 화면 2" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:4.0%;top:33.56%;width:90.41%;height:13.05%"></i></div><div class="ug-sl"><img src="guide/g-contract-03.webp" alt="계약 관리 화면 3" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:4.0%;top:36.54%;width:90.41%;height:26.92%"></i></div><div class="ug-sl"><img src="guide/g-contract-04.webp" alt="계약 관리 화면 4" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:27.84%;top:5.33%;width:44.33%;height:89.34%"></i></div><div class="ug-sl"><img src="guide/g-contract-05.webp" alt="계약 관리 화면 5" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:1.83%;top:4.95%;width:84.2%;height:90.1%"></i></div><div class="ug-sl"><img src="guide/g-contract-06.webp" alt="계약 관리 화면 6" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:1.98%;top:35.85%;width:90.77%;height:61.46%"></i></div><div class="ug-sl"><img src="guide/g-contract-07.webp" alt="계약 관리 화면 7" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:1.8%;top:4.86%;width:82.6%;height:94.71%"></i></div><div class="ug-sl"><img src="guide/g-contract-08.webp" alt="계약 관리 화면 8" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:1.98%;top:15.27%;width:90.77%;height:69.46%"></i></div><div class="ug-sl"><img src="guide/g-contract-09.webp" alt="계약 관리 화면 9" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:19.8%;top:5.51%;width:60.4%;height:88.97%"></i></div><div class="ug-sl"><img src="guide/g-contract-10.webp" alt="계약 관리 화면 10" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:1.98%;top:22.64%;width:90.77%;height:21.03%"></i></div><div class="ug-sl"><img src="guide/g-contract-11.webp" alt="계약 관리 화면 11" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:60.9%;top:5.41%;width:36.99%;height:89.18%"></i></div><div class="ug-sl"><img src="guide/g-contract-12.webp" alt="계약 관리 화면 12" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:1.98%;top:22.64%;width:90.77%;height:37.39%"></i></div><div class="ug-sl"><img src="guide/g-contract-13.webp" alt="계약 관리 화면 13" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:59.97%;top:5.54%;width:37.86%;height:88.92%"></i></div></div></div><div class="ug-r"><div class="ug-hd"><span>계약 관리 사용 가이드</span><button class="ug-x" aria-label="닫기"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="ug-bd"><div class="ug-tx on"><div class="ug-n">1 / 13</div><div class="ug-t">계약은 연결된 인플루언서와 맺어요</div><div class="ug-d">[+ 계약 작성]이나 연결·소통 대화방의 [계약 작성]으로 시작해요. 상태 탭으로 작성중 · 검토 · 서명 · 체결완료를 나눠 보고, 「다음 할 일」 칸에서 내 차례인 계약을 찾아요.</div></div><div class="ug-tx"><div class="ug-n">2 / 13</div><div class="ug-t">수락한 제안서가 있으면 먼저 가져와요</div><div class="ug-d">「제안서에서 가져오기」에서 수락된 제안서를 고르면 계약 상대, 공구명, 기간, 상품, 공구가, 리워드율, 고정 지급비, 콘텐츠 조건이 채워져요. 채운 뒤에도 고칠 수 있어요.</div></div><div class="ug-tx"><div class="ug-n">3 / 13</div><div class="ug-t">계약 상대와 공구명을 정해요</div><div class="ug-d">계약 상대는 연결된 인플루언서만 고를 수 있어요. 공구명은 관리용 이름(2~40자)이고, 소비자에게 보이는 제목은 인플루언서가 게시물에서 정해요.</div></div><div class="ug-tx"><div class="ug-n">4 / 13</div><div class="ug-t">공구 기간을 달력에서 골라요</div><div class="ug-d">시작일은 검토 요청일 7일 뒤부터, 기간은 3~30일 안에서 골라요. 고를 수 없는 날은 달력에서 잠겨 있어요. 체결 뒤 게시물 등록과 오픈 승인에 시간이 필요해서예요.</div></div><div class="ug-tx"><div class="ug-n">5 / 13</div><div class="ug-t">계약 상품과 공구가 · 리워드율을 넣어요</div><div class="ug-d">진열 중인 상품을 10개까지 넣어요. 상품마다 공구가(정가 이하, 10원 단위), 리워드율(0~90%), 최소 물량을 적어요. 최소 물량은 공구가 열리기 전에 꼭 준비해야 하는 수량이에요.</div></div><div class="ug-tx"><div class="ug-n">6 / 13</div><div class="ug-t">고정 지급비와 지급 시점을 정해요</div><div class="ug-d">판매와 상관없이 따로 주는 금액이에요(0원이면 없음, 최대 1,000만원). 지급 시점 4가지 중 하나를 고르면, 그때부터 7영업일 안에 브랜드가 인플루언서에게 직접 보내요. SHOWROOMZ는 이 돈을 맡지 않아요.</div></div><div class="ug-tx"><div class="ug-n">7 / 13</div><div class="ug-t">콘텐츠 의무를 정해요</div><div class="ug-d">피드 · 릴스 · 스토리 수량(합계 1개 이상), 게시 완료 기한, 게시 유지 기간(30 · 60 · 90일)을 정해요. 2차 활용, 사전 검수, 샘플 제공도 여기서 골라요.</div></div><div class="ug-tx"><div class="ug-n">8 / 13</div><div class="ug-t">정산 조건과 표준 조항은 자동으로 들어가요</div><div class="ug-d">수수료와 리워드 세금은 상대의 과세유형에 맞춰 자동으로 계산되고, 표준 조항은 고칠 수 없어요. [전문 보기]로 계약서에 들어갈 원문을 확인할 수 있어요.</div></div><div class="ug-tx"><div class="ug-n">9 / 13</div><div class="ug-t">[검토 요청]으로 운영팀에 보내요</div><div class="ug-d">오른쪽 패널의 남은 필수 칸이 0이 되면 [검토 요청]이 켜져요. 확인 창의 경고를 읽고 보내면 운영팀이 계약 내용을 확인해요. 그동안 고칠 수 없고, 고쳐야 하면 [요청 취소]로 되돌려요.</div></div><div class="ug-tx"><div class="ug-n">10 / 13</div><div class="ug-t">반려되면 사유를 보고 다시 요청해요</div><div class="ug-d">반려 사유는 화면 맨 위에 보여요. [수정하고 다시 요청]을 눌러 고친 뒤 다시 보내면 검토가 처음부터 다시 시작돼요.</div></div><div class="ug-tx"><div class="ug-n">11 / 13</div><div class="ug-t">서명 기한 안에 전자서명해요</div><div class="ug-d">검토를 통과하면 양쪽에 전자서명 링크가 메일과 문자로 가요. 서명 기한까지 한쪽이라도 서명하지 않으면 계약은 만료돼요. 링크를 못 찾으면 [서명 안내 다시 받기]를 눌러요.</div></div><div class="ug-tx"><div class="ug-n">12 / 13</div><div class="ug-t">체결되면 계약서를 보관해요</div><div class="ug-d">양쪽 서명이 끝나면 운영팀이 확인해 공구를 만들어요. 서명 완료 계약서와 감사추적인증서는 내려받아 따로 보관해 주세요. 체결 뒤에는 조건을 바꿀 수 없어요.</div></div><div class="ug-tx"><div class="ug-n">13 / 13</div><div class="ug-t">고정 지급비는 기한 안에 직접 보내요</div><div class="ug-d">지급 시점이 지나면 패널에 지급 기한이 보여요. 기한 안에 인플루언서에게 직접 보내 주세요. 공구가 열리기 전에 끝내야 하면 [해지 요청]을 하고, 운영팀이 상대 의사를 확인해 처리해요.</div></div></div><div class="ug-ft"><div class="ug-dots many"><button class="ug-dot on" aria-label="1번째 장"></button><button class="ug-dot" aria-label="2번째 장"></button><button class="ug-dot" aria-label="3번째 장"></button><button class="ug-dot" aria-label="4번째 장"></button><button class="ug-dot" aria-label="5번째 장"></button><button class="ug-dot" aria-label="6번째 장"></button><button class="ug-dot" aria-label="7번째 장"></button><button class="ug-dot" aria-label="8번째 장"></button><button class="ug-dot" aria-label="9번째 장"></button><button class="ug-dot" aria-label="10번째 장"></button><button class="ug-dot" aria-label="11번째 장"></button><button class="ug-dot" aria-label="12번째 장"></button><button class="ug-dot" aria-label="13번째 장"></button></div><div class="ug-bt"><button class="btn btn-secondary ug-prev" disabled>이전</button><button class="btn btn-primary ug-next">다음</button></div></div></div></div></div>
+  <div class="ug-tb"><table><thead><tr><td style="width:44px">장</td><td style="width:300px">제목</td><td>설명</td><td style="width:200px">사진 출처</td></tr></thead><tbody><tr><td class="c">1</td><td><b>계약은 연결된 인플루언서와 맺어요</b></td><td>[+ 계약 작성]이나 연결·소통 대화방의 [계약 작성]으로 시작해요. 상태 탭으로 작성중 · 검토 · 서명 · 체결완료를 나눠 보고, 「다음 할 일」 칸에서 내 차례인 계약을 찾아요.</td><td class="s">08-contracts · A1</td></tr><tr><td class="c">2</td><td><b>수락한 제안서가 있으면 먼저 가져와요</b></td><td>「제안서에서 가져오기」에서 수락된 제안서를 고르면 계약 상대, 공구명, 기간, 상품, 공구가, 리워드율, 고정 지급비, 콘텐츠 조건이 채워져요. 채운 뒤에도 고칠 수 있어요.</td><td class="s">08-contracts · B1p</td></tr><tr><td class="c">3</td><td><b>계약 상대와 공구명을 정해요</b></td><td>계약 상대는 연결된 인플루언서만 고를 수 있어요. 공구명은 관리용 이름(2~40자)이고, 소비자에게 보이는 제목은 인플루언서가 게시물에서 정해요.</td><td class="s">08-contracts · B1</td></tr><tr><td class="c">4</td><td><b>공구 기간을 달력에서 골라요</b></td><td>시작일은 검토 요청일 7일 뒤부터, 기간은 3~30일 안에서 골라요. 고를 수 없는 날은 달력에서 잠겨 있어요. 체결 뒤 게시물 등록과 오픈 승인에 시간이 필요해서예요.</td><td class="s">08-contracts · C1</td></tr><tr><td class="c">5</td><td><b>계약 상품과 공구가 · 리워드율을 넣어요</b></td><td>진열 중인 상품을 10개까지 넣어요. 상품마다 공구가(정가 이하, 10원 단위), 리워드율(0~90%), 최소 물량을 적어요. 최소 물량은 공구가 열리기 전에 꼭 준비해야 하는 수량이에요.</td><td class="s">08-contracts · B3</td></tr><tr><td class="c">6</td><td><b>고정 지급비와 지급 시점을 정해요</b></td><td>판매와 상관없이 따로 주는 금액이에요(0원이면 없음, 최대 1,000만원). 지급 시점 4가지 중 하나를 고르면, 그때부터 7영업일 안에 브랜드가 인플루언서에게 직접 보내요. SHOWROOMZ는 이 돈을 맡지 않아요.</td><td class="s">08-contracts · B3</td></tr><tr><td class="c">7</td><td><b>콘텐츠 의무를 정해요</b></td><td>피드 · 릴스 · 스토리 수량(합계 1개 이상), 게시 완료 기한, 게시 유지 기간(30 · 60 · 90일)을 정해요. 2차 활용, 사전 검수, 샘플 제공도 여기서 골라요.</td><td class="s">08-contracts · B1p</td></tr><tr><td class="c">8</td><td><b>정산 조건과 표준 조항은 자동으로 들어가요</b></td><td>수수료와 리워드 세금은 상대의 과세유형에 맞춰 자동으로 계산되고, 표준 조항은 고칠 수 없어요. [전문 보기]로 계약서에 들어갈 원문을 확인할 수 있어요.</td><td class="s">08-contracts · B1p</td></tr><tr><td class="c">9</td><td><b>[검토 요청]으로 운영팀에 보내요</b></td><td>오른쪽 패널의 남은 필수 칸이 0이 되면 [검토 요청]이 켜져요. 확인 창의 경고를 읽고 보내면 운영팀이 계약 내용을 확인해요. 그동안 고칠 수 없고, 고쳐야 하면 [요청 취소]로 되돌려요.</td><td class="s">08-contracts · C3</td></tr><tr><td class="c">10</td><td><b>반려되면 사유를 보고 다시 요청해요</b></td><td>반려 사유는 화면 맨 위에 보여요. [수정하고 다시 요청]을 눌러 고친 뒤 다시 보내면 검토가 처음부터 다시 시작돼요.</td><td class="s">08-contracts · B3d</td></tr><tr><td class="c">11</td><td><b>서명 기한 안에 전자서명해요</b></td><td>검토를 통과하면 양쪽에 전자서명 링크가 메일과 문자로 가요. 서명 기한까지 한쪽이라도 서명하지 않으면 계약은 만료돼요. 링크를 못 찾으면 [서명 안내 다시 받기]를 눌러요.</td><td class="s">08-contracts · B4c</td></tr><tr><td class="c">12</td><td><b>체결되면 계약서를 보관해요</b></td><td>양쪽 서명이 끝나면 운영팀이 확인해 공구를 만들어요. 서명 완료 계약서와 감사추적인증서는 내려받아 따로 보관해 주세요. 체결 뒤에는 조건을 바꿀 수 없어요.</td><td class="s">08-contracts · B5</td></tr><tr><td class="c">13</td><td><b>고정 지급비는 기한 안에 직접 보내요</b></td><td>지급 시점이 지나면 패널에 지급 기한이 보여요. 기한 안에 인플루언서에게 직접 보내 주세요. 공구가 열리기 전에 끝내야 하면 [해지 요청]을 하고, 운영팀이 상대 의사를 확인해 처리해요.</td><td class="s">08-contracts · B5b</td></tr></tbody></table></div>
+</section>
+
+<section class="state" id="G6">
+  <div class="state-bar"><span class="state-id">G6</span><span class="state-label">공구 관리 사용 가이드 · 10장 <b style="color:var(--accent-600)">(눌러 볼 수 있음)</b></span>
+  <span class="state-spec">버튼 = 08 공구 관리 · A1 제목 줄 오른쪽 [사용 가이드] · 사진 출처 = 09-groupbuys A1 · B1 · B2a · B3 · B4 · C1 · C3 · C2 · B5</span></div>
+  <div class="ug-st"><img class="ug-bg" src="guide/bg-groupbuy.webp" alt="" width="1440" height="720" loading="lazy"><div class="ug-dim"></div><div class="ug ug-live" role="dialog" aria-label="공구 관리 사용 가이드"><div class="ug-l"><div class="ug-fr"><div class="ug-sl on"><img src="guide/g-groupbuy-01.webp" alt="공구 관리 화면 1" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:1.8%;top:20.6%;width:97.9%;height:7.46%"></i></div><div class="ug-sl"><img src="guide/g-groupbuy-02.webp" alt="공구 관리 화면 2" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:1.98%;top:22.64%;width:90.77%;height:37.36%"></i></div><div class="ug-sl"><img src="guide/g-groupbuy-03.webp" alt="공구 관리 화면 3" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:59.51%;top:46.17%;width:35.85%;height:7.67%"></i></div><div class="ug-sl"><img src="guide/g-groupbuy-04.webp" alt="공구 관리 화면 4" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:1.98%;top:30.19%;width:90.77%;height:39.63%"></i></div><div class="ug-sl"><img src="guide/g-groupbuy-05.webp" alt="공구 관리 화면 5" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:57.2%;top:12.59%;width:40.49%;height:74.83%"></i></div><div class="ug-sl"><img src="guide/g-groupbuy-06.webp" alt="공구 관리 화면 6" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:1.98%;top:22.64%;width:90.77%;height:23.86%"></i></div><div class="ug-sl"><img src="guide/g-groupbuy-07.webp" alt="공구 관리 화면 7" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:25.4%;top:4.86%;width:49.2%;height:94.71%"></i></div><div class="ug-sl"><img src="guide/g-groupbuy-08.webp" alt="공구 관리 화면 8" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:25.4%;top:4.86%;width:49.2%;height:91.8%"></i></div><div class="ug-sl"><img src="guide/g-groupbuy-09.webp" alt="공구 관리 화면 9" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:25.4%;top:4.86%;width:49.2%;height:94.71%"></i></div><div class="ug-sl"><img src="guide/g-groupbuy-10.webp" alt="공구 관리 화면 10" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:57.2%;top:13.42%;width:40.49%;height:73.15%"></i></div></div></div><div class="ug-r"><div class="ug-hd"><span>공구 관리 사용 가이드</span><button class="ug-x" aria-label="닫기"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="ug-bd"><div class="ug-tx on"><div class="ug-n">1 / 10</div><div class="ug-t">공구는 계약이 체결되면 만들어져요</div><div class="ug-d">여기서 공구를 새로 만들지 않아요. 계약이 체결되면 공구가 생기고, 탭으로 준비중 · 준비완료 · 진행중 · 종료·정산 · 중단을 나눠 봐요. 게시물 칸에서 인플루언서 게시물 상태를 확인해요.</div></div><div class="ug-tx"><div class="ug-n">2 / 10</div><div class="ug-t">오픈까지 세 가지를 확인해요</div><div class="ug-d">최소 준비 물량 확보(브랜드), 게시물 등록(인플루언서), 오픈 승인(운영팀)이 시작 일시 전에 모두 끝나야 공구가 열려요. 내 차례인 줄은 주황색으로 표시돼요.</div></div><div class="ug-tx"><div class="ug-n">3 / 10</div><div class="ug-t">물량을 준비하면 [최소 물량 확보 완료]</div><div class="ug-d">계약한 옵션별 최소 물량을 실제로 준비한 뒤 눌러요. 공구 상품 표에서 옵션별 물량을 다시 확인할 수 있어요. 시작 전에는 기간과 조건을 바꿀 수 없어요.</div></div><div class="ug-tx"><div class="ug-n">4 / 10</div><div class="ug-t">게시물이 반려되면 재등록을 부탁해요</div><div class="ug-d">게시물을 올리면 운영팀이 3영업일 안에 확인해요. 반려되면 사유가 게시물 칸에 보이고, 게시물은 인플루언서만 고칠 수 있어요. 시작일이 가까우면 [인플루언서 대화방 열기]로 재등록을 부탁해요.</div></div><div class="ug-tx"><div class="ug-n">5 / 10</div><div class="ug-t">승인되면 시작 일시에 자동으로 열려요</div><div class="ug-d">세 가지가 모두 끝나면 준비완료가 되고, 시작 일시에 자동으로 판매가 시작돼요. 공구가 열리기 전에 끝내야 하면 [해지 요청]을 해요.</div></div><div class="ug-tx"><div class="ug-n">6 / 10</div><div class="ug-t">진행 중에는 판매 상황을 봐요</div><div class="ug-d">판매 금액, 주문 수, 상품별 판매와 예상 리워드가 보여요. 들어온 주문은 [판매 관리에서 주문 처리]를 눌러 판매 관리에서 처리해요.</div></div><div class="ug-tx"><div class="ug-n">7 / 10</div><div class="ug-t">기간을 늘리려면 [기간 연장 요청]</div><div class="ug-d">연장은 공구마다 한 번, 종료 12시간 전까지 보낼 수 있어요. 처음 시작일부터 총 30일을 넘길 수 없어요. 인플루언서가 수락하면 종료일이 바로 바뀌어요.</div></div><div class="ug-tx"><div class="ug-n">8 / 10</div><div class="ug-t">일찍 끝내려면 [조기 마감 요청]</div><div class="ug-d">재고 소진이나 목표 달성처럼 정상적으로 끝낼 때 써요. 운영팀이 승인하면 새 주문만 멈추고, 받은 주문과 리워드는 그대로예요. 보낸 뒤에는 취소할 수 없어요.</div></div><div class="ug-tx"><div class="ug-n">9 / 10</div><div class="ug-t">멈춰야 하면 [공구 중단 요청]</div><div class="ug-d">상품 품질 문제처럼 계속 팔 수 없을 때 써요. 운영팀이 승인하면 게시물이 내려가고 다시 열 수 없어요. 이미 받은 주문은 끝까지 배송해야 해요.</div></div><div class="ug-tx"><div class="ug-n">10 / 10</div><div class="ug-t">종료 뒤 주문이 끝나야 정산돼요</div><div class="ug-d">공구가 끝나도 배송 · 반품 · 교환이 남아 있으면 정산이 만들어지지 않아요. 남은 주문을 모두 처리하면 정산이 만들어지고, 금액은 정산 관리에서 확인해요.</div></div></div><div class="ug-ft"><div class="ug-dots"><button class="ug-dot on" aria-label="1번째 장"></button><button class="ug-dot" aria-label="2번째 장"></button><button class="ug-dot" aria-label="3번째 장"></button><button class="ug-dot" aria-label="4번째 장"></button><button class="ug-dot" aria-label="5번째 장"></button><button class="ug-dot" aria-label="6번째 장"></button><button class="ug-dot" aria-label="7번째 장"></button><button class="ug-dot" aria-label="8번째 장"></button><button class="ug-dot" aria-label="9번째 장"></button><button class="ug-dot" aria-label="10번째 장"></button></div><div class="ug-bt"><button class="btn btn-secondary ug-prev" disabled>이전</button><button class="btn btn-primary ug-next">다음</button></div></div></div></div></div>
+  <div class="ug-tb"><table><thead><tr><td style="width:44px">장</td><td style="width:300px">제목</td><td>설명</td><td style="width:200px">사진 출처</td></tr></thead><tbody><tr><td class="c">1</td><td><b>공구는 계약이 체결되면 만들어져요</b></td><td>여기서 공구를 새로 만들지 않아요. 계약이 체결되면 공구가 생기고, 탭으로 준비중 · 준비완료 · 진행중 · 종료·정산 · 중단을 나눠 봐요. 게시물 칸에서 인플루언서 게시물 상태를 확인해요.</td><td class="s">09-groupbuys · A1</td></tr><tr><td class="c">2</td><td><b>오픈까지 세 가지를 확인해요</b></td><td>최소 준비 물량 확보(브랜드), 게시물 등록(인플루언서), 오픈 승인(운영팀)이 시작 일시 전에 모두 끝나야 공구가 열려요. 내 차례인 줄은 주황색으로 표시돼요.</td><td class="s">09-groupbuys · B1</td></tr><tr><td class="c">3</td><td><b>물량을 준비하면 [최소 물량 확보 완료]</b></td><td>계약한 옵션별 최소 물량을 실제로 준비한 뒤 눌러요. 공구 상품 표에서 옵션별 물량을 다시 확인할 수 있어요. 시작 전에는 기간과 조건을 바꿀 수 없어요.</td><td class="s">09-groupbuys · B1</td></tr><tr><td class="c">4</td><td><b>게시물이 반려되면 재등록을 부탁해요</b></td><td>게시물을 올리면 운영팀이 3영업일 안에 확인해요. 반려되면 사유가 게시물 칸에 보이고, 게시물은 인플루언서만 고칠 수 있어요. 시작일이 가까우면 [인플루언서 대화방 열기]로 재등록을 부탁해요.</td><td class="s">09-groupbuys · B2a</td></tr><tr><td class="c">5</td><td><b>승인되면 시작 일시에 자동으로 열려요</b></td><td>세 가지가 모두 끝나면 준비완료가 되고, 시작 일시에 자동으로 판매가 시작돼요. 공구가 열리기 전에 끝내야 하면 [해지 요청]을 해요.</td><td class="s">09-groupbuys · B3</td></tr><tr><td class="c">6</td><td><b>진행 중에는 판매 상황을 봐요</b></td><td>판매 금액, 주문 수, 상품별 판매와 예상 리워드가 보여요. 들어온 주문은 [판매 관리에서 주문 처리]를 눌러 판매 관리에서 처리해요.</td><td class="s">09-groupbuys · B4</td></tr><tr><td class="c">7</td><td><b>기간을 늘리려면 [기간 연장 요청]</b></td><td>연장은 공구마다 한 번, 종료 12시간 전까지 보낼 수 있어요. 처음 시작일부터 총 30일을 넘길 수 없어요. 인플루언서가 수락하면 종료일이 바로 바뀌어요.</td><td class="s">09-groupbuys · C1</td></tr><tr><td class="c">8</td><td><b>일찍 끝내려면 [조기 마감 요청]</b></td><td>재고 소진이나 목표 달성처럼 정상적으로 끝낼 때 써요. 운영팀이 승인하면 새 주문만 멈추고, 받은 주문과 리워드는 그대로예요. 보낸 뒤에는 취소할 수 없어요.</td><td class="s">09-groupbuys · C3</td></tr><tr><td class="c">9</td><td><b>멈춰야 하면 [공구 중단 요청]</b></td><td>상품 품질 문제처럼 계속 팔 수 없을 때 써요. 운영팀이 승인하면 게시물이 내려가고 다시 열 수 없어요. 이미 받은 주문은 끝까지 배송해야 해요.</td><td class="s">09-groupbuys · C2</td></tr><tr><td class="c">10</td><td><b>종료 뒤 주문이 끝나야 정산돼요</b></td><td>공구가 끝나도 배송 · 반품 · 교환이 남아 있으면 정산이 만들어지지 않아요. 남은 주문을 모두 처리하면 정산이 만들어지고, 금액은 정산 관리에서 확인해요.</td><td class="s">09-groupbuys · B5</td></tr></tbody></table></div>
+</section>
+
+<section class="state" id="G7">
+  <div class="state-bar"><span class="state-id">G7</span><span class="state-label">판매 관리 사용 가이드 · 10장 <b style="color:var(--accent-600)">(눌러 볼 수 있음)</b></span>
+  <span class="state-spec">버튼 = 09 판매 관리 · A1 제목 줄 오른쪽 [사용 가이드] · 사진 출처 = 10a-orders-new A1 · A2 · E1 / 10b-orders-prep A2a · E2 / 10c-orders-shipping A2k / 10d-orders-cancel A2f · E7 / 10e-orders-all A3</span></div>
+  <div class="ug-st"><img class="ug-bg" src="guide/bg-order.webp" alt="" width="1440" height="720" loading="lazy"><div class="ug-dim"></div><div class="ug ug-live" role="dialog" aria-label="판매 관리 사용 가이드"><div class="ug-l"><div class="ug-fr"><div class="ug-sl on"><img src="guide/g-order-01.webp" alt="판매 관리 화면 1" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:1.8%;top:20.6%;width:97.9%;height:11.8%"></i></div><div class="ug-sl"><img src="guide/g-order-02.webp" alt="판매 관리 화면 2" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:1.8%;top:32.97%;width:97.9%;height:7.46%"></i></div><div class="ug-sl"><img src="guide/g-order-03.webp" alt="판매 관리 화면 3" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:1.9%;top:45.36%;width:97.8%;height:9.29%"></i></div><div class="ug-sl"><img src="guide/g-order-04.webp" alt="판매 관리 화면 4" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:25.4%;top:4.86%;width:49.2%;height:94.71%"></i></div><div class="ug-sl"><img src="guide/g-order-05.webp" alt="판매 관리 화면 5" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:1.8%;top:18.96%;width:97.9%;height:62.08%"></i></div><div class="ug-sl"><img src="guide/g-order-06.webp" alt="판매 관리 화면 6" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:17.56%;top:10.91%;width:64.88%;height:78.18%"></i></div><div class="ug-sl"><img src="guide/g-order-07.webp" alt="판매 관리 화면 7" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:1.8%;top:27.84%;width:97.9%;height:44.31%"></i></div><div class="ug-sl"><img src="guide/g-order-08.webp" alt="판매 관리 화면 8" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:1.8%;top:31.46%;width:97.9%;height:37.08%"></i></div><div class="ug-sl"><img src="guide/g-order-09.webp" alt="판매 관리 화면 9" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:21.58%;top:5.61%;width:56.85%;height:88.78%"></i></div><div class="ug-sl"><img src="guide/g-order-10.webp" alt="판매 관리 화면 10" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:1.8%;top:4.96%;width:97.9%;height:90.08%"></i></div></div></div><div class="ug-r"><div class="ug-hd"><span>판매 관리 사용 가이드</span><button class="ug-x" aria-label="닫기"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="ug-bd"><div class="ug-tx on"><div class="ug-n">1 / 10</div><div class="ug-t">처리할 주문은 맨 위 세 칸에서 봐요</div><div class="ug-d">준비 시작 · 송장 등록 · 배송 이상 건수가 보여요. 칸을 누르면 그 주문만 모아서 볼 수 있어요.</div></div><div class="ug-tx"><div class="ug-n">2 / 10</div><div class="ug-t">탭으로 주문 단계를 나눠 봐요</div><div class="ug-d">주문은 신규(준비 대기), 상품준비중, 배송중, 배송완료, 구매확정 순서로 넘어가요. 취소 요청과 반송중은 따로 모여요. 아래 기간과 검색으로 주문을 찾을 수 있어요.</div></div><div class="ug-tx"><div class="ug-n">3 / 10</div><div class="ug-t">새 주문은 [준비 시작]을 눌러요</div><div class="ug-d">주문을 확인했다는 뜻이에요. 여러 건을 체크해 한 번에 누를 수 있어요. 누르면 상품준비중으로 넘어가고, 그때부터 소비자는 단순 취소를 할 수 없어요.</div></div><div class="ug-tx"><div class="ug-n">4 / 10</div><div class="ug-t">발주서를 엑셀로 받아요</div><div class="ug-d">[발주서 다운로드]에서 필요한 칸을 골라 받아요. 택배사마다 양식이 달라 칸과 순서를 고를 수 있고, 기본값으로 저장해 둘 수 있어요. 받은 주문도 상품준비중으로 넘어가요.</div></div><div class="ug-tx"><div class="ug-n">5 / 10</div><div class="ug-t">택배사와 송장 번호를 넣어요</div><div class="ug-d">상품준비중 탭에서 택배사를 고르고 송장 번호(숫자 10~14자리)를 넣은 뒤 [송장 등록]을 눌러요. 등록하면 배송중으로 바뀌고 소비자에게 송장 번호가 전달돼요. 발송기한 안에 등록해 주세요.</div></div><div class="ug-tx"><div class="ug-n">6 / 10</div><div class="ug-t">송장이 많으면 엑셀로 한 번에 올려요</div><div class="ug-d">[송장 일괄 업로드]에 주문번호와 송장번호가 있는 엑셀을 올려요(최대 1,000행). 틀린 줄은 빼고 나머지만 목록에 채워져요. 목록에서 확인한 뒤 [송장 등록]을 눌러야 배송이 시작돼요.</div></div><div class="ug-tx"><div class="ug-n">7 / 10</div><div class="ug-t">배송 이상은 따로 모아 확인해요</div><div class="ug-d">집화 확인 필요 · 추적 정지 · 반송 중인 주문이 모여요. 집화 확인 필요인 주문은 송장 번호가 맞는지 보고 고칠 수 있어요. 배송완료와 구매확정은 자동으로 바뀌어요.</div></div><div class="ug-tx"><div class="ug-n">8 / 10</div><div class="ug-t">취소 요청은 응답 기한 안에 답해요</div><div class="ug-d">상품준비중인 주문에 소비자가 취소를 요청하면 이 탭에 모여요. [요청 확인]을 눌러 주문 내용을 보고 승인하거나 거부해요. 답하기 전에는 송장을 등록할 수 없어요.</div></div><div class="ug-tx"><div class="ug-n">9 / 10</div><div class="ug-t">거부할 때는 사유를 꼭 적어요</div><div class="ug-d">이미 출고했다면 거부할 수 있어요. 사유는 소비자에게 그대로 전달되고, 거부하면 모든 상품을 발송해요. 승인하면 환불은 자동으로 처리돼요.</div></div><div class="ug-tx"><div class="ug-n">10 / 10</div><div class="ug-t">지난 주문은 전체 탭에서 찾아요</div><div class="ug-d">전체 탭은 주문을 찾아보는 곳이에요. 상태와 상관없이 모든 주문이 보이고, 줄을 누르면 주문 상세가 열려요.</div></div></div><div class="ug-ft"><div class="ug-dots"><button class="ug-dot on" aria-label="1번째 장"></button><button class="ug-dot" aria-label="2번째 장"></button><button class="ug-dot" aria-label="3번째 장"></button><button class="ug-dot" aria-label="4번째 장"></button><button class="ug-dot" aria-label="5번째 장"></button><button class="ug-dot" aria-label="6번째 장"></button><button class="ug-dot" aria-label="7번째 장"></button><button class="ug-dot" aria-label="8번째 장"></button><button class="ug-dot" aria-label="9번째 장"></button><button class="ug-dot" aria-label="10번째 장"></button></div><div class="ug-bt"><button class="btn btn-secondary ug-prev" disabled>이전</button><button class="btn btn-primary ug-next">다음</button></div></div></div></div></div>
+  <div class="ug-tb"><table><thead><tr><td style="width:44px">장</td><td style="width:300px">제목</td><td>설명</td><td style="width:200px">사진 출처</td></tr></thead><tbody><tr><td class="c">1</td><td><b>처리할 주문은 맨 위 세 칸에서 봐요</b></td><td>준비 시작 · 송장 등록 · 배송 이상 건수가 보여요. 칸을 누르면 그 주문만 모아서 볼 수 있어요.</td><td class="s">10a-orders-new · A1</td></tr><tr><td class="c">2</td><td><b>탭으로 주문 단계를 나눠 봐요</b></td><td>주문은 신규(준비 대기), 상품준비중, 배송중, 배송완료, 구매확정 순서로 넘어가요. 취소 요청과 반송중은 따로 모여요. 아래 기간과 검색으로 주문을 찾을 수 있어요.</td><td class="s">10a-orders-new · A1</td></tr><tr><td class="c">3</td><td><b>새 주문은 [준비 시작]을 눌러요</b></td><td>주문을 확인했다는 뜻이에요. 여러 건을 체크해 한 번에 누를 수 있어요. 누르면 상품준비중으로 넘어가고, 그때부터 소비자는 단순 취소를 할 수 없어요.</td><td class="s">10a-orders-new · A2</td></tr><tr><td class="c">4</td><td><b>발주서를 엑셀로 받아요</b></td><td>[발주서 다운로드]에서 필요한 칸을 골라 받아요. 택배사마다 양식이 달라 칸과 순서를 고를 수 있고, 기본값으로 저장해 둘 수 있어요. 받은 주문도 상품준비중으로 넘어가요.</td><td class="s">10a-orders-new · E1</td></tr><tr><td class="c">5</td><td><b>택배사와 송장 번호를 넣어요</b></td><td>상품준비중 탭에서 택배사를 고르고 송장 번호(숫자 10~14자리)를 넣은 뒤 [송장 등록]을 눌러요. 등록하면 배송중으로 바뀌고 소비자에게 송장 번호가 전달돼요. 발송기한 안에 등록해 주세요.</td><td class="s">10b-orders-prep · A2a</td></tr><tr><td class="c">6</td><td><b>송장이 많으면 엑셀로 한 번에 올려요</b></td><td>[송장 일괄 업로드]에 주문번호와 송장번호가 있는 엑셀을 올려요(최대 1,000행). 틀린 줄은 빼고 나머지만 목록에 채워져요. 목록에서 확인한 뒤 [송장 등록]을 눌러야 배송이 시작돼요.</td><td class="s">10b-orders-prep · E2</td></tr><tr><td class="c">7</td><td><b>배송 이상은 따로 모아 확인해요</b></td><td>집화 확인 필요 · 추적 정지 · 반송 중인 주문이 모여요. 집화 확인 필요인 주문은 송장 번호가 맞는지 보고 고칠 수 있어요. 배송완료와 구매확정은 자동으로 바뀌어요.</td><td class="s">10c-orders-shipping · A2k</td></tr><tr><td class="c">8</td><td><b>취소 요청은 응답 기한 안에 답해요</b></td><td>상품준비중인 주문에 소비자가 취소를 요청하면 이 탭에 모여요. [요청 확인]을 눌러 주문 내용을 보고 승인하거나 거부해요. 답하기 전에는 송장을 등록할 수 없어요.</td><td class="s">10d-orders-cancel · A2f</td></tr><tr><td class="c">9</td><td><b>거부할 때는 사유를 꼭 적어요</b></td><td>이미 출고했다면 거부할 수 있어요. 사유는 소비자에게 그대로 전달되고, 거부하면 모든 상품을 발송해요. 승인하면 환불은 자동으로 처리돼요.</td><td class="s">10d-orders-cancel · E7</td></tr><tr><td class="c">10</td><td><b>지난 주문은 전체 탭에서 찾아요</b></td><td>전체 탭은 주문을 찾아보는 곳이에요. 상태와 상관없이 모든 주문이 보이고, 줄을 누르면 주문 상세가 열려요.</td><td class="s">10e-orders-all · A3</td></tr></tbody></table></div>
+</section>
+
+<section class="state" id="G8">
+  <div class="state-bar"><span class="state-id">G8</span><span class="state-label">반품·교환 관리 사용 가이드 · 9장 <b style="color:var(--accent-600)">(눌러 볼 수 있음)</b></span>
+  <span class="state-spec">버튼 = 14 반품·교환 관리 · A1 제목 줄 오른쪽 [사용 가이드] · 사진 출처 = 11-claims A1 · A4 · B1 · B1r · B2 · A5 · A6</span></div>
+  <div class="ug-st"><img class="ug-bg" src="guide/bg-claim.webp" alt="" width="1440" height="720" loading="lazy"><div class="ug-dim"></div><div class="ug ug-live" role="dialog" aria-label="반품·교환 관리 사용 가이드"><div class="ug-l"><div class="ug-fr"><div class="ug-sl on"><img src="guide/g-claim-01.webp" alt="반품·교환 관리 화면 1" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:1.8%;top:20.6%;width:97.9%;height:11.8%"></i></div><div class="ug-sl"><img src="guide/g-claim-02.webp" alt="반품·교환 관리 화면 2" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:1.8%;top:22.65%;width:97.9%;height:54.71%"></i></div><div class="ug-sl"><img src="guide/g-claim-03.webp" alt="반품·교환 관리 화면 3" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:1.8%;top:25.76%;width:97.9%;height:48.48%"></i></div><div class="ug-sl"><img src="guide/g-claim-04.webp" alt="반품·교환 관리 화면 4" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:35.85%;top:14.07%;width:38.05%;height:71.86%"></i></div><div class="ug-sl"><img src="guide/g-claim-05.webp" alt="반품·교환 관리 화면 5" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:13.83%;top:5.05%;width:72.34%;height:89.9%"></i></div><div class="ug-sl"><img src="guide/g-claim-06.webp" alt="반품·교환 관리 화면 6" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:35.85%;top:9.05%;width:38.05%;height:81.9%"></i></div><div class="ug-sl"><img src="guide/g-claim-07.webp" alt="반품·교환 관리 화면 7" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:1.8%;top:38.6%;width:97.9%;height:22.8%"></i></div><div class="ug-sl"><img src="guide/g-claim-08.webp" alt="반품·교환 관리 화면 8" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:1.8%;top:39.2%;width:97.9%;height:21.6%"></i></div><div class="ug-sl"><img src="guide/g-claim-09.webp" alt="반품·교환 관리 화면 9" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:7.68%;top:45.58%;width:84.63%;height:8.85%"></i></div></div></div><div class="ug-r"><div class="ug-hd"><span>반품·교환 관리 사용 가이드</span><button class="ug-x" aria-label="닫기"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="ug-bd"><div class="ug-tx on"><div class="ug-n">1 / 9</div><div class="ug-t">처리할 일은 맨 위 세 칸에서 봐요</div><div class="ug-d">입고 확인 · 검수 · 재발송 건수가 보여요. 탭은 회수 대기, 회수 중, 입고·검수, 재발송, 반려 보류, 완료 순서로 넘어가요.</div></div><div class="ug-tx"><div class="ug-n">2 / 9</div><div class="ug-t">회수 대기와 회수 중은 지켜보기만 해요</div><div class="ug-d">소비자가 직접 상품을 보내는 단계라 할 일은 없어요. 신청 뒤 2영업일이 지나도 보내지 않으면 「지연」으로 표시돼요. 같은 박스로 오는 신청은 회수 그룹으로 묶여요.</div></div><div class="ug-tx"><div class="ug-n">3 / 9</div><div class="ug-t">상품이 오면 [입고 확인]을 눌러요</div><div class="ug-d">입고·검수 탭에서 도착한 상품을 확인하고 [입고 확인]을 눌러요. 검수 기한은 택배 도착일부터 2영업일이고, 입고 확인을 늦게 눌러도 기한은 흘러요.</div></div><div class="ug-tx"><div class="ug-n">4 / 9</div><div class="ug-t">반품은 검수하고 통과나 반려를 골라요</div><div class="ug-d">[검수]를 눌러 상품 상태를 보고 [검수 통과]나 [검수 반려]를 눌러요. 통과하면 환불은 자동으로 처리돼요. 기한 안에 검수하지 않으면 반품은 자동으로 통과돼요.</div></div><div class="ug-tx"><div class="ug-n">5 / 9</div><div class="ug-t">반려할 때는 사유와 사진을 남겨요</div><div class="ug-d">개봉이나 사용 흔적처럼 반려하는 이유를 적고 사진을 올려요. 수량이 2개 이상이면 일부만 반려할 수 있어요. 반려된 상품은 소비자가 배송비를 내면 돌려보내요.</div></div><div class="ug-tx"><div class="ug-n">6 / 9</div><div class="ug-t">교환은 통과하면 새 상품을 보내요</div><div class="ug-d">[검수 통과 · 재발송 처리]를 누르면 재발송 탭으로 넘어가요. 불량으로 신청했지만 단순 변심으로 보이면 [사유 번복]으로 근거와 사진을 남겨요. 그러면 재발송비는 소비자가 내요.</div></div><div class="ug-tx"><div class="ug-n">7 / 9</div><div class="ug-t">재발송 탭에서 송장을 등록해요</div><div class="ug-d">교환 상품이나 반려된 원래 상품을 보낼 때 택배사와 송장 번호를 넣고 [재발송 송장 등록]을 눌러요. 건이 많으면 목록을 내려받고 송장을 한 번에 올릴 수 있어요.</div></div><div class="ug-tx"><div class="ug-n">8 / 9</div><div class="ug-t">반려 보류는 소비자 결제를 기다려요</div><div class="ug-d">반려 뒤 소비자가 돌려받을 배송비를 낼 때까지 기다리는 단계라 할 일은 없어요. 결제되면 재발송 탭으로 넘어가요.</div></div><div class="ug-tx"><div class="ug-n">9 / 9</div><div class="ug-t">배송비 부담을 확인해요</div><div class="ug-d">단순 변심이면 소비자가, 불량이나 오배송이면 브랜드가 배송비를 내요. 검수 화면에서 「배송비는 브랜드가 부담」을 켜면 소비자 배송비를 빼지 않고 환불해요.</div></div></div><div class="ug-ft"><div class="ug-dots"><button class="ug-dot on" aria-label="1번째 장"></button><button class="ug-dot" aria-label="2번째 장"></button><button class="ug-dot" aria-label="3번째 장"></button><button class="ug-dot" aria-label="4번째 장"></button><button class="ug-dot" aria-label="5번째 장"></button><button class="ug-dot" aria-label="6번째 장"></button><button class="ug-dot" aria-label="7번째 장"></button><button class="ug-dot" aria-label="8번째 장"></button><button class="ug-dot" aria-label="9번째 장"></button></div><div class="ug-bt"><button class="btn btn-secondary ug-prev" disabled>이전</button><button class="btn btn-primary ug-next">다음</button></div></div></div></div></div>
+  <div class="ug-tb"><table><thead><tr><td style="width:44px">장</td><td style="width:300px">제목</td><td>설명</td><td style="width:200px">사진 출처</td></tr></thead><tbody><tr><td class="c">1</td><td><b>처리할 일은 맨 위 세 칸에서 봐요</b></td><td>입고 확인 · 검수 · 재발송 건수가 보여요. 탭은 회수 대기, 회수 중, 입고·검수, 재발송, 반려 보류, 완료 순서로 넘어가요.</td><td class="s">11-claims · A1</td></tr><tr><td class="c">2</td><td><b>회수 대기와 회수 중은 지켜보기만 해요</b></td><td>소비자가 직접 상품을 보내는 단계라 할 일은 없어요. 신청 뒤 2영업일이 지나도 보내지 않으면 「지연」으로 표시돼요. 같은 박스로 오는 신청은 회수 그룹으로 묶여요.</td><td class="s">11-claims · A1</td></tr><tr><td class="c">3</td><td><b>상품이 오면 [입고 확인]을 눌러요</b></td><td>입고·검수 탭에서 도착한 상품을 확인하고 [입고 확인]을 눌러요. 검수 기한은 택배 도착일부터 2영업일이고, 입고 확인을 늦게 눌러도 기한은 흘러요.</td><td class="s">11-claims · A4</td></tr><tr><td class="c">4</td><td><b>반품은 검수하고 통과나 반려를 골라요</b></td><td>[검수]를 눌러 상품 상태를 보고 [검수 통과]나 [검수 반려]를 눌러요. 통과하면 환불은 자동으로 처리돼요. 기한 안에 검수하지 않으면 반품은 자동으로 통과돼요.</td><td class="s">11-claims · B1</td></tr><tr><td class="c">5</td><td><b>반려할 때는 사유와 사진을 남겨요</b></td><td>개봉이나 사용 흔적처럼 반려하는 이유를 적고 사진을 올려요. 수량이 2개 이상이면 일부만 반려할 수 있어요. 반려된 상품은 소비자가 배송비를 내면 돌려보내요.</td><td class="s">11-claims · B1r</td></tr><tr><td class="c">6</td><td><b>교환은 통과하면 새 상품을 보내요</b></td><td>[검수 통과 · 재발송 처리]를 누르면 재발송 탭으로 넘어가요. 불량으로 신청했지만 단순 변심으로 보이면 [사유 번복]으로 근거와 사진을 남겨요. 그러면 재발송비는 소비자가 내요.</td><td class="s">11-claims · B2</td></tr><tr><td class="c">7</td><td><b>재발송 탭에서 송장을 등록해요</b></td><td>교환 상품이나 반려된 원래 상품을 보낼 때 택배사와 송장 번호를 넣고 [재발송 송장 등록]을 눌러요. 건이 많으면 목록을 내려받고 송장을 한 번에 올릴 수 있어요.</td><td class="s">11-claims · A5</td></tr><tr><td class="c">8</td><td><b>반려 보류는 소비자 결제를 기다려요</b></td><td>반려 뒤 소비자가 돌려받을 배송비를 낼 때까지 기다리는 단계라 할 일은 없어요. 결제되면 재발송 탭으로 넘어가요.</td><td class="s">11-claims · A6</td></tr><tr><td class="c">9</td><td><b>배송비 부담을 확인해요</b></td><td>단순 변심이면 소비자가, 불량이나 오배송이면 브랜드가 배송비를 내요. 검수 화면에서 「배송비는 브랜드가 부담」을 켜면 소비자 배송비를 빼지 않고 환불해요.</td><td class="s">11-claims · B1</td></tr></tbody></table></div>
+</section>
+
+<section class="state" id="G9">
+  <div class="state-bar"><span class="state-id">G9</span><span class="state-label">정산 관리 사용 가이드 · 7장 <b style="color:var(--accent-600)">(눌러 볼 수 있음)</b></span>
+  <span class="state-spec">버튼 = 15 정산 관리 · L1 제목 줄 오른쪽 [사용 가이드] · 사진 출처 = 13-settlement L1 · D2 · C1 · D1 · D6</span></div>
+  <div class="ug-st"><img class="ug-bg" src="guide/bg-settle.webp" alt="" width="1440" height="720" loading="lazy"><div class="ug-dim"></div><div class="ug ug-live" role="dialog" aria-label="정산 관리 사용 가이드"><div class="ug-l"><div class="ug-fr"><div class="ug-sl on"><img src="guide/g-settle-01.webp" alt="정산 관리 화면 1" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:1.66%;top:18.97%;width:98.07%;height:14.65%"></i></div><div class="ug-sl"><img src="guide/g-settle-02.webp" alt="정산 관리 화면 2" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:1.8%;top:41.25%;width:97.9%;height:56.31%"></i></div><div class="ug-sl"><img src="guide/g-settle-03.webp" alt="정산 관리 화면 3" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:1.98%;top:6.3%;width:90.77%;height:87.41%"></i></div><div class="ug-sl"><img src="guide/g-settle-04.webp" alt="정산 관리 화면 4" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:57.7%;top:5.85%;width:40.01%;height:88.29%"></i></div><div class="ug-sl"><img src="guide/g-settle-05.webp" alt="정산 관리 화면 5" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:24.95%;top:4.95%;width:50.1%;height:90.11%"></i></div><div class="ug-sl"><img src="guide/g-settle-06.webp" alt="정산 관리 화면 6" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:57.2%;top:32.29%;width:40.49%;height:35.43%"></i></div><div class="ug-sl"><img src="guide/g-settle-07.webp" alt="정산 관리 화면 7" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:1.98%;top:22.95%;width:90.77%;height:46.17%"></i></div></div></div><div class="ug-r"><div class="ug-hd"><span>정산 관리 사용 가이드</span><button class="ug-x" aria-label="닫기"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="ug-bd"><div class="ug-tx on"><div class="ug-n">1 / 7</div><div class="ug-t">맨 위 네 칸에서 정산 현황을 봐요</div><div class="ug-d">누적 지급, 지급 예정, 정산 확인 중, 조정 협의 금액과 건수가 보여요. 정산은 공구마다 한 건씩, 그 공구의 주문이 모두 끝나면 만들어져요.</div></div><div class="ug-tx"><div class="ug-n">2 / 7</div><div class="ug-t">정산을 눌러 금액을 확인해요</div><div class="ug-d">상태는 정산 확인 중 · 조정 협의 · 지급 예정 · 지급 완료로 나뉘어요. 정산 확인 중인 건은 확인 기한이 함께 보여요.</div></div><div class="ug-tx"><div class="ug-n">3 / 7</div><div class="ug-t">금액이 어떻게 나왔는지 봐요</div><div class="ug-d">총 주문 금액에서 취소와 반품을 빼면 확정 거래액이에요. 여기서 수수료와 인플루언서 리워드를 빼고 남은 돈이 내 수취액이에요. 고정 지급비는 직접 주는 돈이라 여기 들어가지 않아요.</div></div><div class="ug-tx"><div class="ug-n">4 / 7</div><div class="ug-t">확인 기간 안에 금액을 확인해요</div><div class="ug-d">정산이 만들어지면 확인 기간이 시작돼요. 요청이 없으면 다음 날 자동으로 확정되고 지급 예정일이 정해져요. 입금 계좌는 기본정보 관리에서 바꿔요.</div></div><div class="ug-tx"><div class="ug-n">5 / 7</div><div class="ug-t">금액이 다르면 [정산 조정 요청]</div><div class="ug-d">조정할 리워드 금액과 사유를 적어 보내요. 요청하면 정산 지급이 모두 멈추고 인플루언서와 협의가 시작돼요. 10영업일 안에 합의하지 못하면 원래 금액으로 확정돼요.</div></div><div class="ug-tx"><div class="ug-n">6 / 7</div><div class="ug-t">지급이 끝나면 증빙을 받아요</div><div class="ug-d">SHOWROOMZ 세금계산서와 원천징수영수증을 [받기]로 내려받아요. 인플루언서가 사업자면 그쪽 세금계산서도 여기서 받아요.</div></div><div class="ug-tx"><div class="ug-n">7 / 7</div><div class="ug-t">현금영수증은 확인하거나 반려해요</div><div class="ug-d">인플루언서는 지급일부터 5일 안에 현금영수증을 올려요. 금액, 사업자등록번호, 용도를 보고 [확인]이나 [반려]를 눌러요. 올라온 뒤 2영업일 동안 아무것도 하지 않으면 자동으로 확인돼요.</div></div></div><div class="ug-ft"><div class="ug-dots"><button class="ug-dot on" aria-label="1번째 장"></button><button class="ug-dot" aria-label="2번째 장"></button><button class="ug-dot" aria-label="3번째 장"></button><button class="ug-dot" aria-label="4번째 장"></button><button class="ug-dot" aria-label="5번째 장"></button><button class="ug-dot" aria-label="6번째 장"></button><button class="ug-dot" aria-label="7번째 장"></button></div><div class="ug-bt"><button class="btn btn-secondary ug-prev" disabled>이전</button><button class="btn btn-primary ug-next">다음</button></div></div></div></div></div>
+  <div class="ug-tb"><table><thead><tr><td style="width:44px">장</td><td style="width:300px">제목</td><td>설명</td><td style="width:200px">사진 출처</td></tr></thead><tbody><tr><td class="c">1</td><td><b>맨 위 네 칸에서 정산 현황을 봐요</b></td><td>누적 지급, 지급 예정, 정산 확인 중, 조정 협의 금액과 건수가 보여요. 정산은 공구마다 한 건씩, 그 공구의 주문이 모두 끝나면 만들어져요.</td><td class="s">13-settlement · L1</td></tr><tr><td class="c">2</td><td><b>정산을 눌러 금액을 확인해요</b></td><td>상태는 정산 확인 중 · 조정 협의 · 지급 예정 · 지급 완료로 나뉘어요. 정산 확인 중인 건은 확인 기한이 함께 보여요.</td><td class="s">13-settlement · L1</td></tr><tr><td class="c">3</td><td><b>금액이 어떻게 나왔는지 봐요</b></td><td>총 주문 금액에서 취소와 반품을 빼면 확정 거래액이에요. 여기서 수수료와 인플루언서 리워드를 빼고 남은 돈이 내 수취액이에요. 고정 지급비는 직접 주는 돈이라 여기 들어가지 않아요.</td><td class="s">13-settlement · D2</td></tr><tr><td class="c">4</td><td><b>확인 기간 안에 금액을 확인해요</b></td><td>정산이 만들어지면 확인 기간이 시작돼요. 요청이 없으면 다음 날 자동으로 확정되고 지급 예정일이 정해져요. 입금 계좌는 기본정보 관리에서 바꿔요.</td><td class="s">13-settlement · D2</td></tr><tr><td class="c">5</td><td><b>금액이 다르면 [정산 조정 요청]</b></td><td>조정할 리워드 금액과 사유를 적어 보내요. 요청하면 정산 지급이 모두 멈추고 인플루언서와 협의가 시작돼요. 10영업일 안에 합의하지 못하면 원래 금액으로 확정돼요.</td><td class="s">13-settlement · C1</td></tr><tr><td class="c">6</td><td><b>지급이 끝나면 증빙을 받아요</b></td><td>SHOWROOMZ 세금계산서와 원천징수영수증을 [받기]로 내려받아요. 인플루언서가 사업자면 그쪽 세금계산서도 여기서 받아요.</td><td class="s">13-settlement · D1</td></tr><tr><td class="c">7</td><td><b>현금영수증은 확인하거나 반려해요</b></td><td>인플루언서는 지급일부터 5일 안에 현금영수증을 올려요. 금액, 사업자등록번호, 용도를 보고 [확인]이나 [반려]를 눌러요. 올라온 뒤 2영업일 동안 아무것도 하지 않으면 자동으로 확인돼요.</td><td class="s">13-settlement · D6</td></tr></tbody></table></div>
+</section>
+
+<section class="state" id="G10">
+  <div class="state-bar"><span class="state-id">G10</span><span class="state-label">성과 관리 사용 가이드 · 6장 <b style="color:var(--accent-600)">(눌러 볼 수 있음)</b></span>
+  <span class="state-spec">버튼 = 16 성과 관리 · L1 제목 줄 오른쪽 [사용 가이드] · 사진 출처 = 12-performance L1 · D1 · D1-D</span></div>
+  <div class="ug-st"><img class="ug-bg" src="guide/bg-perf.webp" alt="" width="1440" height="720" loading="lazy"><div class="ug-dim"></div><div class="ug ug-live" role="dialog" aria-label="성과 관리 사용 가이드"><div class="ug-l"><div class="ug-fr"><div class="ug-sl on"><img src="guide/g-perf-01.webp" alt="성과 관리 화면 1" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:1.5%;top:17.18%;width:96.91%;height:13.27%"></i></div><div class="ug-sl"><img src="guide/g-perf-02.webp" alt="성과 관리 화면 2" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:1.8%;top:23.59%;width:97.9%;height:56.31%"></i></div><div class="ug-sl"><img src="guide/g-perf-03.webp" alt="성과 관리 화면 3" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:1.98%;top:13.75%;width:90.77%;height:72.5%"></i></div><div class="ug-sl"><img src="guide/g-perf-04.webp" alt="성과 관리 화면 4" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:1.8%;top:4.86%;width:82.6%;height:94.71%"></i></div><div class="ug-sl"><img src="guide/g-perf-05.webp" alt="성과 관리 화면 5" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:1.8%;top:4.86%;width:82.6%;height:94.71%"></i></div><div class="ug-sl"><img src="guide/g-perf-06.webp" alt="성과 관리 화면 6" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:63.0%;top:5.12%;width:35.0%;height:89.76%"></i></div></div></div><div class="ug-r"><div class="ug-hd"><span>성과 관리 사용 가이드</span><button class="ug-x" aria-label="닫기"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="ug-bd"><div class="ug-tx on"><div class="ug-n">1 / 6</div><div class="ug-t">종료된 공구의 성과를 모아 봐요</div><div class="ug-d">확정 거래액, 쇼룸 방문, 전환율, ROAS, 재구매율처럼 공구 결과가 숫자로 모여요. 정산이 끝난 공구만 합쳐서 보여 줘요.</div></div><div class="ug-tx"><div class="ug-n">2 / 6</div><div class="ug-t">공구를 눌러 자세히 봐요</div><div class="ug-d">상태는 집계 중 · 조정 협의 · 정산 완료가 있어요. 집계 중인 공구는 반품이 남아 있어 값이 「예정」으로 보여요.</div></div><div class="ug-tx"><div class="ug-n">3 / 6</div><div class="ug-t">한눈에 보기와 전환을 확인해요</div><div class="ug-d">맨 위 한 줄에 이 공구의 결과가 문장으로 요약돼요. 쇼룸 방문에서 주문, 발송, 구매확정까지 몇 명이 이어졌는지 단계별로 볼 수 있어요.</div></div><div class="ug-tx"><div class="ug-n">4 / 6</div><div class="ug-t">콘텐츠 성과로 게시물 반응을 봐요</div><div class="ug-d">게시물 조회, 상품 상세 이동, 주문이 날짜별 · 시간대별로 보여요. 다음 공구의 게시 시간을 정할 때 참고해요.</div></div><div class="ug-tx"><div class="ug-n">5 / 6</div><div class="ug-t">원가를 넣으면 남은 돈이 계산돼요</div><div class="ug-d">상품마다 개당 원가와 공구에 든 비용을 넣고 [저장]을 눌러요. 정산액에서 원가와 고정 지급비를 뺀 수익과 수익률이 나와요. 이 값은 브랜드만 볼 수 있어요.</div></div><div class="ug-tx"><div class="ug-n">6 / 6</div><div class="ug-t">성과 보고서를 PDF로 받아요</div><div class="ug-d">[성과 보고서 다운로드]를 누르면 확정 수치를 PDF 한 장으로 받아요. [정산 상세 보기]로 이 공구의 정산 내역도 열 수 있어요.</div></div></div><div class="ug-ft"><div class="ug-dots"><button class="ug-dot on" aria-label="1번째 장"></button><button class="ug-dot" aria-label="2번째 장"></button><button class="ug-dot" aria-label="3번째 장"></button><button class="ug-dot" aria-label="4번째 장"></button><button class="ug-dot" aria-label="5번째 장"></button><button class="ug-dot" aria-label="6번째 장"></button></div><div class="ug-bt"><button class="btn btn-secondary ug-prev" disabled>이전</button><button class="btn btn-primary ug-next">다음</button></div></div></div></div></div>
+  <div class="ug-tb"><table><thead><tr><td style="width:44px">장</td><td style="width:300px">제목</td><td>설명</td><td style="width:200px">사진 출처</td></tr></thead><tbody><tr><td class="c">1</td><td><b>종료된 공구의 성과를 모아 봐요</b></td><td>확정 거래액, 쇼룸 방문, 전환율, ROAS, 재구매율처럼 공구 결과가 숫자로 모여요. 정산이 끝난 공구만 합쳐서 보여 줘요.</td><td class="s">12-performance · L1</td></tr><tr><td class="c">2</td><td><b>공구를 눌러 자세히 봐요</b></td><td>상태는 집계 중 · 조정 협의 · 정산 완료가 있어요. 집계 중인 공구는 반품이 남아 있어 값이 「예정」으로 보여요.</td><td class="s">12-performance · L1</td></tr><tr><td class="c">3</td><td><b>한눈에 보기와 전환을 확인해요</b></td><td>맨 위 한 줄에 이 공구의 결과가 문장으로 요약돼요. 쇼룸 방문에서 주문, 발송, 구매확정까지 몇 명이 이어졌는지 단계별로 볼 수 있어요.</td><td class="s">12-performance · D1</td></tr><tr><td class="c">4</td><td><b>콘텐츠 성과로 게시물 반응을 봐요</b></td><td>게시물 조회, 상품 상세 이동, 주문이 날짜별 · 시간대별로 보여요. 다음 공구의 게시 시간을 정할 때 참고해요.</td><td class="s">12-performance · D1</td></tr><tr><td class="c">5</td><td><b>원가를 넣으면 남은 돈이 계산돼요</b></td><td>상품마다 개당 원가와 공구에 든 비용을 넣고 [저장]을 눌러요. 정산액에서 원가와 고정 지급비를 뺀 수익과 수익률이 나와요. 이 값은 브랜드만 볼 수 있어요.</td><td class="s">12-performance · D1-D</td></tr><tr><td class="c">6</td><td><b>성과 보고서를 PDF로 받아요</b></td><td>[성과 보고서 다운로드]를 누르면 확정 수치를 PDF 한 장으로 받아요. [정산 상세 보기]로 이 공구의 정산 내역도 열 수 있어요.</td><td class="s">12-performance · D1</td></tr></tbody></table></div>
+</section>
+
+<section class="state" id="G11">
+  <div class="state-bar"><span class="state-id">G11</span><span class="state-label">문의 관리 사용 가이드 · 7장 <b style="color:var(--accent-600)">(눌러 볼 수 있음)</b></span>
+  <span class="state-spec">버튼 = 17 문의 관리 · A1 제목 줄 오른쪽 [사용 가이드] · 사진 출처 = 07-inquiries A1 · B1 · B2a · T2 · B5 · B4 · C1</span></div>
+  <div class="ug-st"><img class="ug-bg" src="guide/bg-inq.webp" alt="" width="1440" height="720" loading="lazy"><div class="ug-dim"></div><div class="ug ug-live" role="dialog" aria-label="문의 관리 사용 가이드"><div class="ug-l"><div class="ug-fr"><div class="ug-sl on"><img src="guide/g-inq-01.webp" alt="문의 관리 화면 1" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:1.8%;top:20.6%;width:97.9%;height:7.46%"></i></div><div class="ug-sl"><img src="guide/g-inq-02.webp" alt="문의 관리 화면 2" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:1.98%;top:26.0%;width:90.77%;height:48.0%"></i></div><div class="ug-sl"><img src="guide/g-inq-03.webp" alt="문의 관리 화면 3" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:1.98%;top:26.0%;width:90.77%;height:48.0%"></i></div><div class="ug-sl"><img src="guide/g-inq-04.webp" alt="문의 관리 화면 4" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:1.98%;top:16.58%;width:90.77%;height:66.84%"></i></div><div class="ug-sl"><img src="guide/g-inq-05.webp" alt="문의 관리 화면 5" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:1.98%;top:26.0%;width:90.77%;height:48.0%"></i></div><div class="ug-sl"><img src="guide/g-inq-06.webp" alt="문의 관리 화면 6" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:57.2%;top:25.47%;width:40.49%;height:47.03%"></i></div><div class="ug-sl"><img src="guide/g-inq-07.webp" alt="문의 관리 화면 7" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:17.56%;top:10.46%;width:64.88%;height:79.08%"></i></div></div></div><div class="ug-r"><div class="ug-hd"><span>문의 관리 사용 가이드</span><button class="ug-x" aria-label="닫기"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="ug-bd"><div class="ug-tx on"><div class="ug-n">1 / 7</div><div class="ug-t">답변대기 탭에서 기다리는 문의를 봐요</div><div class="ug-d">소비자가 상품 상세에서 남긴 문의가 모여요. 탭으로 답변대기 · 답변완료 · 삭제 요청을 나눠 보고, 문의 유형과 공개여부로 걸러 볼 수 있어요.</div></div><div class="ug-tx"><div class="ug-n">2 / 7</div><div class="ug-t">답변을 쓰고 [답변 등록]을 눌러요</div><div class="ug-d">문의를 누르면 질문과 상품, 작성자가 보여요. 답변 칸에 2,000자까지 쓰고 [답변 등록]을 누르면 상품 상세에 질문과 함께 공개돼요.</div></div><div class="ug-tx"><div class="ug-n">3 / 7</div><div class="ug-t">자주 쓰는 답변은 템플릿에서 불러와요</div><div class="ug-d">[템플릿 불러오기]를 누르면 이 문의와 같은 유형의 템플릿이 먼저 나와요. 고르면 답변 칸에 채워지고, 쓰던 내용이 있으면 뒤에 이어 붙어요. 불러온 뒤에도 자유롭게 고칠 수 있어요.</div></div><div class="ug-tx"><div class="ug-n">4 / 7</div><div class="ug-t">템플릿은 [답변 템플릿]에서 만들어요</div><div class="ug-d">문의 목록 위 [답변 템플릿]에서 [템플릿 등록]을 눌러요. 제목(30자), 문의 유형, 답변 내용(1,000자)을 넣고 [등록]해요. 템플릿은 50개까지 만들 수 있어요.</div></div><div class="ug-tx"><div class="ug-n">5 / 7</div><div class="ug-t">비밀글은 작성자에게만 보여요</div><div class="ug-d">자물쇠가 붙은 비밀글은 답변해도 작성자에게만 보이고, 상품 상세에는 잠금 표시만 나와요. 공개 · 비밀글은 작성자가 정해요.</div></div><div class="ug-tx"><div class="ug-n">6 / 7</div><div class="ug-t">답변을 고치거나 템플릿으로 저장해요</div><div class="ug-d">답변완료 문의에서 [답변 수정]으로 고칠 수 있고, 고친 시각도 함께 보여요. [템플릿으로 저장]을 누르면 이 답변으로 템플릿을 바로 만들어요.</div></div><div class="ug-tx"><div class="ug-n">7 / 7</div><div class="ug-t">문제 있는 문의는 삭제를 요청해요</div><div class="ug-d">비방, 개인정보, 광고 같은 문의는 [문의 삭제 요청]에서 사유를 골라 보내요. 운영팀이 검토해 삭제하거나 반려해요. 검토 중에도 문의는 보이고, 요청은 취소할 수 없어요.</div></div></div><div class="ug-ft"><div class="ug-dots"><button class="ug-dot on" aria-label="1번째 장"></button><button class="ug-dot" aria-label="2번째 장"></button><button class="ug-dot" aria-label="3번째 장"></button><button class="ug-dot" aria-label="4번째 장"></button><button class="ug-dot" aria-label="5번째 장"></button><button class="ug-dot" aria-label="6번째 장"></button><button class="ug-dot" aria-label="7번째 장"></button></div><div class="ug-bt"><button class="btn btn-secondary ug-prev" disabled>이전</button><button class="btn btn-primary ug-next">다음</button></div></div></div></div></div>
+  <div class="ug-tb"><table><thead><tr><td style="width:44px">장</td><td style="width:300px">제목</td><td>설명</td><td style="width:200px">사진 출처</td></tr></thead><tbody><tr><td class="c">1</td><td><b>답변대기 탭에서 기다리는 문의를 봐요</b></td><td>소비자가 상품 상세에서 남긴 문의가 모여요. 탭으로 답변대기 · 답변완료 · 삭제 요청을 나눠 보고, 문의 유형과 공개여부로 걸러 볼 수 있어요.</td><td class="s">07-inquiries · A1</td></tr><tr><td class="c">2</td><td><b>답변을 쓰고 [답변 등록]을 눌러요</b></td><td>문의를 누르면 질문과 상품, 작성자가 보여요. 답변 칸에 2,000자까지 쓰고 [답변 등록]을 누르면 상품 상세에 질문과 함께 공개돼요.</td><td class="s">07-inquiries · B1</td></tr><tr><td class="c">3</td><td><b>자주 쓰는 답변은 템플릿에서 불러와요</b></td><td>[템플릿 불러오기]를 누르면 이 문의와 같은 유형의 템플릿이 먼저 나와요. 고르면 답변 칸에 채워지고, 쓰던 내용이 있으면 뒤에 이어 붙어요. 불러온 뒤에도 자유롭게 고칠 수 있어요.</td><td class="s">07-inquiries · B2a</td></tr><tr><td class="c">4</td><td><b>템플릿은 [답변 템플릿]에서 만들어요</b></td><td>문의 목록 위 [답변 템플릿]에서 [템플릿 등록]을 눌러요. 제목(30자), 문의 유형, 답변 내용(1,000자)을 넣고 [등록]해요. 템플릿은 50개까지 만들 수 있어요.</td><td class="s">07-inquiries · T2</td></tr><tr><td class="c">5</td><td><b>비밀글은 작성자에게만 보여요</b></td><td>자물쇠가 붙은 비밀글은 답변해도 작성자에게만 보이고, 상품 상세에는 잠금 표시만 나와요. 공개 · 비밀글은 작성자가 정해요.</td><td class="s">07-inquiries · B5</td></tr><tr><td class="c">6</td><td><b>답변을 고치거나 템플릿으로 저장해요</b></td><td>답변완료 문의에서 [답변 수정]으로 고칠 수 있고, 고친 시각도 함께 보여요. [템플릿으로 저장]을 누르면 이 답변으로 템플릿을 바로 만들어요.</td><td class="s">07-inquiries · B4</td></tr><tr><td class="c">7</td><td><b>문제 있는 문의는 삭제를 요청해요</b></td><td>비방, 개인정보, 광고 같은 문의는 [문의 삭제 요청]에서 사유를 골라 보내요. 운영팀이 검토해 삭제하거나 반려해요. 검토 중에도 문의는 보이고, 요청은 취소할 수 없어요.</td><td class="s">07-inquiries · C1</td></tr></tbody></table></div>
+</section>
+
+<section class="state" id="G12">
+  <div class="state-bar"><span class="state-id">G12</span><span class="state-label">기본정보 관리 사용 가이드 · 8장 <b style="color:var(--accent-600)">(눌러 볼 수 있음)</b></span>
+  <span class="state-spec">버튼 = 18 기본정보 관리 · 1-A 제목 줄 오른쪽 [사용 가이드] · 사진 출처 = 06-basic-info 1-A · 1-C · 5-A · 2-A · 3-A · 4-A</span></div>
+  <div class="ug-st"><img class="ug-bg" src="guide/bg-info.webp" alt="" width="1440" height="720" loading="lazy"><div class="ug-dim"></div><div class="ug ug-live" role="dialog" aria-label="기본정보 관리 사용 가이드"><div class="ug-l"><div class="ug-fr"><div class="ug-sl on"><img src="guide/g-info-01.webp" alt="기본정보 관리 화면 1" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:2.2%;top:25.12%;width:23.41%;height:38.32%"></i></div><div class="ug-sl"><img src="guide/g-info-02.webp" alt="기본정보 관리 화면 2" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:8.4%;top:4.86%;width:83.2%;height:93.49%"></i></div><div class="ug-sl"><img src="guide/g-info-03.webp" alt="기본정보 관리 화면 3" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:21.4%;top:4.86%;width:57.2%;height:94.71%"></i></div><div class="ug-sl"><img src="guide/g-info-04.webp" alt="기본정보 관리 화면 4" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:8.4%;top:4.86%;width:83.2%;height:94.71%"></i></div><div class="ug-sl"><img src="guide/g-info-05.webp" alt="기본정보 관리 화면 5" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:4.59%;top:22.49%;width:90.83%;height:41.79%"></i></div><div class="ug-sl"><img src="guide/g-info-06.webp" alt="기본정보 관리 화면 6" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:6.05%;top:5.13%;width:87.9%;height:89.74%"></i></div><div class="ug-sl"><img src="guide/g-info-07.webp" alt="기본정보 관리 화면 7" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:4.59%;top:9.52%;width:90.83%;height:80.95%"></i></div><div class="ug-sl"><img src="guide/g-info-08.webp" alt="기본정보 관리 화면 8" width="1184" height="829" loading="lazy"><i class="ug-hl" style="left:4.59%;top:15.81%;width:90.83%;height:68.38%"></i></div></div></div><div class="ug-r"><div class="ug-hd"><span>기본정보 관리 사용 가이드</span><button class="ug-x" aria-label="닫기"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="ug-bd"><div class="ug-tx on"><div class="ug-n">1 / 8</div><div class="ug-t">탭 다섯 개로 나뉘어 있어요</div><div class="ug-d">사업자 정보, 배송·반품 정책, 정산 계좌, 담당자·CS, 계정 탭이 있어요. 바로 고칠 수 있는 값과 운영팀 확인이 필요한 값이 나뉘어 있어요.</div></div><div class="ug-tx"><div class="ug-n">2 / 8</div><div class="ug-t">사업자 정보는 [변경 요청]으로 바꿔요</div><div class="ug-d">대표자명, 상호, 주소 같은 등록 정보는 세금계산서에 그대로 들어가서 직접 고칠 수 없어요. 세금계산서 이메일만 바로 고치고 [저장]해요.</div></div><div class="ug-tx"><div class="ug-n">3 / 8</div><div class="ug-t">변경 요청에는 증빙 서류가 필요해요</div><div class="ug-d">바꿀 항목을 체크하면 현재 값과 바꿀 값 칸이 생겨요. 서류에 적힌 그대로 넣고 사유와 증빙 파일을 올려 [변경 요청]을 눌러요. 운영팀이 확인해 반영해요. 사업자등록번호는 바꿀 수 없어요.</div></div><div class="ug-tx"><div class="ug-n">4 / 8</div><div class="ug-t">배송비와 발송 기한을 정해요</div><div class="ug-d">기본 배송비, 무료배송 기준금액, 제주 · 도서산간 추가비, 발송 기한을 정하고 [저장]해요. 저장한 뒤 결제된 주문부터 적용돼요. 반품 · 교환 배송비는 모든 브랜드가 같아요.</div></div><div class="ug-tx"><div class="ug-n">5 / 8</div><div class="ug-t">정산 계좌는 변경 요청으로만 바꿔요</div><div class="ug-d">정산 계좌는 보안 때문에 직접 고칠 수 없고, 계좌번호는 뒤 6자리만 보여요. 바꾸려면 [변경 요청]에 새 계좌와 통장 사본을 올려요. 운영팀이 대조한 뒤 바꿔요.</div></div><div class="ug-tx"><div class="ug-n">6 / 8</div><div class="ug-t">담당자와 반품 받을 주소를 적어요</div><div class="ug-d">판매 담당자 이름과 연락처, 고객센터 전화번호, 반품 상품을 받을 주소를 적고 [저장]해요. 고객센터 전화번호는 소비자 앱 상품 상세에 보여요.</div></div><div class="ug-tx"><div class="ug-n">7 / 8</div><div class="ug-t">브랜드 프로필을 채워요</div><div class="ug-d">프로필 이미지, 브랜드명, 소개, 사이트 링크는 인플루언서와 소비자에게 보여요. 소개는 제안서에도 그대로 들어가요. 고치면 운영팀 확인 없이 바로 반영돼요.</div></div><div class="ug-tx"><div class="ug-n">8 / 8</div><div class="ug-t">로그인 이메일과 비밀번호를 바꿔요</div><div class="ug-d">로그인 이메일은 한 달에 한 번 [변경]할 수 있어요. 비밀번호는 현재 비밀번호와 새 비밀번호를 넣고 [변경 저장]을 눌러요.</div></div></div><div class="ug-ft"><div class="ug-dots"><button class="ug-dot on" aria-label="1번째 장"></button><button class="ug-dot" aria-label="2번째 장"></button><button class="ug-dot" aria-label="3번째 장"></button><button class="ug-dot" aria-label="4번째 장"></button><button class="ug-dot" aria-label="5번째 장"></button><button class="ug-dot" aria-label="6번째 장"></button><button class="ug-dot" aria-label="7번째 장"></button><button class="ug-dot" aria-label="8번째 장"></button></div><div class="ug-bt"><button class="btn btn-secondary ug-prev" disabled>이전</button><button class="btn btn-primary ug-next">다음</button></div></div></div></div></div>
+  <div class="ug-tb"><table><thead><tr><td style="width:44px">장</td><td style="width:300px">제목</td><td>설명</td><td style="width:200px">사진 출처</td></tr></thead><tbody><tr><td class="c">1</td><td><b>탭 다섯 개로 나뉘어 있어요</b></td><td>사업자 정보, 배송·반품 정책, 정산 계좌, 담당자·CS, 계정 탭이 있어요. 바로 고칠 수 있는 값과 운영팀 확인이 필요한 값이 나뉘어 있어요.</td><td class="s">06-basic-info · 1-A</td></tr><tr><td class="c">2</td><td><b>사업자 정보는 [변경 요청]으로 바꿔요</b></td><td>대표자명, 상호, 주소 같은 등록 정보는 세금계산서에 그대로 들어가서 직접 고칠 수 없어요. 세금계산서 이메일만 바로 고치고 [저장]해요.</td><td class="s">06-basic-info · 1-A</td></tr><tr><td class="c">3</td><td><b>변경 요청에는 증빙 서류가 필요해요</b></td><td>바꿀 항목을 체크하면 현재 값과 바꿀 값 칸이 생겨요. 서류에 적힌 그대로 넣고 사유와 증빙 파일을 올려 [변경 요청]을 눌러요. 운영팀이 확인해 반영해요. 사업자등록번호는 바꿀 수 없어요.</td><td class="s">06-basic-info · 1-C</td></tr><tr><td class="c">4</td><td><b>배송비와 발송 기한을 정해요</b></td><td>기본 배송비, 무료배송 기준금액, 제주 · 도서산간 추가비, 발송 기한을 정하고 [저장]해요. 저장한 뒤 결제된 주문부터 적용돼요. 반품 · 교환 배송비는 모든 브랜드가 같아요.</td><td class="s">06-basic-info · 5-A</td></tr><tr><td class="c">5</td><td><b>정산 계좌는 변경 요청으로만 바꿔요</b></td><td>정산 계좌는 보안 때문에 직접 고칠 수 없고, 계좌번호는 뒤 6자리만 보여요. 바꾸려면 [변경 요청]에 새 계좌와 통장 사본을 올려요. 운영팀이 대조한 뒤 바꿔요.</td><td class="s">06-basic-info · 2-A</td></tr><tr><td class="c">6</td><td><b>담당자와 반품 받을 주소를 적어요</b></td><td>판매 담당자 이름과 연락처, 고객센터 전화번호, 반품 상품을 받을 주소를 적고 [저장]해요. 고객센터 전화번호는 소비자 앱 상품 상세에 보여요.</td><td class="s">06-basic-info · 3-A</td></tr><tr><td class="c">7</td><td><b>브랜드 프로필을 채워요</b></td><td>프로필 이미지, 브랜드명, 소개, 사이트 링크는 인플루언서와 소비자에게 보여요. 소개는 제안서에도 그대로 들어가요. 고치면 운영팀 확인 없이 바로 반영돼요.</td><td class="s">06-basic-info · 4-A</td></tr><tr><td class="c">8</td><td><b>로그인 이메일과 비밀번호를 바꿔요</b></td><td>로그인 이메일은 한 달에 한 번 [변경]할 수 있어요. 비밀번호는 현재 비밀번호와 새 비밀번호를 넣고 [변경 저장]을 눌러요.</td><td class="s">06-basic-info · 4-A</td></tr></tbody></table></div>
+</section>
+
+<script>
+document.querySelectorAll('.ug-live').forEach(function(m){
+  var n=m.querySelectorAll('.ug-sl').length,k=0;
+  function go(x){k=Math.max(0,Math.min(n-1,x));
+    ['.ug-sl','.ug-tx','.ug-dot'].forEach(function(c){m.querySelectorAll(c).forEach(function(e,i){e.classList.toggle('on',i===k);});});
+    m.querySelector('.ug-prev').disabled=k===0; m.querySelector('.ug-next').textContent=k===n-1?'닫기':'다음';}
+  m.querySelector('.ug-prev').addEventListener('click',function(){go(k-1);});
+  m.querySelector('.ug-next').addEventListener('click',function(){go(k===n-1?0:k+1);});
+  m.querySelector('.ug-x').addEventListener('click',function(){go(0);});
+  m.querySelectorAll('.ug-dot').forEach(function(d,i){d.addEventListener('click',function(){go(i);});});
+  m.tabIndex=0; m.addEventListener('keydown',function(e){if(e.key==='ArrowRight')go(k+1);if(e.key==='ArrowLeft')go(k-1);});
+});
+</script>
+</body>
+</html>

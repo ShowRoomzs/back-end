@@ -5,6 +5,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import showroomz.domain.groupbuy.entity.GroupBuy;
+import showroomz.domain.groupbuy.repository.GroupBuyRepository;
 import showroomz.domain.groupbuy.entity.GroupBuyPost;
 import showroomz.domain.groupbuy.repository.GroupBuyPostRepository;
 import showroomz.domain.groupbuy.type.GroupBuyStatus;
@@ -40,6 +41,8 @@ public class GroupBuyTrafficSnapshotService {
     private final GroupBuyPostRepository groupBuyPostRepository;
     private final CreatorFollowEventRepository followEventRepository;
     private final GroupBuyTrafficCounter trafficCounter;
+    private final GroupBuyTrafficBreakdown breakdown;
+    private final GroupBuyRepository groupBuyRepository;
 
     /** @return 이번에 저장한 공구 수 — {@link #BATCH_SIZE} 보다 작으면 남은 대상이 없다 */
     @Transactional
@@ -47,6 +50,29 @@ public class GroupBuyTrafficSnapshotService {
         List<GroupBuy> targets = snapshotRepository.findClosedWithoutSnapshot(CLOSED, now, PageRequest.of(0, BATCH_SIZE));
         for (GroupBuy groupBuy : targets) {
             capture(groupBuy, now);
+        }
+        return targets.size();
+    }
+
+    /**
+     * 일별 · 시간대 확정값 백필(61 수정계획 8-2) — 이 기능 전에 확정값만 저장된 공구를, 원본이 남아 있는 동안 나눠 저장한다.
+     * 기간 · 게시물은 확정값에 저장된 것을 쓴다.
+     *
+     * @param floor 원본이 남아 있는 가장 이른 시각 — 이보다 먼저 시작한 공구는 숫자가 일부만 남아 건너뛴다
+     * @return 이번에 나눈 공구 수 — {@link #BATCH_SIZE} 보다 작으면 남은 대상이 없다
+     */
+    @Transactional
+    public int backfillBreakdown(LocalDateTime floor, LocalDateTime now) {
+        List<GroupBuyTrafficSnapshot> targets = snapshotRepository.findWithoutBreakdown(floor, PageRequest.of(0, BATCH_SIZE));
+        for (GroupBuyTrafficSnapshot snapshot : targets) {
+            Long creatorId = groupBuyRepository.findById(snapshot.getGroupBuyId())
+                    .map(g -> g.getCreator().getId()).orElse(null);
+            if (creatorId != null) {
+                Long postId = groupBuyPostRepository.findByGroupBuyId(snapshot.getGroupBuyId())
+                        .map(GroupBuyPost::getPostId).orElse(null);
+                breakdown.capture(snapshot.getGroupBuyId(), creatorId, postId, snapshot.getWindowFrom(), snapshot.getWindowTo());
+            }
+            snapshot.markBreakdown(now);
         }
         return targets.size();
     }
@@ -60,7 +86,10 @@ public class GroupBuyTrafficSnapshotService {
         FollowerTimeline timeline = new FollowerTimeline(followEventRepository.findTimeline(creatorId, now));
 
         GroupBuyTrafficCounter.Counts counts = trafficCounter.count(groupBuyId, creatorId, postId, from, to, timeline);
-        snapshotRepository.save(GroupBuyTrafficSnapshot.of(groupBuyId, from, to, counts.traffic(), postId, counts.post(), now));
+        GroupBuyTrafficSnapshot snapshot = snapshotRepository.save(
+                GroupBuyTrafficSnapshot.of(groupBuyId, from, to, counts.traffic(), postId, counts.post(), now));
+        breakdown.capture(groupBuyId, creatorId, postId, from, to);
+        snapshot.markBreakdown(now);
         for (Map.Entry<Long, long[]> entry : counts.productViews().entrySet()) {
             productViewSnapshotRepository.save(new GroupBuyProductViewSnapshot(groupBuyId, entry.getKey(),
                     entry.getValue()[0], entry.getValue()[1]));

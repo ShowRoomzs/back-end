@@ -154,6 +154,10 @@ public interface CreatorPerformanceControllerDocs {
                     - 원가 · 정산액 · ROAS · 배송 운영 품질 · 취소 · 반품 사유 분해는 **파트너 전용**이라 이 응답에 없습니다
                     - 연령 · 성별 분포는 구매 소비자 30명 미만이면 비공개(`distribution.suppressed`) · 구간 5명 미만은 「기타」로 합산합니다
 
+                    **콘텐츠 성과 · 옵션별(1220 · AD)** — `daily.days[]` 는 공구 기간 하루 1줄(KST · 숫자 0 인 날 포함)이고 `hours` 24칸이 시간대 그래프입니다.
+                    화면의 날짜별 · 시간대별 주문 막대는 `postOrders`(게시물에서 이어진 주문), 보고서 일자별 표는 `orders`(전체)입니다. 옛 공구라 날짜별 조회 기록이 없으면
+                    `postViewsAvailable = false` 이고 조회 칸이 `null` 입니다. 옵션 줄은 `options[]` — 조회 · 전환율은 상품 단위로만 있어 「–」로 둡니다.
+
                     """ + VALUES)
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "공구 성과",
@@ -174,4 +178,31 @@ public interface CreatorPerformanceControllerDocs {
     ResponseEntity<CreatorPerformanceDto.Detail> getDetail(
             @Parameter(description = "공구 ID — 성과 id 는 따로 없다(공구 관리 · 정산 상세의 「성과 보기」도 공구 id 로 온다)", example = "21")
             Long groupBuyId);
+
+    @Operation(summary = "성과 보고서 PDF 받기",
+            description = """
+                    [성과 보고서 다운로드] — 확정 수치를 A4 PDF 로 만들어 바로 내려 줍니다(저장하지 않음). 상세 응답 `reportAvailable` 이 `true`(정산 완료)일 때만 버튼을 켭니다.
+
+                    **권한:** CREATOR
+
+                    - 거래액 · 리워드율 · 리워드가 들어가고 끝에 공동구매 계약 제16조 대외비 고지가 붙습니다. 원가 · ROAS · 취소 반품 사유 · 배송 품질은 넣지 않습니다.
+                    - 구매 소비자 30명 미만이면 성별 · 연령 분포 대신 비공개 안내가 들어갑니다.
+                    - 파일명 `SHOWROOMZ_성과보고서_{공구번호}.pdf`. 만드는 데 몇 초 걸립니다.
+                    """)
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "PDF 파일", content = @Content(mediaType = "application/pdf")),
+            @ApiResponse(responseCode = "401", description = "인증 실패",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_UNAUTHORIZED))),
+            @ApiResponse(responseCode = "403", description = "크리에이터 권한 없음",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_FORBIDDEN))),
+            @ApiResponse(responseCode = "404", description = "남의 공구 · 없음 · 판매 0건 공구 (`GROUP_BUY_NOT_FOUND`)",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_NOT_FOUND))),
+            @ApiResponse(responseCode = "409", description = "정산 완료 전 (`PERFORMANCE_REPORT_NOT_READY`) · 진행 중 · 중단 공구 (`PERFORMANCE_NOT_READY`)",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = {
+                            @ExampleObject(name = "정산 완료 전", value = ERR_REPORT_NOT_READY),
+                            @ExampleObject(name = "진행 중 · 중단", value = ERR_NOT_READY)})),
+            @ApiResponse(responseCode = "503", description = "PDF 생성 실패 (`PERFORMANCE_REPORT_GENERATION_FAILED`)",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    ResponseEntity<byte[]> downloadReport(@Parameter(description = "공구 ID", example = "21") Long groupBuyId);
 }

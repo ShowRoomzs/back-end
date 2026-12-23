@@ -24,6 +24,7 @@ public class ChangeRequestSteps {
     public static final String EVIDENCE_FILE_URL = "https://cdn.showroomz.test/change-request/evidence.jpg";
     public static final String EVIDENCE_FILE_NAME = "사업자등록증_변경.jpg";
     public static final long EVIDENCE_FILE_SIZE = 1_258_291L;
+    public static final String REQUESTED_BIRTHDATE = "19900102";
 
     private static final String CREATE_URL = "/v1/seller/change-requests";
 
@@ -37,7 +38,15 @@ public class ChangeRequestSteps {
 
     /** {fieldKey: requestedValue} 순서를 유지한 M1 요청 본문. */
     public static Map<String, Object> businessInfoPayload(String reason, Map<String, String> items) {
-        return payload("BUSINESS_INFO", reason, items);
+        // 대표자명을 바꾸면 생년월일이 필수다(1220 V-4) — 빠뜨린 경우를 보려면 payload(..) 를 직접 쓴다.
+        Map<String, String> filled = new LinkedHashMap<>();
+        items.forEach((key, value) -> {
+            filled.put(key, value);
+            if ("REPRESENTATIVE_NAME".equals(key) && !items.containsKey("REPRESENTATIVE_BIRTHDATE")) {
+                filled.put("REPRESENTATIVE_BIRTHDATE", REQUESTED_BIRTHDATE);
+            }
+        });
+        return payload("BUSINESS_INFO", reason, filled);
     }
 
     public static Map<String, Object> settlementPayload(String bankCode, String accountNumber, String accountHolder) {

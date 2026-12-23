@@ -128,6 +128,10 @@ public class AdminProductDto {
 
         @Schema(description = "재고 수량 (옵션 재고 합계)", example = "100")
         private Integer stock;
+
+        @Schema(description = "브랜드가 삭제한 시각 — 값이 있으면 「삭제됨」으로 표시하고 진열 상태를 바꿀 수 없다. 삭제 전이면 null",
+                example = "2026-12-22T01:00:00Z", nullable = true)
+        private String deletedAt;
     }
 
 

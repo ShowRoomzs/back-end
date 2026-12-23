@@ -90,4 +90,11 @@ public interface PostImpressionRepository extends JpaRepository<PostImpression, 
 
     @Query("SELECT MIN(i.viewedAt) FROM PostImpression i")
     LocalDateTime findEarliestViewedAt();
+
+    /** 공구 유입 일별 · 시간대 보존(61 수정계획 8-2) — 기간 내 노출 [viewerKey, viewedAt]. */
+    @Query("SELECT i.viewerKey, i.viewedAt FROM PostImpression i "
+            + "WHERE i.post.id = :postId AND i.viewedAt >= :from AND i.viewedAt < :to")
+    List<Object[]> findImpressionsInPeriod(@Param("postId") Long postId,
+                                           @Param("from") LocalDateTime from,
+                                           @Param("to") LocalDateTime to);
 }

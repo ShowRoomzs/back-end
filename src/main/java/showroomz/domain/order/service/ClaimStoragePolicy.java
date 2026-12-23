@@ -2,6 +2,7 @@ package showroomz.domain.order.service;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+import showroomz.domain.order.entity.OrderClaim;
 import showroomz.domain.order.type.StoragePhase;
 import showroomz.global.config.properties.OrderProperties;
 import showroomz.global.utils.KstDates;
@@ -18,6 +19,24 @@ import java.time.LocalDateTime;
 public class ClaimStoragePolicy {
 
     private final OrderProperties orderProperties;
+
+    /**
+     * 클레임의 보관 기한 — 고지가 모자라면 null. 이의로 멈췄던 날수를 더한다(1220 수정계획 4-2). 지금 멈춰 있으면 멈추기 전 값이다 —
+     * 화면은 {@link OrderClaim#isDeadlinePaused()}로 멈춤을 표시한다.
+     */
+    public LocalDateTime storageDueAt(OrderClaim claim) {
+        LocalDateTime dueAt = storageDueAt(claim.getNoticeCount(), claim.getLastNoticeAt());
+        return dueAt == null ? null : dueAt.plusDays(claim.getDisputePausedDays());
+    }
+
+    /** 클레임의 보관 단계 — 이의 처리로 멈춘 동안에는 기한이 지나지 않는다(폐기할 수 없다). */
+    public StoragePhase phase(OrderClaim claim, LocalDateTime now) {
+        LocalDateTime dueAt = storageDueAt(claim);
+        if (dueAt == null) {
+            return StoragePhase.NOTICE_PENDING;
+        }
+        return !claim.isDeadlinePaused() && now.isAfter(dueAt) ? StoragePhase.EXPIRED : StoragePhase.STORING;
+    }
 
     /** 고지가 모자라면 null — 기한 미정. */
     public LocalDateTime storageDueAt(int noticeCount, LocalDateTime lastNoticeAt) {

@@ -372,12 +372,12 @@ class SettlementScenarioIntegrationTest extends SettlementTestSupport {
         Surfaces broken = surfaces(failed);
         broken.assertSameNumbers(failed);
         assertThat(broken.admin().at("/actions/canRedistribute").asBoolean()).isTrue();
-        // 파트너 — 정산 라벨 분배 실패 · 자기(브랜드) 행 지급 완료 · 인플루언서 행 실패가 그대로 보인다.
-        assertThat(broken.partner().at("/status").asText()).isEqualTo("PAYOUT_FAILED");
+        // 파트너 — 화면 상태는 내 몫(수정요청 Y-14 · Z-8): 자기(브랜드) 행이 지급 완료라 「지급 완료」 · 인플루언서 행 실패는 지급 표에 그대로 보인다.
+        assertThat(broken.partner().at("/status").asText()).isEqualTo("PAID");
         assertThat(broken.partner().at("/payouts/0/status").asText()).isEqualTo("PAID");
         assertThat(broken.partner().at("/payouts/1/status").asText()).isEqualTo("FAILED");
-        sellerGet(PARTNER).andExpect(jsonPath("$.content[0].status").value("PAYOUT_FAILED"));
-        // 스튜디오 — 정산 라벨 분배 실패 · 자기(인플루언서) 행 「지급 실패 · 재지급 예정」.
+        sellerGet(PARTNER).andExpect(jsonPath("$.content[0].status").value("PAID"));
+        // 스튜디오 — 내 몫 실패라 「지급 실패」 · 자기(인플루언서) 행 「지급 실패 · 재지급 예정」 · 실패 사유 블록.
         assertThat(broken.studio().at("/settlement/status").asText()).isEqualTo("PAYOUT_FAILED");
         assertThat(broken.studio().at("/payouts/rows/0/status").asText()).isEqualTo("FAILED");
         assertThat(broken.studio().at("/payouts/rows/0/statusLabel").asText()).isEqualTo("지급 실패 · 재지급 예정");

@@ -120,8 +120,8 @@ final class AdminGroupBuyDocsExamples {
 
     static final String CREATOR_OPTIONS = """
             [
-              {"creatorId": 12, "showroomName": "소연_쇼룸"},
-              {"creatorId": 31, "showroomName": "하린_뷰티랩"}
+              {"creatorId": 12, "showroomName": "소연 쇼룸"},
+              {"creatorId": 31, "showroomName": "하린 뷰티랩"}
             ]
             """;
 

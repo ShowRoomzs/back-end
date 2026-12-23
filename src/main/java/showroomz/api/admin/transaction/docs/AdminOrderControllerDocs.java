@@ -166,7 +166,7 @@ public interface AdminOrderControllerDocs {
             | 필드 | 내용 |
             |---|---|
             | `shipping.shipDueAt` | 발송 기한 = 공구 마감 + `shipDueBusinessDays`영업일(**주문 시점 N** · 주말 · 공휴일 제외). 공구 진행 중이면 null |
-            | `groupBuyTitle` · `creatorName` | ② 「글로우 크림 공구 · 인플루언서 소연_쇼룸」 — 공구 밖 하위주문이면 null |
+            | `groupBuyTitle` · `creatorName` | ② 「글로우 크림 공구 · 인플루언서 소연 쇼룸」 — 공구 밖 하위주문이면 null |
             | `shipping.shipOverdue` · `overdueNoticeCount` · `lastOverdueNoticeAt` | 발송 기한 경과 · **시스템 자동 알림** 횟수 · 마지막 알림 시각(독촉 버튼은 없다) |
             | `shipping.invoiceSourceLabel` | 송장 출처 — 「브랜드 등록」 · 「운영자 대행」(마지막 송장 등록 · 수정 이력의 행위자) |
             | `shipping.lastTrackingLabel` | 마지막 스캔 문구(「간선 상차」) — 연동 업체 원문 · 스캔 전이면 null |

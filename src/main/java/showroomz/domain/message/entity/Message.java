@@ -67,6 +67,11 @@ public class Message extends BaseTimeEntity {
     @Column(name = "actionable", nullable = false)
     private boolean actionable = true;
 
+    /** 할 일이 있는 쪽(1220 4단계) — 이 쪽의 안 읽음 수에만 든다. null 이면 양쪽(보통 메시지 · 옛 안내). */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "actionable_for", length = 20)
+    private ParticipantType actionableFor;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "ref_type", length = 32)
     private MessageRefType refType;
@@ -131,11 +136,11 @@ public class Message extends BaseTimeEntity {
     }
 
     /**
-     * 스레드 자동 안내(12-10 2-4) — 시스템 카드의 한 종류. {@code content} 는 안내 문장(양쪽 같은 문장 · 수치 없음)이라 카드를 그리지 않는 화면에서도
+     * 스레드 자동 안내(12-10 2-4) — 시스템 카드의 한 종류. {@code content} 는 안내 문장(수치 없음)이라 카드를 그리지 않는 화면에서도
      * 말풍선으로 읽힌다. 링크 대상은 {@code ref_type · ref_id}(계약 · 공구 · 정산).
      */
     public static Message createThreadEvent(MessageThread thread, ParticipantType senderType, Long senderId,
-                                            String clientMessageId, ThreadEventCode eventCode, boolean actionable,
+                                            String clientMessageId, ThreadEventCode eventCode, ParticipantType todoFor,
                                             MessageRefType refType, Long refId, String text, String cardPayload) {
         return Message.builder()
                 .thread(thread)
@@ -145,7 +150,8 @@ public class Message extends BaseTimeEntity {
                 .messageType(MessageType.SYSTEM)
                 .cardType(MessageCardType.THREAD_EVENT)
                 .eventCode(eventCode)
-                .actionable(actionable)
+                .actionable(todoFor != null)
+                .actionableFor(todoFor)
                 .refType(refType)
                 .refId(refId)
                 .cardPayload(cardPayload)

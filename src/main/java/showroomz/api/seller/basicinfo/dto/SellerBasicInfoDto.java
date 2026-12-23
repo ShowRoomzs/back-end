@@ -33,7 +33,7 @@ public class SellerBasicInfoDto {
         private SanctionInfo sanction;
         @Schema(description = "사업자 유형 — ②변경 요청 항목", example = "법인사업자")
         private String businessType;
-        @Schema(description = "브랜드명(사업자 정보 행) — ②변경 요청 항목", example = "코코브라운")
+        @Schema(description = "브랜드명(사업자 정보 행) — 조회 전용. 바꾸는 곳은 브랜드 프로필(`PUT /v1/seller/basic-info/profile`)이다(Y-15 · 변경 요청 항목에서 뺌)", example = "코코브라운")
         private String marketName;
         @Schema(description = "대표자명 — ②변경 요청 항목", example = "김대표")
         private String representativeName;
@@ -49,9 +49,12 @@ public class SellerBasicInfoDto {
         private String mailOrderRegNumber;
         @Schema(description = "tax 확인용 이메일 — ①직접 수정", example = "tax@cocobrown.example")
         private String taxEmail;
-        @Schema(description = "브랜드 사이트 링크 — ①직접 수정 · 없으면 null", example = "https://cocobrown.example", nullable = true)
+        @Schema(description = "브랜드 사이트 링크 — 없으면 null. 화면에서는 브랜드 프로필 카드로 옮겼다(Y-15 · `GET /v1/seller/basic-info/profile`와 같은 값)", example = "https://cocobrown.example", nullable = true)
         private String brandSiteUrl;
-        @Schema(description = "대표자 생년월일 입력 여부 — ①직접 수정. 값은 내리지 않는다(개인정보 · 암호화 저장). false 면 정산 지급이 "
+        @Schema(description = "대표자 생년월일 — 본인 브랜드 화면에만 원문으로 보인다(1220 V-1). 미등록이면 null · 바꾸려면 ②변경 요청",
+                example = "1985.03.14", nullable = true)
+        private String representativeBirthdate;
+        @Schema(description = "대표자 생년월일 등록 여부. false 면 정산 지급이 "
                 + "「정산 정보 미입력」으로 보류될 수 있다(PG 지급대행 서브몰 필수값 · 60 이니시스 전환 계획서 D-4)", example = "true")
         private boolean representativeBirthdateRegistered;
         @Schema(description = "입점 심사 첨부 서류(있는 것만)")
@@ -101,17 +104,71 @@ public class SellerBasicInfoDto {
         private String taxEmail;
 
         @Pattern(regexp = "^$|^https?://.+$", message = "올바른 주소 형식이 아닙니다. (예: https://example.com)")
-        @Schema(description = "브랜드 사이트 링크. 선택 입력 — 미입력 시 소비자 앱에 버튼이 노출되지 않는다.", example = "https://ohh-cosmetic.com")
+        @Schema(description = "브랜드 사이트 링크 — 화면은 브랜드 프로필 카드로 옮겼다(Y-15). **보내지 않으면(null) 그대로 둔다**, 빈 문자열이면 지운다.", example = "https://ohh-cosmetic.com", nullable = true)
         private String brandSiteUrl;
 
         @Pattern(regexp = "^$|^\\d{4}-?\\d{2}-?\\d{2}$", message = "생년월일 형식이 올바르지 않습니다. (예: 1985-03-14)")
-        @Schema(description = "대표자 생년월일 — 선택. 보내지 않거나 비우면 기존 값 유지. PG 지급대행 서브몰 등록 필수값이라 정산 지급 전에 채워야 한다"
+        @Schema(description = "대표자 생년월일 — **미등록 브랜드의 첫 입력만** 받는다. 등록된 값을 바꾸려면 변경 요청(400). 보내지 않거나 비우면 기존 값 유지. PG 지급대행 서브몰 등록 필수값이라 정산 지급 전에 채워야 한다"
                 + "(60 이니시스 전환 계획서 D-4). `yyyy-MM-dd` 또는 `yyyyMMdd`", example = "1985-03-14", nullable = true)
         private String representativeBirthdate;
 
         public UpdateBusinessInfoRequest(String taxEmail, String brandSiteUrl) {
             this(taxEmail, brandSiteUrl, null);
         }
+    }
+
+    @Getter
+    @Builder
+    @Schema(description = "브랜드 프로필 조회 (Y-15 · ui-partner-06 4-A) — 인플루언서와 소비자에게 보이는 정보")
+    public static class BrandProfileResponse {
+        @Schema(description = "프로필 이미지 URL — 없으면 null(회색 기본 원)", example = "https://cdn.showroomz.co.kr/market/12.jpg", nullable = true)
+        private String marketImageUrl;
+        @Schema(description = "브랜드명", example = "코코브라운")
+        private String marketName;
+        @Schema(description = "브랜드 소개 — 최대 1,000자 · 없으면 null. 제안서의 브랜드 소개와 같은 값이다", example = "건성·민감 피부를 위한 보습 스킨케어 브랜드예요.", nullable = true)
+        private String marketDescription;
+        @Schema(description = "브랜드 사이트 링크 — 없으면 null", example = "https://cocobrown.example", nullable = true)
+        private String brandSiteUrl;
+    }
+
+    @Getter
+    @Setter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Schema(description = "브랜드 프로필 저장 — 카드의 값 전체를 그대로 보낸다(빈 값 = 지움). 운영팀 검토 없이 바로 반영된다")
+    public static class UpdateBrandProfileRequest {
+
+        @Schema(description = "프로필 이미지 URL — 업로드 API가 돌려준 값. 지우려면 빈 문자열이나 null, 유지하려면 지금 값을 그대로 보낸다",
+                example = "https://cdn.showroomz.co.kr/market/12.jpg", nullable = true)
+        @Size(max = 512)
+        private String marketImageUrl;
+
+        @NotBlank(message = "브랜드명을 넣어 주세요.")
+        @Schema(description = "브랜드명 — 2~20자 · 한글 · 영문 · 숫자 · 공백 · 중복 불가(앞뒤 공백은 잘라 저장)",
+                requiredMode = Schema.RequiredMode.REQUIRED, example = "코코브라운")
+        private String marketName;
+
+        @Size(max = 1000, message = "브랜드 소개는 1,000자까지 쓸 수 있어요.")
+        @Schema(description = "브랜드 소개 — 최대 1,000자 · 줄바꿈 가능 · 빈 값이면 지움", example = "건성·민감 피부를 위한 보습 스킨케어 브랜드예요.", nullable = true)
+        private String marketDescription;
+
+        @Size(max = 512)
+        @Pattern(regexp = "^$|^https?://.+$", message = "http:// 또는 https://로 시작하는 주소를 넣어 주세요.")
+        @Schema(description = "브랜드 사이트 링크 — http:// · https:// 로 시작 · 빈 값이면 지움(소비자 앱 [브랜드 사이트] 버튼이 사라진다)",
+                example = "https://cocobrown.example", nullable = true)
+        private String brandSiteUrl;
+    }
+
+    @Getter
+    @AllArgsConstructor
+    @Schema(description = "브랜드명 중복 확인 — 저장 전에 칸 아래 문구로 알리기 위한 조회")
+    public static class BrandNameCheckResponse {
+        @Schema(description = "쓸 수 있는가", example = "false")
+        private boolean available;
+        @Schema(description = "AVAILABLE · DUPLICATE · INVALID_FORMAT", example = "DUPLICATE")
+        private String code;
+        @Schema(description = "칸 아래 문구", example = "이미 쓰고 있는 브랜드명이에요. 다른 이름을 넣어 주세요.")
+        private String message;
     }
 
     @Getter
@@ -436,17 +493,21 @@ public class SellerBasicInfoDto {
         private Integer shippingLeadDays;
         @Schema(description = "소비자 상품 상세에 자동 표시되는 문구", example = "공구 마감 후 3영업일 이내 발송 (주말·공휴일 제외)")
         private String shipDueText;
-        @Schema(description = "기본 배송비 — 반품 배송비 차감 · 교환 재발송비도 이 값이다(별도 반품비·교환비 없음)", example = "3000")
+        @Schema(description = "기본 배송비 — 무료배송 주문을 단순 변심으로 반품하면 이 금액(최초 배송비)도 환불액에서 뺀다", example = "3000")
         private Integer defaultDeliveryFee;
+        @Schema(description = "반품 배송비(편도) — 모든 브랜드 같은 고정 금액 · 읽기 전용. 단순 변심 반품이면 환불액에서 빼고 브랜드 정산에 더한다", example = "3000")
+        private Integer returnDeliveryFee;
+        @Schema(description = "교환 배송비(왕복) — 모든 브랜드 같은 고정 금액 · 읽기 전용. 단순 변심 교환이면 소비자가 요청할 때 결제한다", example = "6000")
+        private Integer exchangeDeliveryFee;
         @Schema(description = "무료배송 기준금액 — 없으면 null", example = "50000", nullable = true)
         private Integer freeShippingThreshold;
         @Schema(description = "제주 추가비", example = "5000")
         private Integer jejuSurcharge;
         @Schema(description = "도서산간 추가비 — 제주 제외", example = "5000")
         private Integer remoteAreaSurcharge;
-        @Schema(description = "청약철회 제한 안내 문구(수정요청 C) — 개봉 화장품 반품 제한. 비어 있으면 기본 문구가 표시된다", nullable = true)
+        @Schema(description = "브랜드가 저장한 청약철회 제한 안내 문구 — 지금은 소비자 화면에 쓰지 않는다(다음 버전)", nullable = true)
         private String withdrawalRestrictionNotice;
-        @Schema(description = "소비자 상품 상세에 실제로 보이는 문구 — 브랜드 문구 또는 기본 문구")
+        @Schema(description = "소비자 상품 상세에 실제로 보이는 문구 — 모든 브랜드 공통 고정 문구")
         private String withdrawalRestrictionNoticeShown;
     }
 
@@ -480,7 +541,7 @@ public class SellerBasicInfoDto {
         private Integer remoteAreaSurcharge;
 
         @jakarta.validation.constraints.Size(max = 500, message = "청약철회 제한 안내 문구는 500자 이내로 입력해 주세요.")
-        @Schema(description = "청약철회 제한 안내 문구(수정요청 C) — 비우면 기본 문구. 생략하면 그대로", nullable = true)
+        @Schema(description = "청약철회 제한 안내 문구 — 저장만 하고 소비자 화면에는 쓰지 않는다(다음 버전). 생략하면 그대로", nullable = true)
         private String withdrawalRestrictionNotice;
     }
 }

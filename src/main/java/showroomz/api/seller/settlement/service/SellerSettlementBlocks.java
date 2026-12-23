@@ -9,6 +9,7 @@ import showroomz.api.common.settlement.service.SettlementPartyViews;
 import showroomz.api.seller.settlement.dto.SellerSettlementDto;
 import showroomz.domain.settlement.adjustment.type.SettlementParty;
 import showroomz.domain.settlement.entity.Settlement;
+import showroomz.domain.settlement.entity.SettlementTaxDocument;
 import showroomz.domain.settlement.repository.SettlementTaxDocumentRepository;
 import showroomz.domain.settlement.type.ClawbackSide;
 import showroomz.domain.settlement.type.TaxDocumentStatus;
@@ -71,6 +72,39 @@ public class SellerSettlementBlocks {
      * 합의로 리워드가 바뀌어도 수정세금계산서가 생기지 않는다(확인 기간 중 발행하지 않는 이유 · §41-6).
      */
     public List<SellerSettlementDto.TaxDocument> taxDocumentsOf(Settlement settlement) {
+        List<SellerSettlementDto.TaxDocument> rows = new java.util.ArrayList<>(brandInvoicesOf(settlement));
+        SellerSettlementDto.TaxDocument receipt = withholdingReceiptOf(settlement);
+        if (receipt != null) {
+            rows.add(receipt);
+        }
+        return rows;
+    }
+
+    /**
+     * 원천징수영수증(발행자 보관용 · 수정요청 R-1) — 비사업자 인플루언서 정산만. 인플루언서 몫 지급 완료 뒤 비동기로 만들어지므로 그 전에는
+     * 문서 ID 없이 「지급 완료 뒤 발급」 행을 둔다. 파일은 인플루언서가 받는 것과 같다(R-2 · 새 문서를 만들지 않는다).
+     */
+    private SellerSettlementDto.TaxDocument withholdingReceiptOf(Settlement settlement) {
+        if (settlement.isBusinessCreator()) {
+            return null;
+        }
+        String label = showroomz.domain.settlement.type.TaxDocumentType.WITHHOLDING_RECEIPT.getLabel();
+        return documentRepository.findBySettlementIdAndTypeAndClawbackIdIsNull(settlement.getId(),
+                        showroomz.domain.settlement.type.TaxDocumentType.WITHHOLDING_RECEIPT)
+                .map(d -> {
+                    boolean ready = d.getStatus() == TaxDocumentStatus.GENERATED && d.hasFile();
+                    return new SellerSettlementDto.TaxDocument(d.getId(), d.getType().name(), label, d.getSupplyAmount(),
+                            0, d.getTotalAmount(), ready ? TaxDocumentStatus.GENERATED.name() : "NOT_ISSUED",
+                            ready ? "발급 완료" : "지급 완료 뒤 발급", null, ready && d.getGeneratedAt() != null ? showroomz.global.utils.KstDates.toKstDate(d.getGeneratedAt()) : null,
+                            null, ready);
+                })
+                .orElseGet(() -> new SellerSettlementDto.TaxDocument(null,
+                        showroomz.domain.settlement.type.TaxDocumentType.WITHHOLDING_RECEIPT.name(), label,
+                        settlement.getRewardAmount(), 0, settlement.getRewardAmount(), "NOT_ISSUED", "지급 완료 뒤 발급",
+                        null, null, null, false));
+    }
+
+    private List<SellerSettlementDto.TaxDocument> brandInvoicesOf(Settlement settlement) {
         return documentRepository.findBySettlementIdOrderByIdAsc(settlement.getId()).stream()
                 .filter(d -> d.getType().isBrandInvoice())
                 .map(d -> new SellerSettlementDto.TaxDocument(d.getId(), d.getType().name(), d.getType().getLabel(),
@@ -89,11 +123,12 @@ public class SellerSettlementBlocks {
                         showroomz.domain.settlement.type.TaxDocumentType.CREATOR_CASH_RECEIPT)
                 .map(d -> {
                     boolean submitted = d.getStatus() == TaxDocumentStatus.SUBMITTED;
+                    boolean overdue = d.isSubmitOverdue(showroomz.global.utils.KstDates.today());
                     String label = switch (d.getStatus()) {
                         case SUBMITTED -> "확인 대기";
                         case REJECTED -> "반려 · 재제출 대기";
                         case VERIFIED -> d.getConfirmedBy() == null ? "확인 완료" : d.getConfirmedBy().getLabel();
-                        default -> "인플루언서 발급 대기";
+                        default -> overdue ? SettlementTaxDocument.SUBMIT_OVERDUE_LABEL : "인플루언서 발급 대기";
                     };
                     return new SellerSettlementDto.CashReceipt(d.getId(),
                             d.getStatus() == TaxDocumentStatus.SUBMITTED || d.getStatus() == TaxDocumentStatus.REJECTED
@@ -103,7 +138,8 @@ public class SellerSettlementBlocks {
                             d.hasFile() ? d.fileContentTypeOrPdf() : null, submitted ? d.getAutoConfirmAt() : null,
                             d.rejectReasonText(), d.getRejectedAt(), d.getVerifiedAt(),
                             d.getConfirmedBy() == null ? null : d.getConfirmedBy().name(),
-                            d.getConfirmedBy() == null ? null : d.getConfirmedBy().getLabel(), submitted);
+                            d.getConfirmedBy() == null ? null : d.getConfirmedBy().getLabel(), submitted,
+                            d.getDueDate(), overdue);
                 })
                 .orElse(null);
     }

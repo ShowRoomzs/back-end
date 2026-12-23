@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>SHOWROOMZ 제안 초대(QR) 모바일 v0.4</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css">
+<style>
+:root{
+  --n-50:#FAFAFB; --n-100:#F1F2F4; --n-200:#E4E5E9; --n-300:#C7C9D1;
+  --n-400:#A8ACB4; --n-500:#7B7F89; --n-600:#5B5F68; --n-700:#3A3D45; --n-900:#1A1B1F;
+  --accent-50:#EEF1FC; --accent-500:#3B5BDB; --accent-600:#2E48B0;
+  --success-text:#1F7A54; --danger-text:#B23434;
+  --r-sm:6px; --r-md:8px;
+}
+*{box-sizing:border-box;}
+body{margin:0;background:#EDEEF1;font-family:'Pretendard',-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;color:var(--n-900);-webkit-font-smoothing:antialiased;}
+.doc{max-width:1880px;margin:0 auto;padding:40px 40px 80px;}
+.doc h1{font-size:22px;margin:0 0 6px;font-weight:700;}
+.doc .sub{font-size:13px;color:var(--n-600);margin:0 0 20px;line-height:1.6;}
+.rule{background:#fff;border:1px solid var(--n-200);border-radius:var(--r-md);padding:16px 18px;font-size:12.5px;line-height:1.75;color:var(--n-700);margin-bottom:28px;}
+.rule b{color:var(--n-900);}
+.rule .new{color:var(--accent-600);font-weight:600;}
+.rule table{border-collapse:collapse;width:100%;margin-top:8px;font-size:12px;}
+.rule th,.rule td{border-bottom:1px solid var(--n-100);padding:7px 8px;text-align:left;vertical-align:top;}
+.rule th{color:var(--n-500);font-weight:600;background:var(--n-50);}
+.flow{display:grid;grid-template-columns:repeat(4,421px);gap:36px 28px;justify-content:start;}
+.fr{display:flex;flex-direction:column;gap:12px;}
+.cap{font-size:12px;line-height:1.6;color:var(--n-600);height:124px;overflow:hidden;}
+.cap .id{display:inline-block;background:var(--n-900);color:#fff;font-weight:700;font-size:11px;border-radius:4px;padding:1px 6px;margin-right:6px;}
+.cap b{color:var(--n-900);font-size:13px;}
+.cap .new{color:var(--accent-600);font-weight:600;}
+/* iPhone 15/16 · 393×852pt */
+.iphone{width:421px;height:880px;border-radius:62px;background:#1A1B1F;padding:14px;position:relative;box-shadow:0 2px 10px rgba(0,0,0,.12);}
+.scr{width:393px;height:852px;border-radius:48px;background:#fff;overflow:hidden;position:relative;display:flex;flex-direction:column;}
+.island{position:absolute;top:11px;left:50%;transform:translateX(-50%);width:126px;height:37px;border-radius:20px;background:#000;z-index:5;}
+.sbar{height:54px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:0 30px 0 46px;font-size:16px;font-weight:600;letter-spacing:-.2px;}
+.sbar .r{display:flex;gap:6px;align-items:center;}
+.sbar .sig{display:flex;gap:2px;align-items:flex-end;height:11px;}
+.sbar .sig i{width:3px;background:#000;border-radius:1px;display:block;}
+.sbar .bat{width:25px;height:12px;border:1.5px solid #000;border-radius:4px;padding:1.5px;opacity:.9;}
+.sbar .bat i{display:block;height:100%;width:80%;background:#000;border-radius:1.5px;}
+.view{flex:1;overflow:hidden;position:relative;display:flex;flex-direction:column;}
+.body{flex:1;overflow-y:auto;padding:8px 24px 10px;}
+.safari{flex-shrink:0;height:84px;background:#F7F7F8;border-top:1px solid #E4E5E9;padding:9px 14px 0;}
+.safari .url{height:42px;border-radius:12px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.08);display:flex;align-items:center;justify-content:center;font-size:14px;color:#1A1B1F;gap:6px;}
+.safari .url span{color:var(--n-500);font-size:12px;}
+.home{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:134px;height:5px;border-radius:3px;background:#000;z-index:5;}
+/* 공통 화면 부품 */
+.top{display:flex;align-items:center;gap:8px;height:44px;}
+.top .sfx{font-size:12px;color:var(--n-500);padding-left:8px;border-left:1px solid var(--n-300);}
+.bnr{display:flex;align-items:center;gap:10px;background:var(--n-50);border:1px solid var(--n-200);border-radius:10px;padding:10px 12px;margin:6px 0 16px;}
+.av{width:36px;height:36px;border-radius:50%;background:var(--n-200);border:1px solid var(--n-300);display:flex;align-items:center;justify-content:center;font-size:8px;color:var(--n-500);flex-shrink:0;}
+.av.lg{width:56px;height:56px;font-size:9px;}
+.bnr b{display:block;font-size:13px;font-weight:600;}
+.bnr span{display:block;font-size:12px;color:var(--n-600);margin-top:1px;}
+h2{font-size:22px;line-height:1.38;font-weight:700;margin:14px 0 8px;letter-spacing:-.4px;}
+.lead{font-size:14px;color:var(--n-600);line-height:1.6;margin:0 0 18px;}
+.card{border:1px solid var(--n-200);border-radius:12px;padding:12px 16px;margin-bottom:10px;}
+.card .k{font-size:12px;color:var(--n-500);}
+.card .t{font-size:16px;font-weight:600;margin:3px 0 10px;}
+.kv{display:grid;grid-template-columns:72px 1fr;gap:7px 10px;font-size:13px;}
+.kv span{color:var(--n-500);}
+.kv b{font-weight:500;}
+.sec{font-size:13px;font-weight:600;margin:14px 0 6px;}
+.steps{list-style:none;margin:0;padding:0;border-top:1px solid var(--n-100);}
+.steps li{display:grid;grid-template-columns:22px 1fr auto;gap:6px;padding:8px 0;border-bottom:1px solid var(--n-100);font-size:14px;align-items:baseline;}
+.steps li i{font-style:normal;color:var(--n-400);font-size:13px;font-variant-numeric:tabular-nums;}
+.steps li span{color:var(--n-500);font-size:12px;}
+.steps li.d{color:var(--n-500);}
+.steps li.d span{color:var(--success-text);}
+.steps li.c b{color:var(--accent-600);}
+ul.why{margin:0;padding-left:18px;font-size:13px;color:var(--n-600);line-height:1.8;}
+.foot{flex-shrink:0;padding:12px 24px 14px;border-top:1px solid var(--n-100);background:#fff;}
+.btn{margin:0;display:flex;align-items:center;justify-content:center;width:100%;height:52px;border-radius:12px;font-family:inherit;font-size:16px;font-weight:600;border:1px solid transparent;cursor:pointer;}
+.btn.blk{background:#1A1B1F;color:#fff;}
+.btn.pri{background:var(--accent-500);color:#fff;}
+.btn.sec{background:#fff;color:var(--n-900);border-color:var(--n-300);}
+.btn.dis{background:var(--n-100);color:var(--n-400);}
+.lnk{display:flex;justify-content:center;gap:14px;margin-top:12px;font-size:13px;color:var(--n-600);}
+.lnk a{color:var(--n-600);text-decoration:underline;text-underline-offset:3px;}
+.lnk a.m{color:var(--n-900);font-weight:600;}
+.fine{font-size:12px;color:var(--n-500);line-height:1.6;margin-top:10px;word-break:keep-all;}
+.fine b{color:var(--n-700);font-weight:600;}
+/* 소셜 버튼(스튜디오 01 로그인과 같은 색) */
+.social{display:flex;flex-direction:column;gap:10px;margin:6px 0 14px;}
+.sbtn{position:relative;display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:52px;border-radius:12px;font-family:inherit;font-size:15px;font-weight:600;cursor:pointer;border:1px solid transparent;}
+.sbtn .si{position:absolute;left:18px;width:20px;height:20px;display:flex;align-items:center;justify-content:center;}
+.sbtn-kakao{background:#FEE500;color:#191919;}
+.sbtn-naver{background:#03C75A;color:#fff;}
+.sbtn-apple{background:#000;color:#fff;}
+.sbtn-google{background:#fff;color:#1F1F1F;border-color:var(--n-300);}
+/* 신청서 */
+.stp{display:flex;gap:6px;margin:4px 0 14px;}
+.stp div{flex:1;}
+.stp i{display:block;height:3px;border-radius:2px;background:var(--n-200);}
+.stp div.on i{background:#1A1B1F;}
+.stp span{display:block;font-size:11px;color:var(--n-500);margin-top:5px;}
+.stp div.on span{color:var(--n-900);font-weight:600;}
+.fl{font-size:13px;font-weight:600;margin:12px 0 6px;display:flex;justify-content:space-between;}
+.fl em{font-style:normal;color:var(--danger-text);margin-left:2px;}
+.fl small{font-weight:400;color:var(--n-500);font-size:12px;}
+.in{height:48px;border:1px solid var(--n-300);border-radius:10px;display:flex;align-items:center;padding:0 14px;font-size:15px;color:var(--n-900);background:#fff;}
+.in.ph{color:var(--n-400);}
+.in.ro{background:var(--n-50);color:var(--n-600);}
+.in.fill{border-color:var(--n-900);}
+.in .pre{color:var(--n-500);margin-right:2px;}
+.hint{font-size:12px;color:var(--n-500);margin-top:5px;line-height:1.55;}
+.hint b{color:var(--n-700);}
+/* 시트 */
+.dim{position:absolute;inset:0;background:rgba(26,27,31,.45);z-index:3;}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:20px 20px 0 0;z-index:4;padding:10px 24px 104px;}
+.sheet .grab{width:36px;height:5px;border-radius:3px;background:var(--n-300);margin:0 auto 14px;}
+.sheet h3{font-size:19px;margin:0 0 6px;font-weight:700;}
+.sheet p{font-size:14px;color:var(--n-600);margin:0 0 14px;line-height:1.6;}
+.opt{display:flex;flex-direction:column;gap:8px;margin-bottom:16px;}
+.opt span{display:flex;align-items:center;gap:10px;height:46px;border:1px solid var(--n-200);border-radius:10px;padding:0 14px;font-size:14px;}
+.opt span::before{content:"";width:18px;height:18px;border-radius:50%;border:1.5px solid var(--n-400);box-sizing:border-box;flex-shrink:0;}
+.opt span.on{border-color:var(--n-900);}
+.opt span.on::before{border:5px solid #1A1B1F;}
+.two{display:grid;grid-template-columns:1fr 1.4fr;gap:8px;align-items:center;}
+.center{text-align:center;}
+.done{width:56px;height:56px;border-radius:50%;background:var(--n-100);margin:44px auto 4px;display:flex;align-items:center;justify-content:center;}
+
+/* I1 · 제안서 전체(03a 제안 P3a와 같은 내용) */
+.body.pl{padding:0;font-size:13px;}
+.pl .ph-b{padding:18px 20px 20px;}
+.pl .ph-b h4{margin:0;font-size:18px;font-weight:700;line-height:1.35;}
+.pl .ph-b .by{font-size:12.5px;color:var(--n-500);margin-top:6px;}
+.pl .pvx-hd{display:flex;align-items:center;gap:8px;margin-bottom:14px;}
+.pl .pvx-hd .av{width:32px;height:32px;background:var(--n-100);border-color:var(--n-200);}
+.pl .pvx-hd b{font-size:13.5px;font-weight:600;}
+.pl .ph-sec{padding:20px 20px 22px;border-top:8px solid var(--n-100);}
+.pl .ph-sec h5{margin:0 0 14px;font-size:14px;font-weight:600;}
+.pl .ph-sec p{margin:0;font-size:13px;color:var(--n-700);line-height:1.8;}
+.pl .ph-pr{display:flex;gap:12px;padding:14px 0;border-bottom:1px solid var(--n-100);}
+.pl .ph-pr:first-of-type{padding-top:2px;}
+.pl .ph-pr:last-child{border-bottom:none;}
+.pl .ph-pr i{width:56px;height:56px;border-radius:8px;background:var(--n-200);flex-shrink:0;display:block;}
+.pl .ph-pr b{display:block;font-size:13.5px;font-weight:500;line-height:1.45;margin-bottom:4px;}
+.pl .ph-pr span{display:block;font-size:12.5px;color:var(--n-600);line-height:1.65;font-variant-numeric:tabular-nums;}
+.pl .ph-pr div > span + span{margin-top:2px;}
+.pl .ph-pr em{display:block;font-style:normal;font-size:12px;color:var(--n-500);line-height:1.6;margin-top:4px;}
+.pl .ph-kv{display:grid;grid-template-columns:84px 1fr;gap:12px 12px;font-size:12.5px;line-height:1.6;}
+.pl .ph-kv span{color:var(--n-500);}
+.pl .ph-kv b{font-weight:500;}
+.pl .ph-sec .ph-kv + .ph-kv{margin-top:12px;}
+.pl .ph-sec p + .ph-kv{margin-top:14px;}
+.lnk.one{margin-top:10px;font-size:12.5px;}
+.flow{grid-template-columns:repeat(4,421px);}
+.cap{height:150px;}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><path id="sz-wm" d="M69 200Q54 200 43 196.5Q32 193 24.5 188.0Q17 183 12.5 178.0Q8 173 6 170Q1 164 0 159.5Q-1 155 1.5 150.0Q4 145 10 140Q16 135 21 134.5Q26 134 31 137.0Q36 140 41 146Q47 154 53.5 157.0Q60 160 68 160Q77 160 83.5 158.0Q90 156 93 151.0Q96 146 96 138Q96 132 91.5 128.5Q87 125 79.5 122.0Q72 119 62.5 116.5Q53 114 44 110Q38 108 32 104.5Q26 101 20.5 97.0Q15 93 11.5 87.0Q8 81 6 73.5Q4 66 4 57Q4 40 12 27.5Q20 15 34 7.5Q48 0 67 0Q80 0 89 2.0Q98 4 104.5 7.5Q111 11 114.5 13.5Q118 16 120 18Q128 25 128.5 30.5Q129 36 123 45Q116 54 109 55.5Q102 57 93 51Q90 48 86.5 45.5Q83 43 78.5 41.5Q74 40 67 40Q62 40 58.5 41.0Q55 42 52 44.5Q49 47 47.5 50.0Q46 53 46 57Q46 63 50 67.0Q54 71 61 73.5Q68 76 77 78.0Q86 80 95 83Q103 86 111 90.0Q119 94 125 100.0Q131 106 135 115.0Q139 124 139 138Q139 154 132.5 166.0Q126 178 115.5 185.5Q105 193 92.5 196.5Q80 200 69 200ZM310 197Q300 197 295.5 194.0Q291 191 290 186.0Q289 181 289 176V24Q289 19 290 14.0Q291 9 295.5 6.0Q300 3 310 3Q320 3 324.5 6.0Q329 9 330 14.0Q331 19 331 24V176Q331 181 330 186.0Q329 191 324.5 194.0Q320 197 310 197ZM192 197Q182 197 177.5 194.0Q173 191 172 186.0Q171 181 171 176V24Q171 19 172 14.0Q173 9 177.5 6.0Q182 3 192 3Q203 3 207 6.0Q211 9 212 14.0Q213 19 213 24V176Q213 181 212 186.0Q211 191 206.5 194.0Q202 197 192 197ZM206 118V81H293V118ZM459 200Q439 200 421 192.5Q403 185 390 171.5Q377 158 369.5 140.0Q362 122 362 102Q362 81 369 62.5Q376 44 389 30.5Q402 17 419.5 9.0Q437 1 456 1Q476 1 494 8.5Q512 16 525 30.0Q538 44 545.5 62.0Q553 80 553 101Q553 121 545.5 139.0Q538 157 525 170.5Q512 184 495 192.0Q478 200 459 200ZM457 158Q468 158 478 153.5Q488 149 495.5 141.5Q503 134 507 123.5Q511 113 511 101Q511 89 506.5 78.5Q502 68 495 60.0Q488 52 478 47.5Q468 43 457 43Q446 43 436.5 47.5Q427 52 420 60.0Q413 68 408.5 78.5Q404 89 404 101Q404 113 408.5 123.0Q413 133 420 141.0Q427 149 436.5 153.5Q446 158 457 158ZM652 197Q645 197 640.5 194.0Q636 191 634.5 187.5Q633 184 632 183L580 31Q576 19 578.5 13.5Q581 8 593 4Q601 2 606 2.0Q611 2 614 5.5Q617 9 620 17L654 120L683 19Q684 16 686 12.5Q688 9 692 6.0Q696 3 704 3Q712 3 716.5 6.0Q721 9 722.5 12.5Q724 16 725 18L755 121L789 18Q791 10 794.5 6.0Q798 2 803 1.5Q808 1 816 4Q824 7 827.5 10.5Q831 14 831 18.5Q831 23 829 31L777 183Q776 184 774.5 187.5Q773 191 769 194.0Q765 197 757 197Q749 197 744.5 193.5Q740 190 738.5 186.5Q737 183 736 181L704 78L672 181Q672 183 670 186.5Q668 190 664 193.5Q660 197 652 197ZM885 197Q875 197 870.5 194.0Q866 191 865 186.0Q864 181 864 176V24Q864 19 865 14.0Q866 9 870.5 6.0Q875 3 885 3H943Q955 3 966.5 7.0Q978 11 988 20.0Q998 29 1004.5 41.5Q1011 54 1011 72Q1011 83 1007.5 94.0Q1004 105 997 114.0Q990 123 979.5 129.5Q969 136 956 139H906V176Q906 181 905 186.0Q904 191 899.5 194.0Q895 197 885 197ZM1002 192Q992 199 986 197.5Q980 196 973 187L924 117L972 111L1008 162Q1012 169 1013.5 173.5Q1015 178 1012.5 182.0Q1010 186 1002 192ZM906 98H945Q949 98 953 96.0Q957 94 960.5 91.0Q964 88 966 83.0Q968 78 968 71Q968 63 965 57.5Q962 52 956 48.5Q950 45 943 45H906ZM1136 200Q1116 200 1098.5 192.5Q1081 185 1068 171.5Q1055 158 1047 140.0Q1039 122 1039 102Q1039 81 1046.5 62.5Q1054 44 1067 30.5Q1080 17 1097 9.0Q1114 1 1134 1Q1154 1 1171.5 8.5Q1189 16 1202 30.0Q1215 44 1223 62.0Q1231 80 1231 101Q1231 121 1223.5 139.0Q1216 157 1203 170.5Q1190 184 1173 192.0Q1156 200 1136 200ZM1135 158Q1146 158 1155.5 153.5Q1165 149 1172.5 141.5Q1180 134 1184 123.5Q1188 113 1188 101Q1188 89 1184 78.5Q1180 68 1172.5 60.0Q1165 52 1155.5 47.5Q1146 43 1135 43Q1124 43 1114.5 47.5Q1105 52 1097.5 60.0Q1090 68 1085.5 78.5Q1081 89 1081 101Q1081 113 1085.5 123.0Q1090 133 1097.5 141.0Q1105 149 1114.5 153.5Q1124 158 1135 158ZM1351 200Q1331 200 1313.5 192.5Q1296 185 1283 171.5Q1270 158 1262.5 140.0Q1255 122 1255 102Q1255 81 1262 62.5Q1269 44 1282 30.5Q1295 17 1312.5 9.0Q1330 1 1349 1Q1369 1 1387 8.5Q1405 16 1418 30.0Q1431 44 1438.5 62.0Q1446 80 1446 101Q1446 121 1438.5 139.0Q1431 157 1418 170.5Q1405 184 1388 192.0Q1371 200 1351 200ZM1350 158Q1361 158 1371 153.5Q1381 149 1388 141.5Q1395 134 1399 123.5Q1403 113 1403 101Q1403 89 1399 78.5Q1395 68 1387.5 60.0Q1380 52 1370.5 47.5Q1361 43 1350 43Q1339 43 1329.5 47.5Q1320 52 1312.5 60.0Q1305 68 1301 78.5Q1297 89 1297 101Q1297 113 1301 123.0Q1305 133 1312.5 141.0Q1320 149 1329.5 153.5Q1339 158 1350 158ZM1497 197Q1487 197 1483 194.0Q1479 191 1477.5 186.0Q1476 181 1476 176V24Q1476 19 1477.5 14.0Q1479 9 1483.5 6.0Q1488 3 1498 3Q1505 3 1508.5 4.0Q1512 5 1513.5 6.5Q1515 8 1517 10L1580 94H1576L1638 10Q1641 7 1643 5.5Q1645 4 1648.5 3.5Q1652 3 1658 3Q1668 3 1672.5 6.0Q1677 9 1678.5 14.0Q1680 19 1680 24V176Q1680 182 1678.5 186.5Q1677 191 1672.5 194.0Q1668 197 1658 197Q1648 197 1643.5 194.0Q1639 191 1638 186.0Q1637 181 1637 176V77L1596 135Q1595 137 1593 139.0Q1591 141 1587.5 143.0Q1584 145 1578 145Q1572 145 1568.5 143.0Q1565 141 1563 139.0Q1561 137 1560 135L1518 77V176Q1518 182 1517 186.5Q1516 191 1512 194.0Q1508 197 1497 197ZM1731 198Q1722 198 1716 192.0Q1710 186 1710 176Q1710 173 1711 170.5Q1712 168 1713 166L1799 44H1732Q1727 44 1722 43.5Q1717 43 1713.5 38.5Q1710 34 1710 24Q1710 14 1713 9.5Q1716 5 1721 4.0Q1726 3 1731 3H1839Q1848 3 1854 9.0Q1860 15 1860 24Q1860 28 1859 31.0Q1858 34 1856 36L1771 157H1843Q1848 157 1853 158.0Q1858 159 1860.5 163.0Q1863 167 1863 177Q1863 187 1860 191.5Q1857 196 1852.5 197.0Q1848 198 1842 198Z"/></defs></svg>
+<div class="doc">
+<h1>제안 초대(QR) · 모바일 화면 v0.4 <span style="font-size:13px;color:var(--accent-600);font-weight:600">2026.12.20 최종 검토 1회차 결정</span></h1>
+<p class="sub">아이폰 15 · 16 기준 393×852 · iOS Safari · 근거 = 파트너센터 03a 제안 P3a(제안 링크 화면) · P3e(미가입 인플루언서에게 보내기) · 스튜디오 01 로그인 · 가입온보딩 와이어(신청 3단계) · v0.1(2026.12.15)을 고친 판</p>
+<div class="rule"><b>[v0.4 · 2026.12.20 최종 검토 1-02 대표 O]</b> I3 계정 아이디 미리 채움(브랜드가 받는 사람에 @아이디를 넣었을 때만) · I6 공용 링크에는 [관심 없어요] 없음 — 두 줄의 [신규제안]을 확정으로 바꿈. 화면은 그대로.<br><b>[v0.3 · 2026.12.20 최종 검토 1회차]</b> I1 · I6 제안서 배송 줄 「출고 · 주문 다음 영업일」 → 「발송 기한 · 공구 마감 후 3영업일 이내」(파트너센터 03a 제안서와 같음, 검토표 S-02) · I5a 「대화」 → 「대화방」(제목 · 안내 · 버튼) · 작은 안내 글 단어 단위 줄바꿈. 나머지는 v0.2 그대로.<br><b>무엇을 만드나</b> — 문서의 QR · [링크 복사] · 안내문 끝 줄은 모두 <code>studio.showroomz.com/invite/{코드}</code>로 간다. 로그인 없이 열리고 <b>제안서 전체</b>를 보여 준다(12.15 대표 「1단계에 넣어야 돼」 — v0.1의 「조건은 PDF에만」 안을 바꿈). 내용은 파트너센터 03a 제안 P3a와 같다.
+<table><tr><th style="width:140px">항목</th><th>내용</th><th style="width:150px">담당</th></tr>
+<tr><td>링크</td><td>받는 사람을 넣고 PDF · 링크 · 안내문 버튼을 누르면 <b>그 사람 전용 링크</b>, 비우면 <b>공용 링크</b> 1개. 전용 링크는 처음 가입 신청(또는 로그인)한 한 명만 쓸 수 있고, 다른 사람이 열면 조건은 보이지만 답하기는 막힌다. 링크 내용은 내려받거나 복사한 때의 제안서 사본</td><td>김화창(백엔드)</td></tr>
+<tr><td>첫 화면 API</td><td>로그인 없이 코드로 제안서 사본(브랜드 프로필 · 상품 · 공구가 · 리워드 · 일정 · 콘텐츠 · 배송 · 비고 · 회신 기한 · 상태)을 돌려준다. 전용 링크는 열람 시각을 기록(브랜드 쪽 「링크 열림」)</td><td>김화창</td></tr>
+<tr><td>화면</td><td>I1 · I6 · I7은 새 화면, I2~I4는 스튜디오 로그인 · 신청서에 초대 띠만 더함, I5 · I5a는 로그인 직후 한 화면. 스튜디오 신청이 모바일 웹을 지원해야 함</td><td>김태호(프론트)</td></tr>
+<tr><td>요청 연결</td><td>승인되면 그 제안서를 붙인 연결 요청을 자동으로 만들어 요청함에 넣는다(I4). 이미 입점한 사람은 로그인 즉시(I5). <b>이미 그 브랜드와 연결된 사람은 대화방에 제안서 카드로</b> 넣는다(I5a)</td><td>김화창</td></tr>
+<tr><td>브랜드 쪽 상태</td><td>기다리는 중 · 링크 열림 · 가입 신청함 · 수락 · 거절 · 기한 지남 · 취소함 — 파트너센터 03a 제안 P4 · P4a에 반영됨</td><td>—</td></tr>
+</table>
+<div style="margin-top:8px"><span class="new">[12.19 반영 · 대표 「제안대로 진행」]</span> I1을 제안서 전체 화면으로 다시 그리고 버튼을 3개로(끊김 5) · 이미 연결된 사람은 대화방 카드로(끊김 6 · I5a 추가) · [관심 없어요]는 이유를 묻지 않음(어긋남 2) · 심사 중에 회신 기한이 지나면 승인된 날부터 3일 동안 답할 수 있음(규칙 1 — v0.1의 「승인일부터 14일」을 바꿈) · 심사에서 반려되면 브랜드 쪽은 바로 「기한 지남」(규칙 5) · 전용 링크는 한 명만 · 브랜드가 공용 링크를 닫으면 I7(규칙 4)</div></div>
+<div class="flow"><div class="fr"><div class="cap"><span class="id">I1</span><b>제안 링크 첫 화면 · QR · 링크로 열림</b><br>studio.showroomz.com/invite/7KQ2X · 로그인 없이 열림 · <b>제안서 전체</b>(머리 · 1~8)를 내려 보며 읽음 — 파트너센터 03a 제안 P3a와 같은 내용 · 아래 고정 버튼 3개: [신청하고 답하기] → I2 · 「로그인하고 답하기」 → I2(이미 쓰는 사람) · [관심 없어요] → I6 · 받는 사람을 넣어 보낸 전용 링크는 처음 신청한 한 명만 답할 수 있음</div><div class="iphone"><div class="scr"><div class="island"></div>
+<div class="sbar"><span>9:41</span><span class="r"><span class="sig"><i style="height:4px"></i><i style="height:6px"></i><i style="height:8px"></i><i style="height:11px"></i></span><span class="bat"><i></i></span></span></div>
+<div class="view"><div class="body pl"><div class="ph-b"><div class="pvx-hd"><div class="av">IMG</div><b>○○ 브랜드</b></div><h4>겨울 보습 라인 공구 제안</h4><div class="by">12.29까지 회신</div></div><div class="ph-sec"><h5>1 브랜드 소개</h5><p>건성·민감 피부를 위한 보습 스킨케어 브랜드예요. 피부 장벽 성분을 중심으로 순한 제품을 만들고, 전 제품 피부 자극 테스트를 마쳤어요.</p><div class="ph-kv" style="margin-top:8px"><span>대표 실적</span><b>누적 판매 12만 개 · 재구매율 38%</b><span>공식 채널</span><b>oobrand.co.kr</b></div></div><div class="ph-sec"><h5>2 상품 소개</h5><div class="ph-pr"><i></i><div><b>수분 크림 60ml</b><span>세라마이드 5종 보습 크림</span><span>하루 종일 당김 없는 사용감</span><span>피부 자극 테스트 완료</span></div></div><div class="ph-pr"><i></i><div><b>글로우 세럼 50ml</b><span>세안 직후 한 방울로 끝나는 광채 세럼</span><span>끈적임 없이 빠르게 흡수</span></div></div><div class="ph-pr"><i></i><div><b>클렌징 폼 150ml</b><span>약산성 · 세안 뒤 당김 없음</span></div></div></div><div class="ph-sec"><h5>3 상품 · 공구가</h5><div class="ph-pr"><i></i><div><b>수분 크림 60ml</b><span>구성 단품 · 2개 세트 · 3개 세트 외 2개</span><span>정가 28,000원 · 공구가 22,400원*</span><em>리워드 15% · 1개당 3,360원</em></div></div><div class="ph-pr"><i></i><div><b>글로우 세럼 50ml</b><span>구성 단품</span><span>정가 32,000원 · 공구가 25,600원</span><em>리워드 15% · 1개당 3,840원</em></div></div><div class="ph-pr"><i></i><div><b>클렌징 폼 150ml</b><span>정가 16,000원 · 공구가 13,600원</span><em>리워드 12% · 1개당 1,632원</em></div></div><p style="font-size:11px;margin-top:6px">* 옵션마다 가격이 달라요. 공구가는 기본 옵션 기준이에요.</p><div class="ph-kv" style="margin-top:8px"><span>가격 조건</span><b>공구 기간 최저가</b><span>소비자 혜택</span><b>2만원 이상 구매 시 미니 토너 증정</b></div></div><div class="ph-sec"><h5>4 진행 조건</h5><div class="ph-kv"><span>리워드율</span><b>공구가의 12~15% · 협의 가능</b><span>고정 지급비</span><b>300,000원 · 판매 리워드와 별도</b><span>공구 기간</span><b>01.12 ~ 01.18 · 7일 · 조율 가능</b><span>샘플</span><b>먼저 보내 드려요 · 수분 크림 60ml 본품 1개</b><span>판매 방식</span><b>쇼룸 링크로 판매 · 결제 · 주문 · 교환 · 반품 응대는 브랜드</b></div></div><div class="ph-sec"><h5>5 진행 일정(예정)</h5><div class="ph-kv"><span>회신</span><b>12.29까지</b><span>샘플 발송</span><b>회신 뒤 3일 안</b><span>초안 공유</span><b>01.08까지</b><span>계약</span><b>01.09까지</b><span>콘텐츠 게시</span><b>01.12 오픈 당일 · 예고 스토리 01.10</b><span>공구</span><b>01.12 ~ 01.18</b><span>리워드 지급</span><b>공구 마감 뒤</b></div></div><div class="ph-sec"><h5>6 콘텐츠 가이드</h5><div class="ph-kv"><span>수량</span><b>릴스 1 · 스토리 2</b><span>게시 유지</span><b>공구 마감 뒤 30일</b><span>강조할 점</span><b>세안 직후 루틴, 건조한 날 전후 비교</b><span>꼭 넣을 것</span><b>@oobrand 태그 · #○○브랜드 #겨울보습</b><span>구매 링크</span><b>스토리 링크 스티커 · 프로필 링크에 쇼룸 링크</b><span>초안 수정</span><b>초안 확인 뒤 수정 요청 1회</b><span>피할 표현</span><b>「아토피 개선」 「여드름 치료」</b><span>가격 공개</span><b>게시물에 적어도 돼요</b><span>2차 활용</span><b>6개월</b><span>광고 표기</span><b>첫 줄에 「유료광고 포함」</b></div></div><div class="ph-sec"><h5>7 배송</h5><div class="ph-kv"><span>배송비</span><b>무료 · 제주 · 도서산간 3,000원 추가</b><span>발송 기한</span><b>공구 마감 후 3영업일 이내</b><span>준비 수량</span><b>500개</b></div></div><div class="ph-sec"><h5>8 비고</h5><p>수량이 더 필요하면 말씀해 주세요. 추가 입고 일정을 맞춰 드릴게요.</p></div></div><div class="foot"><div class="two"><button class="btn sec">관심 없어요</button><button class="btn pri">신청하고 답하기</button></div><div class="lnk one"><span>이미 쇼룸 스튜디오를 쓰고 있나요?</span><a class="m" href="#">로그인하고 답하기</a></div></div></div>
+<div class="safari"><div class="url">studio.showroomz.com</div></div><div class="home"></div></div></div></div><div class="fr"><div class="cap"><span class="id">I2</span><b>로그인 · 소셜 4종</b><br>[신청하고 답하기] · 「로그인하고 답하기」 둘 다 여기로 옴 · 스튜디오 01 로그인과 같은 버튼 · 위에 초대 띠 · 로그인 결과로 갈림: 승인 완료 · 이 브랜드와 아직 연결 안 됨 → I5 · <b>승인 완료 · 이미 연결됨 → I5a</b> · 신청 이력 없음 → I3 · 심사 중 → I4 · 반려 14일 안 → 01 C 모달(브랜드 쪽은 「기한 지남」)</div><div class="iphone"><div class="scr"><div class="island"></div>
+<div class="sbar"><span>9:41</span><span class="r"><span class="sig"><i style="height:4px"></i><i style="height:6px"></i><i style="height:8px"></i><i style="height:11px"></i></span><span class="bat"><i></i></span></span></div>
+<div class="view"><div class="body"><div class="top"><svg viewBox="0 0 1863.4 200" width="112" height="12" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="#F2456E"/></svg><span class="sfx">쇼룸 스튜디오</span></div><div class="bnr"><div class="av">IMG</div><div><b>○○ 브랜드의 공구 제안</b><span>신청을 마치면 요청함에 들어가 있어요</span></div></div>
+<h2 style="font-size:20px">소비자 계정으로 시작해요</h2>
+<p class="lead">SHOWROOMZ 앱을 쓰고 있다면 같은 계정으로 들어오세요. 쇼룸 스튜디오는 따로 아이디를 만들지 않아요.</p>
+<div class="social">
+      <button type="button" class="sbtn sbtn-kakao"><span class="si"><svg viewBox="0 0 24 24" width="18" height="18"><path fill="#191919" d="M12 3C6.48 3 2 6.58 2 11c0 2.85 1.9 5.36 4.76 6.8-.16.6-.98 3.57-1.02 3.8 0 0-.02.17.09.24.11.06.24.02.24.02.32-.05 3.7-2.42 4.29-2.84.53.08 1.08.12 1.64.12 5.52 0 10-3.58 10-8s-4.48-8-10-8z"/></svg></span>카카오로 시작하기</button>
+      <button type="button" class="sbtn sbtn-naver"><span class="si" style="font-family:Arial,sans-serif;font-weight:800;font-size:15px;color:#fff;">N</span>네이버로 시작하기</button>
+      <button type="button" class="sbtn sbtn-apple"><span class="si"><svg viewBox="0 0 24 24" width="17" height="17"><path fill="#fff" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg></span>Apple로 시작하기</button>
+      <button type="button" class="sbtn sbtn-google"><span class="si"><svg viewBox="0 0 18 18" width="18" height="18">
+<path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.91c1.7-1.57 2.69-3.88 2.69-6.62z"/>
+<path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.91-2.26c-.81.54-1.84.86-3.05.86-2.34 0-4.33-1.58-5.04-3.71H.98v2.33A9 9 0 0 0 9 18z"/>
+<path fill="#FBBC05" d="M3.96 10.71a5.4 5.4 0 0 1 0-3.42V4.96H.98a9 9 0 0 0 0 8.08l2.98-2.33z"/>
+<path fill="#EA4335" d="M9 3.58c1.32 0 2.51.46 3.44 1.35l2.58-2.58C13.46.89 11.43 0 9 0A9 9 0 0 0 .98 4.96l2.98 2.33C4.67 5.16 6.66 3.58 9 3.58z"/>
+</svg></span>Google로 시작하기</button>
+    </div>
+<p class="fine">로그인하면 <b>이미 승인된 분</b>은 바로 받은 제안으로, <b>처음인 분</b>은 신청서로 가요.</p>
+</div></div>
+<div class="safari"><div class="url">studio.showroomz.com</div></div><div class="home"></div></div></div></div><div class="fr"><div class="cap"><span class="id">I3</span><b>신청 2/3 · 활동 채널</b><br>신청 3단계(본인 인증 · 활동 채널 · 약관 동의)는 스튜디오 신청서 그대로 · 초대 코드를 들고 와서 <b>계정 아이디를 미리 채움</b>(브랜드가 PDF 받는 사람에 @아이디를 넣었을 때만) <b>[12.20 확정 · 최종 검토 1-02]</b> · 모든 단계 위에 초대 띠 · 빈칸이 있으면 [다음] 꺼짐</div><div class="iphone"><div class="scr"><div class="island"></div>
+<div class="sbar"><span>9:41</span><span class="r"><span class="sig"><i style="height:4px"></i><i style="height:6px"></i><i style="height:8px"></i><i style="height:11px"></i></span><span class="bat"><i></i></span></span></div>
+<div class="view"><div class="body"><div class="bnr"><div class="av">IMG</div><div><b>○○ 브랜드의 공구 제안</b><span>신청을 마치면 요청함에 들어가 있어요</span></div></div>
+<div class="stp"><div class="on"><i></i><span>본인 인증</span></div><div class="on"><i></i><span>활동 채널</span></div><div><i></i><span>약관 동의</span></div></div>
+<h2 style="font-size:20px;margin-top:6px">활동 채널</h2>
+<div class="fl">플랫폼</div><div class="in ro">Instagram</div>
+<div class="fl"><span>계정 아이디<em>*</em></span><small>초대에서 채웠어요</small></div><div class="in fill"><span class="pre">@</span>beauty_soyeon</div>
+<div class="hint">브랜드가 입력한 아이디예요. 다르면 고쳐 주세요</div>
+<div class="fl"><span>채널 주소<em>*</em></span></div><div class="in ro">instagram.com/beauty_soyeon</div>
+<div class="fl"><span>팔로워 수<em>*</em></span></div><div class="in ph">현재 팔로워 수</div>
+<div class="fl"><span>업무 이메일<em>*</em></span></div><div class="in ph">결과를 받을 이메일</div>
+</div><div class="foot"><div class="two"><button class="btn sec">이전</button><button class="btn dis">다음</button></div></div></div>
+<div class="safari"><div class="url">studio.showroomz.com</div></div><div class="home"></div></div></div></div><div class="fr"><div class="cap"><span class="id">I4</span><b>신청 완료 · 심사 대기</b><br>스튜디오 신청 완료 화면에 「기다리는 제안」 카드만 더함 · 심사는 영업일 3일 이내 · <b>심사 중에 회신 기한이 지나면 승인된 날부터 3일 동안 답할 수 있음</b>(규칙 1) · 브랜드 쪽 상태 = 「가입 신청함」(기다리는 중 묶음) → 승인되면 요청함에 들어가고 그대로 「기다리는 중」 · <b>반려되면 바로 「기한 지남」</b>(반려 사실은 브랜드에 알리지 않음 · 규칙 5) · 승인 메일에도 「○○ 브랜드 제안이 요청함에 있어요」 한 줄</div><div class="iphone"><div class="scr"><div class="island"></div>
+<div class="sbar"><span>9:41</span><span class="r"><span class="sig"><i style="height:4px"></i><i style="height:6px"></i><i style="height:8px"></i><i style="height:11px"></i></span><span class="bat"><i></i></span></span></div>
+<div class="view"><div class="body"><div class="bnr"><div class="av">IMG</div><div><b>○○ 브랜드의 공구 제안</b><span>신청을 마치면 요청함에 들어가 있어요</span></div></div>
+<h2 style="margin-top:22px">신청을 마쳤어요</h2>
+<p class="lead">심사 결과는 영업일 3일 안에 업무 이메일로 알려 드려요.</p>
+<ol class="steps"><li class="d"><i>1</i><b>쇼룸 스튜디오 신청</b><span>완료</span></li><li class="c"><i>2</i><b>운영팀 심사</b><span>진행 중</span></li><li><i>3</i><b>요청함에서 제안 보고 답하기</b><span>승인 후</span></li></ol>
+<div class="card" style="margin-top:16px"><div class="k">기다리는 제안</div><div class="t" style="margin-bottom:6px">○○ 브랜드 · 겨울 보습 라인 공구 제안</div>
+<div class="fine" style="margin-top:0">심사 중에 회신 기한(12.29)이 지나도 괜찮아요. <b>승인된 날부터 3일</b> 동안 답할 수 있어요</div></div>
+<p class="fine">브랜드에는 「가입 신청함」으로만 보여요. 이름 · 연락처는 전해지지 않아요.</p>
+</div><div class="foot"><button class="btn sec">닫기</button></div></div>
+<div class="safari"><div class="url">studio.showroomz.com</div></div><div class="home"></div></div></div></div><div class="fr"><div class="cap"><span class="id">I5</span><b>이미 입점한 인플루언서 · 아직 연결 안 됨</b><br>로그인 직후 그 제안서를 붙인 연결 요청을 만들어 요청함에 넣음(스튜디오 04 S12와 같은 요청) · [요청함에서 보기] → 요청함의 그 요청이 골라진 채 열림 · 연결 수락과 제안 수락은 따로(S12b) · 여기부터는 스튜디오 안이라 주 버튼 인디고</div><div class="iphone"><div class="scr"><div class="island"></div>
+<div class="sbar"><span>9:41</span><span class="r"><span class="sig"><i style="height:4px"></i><i style="height:6px"></i><i style="height:8px"></i><i style="height:11px"></i></span><span class="bat"><i></i></span></span></div>
+<div class="view"><div class="body"><div class="top"><svg viewBox="0 0 1863.4 200" width="112" height="12" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="#1A1B1F"/></svg><span class="sfx">쇼룸 스튜디오</span></div>
+<div class="done"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#1A1B1F" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+<div class="center"><h2 style="font-size:20px">요청함에 넣었어요</h2><p class="lead">이미 쇼룸 스튜디오를 쓰고 계셔서 바로 넣었어요.</p></div>
+<div class="card"><div style="display:flex;gap:10px;align-items:center;margin-bottom:10px"><div class="av">IMG</div><div><div style="font-size:14px;font-weight:600">○○ 브랜드</div><div style="font-size:12px;color:var(--n-500)">연결 요청 · 제안서 붙음</div></div></div>
+<div class="kv"><span>제안서</span><b>겨울 보습 라인 공구 제안</b><span>회신 기한</span><b>12.29까지</b></div></div>
+<p class="fine">쇼룸 스튜디오는 PC에서 쓰기 편해요. 요청함은 휴대폰에서도 볼 수 있어요.</p>
+</div><div class="foot"><button class="btn pri">요청함에서 보기</button></div></div>
+<div class="safari"><div class="url">studio.showroomz.com</div></div><div class="home"></div></div></div></div><div class="fr"><div class="cap"><span class="id">I5a</span><b>이미 그 브랜드와 연결된 인플루언서</b> <span class="new">12.19 추가</span><br>연결 요청을 새로 만들지 않고 <b>그 브랜드와의 대화방에 제안서 카드로</b> 넣음(브랜드가 대화방으로 보낸 것과 같음 · 스튜디오 04 S14) · [대화방에서 보기] → 그 대화방의 이 제안서 카드 자리로 이동, 카드 아래 [거절] [수락] · 브랜드 쪽 보낸 사람 줄 = 「기다리는 중」 · 보낸 방법은 그대로(PDF · 링크 · 안내문)</div><div class="iphone"><div class="scr"><div class="island"></div>
+<div class="sbar"><span>9:41</span><span class="r"><span class="sig"><i style="height:4px"></i><i style="height:6px"></i><i style="height:8px"></i><i style="height:11px"></i></span><span class="bat"><i></i></span></span></div>
+<div class="view"><div class="body"><div class="top"><svg viewBox="0 0 1863.4 200" width="112" height="12" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="#1A1B1F"/></svg><span class="sfx">쇼룸 스튜디오</span></div>
+<div class="done"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#1A1B1F" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+<div class="center"><h2 style="font-size:20px">대화방에 넣었어요</h2><p class="lead">이미 연결된 브랜드라 대화방에 제안서를 넣었어요.</p></div>
+<div class="card"><div style="display:flex;gap:10px;align-items:center;margin-bottom:10px"><div class="av">IMG</div><div><div style="font-size:14px;font-weight:600">○○ 브랜드</div><div style="font-size:12px;color:var(--n-500)">연결됨 · 대화방 제안서</div></div></div>
+<div class="kv"><span>제안서</span><b>겨울 보습 라인 공구 제안</b><span>회신 기한</span><b>12.29까지</b></div></div>
+<p class="fine">쇼룸 스튜디오는 PC에서 쓰기 편해요. 대화방은 휴대폰에서도 볼 수 있어요.</p>
+</div><div class="foot"><button class="btn pri">대화방에서 보기</button></div></div>
+<div class="safari"><div class="url">studio.showroomz.com</div></div><div class="home"></div></div></div></div><div class="fr"><div class="cap"><span class="id">I6</span><b>관심 없어요 · 확인</b><br>I1 아래 [관심 없어요] → 바텀 시트 · 로그인 없이 보냄 · <b>이유는 묻지 않음</b>(스튜디오 안 거절과 같게 · 어긋남 2) · 보내면 링크는 마감 화면(I7)으로 바뀜 · 브랜드 쪽 보낸 사람 상태 = 「거절 · 날짜」 · <b>[12.20 확정 · 최종 검토 1-02]</b> 공용 링크에서는 누가 눌렀는지 알 수 없어 이 버튼이 없음 · 거절한 뒤에도 브랜드는 바로 다시 보낼 수 있음(규칙 2)</div><div class="iphone"><div class="scr"><div class="island"></div>
+<div class="sbar"><span>9:41</span><span class="r"><span class="sig"><i style="height:4px"></i><i style="height:6px"></i><i style="height:8px"></i><i style="height:11px"></i></span><span class="bat"><i></i></span></span></div>
+<div class="view"><div class="body pl"><div class="ph-b"><div class="pvx-hd"><div class="av">IMG</div><b>○○ 브랜드</b></div><h4>겨울 보습 라인 공구 제안</h4><div class="by">12.29까지 회신</div></div><div class="ph-sec"><h5>1 브랜드 소개</h5><p>건성·민감 피부를 위한 보습 스킨케어 브랜드예요. 피부 장벽 성분을 중심으로 순한 제품을 만들고, 전 제품 피부 자극 테스트를 마쳤어요.</p><div class="ph-kv" style="margin-top:8px"><span>대표 실적</span><b>누적 판매 12만 개 · 재구매율 38%</b><span>공식 채널</span><b>oobrand.co.kr</b></div></div><div class="ph-sec"><h5>2 상품 소개</h5><div class="ph-pr"><i></i><div><b>수분 크림 60ml</b><span>세라마이드 5종 보습 크림</span><span>하루 종일 당김 없는 사용감</span><span>피부 자극 테스트 완료</span></div></div><div class="ph-pr"><i></i><div><b>글로우 세럼 50ml</b><span>세안 직후 한 방울로 끝나는 광채 세럼</span><span>끈적임 없이 빠르게 흡수</span></div></div><div class="ph-pr"><i></i><div><b>클렌징 폼 150ml</b><span>약산성 · 세안 뒤 당김 없음</span></div></div></div><div class="ph-sec"><h5>3 상품 · 공구가</h5><div class="ph-pr"><i></i><div><b>수분 크림 60ml</b><span>구성 단품 · 2개 세트 · 3개 세트 외 2개</span><span>정가 28,000원 · 공구가 22,400원*</span><em>리워드 15% · 1개당 3,360원</em></div></div><div class="ph-pr"><i></i><div><b>글로우 세럼 50ml</b><span>구성 단품</span><span>정가 32,000원 · 공구가 25,600원</span><em>리워드 15% · 1개당 3,840원</em></div></div><div class="ph-pr"><i></i><div><b>클렌징 폼 150ml</b><span>정가 16,000원 · 공구가 13,600원</span><em>리워드 12% · 1개당 1,632원</em></div></div><p style="font-size:11px;margin-top:6px">* 옵션마다 가격이 달라요. 공구가는 기본 옵션 기준이에요.</p><div class="ph-kv" style="margin-top:8px"><span>가격 조건</span><b>공구 기간 최저가</b><span>소비자 혜택</span><b>2만원 이상 구매 시 미니 토너 증정</b></div></div><div class="ph-sec"><h5>4 진행 조건</h5><div class="ph-kv"><span>리워드율</span><b>공구가의 12~15% · 협의 가능</b><span>고정 지급비</span><b>300,000원 · 판매 리워드와 별도</b><span>공구 기간</span><b>01.12 ~ 01.18 · 7일 · 조율 가능</b><span>샘플</span><b>먼저 보내 드려요 · 수분 크림 60ml 본품 1개</b><span>판매 방식</span><b>쇼룸 링크로 판매 · 결제 · 주문 · 교환 · 반품 응대는 브랜드</b></div></div><div class="ph-sec"><h5>5 진행 일정(예정)</h5><div class="ph-kv"><span>회신</span><b>12.29까지</b><span>샘플 발송</span><b>회신 뒤 3일 안</b><span>초안 공유</span><b>01.08까지</b><span>계약</span><b>01.09까지</b><span>콘텐츠 게시</span><b>01.12 오픈 당일 · 예고 스토리 01.10</b><span>공구</span><b>01.12 ~ 01.18</b><span>리워드 지급</span><b>공구 마감 뒤</b></div></div><div class="ph-sec"><h5>6 콘텐츠 가이드</h5><div class="ph-kv"><span>수량</span><b>릴스 1 · 스토리 2</b><span>게시 유지</span><b>공구 마감 뒤 30일</b><span>강조할 점</span><b>세안 직후 루틴, 건조한 날 전후 비교</b><span>꼭 넣을 것</span><b>@oobrand 태그 · #○○브랜드 #겨울보습</b><span>구매 링크</span><b>스토리 링크 스티커 · 프로필 링크에 쇼룸 링크</b><span>초안 수정</span><b>초안 확인 뒤 수정 요청 1회</b><span>피할 표현</span><b>「아토피 개선」 「여드름 치료」</b><span>가격 공개</span><b>게시물에 적어도 돼요</b><span>2차 활용</span><b>6개월</b><span>광고 표기</span><b>첫 줄에 「유료광고 포함」</b></div></div><div class="ph-sec"><h5>7 배송</h5><div class="ph-kv"><span>배송비</span><b>무료 · 제주 · 도서산간 3,000원 추가</b><span>발송 기한</span><b>공구 마감 후 3영업일 이내</b><span>준비 수량</span><b>500개</b></div></div><div class="ph-sec"><h5>8 비고</h5><p>수량이 더 필요하면 말씀해 주세요. 추가 입고 일정을 맞춰 드릴게요.</p></div></div><div class="foot"><div class="two"><button class="btn sec">관심 없어요</button><button class="btn pri">신청하고 답하기</button></div><div class="lnk one"><span>이미 쇼룸 스튜디오를 쓰고 있나요?</span><a class="m" href="#">로그인하고 답하기</a></div></div></div>
+<div class="safari"><div class="url">studio.showroomz.com</div></div><div class="dim"></div><div class="sheet"><div class="grab"></div><h3>관심 없다고 알릴까요?</h3><p>○○ 브랜드에 거절로 전해져요. 보낸 뒤에는 되돌릴 수 없어요.</p>
+<div class="two"><button class="btn sec">취소</button><button class="btn blk">보내기</button></div></div><div class="home"></div></div></div></div><div class="fr"><div class="cap"><span class="id">I7</span><b>마감 · 열 수 없는 링크</b><br>회신 기한 지남(가입 신청 안 한 경우) · 브랜드가 제안을 거둬들임(제안서 삭제 · 공용 링크 닫기) · 이미 답함(관심 없어요 보낸 뒤) · 잘못된 코드도 이 화면 · 같은 사람이 이미 가입 신청함 → 「신청을 마쳤어요」(I4)로 · 전용 링크를 이미 다른 사람이 썼으면 I1은 열리되 버튼 자리에 「이미 다른 분이 신청한 링크예요」 · <b>[쇼룸 스튜디오 알아보기] → SHOWROOMZ 소개 페이지(인플루언서용)</b>(12.20 대표 결정)</div><div class="iphone"><div class="scr"><div class="island"></div>
+<div class="sbar"><span>9:41</span><span class="r"><span class="sig"><i style="height:4px"></i><i style="height:6px"></i><i style="height:8px"></i><i style="height:11px"></i></span><span class="bat"><i></i></span></span></div>
+<div class="view"><div class="body"><div class="top"><svg viewBox="0 0 1863.4 200" width="112" height="12" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="#1A1B1F"/></svg><span class="sfx">쇼룸 스튜디오</span></div>
+<div style="margin-top:60px" class="center"><div class="av lg" style="margin:0 auto">IMG</div>
+<h2 style="font-size:20px;margin-top:18px">이 제안은 마감됐어요</h2>
+<p class="lead">회신 기한이 지났거나 ○○ 브랜드가 제안을 거둬들였어요.</p></div>
+<div class="card"><div class="kv"><span>제안서</span><b>겨울 보습 라인 공구 제안</b><span>회신 기한</span><b>12.29</b></div></div>
+<p class="fine center">쇼룸 스튜디오에 들어오면 다른 브랜드 제안도 받을 수 있어요.</p>
+</div><div class="foot"><button class="btn sec">쇼룸 스튜디오 알아보기</button></div></div>
+<div class="safari"><div class="url">studio.showroomz.com</div></div><div class="home"></div></div></div></div></div>
+</div></body></html>

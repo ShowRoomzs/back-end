@@ -20,7 +20,7 @@ public record GroupBuyListItem(
         @Schema(description = "공구명 — 계약에서 읽는다(복사하지 않는다)", example = "글로우 크림 앵콜 공구")
         String title,
 
-        @Schema(description = "인플루언서 표시명(쇼룸명)", example = "글로우_지민") String creatorName,
+        @Schema(description = "인플루언서 표시명(쇼룸명)", example = "글로우 지민") String creatorName,
 
         @Schema(description = "상품 항목 수 — 공구 상품 = 계약 상품 전부", example = "2") long itemCount,
 

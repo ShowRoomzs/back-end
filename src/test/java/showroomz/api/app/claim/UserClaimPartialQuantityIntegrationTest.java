@@ -41,18 +41,18 @@ class UserClaimPartialQuantityIntegrationTest extends ClaimTestSupport {
 
         Map<String, Object> body = claimBody(group, "EXCHANGE", "CHANGE_OF_MIND", orderProductId, 2,
                 refill.getVariantId());
-        body.put("expectedFee", DELIVERY_FEE);
+        body.put("expectedFee", EXCHANGE_FEE);
         JsonNode created = json(userPost(USER_CLAIMS, body).andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("PAYMENT_PENDING"))
-                .andExpect(jsonPath("$.payment.totalAmount").value(DELIVERY_FEE)));
+                .andExpect(jsonPath("$.payment.totalAmount").value(EXCHANGE_FEE)));
         Long claimId = created.get("claimIds").get(0).asLong();
         String paymentId = created.get("payment").get("paymentId").asText();
 
         assertThat(claimRow(claimId)).containsEntry("quantity", 2);
         assertThat(stockOf(refill)).isEqualTo(3);
-        assertThat(jdbc.queryForObject("SELECT amount FROM order_claim_charge", Integer.class)).isEqualTo(DELIVERY_FEE);
+        assertThat(jdbc.queryForObject("SELECT amount FROM order_claim_charge", Integer.class)).isEqualTo(EXCHANGE_FEE);
 
-        fake.willReturnStatus(paymentId, PortOneStatus.FAILED, DELIVERY_FEE);
+        fake.willReturnStatus(paymentId, PortOneStatus.FAILED, EXCHANGE_FEE);
         claimPaymentService.reconcile(LocalDateTime.now().plusMinutes(31));
 
         assertThat(count("order_claim")).isZero();
@@ -69,7 +69,7 @@ class UserClaimPartialQuantityIntegrationTest extends ClaimTestSupport {
         JsonNode created = json(userPost(USER_CLAIMS, body).andExpect(status().isCreated()));
         Long claimId = created.get("claimIds").get(0).asLong();
         String paymentId = created.get("payment").get("paymentId").asText();
-        fake.willReturnPaid(paymentId, DELIVERY_FEE);
+        fake.willReturnPaid(paymentId, EXCHANGE_FEE);
         completeClaimPayment(paymentId).andExpect(jsonPath("$.claimStatus").value("REQUESTED"));
         assertThat(stockOf(refill)).isEqualTo(3);
 
@@ -123,18 +123,18 @@ class UserClaimPartialQuantityIntegrationTest extends ClaimTestSupport {
         OrderDeliveryGroup group = deliveredGroup(creamVariant, 2);
         Long orderProductId = items(group).get(0).getId();
         userGet(USER_CLAIMS + "/form?orderProductId=" + orderProductId + "&type=RETURN")
-                .andExpect(jsonPath("$.fees.consumerFault").value(DELIVERY_FEE));
+                .andExpect(jsonPath("$.fees.consumerFault").value(DELIVERY_FEE + RETURN_FEE));
 
         Map<String, Object> body = claimBody(group, "RETURN", "CHANGE_OF_MIND", orderProductId, 1, null);
         body.put("invoice", Map.of("carrier", "CJ", "trackingNumber", newInvoice()));
-        body.put("expectedFee", DELIVERY_FEE);
+        body.put("expectedFee", DELIVERY_FEE + RETURN_FEE);
         Long claimId = json(userPost(USER_CLAIMS, body).andExpect(status().isCreated()))
                 .get("claimIds").get(0).asLong();
         passed(claimId);
 
         assertThat(collectionRow(collectionIdOf(claimId))).containsEntry("return_deduction", DELIVERY_FEE);
         assertThat(refundTasks(group)).singleElement().satisfies(task ->
-                assertThat(((Number) task.get("refund_amount")).intValue()).isEqualTo(CREAM_PRICE - DELIVERY_FEE));
+                assertThat(((Number) task.get("refund_amount")).intValue()).isEqualTo(CREAM_PRICE - DELIVERY_FEE - RETURN_FEE));
     }
 
     @Disabled("판정 대기 — 보강 시나리오 N1. 현행은 요청마다 3,000원을 뺀다(두 번째 환불 24,200)")

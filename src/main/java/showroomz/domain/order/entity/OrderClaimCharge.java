@@ -56,8 +56,18 @@ public class OrderClaimCharge {
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
+    /** 회수 운임을 합친다 — 전체 반려라 환불액에서 뺄 수 없는 착불 운임을 재발송비와 함께 받는다. 결제 기한을 발급하기 전에만 부른다. */
+    public void addCollectFreight(int collectFreight) {
+        this.amount += collectFreight;
+    }
+
     public boolean isPending() {
         return status == ClaimChargeStatus.PENDING;
+    }
+
+    /** 이의로 멈췄던 날수만큼 결제 기한을 미룬다. */
+    public void postponeDue(int days) {
+        this.dueAt = dueAt.plusDays(days);
     }
 
     /** 정산 — 결제(PAID) · 환불액 차감(DEDUCTED) · 교환 선결제분 충당(COVERED) · 소멸(VOID). 요청 행을 잠근 뒤에만 부른다. */

@@ -224,8 +224,8 @@ class SellerContractScreenSpecIntegrationTest extends SellerContractTestSupport 
                 // 생성 진입점이 없다 — 버튼 판정 자체가 사라졌다.
                 .andExpect(jsonPath("$.groupBuy.canCreate").doesNotExist())
                 .andExpect(jsonPath("$.permissions.canCreateGroupBuy").doesNotExist())
-                // 공구가 생겼다고 지급 기록까지 닫히지는 않는다 — 두 버튼은 서로 무관하다.
-                .andExpect(jsonPath("$.permissions.canRecordPayment").value(true));
+                // 지급 완료 기록은 폐기됐다(수정요청 J-6).
+                .andExpect(jsonPath("$.permissions.canRecordPayment").value(false));
 
         // 체결 전에는 연결된 공구가 없다.
         detail(seedInStatus(ContractStatus.SIGNING).getId())

@@ -32,6 +32,8 @@ public enum ContractEventType {
     TERMINATION_REQUESTED,
     /** 해지 요청 철회 — 처리 전만. */
     TERMINATION_REQUEST_WITHDRAWN,
+    /** 해지 요청 반려 — 운영자. 계약은 그대로(1220 Y-8). */
+    TERMINATION_REQUEST_REJECTED,
     /** 해지 — 운영자 처리 · 종결. 생성된 공구도 함께 종결. */
     TERMINATED,
     /** 초안 승인 기록(1021 기-30) — 브랜드가 콘텐츠 초안을 승인한 사실. */

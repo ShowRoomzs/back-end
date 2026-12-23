@@ -277,7 +277,7 @@ public interface SellerChangeRequestControllerDocs {
     @Operation(
             summary = "모달 진입용 항목 목록",
             description = "M1·M2 모달의 체크박스 항목·라벨·현재값을 내려준다.\n\n" +
-                    "- `BUSINESS_INFO`: 브랜드명·대표자명·상호·업태·사업장 주소·통신판매업 신고번호 (6종)\n" +
+                    "- `BUSINESS_INFO`: 대표자명·상호·업태·사업장 주소·통신판매업 신고번호 (5종 · 브랜드명은 Y-15 로 빠짐 — 브랜드 프로필 `PUT /v1/seller/basic-info/profile` 에서 바로 바꾼다. 보내면 400 `CHANGE_REQUEST_FIELD_NOT_ALLOWED`)\n" +
                     "- `SETTLEMENT_ACCOUNT`: 은행·계좌번호·예금주 (3종)\n" +
                     "- 사업자등록번호는 변경 불가이므로 이 목록에 없다(§15-1 ③)\n\n" +
                     "**권한:** SELLER"
@@ -292,7 +292,6 @@ public interface SellerChangeRequestControllerDocs {
                                     @ExampleObject(
                                             name = "사업자 정보 항목",
                                             value = "[\n" +
-                                                    "  { \"fieldKey\": \"MARKET_NAME\", \"label\": \"브랜드명\", \"currentValue\": \"코코브라운\" },\n" +
                                                     "  { \"fieldKey\": \"REPRESENTATIVE_NAME\", \"label\": \"대표자명\", \"currentValue\": \"김대표\" },\n" +
                                                     "  { \"fieldKey\": \"COMPANY_NAME\", \"label\": \"사업자등록증 상호\", \"currentValue\": \"(주)코코브라운\" },\n" +
                                                     "  { \"fieldKey\": \"BUSINESS_CONDITION\", \"label\": \"업태\", \"currentValue\": \"도소매\" },\n" +

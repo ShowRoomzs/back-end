@@ -1,5 +1,9 @@
 package showroomz.domain.settlement.service;
 
+import showroomz.domain.message.service.ThreadEventPublisher;
+import showroomz.domain.message.type.ParticipantType;
+import showroomz.domain.message.type.ThreadEventCode;
+import showroomz.global.utils.KoreanJosa;
 import java.time.format.DateTimeFormatter;
 import showroomz.domain.settlement.repository.SettlementRepository;
 import showroomz.domain.settlement.entity.Settlement;
@@ -29,10 +33,15 @@ import java.time.LocalDate;
 public class SettlementNotifier {
 
     private static final DateTimeFormatter MD = DateTimeFormatter.ofPattern("MM.dd");
+    private static final DateTimeFormatter MD_DAY = DateTimeFormatter.ofPattern("MM.dd (E)", java.util.Locale.KOREAN);
+    /** 정산 상세의 증빙 영역으로 가는 알림. */
+    private static final java.util.Set<NotificationType> EVIDENCE_TYPES = java.util.EnumSet.of(
+            NotificationType.TAX_INVOICE_VERIFIED, NotificationType.CASH_RECEIPT_SUBMITTED,
+            NotificationType.CASH_RECEIPT_AUTO_CONFIRMED);
 
     private final SettlementRepository settlementRepository;
     private final NotificationPublisher publisher;
-    private final showroomz.domain.message.service.ThreadEventPublisher threadEvents;
+    private final ThreadEventPublisher threadEvents;
 
     // ------------------------------------------------------------------ 정산
 
@@ -41,12 +50,14 @@ public class SettlementNotifier {
     public void settlementGenerated(Long settlementId) {
         stub("BOTH", "SETTLEMENT_GENERATED", settlementId);
         load(settlementId, s -> {
-            String due = s.getReviewDueAt() == null ? "" : " · " + KstDates.toKst(s.getReviewDueAt()).format(MD) + " 23:59까지 확인할 수 있습니다";
-            toBrand(s, NotificationType.SETTLEMENT_CREATED, NotificationActorType.SYSTEM, null,
-                    "「" + title(s) + "」 정산이 생성되었습니다" + due);
+            toBrand(s, NotificationType.SETTLEMENT_CREATED, "정산 내역이 나왔어요", null,
+                    s.getReviewDueAt() == null ? null : reviewDue(s) + "까지 확인해 주세요");
             toCreator(s, NotificationType.SETTLEMENT_CREATED, NotificationActorType.PLATFORM, null,
                     title(s) + " 공구 정산이 생성됐어요" + (s.getReviewDueAt() == null ? ""
                             : " · " + KstDates.toKst(s.getReviewDueAt()).format(MD) + "까지 확인할 수 있어요"));
+            if (s.getReviewDueAt() != null) {
+                threadEvent(s, ThreadEventCode.SETTLEMENT_CREATED, String.valueOf(s.getId()), groupBuyName(s), reviewDue(s));
+            }
         });
     }
 
@@ -55,9 +66,7 @@ public class SettlementNotifier {
     public void settlementRecalculated(Long settlementId) {
         stub("BOTH", "SETTLEMENT_RECALCULATED", settlementId);
         load(settlementId, s -> {
-            String due = s.getReviewDueAt() == null ? "" : " · " + KstDates.toKst(s.getReviewDueAt()).format(MD) + " 23:59까지 다시 확인할 수 있습니다";
-            toBrand(s, NotificationType.SETTLEMENT_RECALCULATED, NotificationActorType.SYSTEM, null,
-                    "「" + title(s) + "」 정산이 환불로 재계산되었습니다" + due);
+            toBrand(s, NotificationType.SETTLEMENT_RECALCULATED, "정산 금액이 다시 계산됐어요", null, "확인 기간이 다시 시작돼요");
             toCreator(s, NotificationType.SETTLEMENT_RECALCULATED, NotificationActorType.PLATFORM, null,
                     title(s) + " 공구 정산이 환불로 다시 계산됐어요" + (s.getReviewDueAt() == null ? ""
                             : " · " + KstDates.toKst(s.getReviewDueAt()).format(MD) + "까지 확인할 수 있어요"));
@@ -69,22 +78,20 @@ public class SettlementNotifier {
     public void settlementConfirmed(Long settlementId) {
         stub("BOTH", "SETTLEMENT_CONFIRMED", settlementId);
         load(settlementId, s -> {
-            toBrand(s, NotificationType.SETTLEMENT_CONFIRMED, NotificationActorType.SYSTEM, null,
-                    "「" + title(s) + "」 정산이 확정되었습니다 — 지급 예정 %,d원".formatted(s.getBrandPayoutAmount()));
+            toBrand(s, NotificationType.SETTLEMENT_CONFIRMED, "정산이 확정됐어요", null,
+                    s.getPayoutDueDate() == null ? null : s.getPayoutDueDate().format(MD) + "에 지급돼요");
             toCreator(s, NotificationType.SETTLEMENT_CONFIRMED, NotificationActorType.PLATFORM, null,
                     title(s) + " 공구 정산이 확정됐어요 · 지급 예정 %,d원".formatted(s.getCreatorPayoutAmount()));
             if (s.requiresTaxInvoice()) {
                 // 사업자 — 브랜드 앞 세금계산서 파일을 올려 운영팀 확인을 받아야 지급된다(스튜디오 H4 「지급 대기」 · 2026-12-09).
                 toCreator(s, NotificationType.TAX_INVOICE_NEEDED, NotificationActorType.PLATFORM, null,
                         title(s) + " 공구 세금계산서를 발행해 주세요 · 파일을 올리면 확인 후 지급돼요");
-            } else if (s.requiresCashReceipt()) {
-                // 간이과세자(발급 불가 · 2026-12-10) — 브랜드 사업자번호 앞 지출증빙용 현금영수증을 올려 브랜드 확인을 받아야 지급된다.
-                toCreator(s, NotificationType.CASH_RECEIPT_NEEDED, NotificationActorType.PLATFORM, null,
-                        title(s) + " 공구 현금영수증(지출증빙용)을 발급해 주세요 · 파일을 올리면 확인 후 지급돼요");
             }
-            // 1:1 스레드 자동 안내(12-10 2-4) — 증빙이 남으면 할 일.
-            threadEvent(s, showroomz.domain.message.type.ThreadEventCode.SETTLEMENT_CONFIRMED, String.valueOf(s.getId()),
-                    s.requiresTaxInvoice() || s.requiresCashReceipt());
+            // 1:1 스레드 자동 안내(04b E12) — 확정 한 줄, 세금계산서 발행 사업자면 이어서 요청 한 줄(할 일).
+            threadEvent(s, ThreadEventCode.SETTLEMENT_CONFIRMED, String.valueOf(s.getId()), groupBuyName(s));
+            if (s.requiresTaxInvoice()) {
+                threadEvent(s, ThreadEventCode.TAX_INVOICE_REQUESTED, String.valueOf(s.getId()), groupBuyName(s));
+            }
         });
     }
 
@@ -94,19 +101,41 @@ public class SettlementNotifier {
         stub(payee.name(), "SETTLEMENT_PAID", settlementId);
         load(settlementId, s -> {
             if (payee == SettlementPayee.BRAND) {
-                toBrand(s, NotificationType.SETTLEMENT_PAID, NotificationActorType.SYSTEM, null,
-                        "「" + title(s) + "」 정산 %,d원이 지급되었습니다".formatted(s.getBrandPayoutAmount()));
+                String amount = "%,d원".formatted(s.getBrandPayoutAmount());
+                toBrand(s, NotificationType.SETTLEMENT_PAID, "정산금 " + amount + "이 지급됐어요", amount, null);
             } else if (payee == SettlementPayee.CREATOR) {
                 toCreator(s, NotificationType.REWARD_PAID, NotificationActorType.PLATFORM, null,
                         title(s) + " 공구 리워드 %,d원이 지급됐어요".formatted(s.getCreatorPayoutAmount()));
-                threadEvent(s, showroomz.domain.message.type.ThreadEventCode.PAYOUT_COMPLETED, String.valueOf(s.getId()), null);
+                threadEvent(s, ThreadEventCode.PAYOUT_COMPLETED, String.valueOf(s.getId()), groupBuyName(s));
             }
         });
     }
 
-    /** 분배 실패 — 운영자(재분배 M3). */
+    /**
+     * 현금영수증 요청(1222 S-4 ② 지급일) — 간이과세자(발급 불가)는 돈을 받은 뒤 발급한다(1220 S-2). 지급 완료 다음 줄. 실제로 요청할 때만 증빙
+     * 서비스가 부른다(옛 규칙으로 이미 올린 건에는 나가지 않는다). 3일째 · 마지막 날 안내는 {@code NotificationDeadlineNoticeService}.
+     */
+    @Transactional(readOnly = true)
+    public void cashReceiptRequested(Long settlementId, Long documentId, LocalDate submitDueDate) {
+        stub("CREATOR", "CASH_RECEIPT_REQUESTED", settlementId);
+        String due = submitDueDate.format(MD) + "까지";
+        load(settlementId, s -> {
+            publisher.publish(NotificationCommand.toCreator(s.getCreatorId(), NotificationType.CASH_RECEIPT_NEEDED)
+                    .actorType(NotificationActorType.PLATFORM).title("현금영수증을 올려 주세요").body(title(s) + " · " + due)
+                    .targetType(NotificationTargetType.SETTLEMENT).targetId(s.getId())
+                    .dedupKey("CASH_RECEIPT_NEEDED:" + documentId).build());
+            threadEvent(s, ThreadEventCode.CASH_RECEIPT_REQUESTED, String.valueOf(s.getId()), groupBuyName(s), due);
+        });
+    }
+
+    /** 분배 실패 — 운영자(재분배 M3). 브랜드 몫이면 브랜드에게도 「정산금을 지급하지 못했어요」(1220 Y-23). */
+    @Transactional(readOnly = true)
     public void payoutFailed(Long settlementId, SettlementPayee payee) {
         stub("ADMIN", "PAYOUT_FAILED:" + payee.name(), settlementId);
+        if (payee == SettlementPayee.BRAND) {
+            load(settlementId, s -> toBrand(s, NotificationType.SETTLEMENT_PAYOUT_FAILED, "정산금을 지급하지 못했어요", null,
+                    "정산 계좌를 확인해 주세요"));
+        }
     }
 
     // ------------------------------------------------------------------ PG 지급대행(60 이니시스 전환 계획서 D-6 · D-8 · D-9)
@@ -181,43 +210,58 @@ public class SettlementNotifier {
         stub("ADMIN", "PAYOUT_CHECK_REQUIRED:" + payee.name() + ":" + code, settlementId);
     }
 
+    @Transactional(readOnly = true)
     public void taxInvoiceSubmitted(Long settlementId) {
         stub("ADMIN", "TAX_INVOICE_SUBMITTED", settlementId);
+        load(settlementId, s -> threadEvent(s, ThreadEventCode.TAX_INVOICE_SUBMITTED, perOccurrence(s), groupBuyName(s)));
     }
 
     @Transactional(readOnly = true)
     public void taxInvoiceVerified(Long settlementId) {
         stub("CREATOR", "TAX_INVOICE_VERIFIED", settlementId);
-        load(settlementId, s -> toCreator(s, NotificationType.TAX_INVOICE_VERIFIED, NotificationActorType.PLATFORM,
-                null, title(s) + " 공구 세금계산서가 확인됐어요 · 지급 예정일에 입금돼요"));
+        load(settlementId, s -> {
+            toCreator(s, NotificationType.TAX_INVOICE_VERIFIED, NotificationActorType.PLATFORM,
+                    null, title(s) + " 공구 세금계산서가 확인됐어요 · 지급 예정일에 입금돼요");
+            // 세금계산서를 받는 쪽은 브랜드다 — 브랜드도 증빙에서 볼 수 있다(1220 Y-23 ③).
+            toBrand(s, NotificationType.TAX_INVOICE_VERIFIED, "세금계산서가 확인됐어요", null, "증빙에서 볼 수 있어요");
+            threadEvent(s, ThreadEventCode.TAX_INVOICE_VERIFIED, String.valueOf(s.getId()), groupBuyName(s));
+        });
     }
 
     @Transactional(readOnly = true)
     public void taxInvoiceRejected(Long settlementId) {
         stub("CREATOR", "TAX_INVOICE_REJECTED", settlementId);
-        load(settlementId, s -> toCreator(s, NotificationType.TAX_INVOICE_REJECTED, NotificationActorType.OPERATOR,
-                null, title(s) + " 공구 세금계산서가 반려됐어요 · 사유를 확인하고 다시 올려 주세요"));
+        load(settlementId, s -> {
+            toCreator(s, NotificationType.TAX_INVOICE_REJECTED, NotificationActorType.OPERATOR,
+                    null, title(s) + " 공구 세금계산서가 반려됐어요 · 사유를 확인하고 다시 올려 주세요");
+            threadEvent(s, ThreadEventCode.TAX_INVOICE_REJECTED, perOccurrence(s), groupBuyName(s));
+        });
     }
 
     /** 현금영수증 제출(2026-12-10 2-2) — 브랜드가 확인한다. 반려가 없으면 2영업일 뒤 자동 확인. */
     @Transactional(readOnly = true)
-    public void cashReceiptSubmitted(Long settlementId) {
+    public void cashReceiptSubmitted(Long settlementId, java.time.LocalDateTime autoConfirmAt) {
         stub("BRAND", "CASH_RECEIPT_SUBMITTED", settlementId);
         load(settlementId, s -> {
-            toBrand(s, NotificationType.CASH_RECEIPT_SUBMITTED, NotificationActorType.SYSTEM, null,
-                    "「" + title(s) + "」 인플루언서가 현금영수증을 제출했습니다 — 확인해 주세요(반려가 없으면 2영업일 뒤 자동 확인)");
+            toBrandByCreator(s, NotificationType.CASH_RECEIPT_SUBMITTED, " 현금영수증을 올렸어요",
+                    autoConfirmAt == null ? "확인해 주세요"
+                            : KstDates.toKst(autoConfirmAt).format(MD_DAY) + "까지 확인해 주세요");
             // 반려 뒤 다시 제출할 수 있어 제출마다 한 줄.
-            threadEvent(s, showroomz.domain.message.type.ThreadEventCode.CASH_RECEIPT_SUBMITTED, s.getId() + "-" + System.currentTimeMillis(), null);
+            threadEvent(s, ThreadEventCode.CASH_RECEIPT_SUBMITTED, perOccurrence(s), groupBuyName(s));
         });
     }
 
+    /** @param auto 브랜드가 2영업일 안에 답하지 않아 자동 확인됐는가 — 그때만 브랜드에게도 알린다(1220 Y-23) */
     @Transactional(readOnly = true)
-    public void cashReceiptConfirmed(Long settlementId) {
+    public void cashReceiptConfirmed(Long settlementId, boolean auto) {
         stub("CREATOR", "CASH_RECEIPT_CONFIRMED", settlementId);
         load(settlementId, s -> {
             toCreator(s, NotificationType.CASH_RECEIPT_CONFIRMED, NotificationActorType.PLATFORM,
-                    null, title(s) + " 공구 현금영수증이 확인됐어요 · 지급 예정일에 입금돼요");
-            threadEvent(s, showroomz.domain.message.type.ThreadEventCode.CASH_RECEIPT_CONFIRMED, String.valueOf(s.getId()), null);
+                    null, title(s) + " 공구 현금영수증이 확인됐어요");
+            if (auto) {
+                toBrand(s, NotificationType.CASH_RECEIPT_AUTO_CONFIRMED, "현금영수증이 자동으로 확인됐어요", null, "2영업일이 지났어요");
+            }
+            threadEvent(s, ThreadEventCode.CASH_RECEIPT_CONFIRMED, String.valueOf(s.getId()), groupBuyName(s));
         });
     }
 
@@ -227,17 +271,17 @@ public class SettlementNotifier {
         load(settlementId, s -> {
             toCreator(s, NotificationType.CASH_RECEIPT_REJECTED, NotificationActorType.SYSTEM,
                     null, title(s) + " 공구 현금영수증이 반려됐어요 · 사유를 확인하고 다시 올려 주세요");
-            threadEvent(s, showroomz.domain.message.type.ThreadEventCode.CASH_RECEIPT_REJECTED, s.getId() + "-" + System.currentTimeMillis(), null);
+            threadEvent(s, ThreadEventCode.CASH_RECEIPT_REJECTED, perOccurrence(s), groupBuyName(s));
         });
     }
 
     /** 차감 발생 — 해당 측 「다음 정산에서 {amount}원이 차감됩니다」(§41-7 사전 고지). */
     @Transactional(readOnly = true)
-    public void clawbackRegistered(Long originSettlementId, String clawbackNumber) {
+    public void clawbackRegistered(Long originSettlementId, String clawbackNumber, long refundAmount) {
         // 인플루언서 리워드는 차감하지 않는다(12-03_1 G-3) — 브랜드에게만 알린다.
         stub("BRAND", "CLAWBACK_REGISTERED:" + clawbackNumber, originSettlementId);
-        load(originSettlementId, s -> toBrand(s, NotificationType.CLAWBACK_APPLIED, NotificationActorType.SYSTEM, null,
-                "「" + title(s) + "」 구매확정 후 환불이 생겨 다음 정산에서 차감됩니다"));
+        load(originSettlementId, s -> toBrand(s, NotificationType.CLAWBACK_APPLIED, "다음 정산에서 빼는 금액이 생겼어요", null,
+                "정산 뒤 환불 %,d원".formatted(refundAmount)));
     }
 
     // ------------------------------------------------------------------ 조정 협의(이슈 스레드 설계서 8-2)
@@ -246,9 +290,13 @@ public class SettlementNotifier {
     public void adjustmentRequested(Long settlementId, String to) {
         stub(to, "ADJUSTMENT_REQUESTED", settlementId);
         load(settlementId, s -> {
-            if ("SELLER".equals(to) || "BRAND".equals(to)) {
-                toBrand(s, NotificationType.ADJUSTMENT_REQUESTED, NotificationActorType.CREATOR, s.getCreator().getShowroomName(),
-                        "「" + title(s) + "」 정산 조정을 요청했습니다 — 내 응답이 필요합니다");
+            boolean toBrand = "SELLER".equals(to) || "BRAND".equals(to);
+            // 이슈 스레드가 열렸다(04b E11) — 응답할 쪽에게만 할 일이다. 요청 사유 · 금액은 이슈 스레드에만 있다.
+            threadEvents.publishPairFor(s.getMarketId(), s.getCreatorId(), ThreadEventCode.ADJUSTMENT_REQUESTED,
+                    toBrand ? ParticipantType.SELLER : ParticipantType.CREATOR, s.getId(), s.getSettlementNumber(),
+                    perOccurrence(s));
+            if (toBrand) {
+                toBrandByCreator(s, NotificationType.ADJUSTMENT_REQUESTED, " 정산 조정을 요청했어요", null);
             } else {
                 toCreator(s, NotificationType.ADJUSTMENT_REQUESTED, NotificationActorType.BRAND, s.getMarket().getMarketName(),
                         title(s) + " 공구 정산 조정을 요청했어요 · 응답해 주세요");
@@ -257,12 +305,11 @@ public class SettlementNotifier {
     }
 
     @Transactional(readOnly = true)
-    public void adjustmentCountered(Long settlementId, String to) {
+    public void adjustmentCountered(Long settlementId, String to, long rewardAmount) {
         stub(to, "ADJUSTMENT_COUNTERED", settlementId);
         load(settlementId, s -> {
             if ("SELLER".equals(to) || "BRAND".equals(to)) {
-                toBrand(s, NotificationType.ADJUSTMENT_COUNTERED, NotificationActorType.CREATOR, s.getCreator().getShowroomName(),
-                        "「" + title(s) + "」 정산 조정에 다른 금액을 제안했습니다");
+                toBrandByCreator(s, NotificationType.ADJUSTMENT_COUNTERED, " 다른 금액을 제안했어요", "%,d원".formatted(rewardAmount));
             } else {
                 toCreator(s, NotificationType.ADJUSTMENT_COUNTERED, NotificationActorType.BRAND, s.getMarket().getMarketName(),
                         title(s) + " 공구 정산 조정에 다른 금액을 제안했어요");
@@ -274,10 +321,8 @@ public class SettlementNotifier {
     public void adjustmentRejected(Long settlementId, String to) {
         stub(to, "ADJUSTMENT_REJECTED", settlementId);
         load(settlementId, s -> {
-            if ("SELLER".equals(to) || "BRAND".equals(to)) {
-                toBrand(s, NotificationType.ADJUSTMENT_REJECTED, NotificationActorType.CREATOR, s.getCreator().getShowroomName(),
-                        "「" + title(s) + "」 정산 조정 제안에 반대했습니다");
-            } else {
+            // 브랜드에게는 보내지 않는다(1220 Y-23 ④) — 조정 「반대」는 폐기됐고(12-09) 지금은 부르는 곳도 409 로 막혀 있다.
+            if (!"SELLER".equals(to) && !"BRAND".equals(to)) {
                 toCreator(s, NotificationType.ADJUSTMENT_REJECTED, NotificationActorType.BRAND, s.getMarket().getMarketName(),
                         title(s) + " 공구 정산 조정 제안에 반대했어요");
             }
@@ -288,7 +333,7 @@ public class SettlementNotifier {
     public void adjustmentAgreed(Long settlementId) {
         stub("BOTH", "ADJUSTMENT_AGREED", settlementId);
         load(settlementId, s -> {
-            toBrand(s, NotificationType.ADJUSTMENT_AGREED, NotificationActorType.SYSTEM, null, "「" + title(s) + "」 정산 조정이 합의되었습니다");
+            toBrand(s, NotificationType.ADJUSTMENT_AGREED, "정산 조정이 합의됐어요", "합의", null);
             toCreator(s, NotificationType.ADJUSTMENT_AGREED, NotificationActorType.PLATFORM, null, title(s) + " 공구 정산 조정이 합의됐어요");
         });
     }
@@ -297,7 +342,7 @@ public class SettlementNotifier {
     public void adjustmentDeadlineD1(Long settlementId) {
         stub("BOTH", "ADJUSTMENT_DEADLINE_D1", settlementId);
         load(settlementId, s -> {
-            toBrand(s, NotificationType.ADJUSTMENT_DEADLINE_D1, NotificationActorType.SYSTEM, null, "「" + title(s) + "」 정산 조정 합의 기한이 내일입니다");
+            toBrand(s, NotificationType.ADJUSTMENT_DEADLINE_D1, "조정 합의 기한이 내일까지예요", null, null);
             toCreator(s, NotificationType.ADJUSTMENT_DEADLINE_D1, NotificationActorType.PLATFORM, null, title(s) + " 공구 정산 조정 합의 기한이 내일이에요");
         });
     }
@@ -306,7 +351,7 @@ public class SettlementNotifier {
     public void adjustmentExpired(Long settlementId) {
         stub("BOTH", "ADJUSTMENT_EXPIRED", settlementId);
         load(settlementId, s -> {
-            toBrand(s, NotificationType.ADJUSTMENT_EXPIRED, NotificationActorType.SYSTEM, null, "「" + title(s) + "」 정산 조정 합의 기한이 지나 원래 금액으로 확정되었습니다");
+            toBrand(s, NotificationType.ADJUSTMENT_EXPIRED, "합의 기한이 지나 원래 금액으로 확정됐어요", null, null);
             toCreator(s, NotificationType.ADJUSTMENT_EXPIRED, NotificationActorType.PLATFORM, null, title(s) + " 공구 정산 조정 합의 기한이 지나 원래 금액으로 확정됐어요");
         });
     }
@@ -320,15 +365,28 @@ public class SettlementNotifier {
                 toCreator(s, NotificationType.ADJUSTMENT_WITHDRAWN, NotificationActorType.PLATFORM, null,
                         title(s) + " 공구 정산 조정 요청이 철회되어 원래 금액으로 확정됐어요");
             } else {
-                toBrand(s, NotificationType.ADJUSTMENT_WITHDRAWN, NotificationActorType.SYSTEM, null,
-                        "「" + title(s) + "」 정산 조정 요청이 철회되어 원래 금액으로 확정되었습니다");
+                toBrandByCreator(s, NotificationType.ADJUSTMENT_WITHDRAWN, " 조정 요청을 거둬들였어요", null);
             }
         });
     }
 
-    /** 1:1 스레드 자동 안내(12-10 2-4) — 문장에 수치를 넣지 않는다. 링크 = 정산. */
-    private void threadEvent(Settlement s, showroomz.domain.message.type.ThreadEventCode code, String dedupKey, Boolean actionable) {
-        threadEvents.publishPair(s.getMarketId(), s.getCreatorId(), code, s.getId(), s.getSettlementNumber(), dedupKey, actionable);
+    /** 1:1 스레드 자동 안내(04b W4 E10 ~ E14) — 문장에 수치를 넣지 않는다. 링크 = 정산. */
+    private void threadEvent(Settlement s, ThreadEventCode code, String dedupKey, Object... args) {
+        threadEvents.publishPair(s.getMarketId(), s.getCreatorId(), code, s.getId(), s.getSettlementNumber(), dedupKey, args);
+    }
+
+    /** 반려 뒤 다시 제출처럼 되풀이될 수 있는 사건 — 일어날 때마다 한 줄. */
+    private static String perOccurrence(Settlement s) {
+        return s.getId() + "-" + System.currentTimeMillis();
+    }
+
+    private static String groupBuyName(Settlement s) {
+        return ThreadEventPublisher.groupBuyName(s.getContract() == null ? null : s.getContract().getTitle(),
+                s.getSettlementNumber());
+    }
+
+    private static String reviewDue(Settlement s) {
+        return KstDates.toKst(s.getReviewDueAt()).format(MD);
     }
 
     private static void stub(String to, String event, Long settlementId) {
@@ -345,9 +403,27 @@ public class SettlementNotifier {
         }
     }
 
-    private void toBrand(Settlement s, NotificationType type, NotificationActorType actor, String actorName, String title) {
+    /**
+     * 브랜드 — 해요체 제목 한 줄 + 보조 줄 「{공구명} · {할 일}」(시안 22 알림 N6 · 1220 Y-23).
+     *
+     * @param emphasis 제목에서 굵게 할 낱말(금액 · 결과). 없으면 null
+     * @param tail     공구명 뒤에 붙일 말. 없으면 null
+     */
+    private void toBrand(Settlement s, NotificationType type, String title, String emphasis, String tail) {
+        publishToBrand(s, type, NotificationActorType.SYSTEM, null, title, emphasis, tail);
+    }
+
+    private void toBrandByCreator(Settlement s, NotificationType type, String predicate, String tail) {
+        String creator = s.getCreator().getShowroomName();
+        publishToBrand(s, type, NotificationActorType.CREATOR, creator, KoreanJosa.iGa(creator) + predicate, creator, tail);
+    }
+
+    private void publishToBrand(Settlement s, NotificationType type, NotificationActorType actor, String actorName,
+                                String title, String emphasis, String tail) {
         publisher.publish(NotificationCommand.toSeller(s.getMarketId(), type).actorType(actor).actorName(actorName)
-                .title(title).targetType(target(type)).targetId(s.getId()).build());
+                .title(title).emphasis(emphasis).body(tail == null ? title(s) : title(s) + " · " + tail)
+                .targetType(target(type)).targetId(s.getId())
+                .targetSub(EVIDENCE_TYPES.contains(type) ? "EVIDENCE" : null).build());
     }
 
     private void toCreator(Settlement s, NotificationType type, NotificationActorType actor, String actorName, String title) {

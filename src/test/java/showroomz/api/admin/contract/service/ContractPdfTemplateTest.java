@@ -64,25 +64,36 @@ class ContractPdfTemplateTest {
         String html = template().render(fixture(10, fee ? 1500000 : 0, preReview, true, secondary, fixed, business));
         var doc = Jsoup.parse(html);
         assertThat(doc.select("script")).isEmpty();
-        assertThat(doc.text()).contains("4,341", "CTR-20260923-001", "미확정: 주소 수집 필요").doesNotContain("not-a-postal-address", "CTR-20260813-017", "글로우랩", "전 6면");
-        assertThat(doc.select("tr").stream().filter(e -> e.text().contains("계약 상품")).count()).isEqualTo(10);
-        // 제5조 옵션 하위 행(생성규격 v0.2) — 첫 상품 2행 + 나머지 9상품 1행씩. 옵션 없는 상품은 「단품」으로 적는다.
+        assertThat(doc.text()).contains("CTR-20260923-001", "미확정: 주소 수집 필요", "양식 v1.5")
+                .doesNotContain("not-a-postal-address", "CTR-20260813-017", "글로우랩");
+        // 제5조 옵션 행(양식 v1.5) — 첫 상품 2행 + 나머지 9상품 1행씩. 옵션 없는 상품은 「단품」으로 적는다.
         assertThat(doc.select("tr.opt").size()).isEqualTo(11);
         assertThat(doc.select("tr.opt").get(1).text()).contains("2개 세트", "100");
-        assertThat(doc.select("tr.opt").get(2).text()).contains("단품", "300");
-        assertThat(doc.text()).contains("상품의 옵션별로");
+        assertThat(doc.select("tr.opt").get(2).text()).contains("계약 상품 2", "단품", "300");
         assertThat(doc.select(".ack").size()).isEqualTo(fee ? 1 : 0);
-        assertThat(doc.text().contains("초안을 플랫폼")).isEqualTo(preReview);
-        assertThat(doc.text().contains("활용 기간이 만료된 후")).isEqualTo(secondary && fixed);
-        assertThat(doc.text().contains("기간의 정함 없이 활용할 수 있다")).isEqualTo(secondary && !fixed);
+        assertThat(doc.text().contains("일백오십만")).isEqualTo(fee);
+        assertThat(doc.select("td.c").eachText()).contains(preReview ? "있음" : "없음", secondary ? "허용" : "불허");
+        assertThat(doc.select("td.c").eachText().contains("12개월")).isEqualTo(secondary && fixed);
+        assertThat(doc.select("td.c").eachText().contains("무기한")).isEqualTo(secondary && !fixed);
         assertThat(doc.text().contains("해당 없음 (개인)")).isEqualTo(!business);
-        assertThat(doc.select(".page").last().text()).contains("서 명 란");
+        // 배포 전 계약 — 게시 유지 · 샘플 칸이 비어 있으면 「[미입력]」으로 드러낸다(61 수정계획 D14).
+        assertThat(doc.select("td.c").eachText()).contains("[미입력]");
+        assertThat(doc.select(".signpage").text()).contains("서 명 란");
     }
 
     @Test void zeroFeeAndBlankNoteRemoveCorrespondingClauses() {
         var doc = Jsoup.parse(template().render(fixture(1, 0, false, false, false, true, false)));
-        assertThat(doc.text()).contains("본 계약에는 고정 지급비가 없다.", "허용하지 아니한다").doesNotContain("초안을 플랫폼", "활용 기간이 만료된 후");
+        assertThat(doc.text()).contains("고정 지급비 금 없음을 지급한다", "불허").doesNotContain("일백오십만");
         assertThat(doc.select(".ack")).isEmpty();
+    }
+
+    @Test void printsAgreementTermsAndContractSignedTrigger() {
+        Contract c = fixture(1, 1500000, false, false, true, true, false);
+        c.updateAgreementTerms(60, true, "본품 1개 · 미니 1개", "자사 상세페이지 · 인스타 광고");
+        var doc = Jsoup.parse(template().render(c));
+        assertThat(doc.select("td.c").eachText()).contains("60일", "제공").doesNotContain("[미입력]");
+        assertThat(doc.text()).contains("본품 1개 · 미니 1개", "자사 상세페이지 · 인스타 광고",
+                FixedFeeTrigger.GROUP_BUY_ENDED.getPrintText());
     }
 
     @Test void spellsAmountsWithoutRounding() {

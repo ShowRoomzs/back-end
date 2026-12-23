@@ -637,7 +637,7 @@ class SettlementInicisSeamScenarioIntegrationTest extends SettlementTestSupport 
     // ================================================================== IN-10 · IN-11
 
     @Test
-    @DisplayName("IN-10 대표자 생년월일 없는 브랜드 확정 → BLOCKED(PARTNER_PROFILE_INCOMPLETE) · 파트너센터에서 입력(값은 내리지 않음) → 배치 앞단이 서브몰 등록 · 해제")
+    @DisplayName("IN-10 대표자 생년월일 없는 브랜드 확정 → BLOCKED(PARTNER_PROFILE_INCOMPLETE) · 파트너센터에서 입력 → 배치 앞단이 서브몰 등록 · 해제")
     void missingBirthdateBlocksUntilEntered() throws Exception {
         readyForInicis();
         jdbc.update("UPDATE seller SET representative_birthdate_enc = NULL WHERE seller_id = ?", brand.seller().getId());
@@ -658,6 +658,11 @@ class SettlementInicisSeamScenarioIntegrationTest extends SettlementTestSupport 
                         .jsonPath("$.representativeBirthdateRegistered").value(true));
         sellerPatch("/v1/seller/basic-info/business", Map.of("taxEmail", "tax@glowlab.example",
                 "representativeBirthdate", "1985-02-30")).andExpect(status().isBadRequest());
+        // 등록된 뒤에는 변경 요청으로만 바꾼다 — 같은 값은 그대로 통과(1220 V-4)
+        sellerPatch("/v1/seller/basic-info/business", Map.of("taxEmail", "tax@glowlab.example",
+                "representativeBirthdate", "1990-01-02")).andExpect(status().isBadRequest());
+        sellerPatch("/v1/seller/basic-info/business", Map.of("taxEmail", "tax@glowlab.example",
+                "representativeBirthdate", "1985-03-14")).andExpect(status().isNoContent());
 
         assertThat(payoutService.releaseBlocked(LocalDate.now())).isEqualTo(1);
         assertThat(payout(s.getId(), SettlementPayee.BRAND).getStatus()).isEqualTo(PayoutStatus.SCHEDULED);

@@ -186,6 +186,8 @@ public class AdminRefundAssembler {
             return null;
         }
         return freightAdjustmentRepository.findByClaimCollectionIdOrderByIdAsc(collectionId).stream()
+                // 차감만 되돌린 귀책 변경(고정 금액 주문)은 오간 운임이 없다.
+                .filter(row -> row.getAmount() != 0 || showroomz.domain.order.service.OrderClaimService.freightRefundOf(row) != 0)
                 .reduce((first, second) -> second)
                 .map(row -> new AdminTransactionDto.RefundFreightAdjustment(row.getDirection(),
                         row.getDirection() == showroomz.domain.order.type.FreightAdjustmentDirection.REFUND_CONSUMER

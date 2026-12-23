@@ -11,16 +11,29 @@ import showroomz.domain.settlement.adjustment.type.AdjustmentTurn;
 import showroomz.domain.settlement.adjustment.type.SettlementParty;
 import showroomz.domain.settlement.entity.SettlementHistory;
 import showroomz.domain.settlement.entity.SettlementPayout;
+import showroomz.domain.settlement.entity.SettlementTaxDocument;
 import showroomz.domain.settlement.repository.SettlementHistoryRepository;
 import showroomz.domain.settlement.repository.SettlementItemRepository;
 import showroomz.domain.settlement.repository.SettlementPayoutRepository;
+import showroomz.domain.settlement.repository.SettlementTaxDocumentRepository;
+import showroomz.domain.settlement.entity.Settlement;
+import showroomz.domain.settlement.service.SettlementSchedule;
+import showroomz.domain.settlement.type.PayoutBlockReason;
+import showroomz.domain.settlement.type.PayoutFailureReason;
+import showroomz.domain.settlement.type.PayoutStatus;
+import showroomz.domain.settlement.type.SettlementConfirmReason;
 import showroomz.domain.settlement.type.SettlementEventType;
+import showroomz.global.config.properties.SettlementProperties;
+import showroomz.global.utils.KstDates;
 import showroomz.domain.settlement.type.SettlementPayee;
 import showroomz.domain.settlement.type.SettlementStatus;
+import showroomz.domain.settlement.type.TaxDocumentStatus;
+import showroomz.domain.settlement.type.TaxDocumentType;
 import showroomz.global.utils.PersonalDataCipher;
 import showroomz.global.utils.SettlementAccountMasker;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumMap;
@@ -47,6 +60,110 @@ public class SettlementPartyViews {
     private final SettlementHistoryRepository historyRepository;
     private final PersonalDataCipher cipher;
     private final SettlementAdjustmentReader adjustmentReader;
+    private final SettlementSchedule schedule;
+    private final SettlementProperties properties;
+    private final SettlementTaxDocumentRepository documentRepository;
+
+    /** 정산 상태가 지급 단계(확정 뒤)인지 — 이때만 수취자 화면 상태를 내 몫 지급 행에서 읽는다. */
+    private static final java.util.Set<SettlementStatus> PAYOUT_STAGE = java.util.EnumSet.of(
+            SettlementStatus.PAYOUT_SCHEDULED, SettlementStatus.PAID, SettlementStatus.PAYOUT_FAILED);
+
+    /**
+     * 수취자 화면 상태 — 확정 뒤에는 <b>내 몫 지급 결과</b>로 읽는다(수정요청 Y-14 · Z-8 ③). 정산 저장 상태는 하나라도 실패면
+     * PAYOUT_FAILED 라, 인플루언서 몫만 실패해도 이미 돈을 받은 브랜드에게 「지급 실패」로 보였다. 어드민은 저장 상태 그대로 본다.
+     * <ul>
+     *   <li>내 행 실패 → PAYOUT_FAILED</li>
+     *   <li>내 행 지급 완료 · 지급 대상 아님 → PAID</li>
+     *   <li>그 밖(예정 · 처리 중 · 보류) → PAYOUT_SCHEDULED</li>
+     * </ul>
+     * 확정 전 · 내 행이 없으면 저장 상태 그대로. 목록 필터 · 상태 칩 숫자도 같은 규칙이다({@code SettlementRepositoryImpl#partyStatusIn}).
+     */
+    public static SettlementStatus viewerStatus(SettlementStatus stored, PayoutStatus mine) {
+        if (!PAYOUT_STAGE.contains(stored) || mine == null) {
+            return stored;
+        }
+        if (mine == PayoutStatus.FAILED) {
+            return SettlementStatus.PAYOUT_FAILED;
+        }
+        if (mine.isSettled() || stored == SettlementStatus.PAID) {
+            return SettlementStatus.PAID;
+        }
+        return SettlementStatus.PAYOUT_SCHEDULED;
+    }
+
+    public static SettlementStatus viewerStatus(Settlement settlement, SettlementPayout mine) {
+        return viewerStatus(settlement.getStatus(), mine == null ? null : mine.getStatus());
+    }
+
+    /**
+     * 목록 행의 현금영수증(1222 S-4) — 정산 id 별. 대상이 아니면 키가 없다. 옛 규칙으로 확정 때 만들어져 아직 요청 전인 문서(기한 없는 입력 대기)도
+     * 뺀다 — 인플루언서 몫이 지급되면 기한이 채워진다.
+     */
+    public Map<Long, SettlementPartyDto.CashReceiptSummary> cashReceiptsOf(Collection<Long> settlementIds) {
+        if (settlementIds.isEmpty()) {
+            return Map.of();
+        }
+        LocalDate today = KstDates.today();
+        Map<Long, SettlementPartyDto.CashReceiptSummary> summaries = new HashMap<>();
+        for (SettlementTaxDocument d : documentRepository.findBySettlementIdInAndType(settlementIds,
+                TaxDocumentType.CREATOR_CASH_RECEIPT)) {
+            if (d.getStatus() == TaxDocumentStatus.PENDING_INPUT && d.getDueDate() == null) {
+                continue;
+            }
+            summaries.put(d.getSettlementId(), new SettlementPartyDto.CashReceiptSummary(d.getStatus().name(),
+                    d.getDueDate(), d.isSubmitOverdue(today),
+                    d.getStatus() == TaxDocumentStatus.SUBMITTED ? d.getAutoConfirmAt() : null));
+        }
+        return summaries;
+    }
+
+    /** 내 몫 지급 실패 블록 — 내 행이 실패일 때만. */
+    public static SettlementPartyDto.PayoutFailure payoutFailure(SettlementPayout mine) {
+        if (mine == null || mine.getStatus() != PayoutStatus.FAILED) {
+            return null;
+        }
+        PayoutFailureReason reason = PayoutFailureReason.of(mine.getFailCode());
+        return new SettlementPartyDto.PayoutFailure(mine.getFailedAt(), mine.getAmount(), reason.name(), reason.getLabel());
+    }
+
+    /**
+     * 지급 예정일 + 기준 문장(수정요청 Z-11 · AA-10). 확인 중은 확인 마감 다음 날(자동 확정 배치가 마감 직후 돈다) + N영업일로 미리 계산한다.
+     * 조정 협의 · 증빙 확인 전은 날짜를 모른다 — 문장만. 지급 완료 · 실패 · 0원이면 null.
+     */
+    public SettlementPartyDto.PayoutForecast payoutForecast(Settlement s, SettlementPayout mine) {
+        int days = properties.getPayoutBusinessDays();
+        if (s.getStatus() == SettlementStatus.REVIEWING) {
+            LocalDate autoConfirmDate = s.getReviewDueAt() == null ? null : KstDates.toKstDate(s.getReviewDueAt()).plusDays(1);
+            return new SettlementPartyDto.PayoutForecast(autoConfirmDate == null ? null : schedule.payoutDueDate(autoConfirmDate),
+                    "AUTO_CONFIRMED", "자동 확정일 + %d영업일".formatted(days));
+        }
+        if (s.getStatus() == SettlementStatus.ADJUSTING) {
+            return new SettlementPartyDto.PayoutForecast(null, "AGREED", "합의로 확정된 날 + %d영업일".formatted(days));
+        }
+        if (mine == null) {
+            return null;
+        }
+        if (mine.getStatus() == PayoutStatus.BLOCKED) {
+            if (PayoutBlockReason.TAX_INVOICE_UNVERIFIED.name().equals(mine.getFailCode())) {
+                return new SettlementPartyDto.PayoutForecast(null, "TAX_INVOICE_VERIFIED", "발행 확인일 + %d영업일".formatted(days));
+            }
+            if (PayoutBlockReason.CASH_RECEIPT_UNCONFIRMED.name().equals(mine.getFailCode())) {
+                return new SettlementPartyDto.PayoutForecast(null, "CASH_RECEIPT_CONFIRMED", "현금영수증 확인일 + %d영업일".formatted(days));
+            }
+            return null;
+        }
+        if (mine.getStatus() != PayoutStatus.SCHEDULED && mine.getStatus() != PayoutStatus.REQUESTED) {
+            return null;
+        }
+        SettlementConfirmReason reason = s.getConfirmReason();
+        if (reason == SettlementConfirmReason.AUTO) {
+            return new SettlementPartyDto.PayoutForecast(mine.getDueDate(), "AUTO_CONFIRMED", "자동 확정일 + %d영업일".formatted(days));
+        }
+        if (reason == SettlementConfirmReason.AGREED) {
+            return new SettlementPartyDto.PayoutForecast(mine.getDueDate(), "AGREED", "합의로 확정된 날 + %d영업일".formatted(days));
+        }
+        return new SettlementPartyDto.PayoutForecast(mine.getDueDate(), "CONFIRMED", "확정된 날 + %d영업일".formatted(days));
+    }
 
     /** 상품별 리워드율 — 「상품별」 주석용. */
     public record RewardRate(String productName, BigDecimal rate) {
@@ -149,7 +266,7 @@ public class SettlementPartyViews {
         return viewer == SettlementParty.CREATOR ? null : maxRewardAmount;
     }
 
-    /** 상태 칩 숫자 — 분배 실패도 따로 센다(2026-11-10). 0 인 상태도 키가 있다. */
+    /** 상태 칩 숫자 — 지급 실패도 따로 센다(2026-11-10). 내 몫 지급 결과 기준(Y-14 · Z-8). 0 인 상태도 키가 있다. */
     public static Map<SettlementStatus, Long> partyStatusCounts(List<Object[]> rows) {
         Map<SettlementStatus, Long> counts = new LinkedHashMap<>();
         for (SettlementStatus status : List.of(SettlementStatus.REVIEWING, SettlementStatus.ADJUSTING,
@@ -157,8 +274,9 @@ public class SettlementPartyViews {
             counts.put(status, 0L);
         }
         for (Object[] row : rows) {
-            SettlementStatus status = ((SettlementStatus) row[0]).toPartyStatus();
-            counts.merge(status, ((Number) row[1]).longValue(), Long::sum);
+            // [정산 상태, 내 몫 지급 상태(없으면 null), 건수] — 화면 상태는 내 몫 결과로 센다(viewerStatus).
+            SettlementStatus status = viewerStatus((SettlementStatus) row[0], (PayoutStatus) row[1]);
+            counts.merge(status, ((Number) row[2]).longValue(), Long::sum);
         }
         return counts;
     }

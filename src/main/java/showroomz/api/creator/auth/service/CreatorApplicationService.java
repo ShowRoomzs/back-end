@@ -65,6 +65,7 @@ public class CreatorApplicationService {
     private final CreatorApplicationHistoryRepository applicationHistoryRepository;
     private final SellerRepository sellerRepository;
     private final TermsConsentRecorder termsConsentRecorder;
+    private final showroomz.domain.proposal.service.ProposalInviteService proposalInviteService;
 
     @Transactional
     public void apply(Long userId, CreatorApplicationRequest request) {
@@ -110,6 +111,11 @@ public class CreatorApplicationService {
         choices.put(TermsType.MARKETING_CONSENT, marketing);
         termsConsentRecorder.record(TermsTarget.INFLUENCER, userId, TermsConsentContext.CREATOR_APPLICATION,
                 application.getId(), choices, LocalDateTime.now());
+
+        // 제안 초대 링크로 들어온 신청(61 설계서 6-5) — 묶을 수 없으면 초대만 무시한다(신청은 막지 않음).
+        if (request.getInviteCode() != null && !request.getInviteCode().isBlank()) {
+            proposalInviteService.onApplicationSubmitted(application, request.getInviteCode(), LocalDateTime.now());
+        }
     }
 
     /**
@@ -338,10 +344,14 @@ public class CreatorApplicationService {
                 .processorEmail(processorEmail)
                 .build());
 
+        // 초대로 묶인 제안 → 연결 요청 자동 생성(61 설계서 6-5) — 새 creator_id 가 있어야 하고, 메일에 브랜드명을 넣으므로 메일 앞.
+        List<String> proposalBrands = proposalInviteService.onApplicationApproved(application, creator, LocalDateTime.now());
+
         mailService.sendCreatorApprovalEmail(
                 application.getBusinessEmail(),
                 user.getNickname(),
-                application.getProcessedAt()
+                application.getProcessedAt(),
+                proposalBrands
         );
     }
 
@@ -387,6 +397,9 @@ public class CreatorApplicationService {
         }
 
         // 개인정보 · 약관 동의는 즉시 파기하지 않는다 — 14일 보관 뒤 CreatorRejectionPurgeScheduler 가 파기한다(B-8 · 2026-11-10).
+
+        // 묶인 제안은 기한 지남 · 링크 닫음(61 설계서 6-5) — 브랜드에 알리지 않는다.
+        proposalInviteService.onApplicationRejected(application, LocalDateTime.now());
 
         applicationHistoryRepository.save(CreatorApplicationHistory.builder()
                 .application(application)

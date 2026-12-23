@@ -2,9 +2,11 @@ package showroomz.api.seller.performance.service;
 
 import showroomz.api.common.performance.dto.FigureState;
 import showroomz.api.common.performance.dto.PerformanceFigure;
+import showroomz.api.common.performance.service.PerformanceDailyViews;
 import showroomz.api.seller.performance.dto.SellerPerformanceDto;
 import showroomz.domain.order.type.ClaimReason;
 import showroomz.domain.performance.service.PerformanceFacts.BreakdownLine;
+import showroomz.domain.performance.service.PerformanceDetailFacts;
 import showroomz.domain.performance.service.PerformanceFacts;
 import showroomz.domain.performance.type.PerformanceAgeBand;
 import showroomz.domain.performance.type.PerformanceCancelKind;
@@ -39,7 +41,8 @@ final class SellerPerformanceSections {
     private SellerPerformanceSections() {
     }
 
-    static SellerPerformanceDto.Traffic traffic(PerformanceFacts f) {
+    static SellerPerformanceDto.Traffic traffic(PerformanceDetailFacts d) {
+        PerformanceFacts f = d.facts();
         PerformanceFacts.Traffic t = f.traffic();
         List<SellerPerformanceDto.Source> sources = new ArrayList<>();
         for (PerformanceSource source : PerformanceSource.values()) {
@@ -53,7 +56,8 @@ final class SellerPerformanceSections {
             post = new SellerPerformanceDto.Post(p.postId(), p.impressionCount(), p.uniqueViewerCount(),
                     PerformanceFigure.fin(p.productViewCount(), ratioText("조회 대비", p.productViewCount(), p.impressionCount())),
                     PerformanceFigure.fin(p.orderCount(), ratioText("상세 대비", p.orderCount(), p.productViewCount())),
-                    p.likeCount(), PerformanceFigure.none(FigureState.NOT_AVAILABLE, "집계 준비 중"));
+                    p.likeCount(), PerformanceFigure.none(FigureState.NOT_AVAILABLE, "집계 준비 중"),
+                    PerformanceDailyViews.post(d));
         }
         PerformanceFacts.Orders o = f.orders();
         FigureState sales = salesState(f);
@@ -67,16 +71,27 @@ final class SellerPerformanceSections {
         return new SellerPerformanceDto.Traffic(t.visitorCount(), t.visitCount(), sources, post, funnel, LIMITS);
     }
 
-    static SellerPerformanceDto.Sales sales(PerformanceFacts f) {
+    static SellerPerformanceDto.Sales sales(PerformanceDetailFacts d) {
+        PerformanceFacts f = d.facts();
         FigureState state = salesState(f);
+        long allQuantity = f.orders().confirmedQuantity();
         List<SellerPerformanceDto.ProductRow> rows = new ArrayList<>();
-        for (PerformanceFacts.ProductLine p : f.products()) {
+        for (int i = 0; i < f.products().size(); i++) {
+            PerformanceFacts.ProductLine p = f.products().get(i);
+            PerformanceDetailFacts.ProductInfo info = d.products().get(i);
             rows.add(new SellerPerformanceDto.ProductRow(p.contractItemId(), p.productId(), p.productName(),
                     p.rewardRate(), p.detailViewCount(), p.detailViewerCount(), p.orderCount(),
                     PerformanceFigure.fin(pct(p.orderCount(), p.detailViewerCount()), null),
                     PerformanceFigure.of(p.confirmedQuantity(), state, null),
                     PerformanceFigure.of(p.confirmedAmount(), state, null),
-                    PerformanceFigure.of(pct(p.returnedQuantity(), p.confirmedQuantity()), state, null)));
+                    PerformanceFigure.of(pct(p.returnedQuantity(), p.confirmedQuantity()), state, null),
+                    info.regularPrice(), info.groupBuyPrice(), info.discountRate(), pct(p.confirmedQuantity(), allQuantity),
+                    info.options().stream().map(o -> new SellerPerformanceDto.OptionRow(o.variantId(), o.name(),
+                            o.extraPrice(), o.orderCount(), PerformanceFigure.of(o.confirmedQuantity(), state, null),
+                            PerformanceFigure.of(o.confirmedAmount(), state, null),
+                            PerformanceFigure.of(pct(o.returnedQuantity(), o.confirmedQuantity()), state, null),
+                            pct(o.confirmedQuantity(), p.confirmedQuantity()),
+                            pct(o.confirmedQuantity(), allQuantity))).toList()));
         }
         long views = f.products().stream().mapToLong(PerformanceFacts.ProductLine::detailViewCount).sum();
         long returned = f.products().stream().mapToLong(PerformanceFacts.ProductLine::returnedQuantity).sum();
@@ -88,7 +103,8 @@ final class SellerPerformanceSections {
                 PerformanceFigure.of(o.confirmedSalesAmount(), state, null),
                 PerformanceFigure.of(pct(returned, o.confirmedQuantity()), state,
                         "공구 전체 반품률 %s%% · 반품 %,d건 ÷ 주문 %,d건".formatted(
-                                plain(pct(o.returnedCount(), o.orderCount())), o.returnedCount(), o.orderCount())));
+                                plain(pct(o.returnedCount(), o.orderCount())), o.returnedCount(), o.orderCount())),
+                null, null, null, pct(allQuantity, allQuantity), List.of());
         return new SellerPerformanceDto.Sales(rows, total, highlights(f.products(), views));
     }
 

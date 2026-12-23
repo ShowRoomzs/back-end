@@ -15,7 +15,8 @@ import lombok.Getter;
                 "HIDDEN",
                 "REDISPLAYED",
                 "HIDE_REQUESTED",
-                "PENDING_REVIEW"
+                "PENDING_REVIEW",
+                "PRODUCT_DELETED"
         }
 )
 public enum ProductProcessingHistoryType {
@@ -38,7 +39,10 @@ public enum ProductProcessingHistoryType {
     HIDE_REQUESTED("미진열 요청"),
 
     @Schema(description = "재검토 대기")
-    PENDING_REVIEW("재검토 대기");
+    PENDING_REVIEW("재검토 대기"),
+
+    @Schema(description = "브랜드가 상품 삭제")
+    PRODUCT_DELETED("브랜드가 상품 삭제");
 
     private final String description;
 }

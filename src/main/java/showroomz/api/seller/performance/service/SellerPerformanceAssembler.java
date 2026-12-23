@@ -1,10 +1,12 @@
 package showroomz.api.seller.performance.service;
 
+import showroomz.domain.performance.type.PerformanceStage;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import showroomz.api.common.performance.dto.FigureState;
 import showroomz.api.common.performance.dto.PerformanceFigure;
 import showroomz.api.common.settlement.service.SettlementPartyViews;
+import showroomz.api.common.performance.service.PerformanceDailyViews;
 import showroomz.api.seller.performance.dto.SellerPerformanceDto;
 import showroomz.api.seller.settlement.service.SellerSettlementBlocks;
 import showroomz.domain.contract.entity.Contract;
@@ -12,6 +14,7 @@ import showroomz.domain.groupbuy.entity.GroupBuy;
 import showroomz.domain.groupbuy.service.GroupBuyFixedFeeText;
 import showroomz.domain.performance.entity.GroupBuyCost;
 import showroomz.domain.performance.entity.GroupBuyCostItem;
+import showroomz.domain.performance.service.PerformanceDetailFacts;
 import showroomz.domain.performance.service.PerformanceFacts;
 import showroomz.domain.performance.type.PerformanceStatus;
 import showroomz.domain.performance.vo.GenderSplit;
@@ -68,16 +71,19 @@ public class SellerPerformanceAssembler {
 
     public SellerPerformanceDto.ListItem listItem(GroupBuy groupBuy, PerformanceFacts f) {
         PerformanceStatus status = f.status();
+        PerformanceStage stage = PerformanceStage.of(status);
         if (f.projected()) {
             PerformanceFigure<Long> none = PerformanceFigure.none(FigureState.PROJECTED, null);
             PerformanceFigure<BigDecimal> noneRate = PerformanceFigure.none(FigureState.PROJECTED, null);
             return new SellerPerformanceDto.ListItem(groupBuy.getId(), groupBuy.getContract().getTitle(),
-                    influencer(groupBuy), f.periodStart(), f.periodEnd(), status, status.getLabel(), status.getTone(),
+                    influencer(groupBuy), f.periodStart(), f.periodEnd(), stage, stage.getLabel(), stage.getTone(),
+                    status, status.getLabel(), status.getTone(),
                     none, noneRate, none, none, none, noneRate, true);
         }
         PerformanceFacts.Orders o = f.orders();
         return new SellerPerformanceDto.ListItem(groupBuy.getId(), groupBuy.getContract().getTitle(),
-                influencer(groupBuy), f.periodStart(), f.periodEnd(), status, status.getLabel(), status.getTone(),
+                influencer(groupBuy), f.periodStart(), f.periodEnd(), stage, stage.getLabel(), stage.getTone(),
+                    status, status.getLabel(), status.getTone(),
                 PerformanceFigure.fin(f.traffic().visitorCount(), null),
                 PerformanceFigure.fin(pct(o.confirmedCount(), f.traffic().visitorCount()), null),
                 PerformanceFigure.fin(o.confirmedSalesAmount(), null),
@@ -104,7 +110,7 @@ public class SellerPerformanceAssembler {
                     PerformanceFigure.none(FigureState.FINAL, basis), PerformanceFigure.none(FigureState.FINAL, basis),
                     PerformanceFigure.none(FigureState.FINAL, basis), new SellerPerformanceDto.GenderRatio(null, null, basis),
                     PerformanceFigure.none(FigureState.FINAL, basis), PerformanceFigure.none(FigureState.FINAL, basis),
-                    counts);
+                    counts, stageCounts(counts));
         }
         long sales = sum(settled, f -> f.orders().confirmedSalesAmount());
         long visitors = sum(settled, f -> f.traffic().visitorCount());
@@ -127,10 +133,7 @@ public class SellerPerformanceAssembler {
                 male += "MALE".equalsIgnoreCase(b.gender()) ? 1 : 0;
             }
         }
-        Long failed = population.breakdown().getOrDefault(PerformanceStatus.PAYOUT_FAILED, 0L);
-        String scope = "정산 %d건 합산(지급 예정 %d · 지급 완료 %d%s)".formatted(n,
-                population.breakdown().get(PerformanceStatus.PAYOUT_SCHEDULED), population.breakdown().get(PerformanceStatus.PAID),
-                failed == null || failed == 0 ? "" : " · 분배 실패 " + failed);
+        String scope = "정산 완료 %d건 합산".formatted(n);
         GenderSplit split = GenderSplit.of(female, male);
         return new SellerPerformanceDto.Summary(population,
                 PerformanceFigure.fin(sales, scope),
@@ -143,19 +146,25 @@ public class SellerPerformanceAssembler {
                         : new SellerPerformanceDto.GenderRatio(split.femalePercent(), split.malePercent(), scope),
                 PerformanceFigure.fin(pct(confirmed, orders), "주문 %,d건 중 %,d건 확정".formatted(orders, confirmed)),
                 PerformanceFigure.fin(pct(repeat, buyers), "구매확정 %,d명 중 재구매 %,d명".formatted(buyers, repeat)),
-                counts);
+                counts, stageCounts(counts));
     }
 
     // ------------------------------------------------------------------ 상세
 
-    public SellerPerformanceDto.Detail detail(GroupBuy groupBuy, PerformanceFacts f, GroupBuyCost cost) {
+    public SellerPerformanceDto.Detail detail(GroupBuy groupBuy, PerformanceDetailFacts d, GroupBuyCost cost) {
+        PerformanceFacts f = d.facts();
+        SellerPerformanceDto.Cost costBlock = cost(f, cost);
         Contract contract = groupBuy.getContract();
         PerformanceStatus status = f.status();
+        PerformanceStage stage = PerformanceStage.of(status);
         return new SellerPerformanceDto.Detail(groupBuy.getId(), contract.getTitle(), influencer(groupBuy),
                 contract.getConnection() == null ? null : contract.getConnection().getId(),
-                f.periodStart(), f.periodEnd(), status, status.getLabel(), status.getTone(),
-                aggregating(f), contractBar(contract, f), kpi(f), traffic(f), sales(f), delivery(f), breakdown(f),
-                consumers(f), cost(f, cost), settlementLink(f));
+                f.periodStart(), f.periodEnd(), stage, stage.getLabel(), stage.getTone(),
+                    status, status.getLabel(), status.getTone(),
+                aggregating(f), contractBar(contract, f), kpi(f), traffic(d), sales(d), delivery(f), breakdown(f),
+                consumers(f), costBlock, settlementLink(f), PerformanceDailyViews.daily(d), d.ordersClosedAt(),
+                d.settlementConfirmedAt(), new SellerPerformanceDto.Report(stage == PerformanceStage.SETTLED,
+                        stage == PerformanceStage.SETTLED && costBlock.profit().value() != null));
     }
 
     private static SellerPerformanceDto.Aggregating aggregating(PerformanceFacts f) {
@@ -208,6 +217,7 @@ public class SellerPerformanceAssembler {
                 PerformanceFigure.of(newBuyers, sales, "구매확정 소비자 중 %s%%".formatted(plain(pct(newBuyers, buyers.size())))),
                 PerformanceFigure.of(repeat, sales, "이 브랜드 공구를 이전에 구매한 소비자"),
                 PerformanceFigure.fin(pct(followers, buyers.size()), "구매확정 소비자 중 결제 시점에 이 쇼룸을 팔로우한 비율"),
+                followers,
                 acquisitionCost(f, newBuyers),
                 new SellerPerformanceDto.Gender(female, male, buyers.size() - female - male, pct(female, female + male),
                         pct(male, female + male)),
@@ -298,6 +308,16 @@ public class SellerPerformanceAssembler {
             breakdown.put(status, counts.getOrDefault(status, 0L));
         }
         return new SellerPerformanceDto.Population(count, List.copyOf(PerformanceStatus.KPI_POPULATION), breakdown);
+    }
+
+    /** 화면 상태 3종 숫자 — 6종 숫자를 접는다. */
+    static Map<PerformanceStage, Long> stageCounts(Map<PerformanceStatus, Long> counts) {
+        Map<PerformanceStage, Long> stages = new LinkedHashMap<>();
+        for (PerformanceStage stage : PerformanceStage.values()) {
+            stages.put(stage, 0L);
+        }
+        counts.forEach((status, count) -> stages.merge(PerformanceStage.of(status), count, Long::sum));
+        return stages;
     }
 
     /** 상태 칩 — 0 인 상태도 키가 있다. */

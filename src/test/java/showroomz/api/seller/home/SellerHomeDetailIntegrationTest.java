@@ -138,10 +138,20 @@ class SellerHomeDetailIntegrationTest extends SettlementTestSupport {
         Map<String, Boolean> done = new java.util.LinkedHashMap<>();
         guide.get("steps").forEach(s -> done.put(s.get("key").asText(), s.get("done").asBoolean()));
         assertThat(done).containsExactly(Map.entry("BRAND_INFO", true), Map.entry("PRODUCT", true),
-                Map.entry("CONNECTION", false), Map.entry("CONTRACT", true), Map.entry("OPEN", false),
-                Map.entry("ORDERS", false));
+                Map.entry("CONNECTION", false), Map.entry("CONTRACT", true), Map.entry("OPEN", false));
         assertThat(guide.get("currentStep").asText()).isEqualTo("CONNECTION");
+        assertThat(guide.at("/current/connection/pendingRequestCount").asLong()).isZero();
+        assertThat(guide.at("/current/contract").isNull()).isTrue();
         assertThat(guide.get("completed").asInt()).isEqualTo(3);
+
+        // 연결되면 지금 할 단계는 오픈 — 가장 먼저 열릴 공구와 게시물 상태가 붙는다(1220 X-2)
+        connect(fresh, creator);
+        guide = json(sellerGet(HOME, sellerToken(fresh.seller())).andExpect(status().isOk())).get("guide");
+        assertThat(guide.get("currentStep").asText()).isEqualTo("OPEN");
+        assertThat(guide.at("/current/open/groupBuyId").asLong()).isPositive();
+        assertThat(guide.at("/current/open/startAt").isNull()).isFalse();
+        assertThat(guide.at("/current/open/postStatus").isNull()).isFalse();
+        assertThat(guide.at("/current/connection").isNull()).isTrue();
         assertThat(guide.get("visible").asBoolean()).isTrue();
     }
 

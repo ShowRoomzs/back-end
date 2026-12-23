@@ -46,14 +46,17 @@ public enum DeliveryCarrier {
     private final String tel;
     private final String trackingUrlTemplate;
 
-    /** 추적 연동 업체인가 — 출고 · 회수 · 재발송 송장의 선택지는 이것 하나다. */
+    /** 추적 연동 업체인가 — 출고 · 회수 · 재발송 송장의 입력으로 받는 기준이다. */
     public boolean isSelectable() {
         return trackerCode != null;
     }
 
-    /** 선택지 목록 — 선언 순서(시안의 노출 순서). */
+    /**
+     * 선택지 목록 — 선언 순서(시안의 노출 순서). 일양로지스는 시안의 11개에 없어 목록에서만 뺀다(1220 수정계획 4-5) — 추적은 되므로 이미
+     * 등록된 송장의 수정 · 엑셀 입력은 받는다.
+     */
     public static List<DeliveryCarrier> selectable() {
-        return Arrays.stream(values()).filter(DeliveryCarrier::isSelectable).toList();
+        return Arrays.stream(values()).filter(carrier -> carrier.isSelectable() && carrier != ILYANG).toList();
     }
 
     /** 택배사 조회 페이지 주소 — 템플릿이 없으면 null. */

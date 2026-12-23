@@ -99,8 +99,15 @@ final class CreatorPerformanceDocsExamples {
                   {"source": "PRODUCT_LINK", "label": "상품 상세 직접 링크", "visitors": 720, "ratio": 14.4}
                 ],
                 "post": {"postId": 301, "impressions": 4290, "uniqueViewers": 3140, "productViews": 1062, "productViewRate": 24.8,
-                  "orders": 152, "orderRate": 14.3, "likes": 312, "shares": null}
+                  "orders": 152, "orderRate": 14.3, "likes": 312, "shares": null,
+                  "info": {"title": "자외선 걱정 없는 데일리 선크림, 일주일만 열어요", "publishedAt": "2026-07-29T11:10:00Z",
+                    "exposedFrom": "2026-08-01T01:00:00Z", "exposedTo": "2026-08-07T14:59:59Z"}}
               },
+              "daily": {"estimated": false, "postViewsAvailable": true,
+                "days": [{"date": "2026-08-01", "postImpressions": 1099, "orders": 76, "postOrders": 66, "confirmedSales": 1330000,
+                  "salesRatio": 24.3, "peakViewHour": 21, "peakOrderHour": 21,
+                  "hours": [{"hour": 0, "postImpressions": 12, "orders": 1, "postOrders": 1}]}]},
+              "ordersClosedAt": "2026-08-25T02:00:00Z", "settlementConfirmedAt": "2026-08-28T14:59:59Z", "reportAvailable": true,
               "funnel": {"visitorCount": 5010, "orderCount": 313, "nonOrderVisitors": 4697, "confirmedOrderCount": 291,
                 "cancelCount": 8, "returnCount": 13, "deliveryExceptionCount": 1,
                 "confirmedRate": 93.0, "finalConversionRate": 5.8, "estimated": false},
@@ -108,7 +115,10 @@ final class CreatorPerformanceDocsExamples {
                 "estimated": false,
                 "products": [
                   {"productId": 501, "productName": "데일리 선크림 50ml", "detailViews": 2140, "orders": 150,
-                   "confirmedQuantity": 135, "confirmedAmount": 2700000, "rewardRate": 10.0, "rewardAmount": 270000},
+                   "confirmedQuantity": 135, "confirmedAmount": 2700000, "rewardRate": 10.0, "rewardAmount": 270000,
+                   "regularPrice": 25000, "groupBuyPrice": 20000, "discountRate": 20, "quantityRatio": 49.3,
+                   "options": [{"variantId": 9101, "optionName": "무기자차", "extraPrice": 0, "orders": 92, "confirmedQuantity": 81,
+                     "confirmedAmount": 1620000, "rewardAmount": 162000, "ratioInProduct": 60.0}]},
                   {"productId": 502, "productName": "톤업 선크림 30ml", "detailViews": 1720, "orders": 163,
                    "confirmedQuantity": 139, "confirmedAmount": 2780000, "rewardRate": 12.0, "rewardAmount": 333600}
                 ],
@@ -261,6 +271,10 @@ final class CreatorPerformanceDocsExamples {
 
     static final String ERR_NOT_FOUND = """
             {"code": "GROUP_BUY_NOT_FOUND", "message": "존재하지 않는 공구입니다."}
+            """;
+
+    static final String ERR_REPORT_NOT_READY = """
+            {"code": "PERFORMANCE_REPORT_NOT_READY", "message": "정산이 완료되면 성과 보고서를 받을 수 있어요."}
             """;
 
     static final String ERR_NOT_READY = """

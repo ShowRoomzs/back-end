@@ -1,5 +1,7 @@
 package showroomz.api.creator.basicinfo.service;
 
+import showroomz.domain.message.service.ThreadEventPublisher;
+import showroomz.domain.message.type.ThreadEventCode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -52,6 +54,7 @@ public class CreatorSettlementInfoService {
     private final showroomz.domain.changerequest.repository.ChangeRequestRepository changeRequestRepository;
     private final showroomz.domain.changerequest.service.ChangeRequestCodeGenerator codeGenerator;
     private final showroomz.global.utils.PersonalDataCipher cipher;
+    private final ThreadEventPublisher threadEvents;
 
     @Transactional(readOnly = true)
     public CreatorBasicInfoDto.SettlementInfoResponse getSettlement(Long userId) {
@@ -131,6 +134,8 @@ public class CreatorSettlementInfoService {
         }
         // 확인 끝날 때까지 지급 요청 전 예정 지급은 보류 — PG 에 이미 나간 건(REQUESTED)은 기존 계좌 그대로(8-0 ②).
         payoutHolds.hold(SettlementPayee.CREATOR, creatorId, PayoutBlockReason.CREATOR_ACCOUNT_UNVERIFIED, now);
+        threadEvents.publishOperator(creatorId, ThreadEventCode.ACCOUNT_CHANGE_RECEIVED, changeRequest.getId(),
+                String.valueOf(changeRequest.getId()));
         return toResponse(creator);
     }
 

@@ -105,6 +105,21 @@ class SellerBasicInfoIntegrationTest extends IntegrationTestSupport {
         }
 
         @Test
+        @DisplayName("직접 수정 — 브랜드 사이트 링크를 보내지 않으면 그대로 둔다(Y-15 · 링크는 브랜드 프로필로 옮김)")
+        void keepBrandSiteUrlWhenOmitted() throws Exception {
+            String before = marketRepository.findById(brand.marketId()).orElseThrow().getBrandSiteUrl();
+            assertThat(before).isNotNull();
+
+            mockMvc.perform(patch("/v1/seller/basic-info/business")
+                            .header(HttpHeaders.AUTHORIZATION, token)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(toJson(Map.of("taxEmail", "newtax@brand.com"))))
+                    .andExpect(status().isNoContent());
+
+            assertThat(marketRepository.findById(brand.marketId()).orElseThrow().getBrandSiteUrl()).isEqualTo(before);
+        }
+
+        @Test
         @DisplayName("직접 수정 — http(s)로 시작하지 않는 브랜드 사이트 링크는 400")
         void rejectMalformedBrandSiteUrl() throws Exception {
             mockMvc.perform(patch("/v1/seller/basic-info/business")
@@ -123,6 +138,92 @@ class SellerBasicInfoIntegrationTest extends IntegrationTestSupport {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(toJson(Map.of("taxEmail", "", "brandSiteUrl", "https://brand.com"))))
                     .andExpect(status().isBadRequest());
+        }
+    }
+
+    @Nested
+    @DisplayName("브랜드 프로필 (Y-15 · 4-A)")
+    class BrandProfile {
+
+        private static final String PROFILE = "/v1/seller/basic-info/profile";
+
+        private org.springframework.test.web.servlet.ResultActions put(Map<String, Object> body) throws Exception {
+            return mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(PROFILE)
+                    .header(HttpHeaders.AUTHORIZATION, token)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(toJson(body)));
+        }
+
+        private Map<String, Object> body(String image, String name, String description, String site) {
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("marketImageUrl", image);
+            body.put("marketName", name);
+            body.put("marketDescription", description);
+            body.put("brandSiteUrl", site);
+            return body;
+        }
+
+        @Test
+        @DisplayName("저장 — 영문 · 공백 브랜드명 · 1,000자 소개(줄바꿈 포함) · 사이트 링크가 바로 반영되고 조회와 같다")
+        void saveAndRead() throws Exception {
+            String description = "가".repeat(998) + "\n끝";
+            put(body("https://cdn.example.com/m.jpg", "  Coco Brown 2 ", description, "https://coco.example"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.marketName").value("Coco Brown 2"))
+                    .andExpect(jsonPath("$.marketDescription").value(description));
+
+            mockMvc.perform(get(PROFILE).header(HttpHeaders.AUTHORIZATION, token))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.marketImageUrl").value("https://cdn.example.com/m.jpg"))
+                    .andExpect(jsonPath("$.marketName").value("Coco Brown 2"))
+                    .andExpect(jsonPath("$.brandSiteUrl").value("https://coco.example"));
+            // 사업자 정보 탭의 브랜드명 · 사이트 링크도 같은 값
+            mockMvc.perform(get("/v1/seller/basic-info/business").header(HttpHeaders.AUTHORIZATION, token))
+                    .andExpect(jsonPath("$.marketName").value("Coco Brown 2"))
+                    .andExpect(jsonPath("$.brandSiteUrl").value("https://coco.example"));
+        }
+
+        @Test
+        @DisplayName("빈 값은 지운다 — 이미지 · 소개 · 사이트 링크")
+        void blankClears() throws Exception {
+            put(body("", BRAND_NAME, " ", ""))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.marketImageUrl").doesNotExist())
+                    .andExpect(jsonPath("$.marketDescription").doesNotExist())
+                    .andExpect(jsonPath("$.brandSiteUrl").doesNotExist());
+        }
+
+        @Test
+        @DisplayName("다른 브랜드가 쓰는 이름은 400 DUPLICATE_MARKET_NAME · 지금 내 이름은 그대로 저장된다")
+        void duplicateName() throws Exception {
+            fixture.createBrand("other@showroomz.test", "라온코스메");
+
+            put(body(null, "라온코스메", null, null))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("DUPLICATE_MARKET_NAME"))
+                    .andExpect(jsonPath("$.message").value("이미 쓰고 있는 브랜드명이에요. 다른 이름을 넣어 주세요."));
+            put(body(null, BRAND_NAME, null, null)).andExpect(status().isOk());
+
+            mockMvc.perform(get(PROFILE + "/check-name").param("marketName", "라온코스메").header(HttpHeaders.AUTHORIZATION, token))
+                    .andExpect(jsonPath("$.available").value(false))
+                    .andExpect(jsonPath("$.code").value("DUPLICATE"));
+            mockMvc.perform(get(PROFILE + "/check-name").param("marketName", BRAND_NAME).header(HttpHeaders.AUTHORIZATION, token))
+                    .andExpect(jsonPath("$.available").value(true));
+            mockMvc.perform(get(PROFILE + "/check-name").param("marketName", "코").header(HttpHeaders.AUTHORIZATION, token))
+                    .andExpect(jsonPath("$.code").value("INVALID_FORMAT"));
+        }
+
+        @Test
+        @DisplayName("형식 오류 — 1글자 · 21자 · 특수문자 브랜드명, 1,001자 소개, http(s) 없는 링크")
+        void invalidInputs() throws Exception {
+            put(body(null, "코", null, null)).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("INVALID_BRAND_NAME_FORMAT"));
+            put(body(null, "가".repeat(21), null, null)).andExpect(status().isBadRequest());
+            put(body(null, "코코&브라운", null, null)).andExpect(status().isBadRequest());
+            put(body(null, BRAND_NAME, "가".repeat(1001), null)).andExpect(status().isBadRequest());
+            put(body(null, BRAND_NAME, null, "coco.example")).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+            assertThat(marketRepository.findById(brand.marketId()).orElseThrow().getMarketName()).isEqualTo(BRAND_NAME);
         }
     }
 

@@ -11,7 +11,7 @@ import java.time.LocalDateTime;
 /** 공구 계약의 가장 최근 해지 요청(1021 설계서 1-4 · 58 계획 6-3) — 계약 상세와 같은 출처. 요청이 없으면 블록이 null. */
 @Schema(description = "해지 요청 — 이 공구 계약의 가장 최근 요청(상태 무관)")
 public record GroupBuyTerminationRequestView(
-        @Schema(description = "PENDING(처리 대기) · HANDLED(해지 처리됨) · WITHDRAWN(요청 철회) · LAPSED(자동 종료 — 공구 오픈)",
+        @Schema(description = "PENDING(처리 대기) · HANDLED(해지 처리됨) · REJECTED(요청 반려) · WITHDRAWN(요청 철회) · LAPSED(자동 종료 — 공구 오픈)",
                 example = "PENDING")
         ContractTerminationRequestStatus status,
         @Schema(example = "처리 대기") String statusLabel,

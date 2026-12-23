@@ -9,7 +9,11 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import showroomz.api.common.product.dto.ProductNoticeDto;
+import showroomz.domain.product.type.ProductNoticeType;
+
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.data.domain.Page;
 import showroomz.api.common.product.dto.ProductProcessingHistoryDto;
@@ -57,12 +61,15 @@ public class ProductDto {
         @Schema(description = "인스타그램 Embed 태그", example = "<blockquote>...</blockquote>")
         private String instagramEmbedTag;
 
-        @Valid
-        @Schema(description = "상품정보제공고시")
-        private ProductNoticeRequest productNotice;
+        @Schema(description = "고시 양식 — 생략하면 소분류 기본 양식", example = "COSMETICS", nullable = true)
+        private ProductNoticeType noticeType;
 
-        @Schema(description = "개봉 · 사용 시 청약철회 제한 표시(수정요청 C · 전자상거래법 제17조②) — 등록 때 생략하면 적용(true), "
-                + "수정 때 생략하면 그대로. 문구는 기본정보의 브랜드 안내 문구(없으면 기본 문구)", example = "true", nullable = true)
+        @Schema(description = "상품 정보 제공 고시 — 양식의 칸 키 → 적은 내용. 칸 목록은 `GET /v1/seller/products/notice-forms`. 필수 칸은 모두 적는다",
+                example = "{\"capacityWeight\": \"50ml\", \"origin\": \"대한민국\"}")
+        private Map<String, String> productNotice;
+
+        @Schema(description = "개봉 · 사용 시 청약철회 제한 표시(수정요청 C · 전자상거래법 제17조②) — 등록 때 생략하면 화장품 양식만 켬(true) · 그 밖은 끔, "
+                + "수정 때 생략하면 그대로. 문구는 고정이다", example = "true", nullable = true)
         private Boolean openedWithdrawalRestricted;
 
         @Min(value = 0, message = "재고 수량은 0 이상이어야 합니다.")
@@ -80,46 +87,6 @@ public class ProductDto {
         @Valid
         @Schema(description = "옵션 조합(Variant) 목록. 옵션 없는 상품은 생략하고 stock만 입력")
         private List<VariantRequest> variants;
-    }
-
-    @Getter
-    @Setter
-    @NoArgsConstructor
-    @AllArgsConstructor
-    @Schema(description = "상품정보제공고시")
-    public static class ProductNoticeRequest {
-        @Schema(description = "용량·중량", example = "제품 상세 참고")
-        private String capacityWeight;
-
-        @Schema(description = "제품 주요 사양", example = "제품 상세 참고")
-        private String mainSpecs;
-
-        @Schema(description = "사용기한·개봉 후 사용기간", example = "제품 상세 참고")
-        private String expirationPeriod;
-
-        @Schema(description = "사용방법", example = "제품 상세 참고")
-        private String usageMethod;
-
-        @Schema(description = "화장품제조업자·책임판매업자", example = "제품 상세 참고")
-        private String manufacturerSeller;
-
-        @Schema(description = "제조국", example = "제품 상세 참고")
-        private String origin;
-
-        @Schema(description = "전성분", example = "제품 상세 참고")
-        private String ingredients;
-
-        @Schema(description = "기능성 화장품 식품의약품안전처 심사필 여부", example = "제품 상세 참고")
-        private String functionalCosmeticApproval;
-
-        @Schema(description = "사용 시 주의사항", example = "제품 상세 참고")
-        private String precautions;
-
-        @Schema(description = "품질보증기준", example = "제품 상세 참고")
-        private String qualityAssurance;
-
-        @Schema(description = "소비자상담 전화번호", example = "제품 상세 참고")
-        private String customerServicePhone;
     }
 
     @Getter
@@ -233,12 +200,15 @@ public class ProductDto {
         @Schema(description = "에디터 상세 설명 (HTML)", example = "<p>상품 상세 설명</p>")
         private String description;
 
-        @Valid
-        @Schema(description = "상품정보제공고시")
-        private ProductNoticeRequest productNotice;
+        @Schema(description = "고시 양식 — 생략하면 그대로(소분류를 바꿨으면 새 소분류 기본 양식)", example = "COSMETICS", nullable = true)
+        private ProductNoticeType noticeType;
 
-        @Schema(description = "개봉 · 사용 시 청약철회 제한 표시(수정요청 C · 전자상거래법 제17조②) — 등록 때 생략하면 적용(true), "
-                + "수정 때 생략하면 그대로. 문구는 기본정보의 브랜드 안내 문구(없으면 기본 문구)", example = "true", nullable = true)
+        @Schema(description = "상품 정보 제공 고시 — 양식의 칸 키 → 적은 내용. 칸 목록은 `GET /v1/seller/products/notice-forms`. 보내면 고시 전체를 덮어쓴다 · 양식이 달라지면 필수",
+                example = "{\"capacityWeight\": \"50ml\", \"origin\": \"대한민국\"}")
+        private Map<String, String> productNotice;
+
+        @Schema(description = "개봉 · 사용 시 청약철회 제한 표시(수정요청 C · 전자상거래법 제17조②) — 등록 때 생략하면 화장품 양식만 켬(true) · 그 밖은 끔, "
+                + "수정 때 생략하면 그대로. 문구는 고정이다", example = "true", nullable = true)
         private Boolean openedWithdrawalRestricted;
 
         @Min(value = 0, message = "재고는 0 이상이어야 합니다.")
@@ -419,6 +389,12 @@ public class ProductDto {
         @Schema(description = "카테고리명", example = "의류")
         private String categoryName;
 
+        @Schema(description = "카테고리 경로(대 › 중 › 소)", example = "[\"뷰티\", \"스킨케어\", \"세럼\"]")
+        private List<String> categoryPath;
+
+        @Schema(description = "옛 카테고리인가 — true 면 새 소분류를 다시 고르게 안내한다", example = "false")
+        private boolean categoryLegacy;
+
         @Schema(description = "상품명", example = "프리미엄 린넨 셔츠")
         private String name;
 
@@ -452,11 +428,32 @@ public class ProductDto {
         @Schema(description = "상품정보제공고시 (JSON 문자열)", example = "{\"origin\":\"한국\",\"ingredients\":\"제품 상세 참고\"}")
         private String productNotice;
 
+        @Schema(description = "고시 양식", example = "COSMETICS")
+        private ProductNoticeType noticeType;
+
+        @Schema(description = "고시 양식 이름", example = "화장품")
+        private String noticeTypeLabel;
+
+        @Schema(description = "소분류 기본과 다른 양식을 브랜드가 직접 골랐는가", example = "false")
+        private boolean noticeTypeOverridden;
+
+        @Schema(description = "적은 고시 칸 — 이름까지 붙여 양식 순서대로")
+        private List<ProductNoticeDto.Item> productNoticeItems;
+
+        @Schema(description = "「개봉하거나 사용하면 단순 변심 반품이 안 돼요」 체크", example = "true")
+        private boolean openedWithdrawalRestricted;
+
+        @Schema(description = "체크했을 때 상품 상세에 붙는 문구 — 꺼져 있으면 null", nullable = true)
+        private String withdrawalRestrictionNotice;
+
         @Schema(description = "상품 상세 설명 (HTML)", example = "<p>상품 상세 설명</p>")
         private String description;
 
         @Schema(description = "등록일", example = "2025-12-28T14:30:00Z")
         private String createdAt;
+
+        @Schema(description = "브랜드가 삭제한 시각 — 어드민 상세에서만 값이 있을 수 있다(브랜드는 삭제한 상품을 볼 수 없다)", nullable = true)
+        private String deletedAt;
 
         @Schema(description = "옵션 그룹 목록")
         private List<OptionGroupInfo> optionGroups;

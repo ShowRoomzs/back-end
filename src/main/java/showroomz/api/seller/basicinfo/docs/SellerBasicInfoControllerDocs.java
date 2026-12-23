@@ -69,14 +69,15 @@ public interface SellerBasicInfoControllerDocs {
     @Operation(
             summary = "사업자 정보 직접 수정",
             description = """
-                    3분류 중 ①직접 수정 항목만 다룬다 — tax 확인용 이메일 · 브랜드 사이트 링크 · 대표자 생년월일. 운영자 승인 없이 즉시 저장된다.
+                    3분류 중 ①직접 수정 항목만 다룬다 — tax 확인용 이메일 · 대표자 생년월일(· 브랜드 사이트 링크는 호환용). 운영자 승인 없이 즉시 저장된다.
 
                     - `taxEmail` **필수** · 이메일 형식.
-                    - `brandSiteUrl` 선택 — `http://` · `https://` 로 시작해야 한다. **비우면(빈 문자열 포함) null 로 저장**되고 소비자 앱의 [브랜드 사이트] 버튼이 사라진다.
-                    - `representativeBirthdate` 선택 — `yyyy-MM-dd` · `yyyyMMdd`. 보내지 않거나 비우면 기존 값 유지(지울 수 없다). PG 지급대행 서브몰
+                    - `brandSiteUrl` 선택 — 화면은 **브랜드 프로필 카드로 옮겼다**(Y-15 · `PUT /v1/seller/basic-info/profile`). 이 API 에서는 **보내지 않으면(null) 그대로 두고**, 
+                      빈 문자열이면 지운다(소비자 앱 [브랜드 사이트] 버튼이 사라진다). 값을 보내면 `http://` · `https://` 로 시작해야 한다.
+                    - `representativeBirthdate` 선택 — `yyyy-MM-dd` · `yyyyMMdd`. **미등록일 때의 첫 입력만** 받는다. 이미 등록된 값과 다르면 400 — `POST /v1/seller/change-requests`(`REPRESENTATIVE_BIRTHDATE`)로 바꾼다. PG 지급대행 서브몰
                       등록 필수값이라 비어 있으면 정산 지급이 「정산 정보 미입력」으로 보류된다 — 입력하면 다음 지급 배치가 다시 등록하고 보류를 푼다.
-                      조회 응답은 값 대신 `representativeBirthdateRegistered` 만 내린다.
-                    - 대표자명 · 상호 · 주소 등 ② 항목은 이 API 로 바꿀 수 없다 — `POST /v1/seller/change-requests`.
+                      조회 응답은 `representativeBirthdate`(`yyyy.MM.dd`)로 값을 내린다.
+                    - 대표자명 · 상호 · 주소 등 ② 항목은 이 API 로 바꿀 수 없다 — `POST /v1/seller/change-requests`. 브랜드명은 변경 요청이 아니라 브랜드 프로필에서 바로 바꾼다.
 
                     **권한:** SELLER
                     """
@@ -109,6 +110,113 @@ public interface SellerBasicInfoControllerDocs {
                             }))
     })
     ResponseEntity<Void> updateBusinessInfo(@Valid @RequestBody SellerBasicInfoDto.UpdateBusinessInfoRequest request);
+
+    @Operation(
+            summary = "브랜드 프로필 조회",
+            description = """
+                    계정 탭 맨 위 「브랜드 프로필」 카드(Y-15 · ui-partner-06 4-A) — 인플루언서와 소비자에게 보이는 정보.
+                    프로필 이미지 · 브랜드명 · 브랜드 소개(1,000자) · 브랜드 사이트 링크. 브랜드 소개는 제안서의 브랜드 소개와 같은 값이다.
+
+                    **권한:** SELLER
+                    """
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "조회 성공",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = SellerBasicInfoDto.BrandProfileResponse.class),
+                            examples = {
+                                    @ExampleObject(name = "다 채움", value = """
+                                            {
+                                              "marketImageUrl": "https://cdn.showroomz.co.kr/market/12.jpg",
+                                              "marketName": "코코브라운",
+                                              "marketDescription": "건성·민감 피부를 위한 보습 스킨케어 브랜드예요.",
+                                              "brandSiteUrl": "https://cocobrown.example"
+                                            }
+                                            """),
+                                    @ExampleObject(name = "이미지 · 소개 없음(4-P2)", value = """
+                                            { "marketImageUrl": null, "marketName": "코코브라운", "marketDescription": null, "brandSiteUrl": null }
+                                            """)
+                            }))
+    })
+    ResponseEntity<SellerBasicInfoDto.BrandProfileResponse> getBrandProfile();
+
+    @Operation(
+            summary = "브랜드 프로필 저장",
+            description = """
+                    카드의 값 **전체**를 보내 덮어쓴다(Y-15 · 4-P1). 운영팀 검토 없이 **바로 반영**되고, 저장된 프로필을 돌려준다.
+
+                    - `marketName` **필수** — 앞뒤 공백을 자른 뒤 2~20자 · 한글 · 영문 · 숫자 · 공백. 다른 브랜드가 쓰는 이름이면 400 `DUPLICATE_MARKET_NAME`.
+                      지금 이름 그대로면 중복 검사를 하지 않는다. 브랜드명은 사업자 정보 변경 요청 항목에서 빠졌다.
+                    - `marketImageUrl` — 업로드 API가 돌려준 URL. **빈 값 · null = 삭제**(이미지는 선택). 형식 · 용량 · 크기는 업로드 API가 검사한다.
+                    - `marketDescription` — 최대 1,000자 · 줄바꿈 가능 · 빈 값이면 지운다.
+                    - `brandSiteUrl` — `http://` · `https://` 로 시작 · 빈 값이면 지운다.
+
+                    **권한:** SELLER
+                    """
+    )
+    @io.swagger.v3.oas.annotations.parameters.RequestBody(required = true,
+            content = @Content(mediaType = "application/json",
+                    schema = @Schema(implementation = SellerBasicInfoDto.UpdateBrandProfileRequest.class),
+                    examples = {
+                            @ExampleObject(name = "저장", value = """
+                                    {
+                                      "marketImageUrl": "https://cdn.showroomz.co.kr/market/12.jpg",
+                                      "marketName": "코코브라운",
+                                      "marketDescription": "건성·민감 피부를 위한 보습 스킨케어 브랜드예요.",
+                                      "brandSiteUrl": "https://cocobrown.example"
+                                    }
+                                    """),
+                            @ExampleObject(name = "이미지 지우기", value = """
+                                    { "marketImageUrl": "", "marketName": "코코브라운", "marketDescription": "건성·민감 피부를 위한 보습 스킨케어 브랜드예요.", "brandSiteUrl": "https://cocobrown.example" }
+                                    """)
+                    }))
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "저장 성공 — 저장된 프로필",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = SellerBasicInfoDto.BrandProfileResponse.class))),
+            @ApiResponse(responseCode = "400", description = "브랜드명 중복 · 형식 · 소개 1,000자 초과 · 사이트 주소 형식",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class),
+                            examples = {
+                                    @ExampleObject(name = "브랜드명 중복", value = """
+                                            { "code": "DUPLICATE_MARKET_NAME", "message": "이미 쓰고 있는 브랜드명이에요. 다른 이름을 넣어 주세요." }
+                                            """),
+                                    @ExampleObject(name = "브랜드명 형식", value = """
+                                            { "code": "INVALID_BRAND_NAME_FORMAT", "message": "브랜드명은 2~20자, 한글 · 영문 · 숫자 · 공백만 쓸 수 있어요." }
+                                            """),
+                                    @ExampleObject(name = "사이트 주소 형식", value = """
+                                            { "code": "INVALID_INPUT", "message": "http:// 또는 https://로 시작하는 주소를 넣어 주세요." }
+                                            """)
+                            }))
+    })
+    ResponseEntity<SellerBasicInfoDto.BrandProfileResponse> updateBrandProfile(
+            @Valid @RequestBody SellerBasicInfoDto.UpdateBrandProfileRequest request);
+
+    @Operation(
+            summary = "브랜드명 중복 확인",
+            description = """
+                    저장 전에 브랜드명 칸 아래 문구를 띄우기 위한 조회(4-P3). 오류로 던지지 않고 `available` · `code` 로 알린다.
+                    내 브랜드의 지금 이름은 쓸 수 있다고 답한다.
+
+                    - `code`: `AVAILABLE` · `DUPLICATE` · `INVALID_FORMAT`
+
+                    **권한:** SELLER
+                    """
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "확인 완료",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = SellerBasicInfoDto.BrandNameCheckResponse.class),
+                            examples = {
+                                    @ExampleObject(name = "쓸 수 있음", value = """
+                                            { "available": true, "code": "AVAILABLE", "message": "쓸 수 있는 브랜드명이에요." }
+                                            """),
+                                    @ExampleObject(name = "중복", value = """
+                                            { "available": false, "code": "DUPLICATE", "message": "이미 쓰고 있는 브랜드명이에요. 다른 이름을 넣어 주세요." }
+                                            """)
+                            }))
+    })
+    ResponseEntity<SellerBasicInfoDto.BrandNameCheckResponse> checkBrandName(
+            @Parameter(description = "확인할 브랜드명", example = "코코브라운", required = true) String marketName);
 
     @Operation(
             summary = "정산 계좌 조회",
@@ -227,12 +335,13 @@ public interface SellerBasicInfoControllerDocs {
                     | --- | --- |
                     | `shippingLeadDays` | 발송 기한 N — 공구 마감 후 N영업일(주말·공휴일 제외 · 1~7). 값이 없던 옛 마켓은 기본값으로 내린다 |
                     | `shipDueText` | 소비자 상품 상세에 그대로 나가는 문구 — 「공구 마감 후 N영업일 이내 발송 (주말·공휴일 제외)」 |
-                    | `defaultDeliveryFee` | 기본 배송비 — 반품 배송비 차감 · 교환 재발송비도 이 값이다 |
+                    | `defaultDeliveryFee` | 기본 배송비 |
+                    | `returnDeliveryFee` · `exchangeDeliveryFee` | 반품 배송비(편도) · 교환 배송비(왕복) — 모든 브랜드 같은 고정 금액 · **읽기 전용** |
                     | `freeShippingThreshold` | 무료배송 기준금액 — **null 이면 무료배송 없음**(0 으로 저장된 값도 없음으로 내린다) |
                     | `jejuSurcharge` | 제주 추가비 |
                     | `remoteAreaSurcharge` | 도서산간 추가비 — **제주 제외** |
 
-                    반품비 · 교환비는 따로 없다. 반품 수취 주소는 담당자·CS 탭에 있다.
+                    반품비 · 교환비는 브랜드가 정하지 않는다(저장 요청에 없다). 반품 · 교환 상품은 사유와 상관없이 착불로 받는다. 반품 수취 주소는 담당자·CS 탭에 있다.
 
                     **권한:** SELLER
                     """)

@@ -103,11 +103,11 @@ class Plan1009PolicyTest {
     }
 
     @Test
-    @DisplayName("택배사 = 추적 연동 업체 목록 하나 — 쿠팡택배 제외 · 일양 · GS25 추가 · 공백 무시 매칭(5-c)")
+    @DisplayName("택배사 = 추적 연동 업체 목록 하나 — 쿠팡택배 · 일양로지스 제외 · 공백 무시 매칭(5-c · 1220 수정계획 4-5)")
     void carriers() {
-        assertThat(DeliveryCarrier.selectable()).doesNotContain(DeliveryCarrier.COUPANG)
-                .contains(DeliveryCarrier.ILYANG, DeliveryCarrier.GS25, DeliveryCarrier.CU)
-                .hasSize(12);
+        assertThat(DeliveryCarrier.selectable()).doesNotContain(DeliveryCarrier.COUPANG, DeliveryCarrier.ILYANG)
+                .contains(DeliveryCarrier.GS25, DeliveryCarrier.CU)
+                .hasSize(11);
         assertThat(DeliveryCarrier.selectable()).allMatch(carrier -> carrier.getTrackerCode() != null);
         assertThat(DeliveryCarrier.fromLabel("CU편의점택배")).isEqualTo(DeliveryCarrier.CU);
         assertThat(DeliveryCarrier.fromLabel("CU 편의점택배")).isEqualTo(DeliveryCarrier.CU);

@@ -238,9 +238,10 @@ public class AdminGroupBuyCommandService {
                         KstDates.toKst(request.executeScheduledAt()).format(NOTICE_EXECUTE_FORMAT),
                         KstDates.toKst(request.appealDeadlineAt()).format(NOTICE_APPEAL_FORMAT)),
                 notice.getId(), now);
-        notifier.notifyBothParties(groupBuy, "SUSPENSION_NOTICED");
         // 양측 운영팀 채널에 「직권 중단 사전 통지 · 소명 요청」 카드(1021 기-21 · 20a A8 ①) — 의견은 답글로, 브랜드 소명 자료는 /appeal 로도.
+        // 알림을 누르면 이 카드로 가므로 카드를 먼저 붙인다.
         channelGateway.postSuspensionNoticeCards(groupBuy, notice, operatorId);
+        notifier.notifyBothParties(groupBuy, "SUSPENSION_NOTICED");
         return result(groupBuy, facts.post(), null,
                 request.clause() == SuspensionReasonClause.ART17_3_BREACH ? CLAUSE_CAUTION_POST_ALTERATION : null);
     }

@@ -36,17 +36,21 @@ public interface UserClaimControllerDocs {
                     - `items[].claimableQuantity` — 신청할 수 있는 수량(주문 수량 − 이미 반품된 수량 − 진행 중 · 반려된 수량).
                       2 이상이면 수량 선택을 그리고, 고른 값을 요청의 `items[].quantity` 로 보낸다(일부 수량만 반품·교환 가능).
                       금액은 `unitPrice × 수량` 이다 — 배송비는 수량과 무관하다
-                    - `reasons[]` — `feeBearer` 가 `CONSUMER` 면 배송비가 발생하고 반송 택배비는 선불, `SELLER` 면 0원 · 착불.
+                    - `reasons[]` — `feeBearer` 가 `CONSUMER` 면 배송비가 발생하고 `SELLER` 면 0원. 회수는 둘 다 착불이다.
                       `detailRequired` 면 상세 내용 필수, `photoAllowed` 면 사진 블록을 연다.
-                      반품 폼에만 `OTHER`(기타 · 직접 입력)가 있다 — 소비자 귀책(배송비 차감 · 선불)이고 상세 내용이 필수다.
+                      반품 폼에만 `OTHER`(기타 · 직접 입력)가 있다 — 소비자 귀책(배송비 차감)이고 상세 내용이 필수다.
                       검수에서 브랜드 귀책으로 인정되면 차감액이 환불에 돌아온다
-                    - `fees.consumerFault` — 고객 귀책일 때의 배송비. **반품**은 환불액에서 빼는 최초 배송비(무료배송으로 받은
-                      주문만, 배송비를 내고 받은 주문은 0), **교환**은 요청할 때 결제하는 재발송 배송비다.
-                      주문할 때의 배송비라 브랜드가 그 뒤 설정을 바꿔도 변하지 않는다
+                    - `fees.consumerFault` — 고객 귀책일 때의 배송비 합계. **반품**은 환불액에서 빼는 반품 배송비(`fees.returnFee` · 3,000원
+                      고정)와 최초 배송비(무료배송으로 받은 주문만 · `fees.deductionRule`), **교환**은 요청할 때 결제하는 교환 배송비(6,000원
+                      고정 · 왕복)다. 제주 · 도서산간은 추가비가 반품 1회 · 교환 2회 더해진다. 결제할 때 주문에 저장한 금액이라 그 뒤 바뀌지 않는다
+                    - `fees.fullReturnShippingRefund` — 배송비를 내고 받은 주문의 상품을 전부 반품하면 함께 돌려주는 최초 배송비
+                    - **고정 금액 도입 전에 결제한 주문은 종전 규칙 그대로 내려간다** — `returnFee` 0 · 교환은 재발송 편도 · 고객 귀책 선불.
+                      앱은 값과 `courierPayment` 만 보고 그리면 된다
                     - `paymentMethods`(교환 폼만) — 지금 열려 있는 결제수단. 주문서(C9)와 같은 목록이다. 고객 귀책 교환의
-                      재발송 배송비를 결제할 때 여기서 고른 값을 요청의 `payment` 로 보낸다. 반품 폼은 null
+                      교환 배송비를 결제할 때 여기서 고른 값을 요청의 `payment` 로 보낸다. 반품 폼은 null
                     - `returnTo` — 브랜드 반품 수취 주소(원문). 송장에 적는 값이다
-                    - 반송 택배비는 고객이 택배사에 직접 낸다 — 앱이 받지 않는다(`courierPayment` 는 안내용)
+                    - 회수는 사유와 상관없이 **받았던 택배사로 착불 발송**이다 — `receivedCarrier`(받았던 택배사) · `courierPayment`(안내용).
+                      선불 · 택배사 선택 화면은 없다. 다른 택배사 송장도 받아 준다
 
                     **권한:** USER (본인 주문만)
                     """)
@@ -75,7 +79,7 @@ public interface UserClaimControllerDocs {
                     - 항목마다 `exchangeVariantId`(폼의 `exchangeOptions` 중 하나)가 필수다. 고객 귀책 사유인데 받은 옵션과
                       같은 옵션을 고르면 400 `CLAIM_EXCHANGE_SAME_OPTION`
                     - 교환할 옵션의 재고는 **요청하는 순간 잡는다** — 없으면 409 `CLAIM_EXCHANGE_OUT_OF_STOCK`
-                    - **고객 귀책 교환은 재발송 배송비를 결제해야 접수된다.** `payment`(결제 수단)가 필수이고, 응답의
+                    - **고객 귀책 교환은 교환 배송비를 결제해야 접수된다.** `payment`(결제 수단)가 필수이고, 응답의
                       `status` 가 `PAYMENT_PENDING`, `payment` 에 결제창 파라미터가 온다. 결제창을 닫으면
                       `POST /payments/{paymentId}/complete` 를 부른다. 30분 안에 결제되지 않은 요청은 지워진다
                     - 결제에 실패해 내용을 고쳐 다시 요청하면(새 `idempotencyKey`) 이전 미결제 요청은 지워진다.
@@ -128,10 +132,13 @@ public interface UserClaimControllerDocs {
                     - `guide.visible` — 아직 보내기 전이거나 회수 중인 항목이 있을 때 「유의해 주세요」 박스를 그린다
                     - `info.collectionInvoice` 가 null 이면 `invoiceDueDate` 까지 등록해야 한다
                     - `info.pickupFrom` 은 마스킹, `info.returnTo`(브랜드 반품센터)는 원문이다
-                    - `exchangePayment`(교환) — 요청 때 결제한 재발송 배송비. 브랜드 귀책이면 0원 · 「결제 없음」
+                    - `exchangePayment`(교환) — 요청 때 결제한 교환 배송비. 브랜드 귀책이면 0원 · 「결제 없음」
                     - `info.reshipTo`(교환) — 교환받을 배송지(마스킹). `info.reshipAddressChangeable` 이 참이면 바꿀 수 있다
                     - `refund`(반품) — 요청 단위. `confirmed` 가 거짓이면 「환불 예정 금액」, 참이면 「환불 금액」.
-                      `rejectedAmount` 는 반려돼 환불에서 빠진 상품 금액이다(없으면 null) · 전체 반려면 `amount = 0`
+                      `rejectedAmount` 는 반려돼 환불에서 빠진 상품 금액이다(없으면 null) · 전체 반려면 `amount = 0`.
+                      빼는 줄은 `returnFeeDeduction`(반품 배송비) · `returnDeduction`(최초 배송비) · `reshipDeduction` ·
+                      `collectFreightDeduction`, 더하는 줄은 `paidFeeRefund`(전부 반품이라 돌려준 최초 결제 배송비)다
+                    - 검수 반려는 왕복 배송비를 고객이 낸다 — 전체 반려면 `reshipFee.amount` = 재발송 편도 + 착불 회수 운임(6,000원)
                     - `reshipFee` — 반려된 항목이 있거나 교환 사유가 번복됐을 때만. `WAITING` 이면 같은 박스의 나머지 검수가 끝나지 않아 결제 여부가
                       아직 정해지지 않은 것이다(블록을 열지 않는다). `overdue` 가 참이면 결제 기한(`dueDate`)이 지났다 —
                       「…까지 결제해 주세요」 대신 기한 경과 문구를 그린다(결제는 여전히 된다 · 보관 기한은 `storage`).

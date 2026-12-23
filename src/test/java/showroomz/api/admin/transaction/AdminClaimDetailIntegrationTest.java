@@ -158,7 +158,7 @@ class AdminClaimDetailIntegrationTest extends ClaimTestSupport {
         jdbc.update("UPDATE order_claim SET inspect_notice_count = 3 WHERE claim_id = ?", claimId);
         JsonNode unanswered = json(adminGet(ADMIN_CLAIMS + "/" + claimId));
         assertThat(unanswered.get("canRefundUnanswered").asBoolean()).isTrue();
-        assertThat(unanswered.get("unansweredRefundAmount").asInt()).isEqualTo(CREAM_PRICE * 2);
+        assertThat(unanswered.get("unansweredRefundAmount").asInt()).isEqualTo(CREAM_PRICE * 2 + DELIVERY_FEE);
         assertThat(unanswered.at("/inspectNotice/count").asInt()).isEqualTo(3);
         JsonNode exceptionRow = StreamSupport.stream(json(adminGet("/v1/admin/order-exceptions?tab=DELAY"))
                 .at("/page/content").spliterator(), false)
@@ -208,11 +208,11 @@ class AdminClaimDetailIntegrationTest extends ClaimTestSupport {
         assertThat(task).containsEntry("source", "OPERATOR_REASON").containsEntry("source_id", claimId)
                 .containsEntry("reason_code", "DISPUTE_ACCEPTED").containsEntry("reason_detail", detail)
                 .containsEntry("requested_by", operator.getId()).containsEntry("payment_id", paidPaymentId)
-                .containsEntry("refund_amount", CREAM_PRICE).containsEntry("attempt", 0);
+                .containsEntry("refund_amount", CREAM_PRICE + DELIVERY_FEE).containsEntry("attempt", 0);
         assertThat(claimRow(claimId).get("completed_at")).isNotNull();
         String history = jdbc.queryForObject("SELECT detail FROM order_claim_history WHERE claim_id = ? "
                 + "AND event_type = 'DISPUTE_ACCEPTED'", String.class, claimId);
-        assertThat(history).contains(String.format("%,d원", CREAM_PRICE)).contains(detail);
+        assertThat(history).contains(String.format("%,d원", CREAM_PRICE + DELIVERY_FEE)).contains(detail);
         assertThat(jdbc.queryForObject("SELECT actor_type FROM order_claim_history WHERE claim_id = ? "
                 + "AND event_type = 'DISPUTE_ACCEPTED'", String.class, claimId)).isEqualTo("ADMIN");
         adminGet("/v1/admin/refunds/" + taskId).andExpect(status().isOk())
@@ -234,14 +234,14 @@ class AdminClaimDetailIntegrationTest extends ClaimTestSupport {
         JsonNode refunded = json(adminPost(ADMIN_CLAIMS + "/" + claimId + "/refund-tasks", Map.of("detail", "브랜드 연락 두절"))
                 .andExpect(status().isOk()));
 
-        assertThat(refunded.get("amount").asInt()).isEqualTo(CREAM_PRICE);
+        assertThat(refunded.get("amount").asInt()).isEqualTo(CREAM_PRICE + DELIVERY_FEE);
         assertThat(stockOf(newVariant.getVariantId())).isEqualTo(reserved + 1);
         assertThat(claimRow(claimId)).containsEntry("status", "COMPLETED").containsEntry("result", "REFUNDED");
         assertThat(jdbc.queryForObject("SELECT returned_quantity FROM order_product WHERE order_product_id = ?", Integer.class,
                 items(group).get(0).getId())).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT detail FROM order_claim_history WHERE claim_id = ? "
                 + "AND event_type = 'INSPECTION_UNANSWERED'", String.class, claimId))
-                .contains(String.format("%,d원", CREAM_PRICE)).contains("자동 알림 3회 무응답").contains("브랜드 연락 두절");
+                .contains(String.format("%,d원", CREAM_PRICE + DELIVERY_FEE)).contains("자동 알림 3회 무응답").contains("브랜드 연락 두절");
         assertThat(jdbc.queryForObject("SELECT reason_code FROM order_refund_task WHERE refund_task_id = ?", String.class,
                 refunded.get("refundTaskId").asLong())).isEqualTo("INSPECTION_UNANSWERED");
     }

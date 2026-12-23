@@ -38,6 +38,11 @@ public class CreatorApplicationRequest {
     @Schema(description = "팔로워 수", example = "10000")
     private Integer followerCount;
 
+    @Size(max = 16, message = "초대 코드를 확인해 주세요.")
+    @Schema(description = "[선택] 제안 초대 링크로 들어왔으면 그 코드(studio…/invite/{code}) — 신청에 제안을 묶는다(61 설계서 6-5). "
+            + "닫혔거나 다른 분이 쓴 코드면 신청은 그대로 받고 초대만 무시한다", example = "7K3Q9XPA", nullable = true)
+    private String inviteCode;
+
     @NotBlank(message = "업무 이메일은 필수 입력값입니다.")
     @Email(message = "이메일 형식이 올바르지 않습니다.")
     @Schema(description = "업무 이메일", example = "business@creator.com")

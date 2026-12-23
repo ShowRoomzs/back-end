@@ -272,6 +272,13 @@ public abstract class SettlementTestSupport extends OrderFlowTestSupport {
         return settlement(id);
     }
 
+    /** 한 수취자 몫을 지급 실패로 둔다 — 파트너 · 스튜디오 화면 상태는 각자 몫으로 읽는다(수정요청 Y-14 · Z-8). */
+    protected void failPayout(Settlement settlement, SettlementPayee payee) {
+        jdbc.update("UPDATE settlement_payout SET status = 'FAILED', fail_code = 'BANK_REJECTED', fail_reason = '은행 거절', "
+                + "failed_at = ? WHERE settlement_id = ? AND payee = ?", LocalDateTime.now().minusDays(2).withNano(0),
+                settlement.getId(), payee.name());
+    }
+
     protected Settlement settlement(Long settlementId) {
         return settlementRepository.findById(settlementId).orElseThrow();
     }

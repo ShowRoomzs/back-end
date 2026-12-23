@@ -33,7 +33,7 @@ public interface SellerSettlementControllerDocs {
 
                     **파라미터**
                     - `status` — `REVIEWING` · `ADJUSTING` · `PAYOUT_SCHEDULED` · `PAID` · `PAYOUT_FAILED` 복수(`?status=REVIEWING&status=ADJUSTING`) · 생략 시 전부.
-                      분배 실패(`PAYOUT_FAILED` 「분배 실패」)는 지급 완료로 접지 않습니다(2026-11-10).
+                      **상태는 내 몫 지급 결과로 봅니다**(2026-12-20) — 내 몫이 실패했으면 `PAYOUT_FAILED` 「지급 실패」, 내 몫이 끝났으면 상대 몫이 실패해도 `PAID`.
                     - `keyword` — 공구명 · 인플루언서 쇼룸명 부분 일치
                     - `sort` — `CREATED_DESC`(정산 생성일 최신순 · 기본) · `PAYOUT_DESC`(브랜드 수취액 높은순)
                     - `page`(1부터) · `size`(기본 20 · 1~100)
@@ -47,7 +47,20 @@ public interface SellerSettlementControllerDocs {
                     | `REVIEW_DUE` | 「09.28까지 확인」 | 확인 마감일 |
                     | `PAYOUT_DUE` | 「10.12 예정」 | 브랜드 행 지급 예정일 |
                     | `PAID` | 「10.07」 | 브랜드 행 지급일 — 정산이 아직 지급 예정이어도(인플루언서 행 보류 등) 브랜드 몫이 나갔으면 이 값 |
+                    | `RETRY` | 「재지급 예정」 | null — 브랜드 몫 지급 실패 |
                     | `NONE` | 「—」 | null — 조정 협의 · 지급 확인 중 |
+
+                    **현금영수증 `cashReceipt`**(1222 S-4) — 간이과세자(세금계산서 발급 불가) 정산이고 인플루언서 몫이 지급된 뒤만 · 그 밖 null. 정산 상태는 「지급 완료」 그대로이고
+                    「지급(예정)일」 칸만 바뀝니다.
+
+                    | `status` | `submitOverdue` | 칸 |
+                    |---|---|---|
+                    | `PENDING_INPUT` | false | 지급일(`schedule`) |
+                    | `PENDING_INPUT` | true | 「현금영수증 미제출」 |
+                    | `SUBMITTED` | false | 「10.21까지 확인」(`autoConfirmAt`) |
+                    | `REJECTED` · `VERIFIED` | false | 지급일(`schedule`) |
+
+                    브랜드 몫이 아직 지급 전이면(`schedule.kind` 가 `PAID` 가 아니면) `schedule` 을 먼저 보입니다. 미제출이 돼도 브랜드에게 알림은 가지 않습니다.
                     """)
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "정산 목록과 페이지 정보",
@@ -79,12 +92,12 @@ public interface SellerSettlementControllerDocs {
                     | 필드 | 내용 |
                     |---|---|
                     | `paid` | 누적 지급 — 브랜드 행 지급 완료 합 · 건수. **건수 0 이면 `amount = null`**(FE 「—」 — 0원은 실적처럼 읽힌다) |
-                    | `scheduled` | 지급 예정 — 브랜드 행 지급 예정 · 처리 중 합 · 건수(0 이면 `amount = null`) |
+                    | `scheduled` | 지급 예정 — 브랜드 행 지급 예정 · 처리 중 · **재지급 예정(지급 실패)** 합 · 건수(0 이면 `amount = null`) · 그중 재지급 건수는 `scheduledRetryCount` |
                     | `nextPayoutDate` | 가장 가까운 브랜드 행 지급 예정일 |
                     | `scheduledHasClawback` | 지급 예정 중 차감(이전 회차 환불 회수)이 반영된 건이 있는가 — KPI 보조 문구 |
                     | `reviewingCount` · `reviewingDueAt` | 요청 가능 창이 열린 정산 확인 중 건수 · 가장 임박한 확인 마감 |
                     | `adjustingCount` | 조정 협의 건수 |
-                    | `statusCounts` | 상태 칩 숫자 — 분배 실패는 `PAID` 에 포함 |
+                    | `statusCounts` | 상태 칩 숫자 — 목록 상태와 같은 기준(내 몫). 지급 실패는 `PAYOUT_FAILED` 로 따로 센다 |
                     | `attentionCount` | GNB 「정산 관리」 배지 = 요청 가능 창이 열린 정산 확인 중 건수. 조정 협의의 「내 응답 필요」는 연결·소통 배지가 센다 |
                     | `adjustmentMyTurnCount` | 조정 협의 「내 응답 필요」 — 인플루언서 제안이 응답 대기인 열린 협의 수(홈 정산 카드 · `GET /v1/seller/badges`) |
 
@@ -116,14 +129,17 @@ public interface SellerSettlementControllerDocs {
                     | `breakdown` | 브랜드 축 분해(계산 순서). `originalRewardAmount ≠ rewardAmount` 면 조정 합의로 바뀐 것. `platformFee.normalRate` — 베타 종료 후 정상 요율. `consumerDeliveryFee`(소비자 결제 배송비 — 브랜드 가산)는 §46 B-6 미결 행. `clawbacks` — 이전 회차 환불의 회수(없으면 []) |
                     | `payouts` | 3자 분배(브랜드 첫 행 · `label` 「우리」) · **확정 전(REVIEWING · ADJUSTING) null**. 아래 「분배 행 상태」 |
                     | `payment` | 지급 정보 — 확정 전 null. 지시 후엔 지급 시점 계좌 스냅샷 · 지시 전엔 현재 등록 계좌(**뒤 6자리 노출**). `pgReference` 는 브랜드 행 지급 완료 뒤에만 |
-                    | `taxDocuments` | SHOWROOMZ 발행 세금계산서(브랜드 세금계산서 · 수정세금계산서) — 확정 시 생긴다 · 확정 전 null. `downloadable = true` 면 `[다운로드]` |
+                    | `taxDocuments` | SHOWROOMZ 발행 세금계산서(브랜드 세금계산서 · 수정세금계산서) — 확정 시 생긴다 · 확정 전 null. 비사업자 인플루언서면 원천징수영수증(`WITHHOLDING_RECEIPT`) 줄도 있다 — 지급 완료 뒤 발급 전에는 `documentId = null`. `downloadable = true` 면 `[다운로드]` |
+                    | `payoutFailure` | 내 몫 지급 실패 — 실패 시각 · 금액 · 사유 코드 · 라벨. 실패가 아니면 null |
+                    | `payoutForecast` | 지급 예정일과 기준 문장(「자동 확정일 + 3영업일」). 날짜를 모르면 `date = null` · 지급 완료 · 실패면 null |
                     | `influencerTax` | 인플루언서 세무 표시값 — 「브랜드가 챙길 인플루언서 증빙은 없습니다」 |
+                    | `cashReceipt` | 인플루언서 현금영수증(간이과세 · 세금계산서 발급 불가) — 인플루언서 몫 지급 완료 후만 · `submitDueDate`(제출 기한) · `submitOverdue`(「미제출」) |
                     | `claimShipping` | 반품 · 교환 배송비 — 분해 밖 · 표시 전용(소비자 부담 · 브랜드 부담) |
                     | `items` · `itemTotalCount` | 명세 미리보기 5건(주문번호 내림차순) · 전체는 `/items` |
                     | `actions` | 아래 |
 
                     **분배 행 상태(`payouts[].status` · `statusLabel`)**
-                    - 분배 실패는 누구 행이든 `FAILED`(「지급 실패 · 재지급 예정」)로 보인다 — 정산 상태도 `PAYOUT_FAILED`(2026-11-10)
+                    - 분배 실패는 누구 행이든 `FAILED`(「지급 실패 · 재지급 예정」)로 보인다 — 정산 상태는 **내 몫이 실패일 때만** `PAYOUT_FAILED`(2026-12-20) · 사유는 `payoutFailure`
                     - 지급 처리 중(`REQUESTED`)도 「지급 예정」으로 보인다
                     - 인플루언서 행 보류(`BLOCKED`) — 사업자는 「발행 확인 후 지급」, 비사업자는 「지급 예정」
 
@@ -249,8 +265,8 @@ public interface SellerSettlementControllerDocs {
 
     @Operation(summary = "인플루언서 현금영수증 확인",
             description = """
-                    인플루언서가 올린 현금영수증을 **브랜드가 확인**합니다(2026-12-10 · 세금계산서의 운영팀 확인과 주체가 다름). 확인되면 인플루언서 몫
-                    지급 예정일 = 확인일 + 3영업일입니다.
+                    인플루언서가 올린 현금영수증을 **브랜드가 확인**합니다(2026-12-10 · 세금계산서의 운영팀 확인과 주체가 다름). 인플루언서 몫은
+                    이미 지급됐고(1220 S-1), 확인은 정산 상태를 바꾸지 않습니다.
 
                     **권한:** SELLER
 

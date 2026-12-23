@@ -30,7 +30,8 @@ public class OrderShipDueAssigner implements GroupBuyClosureHook {
             return;
         }
         for (Integer businessDays : deliveryGroupRepository.findShipDueBusinessDaysAwaitingDue(groupBuyId)) {
-            deliveryGroupRepository.assignShipDue(groupBuyId, businessDays, shipDuePolicy.dueAt(endedAt, businessDays));
+            deliveryGroupRepository.assignShipDue(groupBuyId, businessDays, shipDuePolicy.dueAt(endedAt, businessDays),
+                    endedAt);
         }
     }
 }

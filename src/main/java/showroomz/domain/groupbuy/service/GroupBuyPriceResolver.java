@@ -10,6 +10,7 @@ import showroomz.domain.groupbuy.repository.GroupBuyRepository;
 import showroomz.domain.groupbuy.type.GroupBuyStatus;
 
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -87,7 +88,8 @@ public class GroupBuyPriceResolver {
     }
 
     private Optional<GroupBuy> soleSellingGroupBuy(Long productId, LocalDateTime now) {
-        List<GroupBuy> selling = groupBuyRepository.findSellingByProductId(productId, GroupBuyStatus.SELLING, now);
+        List<GroupBuy> selling = groupBuyRepository.findSellingByProductId(productId, GroupBuyStatus.SELLING,
+                now.truncatedTo(ChronoUnit.SECONDS));
         return selling.size() == 1 ? Optional.of(selling.get(0)) : Optional.empty();
     }
 

@@ -76,11 +76,11 @@ class UserClaimIntegrationTest extends SellerOrderTestSupport {
                 .andExpect(jsonPath("$.reasons[2].photoAllowed").value(true))
                 // 추적 연동 업체 목록 하나를 출고 · 회수 · 재발송이 같이 쓴다(1009 기획 수정본 4절).
                 .andExpect(jsonPath("$.carriers[*].code", contains("CJ", "EPOST", "HANJIN", "LOTTE", "LOGEN",
-                        "KYUNGDONG", "DAESIN", "ILYANG", "CU", "GS25", "HAPDONG", "WOORI")))
-                // 배송비를 내고 받은 주문 — 차감이 없다.
-                .andExpect(jsonPath("$.fees.consumerFault").value(0))
+                        "KYUNGDONG", "DAESIN", "CU", "GS25", "HAPDONG", "WOORI")))
+                // 배송비를 내고 받은 주문 — 반품 배송비만 뺀다. 회수는 사유와 상관없이 착불이다.
+                .andExpect(jsonPath("$.fees.consumerFault").value(RETURN_FEE))
                 .andExpect(jsonPath("$.fees.sellerFault").value(0))
-                .andExpect(jsonPath("$.courierPayment.consumerFault").value("PREPAID"))
+                .andExpect(jsonPath("$.courierPayment.consumerFault").value("COLLECT"))
                 .andExpect(jsonPath("$.courierPayment.sellerFault").value("COLLECT"))
                 .andExpect(jsonPath("$.invoiceDueDays").value(7))
                 .andExpect(jsonPath("$.detailMaxLength").value(250))
@@ -88,7 +88,7 @@ class UserClaimIntegrationTest extends SellerOrderTestSupport {
     }
 
     @Test
-    @DisplayName("폼 — 무료배송으로 받은 주문이면 고객 귀책 차감액이 주문 시점 배송비다. 배송완료가 아니거나 남의 주문이면 열리지 않는다")
+    @DisplayName("폼 — 무료배송으로 받은 주문이면 고객 귀책 차감액이 최초 배송비 + 반품 배송비다. 배송완료가 아니거나 남의 주문이면 열리지 않는다")
     void formGuards() throws Exception {
         OrderDeliveryGroup freeShipping = deliveredGroup(4);
         OrderDeliveryGroup shipping = shippingGroup("111122223333");
@@ -96,13 +96,13 @@ class UserClaimIntegrationTest extends SellerOrderTestSupport {
         String strangerToken = bearerToken(stranger.getUsername(), RoleType.USER, stranger.getId());
 
         getForm(items(freeShipping).get(0).getId(), "RETURN")
-                .andExpect(jsonPath("$.fees.consumerFault").value(DELIVERY_FEE))
+                .andExpect(jsonPath("$.fees.consumerFault").value(DELIVERY_FEE + RETURN_FEE))
                 .andExpect(jsonPath("$.items[0].claimableQuantity").value(4));
         getForm(items(shipping).get(0).getId(), "RETURN").andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("CLAIM_NOT_ELIGIBLE"));
-        // 교환 폼의 고객 귀책 금액은 차감이 아니라 요청할 때 결제하는 재발송 배송비다.
+        // 교환 폼의 고객 귀책 금액은 차감이 아니라 요청할 때 결제하는 교환 배송비(왕복)다.
         getForm(items(freeShipping).get(0).getId(), "EXCHANGE").andExpect(status().isOk())
-                .andExpect(jsonPath("$.fees.consumerFault").value(DELIVERY_FEE));
+                .andExpect(jsonPath("$.fees.consumerFault").value(EXCHANGE_FEE));
         mockMvc.perform(get(CLAIMS + "/form?orderProductId=" + items(freeShipping).get(0).getId() + "&type=RETURN")
                 .header(HttpHeaders.AUTHORIZATION, strangerToken)).andExpect(status().isNotFound());
     }
@@ -113,7 +113,7 @@ class UserClaimIntegrationTest extends SellerOrderTestSupport {
     @DisplayName("반품 요청(송장 나중에) → 접수 화면 — 회수 대기 · 로즈 「회수 송장 입력 필요」 · 철회·송장 등록 버튼 · 등록 기한(#1)")
     void requestWithoutInvoice() throws Exception {
         OrderDeliveryGroup group = deliveredGroup(1);
-        Long claimId = created(create(body(group, "CHANGE_OF_MIND", null, null, 0))
+        Long claimId = created(create(body(group, "CHANGE_OF_MIND", null, null, RETURN_FEE))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("REQUESTED")));
 
@@ -123,7 +123,7 @@ class UserClaimIntegrationTest extends SellerOrderTestSupport {
                 .andExpect(jsonPath("$.orderNumber").value(orderNumberOf(group)))
                 .andExpect(jsonPath("$.completedAt").value(nullValue()))
                 .andExpect(jsonPath("$.guide.visible").value(true))
-                .andExpect(jsonPath("$.guide.courierPayment").value("PREPAID"))
+                .andExpect(jsonPath("$.guide.courierPayment").value("COLLECT"))
                 .andExpect(jsonPath("$.items", hasSize(1)))
                 .andExpect(jsonPath("$.items[0].claimId").value(claimId))
                 .andExpect(jsonPath("$.items[0].focused").value(true))
@@ -142,7 +142,10 @@ class UserClaimIntegrationTest extends SellerOrderTestSupport {
                 .andExpect(jsonPath("$.info.pickupFrom.phoneNumber").value("010-****-5678"))
                 .andExpect(jsonPath("$.refund.approvedAmount").value(CREAM_PRICE))
                 .andExpect(jsonPath("$.refund.returnDeduction").value(0))
-                .andExpect(jsonPath("$.refund.amount").value(CREAM_PRICE))
+                .andExpect(jsonPath("$.refund.returnFeeDeduction").value(RETURN_FEE))
+                // 주문의 하나뿐인 상품이다 — 통과하면 처음 결제한 배송비도 돌아온다.
+                .andExpect(jsonPath("$.refund.paidFeeRefund").value(DELIVERY_FEE))
+                .andExpect(jsonPath("$.refund.amount").value(CREAM_PRICE + DELIVERY_FEE - RETURN_FEE))
                 .andExpect(jsonPath("$.refund.confirmed").value(false))
                 .andExpect(jsonPath("$.refund.rejectedAmount").value(nullValue()))
                 .andExpect(jsonPath("$.reshipFee").value(nullValue()));
@@ -152,7 +155,7 @@ class UserClaimIntegrationTest extends SellerOrderTestSupport {
     @DisplayName("송장을 같이 내면 회수중으로 시작한다 — 할 일이 없고 철회 버튼이 사라지고 회수 조회가 열린다(#1)")
     void requestWithInvoice() throws Exception {
         OrderDeliveryGroup group = deliveredGroup(1);
-        Long claimId = created(create(body(group, "CHANGE_OF_MIND", null, invoice("CJ", "6849-2201-3378"), 0))
+        Long claimId = created(create(body(group, "CHANGE_OF_MIND", null, invoice("CJ", "6849-2201-3378"), RETURN_FEE))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("COLLECTING")));
 
@@ -170,7 +173,7 @@ class UserClaimIntegrationTest extends SellerOrderTestSupport {
     @DisplayName("같은 멱등키의 재요청은 요청을 둘 만들지 않는다(#2)")
     void idempotent() throws Exception {
         OrderDeliveryGroup group = deliveredGroup(1);
-        Map<String, Object> body = body(group, "CHANGE_OF_MIND", null, null, 0);
+        Map<String, Object> body = body(group, "CHANGE_OF_MIND", null, null, RETURN_FEE);
 
         JsonNode first = json(create(body).andExpect(status().isCreated()));
         JsonNode second = json(create(body).andExpect(status().isCreated()));
@@ -185,7 +188,7 @@ class UserClaimIntegrationTest extends SellerOrderTestSupport {
     void twoItemsOneDeduction() throws Exception {
         setFreeShippingThreshold(50_000);
         OrderDeliveryGroup group = deliveredTwoItemGroup();
-        Map<String, Object> body = body(group, "CHANGE_OF_MIND", null, null, DELIVERY_FEE);
+        Map<String, Object> body = body(group, "CHANGE_OF_MIND", null, null, DELIVERY_FEE + RETURN_FEE);
         body.put("items", items(group).stream().map(p -> Map.of("orderProductId", p.getId())).toList());
 
         JsonNode created = json(create(body).andExpect(status().isCreated()));
@@ -197,7 +200,8 @@ class UserClaimIntegrationTest extends SellerOrderTestSupport {
                 .andExpect(jsonPath("$.items[1].focused").value(false))
                 .andExpect(jsonPath("$.refund.approvedAmount").value(CREAM_PRICE + SERUM_PRICE))
                 .andExpect(jsonPath("$.refund.returnDeduction").value(DELIVERY_FEE))
-                .andExpect(jsonPath("$.refund.amount").value(CREAM_PRICE + SERUM_PRICE - DELIVERY_FEE));
+                .andExpect(jsonPath("$.refund.returnFeeDeduction").value(RETURN_FEE))
+                .andExpect(jsonPath("$.refund.amount").value(CREAM_PRICE + SERUM_PRICE - DELIVERY_FEE - RETURN_FEE));
     }
 
     @Test
@@ -250,7 +254,7 @@ class UserClaimIntegrationTest extends SellerOrderTestSupport {
                 .andExpect(jsonPath("$.code").value("CLAIM_AMOUNT_CHANGED"));
         // 브랜드가 그사이 배송비를 바꿔도 주문 시점 값이라 달라지지 않는다.
         jdbc.update("UPDATE market SET default_delivery_fee = 4000 WHERE market_id = ?", brand.marketId());
-        create(body(group, "CHANGE_OF_MIND", null, null, DELIVERY_FEE)).andExpect(status().isCreated());
+        create(body(group, "CHANGE_OF_MIND", null, null, DELIVERY_FEE + RETURN_FEE)).andExpect(status().isCreated());
     }
 
     @Test

@@ -110,6 +110,13 @@ public class CreatorThreadController implements CreatorThreadControllerDocs {
         return ResponseEntity.ok(creatorThreadService.getDownloadUrls(getCurrentUserEmail(), request.getAttachmentIds()));
     }
 
+    @Override
+    @GetMapping("/v1/creator/connections/threads/{threadId}/activity-history")
+    public ResponseEntity<showroomz.api.common.thread.dto.ActivityHistoryResponse> getActivityHistory(
+            @PathVariable("threadId") Long threadId) {
+        return ResponseEntity.ok(creatorThreadService.getActivityHistory(getCurrentUserEmail(), threadId));
+    }
+
     private String getCurrentUserEmail() {
         Object principal = SecurityContextHolder.getContext().getAuthentication().getPrincipal();
         if (principal == null || !(principal instanceof UserPrincipal)) {

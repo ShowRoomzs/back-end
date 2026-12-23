@@ -81,7 +81,7 @@ public final class UserClaimPresenter {
     private static View rejectHold(OrderClaim claim, OrderClaimCharge rejectCharge, LocalDate today, String type) {
         if (claim.getRejectedAt() == null) {
             // 교환 사유 번복(1021 설계서 4-4) — 반려가 아니라 소비자 귀책으로 바로잡혀 결제를 기다린다. 청구는 번복 때 바로 열린다.
-            LocalDate due = rejectCharge == null || rejectCharge.getDueAt() == null ? null
+            LocalDate due = rejectCharge == null || rejectCharge.getDueAt() == null || claim.isDeadlinePaused() ? null
                     : notPassed(KstDates.toKstDate(rejectCharge.getDueAt()), today);
             return new View(UserClaimPhase.OVERTURN_PAYMENT_PENDING, type + " 사유 변경", "재발송 배송비 · 착불 운임 결제 필요",
                     true, "사유 변경 · 결제 필요",
@@ -90,8 +90,8 @@ public final class UserClaimPresenter {
         if (claim.getCollection().getFinalizedAt() == null) {
             return view(UserClaimPhase.REJECTED_WAITING, type + " 반려", "함께 보낸 상품을 검수하고 있어요", "검수 반려");
         }
-        // 기한이 지나도 할 일은 남는다 — 날짜만 빠진다.
-        LocalDate due = rejectCharge == null || rejectCharge.getDueAt() == null ? null
+        // 기한이 지나거나 이의 처리로 멈춰도 할 일은 남는다 — 날짜만 빠진다.
+        LocalDate due = rejectCharge == null || rejectCharge.getDueAt() == null || claim.isDeadlinePaused() ? null
                 : notPassed(KstDates.toKstDate(rejectCharge.getDueAt()), today);
         return new View(UserClaimPhase.REJECTED_PAY, type + " 반려", "재발송 배송비 결제 필요", true, "검수 반려",
                 new Todo(TodoType.PAY_RESHIP_FEE, withDue("재발송 배송비 결제 필요", due), due));

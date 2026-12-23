@@ -80,7 +80,8 @@ class NotificationInboxIntegrationTest extends SettlementTestSupport {
                 .andExpect(jsonPath("$.content[0].type").value("CONTRACT_REVIEW_REJECTED"))
                 .andExpect(jsonPath("$.content[0].category").value("계약"))
                 .andExpect(jsonPath("$.content[0].actorLabel").value("운영팀"))
-                .andExpect(jsonPath("$.content[0].title").value(containsString("리워드율 표기 확인 필요")))
+                .andExpect(jsonPath("$.content[0].title").value("계약이 반려됐어요"))
+                .andExpect(jsonPath("$.content[0].body").value(containsString("사유를 확인해 주세요")))
                 .andExpect(jsonPath("$.content[0].target.type").value("CONTRACT"))
                 .andExpect(jsonPath("$.content[0].target.id").value(contract.getId()))
                 .andExpect(jsonPath("$.content[0].read").value(false))
@@ -217,7 +218,7 @@ class NotificationInboxIntegrationTest extends SettlementTestSupport {
     // ------------------------------------------------------------------ NT-06 정지
 
     @Test
-    @DisplayName("NT-06 인플루언서 정지 — 본인은 운영팀 채널 정지 카드로 · 상대 브랜드는 사유 없이 「상대 인플루언서 계정 사정」")
+    @DisplayName("NT-06 인플루언서 정지 — 본인은 운영팀 채널 정지 카드로 · 상대 브랜드는 사유 없이 「상대 계정 사정」")
     void sanctionNotifications() throws Exception {
         Contract signing = seedSigning();
         adminPost("/v1/admin/creators/" + creator.getId() + "/suspend",
@@ -228,7 +229,7 @@ class NotificationInboxIntegrationTest extends SettlementTestSupport {
                 .andExpect(jsonPath("$.content[?(@.type == 'ACCOUNT_SUSPENDED')].target.type").value("THREAD"));
         sellerGet("/v1/seller/notifications").andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[?(@.type == 'COUNTERPARTY_HOLD_STARTED' && @.target.id == "
-                        + signing.getId() + ")].title").value(hasItem(containsString("상대 인플루언서 계정 사정"))))
+                        + signing.getId() + ")].title").value(hasItem(containsString("상대 계정 사정"))))
                 .andExpect(content -> assertThat(content.getResponse().getContentAsString())
                         .doesNotContain("표시광고법").doesNotContain("효능 표현"));
 

@@ -31,5 +31,7 @@ public record PerformanceSourceRow(
         LocalDateTime deliveredAt,
         LocalDateTime confirmedAt,
         LocalDateTime returnCompletedAt,
-        Long attributedPostId) {
+        Long attributedPostId,
+        Long variantId,
+        String optionName) {
 }

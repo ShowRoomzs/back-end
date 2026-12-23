@@ -308,7 +308,7 @@ public class AdminOrderQueryService {
                 groupBuy == null ? null : groupBuy.getCreator().getId(),
                 groupBuy == null ? null : groupBuy.getCreator().getShowroomName(),
                 status, status.getLabel(), status.getTone(),
-                new AdminOrderDto.Shipping(group.getShipDueAt(), group.getShipDueBusinessDays(),
+                new AdminOrderDto.Shipping(group.getShipDueAt(), group.getShipDueBusinessDays(), group.isShipDuePaused(),
                         ActOnBehalfPolicy.isShipOverdue(group, now), group.getOverdueNoticeCount(),
                         group.getLastOverdueNoticeAt(), group.getPrepareStartedAt(),
                         group.getShippedAt(), group.getCarrier(),

@@ -61,7 +61,7 @@ public interface SellerContractControllerDocs {
                     content = @Content(schema = @Schema(implementation = PageResponse.class),
                             examples = @ExampleObject(value = """
                                     {"content":[{"contractId":128,"contractNumber":"CTR-20260813-001",
-                                      "title":"가을 앰플 신제품 공구","counterpartyName":"글로우_지민",
+                                      "title":"가을 앰플 신제품 공구","counterpartyName":"글로우 지민",
                                       "itemCount":2,"startAt":"2026-09-01T10:00:00","endAt":"2026-09-17T23:59:00",
                                       "createdAt":"2026-08-13T10:00:00","status":"REVIEW_PENDING",
                                       "statusLabel":"검토 대기","statusTone":"INFO","entryMode":"VIEW"}],
@@ -133,7 +133,7 @@ public interface SellerContractControllerDocs {
             @ApiResponse(responseCode = "200", description = "연결된 상대와 진열 상품 전체",
                     content = @Content(schema = @Schema(implementation = ContractFormSourcesResponse.class),
                             examples = @ExampleObject(value = """
-                                    {"counterparties":[{"creatorId":31,"showroomName":"글로우_지민",
+                                    {"counterparties":[{"creatorId":31,"showroomName":"글로우 지민",
                                       "connectionId":54,"profileImageUrl":null}],
                                      "products":[{"productId":87,"productName":"수분진정 세럼 30ml",
                                       "regularPrice":32000,"thumbnailUrl":null,
@@ -148,6 +148,18 @@ public interface SellerContractControllerDocs {
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     ResponseEntity<ContractFormSourcesResponse> getFormSources();
+
+    @Operation(summary = "제안서에서 가져오기 미리보기(B1 · 61 설계서 9-1)",
+            description = "수락한 제안(보낸 건)의 사본을 계약 칸 값(`values`)으로 바꿔 준다 — 화면은 이 값으로 칸을 덮어쓰고 `proposalSendId` 를 실어 PUT 한다.\n\n"
+                    + "- 공구 기간: 제안서가 일수만이면 비움(`periodClearedReason=DAYS_ONLY`), 시작일이 오늘 + 7일보다 앞이면 비움(`LEAD_TIME`). 아니면 시작일 10:00 · 종료일 23:59(KST)\n"
+                    + "- 옵션 행은 상품의 지금 옵션 전량 · 최소 물량 · 지급 시점 · 고지 확인은 비움(직접 입력)\n"
+                    + "- 가져오지 않음: 배송 · 진행 일정 · 강조할 점 · 피할 표현 · 가격 공개 · 비고 · 소비자 혜택 · 수정 횟수\n"
+                    + "- `violations`: 지금 상품 상태로 돌린 하드 검증(빈 칸 제외) — 진열에서 내려간 상품 · 정가 < 공구가\n\n"
+                    + "내 건 · 수락 · 그 인플루언서와 지금 연결됨이 아니면 409 `PROPOSAL_IMPORT_NOT_ALLOWED`. 원본 제안서를 지웠어도 가져올 수 있다.\n\n**권한:** SELLER")
+    @ApiResponses({@ApiResponse(responseCode = "200", description = "미리보기"),
+            @ApiResponse(responseCode = "409", description = "PROPOSAL_IMPORT_NOT_ALLOWED")})
+    ResponseEntity<showroomz.api.seller.contract.dto.ContractProposalImportResponse> proposalImport(
+            @Parameter(description = "수락한 보낸 건 ID") Long proposalSendId);
 
     @Operation(
             summary = "표준 조항",
@@ -580,11 +592,10 @@ public interface SellerContractControllerDocs {
             @Parameter(description = "계약 ID", example = "128") @PathVariable Long contractId,
             @Valid @RequestBody ContractTerminationRequestRequest request);
 
-    @Operation(summary = "해지 요청 철회", description = "처리 대기(PENDING) 해지 요청을 거둡니다.")
+    @Operation(summary = "해지 요청 철회", description = "[기획 제외 · 2026-12-03 Y-8] Swagger 숨김. 보낸 해지 요청은 취소할 수 없다 — 항상 409 "
+            + "`CONTRACT_TERMINATION_WITHDRAW_NOT_ALLOWED`.")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "철회 완료",
-                    content = @Content(schema = @Schema(implementation = ContractDetailResponse.class))),
-            @ApiResponse(responseCode = "409", description = "처리 대기 요청 없음(CONTRACT_TERMINATION_REQUEST_NOT_PENDING)",
+            @ApiResponse(responseCode = "409", description = "해지 요청 취소 불가(CONTRACT_TERMINATION_WITHDRAW_NOT_ALLOWED)",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     ResponseEntity<ContractDetailResponse> withdrawTermination(
@@ -625,7 +636,7 @@ public interface SellerContractControllerDocs {
             @Parameter(description = "초안 제출 ID", example = "5") @PathVariable Long submissionId,
             @Valid @RequestBody showroomz.api.seller.contract.dto.ContractDraftRevisionRequest request);
 
-    @Operation(summary = "초안 승인 기록 삭제", description = "잘못 적은 기록을 지웁니다(행은 남습니다).")
+    @Operation(summary = "초안 승인 기록 삭제", description = "잘못 적은 기록을 지웁니다(행은 남습니다). **파트너센터 화면에서는 쓰지 않습니다** — 시안에 삭제 버튼이 없습니다.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "삭제 완료 — 상세(draftApprovals)",
                     content = @Content(schema = @Schema(implementation = ContractDetailResponse.class))),

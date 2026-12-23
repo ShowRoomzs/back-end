@@ -86,14 +86,19 @@ class SellerChangeRequestIntegrationTest extends IntegrationTestSupport {
             long requestId = objectMapper.readTree(body).get("requestId").asLong();
             List<ChangeRequestItem> stored = itemsOf(requestId);
 
-            assertThat(stored).hasSize(2);
+            assertThat(stored).hasSize(3);
             assertThat(stored.get(0).getFieldKey()).isEqualTo(ChangeRequestField.REPRESENTATIVE_NAME);
             assertThat(stored.get(0).getCurrentValue()).isEqualTo("김대표");
             assertThat(stored.get(0).getRequestedValue()).isEqualTo("이대표");
-            assertThat(stored.get(1).getFieldKey()).isEqualTo(ChangeRequestField.BUSINESS_ADDRESS);
-            assertThat(stored.get(1).getCurrentValue()).isEqualTo("서울특별시 강남구 테헤란로 123, 4층 401호");
+            // 생년월일은 연도만 남긴 표기로 싣고 원문은 암호문 컬럼에만 있다(1220 V-4)
+            assertThat(stored.get(1).getFieldKey()).isEqualTo(ChangeRequestField.REPRESENTATIVE_BIRTHDATE);
+            assertThat(stored.get(1).getRequestedValue()).isEqualTo("1990.**.**");
+            assertThat(stored.get(2).getFieldKey()).isEqualTo(ChangeRequestField.BUSINESS_ADDRESS);
+            assertThat(stored.get(2).getCurrentValue()).isEqualTo("서울특별시 강남구 테헤란로 123, 4층 401호");
 
             ChangeRequest saved = changeRequestRepository.findById(requestId).orElseThrow();
+            assertThat(saved.getRepresentativeBirthdateEnc()).isNotBlank()
+                    .isNotEqualTo(ChangeRequestSteps.REQUESTED_BIRTHDATE);
             assertThat(saved.getStatus()).isEqualTo(ChangeRequestStatus.PENDING);
             assertThat(saved.getRequesterName()).isEqualTo("김담당");
             assertThat(saved.getReason()).isEqualTo("대표자 변경 및 사업장 이전");
@@ -130,6 +135,27 @@ class SellerChangeRequestIntegrationTest extends IntegrationTestSupport {
                     .andExpect(jsonPath("$.code").value("CHANGE_REQUEST_VALUE_UNCHANGED"));
 
             assertThat(changeRequestRepository.count()).isZero();
+        }
+
+        @Test
+        @DisplayName("대표자명을 바꾸면 생년월일이 필수다 · 형식이 틀리면 400 · 생년월일만 바꾸는 요청은 된다(1220 V-4)")
+        void representativeBirthdateRules() throws Exception {
+            changeRequests.request(token, ChangeRequestSteps.payload("BUSINESS_INFO", "대표자 변경",
+                            Map.of("REPRESENTATIVE_NAME", "이대표")))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("CHANGE_REQUEST_ITEMS_REQUIRED"));
+            for (String invalid : List.of("850315", "19850230", "29990101")) {
+                changeRequests.request(token, ChangeRequestSteps.payload("BUSINESS_INFO", "정정",
+                                Map.of("REPRESENTATIVE_BIRTHDATE", invalid)))
+                        .andExpect(status().isBadRequest())
+                        .andExpect(jsonPath("$.message").value("생년월일 8자리를 입력해 주세요. (예: 19850315)"));
+            }
+            assertThat(changeRequestRepository.count()).isZero();
+
+            long requestId = changeRequests.create(token, ChangeRequestSteps.payload("BUSINESS_INFO", "정정",
+                    Map.of("REPRESENTATIVE_BIRTHDATE", "1985-03-15")));
+            assertThat(itemsOf(requestId)).singleElement()
+                    .satisfies(item -> assertThat(item.getRequestedValue()).isEqualTo("1985.**.**"));
         }
 
         @Test
@@ -253,7 +279,7 @@ class SellerChangeRequestIntegrationTest extends IntegrationTestSupport {
     class Fields {
 
         @Test
-        @DisplayName("M1은 6개 항목 — 변경 불가 항목은 애초에 목록에 없다")
+        @DisplayName("M1은 6개 항목 — 변경 불가 항목과 브랜드명(Y-15 · 브랜드 프로필에서 바로 수정)은 목록에 없다")
         void businessInfoFields() throws Exception {
             mockMvc.perform(get("/v1/seller/change-requests/fields")
                             .param("type", "BUSINESS_INFO")
@@ -261,11 +287,19 @@ class SellerChangeRequestIntegrationTest extends IntegrationTestSupport {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$", hasSize(6)))
                     .andExpect(jsonPath("$[*].fieldKey", contains(
-                            "MARKET_NAME", "REPRESENTATIVE_NAME", "COMPANY_NAME",
+                            "REPRESENTATIVE_NAME", "REPRESENTATIVE_BIRTHDATE", "COMPANY_NAME",
                             "BUSINESS_CONDITION", "BUSINESS_ADDRESS", "MAIL_ORDER_REG_NUMBER")))
-                    .andExpect(jsonPath("$[1].label").value("대표자명"))
-                    .andExpect(jsonPath("$[1].currentValue").value("김대표"))
+                    .andExpect(jsonPath("$[0].label").value("대표자명"))
+                    .andExpect(jsonPath("$[0].currentValue").value("김대표"))
                     .andExpect(jsonPath("$[4].currentValue").value("서울특별시 강남구 테헤란로 123, 4층 401호"));
+        }
+
+        @Test
+        @DisplayName("브랜드명은 변경 요청으로 낼 수 없다(Y-15) — 400 CHANGE_REQUEST_FIELD_NOT_ALLOWED")
+        void marketNameNotAllowed() throws Exception {
+            changeRequests.request(token, ChangeRequestSteps.businessInfoPayload("리브랜딩", Map.of("MARKET_NAME", "코코브라운서울")))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("CHANGE_REQUEST_FIELD_NOT_ALLOWED"));
         }
 
         @Test
@@ -290,8 +324,8 @@ class SellerChangeRequestIntegrationTest extends IntegrationTestSupport {
         @DisplayName("검토 중 배너 — 변경 항목 라벨과 취소 가능 여부를 함께 내려준다")
         void pendingBanner() throws Exception {
             Map<String, String> items = new LinkedHashMap<>();
+            items.put("COMPANY_NAME", "(주)코코브라운서울");
             items.put("REPRESENTATIVE_NAME", "이대표");
-            items.put("MARKET_NAME", "코코브라운서울");
             changeRequests.createBusinessInfo(token, "리브랜딩", items);
 
             mockMvc.perform(get("/v1/seller/change-requests/latest")
@@ -301,8 +335,8 @@ class SellerChangeRequestIntegrationTest extends IntegrationTestSupport {
                     .andExpect(jsonPath("$.requestCode").value(requestCode(1)))
                     .andExpect(jsonPath("$.status").value("PENDING"))
                     .andExpect(jsonPath("$.cancelable").value(true))
-                    // 라벨 순서는 서버 enum 순서가 SoT다(브랜드명 → 대표자명)
-                    .andExpect(jsonPath("$.changedFieldLabels", contains("브랜드명", "대표자명")))
+                    // 라벨 순서는 서버 enum 순서가 SoT다(보낸 순서와 무관 — 대표자명 → 상호)
+                    .andExpect(jsonPath("$.changedFieldLabels", contains("대표자명", "대표자 생년월일", "사업자등록증 상호")))
                     .andExpect(jsonPath("$.processedAt").value(nullValue()))
                     .andExpect(jsonPath("$.rejectReason").value(nullValue()))
                     .andExpect(jsonPath("$.requestedAccount").value(nullValue()));

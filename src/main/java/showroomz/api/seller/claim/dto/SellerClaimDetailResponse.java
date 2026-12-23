@@ -35,16 +35,34 @@ public record SellerClaimDetailResponse(
         Inspection inspection,
         @Schema(description = "판정 전 운임 미리보기(B2b · B1r · M1 금액 줄 · 58 계획 5-4) — 판정 전 단계(요청 · 회수 중 · 도착 · 검수 대기)만. "
                 + "판정 뒤에는 `inspection` 이 실제 금액을 말한다", nullable = true)
-        FreightPreview freightPreview
+        FreightPreview freightPreview,
+        @Schema(description = "같은 박스(요청)로 함께 회수한 다른 신청 — 자기 자신은 뺀다. 없으면 빈 배열. 사유 번복 · 배송비 브랜드 부담은 박스 전체에 적용된다")
+        List<SameBoxClaim> sameBoxClaims
 ) {
+
+    @Schema(name = "SellerClaimSameBox")
+    public record SameBoxClaim(
+            @Schema(example = "3022") Long claimId,
+            @Schema(example = "CLM-3022") String claimNumber,
+            @Schema(example = "글로우 크림 50ml") String productName,
+            @Schema(nullable = true) String optionName,
+            @Schema(example = "1") int quantity,
+            showroomz.domain.order.type.ClaimStatus status,
+            @Schema(example = "검수 대기") String statusLabel
+    ) {
+    }
 
     @Schema(name = "SellerClaimFreightPreview")
     public record FreightPreview(
-            @Schema(description = "기본 배송비(편도 · 주문 시점) — 귀책 변경 운임 · 착불 운임 · 최초 배송비 차감의 정액(1021 기-93 보완)",
-                    example = "3000") int baseDeliveryFee,
+            @Schema(description = "기본 배송비(편도 · 주문 시점) — 무료배송 주문의 최초 배송비 차감액. 착불 운임은 `collectFreight`, 귀책 변경 때 "
+                    + "돌려줄 선불 운임은 `prepaidFreight` 를 쓴다", example = "3000") int baseDeliveryFee,
             @Schema(description = "결제 시점 권역 추가비(제주 · 도서산간)", example = "0") int regionSurcharge,
-            @Schema(description = "재발송 배송비 = 기본 배송비 + 권역 추가비 — 반려 · 교환 사유 번복 때 소비자가 낸다", example = "3000")
+            @Schema(description = "재발송 배송비(편도 + 권역 추가비) — 반려 · 교환 사유 번복 때 소비자가 낸다", example = "3000")
             int reshipFee,
+            @Schema(description = "착불 회수 운임(정액 · 권역 추가비 포함) — 반품 사유 번복이면 환불액에서 빼고, 반려 · 교환 사유 번복이면 "
+                    + "`reshipFee` 와 함께 소비자가 낸다(합 = 교환 배송비 6,000원)", example = "3000") int collectFreight,
+            @Schema(description = "통과하면서 브랜드 귀책으로 바꾸면 돌려줄 선불 운임 — 고정 금액 도입 전 주문만, 착불로 보낸 주문은 0", example = "0")
+            int prepaidFreight,
             @Schema(description = "원래 결제액 — 결제가 없는 주문이면 null", example = "54400", nullable = true) Long originalPaidAmount,
             @Schema(description = "PG 로 더 돌려줄 수 있는 금액(취소 가능 잔액 − 집행 대기 환불) — 넘는 환급은 운영자 계좌 송금(1021 설계서 4-5). "
                     + "결제가 없는 주문이면 null", example = "54400", nullable = true) Long pgRefundableAmount
@@ -73,6 +91,7 @@ public record SellerClaimDetailResponse(
             @Schema(example = "3000") int collectFreight,
             @Schema(example = "0") int prepaidFreight,
             @Schema(description = "차감했던 최초 배송비 환원 — 표시용(정산 금액에는 들어가지 않는다)", example = "0") int initialFeeRestored,
+            @Schema(description = "차감했던 반품 배송비 환원 — 표시용(위와 같다)", example = "3000") int returnFeeRestored,
             @Schema(description = "정산 반영 금액(부호 있음)", example = "3000") long signedAmount,
             @Schema(description = "REFUND_DEDUCTION · CHARGE · REFUND_ADDITION · BANK_TRANSFER", example = "REFUND_DEDUCTION")
             showroomz.domain.order.type.FreightSettledVia settledVia
@@ -81,7 +100,8 @@ public record SellerClaimDetailResponse(
 
     @Schema(name = "SellerClaimRejection")
     public record Rejection(
-            @Schema(description = "법적 근거 코드", example = "ART17_2_2", nullable = true)
+            @Schema(description = "법적 근거 코드 — 반려 사유가 정한다(개봉·사용 흔적 `ART17_2_2` · 기간 경과 `ART17_1` · 상품 불일치 · 기타는 null)",
+                    example = "ART17_2_2", nullable = true)
             showroomz.domain.order.type.ClaimRejectLegalBasis legalBasis,
             @Schema(description = "법적 근거 문구", example = "전자상거래법 제17조②2호 · 사용·소비로 가치 현저히 감소", nullable = true)
             String legalBasisLabel,
@@ -105,9 +125,13 @@ public record SellerClaimDetailResponse(
     @Schema(name = "SellerClaimRefund")
     public record Refund(
             @Schema(description = "이 항목의 상품 금액(단가 × 신청 수량)", example = "27200") long itemAmount,
-            @Schema(description = "요청의 반품 배송비 차감액 — 요청당 한 번", example = "3000") int requestDeduction,
+            @Schema(description = "요청의 배송비 차감 합계 = `returnFee` + `initialDeliveryFee` — 요청당 한 번", example = "6000") int requestDeduction,
+            @Schema(description = "반품 배송비 차감(고정 금액 + 권역 추가비) — 소비자 귀책만. 고정 금액 도입 전 주문은 0", example = "3000") int returnFee,
+            @Schema(description = "최초 배송비 차감 — 무료배송 주문의 소비자 귀책만", example = "3000") int initialDeliveryFee,
+            @Schema(description = "소비자에게 함께 돌려주는 최초 결제 배송비 — 주문의 모든 상품이 취소 · 반품될 때. 판정 전이면 전부 통과한다고 본 예정액이다. 없으면 0", example = "0")
+            int paidDeliveryFeeRefund,
             @Schema(description = "요청의 환불 예정액 — 판정이 다 끝났으면 확정액", example = "24200") long requestExpectedAmount,
-            @Schema(description = "산정 근거 문구", example = "상품 금액 − 최초 배송비") String basisLabel
+            @Schema(description = "산정 근거 문구", example = "상품 금액 − 반품 배송비 − 최초 배송비") String basisLabel
     ) {
     }
 

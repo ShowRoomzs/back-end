@@ -29,6 +29,7 @@ import showroomz.domain.order.entity.OrderProduct;
 import showroomz.domain.order.repository.OrderDeliveryGroupRepository;
 import showroomz.domain.order.repository.OrderProductRepository;
 import showroomz.domain.order.repository.OrderRepository;
+import showroomz.domain.order.service.ClaimFeePolicy;
 import showroomz.domain.order.service.OrderNumberGenerator;
 import showroomz.domain.order.type.OrderProductStatus;
 import showroomz.domain.order.type.OrderStatus;
@@ -93,6 +94,7 @@ public class CheckoutService {
     private final ShipDuePolicy shipDuePolicy;
     private final OrderProperties orderProperties;
     private final DeliveryRegionResolver regionResolver;
+    private final ClaimFeePolicy claimFeePolicy;
 
     // ------------------------------------------------------------------ 주문서
 
@@ -197,6 +199,9 @@ public class CheckoutService {
                     .freeShippingThreshold(shipping.freeShippingThreshold())
                     .deliveryRegion(regional.region())
                     .regionSurcharge(surcharge)
+                    // 반품 · 교환 배송비 고정 금액(요청 W-2) — 설정이 바뀌어도 이 주문은 지금 값으로 계산한다.
+                    .returnDeliveryFee(claimFeePolicy.currentReturnFee())
+                    .exchangeDeliveryFee(claimFeePolicy.currentExchangeFee())
                     .marketName(group.market() != null ? group.market().getMarketName() : null)
                     .groupBuyNumber(group.groupBuy().getGroupBuyNumber())
                     .build());

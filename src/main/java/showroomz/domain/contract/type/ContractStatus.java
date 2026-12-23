@@ -86,6 +86,13 @@ public enum ContractStatus {
     public static final Set<ContractStatus> BEFORE_CONCLUSION =
             Set.of(DRAFT, REVIEW_PENDING, REVIEW_REJECTED, SIGNING, CONCLUSION_PENDING);
 
+    /**
+     * 브랜드 손을 떠난 체결 전 계약(운영팀 검토 · 서명 · 공구 생성 대기) — 담긴 상품을 삭제할 수 없다(1220 수정계획 6-1).
+     * 작성 중 · 검토 반려는 막지 않는다 — 다음 검토 요청에서 「진열 상품 아님」으로 걸린다.
+     */
+    public static final Set<ContractStatus> SUBMITTED_BEFORE_CONCLUSION =
+            Set.of(REVIEW_PENDING, SIGNING, CONCLUSION_PENDING);
+
     public boolean isEditable() {
         return EDITABLE.contains(this);
     }

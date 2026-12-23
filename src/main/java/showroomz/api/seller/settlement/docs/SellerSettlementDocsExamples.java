@@ -5,9 +5,9 @@ package showroomz.api.seller.settlement.docs;
  * 기준 시각은 2026-10-10 11:00(토). 금액은 44 어드민 설계서 2-4 산식(전 항목 절사)으로 검산한 값이고 어드민 예시와 같은 정산이다.
  *
  * <ul>
- *   <li>{@code STL-2609-006}(id 26) — × 소연_쇼룸(비사업자) · 자동 확정 · 10.12 지급 예정</li>
+ *   <li>{@code STL-2609-006}(id 26) — × 소연 쇼룸(비사업자) · 자동 확정 · 10.12 지급 예정</li>
  *   <li>{@code STL-2610-002}(id 29) — × 민지의 뷰티룸(사업자) · 조정 협의(협의 id 4 · 스레드 812)</li>
- *   <li>{@code STL-2609-005}(id 25) — × 지우_스타일(사업자) · 브랜드 행 지급 완료 · 인플루언서 행 보류</li>
+ *   <li>{@code STL-2609-005}(id 25) — × 지우 스타일(사업자) · 브랜드 행 지급 완료 · 인플루언서 행 보류</li>
  * </ul>
  */
 final class SellerSettlementDocsExamples {
@@ -31,7 +31,7 @@ final class SellerSettlementDocsExamples {
                 },
                 {
                   "settlementId": 26, "settlementNumber": "STL-2609-006", "groupBuyId": 41, "groupBuyTitle": "여름 수분 세럼 공구",
-                  "influencer": {"creatorId": 7, "showroomName": "소연_쇼룸"},
+                  "influencer": {"creatorId": 7, "showroomName": "소연 쇼룸"},
                   "periodStartAt": "2026-09-01T00:00:00", "periodEndAt": "2026-09-07T23:59:59",
                   "confirmedSalesAmount": 5480000, "feeAmount": 164400, "rewardAmount": 548000, "rewardVatAmount": 54800,
                   "brandPayoutAmount": 4712800,
@@ -40,7 +40,7 @@ final class SellerSettlementDocsExamples {
                 },
                 {
                   "settlementId": 25, "settlementNumber": "STL-2609-005", "groupBuyId": 39, "groupBuyTitle": "가을 쿠션 팩트 공구",
-                  "influencer": {"creatorId": 27, "showroomName": "지우_스타일"},
+                  "influencer": {"creatorId": 27, "showroomName": "지우 스타일"},
                   "periodStartAt": "2026-09-08T00:00:00", "periodEndAt": "2026-09-14T23:59:59",
                   "confirmedSalesAmount": 5480000, "feeAmount": 164400, "rewardAmount": 548000, "rewardVatAmount": 54800,
                   "brandPayoutAmount": 4712800,
@@ -117,7 +117,7 @@ final class SellerSettlementDocsExamples {
             {
               "settlementId": 26, "settlementNumber": "STL-2609-006",
               "groupBuy": {"groupBuyId": 41, "title": "여름 수분 세럼 공구"},
-              "influencer": {"creatorId": 7, "showroomName": "소연_쇼룸"},
+              "influencer": {"creatorId": 7, "showroomName": "소연 쇼룸"},
               "periodStartAt": "2026-09-01T00:00:00", "periodEndAt": "2026-09-07T23:59:59",
               "status": "PAYOUT_SCHEDULED", "statusLabel": "지급 예정", "statusTone": "NEUTRAL",
               "dates": {
@@ -137,7 +137,7 @@ final class SellerSettlementDocsExamples {
               "payouts": [
                 {"payee": "BRAND", "label": "우리", "amount": 4712800, "note": null,
                  "status": "SCHEDULED", "statusLabel": "지급 예정", "dueDate": "2026-10-12", "paidAt": null},
-                {"payee": "CREATOR", "label": "소연_쇼룸", "amount": 529916, "note": "리워드 548,000 − 원천징수 18,084(3.3%)",
+                {"payee": "CREATOR", "label": "소연 쇼룸", "amount": 529916, "note": "리워드 548,000 − 원천징수 18,084(3.3%)",
                  "status": "SCHEDULED", "statusLabel": "지급 예정", "dueDate": "2026-10-12", "paidAt": null},
                 {"payee": "PLATFORM", "label": "플랫폼", "amount": 54800, "note": "리워드 부가세",
                  "status": "SCHEDULED", "statusLabel": "지급 예정", "dueDate": "2026-10-12", "paidAt": null}

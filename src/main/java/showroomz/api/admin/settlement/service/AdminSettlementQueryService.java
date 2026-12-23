@@ -102,19 +102,22 @@ public class AdminSettlementQueryService {
         return list(tab, keyword, null, sort, paging);
     }
 
-    /** @param marketId 브랜드 상세에서 들어온 진입(58 계획 5-31) — 정산 탭에만 건다(증빙 · 차감 탭은 전체). null 이면 전체 */
+    /** @param marketId 브랜드 상세에서 들어온 진입(58 계획 5-31) — 정산 탭 · 현금영수증 미제출 탭에만 건다(증빙 · 차감 탭은 전체). null 이면 전체 */
     public AdminSettlementDto.ListResponse<?> list(AdminSettlementTab tab, String keyword, Long marketId,
                                                    AdminSettlementSort sort, PagingRequest paging) {
         return list(tab, keyword, marketId, null, sort, paging);
     }
 
-    /** @param creatorId 인플루언서 상세에서 들어온 진입 — marketId 와 같이 정산 탭에만 건다. null 이면 전체 */
+    /** @param creatorId 인플루언서 상세에서 들어온 진입 — marketId 와 같은 탭에만 건다. null 이면 전체 */
     public AdminSettlementDto.ListResponse<?> list(AdminSettlementTab tab, String keyword, Long marketId, Long creatorId,
                                                    AdminSettlementSort sort, PagingRequest paging) {
         AdminSettlementTab target = tab == null ? AdminSettlementTab.ALL : tab;
         Pageable pageable = pageable(paging);
         if (target == AdminSettlementTab.EVIDENCE) {
             return evidence(pageable, sort == AdminSettlementSort.EVIDENCE_TYPE);
+        }
+        if (target == AdminSettlementTab.CASH_RECEIPT_OVERDUE) {
+            return cashReceiptsOverdue(keyword, marketId, creatorId, pageable);
         }
         if (target == AdminSettlementTab.CLAWBACK) {
             return clawbacks(keyword, pageable);
@@ -136,7 +139,7 @@ public class AdminSettlementQueryService {
                 toolbar(target, keyword));
     }
 
-    /** 7-3 — 탭 숫자 · GNB 배지(운영자 조치만 — 조정 협의 · 주민번호 미등록은 세지 않는다). */
+    /** 7-3 — 탭 숫자 · GNB 배지(운영자 조치만 — 조정 협의 · 주민번호 미등록 · 현금영수증 미제출은 세지 않는다). */
     public AdminSettlementDto.Summary summary() {
         Map<SettlementStatus, Long> counts = new EnumMap<>(SettlementStatus.class);
         for (Object[] row : settlementRepository.countAllByStatus()) {
@@ -152,6 +155,8 @@ public class AdminSettlementQueryService {
         tabCounts.put(AdminSettlementTab.ADJUSTING.name(), counts.getOrDefault(SettlementStatus.ADJUSTING, 0L));
         tabCounts.put(AdminSettlementTab.PAYOUT_FAILED.name(), failed);
         tabCounts.put(AdminSettlementTab.EVIDENCE.name(), (long) evidence.items().size());
+        tabCounts.put(AdminSettlementTab.CASH_RECEIPT_OVERDUE.name(),
+                taxDocumentRepository.countCashReceiptsOverdue(KstDates.today()));
         tabCounts.put(AdminSettlementTab.CLAWBACK.name(), (long) clawback.items().size());
         return new AdminSettlementDto.Summary(tabCounts,
                 failed + evidence.operatorActionCount() + clawback.unrecoverableCount());
@@ -274,6 +279,27 @@ public class AdminSettlementQueryService {
                 new AdminSettlementDto.Toolbar(null, null, null, null, null, (long) all.size(),
                         rows.operatorActionCount(), rows.payoutBlockedCount(), null, null, null,
                         rows.verifyPendingCount(), rows.issuePendingCount()));
+    }
+
+    /** 현금영수증 미제출 탭(1222 S-4 ⑦) — 행 = 미제출 1건 · 오래 지난 순 · 툴바 건수. */
+    private AdminSettlementDto.ListResponse<AdminSettlementDto.CashReceiptOverdueItem> cashReceiptsOverdue(
+            String keyword, Long marketId, Long creatorId, Pageable pageable) {
+        java.time.LocalDate today = KstDates.today();
+        Page<AdminSettlementDto.CashReceiptOverdueItem> page = settlementRepository
+                .searchOverdueCashReceipts(today, keyword, marketId, creatorId, pageable)
+                .map(row -> {
+                    Settlement s = row.settlement();
+                    java.time.LocalDate dueDate = row.document().getDueDate();
+                    return new AdminSettlementDto.CashReceiptOverdueItem(row.document().getId(), s.getId(),
+                            s.getSettlementNumber(), s.getGroupBuyId(), s.getContract().getTitle(), s.getMarketId(),
+                            s.getMarket().getMarketName(), s.getCreatorId(), s.getCreator().getShowroomName(),
+                            row.document().getTotalAmount(),
+                            row.paidAt() == null ? null : KstDates.toKstDate(row.paidAt()), dueDate,
+                            ChronoUnit.DAYS.between(dueDate, today));
+                });
+        return new AdminSettlementDto.ListResponse<>(page.getContent(), new PaginationInfo(page), null,
+                new AdminSettlementDto.Toolbar(null, null, null, null, null, page.getTotalElements(), null, null, null,
+                        null, null, null, null));
     }
 
     /** 차감 탭 — 행 = 차감 번호 1건 · 발생일 최신순 · 툴바 건수 · 미회수 건수 · 미회수 금액. */

@@ -1,5 +1,6 @@
 package showroomz.api.seller.order.service;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import showroomz.api.seller.order.dto.SellerOrderDetailResponse;
 import showroomz.api.seller.order.dto.SellerOrderListItem;
@@ -11,6 +12,7 @@ import showroomz.domain.order.entity.OrderCancelRequestItem;
 import showroomz.domain.order.entity.OrderDeliveryGroup;
 import showroomz.domain.order.entity.OrderFulfillmentHistory;
 import showroomz.domain.order.entity.OrderProduct;
+import showroomz.domain.order.service.ShipDuePolicy;
 import showroomz.domain.order.type.FulfillmentStatus;
 import showroomz.domain.order.type.OrderProductStatus;
 
@@ -26,7 +28,10 @@ import java.util.stream.Collectors;
  * 발송기한 경과·구매확정 예정 D-N 은 파생값이라 여기서 계산한다(설계서 0-5).
  */
 @Component
+@RequiredArgsConstructor
 public class SellerOrderAssembler {
+
+    private final ShipDuePolicy shipDuePolicy;
 
     /**
      * 하위주문의 반품·교환 오버레이(35 설계서 5-2).
@@ -70,6 +75,8 @@ public class SellerOrderAssembler {
                 paidAt,
                 group.getShipDueAt(),
                 group.getShipDueBusinessDays(),
+                group.isShipDuePaused(),
+                shipDuePolicy.remainingMinutes(group),
                 group.getCarrier(),
                 group.getCarrier() == null ? null : group.getCarrier().getLabel(),
                 group.getTrackingNumber(),
@@ -154,7 +161,9 @@ public class SellerOrderAssembler {
     private SellerOrderListItem.Overlays overlays(OrderDeliveryGroup group, boolean pendingCancel, LocalDateTime now,
                                                   ClaimOverlay claims) {
         // 발송기한 경과와 배송 이상은 별 축 — 한 행에 둘 다 뜰 수 있다(§34-6). 발송된 건은 경과를 따지지 않는다(판정 = 송장 등록 시각).
+        // 취소 요청을 검토하는 동안은 기한이 멈춘다.
         boolean shipOverdue = FulfillmentStatus.WORKABLE.contains(group.getFulfillmentStatus())
+                && !group.isShipDuePaused()
                 && group.getShipDueAt() != null && group.getShipDueAt().isBefore(now);
         return new SellerOrderListItem.Overlays(
                 pendingCancel,
@@ -251,6 +260,8 @@ public class SellerOrderAssembler {
         return new SellerOrderDetailResponse.Timeline(
                 group.getShipDueAt(),
                 group.getShipDueBusinessDays(),
+                group.isShipDuePaused(),
+                shipDuePolicy.remainingMinutes(group),
                 group.getPrepareStartedAt(),
                 group.getShippedAt(),
                 group.getCarrier(),

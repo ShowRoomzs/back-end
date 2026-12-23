@@ -389,10 +389,10 @@ public interface SellerOrderControllerDocs {
                     나머지는 등록한다. 빈 값 행은 에러 없이 조용히 제외된다(`succeeded`·`skipped` 어디에도 세지 않는다).
 
                     송장번호는 숫자만 남기고 판정한다(`6400-1234-5678` → `640012345678`).
-                    택배사는 **추적 연동 업체 12종**만 — 출고 · 회수 · 재발송 공통 목록이고 자유 입력·「미지원 택배사」 없음
+                    택배사는 **추적 연동 업체 11종**만 — 출고 · 회수 · 재발송 공통 목록이고 자유 입력·「미지원 택배사」 없음
                     (`GET /v1/common/delivery-carriers` 가 같은 목록을 내린다):
                     `CJ` CJ대한통운 · `EPOST` 우체국택배 · `HANJIN` 한진택배 · `LOTTE` 롯데택배 · `LOGEN` 로젠택배 ·
-                    `KYUNGDONG` 경동택배 · `DAESIN` 대신택배 · `ILYANG` 일양로지스 · `CU` CU 편의점택배 · `GS25` GS25 편의점택배 ·
+                    `KYUNGDONG` 경동택배 · `DAESIN` 대신택배 · `CU` CU 편의점택배 · `GS25` GS25 편의점택배 ·
                     `HAPDONG` 합동택배 · `WOORI` 우리택배. `COUPANG`(쿠팡택배)은 추적 연동이 없어 `CARRIER_INVALID` 로 제외된다
 
                     **행별 검사 순서:** 요청 안 중복 → 전역 중복 → 형식 → 상태

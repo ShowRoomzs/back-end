@@ -38,7 +38,7 @@ class Design1021ContractTerminationDetailIntegrationTest extends AdminThreadTest
     @Autowired private GroupBuyLifecycleService lifecycle;
 
     @Test
-    @DisplayName("서명 진행중은 해지 대상이 아니다(취소 대상) — 요청 409 · 직권 해지 409 · 걸린 요청이 없으면 철회 409")
+    @DisplayName("서명 진행중은 해지 대상이 아니다(취소 대상) — 요청 409 · 직권 해지 409 · 철회는 폐기라 항상 409")
     void signingIsNotTerminable() throws Exception {
         Contract signing = seed(ContractStatus.SIGNING, s -> s.createdAt(now.minusDays(2)));
 
@@ -48,7 +48,7 @@ class Design1021ContractTerminationDetailIntegrationTest extends AdminThreadTest
         terminate(signing, null, "TERMINATE_CANNOT_PROCEED").andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("CONTRACT_TERMINATION_NOT_ALLOWED"));
         sellerDelete(signing, "/termination-request").andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("CONTRACT_TERMINATION_REQUEST_NOT_PENDING"));
+                .andExpect(jsonPath("$.code").value("CONTRACT_TERMINATION_WITHDRAW_NOT_ALLOWED"));   // 철회 폐기(Y-8)
         assertThat(reload(signing).getStatus()).isEqualTo(ContractStatus.SIGNING);
     }
 
@@ -122,21 +122,19 @@ class Design1021ContractTerminationDetailIntegrationTest extends AdminThreadTest
     }
 
     @Test
-    @DisplayName("철회한 요청은 큐에서 빠지고 다시 요청할 수 있다 · 다른 요청 id 로 처리하면 409")
-    void withdrawThenRequestAgain() throws Exception {
+    @DisplayName("수정요청 Y-8 — 해지 요청은 보낸 뒤 철회할 수 없다(409) · 요청은 큐에 남고 운영자가 처리한다")
+    void withdrawIsNotAllowed() throws Exception {
         Contract c = seed(ContractStatus.CONCLUSION_PENDING, s -> s.createdAt(now.minusDays(2)));
         sellerPost(c, "/termination-request", Map.of("reasonCode", "QUALITY_ISSUE")).andExpect(status().isOk());
-        Long first = json(detail(c)).at("/terminationRequest/requestId").asLong();
-        sellerDelete(c, "/termination-request").andExpect(status().isOk());
-        summary().andExpect(jsonPath("$.queues.TERMINATION").value(0));
-        assertThat(historyOf(c)).anyMatch(h -> h.getEventType() == ContractEventType.TERMINATION_REQUEST_WITHDRAWN);
+        Long requestId = json(detail(c)).at("/terminationRequest/requestId").asLong();
 
-        sellerPost(c, "/termination-request", Map.of("reasonCode", "PRICE_TERMS_ERROR")).andExpect(status().isOk());
-        Long second = json(detail(c)).at("/terminationRequest/requestId").asLong();
-        assertThat(second).isNotEqualTo(first);
-        terminate(c, first, "TERMINATE_CANNOT_PROCEED").andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("CONTRACT_TERMINATION_REQUEST_NOT_PENDING"));
-        terminate(c, second, "TERMINATE_CANNOT_PROCEED").andExpect(status().isOk());
+        sellerDelete(c, "/termination-request").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CONTRACT_TERMINATION_WITHDRAW_NOT_ALLOWED"));
+        summary().andExpect(jsonPath("$.queues.TERMINATION").value(1));
+        assertThat(historyOf(c)).noneMatch(h -> h.getEventType() == ContractEventType.TERMINATION_REQUEST_WITHDRAWN);
+        assertThat(json(detail(c)).at("/terminationRequest/requestId").asLong()).isEqualTo(requestId);
+
+        terminate(c, requestId, "TERMINATE_CANNOT_PROCEED").andExpect(status().isOk());
     }
 
     // ------------------------------------------------------------------

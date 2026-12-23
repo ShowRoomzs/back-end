@@ -30,4 +30,10 @@ public interface GroupBuyTrafficSnapshotRepository extends JpaRepository<GroupBu
     @Query("SELECT MIN(g.startAt) FROM GroupBuy g WHERE g.startAt IS NOT NULL AND g.startAt < :before "
             + "AND NOT EXISTS (SELECT 1 FROM GroupBuyTrafficSnapshot s WHERE s.groupBuyId = g.id)")
     LocalDateTime findEarliestStartWithoutSnapshot(@Param("before") LocalDateTime before);
+
+    /**
+     * 일별 · 시간대 확정값을 아직 나누지 않은 확정값(61 수정계획 8-2 백필) — 원본이 남아 있는 구간({@code windowFrom >= floor})에서 시작한 것만.
+     */
+    @Query("SELECT s FROM GroupBuyTrafficSnapshot s WHERE s.breakdownAt IS NULL AND s.windowFrom >= :floor ORDER BY s.groupBuyId")
+    List<GroupBuyTrafficSnapshot> findWithoutBreakdown(@Param("floor") LocalDateTime floor, Pageable pageable);
 }

@@ -56,7 +56,7 @@ public final class SellerClaimReshipDto {
     ) {
     }
 
-    /** 재발송 목록의 컬럼 기본값 — 저장한 적 없으면 기본 7종. */
+    /** 재발송 목록의 컬럼 기본값 — 저장한 적 없으면 기본 8종. */
     public record TemplateResponse(
             @Schema(description = "미리 선택할 컬럼 — 순서 보존") List<ClaimReshipColumn> columns,
             @Schema(description = "고를 수 있는 컬럼 전체") List<Available> available
@@ -91,7 +91,7 @@ public final class SellerClaimReshipDto {
             @Schema(description = "CLAIM_NOT_FOUND(없는 번호 · 내 마켓 것이 아님 — 같은 사유) · NOT_RESHIP_READY · "
                     + "CLAIM_DUPLICATE_IN_FILE · TRACKING_REQUIRED · CARRIER_INVALID · INVOICE_DUPLICATE — 정상 행은 null",
                     example = "NOT_RESHIP_READY", nullable = true) String errorCode,
-            @Schema(description = "오류 안내 문구 — 정상 행은 null", nullable = true) String message
+            @Schema(description = "오류 안내 문구. 정상 행은 null 이고, 같은 박스의 신청과 같은 송장이면 「함께 발송」", nullable = true) String message
     ) {
     }
 }

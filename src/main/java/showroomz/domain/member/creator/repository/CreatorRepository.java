@@ -14,6 +14,9 @@ import java.util.Optional;
 public interface CreatorRepository extends JpaRepository<Creator, Long> {
     Optional<Creator> findByUser_Id(Long userId);
 
+    /** 미가입 탭에 넣은 아이디가 이미 입점한 인플루언서인가(61 설계서 4-3) — 대소문자 무시. */
+    java.util.List<Creator> findByAccountIdIgnoreCase(String accountId);
+
     Optional<Creator> findByUser(Users user);
 
     boolean existsByShowroomName(String showroomName);

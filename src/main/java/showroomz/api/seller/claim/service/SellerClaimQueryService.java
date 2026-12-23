@@ -81,6 +81,7 @@ public class SellerClaimQueryService {
     private final OrderProperties orderProperties;
     private final showroomz.domain.order.repository.OrderClaimFreightAdjustmentRepository freightAdjustmentRepository;
     private final showroomz.domain.order.service.ClaimFeePolicy feePolicy;
+    private final showroomz.domain.order.service.ClaimFeeContextReader feeContextReader;
     private final showroomz.domain.order.service.OrderFulfillmentService fulfillmentService;
 
     public PageResponse<SellerClaimListItem> getClaims(String sellerEmail, ClaimTab tab, Set<ClaimType> types,
@@ -235,18 +236,24 @@ public class SellerClaimQueryService {
                         assembler.canDispose(claim, now)),
                 reshipFeeCharged,
                 inspection(collection, charges),
-                PREVIEW_STATUSES.contains(status) ? freightPreview(group) : null);
+                PREVIEW_STATUSES.contains(status) ? freightPreview(group) : null,
+                boxClaims.stream().filter(other -> !other.getId().equals(claimId))
+                        .map(other -> new SellerClaimDetailResponse.SameBoxClaim(other.getId(), other.claimNumber(),
+                                other.getOrderProduct().getProductName(), other.getOrderProduct().getOptionName(),
+                                other.getQuantity(), other.getStatus(), other.getStatus().getLabel()))
+                        .toList());
     }
 
     /** 운임 미리보기를 내리는 단계 — 판정 전. */
     private static final Set<ClaimStatus> PREVIEW_STATUSES = EnumSet.of(ClaimStatus.REQUESTED, ClaimStatus.COLLECTING,
             ClaimStatus.ARRIVED, ClaimStatus.RECEIVED);
 
-    /** 판정 전 운임 미리보기(58 계획 5-4) — 판정이 쓰는 정액(기본 배송비 · 재발송 배송비)과 PG 환급 한도. */
+    /** 판정 전 운임 미리보기(58 계획 5-4) — 판정이 쓰는 정액(최초 배송비 · 재발송 배송비 · 회수 운임)과 PG 환급 한도. */
     private SellerClaimDetailResponse.FreightPreview freightPreview(OrderDeliveryGroup group) {
         long[] payment = fulfillmentService.paymentRefundable(group);
-        return new SellerClaimDetailResponse.FreightPreview(feePolicy.freightFlat(group),
+        return new SellerClaimDetailResponse.FreightPreview(group.getBaseDeliveryFee(),
                 group.getRegionSurcharge() == null ? 0 : group.getRegionSurcharge(), feePolicy.reshipFee(group),
+                feePolicy.collectFreight(group), feePolicy.prepaidFreight(group),
                 payment == null ? null : payment[0], payment == null ? null : payment[1]);
     }
 
@@ -256,6 +263,7 @@ public class SellerClaimQueryService {
                 .findByClaimCollectionIdOrderByIdAsc(collection.getId()).stream()
                 .map(row -> new SellerClaimDetailResponse.FreightRow(row.getTrigger(), row.getTrigger().getLabel(),
                         row.getDirection(), row.getCollectFreight(), row.getPrepaidFreight(), row.getInitialFeeRestored(),
+                        row.getReturnFeeRestored(),
                         row.signedAmount(), row.getSettledVia()))
                 .toList();
         if (collection.getInspectionResult() == null && rows.isEmpty() && !collection.isAutoReceived()) {
@@ -360,17 +368,22 @@ public class SellerClaimQueryService {
         }
         long itemAmount = (long) claim.getOrderProduct().getPrice() * claim.getQuantity();
         long expected;
+        int paidFeeRefund = 0;
         if (collection.getRefundAmount() != null) {
+            // 이의 인용으로 돌려준 배송비는 이 환불액이 아니라 인용 환불에 들어 있다.
+            paidFeeRefund = boxClaims.stream().anyMatch(OrderClaim::isDisputeAccepted) ? 0 : collection.getPaidFeeRefund();
             expected = collection.getRefundAmount();
         } else {
             long goods = boxClaims.stream()
                     .filter(c -> c.getRejectedAt() == null && c.getResult() != ClaimResult.CANCELLED)
                     .mapToLong(c -> (long) c.getOrderProduct().getPrice() * c.getQuantity())
                     .sum();
-            expected = Math.max(0, goods - collection.getReturnDeduction());
+            paidFeeRefund = feeContextReader.expectedPaidFeeRefund(collection.getDeliveryGroup(), boxClaims);
+            expected = Math.max(0, goods + paidFeeRefund - collection.totalDeduction());
         }
-        return new SellerClaimDetailResponse.Refund(itemAmount, collection.getReturnDeduction(), expected,
-                assembler.refundBasisLabel(collection));
+        return new SellerClaimDetailResponse.Refund(itemAmount, collection.totalDeduction(),
+                collection.getReturnFeeDeduction(), collection.getReturnDeduction(), paidFeeRefund, expected,
+                assembler.refundBasisLabel(collection, paidFeeRefund));
     }
 
     private SellerClaimDetailResponse.Result result(OrderClaim claim, OrderDeliveryGroup group) {

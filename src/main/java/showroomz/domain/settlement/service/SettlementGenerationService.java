@@ -137,7 +137,7 @@ public class SettlementGenerationService {
         // 증빙 유형은 생성 때 잠정값 — 확정 때 그 시점의 승인된 값으로 다시 스냅샷한다(2026-12-10 2-2).
         showroomz.domain.member.creator.type.CreatorTaxType taxType = businessType == CreatorBusinessType.BUSINESS
                 ? groupBuy.getCreator().getTaxType() : null;
-        // + 반품 시 차감한 최초 배송비 · ± 운임 정산(1021 설계서 6-1) — 판정이 끝난 요청만.
+        // + 반품 시 차감한 배송비(최초 배송비 · 반품 배송비) · ± 운임 정산(1021 설계서 6-1) — 판정이 끝난 요청만.
         FeeLine returnDeductionFee = returnDeductionFee(groupBuyId);
         FeeLine freightAdjustment = freightAdjustment(groupBuyId);
         SettlementAmounts amounts = calculator.calculate(new SettlementInput(collected.confirmedSales(),
@@ -209,8 +209,7 @@ public class SettlementGenerationService {
         List<OrderClaimFreightAdjustment> freightRows = new java.util.ArrayList<>(
                 freightAdjustmentRepository.findByAppliedSettlementIdOrderByIdAsc(settlementId));
         freightRows.addAll(fresh);
-        FeeLine freight = new FeeLine(freightRows.stream().mapToLong(OrderClaimFreightAdjustment::signedAmount).sum(),
-                freightRows.size());
+        FeeLine freight = freightLine(freightRows);
         SettlementAmounts amounts = calculator.calculate(new SettlementInput(collected.confirmedSales(),
                 collected.reward(), collected.reshipFee(), collected.consumerDeliveryFee(), 0, 0,
                 settlement.getCreatorBusinessType(), settlement.ratesSnapshot(), returnDeductionFee.amount(),
@@ -267,7 +266,13 @@ public class SettlementGenerationService {
     private FeeLine freightAdjustment(Long groupBuyId) {
         List<OrderClaimFreightAdjustment> rows = freightAdjustmentRepository
                 .findByGroupBuyIdAndAppliedSettlementIdIsNullAndSettledViaNot(groupBuyId, FreightSettledVia.CHARGE);
-        return new FeeLine(rows.stream().mapToLong(OrderClaimFreightAdjustment::signedAmount).sum(), rows.size());
+        return freightLine(rows);
+    }
+
+    /** 오간 운임이 없는 귀책 변경(고정 금액 주문은 차감만 되돌린다)은 정산에 0원이라 건수에서 뺀다. */
+    private static FeeLine freightLine(List<OrderClaimFreightAdjustment> rows) {
+        return new FeeLine(rows.stream().mapToLong(OrderClaimFreightAdjustment::signedAmount).sum(),
+                (int) rows.stream().filter(row -> row.getAmount() != 0).count());
     }
 
     private static Object[] firstRow(List<Object[]> rows) {
@@ -290,6 +295,9 @@ public class SettlementGenerationService {
 
         List<Draft> drafts = rows.stream().map(Draft::classify).toList();
         Map<Long, Long> deliveryFeeRefunded = applyOperatorRefunds(groupBuyId, drafts);
+        // 전부 취소 · 반품돼 소비자에게 돌려준 최초 결제 배송비(기준서 8-5) — 브랜드에 가산하지 않는다.
+        claimCollectionRepository.sumPaidFeeRefundByGroupBuy(groupBuyId)
+                .forEach(row -> deliveryFeeRefunded.merge((Long) row[0], ((Number) row[1]).longValue(), Long::sum));
 
         long gross = 0, cancel = 0, returned = 0, exception = 0, settled = 0, reward = 0;
         int cancelCount = 0, returnCount = 0, exceptionCount = 0;

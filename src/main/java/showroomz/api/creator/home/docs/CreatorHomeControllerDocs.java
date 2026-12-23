@@ -33,7 +33,7 @@ public interface CreatorHomeControllerDocs {
 
                     | `kind` | 조건 | 정지 중 |
                     |---|---|---|
-                    | `TAX_INVOICE_ISSUE` | 세금계산서 입력 대기 · 반려(정산 건별) | 허용 |
+                    | `TAX_INVOICE_ISSUE` | 세금계산서 입력 대기 · 반려(정산 건별). 현금영수증(`extra.evidenceType = CASH_RECEIPT`)은 아직 올리지 않았으면 `dueAt` = 제출 기한 · `dueLabel` 「10.19까지」 / 「미제출」 | 허용 |
                     | `CONTRACT_SIGN` | 서명 진행중 · 내 서명 전 — 체결 보류 중이면 `dueLabel = 보류 중` | 허용 |
                     | `EXTENSION_RESPOND` | 진행 중 공구의 응답 대기 연장 요청 | 수락만 막힘 — 거절은 할 수 있어 `blocked = null` · `extra.acceptBlocked = true` · `extra.acceptBlockedMessage` |
                     | `GROUP_BUY_POST_WRITE` | 준비중 · 게시물 미작성 · 작성중 — `dueAt` = 오픈일 | 등록 막힘 |

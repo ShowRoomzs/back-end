@@ -4,16 +4,20 @@ import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
 import showroomz.domain.groupbuy.entity.GroupBuy;
+import showroomz.domain.groupbuy.service.GroupBuyPriceResolver;
 import showroomz.domain.groupbuy.type.GroupBuyStatus;
 import showroomz.domain.product.entity.Product;
 import showroomz.domain.product.entity.ProductVariant;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItem;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -33,6 +37,8 @@ class GroupBuyPricingIntegrationTest extends GroupBuyPostTestSupport {
 
     private static final String PRODUCTS = "/v1/common/products/";
     private static final String CART = "/v1/user/cart";
+
+    @Autowired private GroupBuyPriceResolver priceResolver;
 
     private ProductVariant set;
     private GroupBuy ongoing;
@@ -74,6 +80,17 @@ class GroupBuyPricingIntegrationTest extends GroupBuyPostTestSupport {
         detail(cream, null)
                 .andExpect(jsonPath("$.groupBuyId").value(ongoing.getId()))
                 .andExpect(jsonPath("$.salePrice").value(27_200));
+    }
+
+    @Test
+    @DisplayName("종료 시각의 그 초(23:59:59.xxx)까지 공구가로 정한다 — 공구 id 가 있든 없든 같다(수정요청 K-2)")
+    void offerLastsThroughEndSecond() {
+        LocalDateTime endAt = ongoing.getEndAt();
+        for (Long requested : new Long[]{ongoing.getId(), null}) {
+            assertThat(priceResolver.resolveProductOffer(requested, cream.getProductId(), endAt.plusNanos(500_000_000)))
+                    .isPresent();
+            assertThat(priceResolver.resolveProductOffer(requested, cream.getProductId(), endAt.plusSeconds(1))).isEmpty();
+        }
     }
 
     @Test

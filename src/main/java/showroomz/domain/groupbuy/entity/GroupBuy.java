@@ -148,8 +148,12 @@ public class GroupBuy extends BaseTimeEntity {
      * <p>{@code end_at}도 보는 이유 — 종료 스케줄러는 1분 주기라 종료 시각이 지났는데 아직 IN_PROGRESS인 구간이 있다.
      * 구매와 직결되는 판정이라 읽는 쪽에서 보정한다(30 설계 「읽기 쪽 보정」).
      */
+    /**
+     * 판매 중인지 — 종료 시각의 그 초까지 판다. 종료 23:59:59면 23:59:59.999의 결제도 받는다(수정요청 K-2 · K-4).
+     * 종료 배치({@code GroupBuyRepository#findIdsToEnd})도 초 단위로 잘라 {@code endAt < now}로 본다.
+     */
     public boolean isOngoing(LocalDateTime now) {
-        return status.isSelling() && endAt.isAfter(now);
+        return status.isSelling() && !now.truncatedTo(java.time.temporal.ChronoUnit.SECONDS).isAfter(endAt);
     }
 
     /**

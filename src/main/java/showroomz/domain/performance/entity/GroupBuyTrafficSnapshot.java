@@ -79,6 +79,10 @@ public class GroupBuyTrafficSnapshot {
     @Column(name = "captured_at", nullable = false)
     private LocalDateTime capturedAt;
 
+    /** 일별 · 시간대 확정값({@code group_buy_traffic_daily · hourly})을 저장한 시각(61 수정계획 8-2) — null 이면 아직 나누지 않았다. */
+    @Column(name = "breakdown_at")
+    private LocalDateTime breakdownAt;
+
     public static GroupBuyTrafficSnapshot of(Long groupBuyId, LocalDateTime from, LocalDateTime to,
                                              PerformanceFacts.Traffic traffic, Long postId, PostLog post,
                                              LocalDateTime now) {
@@ -127,5 +131,9 @@ public class GroupBuyTrafficSnapshot {
 
     /** 게시물 블록 중 원본 로그에서 세는 숫자 — 주문 · 좋아요는 원본이 지워지지 않아 저장하지 않는다. */
     public record PostLog(long impressionCount, long viewerCount, long followerViewerCount, long productViewCount) {
+    }
+
+    public void markBreakdown(LocalDateTime now) {
+        this.breakdownAt = now;
     }
 }

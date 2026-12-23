@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<!-- 61 설계서 8-1 — 견본 v0.7(SHOWROOMZ_공구제안서_PDF샘플_v0_7.html) 겉모양 · 화면 rev.9 문구. 꼬리말은 렌더러가 그린다. -->
+<html lang="ko" xmlns:th="http://www.thymeleaf.org"><head><meta charset="utf-8"/><title th:text="${d.title()}">제안서</title><style>
+
+@page{size:A4}
+html,body{margin:0;padding:0;background:#fff}
+body{font-family:'Pretendard',-apple-system,BlinkMacSystemFont,'Malgun Gothic','맑은 고딕',sans-serif;color:#1A1B1F;-webkit-print-color-adjust:exact;print-color-adjust:exact;word-break:keep-all;font-feature-settings:'tnum'}
+.doc{width:100%;font-size:12px;line-height:1.6}
+/* 쪽 나눔 규칙 */
+tr,.pc,.ans,.hi,.exl,.pnote,.nt li{break-inside:avoid}
+thead{display:table-header-group}
+h2{break-after:avoid}
+.exl,.pnote{break-before:avoid}
+.hd,h1,.meta{break-after:avoid}
+
+p{margin:0}
+.ac{color:#2E48B0}
+/* 머리 */
+.hd{display:flex;justify-content:space-between;align-items:center;padding-bottom:12px;border-bottom:2px solid #3B5BDB}
+.hd .br{display:flex;align-items:center;gap:10px}
+.hd i{width:34px;height:34px;border-radius:50%;background:#EEF1FC;border:1px solid #C9D1F0;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:9px;color:#6B6F78}
+.hd b{font-size:13px;font-weight:700}
+.hd span{font-size:11.5px;font-weight:600;color:#2E48B0;letter-spacing:.2px}
+h1{font-size:18px;line-height:1.35;font-weight:700;letter-spacing:-.3px;margin:16px 0 10px}
+.meta{width:100%;border-collapse:collapse;table-layout:fixed}
+.meta th,.meta td{padding:5px 0;font-size:12px;text-align:left;vertical-align:top}
+.meta th{width:58px;font-weight:500;color:#4A4E57}
+.meta td{font-weight:500}
+.meta td b{font-weight:700}
+.meta tr td:nth-child(2){width:260px}
+.hi{margin-top:10px;background:#EEF1FC;border-radius:6px;padding:10px 14px;font-size:12px;line-height:1.65}
+/* 섹션 제목 */
+h2{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;letter-spacing:-.2px;margin:12px 0 7px}
+h2.first{margin-top:0}
+h2 i{width:18px;height:18px;border-radius:4px;background:#3B5BDB;color:#fff;font-style:normal;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center}
+/* 항목 | 내용 표 */
+.kv{width:100%;border-collapse:collapse;table-layout:fixed;border-top:1.5px solid #3B5BDB}
+.kv th{width:104px;background:#EEF1FC;color:#2E48B0;font-size:11.5px;font-weight:600;text-align:left;padding:4.5px 12px;border-bottom:1px solid #DCE2F8;vertical-align:middle}
+.kv td{padding:4.5px 12px;font-size:12px;font-weight:500;border-bottom:1px solid #E4E5E9;vertical-align:middle;line-height:1.55}
+.kv td b{font-weight:700}
+.kv td b.ac{color:#2E48B0}
+.kv td .sub{font-size:11px;font-weight:400;color:#4A4E57;margin-left:8px}
+.exl + .kv{border-top:none}
+.pt + .kv,.pnote + .kv{margin-top:8px}
+.bigo{border-top:1.5px solid #3B5BDB;border-bottom:1px solid #E4E5E9;padding:7px 12px;font-size:12px;font-weight:500;line-height:1.6;white-space:pre-line;break-inside:avoid}
+/* 가격표 */
+.pt{width:100%;border-collapse:collapse;table-layout:fixed;border-top:1.5px solid #3B5BDB}
+.pt th{background:#EEF1FC;color:#2E48B0;font-size:11px;font-weight:600;text-align:right;padding:6px 10px;border-bottom:1px solid #DCE2F8}
+.pt td{padding:5px 10px;font-size:12px;text-align:right;border-bottom:1px solid #E4E5E9}
+.pt .l{text-align:left}
+.pt td.l b{font-weight:600}
+.pt td.l .op{display:block;font-size:11px;font-weight:400;color:#4A4E57;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pt td.g{position:relative}.pt td.g sup{position:absolute;right:2px;top:50%;margin-top:-9px;font-size:10px;line-height:1}
+.pnote{font-size:10.5px;color:#4A4E57;margin:3px 0 3px}
+.pt td.s{color:#4A4E57;text-decoration:line-through;text-decoration-color:#9A9DA5}
+.pt td.g{font-weight:700;color:#2E48B0}
+.exl{display:flex;justify-content:space-between;align-items:center;background:#3B5BDB;color:#fff;padding:5px 12px;font-size:12px}
+.exl b{font-size:12px;font-weight:700}
+/* 일정 */
+.sc{width:100%;border-collapse:collapse;table-layout:fixed;border-top:1.5px solid #3B5BDB}
+.sc th{background:#EEF1FC;color:#2E48B0;font-size:11.5px;font-weight:600;text-align:left;padding:5px 12px;border-bottom:1px solid #DCE2F8}
+.sc td{padding:4px 12px;font-size:12px;border-bottom:1px solid #E4E5E9}
+.sc td:first-child{font-weight:600}
+.sc td b{font-weight:700;color:#2E48B0}
+.sc td:last-child{color:#4A4E57;font-size:11.5px}
+.nt{break-before:avoid;margin:12px 0 0;padding-left:16px;font-size:10.5px;line-height:1.7;color:#4A4E57}
+/* 상품 소개 */
+.pcs{border-top:1.5px solid #3B5BDB}
+.pc{display:flex;gap:14px;padding:8px 0;border-bottom:1px solid #E4E5E9;align-items:center}
+.pc i{width:66px;height:66px;border-radius:8px;background:#EEF1FC;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:9px;color:#6B6F78}
+.pc b{display:block;font-size:12px;font-weight:700}
+.pc ul{margin:3px 0 4px;padding-left:16px;font-size:11.5px;line-height:1.6;color:#2A2C31}
+.pc span{font-size:11.5px;color:#4A4E57}
+.pc span em{font-style:normal;font-weight:700;color:#2E48B0}
+/* 답하는 방법 */
+.ans{display:flex;gap:20px;align-items:center;border:1.5px solid #3B5BDB;border-radius:8px;padding:16px 18px}
+.qr svg{display:block}
+.tx > b{display:block;font-size:12.5px;font-weight:700}
+.tx .u{font-size:12px;font-weight:700;margin:3px 0 8px;color:#2E48B0}
+.tx p{font-size:12px}
+.tx p b{font-weight:700}
+.tx p.ct{font-size:11.5px;color:#4A4E57;margin-top:2px}
+/* v0.7 — 성과보고서 v0.6 겉모양 */
+.hd{border-bottom:1px solid #D5D9E2;padding-bottom:10px}
+.hd span{color:#5A5F6B;font-weight:600;font-size:11px}
+.hd b{color:#1A1B1F}
+h1{color:#1A1B1F;font-size:19px;font-weight:800;letter-spacing:-.4px;margin:16px 0 10px}
+.meta{border-top:2px solid #1A1B1F;border-bottom:1px solid #D5D9E2}
+.meta th,.meta td{padding:5px 0}
+.meta tr+tr th,.meta tr+tr td{border-top:1px solid #EEF0F4}
+.meta th{color:#7A7F8A;font-size:11px}
+.meta td b{color:#1A1B1F}
+.hi{background:#F5F6F9;border-radius:0;border-left:3px solid #1A1B1F;margin-top:12px}
+h2{margin:14px 0 4px;padding-bottom:4px;border-bottom:1.5px solid #1A1B1F;color:#1A1B1F;font-size:14px;font-weight:800}
+h2.first{margin-top:0}
+h2 i{width:22px;height:17px;border-radius:0;background:#1A1B1F;font-size:10px;letter-spacing:.2px}
+.kv,.pt,.sc,.pcs{border-top:none}
+.bigo{border-top:none;padding-left:0}
+.kv th{background:none;color:#5A5F6B;font-weight:600;padding-left:0;border-bottom:1px solid #EEF0F4}
+.kv td{border-bottom:1px solid #EEF0F4}
+.pt th,.sc th{background:none;color:#5A5F6B;border-bottom:1px solid #C9CED9}
+.pt th:first-child,.sc th:first-child,.sc td:first-child,.pt td:first-child{padding-left:0}
+.pt td,.sc td{border-bottom:1px solid #EEF0F4}
+.pt td.g,.kv td b.ac,.sc td b,.ac,.tx .u{color:#3B5BDB}
+.pt + .kv,.pnote + .kv{margin-top:12px}
+.pc i{background:#F0F2F6}
+.kv th,.kv td{padding-top:3.5px;padding-bottom:3.5px}
+.sc td{padding-top:3.5px;padding-bottom:3.5px}
+.ans{border:none;border-bottom:1px solid #D5D9E2;border-radius:0;padding:12px 0}
+
+.hd img.logo{width:34px;height:34px;border-radius:50%;object-fit:cover;border:1px solid #D5D9E2}
+.pc img{width:66px;height:66px;border-radius:8px;object-fit:cover;flex-shrink:0}
+</style></head>
+<body><main class="doc">
+<div class="hd"><div class="br"><img class="logo" th:if="${d.logo() != null}" th:src="${d.logo()}" alt=""/><i th:if="${d.logo() == null}">로고</i><b th:text="${d.brandName()}">브랜드</b></div><span>공구 제안서</span></div>
+<h1 th:text="${d.title()}">제목</h1>
+<table class="meta">
+<tr th:if="${d.recipient() != null}"><th>받는 분</th><td><b th:text="${d.recipient()}">받는 분</b> 님</td><th>제안일</th><td th:text="${d.sentDate()}"></td></tr>
+<tr><th th:if="${d.contact() != null}">담당</th><td th:if="${d.contact() != null}" th:text="${d.contact()}"></td><th>회신 기한</th><td><b class="ac" th:text="${d.replyText()}"></b></td></tr>
+</table>
+<p class="hi" th:if="${d.message() != null}" th:text="${d.message()}"></p>
+<th:block th:each="sec : ${d.sections()}">
+<h2><i th:text="${sec.number()}">01</i><span th:text="${sec.title()}"></span></h2>
+<table class="kv" th:if="${sec.kind() == 'KV'}"><tr th:each="r : ${sec.kv()}"><th th:text="${r.label()}"></th><td><b th:if="${r.accent()}" class="ac" th:text="${r.value()}"></b><th:block th:unless="${r.accent()}" th:text="${r.value()}"></th:block><span class="sub" th:if="${r.sub() != null}" th:text="${r.sub()}"></span></td></tr></table>
+<div class="pcs" th:if="${sec.kind() == 'PRODUCTS'}"><div class="pc" th:each="p : ${sec.products()}"><img th:if="${p.image() != null}" th:src="${p.image()}" alt=""/><i th:if="${p.image() == null}">상품 이미지</i><div><b th:text="${p.name()}"></b><ul th:if="${!p.features().isEmpty()}"><li th:each="f : ${p.features()}" th:text="${f}"></li></ul></div></div></div>
+<th:block th:if="${sec.kind() == 'PRICES'}">
+<table class="pt"><colgroup><col style="width:41%"/><col style="width:11%"/><col style="width:12%"/><col style="width:9%"/><col style="width:11%"/><col style="width:16%"/></colgroup>
+<thead><tr><th class="l">상품</th><th>정가</th><th>공구가</th><th>할인</th><th>리워드율</th><th>1개당 리워드</th></tr></thead>
+<tbody><tr th:each="p : ${sec.prices()}"><td class="l"><b th:text="${p.name()}"></b><span class="op" th:if="${p.options() != null}" th:text="${p.options()}"></span></td><td class="s" th:text="${p.regular()}"></td><td class="g"><th:block th:text="${p.groupBuy()}"></th:block><sup th:if="${p.star()}">*</sup></td><td th:text="${p.discount()}"></td><td th:text="${p.rewardRate()}"></td><td class="g" th:text="${p.unitReward()}"></td></tr></tbody></table>
+<p class="pnote" th:if="${sec.priceStar()}">* 옵션마다 가격이 달라요. 표의 공구가는 기본 옵션 기준이에요.</p>
+<table class="kv" th:if="${!sec.kvAfter().isEmpty()}"><tr th:each="r : ${sec.kvAfter()}"><th th:text="${r.label()}"></th><td th:text="${r.value()}"></td></tr></table>
+</th:block>
+<table class="sc" th:if="${sec.kind() == 'SCHEDULE'}"><colgroup><col style="width:32%"/><col style="width:30%"/><col style="width:38%"/></colgroup>
+<thead><tr><th>구분</th><th>일정</th><th>비고</th></tr></thead><tbody>
+<tr th:each="r : ${sec.schedule()}"><td th:text="${r.label()}"></td><td><b th:text="${r.when()}"></b></td><td th:text="${r.note()}"></td></tr>
+</tbody></table>
+<div class="bigo" th:if="${sec.kind() == 'NOTE'}" th:text="${sec.note()}"></div>
+<div class="ans" th:if="${sec.kind() == 'REPLY'}"><div class="qr" th:utext="${sec.reply().qrSvg()}"></div>
+<div class="tx"><b>QR 코드나 아래 링크에서 회신해 주세요</b><div class="u" th:text="${sec.reply().urlText()}"></div><p class="ct" th:if="${sec.reply().contact() != null}" th:text="${sec.reply().contact()}"></p></div></div>
+</th:block>
+<ul class="nt"><li>제안서 내용은 외부에 공유하지 말아 주세요.</li><li>조건은 협의 과정에서 바뀔 수 있으며, 최종 조건은 계약서로 확정돼요.</li></ul>
+</main></body></html>

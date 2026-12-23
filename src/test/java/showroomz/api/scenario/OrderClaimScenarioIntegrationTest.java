@@ -67,8 +67,8 @@ class OrderClaimScenarioIntegrationTest extends OrderFlowTestSupport {
         appOrder(orderId).andExpect(jsonPath("$.items[0].actions[*].type",
                 contains("TRACK_DELIVERY", "RETURN_REQUEST", "EXCHANGE_REQUEST")));
         userGet(USER_CLAIMS + "/form?orderProductId=" + orderProductId + "&type=RETURN").andExpect(status().isOk())
-                // 배송비를 내고 받은 주문 — 환불에서 더 빼는 것은 없다(낸 배송비는 돌려받지 않는다).
-                .andExpect(jsonPath("$.fees.consumerFault").value(0));
+                // 배송비를 내고 받은 주문 — 반품 배송비를 뺀다. 낸 배송비는 전부 반품이면 돌려받는다.
+                .andExpect(jsonPath("$.fees.consumerFault").value(RETURN_FEE));
 
         // F-02 요청 — 송장을 같이 내 회수 중으로 시작한다.
         String invoice = "200030004101";
@@ -102,8 +102,8 @@ class OrderClaimScenarioIntegrationTest extends OrderFlowTestSupport {
                 .andExpect(jsonPath("$.summary.status").value("COMPLETED"));
         sellerSummary().andExpect(jsonPath("$.actionBar.incomingCheck").value(0));
         // F-05 · F-06 환불 완료 — 운영자 집행 단계가 없다.
-        assertThat(refundTasks(group)).containsExactly(new RefundTask("CLAIM_RETURN_PASSED", CREAM_PRICE, "DONE"));
-        userGet(USER_CLAIMS + "/" + claimId).andExpect(jsonPath("$.refund.amount").value(CREAM_PRICE));
+        assertThat(refundTasks(group)).containsExactly(new RefundTask("CLAIM_RETURN_PASSED", CREAM_PRICE + DELIVERY_FEE - RETURN_FEE, "DONE"));
+        userGet(USER_CLAIMS + "/" + claimId).andExpect(jsonPath("$.refund.amount").value(CREAM_PRICE + DELIVERY_FEE - RETURN_FEE));
 
         assertThat(claimStatus(claimId)).isEqualTo("COMPLETED");
         assertThat(itemsOf(group).get(0).getStatus()).isEqualTo(OrderProductStatus.RETURNED);
@@ -131,12 +131,12 @@ class OrderClaimScenarioIntegrationTest extends OrderFlowTestSupport {
         // G-01 요청 — 고객 귀책 교환은 재발송 배송비 결제가 끝나야 접수된다.
         Map<String, Object> body = claimBody(group, "EXCHANGE", "CHANGE_OF_MIND", orderProductId,
                 refill.getVariantId());
-        body.put("expectedFee", DELIVERY_FEE);
+        body.put("expectedFee", EXCHANGE_FEE);
         body.put("invoice", Map.of("carrier", "CJ", "trackingNumber", "200030004102"));
         body.put("payment", Map.of("method", "CARD", "cardIssuer", "SHINHAN"));
         JsonNode created = json(userPost(USER_CLAIMS, body).andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("PAYMENT_PENDING"))
-                .andExpect(jsonPath("$.payment.totalAmount").value(DELIVERY_FEE)));
+                .andExpect(jsonPath("$.payment.totalAmount").value(EXCHANGE_FEE)));
         Long claimId = created.get("claimIds").get(0).asLong();
         String paymentId = created.get("payment").get("paymentId").asText();
         // 재고는 요청하는 순간 잡히고, 결제 전에는 브랜드 화면에 없다.
@@ -144,7 +144,7 @@ class OrderClaimScenarioIntegrationTest extends OrderFlowTestSupport {
         sellerGet(SELLER_CLAIMS + "/summary").andExpect(jsonPath("$.tabCounts.ALL").value(0));
 
         // G-02 결제 확정 → 접수.
-        fake.willReturnPaid(paymentId, DELIVERY_FEE);
+        fake.willReturnPaid(paymentId, EXCHANGE_FEE);
         userPost(USER_CLAIMS + "/payments/" + paymentId + "/complete", Map.of())
                 .andExpect(jsonPath("$.claimStatus").value("COLLECTING"));
         appOrder(orderId).andExpect(jsonPath("$.items[0].actions[*].type", contains("CLAIM_DETAIL")))

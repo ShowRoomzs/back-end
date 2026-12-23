@@ -22,9 +22,10 @@ public class ActOnBehalfPolicy {
 
     private final OrderProperties orderProperties;
 
-    /** 발송 기한 경과 — 아직 발송 전(신규 · 상품준비중)이고 기한이 지났다. 공구 진행 중(기한 없음)은 아니다. */
+    /** 발송 기한 경과 — 아직 발송 전(신규 · 상품준비중)이고 기한이 지났다. 공구 진행 중(기한 없음) · 취소 요청 검토로 멈춘 건은 아니다. */
     public static boolean isShipOverdue(OrderDeliveryGroup group, LocalDateTime now) {
         return FulfillmentStatus.WORKABLE.contains(group.getFulfillmentStatus())
+                && !group.isShipDuePaused()
                 && group.getShipDueAt() != null && group.getShipDueAt().isBefore(now);
     }
 

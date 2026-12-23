@@ -70,6 +70,14 @@ public final class AdminContractDto {
             @Schema(description = "공구가 아직 오픈되지 않았음을 확인함 — true 필수", example = "true") Boolean groupBuyNotOpenedConfirmed,
             @Schema(description = "처리할 해지 요청 ID — 요청 없이 운영자가 처리하면 null", nullable = true) Long requestId) {}
 
+    /** 해지 요청 반려(1220 Y-8) — 요청만 닫고 계약은 그대로 둔다. */
+    @Schema(description = "해지 요청 반려")
+    public record TerminationRejectRequest(
+            @Schema(description = "반려할 해지 요청 ID — 상세의 `terminationRequest.requestId`", example = "31",
+                    requiredMode = Schema.RequiredMode.REQUIRED) @NotNull Long requestId,
+            @Schema(description = "반려 사유 — 필수 · 500자 · 브랜드에게 보인다", example = "인플루언서가 해지에 동의하지 않아 계약을 유지합니다.",
+                    requiredMode = Schema.RequiredMode.REQUIRED) @NotBlank @Size(max = 500) String note) {}
+
     /** 운영자가 상대방 채널에 「계약 취소 동의 확인」 카드를 보낸다(1021 설계서 1-5 · 20a A8 ②). */
     @Schema(description = "계약 취소 동의 확인 카드 발송")
     public record CancelConsentCardRequest(
@@ -189,7 +197,7 @@ public final class AdminContractDto {
     public record Signature(LocalDateTime requestedAt, LocalDateTime deadlineAt, LocalDateTime brandSignedAt,
                             LocalDateTime creatorSignedAt, LocalDateTime asOf, String asOfActorName,
                             long deadlinePassedDays,
-                            @Schema(description = "C1 서명 기한 제안값 — 공구 시작 3일 전 23:55(1021 기-07 · 설정값). 운영자가 확인한 뒤 모두싸인에 "
+                            @Schema(description = "C1 서명 기한 제안값 — 공구 시작 3일 전 23:59:59 KST(1021 기-07 · 수정요청 K-3 · 설정값). 운영자가 확인한 뒤 모두싸인에 "
                                     + "같은 값을 넣는다. 검토 대기에서만 · 제안값이 지금보다 이전이면 null", nullable = true)
                             LocalDateTime deadlineSuggestedAt,
                             @Schema(description = "B3-s — 서명 진행중 ∧ 당사자 정지로 보류 중 ∧ 서명 기한 경과. 「모두싸인에서 기한 연장 · 재발송 뒤 "
@@ -200,7 +208,10 @@ public final class AdminContractDto {
                            @Schema(description = "파일 크기(바이트) — 표시 단위는 FE가 계산한다. 문서가 없으면 null",
                                    example = "1258291", nullable = true)
                            Long sizeBytes,
-                           LocalDateTime uploadedAt, LocalDateTime sourceReviewRequestedAt) {}
+                           LocalDateTime uploadedAt, LocalDateTime sourceReviewRequestedAt,
+                           @Schema(description = "생성본(GENERATED_DRAFT)을 만든 계약서 양식 버전 — 업로드 문서 · 배포 전 생성본은 null",
+                                   example = "v1.5", nullable = true)
+                           String templateVersion) {}
     /**
      * 운영자 계약 취소의 요청 · 처리(C6 모달 · 취소 계약 우측 레일). 운영자 취소가 아니면 블록 자체가 null이다.
      * 공유 {@code closure}에 두지 않는다 — 파트너·스튜디오 상세도 쓰는 값이라 요청자가 상대에게 보이게 된다(28-1 미결 ①).
@@ -244,5 +255,16 @@ public final class AdminContractDto {
                          List<Document> documents, Resend resend,
                          GroupBuy groupBuy, Permissions permissions,
                          @Schema(description = "발생 시각·ID 오름차순의 전체 이력") List<History> history,
-                         @Schema(description = "서명 갱신 시 전달할 현재 버전", example = "2") Long version) {}
+                         @Schema(description = "서명 갱신 시 전달할 현재 버전", example = "2") Long version,
+                         @Schema(description = "계약 상품의 지금 고시 — 공구 전 검토에서 양식 직접 변경 · 인증번호 · 「상세페이지 참조」를 확인한다")
+                         List<ProductNotice> productNotices) {}
+
+    @Schema(name = "AdminContractProductNotice", description = "계약 상품의 고시(수정요청 AE) — 상품에 지금 적힌 값이다")
+    public record ProductNotice(
+            @Schema(description = "상품 ID", example = "501") Long productId,
+            @Schema(description = "상품명", example = "글로우 세럼 50ml") String productName,
+            @Schema(description = "카테고리 경로", example = "[\"뷰티\", \"스킨케어\", \"세럼\"]") List<String> categoryPath,
+            @Schema(description = "고시 양식 이름", example = "화장품") String noticeTypeLabel,
+            @Schema(description = "소분류 기본과 다른 양식을 브랜드가 직접 골랐는가", example = "false") boolean noticeTypeOverridden,
+            @Schema(description = "적은 고시 칸") List<showroomz.api.common.product.dto.ProductNoticeDto.Item> items) {}
 }

@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<!-- 63 성과보고서 설계서 5절 — 견본 파트너센터 v0.8 · 스튜디오 v0.9 겉모양. 꼬리말(대외비 · 쪽수)은 렌더러가 그린다. JS 는 꺼져 있다. -->
+<html lang="ko" xmlns:th="http://www.thymeleaf.org"><head><meta charset="utf-8"/><title th:text="${d.title()}">성과 보고서</title><style>
+@page{size:A4}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:#fff}
+body{font-family:'Pretendard',-apple-system,BlinkMacSystemFont,'Malgun Gothic','맑은 고딕','Noto Sans KR',sans-serif;color:#1B2230;font-size:10.5px;line-height:1.5;-webkit-print-color-adjust:exact;print-color-adjust:exact;word-break:keep-all;overflow-wrap:anywhere}
+p,h1,h2{margin:0}
+svg text{font-family:inherit}
+.hd{display:flex;justify-content:space-between;padding-bottom:9px;border-bottom:1px solid #D9DCE3;font-size:10.5px;color:#4B5263}
+.hd b{color:#1A2A5E;font-weight:800;letter-spacing:.2px}
+h1{margin-top:15px;font-size:21px;line-height:1.35;font-weight:800;color:#1A2A5E;letter-spacing:-.5px}
+.sub{margin-top:5px;font-size:11px;color:#6B7280}
+.metas{display:flex;margin-top:14px;border-top:2px solid #1A2A5E;border-bottom:1px solid #D9DCE3}
+.metas div{flex:1 1 auto;padding:7px 11px 9px;border-left:1px solid #D9DCE3}
+.metas div:first-child{padding-left:0;border-left:none}
+.metas span{display:block;font-size:9.5px;color:#6B7280}
+.metas b{font-size:11.5px;color:#1A2A5E}
+.row{display:flex;gap:24px;margin-top:24px}
+.row.newpage{break-before:page;margin-top:0}
+.row.stack{display:block}
+.sec{flex:1 1 0;min-width:0}
+.wide .sec:first-child{flex:1.45 1 0}
+.sec{break-inside:avoid}
+.st{display:flex;align-items:center;gap:8px;padding-bottom:8px;border-bottom:1.5px solid #1A2A5E;margin-bottom:11px;break-after:avoid}
+.st i{font-style:normal;background:#1A2A5E;color:#fff;font-size:10px;font-weight:700;letter-spacing:.8px;min-width:24px;padding:2px 5px 2px 6px;text-align:center}
+.st h2{font-size:14.5px;font-weight:800;color:#1A2A5E;letter-spacing:-.4px}
+.st span{margin-left:auto;font-size:9.5px;color:#6B7280}
+.a{color:#3B5BDB;font-weight:700}.s{font-weight:700}.m{color:#6B7280}
+.facts div{display:flex;padding:6px 0;border-bottom:1px solid #EEF0F4}
+.facts div:last-child{border-bottom:none}
+.facts dt,.facts .l{width:74px;flex-shrink:0;font-size:10px;color:#4B5263}
+.sent div{display:flex;gap:9px;padding:6px 0;border-bottom:1px solid #EEF0F4}
+.sent div:last-child{border-bottom:none}
+.sent b.n{color:#1A2A5E;flex-shrink:0;white-space:nowrap}
+.kpis{display:grid;border-top:1.5px solid #1A2A5E;border-bottom:1px solid #D9DCE3}
+.kpis>div{padding:8px 4px 9px 12px;border-left:1px solid #E3E6EC;border-bottom:1px solid #E3E6EC;margin-bottom:-1px}
+.kpis.c4>div:nth-child(4n+1){border-left:none;padding-left:3px}
+.kpis.c1{border:none}.kpis.c1>div{border-left:none;border-bottom:none;padding:0 0 14px}
+.kpis span{display:block;font-size:9.8px;color:#4B5263}
+.kpis b{font-size:17px;line-height:1.35;font-weight:800;color:#1A2A5E;letter-spacing:-.3px}
+.kpis b em{font-style:normal;font-size:11px;font-weight:700;margin-left:1px}
+.kpis b.ac{color:#3B5BDB}
+.kpis small{display:block;font-size:9px;color:#6B7280}
+.steps>div{display:flex;align-items:center;gap:9px;margin-bottom:6px;font-size:10px;color:#6B7280}
+.steps .bar{display:flex;justify-content:space-between;align-items:center;padding:0 10px;height:27px;font-size:10px}
+.steps .bar b{font-weight:700;font-size:10.5px}
+.donut{display:flex;align-items:center;gap:14px}
+.donut.v{display:block}
+.donut.v .lg{margin-top:7px}
+.donut svg{flex-shrink:0}
+.lgs{display:flex;flex-wrap:wrap;gap:4px 18px;margin:8px 0 10px}
+.lg{display:flex;align-items:center;gap:7px;color:#6B7280;font-size:10.5px;margin:5px 0}
+.lgs .lg{margin:0}
+.lg i{width:10px;height:10px;flex-shrink:0}
+.lg i.line{height:4px;width:13px;border-radius:2px}
+.lg b{color:#1A2A5E}
+.headline{font-size:12px;font-weight:600;color:#1A2A5E;margin-bottom:10px;break-after:avoid}
+.track{display:flex;gap:1.5px;height:11px;background:#EEF0F5;overflow:hidden}
+.track i{display:block;height:100%}
+table{width:100%;border-collapse:collapse;border-top:1.5px solid #1A2A5E;border-bottom:1.5px solid #1A2A5E}
+thead{display:table-header-group}
+tr{break-inside:avoid}
+th{font-size:9.8px;font-weight:600;color:#4B5263;padding:7px 7px;border-bottom:1px solid #C9CCD4;white-space:nowrap}
+td{padding:6.5px 7px;border-bottom:1px solid #EEF0F4;font-variant-numeric:tabular-nums;vertical-align:middle}
+th.l,td.l{text-align:left}th.r,td.r{text-align:right;white-space:nowrap}th.c,td.c{text-align:center}
+td small{font-size:9.5px;color:#4B5263;font-weight:400}
+td.b,td.b b{font-weight:700}td.a{color:#3B5BDB;font-weight:700}td.m{color:#6B7280}
+tr.opt td{background:#FAFBFE;padding-top:5.5px;padding-bottom:5.5px}
+tr.opt td.l{padding-left:12px}
+tr.sum td{border-top:1.5px solid #1A2A5E;font-weight:700;break-before:avoid}
+tr.sum td.m{font-weight:400}
+tr.hi td{background:#EEF1FC;color:#1A2A5E;font-weight:700}
+.nt{break-before:avoid;margin-top:7px;font-size:9.2px;line-height:1.55;color:#6B7280}
+.bars>div{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.bars .l{width:66px;flex-shrink:0;font-size:10.5px}
+.bars .track{flex:1 1 0}
+.bars .v{min-width:46px;text-align:right;white-space:nowrap}
+.bars .v b{color:#1A2A5E}.bars .v span{color:#6B7280}
+.bars+.lgs{margin-bottom:0}
+.gauges{display:flex;justify-content:space-between;text-align:center}
+.gauges>div{flex:1 1 0}
+.gauges b{display:block;margin-top:3px;color:#1A2A5E}
+.gauges span{font-size:9.2px;color:#6B7280}
+.post{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#F4F6FD;border-radius:9px;padding:10px 13px}
+.post b{display:block;font-size:11.5px}
+.post span{font-size:10px;color:#6B7280}
+.post em{font-style:normal;font-size:9.5px;font-weight:700;color:#3B5BDB;background:#E8ECFB;padding:3px 8px;border-radius:4px;white-space:nowrap}
+.flow{display:flex;align-items:stretch;margin:9px 0 13px}
+.flow .bx{flex:1 1 0;background:#F4F6FA;border-top:2.5px solid #C5CFF5;padding:10px 12px}
+.flow .bx.last{border-top-color:#1A2A5E}
+.flow .bx span{display:block;font-size:9.8px;color:#4B5263;font-weight:600}
+.flow .bx b{font-size:16px;line-height:1.35;font-weight:800;color:#1A2A5E}
+.flow .bx.last b{color:#3B5BDB}
+.flow .bx small{display:block;font-size:9.2px;color:#6B7280}
+.flow .ar{width:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#3B5BDB;font-weight:700;font-size:10px}
+.flow .ar i{font-style:normal;font-size:15px;line-height:1}
+.side{display:flex;gap:18px}
+.side>.lf{flex:1 1 0;min-width:0}
+.side>.rt{width:128px;flex-shrink:0}
+.defs div{display:flex;padding:5.5px 0;border-bottom:1px solid #EEF0F4;break-inside:avoid}
+.defs b{width:102px;flex-shrink:0;color:#1A2A5E}
+.defs span{color:#4B5263}
+.conf{margin-top:14px;background:#F4F6FA;border-left:4px solid #1A2A5E;padding:10px 15px;line-height:1.65;break-inside:avoid}
+.conf b{color:#1A2A5E}
+.empty{color:#6B7280;padding:6px 0}
+</style></head>
+<body><main>
+<div class="hd"><span><b>SHOWROOMZ</b> 공구 성과 보고서</span><span th:text="${d.recipient() + ' 귀중 · 대외비'}"></span></div>
+<h1 th:text="${d.title()}"></h1>
+<p class="sub" th:text="${d.subtitle()}"></p>
+<div class="metas"><div th:each="m : ${d.metas()}"><span th:text="${m.label()}"></span><b th:text="${m.value()}"></b></div></div>
+<div th:each="r : ${d.rows()}" class="row" th:classappend="${r.layout() + (r.newPage() ? ' newpage' : '') + (r.sections().size() == 1 ? ' stack' : '')}">
+<section th:each="s : ${r.sections()}" class="sec">
+<div class="st" th:if="${s.number() != null}"><i th:text="${s.number()}"></i><h2 th:text="${s.title()}"></h2><span th:if="${s.aside() != null}" th:text="${s.aside()}"></span></div>
+<th:block th:each="b : ${s.blocks()}"><th:block th:replace="~{performance/report :: block(${b})}"></th:block></th:block>
+</section></div>
+</main>
+<th:block th:if="${false}">
+<th:block th:fragment="spans(list)"><span th:each="x : ${list}" th:class="${x.style()}" th:text="${x.text()}"></span></th:block>
+<th:block th:fragment="legend(g)"><div class="lg"><i th:style="'background:' + ${g.color()}"></i><span th:text="${g.label()}"></span><b th:if="${g.value() != null}" th:text="${g.value()}"></b></div></th:block>
+<th:block th:fragment="block(b)" th:switch="${b.kind()}">
+<div th:case="'FACTS'" class="facts"><div th:each="l : ${b.lines()}"><span class="l" th:text="${l.label()}"></span><span><th:block th:replace="~{performance/report :: spans(${l.value()})}"></th:block></span></div></div>
+<div th:case="'SENTENCES'" class="sent"><div th:each="l,i : ${b.lines()}"><b class="n" th:text="${i.count + '.'}"></b><span><th:block th:replace="~{performance/report :: spans(${l})}"></th:block></span></div></div>
+<div th:case="'KPIS'" class="kpis" th:classappend="${'c' + b.columns()}" th:style="'grid-template-columns:repeat(' + ${b.columns()} + ',1fr)'"><div th:each="k : ${b.items()}"><span th:text="${k.label()}"></span><b th:class="${k.accent() ? 'ac' : ''}"><th:block th:text="${k.value()}"></th:block><em th:if="${k.unit() != null}" th:text="${k.unit()}"></em></b><small th:text="${k.basis()}"></small></div></div>
+<div th:case="'STEPS'" class="steps"><div th:each="x : ${b.items()}"><div class="bar" th:style="'width:' + ${x.width()} + '%;background:' + ${x.color()} + ';color:' + ${x.ink()}"><b th:text="${x.label()}"></b><span th:text="${x.value()}"></span></div><span><b class="a" th:if="${x.ratio() != null}" th:text="${x.ratio()}"></b> <th:block th:text="${x.basis()}"></th:block></span></div></div>
+<div th:case="'DONUT'" class="donut" th:classappend="${b.vertical() ? 'v' : ''}"><th:block th:utext="${b.svg()}"></th:block><div><th:block th:each="g : ${b.legends()}"><th:block th:replace="~{performance/report :: legend(${g})}"></th:block></th:block><div class="lg" th:if="${b.extraLabel() != null}"><span th:text="${b.extraLabel()}"></span><b th:text="${b.extraValue()}"></b></div></div></div>
+<p th:case="'HEADLINE'" class="headline"><th:block th:replace="~{performance/report :: spans(${b.spans()})}"></th:block></p>
+<th:block th:case="'STACK'"><div class="track"><i th:each="g : ${b.segments()}" th:style="'width:' + ${g.width()} + ';background:' + ${g.color()}"></i></div><div class="lgs"><th:block th:each="g : ${b.legends()}"><th:block th:replace="~{performance/report :: legend(${g})}"></th:block></th:block></div></th:block>
+<table th:case="'TABLE'"><colgroup><col th:each="c : ${b.columns()}" th:style="${c.width() == null ? '' : 'width:' + c.width()}"/></colgroup><thead><tr><th th:each="c : ${b.columns()}" th:class="${c.align()}" th:text="${c.label()}"></th></tr></thead><tbody><tr th:each="t : ${b.rows()}" th:class="${t.style()}"><td th:each="c,i : ${t.cells()}" th:class="${b.columns().get(i.index).align() + ' ' + c.style()}"><th:block th:text="${c.text()}"></th:block><small th:if="${c.sub() != null}" th:text="${' ' + c.sub()}"></small></td></tr></tbody></table>
+<th:block th:case="'BARS'"><div class="bars"><div th:each="x : ${b.items()}"><span class="l" th:text="${x.label()}"></span><div class="track"><i th:each="g : ${x.segments()}" th:style="'width:' + ${g.width()} + ';background:' + ${g.color()}"></i></div><span class="v"><b th:text="${x.value()}"></b><span th:if="${x.sub() != null}" th:text="${' ' + x.sub()}"></span></span></div></div><div class="lgs" th:if="${!b.legends().isEmpty()}"><th:block th:each="g : ${b.legends()}"><th:block th:replace="~{performance/report :: legend(${g})}"></th:block></th:block><span class="m" th:if="${b.note() != null}" th:text="${b.note()}"></span></div></th:block>
+<div th:case="'GAUGES'" class="gauges"><div th:each="g : ${b.items()}"><th:block th:utext="${g.svg()}"></th:block><b th:text="${g.label()}"></b><span th:text="${g.basis()}"></span></div></div>
+<th:block th:case="'POST'"><div class="post"><div><b th:text="${b.title()}"></b><span th:text="${b.meta()}"></span></div><em th:text="${b.badge()}"></em></div><div class="flow"><th:block th:each="x,i : ${b.boxes()}"><div class="ar" th:if="${i.index > 0}"><i>→</i><span th:text="${b.arrows().get(i.index - 1)}"></span></div><div class="bx" th:classappend="${x.last() ? 'last' : ''}"><span th:text="${x.label()}"></span><b th:text="${x.value()}"></b><small th:text="${x.basis()}"></small></div></th:block></div></th:block>
+<th:block th:case="'CHART'"><div class="lgs" th:if="${!b.legends().isEmpty()}"><th:block th:each="g : ${b.legends()}"><th:block th:replace="~{performance/report :: legend(${g})}"></th:block></th:block></div><th:block th:utext="${b.svg()}"></th:block></th:block>
+<div th:case="'SIDE'" class="side"><div class="lf"><th:block th:each="x : ${b.left()}"><th:block th:replace="~{performance/report :: block(${x})}"></th:block></th:block></div><div class="rt"><th:block th:each="x : ${b.right()}"><th:block th:replace="~{performance/report :: block(${x})}"></th:block></th:block></div></div>
+<div th:case="'DEFS'" class="defs"><div th:each="l : ${b.lines()}"><b th:text="${l.label()}"></b><span th:text="${l.value()}"></span></div></div>
+<div th:case="'NOTES'" class="nt"><p th:each="l : ${b.lines()}" th:text="${l}"></p></div>
+<div th:case="'CONFIDENTIAL'" class="conf"><b>대외비</b> · <th:block th:text="${b.text()}"></th:block></div>
+</th:block>
+</th:block>
+</body></html>

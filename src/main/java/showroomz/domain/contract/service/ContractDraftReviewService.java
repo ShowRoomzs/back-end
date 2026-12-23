@@ -1,5 +1,8 @@
 package showroomz.domain.contract.service;
 
+import showroomz.domain.message.type.ThreadEventCode;
+import showroomz.global.utils.BusinessCalendar;
+import showroomz.global.utils.KstDates;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -13,7 +16,6 @@ import showroomz.domain.contract.repository.ContractRepository;
 import showroomz.domain.contract.type.ContractActorType;
 import showroomz.domain.contract.type.ContractDraftSubmissionStatus;
 import showroomz.domain.contract.type.ContractEventType;
-import showroomz.domain.order.service.BusinessDayCalculator;
 import showroomz.global.error.exception.BusinessException;
 import showroomz.global.error.exception.ErrorCode;
 
@@ -38,7 +40,7 @@ public class ContractDraftReviewService {
     private final ContractDraftApprovalRepository approvals;
     private final ContractHistoryRecorder history;
     private final ContractNotifier notifier;
-    private final BusinessDayCalculator businessDayCalculator;
+    private final BusinessCalendar businessCalendar;
 
     /** 초안 제출(인플루언서) — 사전 검수 계약 ∧ 계약 성립 이후만. */
     @Transactional
@@ -52,10 +54,10 @@ public class ContractDraftReviewService {
         }
         ContractDraftSubmission saved = submissions.save(ContractDraftSubmission.submit(contract.getId(), creatorId,
                 title.trim(), threadMessageId, blankToNull(note), now,
-                businessDayCalculator.dueAt(now, REVIEW_BUSINESS_DAYS)));
+                reviewDueAt(now)));
         history.record(contract, ContractEventType.DRAFT_SUBMITTED, ContractActorType.CREATOR, creatorId, null,
                 saved.getTitle(), now);
-        notifier.notifySeller(contract, "DRAFT_SUBMITTED");
+        notifier.notifyDraftSubmitted(contract, threadMessageId);
         return saved;
     }
 
@@ -66,6 +68,9 @@ public class ContractDraftReviewService {
         if (submissions.decide(submission.getId(), ContractDraftSubmissionStatus.APPROVED, now, null, approvalId) != 1) {
             throw new BusinessException(ErrorCode.CONTRACT_STATUS_CONFLICT, "이미 회신했거나 승인 간주된 초안입니다.");
         }
+        Contract fresh = contracts.findById(contract.getId()).orElseThrow();
+        notifier.notifyCounterparty(fresh, "DRAFT_APPROVED");
+        notifier.draftReplyEvent(fresh, ThreadEventCode.DRAFT_APPROVED, submissionId, submission.getTitle());
     }
 
     /** 수정 요청 회신(브랜드) — 내용 필수. 회신 대기가 아니면 409. */
@@ -85,6 +90,7 @@ public class ContractDraftReviewService {
         history.record(fresh, ContractEventType.DRAFT_REVISION_REQUESTED, ContractActorType.SELLER, marketId, null,
                 submission.getTitle() + " · " + trimmed, now);
         notifier.notifyCounterparty(fresh, "DRAFT_REVISION_REQUESTED");
+        notifier.draftReplyEvent(fresh, ThreadEventCode.DRAFT_REVISION_REQUESTED, submissionId, submission.getTitle());
     }
 
     @Transactional(readOnly = true)
@@ -115,7 +121,16 @@ public class ContractDraftReviewService {
         history.record(fresh, ContractEventType.DRAFT_DEEMED_APPROVED, ContractActorType.SYSTEM, null, null,
                 submission.getTitle(), now);
         notifier.notifyBothParties(fresh, "DRAFT_DEEMED_APPROVED");
+        notifier.draftReplyEvent(fresh, ThreadEventCode.DRAFT_DEEMED_APPROVED, submissionId, submission.getTitle());
         return true;
+    }
+
+    /**
+     * 회신 기한 — 받은 날 <b>다음 영업일부터</b> 3영업일의 끝(계약서 제8조). 토요일에 받으면 월 · 화 · 수라 수요일이다. 다른 기한이 쓰는
+     * {@code BusinessDayCalculator#dueAt}은 비영업일 기산을 다음 영업일로 옮긴 뒤 다시 세어 하루 늦는다 — 여기서는 쓰지 않는다.
+     */
+    private LocalDateTime reviewDueAt(LocalDateTime receivedAt) {
+        return KstDates.endOfDay(businessCalendar.addBusinessDays(KstDates.toKstDate(receivedAt), REVIEW_BUSINESS_DAYS));
     }
 
     private ContractDraftSubmission load(Contract contract, Long submissionId) {

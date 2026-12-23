@@ -42,9 +42,9 @@ class CreatorConnectionServiceTest {
     private static final String CREATOR_EMAIL = "soyeon@showroomz.co.kr";
     private static final long CREATOR_ID = 12L;
 
-    /** 1017 알림함 — 발생 지점이 알림을 낸다(내용 검증은 통합 테스트). */
+    /** 수락 · 거절은 새 요청 서비스가 한다(61 설계서 7-6) — 여기는 넘기는 것만 본다. */
     @Mock
-    private NotificationPublisher notificationPublisher;
+    private showroomz.domain.connection.service.ConnectionRequestService connectionRequestService;
 
     @Mock
     private ConnectionRepository connectionRepository;
@@ -52,11 +52,6 @@ class CreatorConnectionServiceTest {
     private UserRepository userRepository;
     @Mock
     private CreatorRepository creatorRepository;
-    @Mock
-    private MessageThreadService messageThreadService;
-    /** 탈퇴 신청 심사 중 새 연결 수락 차단(53 설계서 4-2) — 기본 목은 통과다. */
-    @Mock
-    private showroomz.domain.member.creator.service.CreatorSanctionGuard sanctionGuard;
 
     @InjectMocks
     private CreatorConnectionService creatorConnectionService;
@@ -166,90 +161,35 @@ class CreatorConnectionServiceTest {
     }
 
     @Test
-    @DisplayName("수락하면 CONNECTED로 전이하고 스레드를 연다 (§14-4)")
-    void acceptConnectsAndOpensThread() {
-        Connection connection = requestedPair();
+    @DisplayName("옛 수락 경로(쌍 id)는 그 쌍의 기다리는 요청을 찾아 새 요청 서비스로 넘긴다 — 연결만 수락 (61 설계서 7-6)")
+    void acceptDelegatesToPendingRequest() {
         givenAuthenticatedCreator();
-        given(connectionRepository.findById(1L)).willReturn(Optional.of(connection));
-        given(messageThreadService.activateThread(connection)).willReturn(MessageThread.openFor(connection));
+        given(connectionRequestService.findPendingRequestId(me, 1L)).willReturn(31L);
 
         creatorConnectionService.accept(CREATOR_EMAIL, 1L);
 
-        assertThat(connection.getStatus()).isEqualTo(ConnectionStatus.CONNECTED);
-        verify(messageThreadService).activateThread(connection);
+        verify(connectionRequestService).accept(eq(me), eq(31L), eq(false), any());
     }
 
     @Test
-    @DisplayName("거절하면 REJECTED로만 전이하고 스레드는 열지 않는다")
-    void rejectDoesNotOpenThread() {
-        Connection connection = requestedPair();
+    @DisplayName("옛 거절 경로(쌍 id)도 같은 요청으로 넘긴다")
+    void rejectDelegatesToPendingRequest() {
         givenAuthenticatedCreator();
-        given(connectionRepository.findById(1L)).willReturn(Optional.of(connection));
+        given(connectionRequestService.findPendingRequestId(me, 1L)).willReturn(31L);
 
         creatorConnectionService.reject(CREATOR_EMAIL, 1L);
 
-        assertThat(connection.getStatus()).isEqualTo(ConnectionStatus.REJECTED);
-        verify(messageThreadService, never()).activateThread(any());
+        verify(connectionRequestService).reject(eq(me), eq(31L), any());
     }
 
     @Test
-    @DisplayName("남의 연결 요청은 수락할 수 없다")
-    void cannotAcceptSomeoneElsesRequest() {
-        Creator someoneElse = Creator.builder().id(99L).showroomName("다른쇼룸").build();
+    @DisplayName("기다리는 요청이 없는 쌍(이미 처리됨 · 남의 것)은 요청 서비스의 판정 그대로 막힌다")
+    void missingPendingRequestPropagates() {
         givenAuthenticatedCreator();
-        given(connectionRepository.findById(1L))
-                .willReturn(Optional.of(Connection.requestPair(market(), someoneElse)));
+        given(connectionRequestService.findPendingRequestId(me, 1L))
+                .willThrow(new BusinessException(ErrorCode.CONNECTION_INVALID_STATUS));
 
         assertThatThrownBy(() -> creatorConnectionService.accept(CREATOR_EMAIL, 1L))
-                .isInstanceOf(BusinessException.class)
-                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.CONNECTION_ACCESS_DENIED);
-    }
-
-    @Test
-    @DisplayName("운영자 고정 채널은 수락 대상이 아니다 — 요청·수락 절차 자체가 없다 (§1-1)")
-    void operatorChannelCannotBeAccepted() {
-        givenAuthenticatedCreator();
-        given(connectionRepository.findById(1L))
-                .willReturn(Optional.of(Connection.createOperatorCreator(me)));
-
-        assertThatThrownBy(() -> creatorConnectionService.accept(CREATOR_EMAIL, 1L))
-                .isInstanceOf(BusinessException.class)
-                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.CONNECTION_ACCESS_DENIED);
-    }
-
-    @Test
-    @DisplayName("이미 수락한 연결을 다시 수락할 수 없다")
-    void cannotAcceptTwice() {
-        Connection connection = requestedPair();
-        connection.markConnected();
-        givenAuthenticatedCreator();
-        given(connectionRepository.findById(1L)).willReturn(Optional.of(connection));
-
-        assertThatThrownBy(() -> creatorConnectionService.accept(CREATOR_EMAIL, 1L))
-                .isInstanceOf(BusinessException.class)
-                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.CONNECTION_INVALID_STATUS);
-    }
-
-    @Test
-    @DisplayName("없는 연결 id는 404다")
-    void unknownConnectionIsNotFound() {
-        givenAuthenticatedCreator();
-        given(connectionRepository.findById(1L)).willReturn(Optional.empty());
-
-        assertThatThrownBy(() -> creatorConnectionService.accept(CREATOR_EMAIL, 1L))
-                .isInstanceOf(BusinessException.class)
-                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.CONNECTION_NOT_FOUND);
-    }
-
-    @Test
-    @DisplayName("REQUESTED가 아닌 연결은 거절할 수 없다")
-    void cannotRejectNonRequested() {
-        Connection connection = requestedPair();
-        connection.markConnected();
-        givenAuthenticatedCreator();
-        given(connectionRepository.findById(1L)).willReturn(Optional.of(connection));
-
-        assertThatThrownBy(() -> creatorConnectionService.reject(CREATOR_EMAIL, 1L))
                 .isInstanceOf(BusinessException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.CONNECTION_INVALID_STATUS);
     }

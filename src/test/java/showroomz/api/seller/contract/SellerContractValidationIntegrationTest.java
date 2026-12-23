@@ -22,6 +22,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -390,23 +391,47 @@ class SellerContractValidationIntegrationTest extends SellerContractTestSupport 
     }
 
     @Test
-    @DisplayName("상품 10건·고정 지급비 100만원 초과는 W5·W6으로 알린다")
-    void warnsOnManyItemsAndLargeFixedFee() throws Exception {
+    @DisplayName("상품은 10개까지(수정요청 AC · 61 수정계획 2-5) — 11개는 막는다 · 고정 지급비 100만원 초과는 W6으로 알린다")
+    void limitsItemsAndWarnsOnLargeFixedFee() throws Exception {
         long contractId = createDraft();
 
         List<ContractUpdateRequest.Item> items = new ArrayList<>();
         for (int i = 0; i < 11; i++) {
             items.add(item(serum, 28_000, "15.0", 300));
         }
-
-        saveOk(contractId, validForm(0L)
+        long version = readLong(saveOk(contractId, validForm(0L)
                 .items(items)
-                .fixedFee(1_000_001, FixedFeeTrigger.POST_REGISTERED, true));
+                .fixedFee(1_000_001, FixedFeeTrigger.POST_REGISTERED, true)), "$.version");
+        validate(contractId)
+                .andExpect(jsonPath("$.canSubmit").value(false))
+                .andExpect(jsonPath("$.hardViolations[?(@.code == 'ITEM_COUNT_LIMIT')].field", hasItem("items")))
+                .andExpect(jsonPath("$.warnings[*].code", not(hasItem("W5"))));
 
+        saveOk(contractId, validForm(version)
+                .items(items.subList(0, 10))
+                .fixedFee(1_000_001, FixedFeeTrigger.POST_REGISTERED, true));
         validate(contractId)
                 .andExpect(jsonPath("$.canSubmit").value(true))
-                .andExpect(jsonPath("$.warnings[?(@.code == 'W5')].message", hasItem(containsString("11건"))))
                 .andExpect(jsonPath("$.warnings[?(@.code == 'W6')].message", hasItem(containsString("1,000,001원"))));
+    }
+
+    @Test
+    @DisplayName("게시 유지 기간 · 샘플 제공 여부는 검토 요청에 필수다 — 기간은 30 · 60 · 90일만(수정요청 AC · 61 수정계획 2-5)")
+    void requiresPostRetentionAndSample() throws Exception {
+        long contractId = createDraft();
+        long version = readLong(saveOk(contractId, validForm(0L).postRetention(null).sample(null, null)), "$.version");
+        validate(contractId)
+                .andExpect(jsonPath("$.canSubmit").value(false))
+                .andExpect(jsonPath("$.hardViolations[?(@.code == 'POST_RETENTION_REQUIRED')].field", hasItem("postRetentionDays")))
+                .andExpect(jsonPath("$.hardViolations[?(@.code == 'SAMPLE_PROVIDED_REQUIRED')].field", hasItem("sampleProvided")));
+
+        version = readLong(saveOk(contractId, validForm(version).postRetention(45).sample(true, "본품 1개")), "$.version");
+        validate(contractId)
+                .andExpect(jsonPath("$.canSubmit").value(false))
+                .andExpect(jsonPath("$.hardViolations[*].code", hasItem("POST_RETENTION_INVALID")));
+
+        saveOk(contractId, validForm(version).postRetention(90).sample(true, "본품 1개"));
+        validate(contractId).andExpect(jsonPath("$.canSubmit").value(true));
     }
 
     @Test

@@ -18,6 +18,14 @@ public record ContractCreateRequest(
         @Schema(description = "연결 ID — 참고용으로만 받는다. 서버는 이 값을 쓰지 않고 "
                 + "creatorId로 지금 실제 CONNECTED인 연결을 다시 찾는다. 보내온 id를 그대로 믿으면 "
                 + "남의 연결을 계약의 근거로 붙일 수 있다", example = "54", nullable = true)
-        Long connectionId
+        Long connectionId,
+
+        @Schema(description = "수락한 제안(보낸 건) ID — 대화방 [이 조건으로 계약 작성] 길(61 설계서 9-1). 보내면 상대를 그 건의 인플루언서로 고정하고 "
+                + "제안서 값으로 초안을 채운다. creatorId 를 함께 보내면 같아야 한다", example = "88", nullable = true)
+        Long proposalSendId
 ) {
+
+    public ContractCreateRequest(Long creatorId, Long connectionId) {
+        this(creatorId, connectionId, null);
+    }
 }

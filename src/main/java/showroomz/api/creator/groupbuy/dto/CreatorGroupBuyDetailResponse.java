@@ -116,7 +116,7 @@ public record CreatorGroupBuyDetailResponse(
             @Schema(description = "콘텐츠 게시 완료 기한", example = "2026-08-18", nullable = true) LocalDate contentDueDate,
             @Schema(description = "체결 서명자 — 양측 중 나중에 서명한 쪽의 표시명(인플루언서는 쇼룸명, 브랜드는 브랜드명). "
                     + "이력 맨 아래 「계약 체결완료 · concludedAt · 서명자」 줄은 FE 가 그린다. 서명 시각이 없으면 null",
-                    example = "뷰티_소연", nullable = true) String concludedSignerName) {
+                    example = "뷰티 소연", nullable = true) String concludedSignerName) {
     }
 
     @Schema(description = "공구 상품 = 계약 상품 전부. 정가·최소 준비 물량은 싣지 않는다 — 브랜드 소관이다(B1)")
@@ -144,7 +144,7 @@ public record CreatorGroupBuyDetailResponse(
 
     public record FixedFee(
             @Schema(description = "고정 지급비(원) — 없으면 null", example = "300000", nullable = true) Integer amount,
-            @Schema(description = "지급 시점 — POST_REGISTERED(공구 게시물 등록 후) · GROUP_BUY_ENDED(공구 종료 후) · "
+            @Schema(description = "지급 시점 — CONTRACT_SIGNED(계약 체결 후) · POST_REGISTERED(공구 게시물 등록 후) · GROUP_BUY_ENDED(공구 종료 후) · "
                     + "SETTLEMENT_COMPLETED(정산 완료 후)", example = "POST_REGISTERED", nullable = true)
             FixedFeeTrigger trigger,
             @Schema(example = "공구 게시물 등록 후", nullable = true) String triggerLabel,

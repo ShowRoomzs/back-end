@@ -42,19 +42,23 @@ public final class SellerSettlementDto {
             long rewardAmount,
             long rewardVatAmount,
             @Schema(description = "브랜드 수취액(차감 후)") long brandPayoutAmount,
-            @Schema(description = "REVIEWING · ADJUSTING · PAYOUT_SCHEDULED · PAID · PAYOUT_FAILED(분배 실패 — 2026-11-10 부터 접지 않는다)") SettlementStatus status,
+            @Schema(description = "REVIEWING · ADJUSTING · PAYOUT_SCHEDULED · PAID · PAYOUT_FAILED(지급 실패) — 확정 뒤에는 **브랜드 몫 지급 결과** 기준"
+                    + "(수정요청 Y-14 · 인플루언서 몫만 실패하면 PAID)") SettlementStatus status,
             String statusLabel,
             SettlementTone statusTone,
             @Schema(description = "「지급(예정)일」 열 — 브랜드 행 기준") Schedule schedule,
-            @Schema(description = "내 지급 행 보류 이유(정지 · 세금계산서 등) — 상태는 「지급 예정」 그대로 · 보류가 아니면 null", nullable = true) PayoutHoldView payoutHold
+            @Schema(description = "내 지급 행 보류 이유(정지 · 세금계산서 등) — 상태는 「지급 예정」 그대로 · 보류가 아니면 null", nullable = true) PayoutHoldView payoutHold,
+            @Schema(description = "현금영수증 — 간이과세자(세금계산서 발급 불가) 정산 ∧ 인플루언서 몫 지급 완료 후만 · 그 밖 null(1222 S-4)", nullable = true)
+            SettlementPartyDto.CashReceiptSummary cashReceipt
     ) {
     }
 
     @Schema(name = "SellerSettlementInfluencer")
-    public record Influencer(Long creatorId, @Schema(example = "소연_쇼룸") String showroomName) {
+    public record Influencer(Long creatorId, @Schema(example = "소연 쇼룸") String showroomName) {
     }
 
-    @Schema(name = "SellerSettlementSchedule", description = "REVIEW_DUE(「09.28까지 확인」) · PAYOUT_DUE(「10.12 예정」) · PAID(「07.24」) · NONE(—)")
+    @Schema(name = "SellerSettlementSchedule", description = "REVIEW_DUE(「09.28까지 확인」) · PAYOUT_DUE(「10.12 예정」) · PAID(「07.24」) · "
+            + "RETRY(브랜드 몫 지급 실패 — 「재지급 예정」 · date null) · NONE(—)")
     public record Schedule(String kind, @Schema(nullable = true) LocalDate date) {
     }
 
@@ -63,7 +67,7 @@ public final class SellerSettlementDto {
     @Schema(name = "SellerSettlementSummary", description = "마켓 전체 기준 — 검색어 · 상태 칩과 무관. 빈 값은 amount = null")
     public record Summary(
             @Schema(description = "누적 지급 — 브랜드 행 PAID") SettlementPartyDto.Kpi paid,
-            @Schema(description = "지급 예정 — 브랜드 행 SCHEDULED") SettlementPartyDto.Kpi scheduled,
+            @Schema(description = "지급 예정 — 브랜드 행 SCHEDULED · REQUESTED + 지급 실패(재지급 예정 · Z-8 ①과 같은 규칙)") SettlementPartyDto.Kpi scheduled,
             @Schema(description = "다음 지급 예정일", nullable = true) LocalDate nextPayoutDate,
             @Schema(description = "지급 예정 중 차감 반영 건이 있는가") boolean scheduledHasClawback,
             @Schema(description = "정산 확인 중 건수(요청 가능 창 열림)") long reviewingCount,
@@ -74,7 +78,8 @@ public final class SellerSettlementDto {
             @Schema(description = "조정 협의 「내 응답 필요」 — 인플루언서가 보낸 제안이 응답 대기인 열린 협의 수(홈 정산 카드 · `GET /v1/seller/badges` 의 settlements)",
                     example = "1") long adjustmentMyTurnCount,
             @Schema(description = "확인할 현금영수증 — 인플루언서(간이과세자 · 세금계산서 발급 불가)가 제출해 브랜드 확인을 기다리는 건수(2026-12-10)",
-                    example = "0") long cashReceiptToConfirmCount
+                    example = "0") long cashReceiptToConfirmCount,
+            @Schema(description = "지급 예정 중 지급 실패 · 재지급 예정 건수 — 「N건 · 지급 실패 1건 재지급 예정」", example = "0") long scheduledRetryCount
     ) {
     }
 
@@ -99,13 +104,17 @@ public final class SellerSettlementDto {
             @Schema(description = "지급 정보 — 확정 전 null", nullable = true) Payment payment,
             @Schema(description = "SHOWROOMZ 발행 세금계산서 — 확정 시 생긴다 · 확정 전 null", nullable = true) List<TaxDocument> taxDocuments,
             InfluencerTax influencerTax,
-            @Schema(description = "인플루언서 현금영수증(간이과세자 · 세금계산서 발급 불가 · 2026-12-10) — 증빙 = 현금영수증 ∧ 확정 후만 · 그 밖 null. "
+            @Schema(description = "인플루언서 현금영수증(간이과세자 · 세금계산서 발급 불가 · 2026-12-10) — 증빙 = 현금영수증 ∧ 인플루언서 몫 지급 완료 후만 · 그 밖 null. "
                     + "확인 주체는 브랜드 — 제출일 + 2영업일 끝까지 반려하지 않으면 자동 확인", nullable = true) CashReceipt cashReceipt,
             ClaimShipping claimShipping,
             @Schema(description = "명세 미리보기 5건 — 주문번호 내림차순") List<Item> items,
             long itemTotalCount,
             Actions actions,
-            @Schema(description = "내 지급 행 보류 이유 — 「계정 이용 정지 · 지급 정지 중 — 정지가 풀리면 다음 영업일에 지급」(S5)", nullable = true) PayoutHoldView payoutHold
+            @Schema(description = "내 지급 행 보류 이유 — 「계정 이용 정지 · 지급 정지 중 — 정지가 풀리면 다음 영업일에 지급」(S5)", nullable = true) PayoutHoldView payoutHold,
+            @Schema(description = "브랜드 몫 지급 실패 — 「지급하지 못했어요」 패널(Y-14). 브랜드 행이 실패일 때만", nullable = true)
+            SettlementPartyDto.PayoutFailure payoutFailure,
+            @Schema(description = "지급 예정일 · 기준 문장(Z-11 · AA-10) — 「2026.10.12 · 자동 확정일 + 3영업일」", nullable = true)
+            SettlementPartyDto.PayoutForecast payoutForecast
     ) {
     }
 
@@ -141,7 +150,8 @@ public final class SellerSettlementDto {
             RateAmount rewardVat,
             SettlementPartyDto.AmountCount reshipFee,
             @Schema(description = "소비자 결제 배송비 — 브랜드 가산(§46 B-6 미결 행)") long consumerDeliveryFee,
-            @Schema(description = "+ 반품 시 차감한 최초 배송비 — 무료배송 · 소비자 귀책 반품에서 환불액에서 뺀 금액 · 브랜드 정산에 남는다(1021 기-18)")
+            @Schema(description = "+ 반품 시 차감한 배송비 — 소비자 귀책 반품의 환불액에서 뺀 최초 배송비(무료배송 주문) + 반품 배송비(고정 금액). 브랜드가 착불로 낸 "
+                    + "운임이라 브랜드 정산에 더한다")
             SettlementPartyDto.AmountCount returnDeductionFee,
             @Schema(description = "± 운임 정산 — 귀책 변경(사유 번복 · 귀책 인정 · 이의 인용) · amount 는 부호 있음(소비자 부담 +, 환급 −) · 1021 기-93")
             SettlementPartyDto.AmountCount freightAdjustment,
@@ -199,13 +209,14 @@ public final class SellerSettlementDto {
 
     @Schema(name = "SellerSettlementTaxDocument")
     public record TaxDocument(
-            Long documentId,
-            @Schema(description = "BRAND_TAX_INVOICE · BRAND_TAX_INVOICE_CREDIT") String type,
+            @Schema(description = "문서 ID — 원천징수영수증이 아직 만들어지지 않았으면 null", nullable = true) Long documentId,
+            @Schema(description = "BRAND_TAX_INVOICE · BRAND_TAX_INVOICE_CREDIT · WITHHOLDING_RECEIPT(원천징수영수증 · 발행자 보관용 — 비사업자 인플루언서 정산만 · "
+                    + "인플루언서 지급 완료 뒤 발급 · 수정요청 R-1)") String type,
             String typeLabel,
             long supplyAmount,
             long vatAmount,
             long totalAmount,
-            @Schema(description = "PENDING_ISSUE(운영팀이 {due}까지 발행) · ISSUED") String status,
+            @Schema(description = "PENDING_ISSUE(운영팀이 {due}까지 발행) · ISSUED · 원천징수영수증은 NOT_ISSUED(지급 완료 뒤 발급) · GENERATED") String status,
             String statusLabel,
             @Schema(nullable = true) LocalDate dueDate,
             @Schema(nullable = true) LocalDate issuedDate,
@@ -228,7 +239,7 @@ public final class SellerSettlementDto {
             Long documentId,
             @Schema(description = "PENDING_INPUT(인플루언서 발급 대기) · SUBMITTED(확인 대기) · REJECTED(반려 · 재제출 대기) · VERIFIED(확인 완료)")
             String status,
-            @Schema(example = "확인 대기") String statusLabel,
+            @Schema(description = "인플루언서 발급 대기 · 미제출(제출 기한 지남) · 확인 대기 · 반려 · 재제출 대기 · 확인 완료", example = "확인 대기") String statusLabel,
             @Schema(description = "용도", example = "지출증빙용") String purpose,
             @Schema(description = "금액 = 리워드 전액(부가세 구분 없음)") long amount,
             @Schema(nullable = true) LocalDateTime submittedAt,
@@ -240,7 +251,11 @@ public final class SellerSettlementDto {
             @Schema(nullable = true) LocalDateTime confirmedAt,
             @Schema(description = "BRAND(브랜드 확인) · AUTO(자동 확인)", nullable = true) String confirmedBy,
             @Schema(nullable = true) String confirmedByLabel,
-            @Schema(description = "[확인] · [반려] 버튼 — 확인 대기일 때만") boolean canConfirm
+            @Schema(description = "[확인] · [반려] 버튼 — 확인 대기일 때만") boolean canConfirm,
+            @Schema(description = "제출 기한 = 입금일 + 5일(주말 · 공휴일 포함 · 1222 S-4) — 지나도 올릴 수 있다. D-day 는 화면이 센다",
+                    example = "2026-10-19", nullable = true) LocalDate submitDueDate,
+            @Schema(description = "미제출 — 기한이 지나도록 한 번도 올리지 않았다. 상태값은 PENDING_INPUT 그대로 · 반려는 기한이 지나도 false")
+            boolean submitOverdue
     ) {
     }
 

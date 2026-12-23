@@ -76,7 +76,7 @@ class UserClaimExchangeIntegrationTest extends SellerOrderTestSupport {
                 .andExpect(jsonPath("$.items[0].exchangeOptions[1].optionName").value("리필"))
                 .andExpect(jsonPath("$.items[0].exchangeOptions[1].soldOut").value(true))
                 .andExpect(jsonPath("$.reasons[0].hint").value("다른 옵션이 더 마음에 들어요"))
-                .andExpect(jsonPath("$.fees.consumerFault").value(DELIVERY_FEE))
+                .andExpect(jsonPath("$.fees.consumerFault").value(EXCHANGE_FEE))
                 .andExpect(jsonPath("$.fees.sellerFault").value(0))
                 .andExpect(jsonPath("$.reshipTo.recipientName").value("김수민"))
                 .andExpect(jsonPath("$.reshipTo.phone").value("010-1234-5678"));
@@ -88,9 +88,9 @@ class UserClaimExchangeIntegrationTest extends SellerOrderTestSupport {
         OrderDeliveryGroup group = deliveredGroup();
         int before = stockOf(creamVariant);
 
-        create(body(group, "CHANGE_OF_MIND", null, creamVariant, DELIVERY_FEE)).andExpect(status().isBadRequest())
+        create(body(group, "CHANGE_OF_MIND", null, creamVariant, EXCHANGE_FEE)).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("CLAIM_EXCHANGE_SAME_OPTION"));
-        create(body(group, "CHANGE_OF_MIND", null, serumVariant, DELIVERY_FEE)).andExpect(status().isBadRequest())
+        create(body(group, "CHANGE_OF_MIND", null, serumVariant, EXCHANGE_FEE)).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("CLAIM_EXCHANGE_OPTION_INVALID"));
         assertThat(count("order_claim")).isZero();
 
@@ -116,7 +116,7 @@ class UserClaimExchangeIntegrationTest extends SellerOrderTestSupport {
         OrderDeliveryGroup group = deliveredGroup();
         setStock(creamRefill, 0);
 
-        create(body(group, "CHANGE_OF_MIND", null, creamRefill, DELIVERY_FEE)).andExpect(status().isConflict())
+        create(body(group, "CHANGE_OF_MIND", null, creamRefill, EXCHANGE_FEE)).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("CLAIM_EXCHANGE_OUT_OF_STOCK"));
         assertThat(count("order_claim_collection")).isZero();
     }
@@ -128,11 +128,11 @@ class UserClaimExchangeIntegrationTest extends SellerOrderTestSupport {
     void paymentThenAccepted() throws Exception {
         OrderDeliveryGroup group = deliveredGroup();
 
-        JsonNode created = json(create(body(group, "CHANGE_OF_MIND", null, creamRefill, DELIVERY_FEE))
+        JsonNode created = json(create(body(group, "CHANGE_OF_MIND", null, creamRefill, EXCHANGE_FEE))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("PAYMENT_PENDING"))
                 .andExpect(jsonPath("$.payment.paymentId", startsWith("clm-")))
-                .andExpect(jsonPath("$.payment.totalAmount").value(DELIVERY_FEE))
+                .andExpect(jsonPath("$.payment.totalAmount").value(EXCHANGE_FEE))
                 .andExpect(jsonPath("$.payment.orderName").value("교환 재발송 배송비")));
         Long claimId = created.get("claimIds").get(0).asLong();
         String paymentId = created.get("payment").get("paymentId").asText();
@@ -144,7 +144,7 @@ class UserClaimExchangeIntegrationTest extends SellerOrderTestSupport {
         userGet(CLAIMS + "/" + claimId).andExpect(status().isNotFound());
         assertThat(events(claimId)).isEmpty();
 
-        fake.willReturnPaid(paymentId, DELIVERY_FEE);
+        fake.willReturnPaid(paymentId, EXCHANGE_FEE);
         completeClaimPayment(paymentId).andExpect(status().isOk())
                 .andExpect(jsonPath("$.paymentStatus").value("PAID"))
                 .andExpect(jsonPath("$.claimStatus").value("REQUESTED"))
@@ -161,8 +161,8 @@ class UserClaimExchangeIntegrationTest extends SellerOrderTestSupport {
         userGet("/v1/user/orders").andExpect(jsonPath("$.content[0].items[0].status").value("EXCHANGE_IN_PROGRESS"));
         userGet(CLAIMS + "/" + claimId)
                 .andExpect(jsonPath("$.items[0].exchangeOptionName").value("리필"))
-                .andExpect(jsonPath("$.exchangePayment.reshipFee").value(DELIVERY_FEE))
-                .andExpect(jsonPath("$.exchangePayment.paidAmount").value(DELIVERY_FEE))
+                .andExpect(jsonPath("$.exchangePayment.reshipFee").value(EXCHANGE_FEE))
+                .andExpect(jsonPath("$.exchangePayment.paidAmount").value(EXCHANGE_FEE))
                 .andExpect(jsonPath("$.exchangePayment.methodLabel").value("신한카드"));
     }
 
@@ -170,10 +170,10 @@ class UserClaimExchangeIntegrationTest extends SellerOrderTestSupport {
     @DisplayName("앱이 콜백을 못 보내도 웹훅이 같은 확정을 한다 — paymentId 접두(clm-)로 클레임 결제 쪽으로 넘어온다")
     void webhookConfirms() throws Exception {
         OrderDeliveryGroup group = deliveredGroup();
-        JsonNode created = json(create(body(group, "CHANGE_OF_MIND", null, creamRefill, DELIVERY_FEE))
+        JsonNode created = json(create(body(group, "CHANGE_OF_MIND", null, creamRefill, EXCHANGE_FEE))
                 .andExpect(status().isCreated()));
         String paymentId = created.get("payment").get("paymentId").asText();
-        fake.willReturnPaid(paymentId, DELIVERY_FEE);
+        fake.willReturnPaid(paymentId, EXCHANGE_FEE);
 
         webhook("wh-claim-1", "Transaction.Paid", paymentId).andExpect(status().isOk());
 
@@ -188,10 +188,10 @@ class UserClaimExchangeIntegrationTest extends SellerOrderTestSupport {
     @DisplayName("결제 실패 뒤 — 같은 키로 다시 보내면 결제 시도만 새로, 새 키로 다시 요청하면 이전 초안을 지우고 재고를 다시 잡는다(#8)")
     void retryAfterFailedPayment() throws Exception {
         OrderDeliveryGroup group = deliveredGroup();
-        Map<String, Object> body = body(group, "CHANGE_OF_MIND", null, creamRefill, DELIVERY_FEE);
+        Map<String, Object> body = body(group, "CHANGE_OF_MIND", null, creamRefill, EXCHANGE_FEE);
         JsonNode first = json(create(body).andExpect(status().isCreated()));
         String firstPayment = first.get("payment").get("paymentId").asText();
-        fake.willReturnStatus(firstPayment, PortOneStatus.FAILED, DELIVERY_FEE);
+        fake.willReturnStatus(firstPayment, PortOneStatus.FAILED, EXCHANGE_FEE);
 
         completeClaimPayment(firstPayment).andExpect(jsonPath("$.paymentStatus").value("FAILED"))
                 .andExpect(jsonPath("$.claimStatus").value("PAYMENT_PENDING"));
@@ -204,7 +204,7 @@ class UserClaimExchangeIntegrationTest extends SellerOrderTestSupport {
         assertThat(stockOf(creamRefill)).isEqualTo(4);
 
         // 새 키 — 묶여 있던 수량과 재고가 풀린 뒤 다시 잡힌다(신청 수량 초과가 아니다).
-        JsonNode newKey = json(create(body(group, "ORDER_MISTAKE", null, creamRefill, DELIVERY_FEE))
+        JsonNode newKey = json(create(body(group, "ORDER_MISTAKE", null, creamRefill, EXCHANGE_FEE))
                 .andExpect(status().isCreated()));
         assertThat(newKey.get("requestId").asLong()).isNotEqualTo(first.get("requestId").asLong());
         assertThat(count("order_claim_collection")).isEqualTo(1);
@@ -219,7 +219,7 @@ class UserClaimExchangeIntegrationTest extends SellerOrderTestSupport {
     @DisplayName("받을 수 없는 결제는 자동 취소한다 — 금액 불일치 · 30분 지나 초안이 지워진 뒤 도착한 결제(#9)")
     void autoCancel() throws Exception {
         OrderDeliveryGroup mismatch = deliveredGroup();
-        String wrongAmount = paymentIdOf(create(body(mismatch, "CHANGE_OF_MIND", null, creamRefill, DELIVERY_FEE)));
+        String wrongAmount = paymentIdOf(create(body(mismatch, "CHANGE_OF_MIND", null, creamRefill, EXCHANGE_FEE)));
         fake.willReturnPaid(wrongAmount, 100);
 
         completeClaimPayment(wrongAmount).andExpect(jsonPath("$.paymentStatus").value("CANCELLED"))
@@ -227,7 +227,7 @@ class UserClaimExchangeIntegrationTest extends SellerOrderTestSupport {
         assertThat(fake.cancelCalls()).contains(wrongAmount);
 
         OrderDeliveryGroup late = deliveredGroup();
-        String latePayment = paymentIdOf(create(body(late, "CHANGE_OF_MIND", null, creamRefill, DELIVERY_FEE)));
+        String latePayment = paymentIdOf(create(body(late, "CHANGE_OF_MIND", null, creamRefill, EXCHANGE_FEE)));
         fake.willReturnNotFound(wrongAmount);
         fake.willReturnNotFound(latePayment);
         int reserved = stockOf(creamRefill);
@@ -242,7 +242,7 @@ class UserClaimExchangeIntegrationTest extends SellerOrderTestSupport {
         assertThat(stockOf(creamRefill)).isEqualTo(reserved + 2);
 
         // 뒤늦게 결제가 도착하면(웹훅) 받을 요청이 없다 — 취소한다.
-        fake.willReturnPaid(latePayment, DELIVERY_FEE);
+        fake.willReturnPaid(latePayment, EXCHANGE_FEE);
         claimPaymentService.confirm(latePayment, true);
 
         assertThat(paymentStatus(latePayment)).isEqualTo("CANCELLED");
@@ -255,13 +255,13 @@ class UserClaimExchangeIntegrationTest extends SellerOrderTestSupport {
     @DisplayName("선결제한 교환의 철회 — 두 항목 중 하나면 결제 유지, 마지막 하나까지 철회하면 결제 취소 · 재고 원복(#12)")
     void withdrawRefundsPrepayment() throws Exception {
         OrderDeliveryGroup group = deliveredTwoItemGroup();
-        Map<String, Object> body = body(group, "CHANGE_OF_MIND", null, creamRefill, DELIVERY_FEE);
+        Map<String, Object> body = body(group, "CHANGE_OF_MIND", null, creamRefill, EXCHANGE_FEE);
         body.put("items", List.of(
                 Map.of("orderProductId", items(group).get(0).getId(), "exchangeVariantId", creamRefill.getVariantId()),
                 Map.of("orderProductId", items(group).get(1).getId(), "exchangeVariantId", serumRefill.getVariantId())));
         JsonNode created = json(create(body).andExpect(status().isCreated()));
         String paymentId = created.get("payment").get("paymentId").asText();
-        fake.willReturnPaid(paymentId, DELIVERY_FEE);
+        fake.willReturnPaid(paymentId, EXCHANGE_FEE);
         completeClaimPayment(paymentId).andExpect(jsonPath("$.claimStatus").value("REQUESTED"));
         Long first = created.get("claimIds").get(0).asLong();
         Long second = created.get("claimIds").get(1).asLong();
@@ -430,11 +430,11 @@ class UserClaimExchangeIntegrationTest extends SellerOrderTestSupport {
 
     /** 고객 귀책 교환을 결제까지 끝내 회수 중으로 만든다. */
     private Long paidExchange(OrderDeliveryGroup group, ProductVariant exchangeTo) throws Exception {
-        Map<String, Object> body = body(group, "CHANGE_OF_MIND", null, exchangeTo, DELIVERY_FEE);
+        Map<String, Object> body = body(group, "CHANGE_OF_MIND", null, exchangeTo, EXCHANGE_FEE);
         body.put("invoice", Map.of("carrier", "CJ", "trackingNumber", newInvoice()));
         JsonNode created = json(create(body).andExpect(status().isCreated()));
         String paymentId = created.get("payment").get("paymentId").asText();
-        fake.willReturnPaid(paymentId, DELIVERY_FEE);
+        fake.willReturnPaid(paymentId, EXCHANGE_FEE);
         completeClaimPayment(paymentId).andExpect(jsonPath("$.claimStatus").value("COLLECTING"));
         return created.get("claimIds").get(0).asLong();
     }
@@ -445,7 +445,7 @@ class UserClaimExchangeIntegrationTest extends SellerOrderTestSupport {
     }
 
     private static Map<String, Object> rejectBody() {
-        return Map.of("reasonCode", "USED", "detail", "사용 흔적이 있습니다.", "legalBasis", "ART17_2_2",
+        return Map.of("reasonCode", "USED", "detail", "사용 흔적이 있습니다.",
                 "consumerMessage", "사용 흔적이 있습니다.", "evidenceImageUrls", List.of("https://img.test/e1.jpg"));
     }
 

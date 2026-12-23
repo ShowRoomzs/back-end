@@ -400,19 +400,22 @@ public interface OrderClaimRepository extends JpaRepository<OrderClaim, Long>, O
 
     /**
      * #12 REJECT_HOLD → COMPLETED(REJECTED) — 보관 기간 만료 후 폐기 기록. {@code noticeCount}는 가드를 계산할 때 읽은
-     * 값이다 — 사이에 고지가 더해져 기한이 밀렸으면 0행이 된다.
+     * 값이다 — 사이에 고지가 더해져 기한이 밀렸거나 이의가 걸려 기한이 멈췄으면 0행이 된다.
      */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE OrderClaim c SET c.status = " + COMPLETED + ", "
             + "c.result = showroomz.domain.order.type.ClaimResult.REJECTED, c.completedAt = :now, "
             + "c.stageEnteredAt = :now, c.disposedAt = :now "
             + "WHERE c.id = :id AND c.status = showroomz.domain.order.type.ClaimStatus.REJECT_HOLD "
-            + "AND c.noticeCount = :noticeCount")
+            + "AND c.noticeCount = :noticeCount "
+            + "AND NOT EXISTS (SELECT k.id FROM OrderClaimCollection k WHERE k.id = c.collection.id "
+            + "    AND k.disputePausedAt IS NOT NULL)")
     int dispose(@Param("id") Long id, @Param("noticeCount") int noticeCount, @Param("now") LocalDateTime now);
 
     /** 미결제 고지 집계 캐시 — 거절 보류인 동안만, 읽은 횟수에서 정확히 1 올린다(같은 회차 중복 방지). */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query("UPDATE OrderClaim c SET c.noticeCount = c.noticeCount + 1, c.lastNoticeAt = :now "
+    @Query("UPDATE OrderClaim c SET c.noticeCount = c.noticeCount + 1, c.lastNoticeAt = :now, "
+            + "c.disputePausedDays = 0 "
             + "WHERE c.id = :id AND c.status = showroomz.domain.order.type.ClaimStatus.REJECT_HOLD "
             + "AND c.noticeCount = :expectedCount")
     int recordNotice(@Param("id") Long id, @Param("expectedCount") int expectedCount,

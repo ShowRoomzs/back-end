@@ -44,9 +44,13 @@ public interface ProductRepository extends JpaRepository<Product, Long>, JpaSpec
     // 특정 마켓의 상품만 조회
     Page<Product> findByMarket_Id(Long marketId, Pageable pageable);
 
-    List<Product> findAllByMarket(Market market);
+    /** 마켓 상태 변경 때 진열 상태를 함께 바꿀 상품 — 삭제한 상품은 마켓이 다시 활성화돼도 되살아나지 않게 뺀다. */
+    @Query("SELECT p FROM Product p WHERE p.market = :market AND p.deletedAt IS NULL")
+    List<Product> findAllByMarket(@Param("market") Market market);
 
-    long countByMarket_Id(Long marketId);
+    /** 등록 상품 수 — 삭제한 상품은 세지 않는다. */
+    @Query("SELECT COUNT(p) FROM Product p WHERE p.market.id = :marketId AND p.deletedAt IS NULL")
+    long countByMarket_Id(@Param("marketId") Long marketId);
 
     // 검색어로 상품 검색 (상품명, 상품번호, 판매자코드)
     @Query("SELECT p FROM Product p WHERE p.market.id = :marketId " +
@@ -65,6 +69,16 @@ public interface ProductRepository extends JpaRepository<Product, Long>, JpaSpec
                                                     @Param("endDate") Instant endDate, 
                                                     Pageable pageable);
     
+    /** 삭제하지 않은 상품이 아직 쓰는 옛 카테고리(64 설계서 2-2). */
+    @Query("SELECT DISTINCT p.category.categoryId FROM Product p WHERE p.category.legacy = true AND p.deletedAt IS NULL")
+    List<Long> findLegacyCategoryIdsInUse();
+
+    /** 운영팀의 카테고리 옮기기 — 고시 양식 · 칸은 건드리지 않는다. */
+    @org.springframework.data.jpa.repository.Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE Product p SET p.category = :target WHERE p.category = :source")
+    int moveCategory(@Param("source") showroomz.domain.category.entity.Category source,
+                     @Param("target") showroomz.domain.category.entity.Category target);
+
     // 특정 카테고리를 사용하는 상품 조회
     @Query("SELECT p FROM Product p WHERE p.category.categoryId = :categoryId")
     List<Product> findByCategory_CategoryId(@Param("categoryId") Long categoryId);

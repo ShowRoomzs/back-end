@@ -12,7 +12,7 @@ import java.util.Collection;
  * 갈린다. 배지 문구(C3 「공구 종료」 / C5 「공구 마감」)는 앱이 정한다 — 서버는 상태만 내린다.
  *
  * <pre>
- * CLOSED              group_buy 종결 ∨ end_at <= now   배지 「공구 마감」 · 상품 행 전부 CLOSED · 하트 잠김
+ * CLOSED              group_buy 종결 ∨ end_at < now(초 단위)   배지 「공구 마감」 · 상품 행 전부 CLOSED · 하트 잠김
  * SOLD_OUT            모든 상품 품절                   배지 「품절」
  * PARTIALLY_SOLD_OUT  일부 품절                        배지 「공동구매 D-n」 · 해당 행만 SOLD_OUT
  * ON_SALE             그 외                            배지 「공동구매 D-n」
@@ -41,9 +41,11 @@ public enum GroupBuySaleState {
 
     /**
      * 마감 — 종결 상태이거나 종료 시각이 지났다. 종료 스케줄러의 최대 1분 지연을 읽는 쪽에서 보정한다(4-3).
+     * 종료 시각의 그 초까지는 판매 중이다 — {@link GroupBuy#isOngoing}과 같은 규칙(수정요청 K-4).
      */
     public static boolean isClosed(GroupBuy groupBuy, LocalDateTime now) {
-        return groupBuy.getStatus().isTerminal() || !groupBuy.getEndAt().isAfter(now);
+        return groupBuy.getStatus().isTerminal()
+                || now.truncatedTo(java.time.temporal.ChronoUnit.SECONDS).isAfter(groupBuy.getEndAt());
     }
 
     public boolean isClosed() {

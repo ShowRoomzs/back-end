@@ -125,12 +125,20 @@ public enum ErrorCode {
     INVALID_VARIANT_OPTIONS(HttpStatus.BAD_REQUEST, "INVALID_VARIANT_OPTIONS", "옵션 조합이 올바르지 않습니다."),
     /* 진행 중인 계약·공구가 옵션(variant)을 참조한다 — 재생성하면 계약 옵션 행과 판매 가격이 끊긴다(옵션 계획서 6-1). */
     PRODUCT_OPTION_LOCKED_BY_CONTRACT(HttpStatus.BAD_REQUEST, "PRODUCT_OPTION_LOCKED_BY_CONTRACT", "진행 중인 계약·공구에 포함된 상품은 옵션 구성을 변경할 수 없습니다. 재고만 수정할 수 있습니다."),
+    /* 상품 삭제 = 숨김(1220 수정계획 6-1). 공구 · 진행 중 계약에 묶인 상품은 숨길 수 없다. */
+    PRODUCT_DELETE_NOT_ALLOWED(HttpStatus.CONFLICT, "PRODUCT_DELETE_NOT_ALLOWED", "공구에 연결된 상품은 삭제할 수 없어요"),
+    PRODUCT_ALREADY_DELETED(HttpStatus.CONFLICT, "PRODUCT_ALREADY_DELETED", "브랜드가 삭제한 상품이라 진열 상태를 바꿀 수 없습니다."),
     PRODUCT_EDIT_RESTRICTED(HttpStatus.BAD_REQUEST, "PRODUCT_EDIT_RESTRICTED",
             "진열 중이며 공구 진행 중인 상품은 옵션·재고만 수정할 수 있습니다."),
     CART_ITEM_NOT_FOUND(HttpStatus.NOT_FOUND, "CART_ITEM_NOT_FOUND", "장바구니 항목을 찾을 수 없습니다."),
     CART_ITEM_NOT_PURCHASABLE(HttpStatus.BAD_REQUEST, "CART_ITEM_NOT_PURCHASABLE", "마감되었거나 품절되어 주문할 수 없는 상품입니다."),
     DUPLICATE_CATEGORY_NAME(HttpStatus.BAD_REQUEST, "DUPLICATE_CATEGORY_NAME", "이미 존재하는 카테고리명입니다."),
     CATEGORY_IN_USE(HttpStatus.BAD_REQUEST, "CATEGORY_IN_USE", "사용 중인 카테고리는 삭제할 수 없습니다."),
+    /* 카테고리 대 · 중 · 소와 고시 양식(수정요청 AE · 64 설계서 4절) */
+    CATEGORY_NOT_SELECTABLE(HttpStatus.BAD_REQUEST, "CATEGORY_NOT_SELECTABLE", "소분류까지 골라 주세요."),
+    PRODUCT_NOTICE_REQUIRED(HttpStatus.BAD_REQUEST, "PRODUCT_NOTICE_REQUIRED", "상품 정보 제공 고시를 적어 주세요."),
+    PRODUCT_CATEGORY_LOCKED(HttpStatus.CONFLICT, "PRODUCT_CATEGORY_LOCKED",
+            "공구에 연결된 상품이라 카테고리와 고시 양식을 바꿀 수 없어요. 공구가 끝나면 바꿀 수 있어요."),
 
     /* * 9. 은행 (Bank)
      */
@@ -242,6 +250,33 @@ public enum ErrorCode {
     CONNECTION_TARGET_REQUIRED(HttpStatus.BAD_REQUEST, "CONNECTION_TARGET_REQUIRED", "creatorId 또는 connectionCode 중 하나는 필수입니다."),
     CONNECTION_TARGET_AMBIGUOUS(HttpStatus.BAD_REQUEST, "CONNECTION_TARGET_AMBIGUOUS", "creatorId와 connectionCode는 동시에 지정할 수 없습니다."),
     CONNECTION_TARGET_NOT_CONNECTABLE(HttpStatus.BAD_REQUEST, "CONNECTION_TARGET_NOT_CONNECTABLE", "연결할 수 없는 상대입니다."),
+    CONNECTION_ALREADY_CONNECTED(HttpStatus.CONFLICT, "CONNECTION_ALREADY_CONNECTED", "이미 연결된 상대입니다. 대화방에서 이어가 주세요."),
+    CONNECTION_REQUEST_NOT_FOUND(HttpStatus.NOT_FOUND, "CONNECTION_REQUEST_NOT_FOUND", "존재하지 않는 연결 요청입니다."),
+    CONNECTION_REQUEST_CANCELED(HttpStatus.GONE, "CONNECTION_REQUEST_CANCELED", "브랜드가 요청을 취소했어요."),
+    CONNECTION_REQUEST_EXPIRED(HttpStatus.CONFLICT, "CONNECTION_REQUEST_EXPIRED", "회신 기한이 지난 요청입니다."),
+    CONNECTION_REQUEST_NOT_PENDING(HttpStatus.CONFLICT, "CONNECTION_REQUEST_NOT_PENDING", "이미 처리된 연결 요청입니다."),
+    CONNECTION_REQUEST_ATTACHMENT_INVALID(HttpStatus.BAD_REQUEST, "CONNECTION_REQUEST_ATTACHMENT_INVALID", "첨부는 PDF · JPG · PNG 파일만, 1개 20MB까지 3개까지 올릴 수 있어요."),
+
+    /* * 17-1. 공구 제안서 (Proposal · 61 설계서 11절)
+     */
+    PROPOSAL_NOT_FOUND(HttpStatus.NOT_FOUND, "PROPOSAL_NOT_FOUND", "제안서를 찾을 수 없습니다."),
+    PROPOSAL_LIMIT_EXCEEDED(HttpStatus.CONFLICT, "PROPOSAL_LIMIT_EXCEEDED", "제안서는 10개까지 만들 수 있어요."),
+    PROPOSAL_VALIDATION_FAILED(HttpStatus.BAD_REQUEST, "PROPOSAL_VALIDATION_FAILED", "고칠 곳이 있어요."),
+    PROPOSAL_NOTE_CONTACT_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "PROPOSAL_NOTE_CONTACT_NOT_ALLOWED", "연락처는 담당자 칸에 적어 주세요."),
+    PROPOSAL_VERSION_CONFLICT(HttpStatus.CONFLICT, "PROPOSAL_VERSION_CONFLICT", "다른 곳에서 먼저 고쳤어요. 새로 불러와 주세요."),
+    PROPOSAL_BRAND_INTRO_CHANGED(HttpStatus.CONFLICT, "PROPOSAL_BRAND_INTRO_CHANGED", "프로필에서 소개가 바뀌었어요. 새로 불러올까요?"),
+    PROPOSAL_PERIOD_NOT_SENDABLE(HttpStatus.CONFLICT, "PROPOSAL_PERIOD_NOT_SENDABLE", "지금은 보낼 수 없는 공구 기간이에요."),
+    PROPOSAL_ITEMS_INVALID(HttpStatus.CONFLICT, "PROPOSAL_ITEMS_INVALID", "상품을 고쳐야 보낼 수 있어요."),
+    PROPOSAL_ALREADY_PENDING(HttpStatus.CONFLICT, "PROPOSAL_ALREADY_PENDING", "이 제안서의 답을 기다리는 중이에요."),
+    PROPOSAL_SEND_NOT_FOUND(HttpStatus.NOT_FOUND, "PROPOSAL_SEND_NOT_FOUND", "보낸 제안을 찾을 수 없습니다."),
+    PROPOSAL_SEND_NOT_PENDING(HttpStatus.CONFLICT, "PROPOSAL_SEND_NOT_PENDING", "이미 답했거나 끝난 제안이에요."),
+    PROPOSAL_REPLY_EXPIRED(HttpStatus.CONFLICT, "PROPOSAL_REPLY_EXPIRED", "회신 기한이 지났어요."),
+    PROPOSAL_ANSWER_IN_REQUEST_INBOX(HttpStatus.CONFLICT, "PROPOSAL_ANSWER_IN_REQUEST_INBOX", "연결 요청함에서 답해 주세요."),
+    PROPOSAL_INVITE_CLOSED(HttpStatus.CONFLICT, "PROPOSAL_INVITE_CLOSED", "더 이상 답할 수 없는 제안이에요."),
+    PROPOSAL_INVITE_CLAIMED(HttpStatus.CONFLICT, "PROPOSAL_INVITE_CLAIMED", "다른 분이 이미 쓴 링크예요."),
+    PROPOSAL_PDF_GENERATION_FAILED(HttpStatus.SERVICE_UNAVAILABLE, "PROPOSAL_PDF_GENERATION_FAILED", "제안서 PDF 를 만들지 못했어요. 잠시 뒤 다시 받아 주세요."),
+    PROPOSAL_IMPORT_NOT_ALLOWED(HttpStatus.CONFLICT, "PROPOSAL_IMPORT_NOT_ALLOWED", "수락한 제안만 계약으로 가져올 수 있어요."),
+    CONNECTION_NOT_CONNECTED(HttpStatus.CONFLICT, "CONNECTION_NOT_CONNECTED", "연결된 상대에게만 대화방으로 보낼 수 있어요."),
 
     /* * 18. 소통 스레드 (Message)
      */
@@ -286,6 +321,7 @@ public enum ErrorCode {
 
     /* * 20. 쇼룸 관리 (Showroom, §22)
      */
+    INVALID_BRAND_NAME_FORMAT(HttpStatus.BAD_REQUEST, "INVALID_BRAND_NAME_FORMAT", "브랜드명은 2~20자, 한글 · 영문 · 숫자 · 공백만 쓸 수 있어요."),
     INVALID_SHOWROOM_NAME_FORMAT(HttpStatus.BAD_REQUEST, "INVALID_SHOWROOM_NAME_FORMAT", "쇼룸명은 2~20자, 한글·영문·숫자·공백만 사용할 수 있습니다."),
     SHOWROOM_INTRODUCTION_TOO_LONG(HttpStatus.BAD_REQUEST, "SHOWROOM_INTRODUCTION_TOO_LONG", "쇼룸 소개글은 최대 50자까지 입력할 수 있습니다."),
     INVALID_INSTAGRAM_URL(HttpStatus.BAD_REQUEST, "INVALID_INSTAGRAM_URL", "https://로 시작하는 올바른 URL을 입력해 주세요."),
@@ -458,7 +494,7 @@ public enum ErrorCode {
     CLAIM_INVOICE_NOT_EDITABLE(HttpStatus.CONFLICT, "CLAIM_INVOICE_NOT_EDITABLE", "이미 조회되는 송장이거나 수정 기한이 지나 송장을 수정할 수 없습니다."),
     CLAIM_WITHDRAW_NOT_ALLOWED(HttpStatus.CONFLICT, "CLAIM_WITHDRAW_NOT_ALLOWED", "이미 회수가 시작되어 요청을 철회할 수 없습니다."),
     CLAIM_AMOUNT_CHANGED(HttpStatus.CONFLICT, "CLAIM_AMOUNT_CHANGED", "배송비 금액이 달라졌습니다. 화면을 다시 불러와 확인해 주세요."),
-    CLAIM_REJECT_INCOMPLETE(HttpStatus.BAD_REQUEST, "CLAIM_REJECT_INCOMPLETE", "반려 사유 · 상세 설명 · 법적 근거 · 소비자 메시지 · 증빙 사진을 모두 입력해 주세요."),
+    CLAIM_REJECT_INCOMPLETE(HttpStatus.BAD_REQUEST, "CLAIM_REJECT_INCOMPLETE", "반려 사유 · 상세 설명 · 소비자 메시지 · 증빙 사진을 모두 입력해 주세요."),
     CLAIM_PAYMENT_NOT_REQUIRED(HttpStatus.CONFLICT, "CLAIM_PAYMENT_NOT_REQUIRED", "결제가 필요한 상태가 아닙니다."),
     CLAIM_EXCHANGE_OPTION_INVALID(HttpStatus.BAD_REQUEST, "CLAIM_EXCHANGE_OPTION_INVALID", "교환할 수 없는 옵션입니다."),
     CLAIM_EXCHANGE_SAME_OPTION(HttpStatus.BAD_REQUEST, "CLAIM_EXCHANGE_SAME_OPTION", "같은 옵션은 불량 · 오배송일 때만 교환돼요."),
@@ -498,6 +534,10 @@ public enum ErrorCode {
     // 파트너 성과 원가(48 파트너 성과 설계서 8절)
     /** 집계 중(정산 전) 원가 저장 — 확정 수량이 바뀌면 소계도 달라진다(D2). */
     PERFORMANCE_COST_LOCKED(HttpStatus.CONFLICT, "PERFORMANCE_COST_LOCKED", "집계가 끝나면 원가를 입력할 수 있습니다."),
+    /** 성과 보고서(63 설계서 6절) — 정산 완료 공구만 · 「원가 · 수익 포함」은 개당 원가를 모두 입력했을 때만. */
+    PERFORMANCE_REPORT_NOT_READY(HttpStatus.CONFLICT, "PERFORMANCE_REPORT_NOT_READY", "정산이 완료되면 성과 보고서를 받을 수 있어요."),
+    PERFORMANCE_REPORT_COST_REQUIRED(HttpStatus.CONFLICT, "PERFORMANCE_REPORT_COST_REQUIRED", "상품의 개당 원가를 모두 입력하면 원가 · 수익 쪽을 넣을 수 있어요."),
+    PERFORMANCE_REPORT_GENERATION_FAILED(HttpStatus.SERVICE_UNAVAILABLE, "PERFORMANCE_REPORT_GENERATION_FAILED", "성과 보고서를 만들지 못했어요. 잠시 뒤 다시 받아 주세요."),
     PERFORMANCE_COST_ITEM_MISMATCH(HttpStatus.BAD_REQUEST, "PERFORMANCE_COST_ITEM_MISMATCH", "계약 상품 목록과 원가 항목이 일치하지 않습니다."),
 
     // 어드민 회원 관리 — 브랜드 상세 · 제재 · 탈퇴 심사(52 설계서 9-2)
@@ -533,6 +573,8 @@ public enum ErrorCode {
     CONTRACT_TERMINATION_NOT_ALLOWED(HttpStatus.CONFLICT, "CONTRACT_TERMINATION_NOT_ALLOWED", "계약 성립 후 공구 오픈 전에만 해지할 수 있습니다. 오픈한 공구는 공구 관리에서 중단을 요청해 주세요."),
     CONTRACT_TERMINATION_ALREADY_PENDING(HttpStatus.CONFLICT, "CONTRACT_TERMINATION_ALREADY_PENDING", "처리 대기 중인 해지 요청이 있습니다."),
     CONTRACT_TERMINATION_REQUEST_NOT_PENDING(HttpStatus.CONFLICT, "CONTRACT_TERMINATION_REQUEST_NOT_PENDING", "처리 대기 중인 해지 요청이 없습니다."),
+    /** 해지 요청은 보낸 뒤 취소할 수 없다(수정요청 Y-8 · 디자인 08 C9) — 메서드 단위 기획 제외. */
+    CONTRACT_TERMINATION_WITHDRAW_NOT_ALLOWED(HttpStatus.CONFLICT, "CONTRACT_TERMINATION_WITHDRAW_NOT_ALLOWED", "해지 요청은 보낸 뒤 취소할 수 없어요. 운영팀이 확인한 뒤 결과를 알려 드려요."),
     CONTRACT_HELD_BY_SANCTION(HttpStatus.CONFLICT, "CONTRACT_HELD_BY_SANCTION", "계정 이용 정지 중인 당사자가 있어 계약을 진행할 수 없습니다. 정지가 해제되면 이어서 처리해 주세요."),
     GROUP_BUY_HELD_BY_SANCTION(HttpStatus.CONFLICT, "GROUP_BUY_HELD_BY_SANCTION", "계정 이용 정지 중인 당사자가 있어 오픈을 승인할 수 없습니다. 정지가 해제되면 이어서 처리해 주세요."),
     CREATOR_WITHDRAWAL_NOT_FOUND(HttpStatus.NOT_FOUND, "CREATOR_WITHDRAWAL_NOT_FOUND", "존재하지 않는 탈퇴 신청입니다."),

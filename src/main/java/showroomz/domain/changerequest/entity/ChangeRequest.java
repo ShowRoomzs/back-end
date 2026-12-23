@@ -110,6 +110,10 @@ public class ChangeRequest extends BaseTimeEntity {
     @Column(name = "account_holder_name", length = 50)
     private String accountHolderName;
 
+    /** 대표자 생년월일 변경(1220 V-4 · V253) — {@code yyyyMMdd} 암호문. 항목 값에는 마스킹만 싣고 처리가 끝나면 비운다. */
+    @Column(name = "representative_birthdate_enc", length = 255)
+    private String representativeBirthdateEnc;
+
     /** 승인 · 반려 · 취소의 동시 처리 차단(16 설계서 3-8). */
     @Version
     @Column(name = "version", nullable = false)
@@ -160,6 +164,10 @@ public class ChangeRequest extends BaseTimeEntity {
         return request;
     }
 
+    public void attachRepresentativeBirthdate(String encrypted) {
+        this.representativeBirthdateEnc = encrypted;
+    }
+
     public void attachResidentNumber(String encrypted) {
         this.residentNumberEnc = encrypted;
     }
@@ -199,6 +207,7 @@ public class ChangeRequest extends BaseTimeEntity {
         this.processedBy = processorId;
         this.residentNumberEnc = null;
         this.accountNumberEnc = null;
+        this.representativeBirthdateEnc = null;
     }
 
     public void reject(Long processorId, String reasonType, String reasonDetail) {
@@ -209,6 +218,7 @@ public class ChangeRequest extends BaseTimeEntity {
         this.rejectReasonDetail = reasonDetail;
         this.residentNumberEnc = null;
         this.accountNumberEnc = null;
+        this.representativeBirthdateEnc = null;
     }
 
     public void cancel() {
@@ -216,6 +226,7 @@ public class ChangeRequest extends BaseTimeEntity {
         this.processedAt = LocalDateTime.now();
         this.residentNumberEnc = null;
         this.accountNumberEnc = null;
+        this.representativeBirthdateEnc = null;
     }
 
     public void acknowledge() {

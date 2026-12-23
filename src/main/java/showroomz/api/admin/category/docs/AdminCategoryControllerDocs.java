@@ -260,5 +260,26 @@ public interface AdminCategoryControllerDocs {
             )
             @PathVariable Long categoryId
     );
-}
 
+    @Operation(
+            summary = "카테고리 상품 옮기기",
+            description = """
+                    한 카테고리의 상품을 모두 새 소분류로 옮깁니다. 새 목록(대 10 · 중 56 · 소 283)을 넣기 전의 옛 카테고리를 정리할 때 씁니다.
+
+                    **권한:** ADMIN
+
+                    - 옮길 곳은 새 목록의 소분류여야 합니다(옛 카테고리 · 하위가 있는 카테고리는 400 `CATEGORY_NOT_SELECTABLE`).
+                    - 공구에 연결된 상품도 옮깁니다. 고시 양식과 적은 칸은 바꾸지 않습니다 — 화장품이 아닌 상품은 브랜드가 양식을 다시 골라야 합니다.
+                    - 상품이 하나도 남지 않은 옛 카테고리는 목록에서 사라집니다.
+                    """)
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "옮긴 상품 수"),
+            @ApiResponse(responseCode = "400", description = "소분류가 아님 (`CATEGORY_NOT_SELECTABLE`)",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "404", description = "카테고리를 찾을 수 없음 (`CATEGORY_NOT_FOUND`)",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    ResponseEntity<CategoryDto.MoveProductsResponse> moveProducts(
+            @Parameter(description = "원래 카테고리 ID", example = "7", in = ParameterIn.PATH) Long categoryId,
+            CategoryDto.MoveProductsRequest request);
+}

@@ -37,7 +37,8 @@ import java.util.stream.Collectors;
  * 브랜드 승인과 운영자 승인은 같은 길이다 — 요청 항목 취소 · 재고 원복 · 환불 큐(PG 즉시 자동).
  *
  * <p>요청이 걸린 하위주문은 <b>전체</b>가 발송 보류된다(결정 13) — 준비 시작 · 송장 등록 · 직권 취소의 조건부 UPDATE 가
- * 「검토 중 요청 없음」을 WHERE 에 넣고 있다.
+ * 「검토 중 요청 없음」을 WHERE 에 넣고 있다. 발송을 못 하는 동안 발송기한도 멈춘다 — 거부 · 철회 · 일부 승인으로 발송이 다시 열리면 남은
+ * 영업 시간부터 이어서 센다(1220 수정계획 3-1).
  */
 @Service
 @RequiredArgsConstructor
@@ -51,6 +52,7 @@ public class OrderCancelRequestService {
     private final OrderProductRepository orderProductRepository;
     private final OrderFulfillmentService fulfillmentService;
     private final BusinessDayCalculator businessDayCalculator;
+    private final ShipDuePolicy shipDuePolicy;
     private final OrderProperties orderProperties;
 
     // ------------------------------------------------------------------ 소비자 요청
@@ -121,6 +123,7 @@ public class OrderCancelRequestService {
                     .build());
         }
         cancelRequestRepository.save(request);
+        group.pauseShipDue(now);
         fulfillmentService.appendHistory(deliveryGroupId, FulfillmentEventType.CANCEL_REQUESTED,
                 FulfillmentActorType.CONSUMER, userId, reasonCode.getLabel() + " · " + ids.size() + "건", now);
         return request;
@@ -190,7 +193,7 @@ public class OrderCancelRequestService {
                 && deliveryGroupRepository.cancelByRequestApproval(groupId, now) == 1) {
             refundAmount += group.getDeliveryFee();
         }
-        OrderDeliveryGroup reloaded = deliveryGroupRepository.findById(groupId).orElseThrow();
+        OrderDeliveryGroup reloaded = resumeShipDue(groupId, now);
         fulfillmentService.enqueueRefund(reloaded, RefundTaskSource.CANCEL_REQUEST_APPROVED, cancelRequestId,
                 refundAmount);
         fulfillmentService.appendHistory(groupId, FulfillmentEventType.CANCEL_REQUEST_APPROVED, actorType, actorId,
@@ -213,6 +216,7 @@ public class OrderCancelRequestService {
         if (cancelRequestRepository.reject(cancelRequestId, sellerId, reasonCode, trimmed, now) != 1) {
             throw decisionFailure(cancelRequestId);
         }
+        resumeShipDue(groupId, now);
         fulfillmentService.appendHistory(groupId, FulfillmentEventType.CANCEL_REQUEST_REJECTED,
                 FulfillmentActorType.SELLER, sellerId,
                 reasonCode.getLabel() + (trimmed == null ? "" : " · " + trimmed), now);
@@ -235,9 +239,21 @@ public class OrderCancelRequestService {
         if (cancelRequestRepository.withdraw(cancelRequestId, userId, now) != 1) {
             throw new BusinessException(ErrorCode.CANCEL_REQUEST_ALREADY_DECIDED);
         }
+        resumeShipDue(groupId, now);
         fulfillmentService.appendHistory(groupId, FulfillmentEventType.CANCEL_REQUEST_WITHDRAWN,
                 FulfillmentActorType.CONSUMER, userId, "요청 " + itemCount + "건 철회 · 발송 재개", now);
         return request;
+    }
+
+    /** 발송기한 재개 — 전 항목이 취소돼 발송할 것이 없으면 멈춤 표시만 지운다. */
+    private OrderDeliveryGroup resumeShipDue(Long groupId, LocalDateTime now) {
+        OrderDeliveryGroup group = deliveryGroupRepository.findForUpdate(groupId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.ORDER_GROUP_NOT_FOUND));
+        if (group.isShipDuePaused()) {
+            group.resumeShipDue(FulfillmentStatus.WORKABLE.contains(group.getFulfillmentStatus())
+                    ? shipDuePolicy.resumedDueAt(group, now) : group.getShipDueAt());
+        }
+        return group;
     }
 
     /** 승인·거부 0행 — 요청이 이미 결정됐으면 409 ALREADY_DECIDED, 아직 PENDING 이면 그룹이 작업 큐를 벗어난 것이다. */

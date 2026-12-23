@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import showroomz.domain.contract.entity.ContractItem;
+import showroomz.domain.contract.entity.ContractItemOption;
 import showroomz.domain.contract.repository.ContractItemRepository;
 import showroomz.domain.groupbuy.entity.GroupBuy;
 import showroomz.domain.groupbuy.entity.GroupBuyPost;
@@ -38,12 +39,16 @@ import showroomz.domain.settlement.service.SettlementCalculator;
 import showroomz.domain.settlement.service.SettlementItemClassifier;
 import showroomz.domain.settlement.service.SettlementItemClassifier.Classification;
 import showroomz.domain.settlement.type.SettlementItemStatus;
+import showroomz.global.utils.KstDates;
+import showroomz.global.utils.Percent;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.EnumMap;
 import java.util.EnumSet;
@@ -93,6 +98,7 @@ public class GroupBuyPerformanceReader {
     private final GroupBuyProductViewSnapshotRepository productViewSnapshotRepository;
     private final CreatorFollowEventRepository followEventRepository;
     private final ProductInquiryRepository productInquiryRepository;
+    private final GroupBuyTrafficBreakdown trafficBreakdown;
 
     // ------------------------------------------------------------------ 진입
 
@@ -108,7 +114,25 @@ public class GroupBuyPerformanceReader {
     public PerformanceFacts read(GroupBuy groupBuy) {
         Settlement settlement = settlementRepository.findByGroupBuyId(groupBuy.getId()).orElse(null);
         GroupBuyTrafficSnapshot snapshot = trafficSnapshotRepository.findById(groupBuy.getId()).orElse(null);
-        return compute(groupBuy, settlement, snapshot, true, new HashMap<>());
+        return compute(groupBuy, settlement, snapshot, true, new HashMap<>()).facts();
+    }
+
+    /**
+     * 상세 + 일자별 · 시간대 · 옵션별 · 게시물 · 가격(63 설계서 3절 · 수정요청 AD) — 성과 상세 응답과 성과 보고서가 쓴다. {@code facts} 는
+     * {@link #read}와 같은 값이다.
+     */
+    public PerformanceDetailFacts readDetail(GroupBuy groupBuy) {
+        Settlement settlement = settlementRepository.findByGroupBuyId(groupBuy.getId()).orElse(null);
+        GroupBuyTrafficSnapshot snapshot = trafficSnapshotRepository.findById(groupBuy.getId()).orElse(null);
+        Computed c = compute(groupBuy, settlement, snapshot, true, new HashMap<>());
+        PerformanceFacts f = c.facts();
+        Map<LocalDate, long[]> views = trafficBreakdown.postImpressionsByHour(groupBuy.getId(), c.postId(),
+                f.periodStart(), f.periodEnd(), snapshot != null && snapshot.getBreakdownAt() != null);
+        boolean viewsAvailable = !views.isEmpty() || f.post() == null || f.post().impressionCount() == 0;
+        return new PerformanceDetailFacts(f, postInfo(c.post(), f), days(f, c.groups(), c.postId(), views), viewsAvailable,
+                productInfos(c.contractItems(), c.lines()),
+                settlement == null ? null : settlement.getOrdersClosedAt(),
+                settlement == null ? null : settlement.getConfirmedAt());
     }
 
     /**
@@ -129,14 +153,22 @@ public class GroupBuyPerformanceReader {
         Map<Long, FollowerTimeline> timelines = new HashMap<>();
         for (GroupBuy groupBuy : groupBuys) {
             result.put(groupBuy.getId(), compute(groupBuy, settlements.get(groupBuy.getId()),
-                    snapshots.get(groupBuy.getId()), false, timelines));
+                    snapshots.get(groupBuy.getId()), false, timelines).facts());
         }
         return result;
     }
 
     // ------------------------------------------------------------------ 계산
 
-    private PerformanceFacts compute(GroupBuy groupBuy, Settlement settlement, GroupBuyTrafficSnapshot snapshot,
+    private record Computed(PerformanceFacts facts, List<ContractItem> contractItems, List<Line> lines, List<Group> groups,
+                            GroupBuyPost post) {
+
+        Long postId() {
+            return post == null ? null : post.getPostId();
+        }
+    }
+
+    private Computed compute(GroupBuy groupBuy, Settlement settlement, GroupBuyTrafficSnapshot snapshot,
                                      boolean full, Map<Long, FollowerTimeline> timelines) {
         Long groupBuyId = groupBuy.getId();
         Long creatorId = groupBuy.getCreator().getId();
@@ -158,7 +190,8 @@ public class GroupBuyPerformanceReader {
         List<Line> lines = lines(orderProductRepository.findPerformanceSourceByGroupBuy(groupBuyId), settlement,
                 rateByProduct);
         List<Group> groups = groups(lines);
-        Long postId = groupBuyPostRepository.findByGroupBuyId(groupBuyId).map(GroupBuyPost::getPostId).orElse(null);
+        GroupBuyPost groupBuyPost = groupBuyPostRepository.findByGroupBuyId(groupBuyId).orElse(null);
+        Long postId = groupBuyPost == null ? null : groupBuyPost.getPostId();
 
         PerformanceFacts.Orders orders = orders(groups, lines, settlement, postId, timeline);
         List<PerformanceFacts.Buyer> buyers = buyers(groupBuy, groups, from, timeline);
@@ -171,12 +204,111 @@ public class GroupBuyPerformanceReader {
         long fixedFee = groupBuy.getContract().getFixedFeeAmount() == null ? 0
                 : groupBuy.getContract().getFixedFeeAmount();
 
-        return new PerformanceFacts(groupBuyId, groupBuy.getMarket().getId(), creatorId,
+        PerformanceFacts facts = new PerformanceFacts(groupBuyId, groupBuy.getMarket().getId(), creatorId,
                 groupBuy.getContract().getId(), PerformanceStatus.of(projected ? null : settlement.getStatus()), from, to,
                 projected, settlement, fixedFee, closure, traffic, post, orders,
                 full ? products(contractItems, lines, counts.productViews()) : List.of(), buyers, followers,
                 full ? delivery(groups, contractItems, from, to) : null,
                 full ? breakdown(groupBuyId, groups) : null);
+        return new Computed(facts, contractItems, lines, groups, groupBuyPost);
+    }
+
+    // ------------------------------------------------------------------ 일자별 · 옵션별(63 설계서 3절)
+
+    private static PerformanceDetailFacts.PostInfo postInfo(GroupBuyPost post, PerformanceFacts f) {
+        if (post == null) {
+            return null;
+        }
+        LocalDateTime published = post.getPost().getPublishedAt();
+        LocalDateTime from = published != null && published.isAfter(f.periodStart()) ? published : f.periodStart();
+        return new PerformanceDetailFacts.PostInfo(post.getPostId(), post.getTitle(), published, from, f.periodEnd());
+    }
+
+    private static List<PerformanceDetailFacts.Day> days(PerformanceFacts f, List<Group> groups, Long postId,
+                                                         Map<LocalDate, long[]> views) {
+        LocalDate first = KstDates.toKstDate(f.periodStart());
+        LocalDate last = KstDates.toKstDate(f.periodEnd());
+        Map<LocalDate, List<Group>> byDate = new HashMap<>();
+        for (Group group : groups) {
+            // 종료 직전에 결제를 시작해 종료 뒤 승인된 건 — 날짜 합이 공구 전체와 맞도록 마지막 날에 넣는다.
+            LocalDate date = KstDates.toKstDate(group.paidAt());
+            date = date.isBefore(first) ? first : date.isAfter(last) ? last : date;
+            byDate.computeIfAbsent(date, k -> new ArrayList<>()).add(group);
+        }
+        List<PerformanceDetailFacts.Day> days = new ArrayList<>();
+        for (LocalDate date = first; !date.isAfter(last); date = date.plusDays(1)) {
+            long[] viewHours = views.getOrDefault(date, new long[24]);
+            int[] orderHours = new int[24];
+            int[] postOrderHours = new int[24];
+            long amount = 0;
+            List<Group> dayGroups = byDate.getOrDefault(date, List.of());
+            for (Group group : dayGroups) {
+                int hour = KstDates.toKst(group.paidAt()).getHour();
+                orderHours[hour]++;
+                if (postId != null && postId.equals(group.head().attributedPostId())) {
+                    postOrderHours[hour]++;
+                }
+                amount += group.lines().stream().mapToLong(line -> line.c().settledAmount()).sum();
+            }
+            List<PerformanceDetailFacts.Hour> hours = new ArrayList<>(24);
+            for (int h = 0; h < 24; h++) {
+                hours.add(new PerformanceDetailFacts.Hour(h, viewHours[h], orderHours[h], postOrderHours[h]));
+            }
+            days.add(new PerformanceDetailFacts.Day(date, Arrays.stream(viewHours).sum(), dayGroups.size(),
+                    Arrays.stream(postOrderHours).sum(), amount, hours));
+        }
+        return days;
+    }
+
+    private static List<PerformanceDetailFacts.ProductInfo> productInfos(List<ContractItem> contractItems, List<Line> lines) {
+        Map<Long, List<Line>> byVariant = lines.stream().filter(line -> line.row().variantId() != null)
+                .collect(Collectors.groupingBy(line -> line.row().variantId(), LinkedHashMap::new, Collectors.toList()));
+        List<PerformanceDetailFacts.ProductInfo> products = new ArrayList<>(contractItems.size());
+        for (ContractItem item : contractItems) {
+            Integer regular = item.getRegularPrice();
+            Integer price = item.getGroupBuyPrice();
+            Long discount = regular == null || price == null || regular <= 0 ? null
+                    : Percent.whole(regular - price, regular);
+            products.add(new PerformanceDetailFacts.ProductInfo(item.getId(), regular, price,
+                    discount == null ? null : discount.intValue(), options(item, lines, byVariant)));
+        }
+        return products;
+    }
+
+    /** 계약 옵션 순서 + 계약에 이어지지 않는(지워진) 옵션으로 팔린 것. 옵션이 하나뿐이면 상품 줄과 같아 비운다. */
+    private static List<PerformanceDetailFacts.OptionLine> options(ContractItem item, List<Line> lines,
+                                                                   Map<Long, List<Line>> byVariant) {
+        List<PerformanceDetailFacts.OptionLine> options = new ArrayList<>();
+        Set<Long> seen = new HashSet<>();
+        for (ContractItemOption option : item.getOptions()) {
+            Long variantId = option.getVariantId();
+            if (variantId != null && !seen.add(variantId)) {
+                continue;
+            }
+            options.add(option(variantId, option.getVariantName(), option.optionExtraPrice(),
+                    variantId == null ? List.of() : byVariant.getOrDefault(variantId, List.of())));
+        }
+        if (item.getProduct() != null) {
+            Long productId = item.getProduct().getProductId();
+            Map<Long, List<Line>> rest = new LinkedHashMap<>();
+            for (Line line : lines) {
+                Long variantId = line.row().variantId();
+                if (productId.equals(line.row().productId()) && variantId != null && !seen.contains(variantId)) {
+                    rest.computeIfAbsent(variantId, k -> new ArrayList<>()).add(line);
+                }
+            }
+            rest.forEach((variantId, sold) -> options.add(option(variantId, sold.get(0).row().optionName(), null, sold)));
+        }
+        return options.size() <= 1 ? List.of() : options;
+    }
+
+    private static PerformanceDetailFacts.OptionLine option(Long variantId, String name, Integer extraPrice, List<Line> sold) {
+        return new PerformanceDetailFacts.OptionLine(variantId, name, extraPrice,
+                (int) sold.stream().map(line -> line.row().deliveryGroupId()).distinct().count(),
+                sold.stream().mapToLong(line -> line.c().settledQuantity()).sum(),
+                sold.stream().mapToLong(line -> line.c().settledAmount()).sum(),
+                sold.stream().mapToLong(Line::reward).sum(),
+                sold.stream().mapToLong(Line::returnedUnits).sum());
     }
 
     // ------------------------------------------------------------------ 분류(0-6 · 0-7)

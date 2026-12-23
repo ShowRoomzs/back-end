@@ -238,32 +238,17 @@ class SellerContractLifecycleIntegrationTest extends SellerContractTestSupport {
     }
 
     @Test
-    @DisplayName("고정 지급비 지급 기록은 체결완료에서 한 번만 된다 — 되돌리는 경로는 없다")
-    void recordsFixedFeePaymentOnce() throws Exception {
+    @DisplayName("고정 지급비 지급 완료 기록은 폐기됐다(수정요청 J-6) — 버튼 없음 · 호출은 항상 409 · 이력도 없다")
+    void fixedFeePaymentRecordIsRetired() throws Exception {
         long contractId = seedInStatus(ContractStatus.CONCLUDED).getId();
 
-        detail(contractId)
-                .andExpect(jsonPath("$.permissions.canRecordPayment").value(true))
-                .andExpect(jsonPath("$.fixedFee.paidAt").doesNotExist());
-
-        recordFixedFeePayment(contractId).andExpect(status().isOk())
-                .andExpect(jsonPath("$.fixedFee.paidAt").exists())
-                .andExpect(jsonPath("$.permissions.canRecordPayment").value(false));
-
+        detail(contractId).andExpect(jsonPath("$.permissions.canRecordPayment").value(false));
         recordFixedFeePayment(contractId).andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("CONTRACT_FIXED_FEE_ALREADY_PAID"));
+                .andExpect(jsonPath("$.code").value("CONTRACT_STATUS_CONFLICT"));
 
+        detail(contractId).andExpect(jsonPath("$.fixedFee.paidAt").doesNotExist());
         assertThat(historyOf(contractId)).extracting(ContractHistory::getEventType)
-                .contains(ContractEventType.FIXED_FEE_PAID);
-
-        // 0원 계약에는 지급할 것이 없다 — 버튼도 없고 호출도 막는다.
-        long freeOfCharge = seedInStatus(ContractStatus.CONCLUDED,
-                contract -> terms(contract, "무상 협업", baseStartAt(), baseStartAt().plusDays(9), 0)).getId();
-        detail(freeOfCharge).andExpect(jsonPath("$.permissions.canRecordPayment").value(false));
-        recordFixedFeePayment(freeOfCharge).andExpect(status().isConflict());
-
-        // 체결 전에는 지급 기록도 없다.
-        recordFixedFeePayment(seedInStatus(ContractStatus.SIGNING).getId()).andExpect(status().isConflict());
+                .doesNotContain(ContractEventType.FIXED_FEE_PAID);
     }
 
     // ── 재작성 ─────────────────────────────────────────────────────────────
@@ -464,7 +449,7 @@ class SellerContractLifecycleIntegrationTest extends SellerContractTestSupport {
         // 양측 서명 완료 — 브랜드가 할 조작이 없다(B4b).
         assertPermissions(ContractStatus.CONCLUSION_PENDING);
         // 공구는 체결 트랜잭션이 만든다 — 브랜드에게 생성 버튼이 없다(공구 설계서 0-2).
-        assertPermissions(ContractStatus.CONCLUDED, "canRecordPayment", "canDuplicate");
+        assertPermissions(ContractStatus.CONCLUDED, "canDuplicate");
         assertPermissions(ContractStatus.CANCELED, "canDuplicate");
         assertPermissions(ContractStatus.EXPIRED, "canDuplicate");
         assertPermissions(ContractStatus.DECLINED, "canDuplicate");

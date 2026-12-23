@@ -1,5 +1,7 @@
 package showroomz.api.creator.thread.service;
 
+import showroomz.api.common.thread.dto.ActivityHistoryResponse;
+import showroomz.api.common.thread.service.ActivityHistoryReader;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
@@ -62,6 +64,9 @@ import java.util.stream.Collectors;
 @Transactional(readOnly = true)
 public class CreatorThreadService {
 
+    private final showroomz.domain.connection.repository.ConnectionRequestRepository connectionRequestRepository;
+    private final showroomz.domain.proposal.repository.ProposalSendRepository proposalSendRepository;
+
     private static final String OPERATOR_CHANNEL_NAME = "SHOWROOMZ 운영팀";
 
     private final UserRepository userRepository;
@@ -72,6 +77,7 @@ public class CreatorThreadService {
     private final MessageAttachmentRepository messageAttachmentRepository;
     private final MessageAttachmentService messageAttachmentService;
     private final MessageCardReader messageCardReader;
+    private final ActivityHistoryReader activityHistoryReader;
     private final ContractRepository contractRepository;
     private final GroupBuyRepository groupBuyRepository;
     private final ThreadAdjustmentViews adjustmentViews;
@@ -133,9 +139,11 @@ public class CreatorThreadService {
                 .findOpenThreadIdsForCreator(creator, ThreadStatus.OPEN);
 
         long unread = messageThreadService.sumUnread(threadIds, ParticipantType.CREATOR, creator.getId());
-        long pendingRequests = connectionRepository.countByTypeAndCreatorAndStatus(
-                ConnectionType.PAIR, creator, ConnectionStatus.REQUESTED);
-        return new ThreadSummaryResponse(unread, pendingRequests);
+        // 연결 요청 수는 쌍당 기다리는 요청 1건이라 REQUESTED 쌍 수와 같다(61 설계서 7-6) — 요청 행에서 센다.
+        long pendingRequests = connectionRequestRepository.countByCreator_IdAndStatus(creator.getId(),
+                showroomz.domain.connection.type.ConnectionRequestStatus.PENDING);
+        long pendingProposals = proposalSendRepository.findAnswerableInThreads(creator.getId(), java.time.LocalDateTime.now()).size();
+        return new ThreadSummaryResponse(unread, pendingRequests, pendingProposals);
     }
 
     /**
@@ -155,7 +163,7 @@ public class CreatorThreadService {
                 ? market.getMarketName() : seller.getCompanyName().trim();
         return new ThreadHeaderResponse(thread.getId(), thread.getKind(), false,
                 new ThreadHeaderResponse.Brand(market.getId(), market.getMarketName(), companyName,
-                        connectedAtOf(creator, market, connection)),
+                        connectedAtOf(creator, market, connection), market.getBrandSiteUrl()),
                 contractRepository.findSigningIdsForPair(creator.getId(), market.getId()),
                 groupBuyRepository.findActiveIdsForPair(creator.getId(), market.getId()));
     }
@@ -302,7 +310,13 @@ public class CreatorThreadService {
         boolean mine = !message.isCard()
                 && message.getSenderType() == ParticipantType.CREATOR && message.getSenderId().equals(myCreatorId);
         return new MessageItem(message.getId(), message.getSenderType(), mine, message.getContent(), attachments,
-                message.getCreatedAt(), message.getMessageType(), MessageCardResponse.from(card, respondableProposalId));
+                message.getCreatedAt(), message.getMessageType(), 
+                MessageCardResponse.from(card, respondableProposalId, ParticipantType.CREATOR));
+    }
+
+    /** 상대 브랜드의 활동 이력(1220 Y-5). */
+    public ActivityHistoryResponse getActivityHistory(String creatorEmail, Long threadId) {
+        return activityHistoryReader.ofBrand(getMyThread(getMyCreator(creatorEmail), threadId));
     }
 
     private MessageThread getMyThread(Creator creator, Long threadId) {

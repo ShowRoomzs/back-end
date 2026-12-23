@@ -90,7 +90,8 @@ public class CreatorSettlementBlocks {
                 d.getStatus() == TaxDocumentStatus.SUBMITTED ? d.getAutoConfirmAt() : null,
                 d.rejectReasonText(), d.getRejectedAt(), d.getVerifiedAt(),
                 d.getConfirmedBy() == null ? null : d.getConfirmedBy().name(),
-                d.getConfirmedBy() == null ? null : d.getConfirmedBy().getLabel());
+                d.getConfirmedBy() == null ? null : d.getConfirmedBy().getLabel(), d.getDueDate(),
+                d.isSubmitOverdue(showroomz.global.utils.KstDates.today()));
     }
 
     /** 원천징수영수증을 내려받을 수 있는가 — 생성 완료(지급 완료 뒤 비동기로 만들어진다). */

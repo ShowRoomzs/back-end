@@ -199,7 +199,8 @@ class SellerHomeIntegrationTest extends SettlementTestSupport {
         assertThat(guide.get("visible").asBoolean()).isTrue();
         assertThat(guide.get("completed").asInt()).isEqualTo(1);
         assertThat(guide.get("currentStep").asText()).isEqualTo("PRODUCT");
-        assertThat(guide.get("steps")).hasSize(6);
+        assertThat(guide.get("steps")).hasSize(5);
+        assertThat(guide.get("current").isNull()).isTrue(); // 상품 단계에는 안쪽 상태가 없다
         assertThat(guide.get("connectedCreatorCount").asLong()).isZero();
         assertThat(guide.get("connectedCreatorName").isNull()).isTrue();
 

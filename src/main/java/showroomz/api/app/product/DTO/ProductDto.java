@@ -235,6 +235,15 @@ public class ProductDto {
         @Schema(description = "상품정보제공고시 (JSON 객체) — 상세정보 탭의 규격 표와 판매자 정보 탭의 고시 표에 함께 쓰인다")
         private JsonNode productNotice;
 
+        @Schema(description = "고시 양식", example = "COSMETICS")
+        private showroomz.domain.product.type.ProductNoticeType noticeType;
+
+        @Schema(description = "고시 양식 이름", example = "화장품")
+        private String noticeTypeLabel;
+
+        @Schema(description = "고시 표에 그릴 줄 — 칸 이름 · 순서는 양식에 따라 다르다. 품목이 늘어 `productNotice` 의 키를 앱에서 이름으로 바꾸지 말고 이 목록을 그대로 그린다")
+        private List<showroomz.api.common.product.dto.ProductNoticeDto.Item> productNoticeItems;
+
         @Schema(description = "옵션 그룹 목록 (옵션 시트의 드롭다운)")
         private List<OptionGroupInfo> optionGroups;
 
@@ -271,18 +280,19 @@ public class ProductDto {
         @Schema(description = "도서산간 추가 배송비 — 제주 제외", example = "5000")
         private Integer remoteAreaSurcharge;
 
-        @Schema(description = "단순 변심 반품 때 부담하는 최초 배송비 — 기본 배송비와 같은 값. 무료배송으로 받은 주문은 환불액에서 "
-                + "빼고(일부 반품은 남는 금액이 무료배송 기준 아래로 내려갈 때만 · 1021 기-18), 배송비를 내고 받은 주문은 낸 배송비를 돌려받지 않는다. 불량·오배송은 0원. 반송 택배비는 별도. 결제 시점의 조건이 적용된다(기-20)", example = "3000")
+        @Schema(description = "단순 변심 반품 배송비(편도) — 모든 브랜드 같은 고정 금액. 환불액에서 빼고, 무료배송으로 받은 주문은 최초 배송비도 뺀다"
+                + "(일부 반품은 남는 금액이 무료배송 기준 아래로 내려갈 때만). 제주 · 도서산간은 추가비가 1회 더해진다. 불량·오배송은 0원. "
+                + "받았던 택배사로 착불 발송한다. 결제 시점의 금액이 적용된다", example = "3000")
         private Integer returnFee;
 
-        @Schema(description = "단순 변심 교환의 재발송 배송비(편도) — 기본 배송비와 같은 값(제주 · 도서산간이면 권역 추가비가 더해진다 · 1021 기-18). 교환을 요청할 때 결제한다. "
-                + "불량·오배송은 0원. 반송 택배비는 별도", example = "3000")
+        @Schema(description = "단순 변심 교환 배송비(왕복) — 모든 브랜드 같은 고정 금액. 교환을 요청할 때 결제한다. 제주 · 도서산간은 추가비가 2회 "
+                + "더해진다. 불량·오배송은 0원. 받았던 택배사로 착불 발송한다", example = "6000")
         private Integer exchangeFee;
 
         @Schema(description = "개봉 · 사용 시 청약철회 제한 상품인가(수정요청 C · 전자상거래법 제17조②)", example = "true")
         private boolean openedWithdrawalRestricted;
 
-        @Schema(description = "청약철회 제한 안내 — 제한 상품이면 브랜드 문구(없으면 기본 문구) · 아니면 null", nullable = true,
+        @Schema(description = "청약철회 제한 안내 — 제한 상품이면 고정 문구 · 아니면 null", nullable = true,
                 example = "화장품은 포장을 개봉하거나 사용하면 상품 가치가 현저히 줄어 단순 변심 반품(청약철회)이 제한돼요. 상품 하자 · 오배송은 개봉했어도 반품할 수 있어요.")
         private String withdrawalRestrictionNotice;
     }

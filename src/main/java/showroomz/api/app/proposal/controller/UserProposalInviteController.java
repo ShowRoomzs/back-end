@@ -1,0 +1,37 @@
+package showroomz.api.app.proposal.controller;
+
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.*;
+import showroomz.api.app.auth.entity.UserPrincipal;
+import showroomz.api.app.proposal.docs.UserProposalInviteControllerDocs;
+import showroomz.api.app.proposal.dto.ProposalInviteClaimResponse;
+import showroomz.api.app.user.repository.UserRepository;
+import showroomz.domain.member.user.entity.Users;
+import showroomz.domain.proposal.service.ProposalInviteService;
+import showroomz.global.error.exception.BusinessException;
+import showroomz.global.error.exception.ErrorCode;
+
+import java.time.LocalDateTime;
+
+@RestController
+@RequestMapping("/v1/user/proposal-invites")
+@RequiredArgsConstructor
+public class UserProposalInviteController implements UserProposalInviteControllerDocs {
+
+    private final ProposalInviteService inviteService;
+    private final UserRepository userRepository;
+
+    @Override
+    @PostMapping("/{code}/claim")
+    public ResponseEntity<ProposalInviteClaimResponse> claim(@AuthenticationPrincipal UserPrincipal principal,
+                                                             @PathVariable("code") String code) {
+        if (principal == null || principal.getUserId() == null) {
+            throw new BusinessException(ErrorCode.INVALID_AUTH_INFO);
+        }
+        Users user = userRepository.findById(principal.getUserId())
+                .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
+        return ResponseEntity.ok(ProposalInviteClaimResponse.of(inviteService.claim(code, user, LocalDateTime.now())));
+    }
+}

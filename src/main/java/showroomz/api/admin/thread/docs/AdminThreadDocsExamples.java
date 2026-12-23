@@ -2,7 +2,7 @@ package showroomz.api.admin.thread.docs;
 
 /**
  * 어드민 소통 스레드 Swagger 예시 JSON. 값은 한 채널의 흐름으로 이어진다 —
- * 브랜드 「무드코스메틱」(스레드 55 · BRD-1017) · 인플루언서 「뷰티_소연」(스레드 71 · INF-3021).
+ * 브랜드 「무드코스메틱」(스레드 55 · BRD-1017) · 인플루언서 「뷰티 소연」(스레드 71 · INF-3021).
  */
 final class AdminThreadDocsExamples {
 
@@ -50,7 +50,7 @@ final class AdminThreadDocsExamples {
             {
               "content": [
                 {
-                  "threadId": 71, "tab": "INFLUENCER", "name": "뷰티_소연",
+                  "threadId": 71, "tab": "INFLUENCER", "name": "뷰티 소연",
                   "imageUrl": "https://cdn.example.com/profiles/3021.jpg",
                   "memberNo": "INF-3021", "memberId": 3021,
                   "managerName": null, "businessType": "BUSINESS", "memberStatus": "ACTIVE",
@@ -59,7 +59,7 @@ final class AdminThreadDocsExamples {
                   "unreadCount": 1, "writable": true, "appealUnconfirmed": false
                 },
                 {
-                  "threadId": 74, "tab": "INFLUENCER", "name": "데일리_하나",
+                  "threadId": 74, "tab": "INFLUENCER", "name": "데일리 하나",
                   "imageUrl": null,
                   "memberNo": "INF-3040", "memberId": 3040,
                   "managerName": null, "businessType": "INDIVIDUAL", "memberStatus": "WITHDRAWN",
@@ -83,9 +83,9 @@ final class AdminThreadDocsExamples {
                   "issue": {
                     "adjustmentId": 77, "status": "OPEN", "statusLabel": "협의 중",
                     "badgeLabel": "응답 대기", "badgeTone": "INFO",
-                    "subtitle": "벨라코스 × 소연_쇼룸 · 정산 조정 요청",
+                    "subtitle": "벨라코스 × 소연 쇼룸 · 정산 조정 요청",
                     "settlementId": 1206, "settlementNumber": "STL-2609-006", "groupBuyId": 88,
-                    "marketId": 12, "brandName": "벨라코스", "creatorId": 7, "showroomName": "소연_쇼룸",
+                    "marketId": 12, "brandName": "벨라코스", "creatorId": 7, "showroomName": "소연 쇼룸",
                     "deadlineAt": "2026-09-17T23:59:59", "remainingBusinessDays": 7
                   }
                 }
@@ -130,16 +130,16 @@ final class AdminThreadDocsExamples {
                   "settlementId": 1206, "settlementNumber": "STL-2609-006",
                   "holdLabel": "정산 보류 · 전액", "holdTone": "WARNING", "originalRewardAmount": 150528,
                   "currentProposal": {"proposalId": 301, "seq": 2, "rewardAmount": 165528, "proposerType": "SELLER",
-                                      "proposerName": "벨라코스", "responderName": "소연_쇼룸", "status": "PENDING"},
+                                      "proposerName": "벨라코스", "responderName": "소연 쇼룸", "status": "PENDING"},
                   "agreedRewardAmount": null, "finalRewardAmount": null, "finalCreatorNetAmount": null
                 },
                 "groupBuy": {"groupBuyId": 88, "groupBuyNumber": "GB-20260814-041", "title": "여름 수분 세럼 공구"},
                 "contract": {"contractId": 19, "contractNumber": "CTR-20260801-019"},
-                "brand": {"marketId": 12, "name": "벨라코스"}, "influencer": {"creatorId": 7, "name": "소연_쇼룸"},
+                "brand": {"marketId": 12, "name": "벨라코스"}, "influencer": {"creatorId": 7, "name": "소연 쇼룸"},
                 "requesterType": "CREATOR", "openedAt": "2026-09-03T14:10:00",
                 "deadlineAt": "2026-09-17T23:59:59", "remainingBusinessDays": 7, "closedAt": null,
                 "steps": [
-                  {"key": "REQUESTED", "label": "요청", "state": "DONE", "note": "09.03 · 소연_쇼룸"},
+                  {"key": "REQUESTED", "label": "요청", "state": "DONE", "note": "09.03 · 소연 쇼룸"},
                   {"key": "OPEN", "label": "협의", "state": "CURRENT", "note": "양측 직접"},
                   {"key": "AGREED", "label": "합의 · 반영", "state": "TODO", "note": "동의 시 자동"},
                   {"key": "CLOSED", "label": "종결", "state": "TODO", "note": "합의 또는 09.17"}
@@ -177,7 +177,7 @@ final class AdminThreadDocsExamples {
 
     static final String INFO_INFLUENCER = """
             {
-              "threadId": 71, "tab": "INFLUENCER", "name": "뷰티_소연",
+              "threadId": 71, "tab": "INFLUENCER", "name": "뷰티 소연",
               "imageUrl": "https://cdn.example.com/profiles/3021.jpg",
               "memberNo": "INF-3021", "memberId": 3021,
               "memberStatus": "ACTIVE", "writable": true,
@@ -200,7 +200,7 @@ final class AdminThreadDocsExamples {
 
     static final String INFO_WITHDRAWN = """
             {
-              "threadId": 74, "tab": "INFLUENCER", "name": "데일리_하나",
+              "threadId": 74, "tab": "INFLUENCER", "name": "데일리 하나",
               "imageUrl": null,
               "memberNo": "INF-3040", "memberId": 3040,
               "memberStatus": "WITHDRAWN", "writable": false,
@@ -228,12 +228,12 @@ final class AdminThreadDocsExamples {
               "content": [
                 {
                   "messageId": 9012, "messageType": "SYSTEM", "senderType": "CREATOR",
-                  "mine": false, "senderName": "뷰티_소연", "operatorName": null, "autoNotice": false,
+                  "mine": false, "senderName": "뷰티 소연", "operatorName": null, "autoNotice": false,
                   "content": "요청 · 서명 안내 다시 받기", "attachments": [],
                   "card": {
                     "cardType": "CONTRACT_RESEND_REQUEST", "title": "요청 · 서명 안내 다시 받기", "tone": "WARNING",
                     "contractId": 41, "contractNumber": "CTR-20260813-041", "groupBuyTitle": "겨울 리페어 크림 공구",
-                    "detail": {"requesterType": "CREATOR", "requesterName": "뷰티_소연", "requestedAt": "2026-08-14T08:50:00"},
+                    "detail": {"requesterType": "CREATOR", "requesterName": "뷰티 소연", "requestedAt": "2026-08-14T08:50:00"},
                     "action": {"type": "RESEND_NOTICE", "state": "PENDING", "canExecute": true,
                                "doneAt": null, "doneByName": null, "noticeMessageId": null}
                   },
@@ -241,7 +241,7 @@ final class AdminThreadDocsExamples {
                 },
                 {
                   "messageId": 9008, "messageType": "TEXT", "senderType": "CREATOR",
-                  "mine": false, "senderName": "뷰티_소연", "operatorName": null, "autoNotice": false,
+                  "mine": false, "senderName": "뷰티 소연", "operatorName": null, "autoNotice": false,
                   "content": "촬영본 먼저 공유드려요.",
                   "attachments": [
                     {"attachmentId": 501, "status": "UPLOADED", "attachmentType": "VIDEO",
@@ -262,7 +262,7 @@ final class AdminThreadDocsExamples {
                 {
                   "messageId": 8800, "messageType": "TEXT", "senderType": "ADMIN",
                   "mine": true, "senderName": null, "operatorName": null, "autoNotice": true,
-                  "content": "안녕하세요, 뷰티_소연님. 아직 연결된 브랜드가 없네요. 브랜드가 연결 요청을 보내면 [요청함] 탭에서 확인하실 수 있어요.",
+                  "content": "안녕하세요, 뷰티 소연님. 아직 연결된 브랜드가 없네요. 브랜드가 연결 요청을 보내면 [요청함] 탭에서 확인하실 수 있어요.",
                   "attachments": [], "card": null, "createdAt": "2026-04-18T09:05:01"
                 }
               ],
@@ -283,12 +283,12 @@ final class AdminThreadDocsExamples {
                 },
                 {
                   "messageId": 9012, "messageType": "SYSTEM", "senderType": "CREATOR",
-                  "mine": false, "senderName": "뷰티_소연", "operatorName": null, "autoNotice": false,
+                  "mine": false, "senderName": "뷰티 소연", "operatorName": null, "autoNotice": false,
                   "content": "요청 · 서명 안내 다시 받기", "attachments": [],
                   "card": {
                     "cardType": "CONTRACT_RESEND_REQUEST", "title": "요청 · 서명 안내 다시 받기", "tone": "NEUTRAL",
                     "contractId": 41, "contractNumber": "CTR-20260813-041", "groupBuyTitle": "겨울 리페어 크림 공구",
-                    "detail": {"requesterType": "CREATOR", "requesterName": "뷰티_소연", "requestedAt": "2026-08-14T08:50:00"},
+                    "detail": {"requesterType": "CREATOR", "requesterName": "뷰티 소연", "requestedAt": "2026-08-14T08:50:00"},
                     "action": {"type": "RESEND_NOTICE", "state": "DONE", "canExecute": false,
                                "doneAt": "2026-08-14T08:55:00", "doneByName": "김운영", "noticeMessageId": 9013}
                   },
@@ -432,12 +432,12 @@ final class AdminThreadDocsExamples {
               "alreadyNotified": false,
               "card": {
                 "messageId": 9012, "messageType": "SYSTEM", "senderType": "CREATOR",
-                "mine": false, "senderName": "뷰티_소연", "operatorName": null, "autoNotice": false,
+                "mine": false, "senderName": "뷰티 소연", "operatorName": null, "autoNotice": false,
                 "content": "요청 · 서명 안내 다시 받기", "attachments": [],
                 "card": {
                   "cardType": "CONTRACT_RESEND_REQUEST", "title": "요청 · 서명 안내 다시 받기", "tone": "NEUTRAL",
                   "contractId": 41, "contractNumber": "CTR-20260813-041", "groupBuyTitle": "겨울 리페어 크림 공구",
-                  "detail": {"requesterType": "CREATOR", "requesterName": "뷰티_소연", "requestedAt": "2026-08-14T08:50:00"},
+                  "detail": {"requesterType": "CREATOR", "requesterName": "뷰티 소연", "requestedAt": "2026-08-14T08:50:00"},
                   "action": {"type": "RESEND_NOTICE", "state": "DONE", "canExecute": false,
                              "doneAt": "2026-08-14T08:55:00", "doneByName": "김운영", "noticeMessageId": 9013}
                 },
@@ -458,12 +458,12 @@ final class AdminThreadDocsExamples {
               "alreadyNotified": true,
               "card": {
                 "messageId": 9012, "messageType": "SYSTEM", "senderType": "CREATOR",
-                "mine": false, "senderName": "뷰티_소연", "operatorName": null, "autoNotice": false,
+                "mine": false, "senderName": "뷰티 소연", "operatorName": null, "autoNotice": false,
                 "content": "요청 · 서명 안내 다시 받기", "attachments": [],
                 "card": {
                   "cardType": "CONTRACT_RESEND_REQUEST", "title": "요청 · 서명 안내 다시 받기", "tone": "NEUTRAL",
                   "contractId": 41, "contractNumber": "CTR-20260813-041", "groupBuyTitle": "겨울 리페어 크림 공구",
-                  "detail": {"requesterType": "CREATOR", "requesterName": "뷰티_소연", "requestedAt": "2026-08-14T08:50:00"},
+                  "detail": {"requesterType": "CREATOR", "requesterName": "뷰티 소연", "requestedAt": "2026-08-14T08:50:00"},
                   "action": {"type": "RESEND_NOTICE", "state": "DONE", "canExecute": false,
                              "doneAt": "2026-08-14T08:55:00", "doneByName": "김운영", "noticeMessageId": 9013}
                 },

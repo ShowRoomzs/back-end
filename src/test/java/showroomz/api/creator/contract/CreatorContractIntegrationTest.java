@@ -226,17 +226,16 @@ class CreatorContractIntegrationTest extends CreatorContractTestSupport {
                 .andExpect(jsonPath("$.payout").doesNotExist())
                 .andExpect(jsonPath("$.content.feedCount").value(1))
                 .andExpect(jsonPath("$.content.obligationAlive").value(false))
-                // 계약이 성립하지 않아 지급 없음이다.
-                .andExpect(jsonPath("$.fixedFee.paymentState").value("NONE"));
+                .andExpect(jsonPath("$.fixedFee.paymentState").doesNotExist());
     }
 
     @Test
-    @DisplayName("체결완료는 「지급 전」으로 내려간다 — 체결을 입금으로 오해하면 분쟁이 된다")
+    @DisplayName("지급 상태는 내리지 않는다(수정요청 J-6) — 옛 기록이 남은 계약도 같다")
     void marksConcludedAsNotYetPaid() throws Exception {
         Long contractId = concludedContract();
 
         mockMvc.perform(get(CONTRACTS + "/" + contractId).header(HttpHeaders.AUTHORIZATION, myToken))
-                .andExpect(jsonPath("$.fixedFee.paymentState").value("NOT_YET"))
+                .andExpect(jsonPath("$.fixedFee.paymentState").doesNotExist())
                 // 원시값은 내리지 않는다.
                 .andExpect(jsonPath("$.fixedFee.paidAt").doesNotExist());
 
@@ -244,8 +243,7 @@ class CreatorContractIntegrationTest extends CreatorContractTestSupport {
                 contractRepository.markFixedFeePaid(contractId, LocalDateTime.now()));
 
         mockMvc.perform(get(CONTRACTS + "/" + contractId).header(HttpHeaders.AUTHORIZATION, myToken))
-                // PAID가 아니다 — 브랜드가 버튼을 누른 사실일 뿐 입금 사실이 아니다.
-                .andExpect(jsonPath("$.fixedFee.paymentState").value("RECORDED_BY_BRAND"));
+                .andExpect(jsonPath("$.fixedFee.paymentState").doesNotExist());
     }
 
     @Test
