@@ -378,15 +378,17 @@ public class AdminSettlementDetailAssembler {
     /** 증빙(D7) — 승인번호는 앞 8 · 뒤 4 만 보인다. */
     private List<AdminSettlementDto.TaxDocument> taxDocuments(Settlement s, List<SettlementTaxDocument> documents) {
         Map<Long, String> verifiers = operators.namesOf(documents.stream().map(SettlementTaxDocument::getVerifiedBy).toList());
+        java.time.LocalDate today = showroomz.global.utils.KstDates.today();
         return documents.stream().map(d -> new AdminSettlementDto.TaxDocument(d.getId(), d.getType().name(),
                 d.getType().getLabel(), d.getType().getDirection(), counterpartyOf(s, d), d.getSupplyAmount(),
-                d.getVatAmount(), d.getTotalAmount(), d.getStatus().name(), d.getStatus().getLabel(),
+                d.getVatAmount(), d.getTotalAmount(), d.getStatus().name(), d.statusLabel(today),
                 maskApprovalNumber(d.getApprovalNumber()), d.getIssuedDate(), d.getDueDate(), d.getSubmittedAt(),
                 d.getVerifiedAt(), d.getRejectReason() == null ? null : d.getRejectReason().name(),
                 d.rejectReasonText(), d.getFileName(),
                 new AdminSettlementDto.TaxDocumentActions(canVerify(d), canRegister(d)),
                 recipientOf(s, d),
-                issueMethodOf(d.getType()), d.getVerifiedBy() == null ? null : verifiers.get(d.getVerifiedBy()))).toList();
+                issueMethodOf(d.getType()), d.getVerifiedBy() == null ? null : verifiers.get(d.getVerifiedBy()),
+                d.isSubmitOverdue(today))).toList();
     }
 
     /** 발행 방식(통합 요청 C10) — 원천징수영수증만 시스템이 만든다. 세금계산서는 사람이 발행하고 승인번호를 등록한다. */
@@ -395,14 +397,14 @@ public class AdminSettlementDetailAssembler {
     }
 
     /**
-     * 공급받는자 — 인플루언서 사업자 세금계산서는 공구 브랜드(리워드 세무 구조 2026-12-08 · 스튜디오 「세금계산서 발행 정보」와 같은 값),
+     * 공급받는자 — 인플루언서 세금계산서 · 현금영수증은 공구 브랜드(리워드 세무 구조 2026-12-08 · 스튜디오 「세금계산서 발행 정보」와 같은 값),
      * 브랜드 세금계산서는 운영사(company.* · 설계 6-5), 원천징수영수증은 null. 빈 값은 null.
      */
     private AdminSettlementDto.Recipient recipientOf(Settlement s, SettlementTaxDocument d) {
         if (d.getType() == TaxDocumentType.WITHHOLDING_RECEIPT) {
             return null;
         }
-        if (d.getType() == TaxDocumentType.CREATOR_TAX_INVOICE) {
+        if (d.getType().isCreatorEvidence()) {
             BrandTaxInvoiceRecipient r = BrandTaxInvoiceRecipient.of(s.getMarket());
             return new AdminSettlementDto.Recipient(r.name(), r.representative(), r.registrationNumber(), r.address(),
                     r.taxEmail(), r.businessCondition(), BrandTaxInvoiceRecipient.itemName(s.getContract().getTitle()));

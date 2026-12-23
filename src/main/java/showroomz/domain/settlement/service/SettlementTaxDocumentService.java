@@ -132,11 +132,11 @@ public class SettlementTaxDocumentService implements SettlementTaxDocumentHook {
      */
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
-    public void onCreatorPaid(Long settlementId, LocalDateTime paidAt) {
+    public void onCreatorPaid(Long settlementId, LocalDateTime paidAt, LocalDateTime now) {
         Settlement settlement = settlementRepository.findById(settlementId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.SETTLEMENT_NOT_FOUND));
         if (settlement.requiresCashReceipt()) {
-            requestCashReceipt(settlement, paidAt);
+            requestCashReceipt(settlement, paidAt, now);
             return;
         }
         if (settlement.isBusinessCreator() || documentRepository.findBySettlementIdAndTypeAndClawbackIdIsNull(
@@ -145,24 +145,44 @@ public class SettlementTaxDocumentService implements SettlementTaxDocumentHook {
         }
         SettlementTaxDocument receipt = documentRepository.save(SettlementTaxDocument.create(settlementId,
                 TaxDocumentType.WITHHOLDING_RECEIPT, TaxDocumentStatus.PENDING_ISSUE,
-                settlement.getRewardAfterClawback(), 0, null, null, null, null, paidAt));
+                settlement.getRewardAfterClawback(), 0, null, null, null, null, now));
         Long documentId = receipt.getId();
         AfterCommit.run(() -> receiptGenerator.generateAsync(documentId));
     }
 
-    /** 부가세 구분 없이 리워드 전액 한 값. 규칙이 바뀌기 전에 확정된 정산은 행이 이미 있다 — 그대로 둔다. */
-    private void requestCashReceipt(Settlement settlement, LocalDateTime paidAt) {
-        if (settlement.getRewardAfterClawback() <= 0 || documentRepository.findBySettlementIdAndTypeAndClawbackIdIsNull(
-                settlement.getId(), TaxDocumentType.CREATOR_CASH_RECEIPT).isPresent()) {
+    /**
+     * 부가세 구분 없이 리워드 전액 한 값 · 제출 기한 = 입금일 + 5일(1222 S-4). 규칙이 바뀌기 전에 확정된 정산은 행이 이미 있다 — 아직 올리지
+     * 않았으면 기한만 채워 요청하고, 이미 올렸거나 확인 · 반려된 건이면 요청하지 않는다.
+     */
+    private void requestCashReceipt(Settlement settlement, LocalDateTime paidAt, LocalDateTime now) {
+        if (settlement.getRewardAfterClawback() <= 0) {
             return;
         }
-        Creator creator = settlement.getCreator();
-        documentRepository.save(SettlementTaxDocument.create(settlement.getId(), TaxDocumentType.CREATOR_CASH_RECEIPT,
-                TaxDocumentStatus.PENDING_INPUT, settlement.getRewardAfterClawback(), 0,
-                creator.getRealName() == null ? creator.getShowroomName() : creator.getRealName(),
-                creator.getBusinessRegistrationNumber(), creator.getBusinessEmail(), null, paidAt));
-        historyRecorder.recordBySystem(settlement.getId(), SettlementEventType.TAX_INVOICE_REQUESTED,
-                "인플루언서 현금영수증 입력 대기", paidAt);
+        Long settlementId = settlement.getId();
+        LocalDate dueDate = cashReceiptSubmitDueDate(paidAt);
+        SettlementTaxDocument existing = documentRepository.findBySettlementIdAndTypeAndClawbackIdIsNull(settlementId,
+                TaxDocumentType.CREATOR_CASH_RECEIPT).orElse(null);
+        Long documentId;
+        if (existing == null) {
+            Creator creator = settlement.getCreator();
+            documentId = documentRepository.save(SettlementTaxDocument.create(settlementId,
+                    TaxDocumentType.CREATOR_CASH_RECEIPT, TaxDocumentStatus.PENDING_INPUT,
+                    settlement.getRewardAfterClawback(), 0,
+                    creator.getRealName() == null ? creator.getShowroomName() : creator.getRealName(),
+                    creator.getBusinessRegistrationNumber(), creator.getBusinessEmail(), dueDate, now)).getId();
+        } else if (documentRepository.fillCashReceiptDueDate(existing.getId(), dueDate) == 1) {
+            documentId = existing.getId();
+        } else {
+            return;
+        }
+        historyRecorder.recordBySystem(settlementId, SettlementEventType.TAX_INVOICE_REQUESTED,
+                "인플루언서 현금영수증 입력 대기 · 기한 " + DAY.format(dueDate), now);
+        notifier.cashReceiptRequested(settlementId, documentId, dueDate);
+    }
+
+    /** 현금영수증 제출 기한 — 입금일(한국 날짜) 다음 날부터 달력 N일째. 주말 · 공휴일도 센다. */
+    public LocalDate cashReceiptSubmitDueDate(LocalDateTime paidAt) {
+        return KstDates.toKstDate(paidAt).plusDays(properties.getCashReceiptSubmitDays());
     }
 
     // ------------------------------------------------------------------ 5-2 인플루언서 파일 제출

@@ -117,7 +117,7 @@ final class AdminSettlementDocsExamples {
                   "documentId": 61, "settlementId": 24, "settlementNumber": "STL-2609-004", "groupBuyTitle": "산뜻 선크림 공구",
                   "counterpartyName": "벨라코스", "creatorBusinessType": "INDIVIDUAL",
                   "type": "BRAND_TAX_INVOICE", "typeLabel": "브랜드 세금계산서", "direction": "플랫폼 → 브랜드",
-                  "inputAt": null, "dueAt": "2026-11-10", "status": "PENDING_ISSUE", "statusLabel": "발행 대기", "payoutImpact": "NONE"
+                  "inputAt": null, "dueAt": "2026-11-10", "status": "PENDING_ISSUE", "statusLabel": "발행 대기", "payoutImpact": "NONE", "submitOverdue": false
                 },
                 {
                   "documentId": 64, "settlementId": 26, "settlementNumber": "STL-2609-006", "groupBuyTitle": "여름 수분 세럼 공구",
@@ -141,6 +141,21 @@ final class AdminSettlementDocsExamples {
               "pageInfo": {"currentPage": 1, "totalPages": 1, "totalResults": 4, "limit": 20, "hasNext": false},
               "footer": null,
               "toolbar": {"count": 4, "operatorActionCount": 3, "payoutBlockedCount": 2}
+            }
+            """;
+
+    static final String LIST_CASH_RECEIPT_OVERDUE = """
+            {
+              "content": [
+                {
+                  "documentId": 71, "settlementId": 33, "settlementNumber": "STL-2610-006", "groupBuyId": 60, "groupBuyTitle": "촉촉 앰플 공구",
+                  "marketId": 12, "brandName": "데일리랩", "creatorId": 34, "showroomName": "하루 살롱",
+                  "amount": 200000, "paidDate": "2026-10-14", "submitDueDate": "2026-10-19", "overdueDays": 1
+                }
+              ],
+              "pageInfo": {"currentPage": 1, "totalPages": 1, "totalResults": 1, "limit": 20, "hasNext": false},
+              "footer": null,
+              "toolbar": {"count": 1}
             }
             """;
 
@@ -170,7 +185,7 @@ final class AdminSettlementDocsExamples {
 
     static final String SUMMARY = """
             {
-              "tabCounts": {"ALL": 12, "REVIEWING": 2, "ADJUSTING": 1, "PAYOUT_FAILED": 1, "EVIDENCE": 4, "CLAWBACK": 2},
+              "tabCounts": {"ALL": 12, "REVIEWING": 2, "ADJUSTING": 1, "PAYOUT_FAILED": 1, "EVIDENCE": 4, "CASH_RECEIPT_OVERDUE": 1, "CLAWBACK": 2},
               "gnbBadge": 5
             }
             """;

@@ -49,6 +49,18 @@ public interface SellerSettlementControllerDocs {
                     | `PAID` | 「10.07」 | 브랜드 행 지급일 — 정산이 아직 지급 예정이어도(인플루언서 행 보류 등) 브랜드 몫이 나갔으면 이 값 |
                     | `RETRY` | 「재지급 예정」 | null — 브랜드 몫 지급 실패 |
                     | `NONE` | 「—」 | null — 조정 협의 · 지급 확인 중 |
+
+                    **현금영수증 `cashReceipt`**(1222 S-4) — 간이과세자(세금계산서 발급 불가) 정산이고 인플루언서 몫이 지급된 뒤만 · 그 밖 null. 정산 상태는 「지급 완료」 그대로이고
+                    「지급(예정)일」 칸만 바뀝니다.
+
+                    | `status` | `submitOverdue` | 칸 |
+                    |---|---|---|
+                    | `PENDING_INPUT` | false | 지급일(`schedule`) |
+                    | `PENDING_INPUT` | true | 「현금영수증 미제출」 |
+                    | `SUBMITTED` | false | 「10.21까지 확인」(`autoConfirmAt`) |
+                    | `REJECTED` · `VERIFIED` | false | 지급일(`schedule`) |
+
+                    브랜드 몫이 아직 지급 전이면(`schedule.kind` 가 `PAID` 가 아니면) `schedule` 을 먼저 보입니다. 미제출이 돼도 브랜드에게 알림은 가지 않습니다.
                     """)
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "정산 목록과 페이지 정보",
@@ -121,6 +133,7 @@ public interface SellerSettlementControllerDocs {
                     | `payoutFailure` | 내 몫 지급 실패 — 실패 시각 · 금액 · 사유 코드 · 라벨. 실패가 아니면 null |
                     | `payoutForecast` | 지급 예정일과 기준 문장(「자동 확정일 + 3영업일」). 날짜를 모르면 `date = null` · 지급 완료 · 실패면 null |
                     | `influencerTax` | 인플루언서 세무 표시값 — 「브랜드가 챙길 인플루언서 증빙은 없습니다」 |
+                    | `cashReceipt` | 인플루언서 현금영수증(간이과세 · 세금계산서 발급 불가) — 인플루언서 몫 지급 완료 후만 · `submitDueDate`(제출 기한) · `submitOverdue`(「미제출」) |
                     | `claimShipping` | 반품 · 교환 배송비 — 분해 밖 · 표시 전용(소비자 부담 · 브랜드 부담) |
                     | `items` · `itemTotalCount` | 명세 미리보기 5건(주문번호 내림차순) · 전체는 `/items` |
                     | `actions` | 아래 |

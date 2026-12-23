@@ -107,13 +107,24 @@ public class SettlementNotifier {
                 toCreator(s, NotificationType.REWARD_PAID, NotificationActorType.PLATFORM, null,
                         title(s) + " 공구 리워드 %,d원이 지급됐어요".formatted(s.getCreatorPayoutAmount()));
                 threadEvent(s, ThreadEventCode.PAYOUT_COMPLETED, String.valueOf(s.getId()), groupBuyName(s));
-                if (s.requiresCashReceipt() && s.getRewardAfterClawback() > 0) {
-                    // 간이과세자(발급 불가) — 현금영수증은 돈을 받은 뒤 발급한다(1220 S-2). 지급 완료 다음 줄.
-                    toCreator(s, NotificationType.CASH_RECEIPT_NEEDED, NotificationActorType.PLATFORM, null,
-                            title(s) + " 공구 현금영수증(지출증빙용)을 발급하고 파일을 올려 주세요");
-                    threadEvent(s, ThreadEventCode.CASH_RECEIPT_REQUESTED, String.valueOf(s.getId()), groupBuyName(s));
-                }
             }
+        });
+    }
+
+    /**
+     * 현금영수증 요청(1222 S-4 ② 지급일) — 간이과세자(발급 불가)는 돈을 받은 뒤 발급한다(1220 S-2). 지급 완료 다음 줄. 실제로 요청할 때만 증빙
+     * 서비스가 부른다(옛 규칙으로 이미 올린 건에는 나가지 않는다). 3일째 · 마지막 날 안내는 {@code NotificationDeadlineNoticeService}.
+     */
+    @Transactional(readOnly = true)
+    public void cashReceiptRequested(Long settlementId, Long documentId, LocalDate submitDueDate) {
+        stub("CREATOR", "CASH_RECEIPT_REQUESTED", settlementId);
+        String due = submitDueDate.format(MD) + "까지";
+        load(settlementId, s -> {
+            publisher.publish(NotificationCommand.toCreator(s.getCreatorId(), NotificationType.CASH_RECEIPT_NEEDED)
+                    .actorType(NotificationActorType.PLATFORM).title("현금영수증을 올려 주세요").body(title(s) + " · " + due)
+                    .targetType(NotificationTargetType.SETTLEMENT).targetId(s.getId())
+                    .dedupKey("CASH_RECEIPT_NEEDED:" + documentId).build());
+            threadEvent(s, ThreadEventCode.CASH_RECEIPT_REQUESTED, String.valueOf(s.getId()), groupBuyName(s), due);
         });
     }
 

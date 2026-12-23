@@ -47,7 +47,9 @@ public final class SellerSettlementDto {
             String statusLabel,
             SettlementTone statusTone,
             @Schema(description = "「지급(예정)일」 열 — 브랜드 행 기준") Schedule schedule,
-            @Schema(description = "내 지급 행 보류 이유(정지 · 세금계산서 등) — 상태는 「지급 예정」 그대로 · 보류가 아니면 null", nullable = true) PayoutHoldView payoutHold
+            @Schema(description = "내 지급 행 보류 이유(정지 · 세금계산서 등) — 상태는 「지급 예정」 그대로 · 보류가 아니면 null", nullable = true) PayoutHoldView payoutHold,
+            @Schema(description = "현금영수증 — 간이과세자(세금계산서 발급 불가) 정산 ∧ 인플루언서 몫 지급 완료 후만 · 그 밖 null(1222 S-4)", nullable = true)
+            SettlementPartyDto.CashReceiptSummary cashReceipt
     ) {
     }
 
@@ -237,7 +239,7 @@ public final class SellerSettlementDto {
             Long documentId,
             @Schema(description = "PENDING_INPUT(인플루언서 발급 대기) · SUBMITTED(확인 대기) · REJECTED(반려 · 재제출 대기) · VERIFIED(확인 완료)")
             String status,
-            @Schema(example = "확인 대기") String statusLabel,
+            @Schema(description = "인플루언서 발급 대기 · 미제출(제출 기한 지남) · 확인 대기 · 반려 · 재제출 대기 · 확인 완료", example = "확인 대기") String statusLabel,
             @Schema(description = "용도", example = "지출증빙용") String purpose,
             @Schema(description = "금액 = 리워드 전액(부가세 구분 없음)") long amount,
             @Schema(nullable = true) LocalDateTime submittedAt,
@@ -249,7 +251,11 @@ public final class SellerSettlementDto {
             @Schema(nullable = true) LocalDateTime confirmedAt,
             @Schema(description = "BRAND(브랜드 확인) · AUTO(자동 확인)", nullable = true) String confirmedBy,
             @Schema(nullable = true) String confirmedByLabel,
-            @Schema(description = "[확인] · [반려] 버튼 — 확인 대기일 때만") boolean canConfirm
+            @Schema(description = "[확인] · [반려] 버튼 — 확인 대기일 때만") boolean canConfirm,
+            @Schema(description = "제출 기한 = 입금일 + 5일(주말 · 공휴일 포함 · 1222 S-4) — 지나도 올릴 수 있다. D-day 는 화면이 센다",
+                    example = "2026-10-19", nullable = true) LocalDate submitDueDate,
+            @Schema(description = "미제출 — 기한이 지나도록 한 번도 올리지 않았다. 상태값은 PENDING_INPUT 그대로 · 반려는 기한이 지나도 false")
+            boolean submitOverdue
     ) {
     }
 

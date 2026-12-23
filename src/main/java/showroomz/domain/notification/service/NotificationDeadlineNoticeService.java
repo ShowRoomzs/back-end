@@ -10,6 +10,7 @@ import showroomz.domain.notification.type.NotificationTargetType;
 import showroomz.domain.notification.type.NotificationType;
 import showroomz.domain.notification.type.NotificationActorType;
 import showroomz.global.config.properties.OrderProperties;
+import showroomz.global.config.properties.SettlementProperties;
 import showroomz.global.utils.KstDates;
 
 import java.time.LocalDate;
@@ -20,12 +21,13 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 하루 전 안내 3종(1017 설계서 1-3 · 1-4 · 1-5) — 매일 10:00 배치. 중복 키로 같은 대상에 한 번만 쓴다(배치가 두 번 돌아도 한 건).
+ * 기한 안내 4종(1017 설계서 1-3 · 1-4 · 1-5) — 매일 10:00 배치. 중복 키로 같은 대상에 한 번만 쓴다(배치가 두 번 돌아도 한 건).
  *
  * <ul>
  *   <li>공구 마감 임박(광고성) — 내일 마감하는 진행 중 공구를 장바구니에 담았거나 그 상품을 좋아요한 소비자</li>
  *   <li>구매확정 D-1 — 내일 자동 구매확정되는 하위주문(타이머가 멈춘 건 제외)</li>
  *   <li>서명 기한 D-1 — 내일이 서명 기한인 서명 진행중 계약의 미서명 당사자(정지 보류 중 제외)</li>
+ *   <li>현금영수증 제출 — 입금 3일째 · 마지막 날(5일째), 아직 올리지 않은 간이과세 인플루언서(1222 S-4)</li>
  * </ul>
  */
 @Service
@@ -38,6 +40,7 @@ public class NotificationDeadlineNoticeService {
 
     private final NotificationPublisher publisher;
     private final OrderProperties orderProperties;
+    private final SettlementProperties settlementProperties;
 
     /** @return 발행한 건수(동의 · 중복 판정 전) */
     public int noticeGroupBuyEnding(LocalDateTime now) {
@@ -142,6 +145,42 @@ public class NotificationDeadlineNoticeService {
                         .targetType(NotificationTargetType.CONTRACT).targetId(contractId)
                         .dedupKey("SIGN_D1:CREATOR:" + contractId + ":" + KstDates.toKstDate(from)).build());
             }
+        }
+        commands.forEach(publisher::publish);
+        return commands.size();
+    }
+
+    private static final java.time.format.DateTimeFormatter MD = java.time.format.DateTimeFormatter.ofPattern("MM.dd");
+
+    /**
+     * 현금영수증 제출 안내(1222 S-4 ②) — 입금 3일째 · 마지막 날. 한 번이라도 올렸으면(확인 대기 · 반려 · 확인 완료) 멈춘다. 지급일 안내는
+     * {@code SettlementNotifier#cashReceiptRequested}가 보낸다. 미제출이 돼도 브랜드에게는 알리지 않는다.
+     */
+    public int noticeCashReceiptDue(LocalDateTime now) {
+        LocalDate today = KstDates.today(now);
+        LocalDate reminderDue = today.plusDays(settlementProperties.getCashReceiptSubmitDays()
+                - settlementProperties.getCashReceiptReminderDay());
+        List<Object[]> rows = em.createQuery("""
+                SELECT d.id, d.dueDate, s.id, s.creator.id, s.settlementNumber, c.title
+                FROM SettlementTaxDocument d JOIN Settlement s ON s.id = d.settlementId LEFT JOIN s.contract c
+                WHERE d.type = showroomz.domain.settlement.type.TaxDocumentType.CREATOR_CASH_RECEIPT
+                  AND d.status = showroomz.domain.settlement.type.TaxDocumentStatus.PENDING_INPUT
+                  AND d.dueDate IN :dueDates""", Object[].class)
+                .setParameter("dueDates", List.of(today, reminderDue)).getResultList();
+        List<NotificationCommand> commands = new ArrayList<>();
+        for (Object[] row : rows) {
+            Long documentId = (Long) row[0];
+            LocalDate dueDate = (LocalDate) row[1];
+            String contractTitle = (String) row[5];
+            String title = contractTitle == null || contractTitle.isBlank() ? (String) row[4] : contractTitle;
+            long left = java.time.temporal.ChronoUnit.DAYS.between(today, dueDate);
+            boolean lastDay = left <= 0;
+            commands.add(NotificationCommand.toCreator((Long) row[3], NotificationType.CASH_RECEIPT_NEEDED)
+                    .actorType(NotificationActorType.PLATFORM)
+                    .title(lastDay ? "오늘까지 현금영수증을 올려 주세요" : "현금영수증 제출이 " + left + "일 남았어요")
+                    .body(lastDay ? title : title + " · " + dueDate.format(MD) + "까지")
+                    .targetType(NotificationTargetType.SETTLEMENT).targetId((Long) row[2])
+                    .dedupKey((lastDay ? "CASH_RECEIPT_DUE:" : "CASH_RECEIPT_D3:") + documentId + ":" + dueDate).build());
         }
         commands.forEach(publisher::publish);
         return commands.size();

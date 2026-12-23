@@ -9,6 +9,7 @@ import showroomz.api.common.settlement.service.SettlementPartyViews;
 import showroomz.api.seller.settlement.dto.SellerSettlementDto;
 import showroomz.domain.settlement.adjustment.type.SettlementParty;
 import showroomz.domain.settlement.entity.Settlement;
+import showroomz.domain.settlement.entity.SettlementTaxDocument;
 import showroomz.domain.settlement.repository.SettlementTaxDocumentRepository;
 import showroomz.domain.settlement.type.ClawbackSide;
 import showroomz.domain.settlement.type.TaxDocumentStatus;
@@ -122,11 +123,12 @@ public class SellerSettlementBlocks {
                         showroomz.domain.settlement.type.TaxDocumentType.CREATOR_CASH_RECEIPT)
                 .map(d -> {
                     boolean submitted = d.getStatus() == TaxDocumentStatus.SUBMITTED;
+                    boolean overdue = d.isSubmitOverdue(showroomz.global.utils.KstDates.today());
                     String label = switch (d.getStatus()) {
                         case SUBMITTED -> "확인 대기";
                         case REJECTED -> "반려 · 재제출 대기";
                         case VERIFIED -> d.getConfirmedBy() == null ? "확인 완료" : d.getConfirmedBy().getLabel();
-                        default -> "인플루언서 발급 대기";
+                        default -> overdue ? SettlementTaxDocument.SUBMIT_OVERDUE_LABEL : "인플루언서 발급 대기";
                     };
                     return new SellerSettlementDto.CashReceipt(d.getId(),
                             d.getStatus() == TaxDocumentStatus.SUBMITTED || d.getStatus() == TaxDocumentStatus.REJECTED
@@ -136,7 +138,8 @@ public class SellerSettlementBlocks {
                             d.hasFile() ? d.fileContentTypeOrPdf() : null, submitted ? d.getAutoConfirmAt() : null,
                             d.rejectReasonText(), d.getRejectedAt(), d.getVerifiedAt(),
                             d.getConfirmedBy() == null ? null : d.getConfirmedBy().name(),
-                            d.getConfirmedBy() == null ? null : d.getConfirmedBy().getLabel(), submitted);
+                            d.getConfirmedBy() == null ? null : d.getConfirmedBy().getLabel(), submitted,
+                            d.getDueDate(), overdue);
                 })
                 .orElse(null);
     }

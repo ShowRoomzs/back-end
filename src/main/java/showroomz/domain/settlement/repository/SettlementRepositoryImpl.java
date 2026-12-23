@@ -24,7 +24,10 @@ import showroomz.domain.settlement.type.SettlementAdminSort;
 import showroomz.domain.settlement.type.SettlementPartySort;
 import showroomz.domain.settlement.type.SettlementPayee;
 import showroomz.domain.settlement.type.SettlementStatus;
+import showroomz.domain.settlement.type.TaxDocumentStatus;
+import showroomz.domain.settlement.type.TaxDocumentType;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.EnumSet;
@@ -35,6 +38,8 @@ import static showroomz.domain.groupbuy.entity.QGroupBuy.groupBuy;
 import static showroomz.domain.market.entity.QMarket.market;
 import static showroomz.domain.member.creator.entity.QCreator.creator;
 import static showroomz.domain.settlement.entity.QSettlement.settlement;
+import static showroomz.domain.settlement.entity.QSettlementPayout.settlementPayout;
+import static showroomz.domain.settlement.entity.QSettlementTaxDocument.settlementTaxDocument;
 
 @Repository
 @RequiredArgsConstructor
@@ -159,6 +164,43 @@ public class SettlementRepositoryImpl implements SettlementRepositoryCustom {
                 longOf(row.get(2, Long.class)), longOf(row.get(3, Long.class)), longOf(row.get(4, Long.class)),
                 longOf(row.get(5, Long.class)), longOf(row.get(6, Long.class)), longOf(row.get(7, Long.class)),
                 longOf(row.get(8, Long.class)));
+    }
+
+    @Override
+    public Page<OverdueCashReceipt> searchOverdueCashReceipts(LocalDate today, String keyword, Long marketId,
+                                                              Long creatorId, Pageable pageable) {
+        // 다른 몫의 지급이 남아 있을 수 있어 정산 상태로는 거르지 않는다 — 문서는 인플루언서 몫이 지급돼야 기한을 갖는다.
+        BooleanBuilder where = adminWhere(EnumSet.allOf(SettlementStatus.class), keyword, marketId, creatorId)
+                .and(settlementTaxDocument.type.eq(TaxDocumentType.CREATOR_CASH_RECEIPT))
+                .and(settlementTaxDocument.status.eq(TaxDocumentStatus.PENDING_INPUT))
+                .and(settlementTaxDocument.dueDate.lt(today));
+        List<OverdueCashReceipt> content = queryFactory
+                .select(settlement, settlementTaxDocument, settlementPayout.paidAt)
+                .from(settlement)
+                .join(settlement.contract, contract).fetchJoin()
+                .join(settlement.market, market).fetchJoin()
+                .join(settlement.creator, creator).fetchJoin()
+                .join(settlementTaxDocument).on(settlementTaxDocument.settlementId.eq(settlement.id))
+                .leftJoin(settlementPayout).on(settlementPayout.settlementId.eq(settlement.id),
+                        settlementPayout.payee.eq(SettlementPayee.CREATOR))
+                .where(where)
+                .orderBy(settlementTaxDocument.dueDate.asc(), settlementTaxDocument.id.asc())
+                .offset(pageable.getOffset())
+                .limit(pageable.getPageSize())
+                .fetch().stream()
+                .map(row -> new OverdueCashReceipt(row.get(settlement), row.get(settlementTaxDocument),
+                        row.get(settlementPayout.paidAt)))
+                .toList();
+        return PageableExecutionUtils.getPage(content, pageable, () -> {
+            Long total = queryFactory.select(settlementTaxDocument.count()).from(settlement)
+                    .join(settlement.contract, contract)
+                    .join(settlement.market, market)
+                    .join(settlement.creator, creator)
+                    .join(settlementTaxDocument).on(settlementTaxDocument.settlementId.eq(settlement.id))
+                    .where(where)
+                    .fetchOne();
+            return total == null ? 0 : total;
+        });
     }
 
     private static BooleanBuilder adminWhere(Collection<SettlementStatus> statuses, String keyword, Long marketId,

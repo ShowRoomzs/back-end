@@ -43,7 +43,8 @@ public enum ThreadEventCode {
     CASH_RECEIPT_REJECTED("E13", MessageRefType.SETTLEMENT, ParticipantType.CREATOR, "%s 현금영수증이 반려되었어요"),
     /** 지급 완료(인플루언서 몫). */
     PAYOUT_COMPLETED("E14", MessageRefType.SETTLEMENT, null, "%s 리워드 지급이 완료되었어요"),
-    CASH_RECEIPT_REQUESTED("E14", MessageRefType.SETTLEMENT, ParticipantType.CREATOR, "%s 현금영수증을 올려 주세요"),
+    /** 현금영수증 요청 — 두 번째 값은 「MM.DD까지」(1222 S-4). 3일째 · 마지막 날 안내는 스레드에 쌓지 않는다. */
+    CASH_RECEIPT_REQUESTED("E14", MessageRefType.SETTLEMENT, ParticipantType.CREATOR, "%s 현금영수증을 %s 올려 주세요"),
     /** 콘텐츠 초안 회신 — 첫 번째가 인플루언서 쪽 문장(브랜드명 포함), 두 번째가 브랜드 쪽 문장. */
     DRAFT_APPROVED("E16", MessageRefType.CONTRACT, null, "%s '%s'%s 승인했어요", "'%2$s'%3$s 승인했어요"),
     DRAFT_REVISION_REQUESTED("E16", MessageRefType.CONTRACT, ParticipantType.CREATOR, "%s '%s' 수정을 요청했어요",

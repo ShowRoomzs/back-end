@@ -100,6 +100,7 @@ public class CreatorSettlementQueryService {
                 sort == null ? SettlementPartySort.CREATED_DESC : sort, pageable(paging));
         List<Long> ids = page.getContent().stream().map(Settlement::getId).toList();
         Map<Long, Map<SettlementPayee, SettlementPayout>> payouts = views.payoutsOf(ids);
+        Map<Long, SettlementPartyDto.CashReceiptSummary> receipts = views.cashReceiptsOf(ids);
         return new PageResponse<>(page.getContent().stream().map(s -> {
             SettlementPayout mine = payouts.getOrDefault(s.getId(), Map.of()).get(SettlementPayee.CREATOR);
             SettlementStatus status = SettlementPartyViews.viewerStatus(s, mine);
@@ -118,7 +119,7 @@ public class CreatorSettlementQueryService {
             return new CreatorSettlementDto.ListItem(s.getId(), s.getSettlementNumber(), s.getGroupBuyId(),
                     s.getContract().getTitle(), s.getMarket().getMarketName(), s.getConfirmedSalesAmount(),
                     s.getRewardAmount(), s.getCreatorVatAmount(), s.getCreatorPayoutAmount(), status, status.partyLabel(), status.getTone(), payoutDate,
-                    payoutDateKind, holdViews.of(s, mine));
+                    payoutDateKind, holdViews.of(s, mine), receipts.get(s.getId()));
         }).toList(), page);
     }
 

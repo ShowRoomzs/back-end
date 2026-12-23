@@ -11,9 +11,11 @@ import showroomz.domain.settlement.adjustment.type.AdjustmentTurn;
 import showroomz.domain.settlement.adjustment.type.SettlementParty;
 import showroomz.domain.settlement.entity.SettlementHistory;
 import showroomz.domain.settlement.entity.SettlementPayout;
+import showroomz.domain.settlement.entity.SettlementTaxDocument;
 import showroomz.domain.settlement.repository.SettlementHistoryRepository;
 import showroomz.domain.settlement.repository.SettlementItemRepository;
 import showroomz.domain.settlement.repository.SettlementPayoutRepository;
+import showroomz.domain.settlement.repository.SettlementTaxDocumentRepository;
 import showroomz.domain.settlement.entity.Settlement;
 import showroomz.domain.settlement.service.SettlementSchedule;
 import showroomz.domain.settlement.type.PayoutBlockReason;
@@ -25,6 +27,8 @@ import showroomz.global.config.properties.SettlementProperties;
 import showroomz.global.utils.KstDates;
 import showroomz.domain.settlement.type.SettlementPayee;
 import showroomz.domain.settlement.type.SettlementStatus;
+import showroomz.domain.settlement.type.TaxDocumentStatus;
+import showroomz.domain.settlement.type.TaxDocumentType;
 import showroomz.global.utils.PersonalDataCipher;
 import showroomz.global.utils.SettlementAccountMasker;
 
@@ -58,6 +62,7 @@ public class SettlementPartyViews {
     private final SettlementAdjustmentReader adjustmentReader;
     private final SettlementSchedule schedule;
     private final SettlementProperties properties;
+    private final SettlementTaxDocumentRepository documentRepository;
 
     /** 정산 상태가 지급 단계(확정 뒤)인지 — 이때만 수취자 화면 상태를 내 몫 지급 행에서 읽는다. */
     private static final java.util.Set<SettlementStatus> PAYOUT_STAGE = java.util.EnumSet.of(
@@ -88,6 +93,28 @@ public class SettlementPartyViews {
 
     public static SettlementStatus viewerStatus(Settlement settlement, SettlementPayout mine) {
         return viewerStatus(settlement.getStatus(), mine == null ? null : mine.getStatus());
+    }
+
+    /**
+     * 목록 행의 현금영수증(1222 S-4) — 정산 id 별. 대상이 아니면 키가 없다. 옛 규칙으로 확정 때 만들어져 아직 요청 전인 문서(기한 없는 입력 대기)도
+     * 뺀다 — 인플루언서 몫이 지급되면 기한이 채워진다.
+     */
+    public Map<Long, SettlementPartyDto.CashReceiptSummary> cashReceiptsOf(Collection<Long> settlementIds) {
+        if (settlementIds.isEmpty()) {
+            return Map.of();
+        }
+        LocalDate today = KstDates.today();
+        Map<Long, SettlementPartyDto.CashReceiptSummary> summaries = new HashMap<>();
+        for (SettlementTaxDocument d : documentRepository.findBySettlementIdInAndType(settlementIds,
+                TaxDocumentType.CREATOR_CASH_RECEIPT)) {
+            if (d.getStatus() == TaxDocumentStatus.PENDING_INPUT && d.getDueDate() == null) {
+                continue;
+            }
+            summaries.put(d.getSettlementId(), new SettlementPartyDto.CashReceiptSummary(d.getStatus().name(),
+                    d.getDueDate(), d.isSubmitOverdue(today),
+                    d.getStatus() == TaxDocumentStatus.SUBMITTED ? d.getAutoConfirmAt() : null));
+        }
+        return summaries;
     }
 
     /** 내 몫 지급 실패 블록 — 내 행이 실패일 때만. */

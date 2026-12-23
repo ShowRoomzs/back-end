@@ -25,6 +25,8 @@ public interface SettlementTaxDocumentRepository extends JpaRepository<Settlemen
 
     List<SettlementTaxDocument> findBySettlementIdIn(Collection<Long> settlementIds);
 
+    List<SettlementTaxDocument> findBySettlementIdInAndType(Collection<Long> settlementIds, TaxDocumentType type);
+
     /** 정산의 유형별 1행 — 수정세금계산서(차감 건마다 1행) 밖의 유형. */
     Optional<SettlementTaxDocument> findBySettlementIdAndTypeAndClawbackIdIsNull(Long settlementId,
                                                                                TaxDocumentType type);
@@ -69,6 +71,20 @@ public interface SettlementTaxDocumentRepository extends JpaRepository<Settlemen
                @Param("rejectedAt") LocalDateTime rejectedAt, @Param("operatorId") Long operatorId);
 
     // ------------------------------------------------------------------ 현금영수증(2026-12-10 2-2)
+
+    /** 제출 기한 채우기(1222 S-4) — 옛 규칙(확정 때 생성)으로 만들어져 기한이 없는 입력 대기 문서만. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE SettlementTaxDocument d SET d.dueDate = :dueDate "
+            + "WHERE d.id = :documentId AND d.dueDate IS NULL "
+            + "AND d.type = showroomz.domain.settlement.type.TaxDocumentType.CREATOR_CASH_RECEIPT "
+            + "AND d.status = showroomz.domain.settlement.type.TaxDocumentStatus.PENDING_INPUT")
+    int fillCashReceiptDueDate(@Param("documentId") Long documentId, @Param("dueDate") LocalDate dueDate);
+
+    /** 현금영수증 미제출 건수(어드민 탭 숫자) — {@link SettlementTaxDocument#isSubmitOverdue}와 같은 조건. */
+    @Query("SELECT COUNT(d) FROM SettlementTaxDocument d "
+            + "WHERE d.type = showroomz.domain.settlement.type.TaxDocumentType.CREATOR_CASH_RECEIPT "
+            + "AND d.status = showroomz.domain.settlement.type.TaxDocumentStatus.PENDING_INPUT AND d.dueDate < :today")
+    long countCashReceiptsOverdue(@Param("today") LocalDate today);
 
     /** 인플루언서 현금영수증 제출 — 세금계산서 제출과 같고 자동 확인 시각(제출일 + 2영업일 끝)을 함께 적는다. */
     @Modifying(flushAutomatically = true, clearAutomatically = true)

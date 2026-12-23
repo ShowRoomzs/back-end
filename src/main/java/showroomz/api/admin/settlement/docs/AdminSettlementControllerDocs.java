@@ -33,7 +33,7 @@ public interface AdminSettlementControllerDocs {
 
                     **권한:** ADMIN
 
-                    **탭 `tab`** (기본 `ALL`) — **증빙 · 차감 탭은 행의 모양이 다릅니다**(`content` 원소 타입이 갈린다).
+                    **탭 `tab`** (기본 `ALL`) — **증빙 · 현금영수증 미제출 · 차감 탭은 행의 모양이 다릅니다**(`content` 원소 타입이 갈린다).
 
                     | 탭 | 행(`content[]`) | 정렬 | 툴바(`toolbar`) |
                     |---|---|---|---|
@@ -42,6 +42,7 @@ public interface AdminSettlementControllerDocs {
                     | `ADJUSTING` | 정산 | 합의 기한 이른순(고정) | `heldAmount`(보류 합계 = 확정 거래액 합) · `earliestDeadlineAt` |
                     | `PAYOUT_FAILED` | 정산 | 실패 경과 오래된순(고정) | `undeliveredAmount` · `failedPayeeLabel`(「인플루언서 2 · 브랜드 1」) · `elapsedDays`(최장) |
                     | `EVIDENCE` | 증빙 문서 1건(`AdminSettlementEvidenceItem`) — 정산 1건에 2건일 수 있다 | 기한 이른순(기한 없는 행은 뒤) | `count` · `operatorActionCount`(확인 대기 + 발행 대기) · `payoutBlockedCount` |
+                    | `CASH_RECEIPT_OVERDUE` | 현금영수증 미제출 1건(`AdminSettlementCashReceiptOverdueItem`) | 오래 지난 순(제출 기한 이른순 · 고정) | `count` |
                     | `CLAWBACK` | 차감 번호 1건(`AdminSettlementClawbackItem`) — 측별 행을 한 줄로 | 발생일 최신순 | `count` · `unrecoverableCount` · `unrecoverableAmount` |
 
                     `toolbar` 는 **값이 있는 칸만** 내려갑니다(탭마다 칸이 다르다). 툴바가 없는 탭은 `toolbar = null`, 전체 탭이 아니면 `footer = null`.
@@ -62,11 +63,17 @@ public interface AdminSettlementControllerDocs {
                     `type = RESIDENT_NUMBER_MISSING` · `documentId = null` · `status = WAITING_CREATOR` 가상 행으로 함께 내립니다.
                     `payoutImpact = BLOCKING` 이면 인플루언서 몫 지급을 막는 행입니다.
 
+                    인플루언서 현금영수증(`CREATOR_CASH_RECEIPT`)의 `dueAt` 은 **제출 기한**이고, 지나도록 한 번도 올리지 않았으면 `submitOverdue = true` · `statusLabel` 「미제출」
+                    입니다(`status` 는 `PENDING_INPUT` 그대로). 지급은 이미 끝났으므로 `payoutImpact = NONE` 입니다.
+
+                    **현금영수증 미제출 행** — 간이과세(세금계산서 발급 불가) 인플루언서가 입금 다음 날부터 5일(주말 · 공휴일 포함) 안에 **한 번도 올리지 않은** 건입니다.
+                    `overdueDays` 는 기한 다음 날이 1 입니다. 늦게라도 올리면 빠지고, 반려된 건은 기한이 지나도 들어오지 않습니다(증빙 탭에 「반려」로 보인다).
+
                     **차감 행** — 측별 상태(`brandStatus` · `creatorStatus`)는 `PENDING`(차감 예정 · 이월 중 포함) · `APPLIED`(차감 반영) · `UNRECOVERABLE`(미회수).
                     `appliedSettlementNumber` 는 마지막으로 반영된 정산입니다.
 
                     **검색 `keyword`**
-                    - 정산 탭 — `STL-`로 시작하면 정산번호 **전방 일치**(대소문자 무시), 아니면 공구명 · 브랜드명 · 쇼룸명 부분 일치
+                    - 정산 탭 · 현금영수증 미제출 탭 — `STL-`로 시작하면 정산번호 **전방 일치**(대소문자 무시), 아니면 공구명 · 브랜드명 · 쇼룸명 부분 일치
                     - 차감 탭 — `CLW-` 번호 · 원 정산번호 · 주문번호 · 브랜드명 · 쇼룸명 부분 일치
                     - 증빙 탭은 검색을 받지 않습니다
 
@@ -82,6 +89,7 @@ public interface AdminSettlementControllerDocs {
                             @ExampleObject(name = "조정 협의", summary = "tab=ADJUSTING — 보류 합계 · 가장 이른 합의 기한", value = LIST_ADJUSTING),
                             @ExampleObject(name = "분배 실패", summary = "tab=PAYOUT_FAILED — 미지급 합계 · 실패 수취자 · 경과일", value = LIST_PAYOUT_FAILED),
                             @ExampleObject(name = "증빙", summary = "tab=EVIDENCE — 문서 1건 = 1행 · 주민번호 미등록 가상 행", value = LIST_EVIDENCE),
+                            @ExampleObject(name = "현금영수증 미제출", summary = "tab=CASH_RECEIPT_OVERDUE — 10.19 기한을 하루 넘긴 건", value = LIST_CASH_RECEIPT_OVERDUE),
                             @ExampleObject(name = "차감", summary = "tab=CLAWBACK — 차감 번호 1건 = 1행 · 인플루언서 측 미회수", value = LIST_CLAWBACK)
                     })),
             @ApiResponse(responseCode = "400", description = "없는 tab · sort 값 · size 1~100 밖 (`INVALID_INPUT`)",
@@ -95,14 +103,14 @@ public interface AdminSettlementControllerDocs {
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_FORBIDDEN)))
     })
     AdminSettlementDto.ListResponse<?> list(
-            @Parameter(description = "탭 — ALL(기본) · REVIEWING · ADJUSTING · PAYOUT_FAILED · EVIDENCE · CLAWBACK", example = "ALL")
+            @Parameter(description = "탭 — ALL(기본) · REVIEWING · ADJUSTING · PAYOUT_FAILED · EVIDENCE · CASH_RECEIPT_OVERDUE · CLAWBACK", example = "ALL")
             AdminSettlementTab tab,
             @Parameter(description = "STL- 정산번호 전방 일치 · 공구명 · 브랜드명 · 쇼룸명. [차감 탭] CLW- · 주문번호도", example = "STL-2609")
             String keyword,
-            @Parameter(description = "브랜드(마켓) ID — 브랜드 상세에서 넘어온 진입(선택 · 58 계획 5-31). 정산 탭에만 걸리고 증빙 · 차감 탭은 전체",
+            @Parameter(description = "브랜드(마켓) ID — 브랜드 상세에서 넘어온 진입(선택 · 58 계획 5-31). 정산 탭 · 현금영수증 미제출 탭에만 걸리고 증빙 · 차감 탭은 전체",
                     example = "39")
             Long marketId,
-            @Parameter(description = "인플루언서 ID — 인플루언서 상세에서 넘어온 진입(선택). marketId 와 같이 정산 탭에만 걸리고 증빙 · 차감 탭은 전체",
+            @Parameter(description = "인플루언서 ID — 인플루언서 상세에서 넘어온 진입(선택). marketId 와 같은 탭에만 걸리고 증빙 · 차감 탭은 전체",
                     example = "12")
             Long creatorId,
             @Parameter(description = "[ALL 탭] SCHEDULE_DESC(기본) · SALES_DESC — 다른 탭은 고정 정렬이라 무시", example = "SCHEDULE_DESC")
@@ -117,10 +125,10 @@ public interface AdminSettlementControllerDocs {
 
                     | 필드 | 내용 |
                     |---|---|
-                    | `tabCounts` | 탭별 건수 — `ALL` · `REVIEWING` · `ADJUSTING` · `PAYOUT_FAILED` · `EVIDENCE`(열린 증빙 + 주민번호 미등록) · `CLAWBACK`(차감 번호 수) |
+                    | `tabCounts` | 탭별 건수 — `ALL` · `REVIEWING` · `ADJUSTING` · `PAYOUT_FAILED` · `EVIDENCE`(열린 증빙 + 주민번호 미등록) · `CASH_RECEIPT_OVERDUE`(현금영수증 미제출) · `CLAWBACK`(차감 번호 수) |
                     | `gnbBadge` | **운영자 조치만** — 분배 실패 + 차감 미회수(번호 수) + 인플루언서 세금계산서 확인 대기 + 브랜드 세금계산서(수정 포함) 발행 대기 |
 
-                    조정 협의 · 주민번호 미등록은 다음 차례가 당사자라 배지에 세지 않습니다.
+                    조정 협의 · 주민번호 미등록 · 현금영수증 미제출은 다음 차례가 당사자라 배지에 세지 않습니다.
                     """)
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "탭 숫자 · 배지",
@@ -208,7 +216,7 @@ public interface AdminSettlementControllerDocs {
                     - 재분배 뒤에도 지난 실패 기록(`failedAt` · `failCode` · `failReason`)은 남고 `attempt` 가 늘어납니다
                     - `check` — tfoot 검산: 수취자 합 + PG 수수료 + 원천징수(`total`) = 확정 거래액 + 재발송비 + 소비자 배송비 + 반품 시 차감한 배송비 ± 운임 정산(`inflowAmount`) → `balanced`
 
-                    **증빙 `taxDocuments[]`** — 브랜드 세금계산서(기한 = 확정 다음 달 10일) · 사업자면 인플루언서 세금계산서 · 지급 완료 뒤 원천징수영수증.
+                    **증빙 `taxDocuments[]`** — 브랜드 세금계산서(기한 = 확정 다음 달 10일) · 사업자면 인플루언서 세금계산서 · 지급 완료 뒤 원천징수영수증(비사업자) · 인플루언서 현금영수증(간이과세 · 발급 불가 — `dueDate` = 제출 기한 · `submitOverdue` 면 「미제출」).
                     승인번호는 앞 8 · 뒤 4 만 보입니다. 문서별 `actions.canVerify`(M4) · `canRegister`(M5)가 버튼입니다.
 
                     **버튼 `actions`**

@@ -91,18 +91,20 @@ public class SellerSettlementQueryService {
                 sort == null ? SettlementPartySort.CREATED_DESC : sort, pageable(paging));
         List<Long> ids = page.getContent().stream().map(Settlement::getId).toList();
         Map<Long, Map<SettlementPayee, SettlementPayout>> payouts = views.payoutsOf(ids);
+        Map<Long, SettlementPartyDto.CashReceiptSummary> receipts = views.cashReceiptsOf(ids);
         return new PageResponse<>(page.getContent().stream()
-                .map(s -> listItem(s, payouts.getOrDefault(s.getId(), Map.of()).get(SettlementPayee.BRAND))).toList(),
-                page);
+                .map(s -> listItem(s, payouts.getOrDefault(s.getId(), Map.of()).get(SettlementPayee.BRAND),
+                        receipts.get(s.getId()))).toList(), page);
     }
 
-    private SellerSettlementDto.ListItem listItem(Settlement s, SettlementPayout brand) {
+    private SellerSettlementDto.ListItem listItem(Settlement s, SettlementPayout brand,
+                                                  SettlementPartyDto.CashReceiptSummary cashReceipt) {
         SettlementStatus status = SettlementPartyViews.viewerStatus(s, brand);
         return new SellerSettlementDto.ListItem(s.getId(), s.getSettlementNumber(), s.getGroupBuyId(),
                 s.getContract().getTitle(), influencer(s), s.getPeriodStartAt(), s.getPeriodEndAt(),
                 s.getConfirmedSalesAmount(), s.getPgFeeAmount() + s.getPlatformFeeAmount(), s.getRewardAmount(),
                 s.getRewardVatAmount(), s.getBrandPayoutAmount(), status, status.partyLabel(), status.getTone(),
-                schedule(s, brand), holdViews.of(s, brand));
+                schedule(s, brand), holdViews.of(s, brand), cashReceipt);
     }
 
     /** 「지급(예정)일」 — 브랜드 행 기준. 사업자 인플루언서 건은 인플루언서 행과 날짜가 다르지만 브랜드는 자기 행만 본다. */
@@ -231,7 +233,8 @@ public class SellerSettlementQueryService {
                     };
                     String note = switch (payee) {
                         case BRAND -> null;
-                        case CREATOR -> s.isBusinessCreator() && s.isRewardVatInclusive()
+                        case CREATOR -> s.requiresCashReceipt() ? "리워드 전액 · 사업자라 원천징수 없음"
+                                : s.isBusinessCreator() && s.isRewardVatInclusive()
                                 ? "리워드 %,d(부가세 %,d 포함)".formatted(s.getRewardAfterClawback(), s.getCreatorVatAmount())
                                 : s.isBusinessCreator()
                                 ? "리워드 %,d + 부가세 %,d".formatted(s.getRewardAfterClawback(), s.getCreatorVatAmount())

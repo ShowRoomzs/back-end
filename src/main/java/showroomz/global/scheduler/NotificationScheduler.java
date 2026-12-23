@@ -47,6 +47,7 @@ public class NotificationScheduler {
         run("공구 마감 임박", () -> deadlineNoticeService.noticeGroupBuyEnding(now));
         run("구매확정 D-1", () -> deadlineNoticeService.noticePurchaseConfirm(now));
         run("서명 기한 D-1", () -> deadlineNoticeService.noticeSignatureDeadline(now));
+        run("현금영수증 제출 기한", () -> deadlineNoticeService.noticeCashReceiptDue(now));
     }
 
     private void run(String job, java.util.function.IntSupplier step) {

@@ -44,6 +44,15 @@ public interface CreatorSettlementControllerDocs {
                     - 리워드율 · 원천징수 · 정산 대상 기간 · 리워드 차감은 목록에 없다(리워드율 · 원천징수 · 기간은 상세에)
                     - `payoutDate` · `payoutDateKind` — **내 행**의 지급 예정일(`SCHEDULED` 「10.12 예정」) · 지급일(`PAID` 「09.02」).
                       내 몫 지급 실패면 날짜 없이 `RETRY`(「재지급 예정」) · 정산 확인 중 · 조정 협의 · 보류 · 지급 확인 중이면 둘 다 null
+
+                    **현금영수증 `cashReceipt`**(1222 S-4) — 간이과세자(세금계산서 발급 불가) 정산이고 인플루언서 몫이 지급된 뒤만 · 그 밖 null. 정산 상태는 「지급 완료」 그대로이고
+                    「지급(예정)일」 칸만 바뀝니다.
+
+                    | `status` | `submitOverdue` | 칸 |
+                    |---|---|---|
+                    | `PENDING_INPUT` | false | 「09.07까지 제출」(`submitDueDate`) |
+                    | `PENDING_INPUT` | true | 「현금영수증 미제출」 — 이 뒤에도 올릴 수 있다 |
+                    | `SUBMITTED` · `REJECTED` · `VERIFIED` | false | 지급일 |
                     """)
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "정산 목록과 페이지 정보",
@@ -110,6 +119,7 @@ public interface CreatorSettlementControllerDocs {
                     | `adjustment` | 조정 내역 — 협의가 없으면 null. 차례(`turn`)는 **나 기준** |
                     | `withholding` | 비사업자만 — `receiptAvailable`(지급 완료 ∧ 원천징수영수증 생성) · `receiptLabel` 「징수 예정액」→「징수액」. 사업자는 null |
                     | `taxInvoice` | 사업자 ∧ 확정 후 카드 — 아래 「세금계산서 카드」. 그 전 null |
+                    | `cashReceipt` | 간이과세자(세금계산서 발급 불가) ∧ 내 몫 지급 완료 후 카드 — `submitDueDate`(입금일 + 5일) · `submitOverdue`(미제출). 그 전 null |
                     | `items` | 명세 미리보기 5건(소비자 열 없음) · `downloadAvailable`(확정 후) |
 
                     **`timeline.payoutDueNote`** — 「자동 확정 10.06 + 3영업일 · 10.09 한글날 제외」 · 「합의 확정 …」 · 「기한 만료 확정 …」 ·
@@ -259,6 +269,9 @@ public interface CreatorSettlementControllerDocs {
                     |---|---|
                     | `attachment` | 현금영수증 파일 1개 — **필수** · PDF · JPG · PNG · 10MB 이하(파일 머리로 판정) |
 
+                    **제출 기한**(1222 S-4) — 입금 다음 날부터 달력 5일(주말 · 공휴일 포함) — 카드의 `submitDueDate`. 지나면 `submitOverdue = true`(「미제출」)이고 **그 뒤에도 같은 API 로
+                    올릴 수 있습니다**. 다음 정산 지급은 보류하지 않습니다. 알림은 지급일 · 3일째 · 5일째에 가고 파일을 올리면 멈춥니다.
+
                     반려 뒤 재제출은 같은 카드이고 파일은 새 파일로 바뀝니다(이전 파일은 제출 이력).
 
                     | 검사 | 결과 |
@@ -288,7 +301,8 @@ public interface CreatorSettlementControllerDocs {
                                         "attachmentContentType": "application/pdf",
                                         "autoConfirmAt": "2026-12-15T14:59:59Z",
                                         "rejectReason": null, "rejectedAt": null,
-                                        "confirmedAt": null, "confirmedBy": null, "confirmedByLabel": null
+                                        "confirmedAt": null, "confirmedBy": null, "confirmedByLabel": null,
+                                        "submitDueDate": "2026-12-15", "submitOverdue": false
                                       }
                                     }
                                     """))),

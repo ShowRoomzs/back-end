@@ -54,6 +54,10 @@ public class SettlementProperties {
     private long taxInvoiceAttachmentMaxBytes = 10L * 1024 * 1024;
     /** 간이과세자(발급 불가) 현금영수증 — 제출 + N영업일 동안 브랜드 반려가 없으면 자동 확인(2026-12-10 2-2). */
     private int cashReceiptAutoConfirmBusinessDays = 2;
+    /** 현금영수증 제출 기한 — 인플루언서 몫 입금 다음 날부터 달력 N일째(주말 · 공휴일 포함 · 1222 S-4). 지나면 「미제출」, 그 뒤에도 낼 수 있다. */
+    private int cashReceiptSubmitDays = 5;
+    /** 현금영수증 중간 안내 — 입금 다음 날부터 N일째 아침(1222 S-4). 마지막 날에도 한 번 더 보낸다. */
+    private int cashReceiptReminderDay = 3;
 
     // 배치 — 통합 테스트는 끄고 서비스를 직접 부른다(공구 관례).
     /**

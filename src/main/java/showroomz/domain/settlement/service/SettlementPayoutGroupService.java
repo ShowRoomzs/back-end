@@ -664,7 +664,7 @@ public class SettlementPayoutGroupService {
         }
         settlements.entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(e -> {
             if (e.getValue()) {
-                taxDocumentHook.onCreatorPaid(e.getKey(), now);
+                taxDocumentHook.onCreatorPaid(e.getKey(), paidAt, now);
             }
             transitions.derive(e.getKey(), now);
         });

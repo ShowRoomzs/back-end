@@ -30,6 +30,20 @@ public final class SettlementPartyDto {
         }
     }
 
+    @Schema(name = "SettlementCashReceiptSummary", description = "목록 행의 현금영수증(1222 S-4) — 「지급(예정)일」 칸에 쓴다. 정산 상태는 "
+            + "「지급 완료」 그대로다. 현금영수증 정산이 아니거나 인플루언서 몫 지급 전이면 null")
+    public record CashReceiptSummary(
+            @Schema(description = "PENDING_INPUT(아직 올리지 않음) · SUBMITTED(브랜드 확인 대기) · REJECTED(반려) · VERIFIED(확인 완료)",
+                    example = "PENDING_INPUT") String status,
+            @Schema(description = "제출 기한 = 인플루언서 몫 입금일 + 5일(주말 · 공휴일 포함)", example = "2026-10-19", nullable = true)
+            java.time.LocalDate submitDueDate,
+            @Schema(description = "미제출 — 기한이 지나도록 한 번도 올리지 않았다(PENDING_INPUT 일 때만 true · 반려는 기한이 지나도 false)",
+                    example = "false") boolean submitOverdue,
+            @Schema(description = "브랜드 확인 기한 = 자동 확인 시각 — SUBMITTED 일 때만(파트너 「10.21까지 확인」)", nullable = true)
+            LocalDateTime autoConfirmAt
+    ) {
+    }
+
     @Schema(name = "SettlementStatusCounts", description = "상태 칩 숫자 — 목록 상태와 같은 기준(내 몫 지급 결과). 지급 실패는 따로 센다")
     public record StatusCounts(long REVIEWING, long ADJUSTING, long PAYOUT_SCHEDULED, long PAID, long PAYOUT_FAILED) {
     }

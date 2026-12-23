@@ -46,7 +46,9 @@ public final class CreatorSettlementDto {
             @Schema(description = "내 행의 지급 예정일 · 지급일 — 확인 중 · 협의 · 보류 · 실패면 null", nullable = true) LocalDate payoutDate,
             @Schema(description = "SCHEDULED(「09.09 예정」) · PAID(「09.02」) · RETRY(내 몫 지급 실패 — 「재지급 예정」 · payoutDate null · Z-8 ①)",
                     nullable = true) String payoutDateKind,
-            @Schema(description = "내 지급 행 보류 이유 — 상태는 「지급 예정」 그대로 · 보조 배지 「계정 이용 정지 · 지급 정지」(S6). 보류가 아니면 null", nullable = true) PayoutHoldView payoutHold
+            @Schema(description = "내 지급 행 보류 이유 — 상태는 「지급 예정」 그대로 · 보조 배지 「계정 이용 정지 · 지급 정지」(S6). 보류가 아니면 null", nullable = true) PayoutHoldView payoutHold,
+            @Schema(description = "현금영수증 — 간이과세자(세금계산서 발급 불가) 정산 ∧ 인플루언서 몫 지급 완료 후만 · 그 밖 null(1222 S-4)", nullable = true)
+            SettlementPartyDto.CashReceiptSummary cashReceipt
     ) {
     }
 
@@ -244,7 +246,11 @@ public final class CreatorSettlementDto {
             @Schema(nullable = true) LocalDateTime rejectedAt,
             @Schema(description = "확인 시각", nullable = true) LocalDateTime confirmedAt,
             @Schema(description = "확인 주체 — BRAND(브랜드 확인) · AUTO(자동 확인)", nullable = true) String confirmedBy,
-            @Schema(example = "자동 확인", nullable = true) String confirmedByLabel
+            @Schema(example = "자동 확인", nullable = true) String confirmedByLabel,
+            @Schema(description = "제출 기한 = 입금일 + 5일(주말 · 공휴일 포함 · 1222 S-4) — 지나도 올릴 수 있다. D-day 는 화면이 센다",
+                    example = "2026-10-19", nullable = true) LocalDate submitDueDate,
+            @Schema(description = "미제출 — 기한이 지나도록 한 번도 올리지 않았다. 상태값은 PENDING_INPUT 그대로 · 반려는 기한이 지나도 false")
+            boolean submitOverdue
     ) {
     }
 

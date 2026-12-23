@@ -68,6 +68,7 @@ public class SettlementTaxDocument {
     @Column(name = "issued_date")
     private LocalDate issuedDate;
 
+    /** 기한 — 브랜드 세금계산서 = 발행 기한 · 인플루언서 현금영수증 = 제출 기한(입금일 + 5일 · 1222 S-4). 그 밖 null. */
     @Column(name = "due_date")
     private LocalDate dueDate;
 
@@ -145,6 +146,25 @@ public class SettlementTaxDocument {
     public SettlementTaxDocument withClawback(Long clawbackId) {
         this.clawbackId = clawbackId;
         return this;
+    }
+
+    /** 「미제출」 — 화면 공통 라벨. 상태값은 {@code PENDING_INPUT} 그대로다. */
+    public static final String SUBMIT_OVERDUE_LABEL = "미제출";
+
+    /**
+     * 현금영수증 미제출(1222 S-4 ③) — 기한이 지나도록 <b>한 번도 올리지 않은</b> 건. 반려된 건은 기한이 지나도 반려 그대로다. 저장하지 않고
+     * 읽을 때 판정한다.
+     *
+     * @param today 한국 날짜
+     */
+    public boolean isSubmitOverdue(LocalDate today) {
+        return type == TaxDocumentType.CREATOR_CASH_RECEIPT && status == TaxDocumentStatus.PENDING_INPUT
+                && dueDate != null && today.isAfter(dueDate);
+    }
+
+    /** 상태 라벨 — 미제출이면 「미제출」. */
+    public String statusLabel(LocalDate today) {
+        return isSubmitOverdue(today) ? SUBMIT_OVERDUE_LABEL : status.getLabel();
     }
 
     public boolean hasFile() {

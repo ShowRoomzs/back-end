@@ -7,6 +7,7 @@ import showroomz.domain.settlement.type.SettlementAdminSort;
 import showroomz.domain.settlement.type.SettlementPartySort;
 import showroomz.domain.settlement.type.SettlementStatus;
 
+import java.time.LocalDate;
 import java.util.Collection;
 
 /** 정산 목록(QueryDSL) — 서피스별 축(마켓 · 인플루언서 · 어드민 전체)의 상태 · 키워드 · 정렬 · 페이징. */
@@ -33,6 +34,13 @@ public interface SettlementRepositoryCustom {
     /** {@link #searchForAdmin} + 브랜드(마켓) · 인플루언서 — 인플루언서 상세에서 들어온 진입. 둘 다 null 이면 전체. */
     Page<Settlement> searchForAdmin(Collection<SettlementStatus> statuses, String keyword, Long marketId, Long creatorId,
                                     SettlementAdminSort sort, Pageable pageable);
+
+    /**
+     * 어드민 「현금영수증 미제출」 탭(1222 S-4 ⑦) — 기한이 지나도록 한 번도 올리지 않은 현금영수증. 오래 지난 순(기한 이른순). 검색 · 브랜드 ·
+     * 인플루언서 조건은 {@link #searchForAdmin}과 같다. 조건은 {@code SettlementTaxDocument#isSubmitOverdue}와 같다.
+     */
+    Page<OverdueCashReceipt> searchOverdueCashReceipts(LocalDate today, String keyword, Long marketId, Long creatorId,
+                                                       Pageable pageable);
 
     /** 어드민 07a 합계 행 · 툴바 — {@link #searchForAdmin}과 같은 조건의 금액 합. */
     SettlementTotals totalsForAdmin(Collection<SettlementStatus> statuses, String keyword);
