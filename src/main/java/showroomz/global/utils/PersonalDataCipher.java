@@ -79,6 +79,19 @@ public class PersonalDataCipher {
     }
 
     /**
+     * 화면 조회 전용 — 풀 수 없는 암호문(다른 키로 저장된 옛 값)이면 null 로 내려 그 값만 비우고 화면은 연다. error 로그로 남겨 키
+     * 불일치를 놓치지 않는다. 지급 · 신고 · 승인처럼 값이 꼭 필요한 곳은 {@link #decrypt}를 써서 멈춘다.
+     */
+    public String decryptOrNull(String stored) {
+        try {
+            return decrypt(stored);
+        } catch (IllegalStateException e) {
+            log.error("암호문을 풀 수 없어 빈 값으로 표시합니다 — PERSONAL_DATA_KEY 가 저장 때와 다른지 확인하세요.", e);
+            return null;
+        }
+    }
+
+    /**
      * 조회용 결정적 해시(57 설계서 4절) — DI 중복 가입 차단 키. 암호문은 IV 가 매번 달라 비교할 수 없으므로 HMAC-SHA256 hex 를
      * 따로 저장한다. MAC 키는 암호화 키를 그대로 쓰지 않고 라벨로 파생한다. 키를 바꾸면 해시도 다시 계산해야 한다.
      */

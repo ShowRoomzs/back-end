@@ -231,10 +231,10 @@ public class SettlementPartyViews {
                 .findFirst().map(SettlementHistory::getDetail).orElse(null);
     }
 
-    /** 스냅샷 계좌(브랜드 확정 시점 · 인플루언서 지시 시점) — 뒤 6자리 노출(공통 결정 #14). */
+    /** 스냅샷 계좌(브랜드 확정 시점 · 인플루언서 지시 시점) — 뒤 6자리 노출(공통 결정 #14). 풀 수 없으면 null. */
     public String maskedSnapshotAccount(SettlementPayout payout) {
         return payout == null || payout.getAccountNumberEnc() == null ? null
-                : SettlementAccountMasker.mask(cipher.decrypt(payout.getAccountNumberEnc()));
+                : SettlementAccountMasker.mask(cipher.decryptOrNull(payout.getAccountNumberEnc()));
     }
 
     /** 조정 내역 블록(44 이슈 스레드 설계서 1-7) — 협의가 없으면 null. 차례 · 「내 · 상대 최신 제안」은 뷰어 기준이다. */

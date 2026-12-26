@@ -220,8 +220,9 @@ public class CreatorChangeRequestDetailAssembler implements ChangeRequestDetailA
         ChangeRequestItem bank = item(request, ChangeRequestField.CREATOR_ACCOUNT_BANK);
         ChangeRequestItem number = item(request, ChangeRequestField.CREATOR_ACCOUNT_NUMBER);
         String currentNumber = pending ? creator.getAccountNumber() : AdminMemberMasker.maskAccountNumber(creator.getAccountNumber());
-        String requestedNumber = pending && request.getAccountNumberEnc() != null
-                ? cipher.decrypt(request.getAccountNumberEnc()) : number == null ? null : number.getRequestedValue();
+        // 풀 수 없으면 요청 행의 마스킹 값으로 보인다 — 상세가 열려야 반려할 수 있다.
+        String fullNumber = pending ? cipher.decryptOrNull(request.getAccountNumberEnc()) : null;
+        String requestedNumber = fullNumber != null ? fullNumber : number == null ? null : number.getRequestedValue();
         String realName = pending ? creator.getRealName() : AdminMemberMasker.maskName(creator.getRealName());
         String holder = pending ? request.getAccountHolderName() : AdminMemberMasker.maskName(request.getAccountHolderName());
 

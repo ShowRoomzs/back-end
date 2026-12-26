@@ -228,7 +228,7 @@ public class AdminRefundAssembler {
         AdminTransactionDto.RefundTransferRecord record = task.getTransferredAt() == null ? null
                 : new AdminTransactionDto.RefundTransferRecord(task.getTransferBankCode(),
                 bankRepository.findById(task.getTransferBankCode()).map(Bank::getName).orElse(null),
-                maskAccount(cipher.decrypt(task.getTransferAccountEnc())), task.getTransferHolderName(),
+                maskAccount(cipher.decryptOrNull(task.getTransferAccountEnc())), task.getTransferHolderName(),
                 task.getTransferredAt(), task.getTransferredBy(), names.get(task.getTransferredBy()));
         return new AdminTransactionDto.RefundTransfer(task.isTransferable(), suggested, inquiryId, record);
     }

@@ -181,8 +181,9 @@ public class BrandChangeRequestService {
         return normalized;
     }
 
+    /** 풀 수 없는 옛 값이면 null — 변경 요청으로 새 값을 다시 넣을 수 있어야 한다. */
     private String birthdateOf(Seller seller) {
-        return seller.getRepresentativeBirthdateEnc() == null ? null : cipher.decrypt(seller.getRepresentativeBirthdateEnc());
+        return cipher.decryptOrNull(seller.getRepresentativeBirthdateEnc());
     }
 
     private ChangeRequest getOwnedRequest(String sellerEmail, Long requestId) {

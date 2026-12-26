@@ -239,7 +239,7 @@ public class AdminSettlementDetailAssembler {
                 : payoutTransitions.currentAccount(s, p.getPayee());
         if (p.hasAccountSnapshot()) {
             bankName = p.getBankName();
-            accountNumber = p.getAccountNumberEnc() == null ? null : cipher.decrypt(p.getAccountNumberEnc());
+            accountNumber = cipher.decryptOrNull(p.getAccountNumberEnc());
             holder = p.getAccountHolder();
             source = "SNAPSHOT";
         } else if (p.getPayee() == SettlementPayee.PLATFORM) {
