@@ -243,10 +243,10 @@ class InicisSettlementPayoutGatewayTest {
     }
 
     @Test
-    @DisplayName("X-Request-ID — 호출마다 다른 값 · 매뉴얼 샘플 꼴(UUID-yyyyMMddHHmmssS · 54자 안팎)")
+    @DisplayName("X-Request-ID — 호출마다 다른 값 · 매뉴얼 샘플 꼴(UUID-yyyyMMddHHmmssSSS · 54자 고정)")
     void requestIdShape() {
         String id = InicisPayoutsClient.requestId();
-        assertThat(id).matches("^[0-9a-f-]{36}-\\d{15,17}$").isNotEqualTo(InicisPayoutsClient.requestId());
+        assertThat(id).matches("^[0-9a-f-]{36}-\\d{17}$").isNotEqualTo(InicisPayoutsClient.requestId());
     }
 
     @Test

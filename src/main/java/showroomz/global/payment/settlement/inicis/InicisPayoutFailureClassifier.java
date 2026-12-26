@@ -60,6 +60,11 @@ public final class InicisPayoutFailureClassifier {
     public static final String NOT_REGISTERED = "EM05";
     /** 「등록 불가능한 은행코드 입니다.」 */
     static final String UNSUPPORTED_BANK_CODE = "EM06";
+    /**
+     * 「성명 비교 검증에 실패했습니다.」 — 예금주 불일치. 매뉴얼 코드표에 없다. 같은 계좌로 틀린 예금주는 3003 · 맞는 예금주는 SA01 임을 운영 호출로
+     * 확인했다(2026-12-26 · Q7).
+     */
+    static final String HOLDER_MISMATCH_CODE = "3003";
     /** 헤더 · API 키 · 가맹점 · 위변조값 — 설정 · 계약 문제(운영자). EH01~05 · EM01 · EM02 · EM03. */
     static final Set<String> CONTRACT_CODES = Set.of("EH01", "EH02", "EH03", "EH04", "EH05", "EM01", "EM02", "EM03");
     /**
@@ -104,6 +109,9 @@ public final class InicisPayoutFailureClassifier {
         }
         if (UNSUPPORTED_BANK_CODE.equals(code)) {
             return UNSUPPORTED_BANK;
+        }
+        if (HOLDER_MISMATCH_CODE.equals(code)) {
+            return ACCOUNT_HOLDER_MISMATCH;
         }
         if (CONTRACT_CODES.contains(code)) {
             return PAYOUT_CONTRACT_BLOCKED;

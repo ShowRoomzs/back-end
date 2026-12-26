@@ -173,7 +173,7 @@ inicis:
     aml-precheck: ALERT                                # ALERT(안내만) | BLOCK(선보류) — Q8 답 전까지 ALERT(D-6)
     trim-on-shortfall: true                            # 14:00 잔액 부족이면 묶음 정리(D-9)
     startup-check: true                                # 기동 시 paycheck 1회(PG 만 · 스테이징은 조회 불가)
-    holder-verified-by-upsert: ${INICIS_PAYOUTS_HOLDER_VERIFIED:false}   # Q7 — upsert 가 예금주를 대조함이 확정돼야 PG 기동(D-5 · 런칭 차단)
+    holder-verified-by-upsert: ${INICIS_PAYOUTS_HOLDER_VERIFIED:false}   # Q7 — upsert 가 예금주를 대조함이 확정돼야 PG 기동(D-5) · 2026-12-26 운영 호출로 확인(불일치 = 3003) · 운영 env 에서 true
     test:
       assume-paid: ${INICIS_PAYOUTS_TEST_ASSUME_PAID:false}   # PG_TEST 전용(D-10) · PG 에서 true 면 기동 실패
 
