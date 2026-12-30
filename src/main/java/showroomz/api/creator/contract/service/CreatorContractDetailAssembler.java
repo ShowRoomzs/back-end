@@ -6,7 +6,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import showroomz.api.admin.contract.service.ContractDocumentStorage;
 import showroomz.api.creator.contract.dto.CreatorContractDetailResponse;
-import showroomz.api.creator.contract.type.CreatorFixedFeePaymentState;
 import showroomz.api.creator.contract.type.CreatorSettlementTiming;
 import showroomz.domain.connection.entity.Connection;
 import showroomz.domain.connection.repository.ConnectionRepository;
@@ -236,29 +235,14 @@ public class CreatorContractDetailAssembler {
                 option.unitReward());
     }
 
-    /**
-     * 고정 지급비(설계서 4-4) — 「체결완료 = <b>지급 전</b>」을 못박는 자리다.
-     * {@code fixed_fee_paid_at} 원시값은 내리지 않고 상태 enum만 내린다.
-     */
+    /** 고정 지급비(설계서 4-4) — 플랫폼은 직접 지급을 기록하지 않아 지급 여부를 내리지 않는다(수정요청 J-6). */
     private CreatorContractDetailResponse.FixedFee fixedFee(Contract contract) {
         return new CreatorContractDetailResponse.FixedFee(
                 contract.getFixedFeeAmount(),
                 contract.getFixedFeeTrigger(),
                 contract.getFixedFeeTrigger() == null ? null : contract.getFixedFeeTrigger().getLabel(),
                 contract.getFixedFeeTrigger() == null ? null : contract.getFixedFeeTrigger().getDescription(),
-                contractProperties.getFixedFeePaymentBusinessDays(),
-                null);
-    }
-
-    /** [기획 제외] 지급 상태는 내리지 않는다(수정요청 J-6) — 폐기 전 판정만 남긴다. */
-    CreatorFixedFeePaymentState wouldPaymentState(Contract contract) {
-        if (!contract.isObligationAlive()) {
-            // 계약이 성립하지 않아 지급 없음 — 종결 3종은 「지급 없음」으로만 표기한다(§27-5).
-            return CreatorFixedFeePaymentState.NONE;
-        }
-        return contract.getFixedFeePaidAt() == null
-                ? CreatorFixedFeePaymentState.NOT_YET
-                : CreatorFixedFeePaymentState.RECORDED_BY_BRAND;
+                contractProperties.getFixedFeePaymentBusinessDays());
     }
 
     /**

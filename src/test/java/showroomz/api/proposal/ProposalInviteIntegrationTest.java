@@ -166,7 +166,8 @@ class ProposalInviteIntegrationTest extends ProposalTestSupport {
         assertThat(request.getStatus()).isEqualTo(ConnectionRequestStatus.PENDING);
         assertThat(request.getMessage()).isEqualTo("꼭 같이 해요");
         assertThat(notificationRepository.findByDedupKey("connection-requested:" + request.getId())).isPresent();
-        verify(mailService).sendCreatorApprovalEmail(anyString(), any(), any(), eq(List.of("퓨어랩")));
+        verify(mailService).sendOnboardingResult(anyString(), org.mockito.ArgumentMatchers.argThat(
+                mail -> mail.plainBody().contains("도착한 제안\n퓨어랩 브랜드가 ")));
 
         String newCreatorToken = bearerToken(applicant.getUsername(), RoleType.CREATOR, applicant.getId());
         getAs("/v1/creator/connection-requests/" + request.getId(), newCreatorToken).andExpect(status().isOk())
@@ -190,6 +191,7 @@ class ProposalInviteIntegrationTest extends ProposalTestSupport {
 
         CreatorApplicationRejectRequest reject = new CreatorApplicationRejectRequest();
         reject.setRejectReasonType(CreatorRejectionReasonType.OTHER);
+        reject.setApplicantNotice("모집 분야와 맞지 않습니다.");
         applicationService.reject(applicationId, reject, brand.seller().getId());
 
         ProposalSend expired = sendRepository.findById(sendId).orElseThrow();
@@ -198,6 +200,10 @@ class ProposalInviteIntegrationTest extends ProposalTestSupport {
         assertThat(notificationRepository.findByDedupKey("proposal-answered:" + sendId)).isEmpty();
         mockMvc.perform(get(INVITES + code)).andExpect(jsonPath("$.state").value("CLOSED"));
         claim(code, applicant).andExpect(jsonPath("$.outcome").value("CLOSED"));
+
+        // 반려된 사람도 살아 있는 다른 제안 링크로는 바로 다시 신청할 수 있다(AF-25 — 재신청 대기 없음)
+        String again = textAt(invite(proposalId, Map.of("handle", "rose.day", "channel", "LINK")), "code");
+        claim(again, applicant).andExpect(jsonPath("$.outcome").value("NEED_APPLICATION"));
     }
 
     @Test

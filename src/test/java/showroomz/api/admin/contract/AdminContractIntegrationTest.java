@@ -303,9 +303,20 @@ class AdminContractIntegrationTest extends IntegrationTestSupport {
         assertThat(contracts.findById(c.getId()).orElseThrow().getStatus()).isEqualTo(ContractStatus.REVIEW_PENDING);
     }
 
+    /** AG-14 ④ — 새 칸이 생기기 전에 제출된 계약은 빈칸 계약서를 만들지 않고 빠진 칸을 알린다. */
+    @Test void incompleteContractIsNotRendered() throws Exception {
+        Contract c = contract(ContractStatus.REVIEW_PENDING);
+        c.updateAgreementTerms(null, false, null, null);
+        contracts.saveAndFlush(c);
+        mockMvc.perform(get(BASE + "/" + c.getId() + "/document-draft").header("Authorization", token)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CONTRACT_PDF_INCOMPLETE"))
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("게시 유지 기간")));
+        assertThat(documents.findByContractIdInTypeOrder(c.getId())).isEmpty();
+    }
+
     private Contract contract(ContractStatus status) {
         return contracts.saveAndFlush(Contract.builder().market(brand.market()).creator(creator).title("테스트 공구 " + (++sequence))
-                .contractNumber("CTR-20260923-" + sequence).status(status).reviewRequestedAt(now.minusDays(4))
+                .contractNumber("CTR-20260923-" + sequence).status(status).postRetentionDays(90).sampleProvided(false).reviewRequestedAt(now.minusDays(4))
                 .signatureRequestedAt(status == ContractStatus.SIGNING || status == ContractStatus.CONCLUSION_PENDING ? now.minusDays(3) : null)
                 .signatureDeadlineAt(now.plusDays(3)).brandSignedAt(status == ContractStatus.CONCLUSION_PENDING ? now.minusHours(1) : null)
                 .creatorSignedAt(status == ContractStatus.CONCLUSION_PENDING ? now.minusHours(2) : null)

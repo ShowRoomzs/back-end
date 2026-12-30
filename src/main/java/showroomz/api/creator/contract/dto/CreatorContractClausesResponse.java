@@ -32,10 +32,10 @@ public record CreatorContractClausesResponse(
     @Schema(description = "조항 1건")
     public record Clause(
             @Schema(example = "PRICE_POLICY") String code,
-            @Schema(description = "요약 카드 좌측 라벨", example = "가격 정책") String summaryTitle,
-            @Schema(description = "요약 카드 우측 문구") String summaryDescription,
-            @Schema(description = "전문 제목 — 문안 미확정 조항은 null", nullable = true) String fullTitle,
-            @Schema(description = "전문 본문 — 문안 미확정 조항은 null", nullable = true) String fullBody
+            @Schema(description = "요약 카드 좌측 라벨 — 앞 조의 요약에 묶인 조는 null(카드에 그리지 않는다)", example = "제7조 고정 지급비", nullable = true) String summaryTitle,
+            @Schema(description = "요약 카드 우측 문구 — 좌측 라벨과 함께 null", nullable = true) String summaryDescription,
+            @Schema(description = "전문 제목 — 옛 버전(1.0)의 일부 조항만 null", nullable = true) String fullTitle,
+            @Schema(description = "전문 본문 — 빈칸 [ ] 은 계약마다 채우는 칸이라 그대로 보여 준다. 옛 버전(1.0)의 일부 조항만 null", nullable = true) String fullBody
     ) {
     }
 }

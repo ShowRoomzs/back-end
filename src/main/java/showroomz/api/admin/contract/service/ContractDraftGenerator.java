@@ -75,7 +75,7 @@ public class ContractDraftGenerator {
 
     /**
      * 생성본이 지금 제출본의 것인지 — 제출 시각이 같아야 하고, <b>검토 대기 중이면 양식 버전도 지금 양식</b>이어야 한다.
-     * 배포 전 v0.3으로 만든 캐시를 운영자가 모두싸인에 올리지 않게 다음 다운로드 때 v1.5로 다시 만든다(61 수정계획 2-1 · D15).
+     * 옛 양식으로 만든 캐시를 운영자가 모두싸인에 올리지 않게 다음 다운로드 때 지금 양식으로 다시 만든다(61 수정계획 2-1 · D15).
      * 서명 진행 이후는 이미 보낸 파일이 원본이라 버전과 상관없이 그대로 쓴다.
      */
     public static boolean matchesSubmission(ContractDocument document, Contract c) {

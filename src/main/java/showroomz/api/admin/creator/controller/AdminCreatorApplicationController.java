@@ -64,9 +64,10 @@ public class AdminCreatorApplicationController implements AdminCreatorApplicatio
     @GetMapping("/{applicationId}/reject-preview")
     public ResponseEntity<CreatorRejectionNoticeResponse> previewRejectionNotice(
             @PathVariable("applicationId") Long applicationId,
-            @RequestParam("reasonType") CreatorRejectionReasonType reasonType) {
+            @RequestParam("reasonType") CreatorRejectionReasonType reasonType,
+            @RequestParam(value = "applicantNotice", required = false) String applicantNotice) {
         return ResponseEntity.ok(CreatorRejectionNoticeResponse.of(
-                creatorApplicationService.previewRejectionNotice(applicationId, reasonType)));
+                creatorApplicationService.previewRejectionNotice(applicationId, reasonType, applicantNotice)));
     }
 
     private Long requireAdminUserId(UserPrincipal principal) {

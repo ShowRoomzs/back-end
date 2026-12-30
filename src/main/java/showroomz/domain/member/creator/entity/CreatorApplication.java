@@ -20,8 +20,6 @@ import java.time.LocalDateTime;
 @Builder
 public class CreatorApplication extends BaseTimeEntity {
 
-    public static final int REAPPLY_COOLDOWN_DAYS = 14;
-
     /** 반려 정보 보관 기간 — 반려 처리 + N일 뒤 배치가 파기한다(확정 정책 · 2026-11-10). */
     public static final int REJECTION_RETENTION_DAYS = 14;
 
@@ -81,7 +79,11 @@ public class CreatorApplication extends BaseTimeEntity {
     @Column(name = "REJECT_REASON_DETAIL", length = 1000)
     private String rejectReasonDetail;
 
-    /** 반려 통지 메일 발송 성공 시각(58 계획 5-24) — 커밋 뒤 비동기 발송 결과를 따로 기록한다. */
+    /** 신청자에게 보낼 사유(AF-24) — 「기타」로 반려할 때만 있다. 내부 기록({@code rejectReasonDetail})과 달리 메일 · 로그인 화면에 나간다. */
+    @Column(name = "APPLICANT_NOTICE", length = 100)
+    private String applicantNotice;
+
+    /** 심사 결과(승인 · 반려) 메일 발송 성공 시각(58 계획 5-24 · AF-26 ⑤) — 커밋 뒤 비동기 발송 결과를 따로 기록한다. */
     @Column(name = "NOTICE_MAIL_SENT_AT")
     private LocalDateTime noticeMailSentAt;
 
@@ -144,7 +146,7 @@ public class CreatorApplication extends BaseTimeEntity {
         this.agreeMarketing = marketing;
     }
 
-    /** 반려 통지 메일 결과 — 성공 true · 실패 false · 기록 없음 null(이 기록 이전 반려 · 업무 이메일 없음 · 발송 중). */
+    /** 심사 결과 메일 — 성공 true · 실패 false · 기록 없음 null(처리 전 · 이 기록 이전 처리 · 업무 이메일 없음 · 발송 중). */
     public Boolean noticeSent() {
         if (noticeMailSentAt != null) {
             return true;
@@ -158,9 +160,11 @@ public class CreatorApplication extends BaseTimeEntity {
         this.processorEmail = processorEmail;
     }
 
-    public void reject(String rejectReasonType, String rejectReasonDetail, String rejectReason, String processorEmail) {
+    public void reject(String rejectReasonType, String applicantNotice, String rejectReasonDetail, String rejectReason,
+                       String processorEmail) {
         this.status = CreatorApplicationStatus.REJECTED;
         this.rejectReasonType = rejectReasonType;
+        this.applicantNotice = applicantNotice;
         this.rejectReasonDetail = rejectReasonDetail;
         this.rejectReason = rejectReason;
         this.processedAt = LocalDateTime.now();
@@ -187,11 +191,5 @@ public class CreatorApplication extends BaseTimeEntity {
 
     public boolean isPersonalDataPurged() {
         return personalDataPurgedAt != null;
-    }
-
-    /** 반려 처리일 기준 재신청 가능 일시 (처리일 없으면 신청일 기준) */
-    public LocalDateTime resolveReapplyAvailableAt() {
-        LocalDateTime rejectedAt = processedAt != null ? processedAt : getCreatedAt();
-        return rejectedAt.plusDays(REAPPLY_COOLDOWN_DAYS);
     }
 }

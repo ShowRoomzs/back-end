@@ -12,6 +12,8 @@ import showroomz.domain.market.entity.Market;
 import showroomz.domain.market.entity.MarketSns;
 import showroomz.domain.market.type.SnsType;
 import showroomz.domain.member.creator.type.CreatorBusinessType;
+import showroomz.global.error.exception.BusinessException;
+import showroomz.global.error.exception.ErrorCode;
 import showroomz.global.utils.KstDates;
 import showroomz.global.utils.RewardCalculator;
 
@@ -30,16 +32,17 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * 계약서 생성본 HTML — 양식 v1.5(생성규격 v1.5 §4 치환 변수 · §5 분기 2종). 템플릿은 {@code templates/contracts/draft.html}.
+ * 계약서 생성본 HTML — 양식 v1.6(생성규격 v1.6 §4 치환 변수 · §5 분기 2종). 템플릿은 {@code templates/contracts/draft.html}.
  * 계약의 지연 로딩 값(상품 · 옵션 · 판매자 · 마켓 SNS)을 읽으므로 트랜잭션 안에서 부른다({@link ContractDraftGenerator#prepare}).
  */
 @Component
 @RequiredArgsConstructor
 public class ContractPdfTemplate {
     /** 양식 버전 — 생성본({@code contract_document.template_version})에 남고, 검토 대기 건의 옛 캐시를 무효화한다. 양식을 바꾸면 올린다. */
-    public static final String VERSION = "v1.5";
-    /** 배포 전 계약처럼 새 칸이 비어 있을 때 — 운영자가 생성본에서 바로 알아보게 찍는다(61 수정계획 D15). */
-    static final String MISSING = "[미입력]";
+    public static final String VERSION = "v1.6";
+    /** 계약서에 남으면 안 되는 작업용 글자(생성규격 v1.6 · AG-14 ④) — 하나라도 있으면 만들지 않는다. */
+    private static final List<String> WORKING_MARKS = List.of("[미확정", "[미입력", "자문대기");
+    private static final String SCOPE_IN_NOTE = "제28조 비고에 적은 대로";
     private static final String UNDECIDED = "따로 정하지 않음";
     private static final String DASH = "—";
     private static final DateTimeFormatter LONG = DateTimeFormatter.ofPattern("yyyy년 MM월 dd일 HH:mm");
@@ -48,6 +51,7 @@ public class ContractPdfTemplate {
     private final TemplateEngine templates;
 
     public String render(Contract c) {
+        requireComplete(c);
         Map<String, String> values = new HashMap<>();
         var seller = c.getMarket().getSeller();
         var creator = c.getCreator();
@@ -56,8 +60,6 @@ public class ContractPdfTemplate {
         boolean secondary = Boolean.TRUE.equals(c.getSecondaryUseAllowed());
         put(values, "계약번호", c.getContractNumber());
         put(values, "제출본일시", format(c.getReviewRequestedAt(), LONG));
-        // 서명 기한은 운영자가 검토 승인(C1) 때 정한다 — 생성 시점엔 값이 없어 모두싸인 기한을 가리키는 문구로 둔다(생성규격 ⓙ 미결 · D5).
-        put(values, "서명기한", "전자서명 솔루션에 설정된 기한");
         put(values, "브랜드_상호", seller.getCompanyName());
         put(values, "브랜드_대표자", seller.getRepresentativeName());
         put(values, "브랜드_사업자등록번호", seller.getBusinessRegistrationNumber());
@@ -69,7 +71,6 @@ public class ContractPdfTemplate {
         put(values, "인플루언서_성명", creator.getRealName());
         put(values, "인플루언서_활동명", creator.getShowroomName());
         put(values, "인플루언서_사업자등록번호", business ? creator.getBusinessRegistrationNumber() : "해당 없음 (개인)");
-        put(values, "인플루언서_주소", "[미확정: 주소 수집 필요]"); // 생성규격 ⓚ 미결 — 온보딩에서 받지 않는다.
         put(values, "인플루언서_인스타그램", instagram(creator.getAccountId(), creator.getInstagramUrl()));
         put(values, "인플루언서_연락처", creator.getPhoneNumber());
         put(values, "인플루언서_이메일", creator.getBusinessEmail());
@@ -82,25 +83,49 @@ public class ContractPdfTemplate {
         put(values, "고정지급비_금액", number(c.getFixedFeeAmount()));
         put(values, "고정지급비_금액_한글", koreanAmount(c.getFixedFeeAmount() == null ? 0 : c.getFixedFeeAmount()));
         put(values, "고정지급비_지급시점", !hasFixedFee ? "해당 없음"
-                : c.getFixedFeeTrigger() == null ? MISSING : c.getFixedFeeTrigger().getPrintText());
+                : c.getFixedFeeTrigger().getPrintText());
         put(values, "게시_피드수", number(c.getContentFeedCount()));
         put(values, "게시_릴스수", number(c.getContentReelsCount()));
         put(values, "게시_스토리수", number(c.getContentStoryCount()));
         put(values, "게시완료기한", c.getContentDueDate() == null ? "" : c.getContentDueDate().format(DateTimeFormatter.ofPattern("yyyy년 MM월 dd일")));
-        put(values, "게시유지기간", c.getPostRetentionDays() == null ? MISSING : c.getPostRetentionDays() + "일");
+        put(values, "게시유지기간", c.getPostRetentionDays() + "일");
         put(values, "브랜드사전검수", Boolean.TRUE.equals(c.getBrandPreReview()) ? "있음" : "없음");
-        put(values, "샘플제공", c.getSampleProvided() == null ? MISSING : c.getSampleProvided() ? "제공" : "제공 안 함");
+        put(values, "샘플제공", Boolean.TRUE.equals(c.getSampleProvided()) ? "제공" : "제공 안 함");
         put(values, "샘플구성", !Boolean.TRUE.equals(c.getSampleProvided()) ? DASH : orUndecided(c.getSampleComposition()));
         put(values, "2차활용권", secondary ? "허용" : "불허");
         put(values, "2차활용기간", !secondary ? DASH
                 : c.getSecondaryUsePeriodType() == SecondaryUsePeriodType.FIXED ? c.getSecondaryUseMonths() + "개월" : "무기한");
-        put(values, "2차활용범위", secondary ? orUndecided(c.getSecondaryUseScope()) : DASH);
-        put(values, "비고", c.getNote() == null || c.getNote().isBlank() ? "없음" : c.getNote());
+        // 범위 입력칸은 없다 — 비고에 적은 내용을 가리킨다(생성규격 §4-4).
+        boolean hasNote = c.getNote() != null && !c.getNote().isBlank();
+        put(values, "2차활용범위", !secondary ? DASH : hasNote ? SCOPE_IN_NOTE : UNDECIDED);
+        put(values, "비고", hasNote ? c.getNote() : "없음");
         Context context = new Context(Locale.KOREAN);
         context.setVariable("values", values);
         context.setVariable("items", c.getItems().stream().map(this::item).toList());
         context.setVariable("hasFixedFee", hasFixedFee);
-        return templates.process("contracts/draft", context);
+        String html = templates.process("contracts/draft", context);
+        if (WORKING_MARKS.stream().anyMatch(html::contains)) {
+            throw new BusinessException(ErrorCode.CONTRACT_PDF_INCOMPLETE);
+        }
+        return html;
+    }
+
+    /** 새 칸이 생기기 전에 제출된 계약은 값이 비어 있다 — 빈칸이 찍힌 계약서가 서명으로 나가지 않게 만들지 않고 알린다. */
+    private static void requireComplete(Contract c) {
+        List<String> missing = new ArrayList<>();
+        if (c.hasFixedFee() && c.getFixedFeeTrigger() == null) {
+            missing.add("고정 지급비 지급 시점");
+        }
+        if (c.getPostRetentionDays() == null) {
+            missing.add("게시 유지 기간");
+        }
+        if (c.getSampleProvided() == null) {
+            missing.add("샘플 제공");
+        }
+        if (!missing.isEmpty()) {
+            throw new BusinessException(ErrorCode.CONTRACT_PDF_INCOMPLETE,
+                    "계약서에 비어 있는 칸이 있어 만들 수 없습니다: " + String.join(", ", missing) + ". 반려한 뒤 다시 제출받아 주세요.");
+        }
     }
 
     /**

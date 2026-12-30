@@ -100,7 +100,7 @@ public class ProductProcessingHistoryService {
                 product,
                 ProductProcessingHistoryType.HIDDEN,
                 previousStatus,
-                ProductDisplayStatus.HIDDEN,
+                product.getDisplayStatus(),
                 hideReasonType,
                 hideDetail,
                 null,
@@ -161,7 +161,8 @@ public class ProductProcessingHistoryService {
     }
 
     /**
-     * 브랜드 요청이 아닌 사유로 미진열된 상품이면 재검토 대기로 전환한다.
+     * 운영자가 미진열한(HIDDEN) 상품이면 재검토 대기로 전환한다. 브랜드 요청 미진열은 HIDE_REQUEST 라 해당하지 않는다(AG-3).
+     * 사유가 비어 있는 옛 미진열도 전환한다 — 브랜드가 직접 다시 진열할 수 없어, 검토로 올리지 않으면 풀 길이 없다.
      * 이력은 호출측에서 상품 정보 수정/재고 수정으로 기록한다.
      * @return 상태가 변경되었으면 true
      */
@@ -170,7 +171,7 @@ public class ProductProcessingHistoryService {
             return false;
         }
         ProductHideReasonType reason = product.getHideReasonType();
-        if (reason == null || !reason.triggersPendingReviewOnBrandEdit()) {
+        if (reason != null && !reason.triggersPendingReviewOnBrandEdit()) {
             return false;
         }
         product.setDisplayStatus(ProductDisplayStatus.PENDING_REVIEW);
@@ -185,17 +186,18 @@ public class ProductProcessingHistoryService {
     }
 
     /**
-     * 미진열(HIDDEN) 상태일 때만 가장 최근 미진열 이력을 반환합니다.
+     * 미진열(HIDDEN · HIDE_REQUEST) 상태일 때만 가장 최근 미진열 이력을 반환합니다.
      */
     @Transactional(readOnly = true)
     public ProductProcessingHistoryDto.LatestHideInfo getLatestHideInfo(Product product) {
-        if (product == null || product.getDisplayStatus() != ProductDisplayStatus.HIDDEN) {
+        if (product == null || (product.getDisplayStatus() != ProductDisplayStatus.HIDDEN
+                && product.getDisplayStatus() != ProductDisplayStatus.HIDE_REQUEST)) {
             return null;
         }
 
         return historyRepository
-                .findFirstByProduct_ProductIdAndHistoryTypeOrderByCreatedAtDesc(
-                        product.getProductId(), ProductProcessingHistoryType.HIDDEN)
+                .findFirstByProduct_ProductIdAndHistoryTypeInOrderByCreatedAtDescIdDesc(product.getProductId(),
+                        List.of(ProductProcessingHistoryType.HIDDEN, ProductProcessingHistoryType.HIDE_REQUESTED))
                 .map(this::toLatestHideInfo)
                 .orElseGet(() -> {
                     if (product.getHideReasonType() == null && !StringUtils.hasText(product.getHideDetail())) {

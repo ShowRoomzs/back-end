@@ -5,7 +5,7 @@ import showroomz.domain.proposal.service.ProposalInviteService;
 
 @Schema(description = "초대 이어받기 결과(61 설계서 6-4 · 7-7)")
 public record ProposalInviteClaimResponse(
-        @Schema(description = "NEED_APPLICATION · APPLICATION_PENDING · REQUEST_CREATED · THREAD_CARD · REJECTED_RECENTLY · CLOSED")
+        @Schema(description = "NEED_APPLICATION · APPLICATION_PENDING · REQUEST_CREATED · THREAD_CARD · CLOSED")
         ProposalInviteService.ClaimOutcome outcome,
         @Schema(description = "REQUEST_CREATED") Long requestId,
         @Schema(description = "THREAD_CARD") Long threadId,

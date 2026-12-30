@@ -263,8 +263,7 @@ class AdminCreatorLowerCardsIntegrationTest extends AdminCreatorTestSupport {
         JsonNode signing = byStatus.get("SIGNING");
         assertThat(signing.get("statusLabel").asText()).isEqualTo(ContractStatus.SIGNING.getLabel());
         assertThat(signing.get("marketName").asText()).isEqualTo("글로우랩");
-        for (String field : List.of("fixedFeeAmount", "fixedFeeTrigger", "fixedFeeTriggerLabel", "fixedFeeTriggerReachedAt",
-                "fixedFeePaidAt")) {
+        for (String field : List.of("fixedFeeAmount", "fixedFeeTrigger", "fixedFeeTriggerLabel", "fixedFeeTriggerReachedAt")) {
             assertThat(signing.get(field).isNull()).as(field).isTrue();
         }
 
@@ -275,12 +274,12 @@ class AdminCreatorLowerCardsIntegrationTest extends AdminCreatorTestSupport {
     }
 
     @Test
-    @DisplayName("[CT-02 · CT-03 · CT-04] 지급 시점 도래 — 게시물 승인 · 공구 종료 · 정산 지급 완료 시각(사실만) · 미도래 null · 지급 기록은 브랜드 자기 신고 그대로")
+    @DisplayName("[CT-02 · CT-03 · CT-04] 지급 시점 도래 — 게시물 승인 · 공구 종료 · 정산 지급 완료 시각(사실만) · 미도래 null · 지급 기록은 없다(J-6)")
     void fixedFeeTrigger() throws Exception {
         Long postContract = contractIdOf(groupBuy.getId());
         assertThat(row(postContract).get("fixedFeeTrigger").asText()).isEqualTo("POST_REGISTERED");
         assertThat(row(postContract).get("fixedFeeTriggerReachedAt").isNull()).isTrue();
-        assertThat(row(postContract).get("fixedFeePaidAt").isNull()).isTrue();
+        assertThat(row(postContract).has("fixedFeePaidAt")).isFalse();
 
         GroupBuyPost approved = seedPost(groupBuy.getId(), GroupBuyPostReviewStatus.APPROVED, false);
 
@@ -294,18 +293,13 @@ class AdminCreatorLowerCardsIntegrationTest extends AdminCreatorTestSupport {
         Long settledContract = contractIdOf(groupBuyIdOf(paidSettlement));
         jdbc.update("UPDATE contract SET fixed_fee_trigger = 'SETTLEMENT_COMPLETED' WHERE contract_id = ?", settledContract);
 
-        LocalDateTime brandPaid = LocalDateTime.now().minusHours(3).withNano(0);
-        jdbc.update("UPDATE contract SET fixed_fee_paid_at = ? WHERE contract_id = ?", brandPaid, postContract);
-
         JsonNode post = row(postContract);
         assertThat(post.get("fixedFeeAmount").asInt()).isEqualTo(300_000);
         assertThat(at(post.get("fixedFeeTriggerReachedAt"))).isEqualTo(approved.getReviewedAt());
-        assertThat(at(post.get("fixedFeePaidAt"))).isEqualTo(brandPaid);
 
         JsonNode ended = row(endedContract);
         assertThat(ended.get("fixedFeeTrigger").asText()).isEqualTo("GROUP_BUY_ENDED");
         assertThat(at(ended.get("fixedFeeTriggerReachedAt"))).isEqualTo(reload(endedBuy.getId()).getEndedAt());
-        assertThat(ended.get("fixedFeePaidAt").isNull()).isTrue();
         assertThat(ended.has("unpaid")).isFalse();
 
         JsonNode settled = row(settledContract);
@@ -524,7 +518,7 @@ class AdminCreatorLowerCardsIntegrationTest extends AdminCreatorTestSupport {
             if (approve) {
                 app.approve(processorEmail);
             } else {
-                app.reject("ETC", "자료 보완", "자료 보완", processorEmail);
+                app.reject("ETC", null, "자료 보완", "자료 보완", processorEmail);
             }
             return applications.save(app);
         });

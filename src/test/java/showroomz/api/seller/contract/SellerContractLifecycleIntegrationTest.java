@@ -238,17 +238,13 @@ class SellerContractLifecycleIntegrationTest extends SellerContractTestSupport {
     }
 
     @Test
-    @DisplayName("고정 지급비 지급 완료 기록은 폐기됐다(수정요청 J-6) — 버튼 없음 · 호출은 항상 409 · 이력도 없다")
-    void fixedFeePaymentRecordIsRetired() throws Exception {
+    @DisplayName("고정 지급비 지급 완료 기록은 삭제됐다(수정요청 J-6) — 응답에 버튼 권한 · 지급 시각이 없다")
+    void fixedFeePaymentRecordIsRemoved() throws Exception {
         long contractId = seedInStatus(ContractStatus.CONCLUDED).getId();
 
-        detail(contractId).andExpect(jsonPath("$.permissions.canRecordPayment").value(false));
-        recordFixedFeePayment(contractId).andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("CONTRACT_STATUS_CONFLICT"));
-
-        detail(contractId).andExpect(jsonPath("$.fixedFee.paidAt").doesNotExist());
-        assertThat(historyOf(contractId)).extracting(ContractHistory::getEventType)
-                .doesNotContain(ContractEventType.FIXED_FEE_PAID);
+        detail(contractId)
+                .andExpect(jsonPath("$.permissions.canRecordPayment").doesNotExist())
+                .andExpect(jsonPath("$.fixedFee.paidAt").doesNotExist());
     }
 
     // ── 재작성 ─────────────────────────────────────────────────────────────
@@ -493,7 +489,7 @@ class SellerContractLifecycleIntegrationTest extends SellerContractTestSupport {
         ResultActions result = detail(contractId).andExpect(status().isOk());
 
         List<String> allPermissions = List.of("canEdit", "canDelete", "canRequestReview", "canCancelRequest",
-                "canRequestResend", "canRecordPayment", "canDuplicate");
+                "canRequestResend", "canDuplicate");
         List<String> expectedTrue = List.of(allowed);
         for (String permission : allPermissions) {
             result.andExpect(jsonPath("$.permissions." + permission).value(expectedTrue.contains(permission)));

@@ -282,17 +282,18 @@ public interface AdminCreatorApplicationControllerDocs {
                     "**처리 내용:**\n" +
                     "- 지원서 상태를 `REJECTED`로 변경\n" +
                     "- 처리 운영자 이메일을 지원서·이력에 저장\n" +
-                    "- 반려 사유 저장 (이메일 미발송)\n" +
-                    "- 개인정보 파기: 신청서의 실명·생년월일·팔로워 수·업무용 이메일·약관 동의 이력 삭제, 신청 연락처는 일방향 해시만 보존\n" +
-                    "- 신청자는 반려 처리일로부터 14일 이후 재신청 가능\n\n" +
+                    "- 신청서의 업무 이메일로 반려 안내 메일 발송 — 결과는 상세의 `noticeSent`\n" +
+                    "- 신청 정보는 14일 보관한 뒤 자동 파기(연락처는 일방향 해시만 보존)\n" +
+                    "- 신청자는 **대기 기간 없이 바로** 새 신청서로 다시 신청할 수 있다(AF-25)\n\n" +
                     "**요청 필드:**\n" +
                     "- `rejectReasonType`: 반려 사유 유형 (필수)\n" +
-                    "- `rejectReasonDetail`: 상세 반려 사유 (선택, `OTHER` 선택 시 권장)\n\n" +
+                    "- `applicantNotice`: 신청자에게 보낼 사유(최대 100자). `OTHER` 일 때 **필수**, 다른 사유에 보내면 400\n" +
+                    "- `rejectReasonDetail`: 상세 사유 — 내부 기록. 신청자에게 보내지 않는다 (선택)\n\n" +
                     "**`rejectReasonType` 목록:**\n" +
                     "- `CHANNEL_PERFORMANCE_UNVERIFIABLE`: 채널 실적 확인 불가\n" +
                     "- `IDENTITY_INFO_MISMATCH`: 본인 인증 정보 불일치\n" +
                     "- `SUSPECTED_FAKE_FOLLOWERS`: 허위 팔로워 의심\n" +
-                    "- `OTHER`: 기타 (`rejectReasonDetail` 선택 입력)\n\n" +
+                    "- `OTHER`: 기타 — 신청자에게는 「기타」 대신 `applicantNotice` 가 보인다\n\n" +
                     "**권한:** ADMIN\n" +
                     "**요청 헤더:** Authorization: Bearer {accessToken}"
     )
@@ -368,7 +369,8 @@ public interface AdminCreatorApplicationControllerDocs {
                                     name = "기타 사유 (상세 입력)",
                                     value = "{\n" +
                                             "  \"rejectReasonType\": \"OTHER\",\n" +
-                                            "  \"rejectReasonDetail\": \"제출하신 인스타그램 계정이 비공개 상태입니다.\"\n" +
+                                            "  \"applicantNotice\": \"활동 채널이 신청자 본인 계정인지 확인되지 않았습니다.\",\n" +
+                                            "  \"rejectReasonDetail\": \"본인 확인 요청 메일에 답이 없음\"\n" +
                                             "}"
                             )
                     }
@@ -390,10 +392,10 @@ public interface AdminCreatorApplicationControllerDocs {
     @Operation(
             summary = "반려 통지 미리보기",
             description = "C1 모달의 「신청자 통지 미리보기」(1021 결정 노트 기-36).\n\n"
-                    + "- 신청자에게는 **정형 사유(통지 라벨)** · 반려일 · 재신청 가능일(반려일 + 14일)만 이메일로 간다\n"
+                    + "- 신청자에게는 **정형 사유(통지 라벨)** 만 간다. 「기타」면 `applicantNotice` 로 보낸 글이 그 자리에 들어간다(AF-24)\n"
                     + "- 상세 사유는 내부 기록 — 미리보기 · 메일에 담기지 않는다\n"
                     + "- 「허위 팔로워 의심」은 통지에서 「채널 운영 기준 미충족」으로 보낸다\n\n"
-                    + "반려 처리(`POST …/reject`)가 커밋되면 같은 문안으로 업무 이메일에 발송한다(발송 뒤 업무 이메일은 파기)."
+                    + "반려 처리(`POST …/reject`)가 커밋되면 같은 문안으로 업무 이메일에 발송한다."
     )
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "미리보기",
@@ -404,5 +406,6 @@ public interface AdminCreatorApplicationControllerDocs {
     })
     ResponseEntity<CreatorRejectionNoticeResponse> previewRejectionNotice(
             @Parameter(description = "지원서 ID", example = "12") Long applicationId,
-            @Parameter(description = "반려 사유 코드", example = "SUSPECTED_FAKE_FOLLOWERS") CreatorRejectionReasonType reasonType);
+            @Parameter(description = "반려 사유 코드", example = "SUSPECTED_FAKE_FOLLOWERS") CreatorRejectionReasonType reasonType,
+            @Parameter(description = "신청자에게 보낼 사유 — `OTHER` 일 때만 쓴다. 비어 있으면 「기타」로 보인다") String applicantNotice);
 }

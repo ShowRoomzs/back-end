@@ -457,6 +457,7 @@ public class ProductRepositoryImpl implements ProductRepositoryCustom {
             where.and(
                     product.name.containsIgnoreCase(k)
                             .or(product.productNumber.containsIgnoreCase(k))
+                            .or(product.sellerProductCode.containsIgnoreCase(k))
                             .or(market.marketName.containsIgnoreCase(k))
             );
         }

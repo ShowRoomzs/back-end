@@ -210,7 +210,7 @@ public final class AdminContractDto {
                            Long sizeBytes,
                            LocalDateTime uploadedAt, LocalDateTime sourceReviewRequestedAt,
                            @Schema(description = "생성본(GENERATED_DRAFT)을 만든 계약서 양식 버전 — 업로드 문서 · 배포 전 생성본은 null",
-                                   example = "v1.5", nullable = true)
+                                   example = "v1.6", nullable = true)
                            String templateVersion) {}
     /**
      * 운영자 계약 취소의 요청 · 처리(C6 모달 · 취소 계약 우측 레일). 운영자 취소가 아니면 블록 자체가 null이다.

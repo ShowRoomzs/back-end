@@ -421,9 +421,8 @@ class AdminChangeRequestIntegrationTest extends IntegrationTestSupport {
             assertThat(approved.getProcessedBy()).isEqualTo(operator.getId());
             assertThat(approved.getProcessedAt()).isNotNull();
 
-            verify(mailService).sendChangeRequestApprovedEmail(
-                    eq("brand@showroomz.test"), eq(approved.getRequestCode()),
-                    eq("대표자명, 대표자 생년월일, 사업장 주소"), any(LocalDateTime.class));
+            // 결과 안내는 센터 안 알림으로만 간다 — 메일은 보내지 않는다(AF-26 ④)
+            org.mockito.Mockito.verifyNoInteractions(mailService);
         }
 
         @Test
@@ -459,7 +458,7 @@ class AdminChangeRequestIntegrationTest extends IntegrationTestSupport {
             assertThat(market.getMarketName()).isEqualTo(BRAND_NAME);
             assertThat(changeRequestRepository.findById(requestId).orElseThrow().getStatus())
                     .isEqualTo(ChangeRequestStatus.PENDING);
-            verify(mailService, never()).sendChangeRequestApprovedEmail(anyString(), anyString(), anyString(), any());
+            org.mockito.Mockito.verifyNoInteractions(mailService);
         }
 
         @Test
@@ -530,9 +529,7 @@ class AdminChangeRequestIntegrationTest extends IntegrationTestSupport {
             assertThat(sellerRepository.findById(brand.seller().getId()).orElseThrow().getRepresentativeName())
                     .isEqualTo("김대표");
 
-            verify(mailService).sendChangeRequestRejectedEmail(
-                    eq("brand@showroomz.test"), eq(rejected.getRequestCode()), any(LocalDateTime.class),
-                    eq("변경 사유 불충분"), eq(null));
+            org.mockito.Mockito.verifyNoInteractions(mailService);
         }
 
         @Test

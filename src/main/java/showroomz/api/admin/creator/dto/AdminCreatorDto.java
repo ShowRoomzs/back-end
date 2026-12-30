@@ -286,8 +286,7 @@ public final class AdminCreatorDto {
             @Schema(description = "고정 지급비 — null 이면 「없음」") Integer fixedFeeAmount,
             FixedFeeTrigger fixedFeeTrigger,
             String fixedFeeTriggerLabel,
-            @Schema(description = "지급 시점 도래 시각(사실) — 미도래면 null") LocalDateTime fixedFeeTriggerReachedAt,
-            @Schema(description = "브랜드 지급 기록(자기 신고) — 없으면 null. 플랫폼은 보증하지 않는다") LocalDateTime fixedFeePaidAt) {
+            @Schema(description = "지급 시점 도래 시각(사실) — 미도래면 null") LocalDateTime fixedFeeTriggerReachedAt) {
     }
 
     public record ConnectionList(long total, List<ConnectionRow> content) {

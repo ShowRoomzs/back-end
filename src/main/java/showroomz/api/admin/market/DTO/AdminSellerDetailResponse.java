@@ -64,6 +64,10 @@ public class AdminSellerDetailResponse {
     @Schema(description = "반려 상세 사유 (반려 시, 선택)", example = "사업자 등록증이 흐릿합니다.")
     private String rejectionReasonDetail;
 
+    @Schema(description = "승인 · 반려 결과 메일 — true 발송 성공 · false 발송 실패(재발송하지 않는다 · 신청자에게 따로 연락) · "
+            + "null 기록 없음(처리 전 · 이 기능 이전 처리 · 발송 중)", nullable = true)
+    private Boolean noticeSent;
+
     @Schema(description = "사업자 구분", example = "개인사업자")
     private String businessType;
 

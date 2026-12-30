@@ -458,7 +458,7 @@ public class CreatorBasicInfoDto {
         @Schema(example = "사업자등록증_뷰티소연.pdf")
         private String evidenceFileName;
 
-        @Schema(description = "바이트 — 최대 10MB", example = "1258291")
+        @Schema(description = "바이트 — 최대 5MB", example = "1258291")
         private Long evidenceFileSize;
 
         @Schema(description = "T7(BUSINESS) 필수 — 과세유형(12-10 2-1). T8 이면 무시", example = "GENERAL", nullable = true)
@@ -515,7 +515,7 @@ public class CreatorBasicInfoDto {
         @Schema(example = "사업자등록증명_뷰티소연.pdf")
         private String evidenceFileName;
 
-        @Schema(description = "바이트 — 최대 10MB", example = "1258291")
+        @Schema(description = "바이트 — 최대 5MB", example = "1258291")
         private Long evidenceFileSize;
 
         public void setTargetTaxType(showroomz.domain.member.creator.type.CreatorTaxType targetTaxType) {

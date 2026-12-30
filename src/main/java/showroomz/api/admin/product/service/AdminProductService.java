@@ -23,6 +23,7 @@ import showroomz.domain.product.entity.ProductImage;
 import showroomz.domain.product.entity.ProductOption;
 import showroomz.domain.product.repository.ProductRepository;
 import showroomz.domain.product.repository.ProductVariantRepository;
+import showroomz.domain.product.service.ProductDisplayPolicy;
 import showroomz.domain.product.type.ProductDisplayStatus;
 import showroomz.domain.product.type.ProductGroupBuyStatus;
 import showroomz.domain.product.type.ProductHideReasonType;
@@ -43,10 +44,14 @@ import java.util.stream.Collectors;
 @Transactional
 public class AdminProductService {
 
+    /** 알림 본문 열 길이(notification.body). */
+    private static final int NOTIFICATION_BODY_MAX = 500;
+
     private final ProductRepository productRepository;
     private final ProductVariantRepository productVariantRepository;
     private final ProductProcessingHistoryService processingHistoryService;
     private final NotificationPublisher notificationPublisher;
+    private final ProductDisplayPolicy displayPolicy;
     private final ProductNoticeViews noticeViews;
 
     /**
@@ -336,10 +341,12 @@ public class AdminProductService {
             throw new BusinessException(ErrorCode.PRODUCT_ALREADY_DELETED);
         }
 
-        applyDisplayStatusChange(product, request.getDisplayStatus(), request.getHideReasonType(),
+        boolean changed = applyDisplayStatusChange(product, request.getDisplayStatus(), request.getHideReasonType(),
                 request.getHideDetail(), adminSellerId);
-        productRepository.save(product);
-        notifyBrand(product);
+        if (changed) {
+            productRepository.save(product);
+            notifyBrand(product);
+        }
 
         return AdminProductDto.UpdateDisplayStatusResponse.builder()
                 .productId(product.getProductId())
@@ -373,10 +380,12 @@ public class AdminProductService {
 
         List<Long> processed = new ArrayList<>();
         for (Product product : products) {
-            applyDisplayStatusChange(product, request.getDisplayStatus(), request.getHideReasonType(),
+            boolean changed = applyDisplayStatusChange(product, request.getDisplayStatus(), request.getHideReasonType(),
                     request.getHideDetail(), adminSellerId);
-            productRepository.save(product);
-            notifyBrand(product);
+            if (changed) {
+                productRepository.save(product);
+                notifyBrand(product);
+            }
             processed.add(product.getProductId());
         }
 
@@ -388,21 +397,28 @@ public class AdminProductService {
                 .build();
     }
 
-    /** 파트너 알림 「상품 › 직권 미진열」(16 알림 표) — 상품 수정 화면으로 간다. */
+    /** 파트너 알림 「상품 › 직권 미진열」(16 알림 표) — 상품 수정 화면으로 간다. 미진열이면 사유와 상세 사유를 싣는다(AG-5 · 약관 제11조③). */
     private void notifyBrand(Product product) {
         if (product.getMarket() == null) {
             return;
         }
-        boolean hidden = product.getDisplayStatus() == ProductDisplayStatus.HIDDEN;
+        boolean hidden = product.getDisplayStatus() != ProductDisplayStatus.DISPLAY;
         notificationPublisher.publish(NotificationCommand.toSeller(product.getMarket().getId(),
                         hidden ? NotificationType.PRODUCT_UNLISTED_BY_ADMIN : NotificationType.PRODUCT_RELISTED_BY_ADMIN)
                 .actorType(NotificationActorType.OPERATOR)
                 .title(hidden ? "상품이 노출 중지됐어요" : "상품 노출이 다시 시작됐어요")
-                .body(product.getName() + (hidden ? " · 사유를 확인해 주세요" : ""))
+                .body(hidden ? hiddenBody(product) : product.getName())
                 .targetType(NotificationTargetType.PRODUCT).targetId(product.getProductId()).build());
     }
 
-    private void applyDisplayStatusChange(
+    private static String hiddenBody(Product product) {
+        String body = product.getName() + " · 사유: " + product.getHideReasonType().getDescription()
+                + (product.getHideDetail() == null ? "" : " — " + product.getHideDetail());
+        return body.length() <= NOTIFICATION_BODY_MAX ? body : body.substring(0, NOTIFICATION_BODY_MAX - 1) + "…";
+    }
+
+    /** @return 상태가 실제로 바뀌었는지 — 그대로면 이력도 알림도 남기지 않는다 */
+    private boolean applyDisplayStatusChange(
             Product product,
             ProductDisplayStatus next,
             ProductHideReasonType hideReasonType,
@@ -418,25 +434,31 @@ public class AdminProductService {
 
         // 이미 동일 상태면 이력 저장 없이 성공 처리 (멱등)
         if (next == previous) {
-            return;
+            return false;
         }
 
         if (next == ProductDisplayStatus.HIDDEN) {
             if (hideReasonType == null) {
                 throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE, "미진열 처리 시 hideReasonType은 필수입니다.");
             }
-            product.setDisplayStatus(ProductDisplayStatus.HIDDEN);
+            ProductDisplayStatus hiddenStatus = displayPolicy.hiddenStatusFor(hideReasonType);
+            if (hiddenStatus == previous) {
+                return false;
+            }
+            product.setDisplayStatus(hiddenStatus);
             product.setHideReasonType(hideReasonType);
             product.setHideDetail(hideDetail != null && !hideDetail.isBlank() ? hideDetail.trim() : null);
             processingHistoryService.recordHidden(
                     product, previous, hideReasonType, product.getHideDetail(), adminSellerId);
-            return;
+            return true;
         }
 
+        displayPolicy.requireAdminRedisplayable(product);
         product.setDisplayStatus(ProductDisplayStatus.DISPLAY);
         product.setHideReasonType(null);
         product.setHideDetail(null);
         processingHistoryService.recordRedisplayed(product, previous, adminSellerId);
+        return true;
     }
 
     private String buildMessage(ProductDisplayStatus status, int count) {

@@ -89,8 +89,7 @@ public class Contract extends BaseTimeEntity {
     @Column(name = "fixed_fee_notice_agreed_at")
     private LocalDateTime fixedFeeNoticeAgreedAt;
 
-    @Column(name = "fixed_fee_paid_at")
-    private LocalDateTime fixedFeePaidAt;
+    // fixed_fee_paid_at 컬럼은 매핑하지 않는다 — 지급 기록 폐기(수정요청 J-6) · 옛 값은 DB 에만 남긴다.
 
     @Column(name = "content_feed_count")
     private Integer contentFeedCount;
@@ -419,11 +418,6 @@ public class Contract extends BaseTimeEntity {
     /** 취소 결과 카드를 붙인 채널 — 요청자에서 서버가 유도한 값이다. 운영자가 고르지 않는다(36 설계 6절). */
     public void recordCancelRequestThread(Long threadId) {
         this.cancelRequestThreadId = threadId;
-    }
-
-    /** 고정 지급비 [지급 완료 기록](B5a) — 되돌리는 경로는 만들지 않는다(설계서 미결 #4). */
-    public void applyFixedFeePaid(LocalDateTime now) {
-        this.fixedFeePaidAt = now;
     }
 
     public boolean hasFixedFee() {

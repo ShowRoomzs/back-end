@@ -20,7 +20,6 @@ import showroomz.domain.market.repository.MarketRepository;
 import showroomz.domain.member.seller.entity.Seller;
 import showroomz.global.error.exception.BusinessException;
 import showroomz.global.error.exception.ErrorCode;
-import showroomz.global.service.MailService;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -43,8 +42,6 @@ class AdminChangeRequestServiceTest {
     private MarketRepository marketRepository;
     @Mock
     private SellerRepository sellerRepository;
-    @Mock
-    private MailService mailService;
 
     private AdminChangeRequestService adminChangeRequestService;
 
@@ -62,7 +59,7 @@ class AdminChangeRequestServiceTest {
                 // PG 파트너 동기화 빈 없음 — 승인 뒤 훅은 ifAvailable 로 조용히 건너뛴다. 인플루언서 전략은 통합 테스트가 본다.
                 List.of(new BrandChangeRequestApplier(new org.springframework.beans.factory.support.DefaultListableBeanFactory()
                         .getBeanProvider(showroomz.domain.settlement.service.SettlementPartnerSyncService.class),
-                        marketRepository, mailService,
+                        marketRepository,
                         org.mockito.Mockito.mock(showroomz.domain.notification.service.NotificationPublisher.class))));
     }
 

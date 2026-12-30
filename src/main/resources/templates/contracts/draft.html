@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <!--
-  SHOWROOMZ 공동구매 계약서 — 양식 v1.5(변호사 완성본 2026.11 + 대표 확정 2026.12.04 · 12.10 · 12.20).
-  문안 원본: dev/SHOWROOMZ_개발전달_1220/…/4_계약_약관_정책/SHOWROOMZ_공동구매_계약서_양식_v1_5.html · 치환 규격: 같은 폴더 생성규격 v1.5.
+  SHOWROOMZ 공동구매 계약서 — 양식 v1.6(변호사 완성본 2026.11 + 대표 확정 2026.12.04 · 12.10 · 12.20 · 12.22).
+  문안 원본: dev/SHOWROOMZ_개발전달_1226/5_계약_약관_정책/SHOWROOMZ_공동구매_계약서_양식_v1_6.html · 치환 규격: 같은 폴더 생성규격 v1.6.
   조문은 원문 그대로 두고 [ ] 빈칸만 values · items 로 채운다. 분기는 2종(고정 지급비 0원 · 비사업자)뿐이다(생성규격 §5).
   양식을 바꾸면 ContractPdfTemplate.VERSION 을 올린다 — 검토 대기 건의 옛 생성본 캐시가 그 값으로 무효화된다.
 -->
 <html lang="ko" xmlns:th="http://www.thymeleaf.org">
 <head>
 <meta charset="UTF-8"/>
-<title>SHOWROOMZ 공동구매 계약서 양식 v1.5</title>
+<title>SHOWROOMZ 공동구매 계약서 양식 v1.6</title>
 <style>
 *{box-sizing:border-box}
 html,body{background:#fff}
@@ -70,7 +70,7 @@ td.memo{white-space:pre-line}
     <tr><td class="lab">상호 / 성명</td><td th:text="${values['브랜드_상호']}"></td><td th:text="${values['인플루언서_성명']}"></td></tr>
     <tr><td class="lab">대표자 / 활동명</td><td th:text="${values['브랜드_대표자']}"></td><td th:text="${values['인플루언서_활동명']}"></td></tr>
     <tr><td class="lab">사업자등록번호</td><td th:text="${values['브랜드_사업자등록번호']}"></td><td th:text="${values['인플루언서_사업자등록번호']}"></td></tr>
-    <tr><td class="lab">주소</td><td th:text="${values['브랜드_주소']}"></td><td th:text="${values['인플루언서_주소']}"></td></tr>
+    <tr><td class="lab">주소</td><td th:text="${values['브랜드_주소']}"></td><td>—</td></tr>
     <tr><td class="lab">SNS 계정</td><td th:text="${values['브랜드_SNS']}"></td><td th:text="${values['인플루언서_인스타그램']}"></td></tr>
     <tr><td class="lab">연락처</td><td><span th:text="${values['브랜드_담당자명']}"></span> · <span th:text="${values['브랜드_연락처']}"></span><br/><span th:text="${values['브랜드_이메일']}"></span></td>
         <td><span th:text="${values['인플루언서_연락처']}"></span><br/><span th:text="${values['인플루언서_이메일']}"></span></td></tr>
@@ -82,7 +82,7 @@ td.memo{white-space:pre-line}
 <h2 class="art">제2조 (당사자와 플랫폼의 지위)</h2>
 <ol class="cl"><li>본 계약의 당사자는 갑과 을이다. 플랫폼을 운영하는 쇼룸즈는 통신판매중개자로서 본 계약의 당사자가 아니다.</li><li>갑은 소비자와 매매계약을 체결하는 판매자이고, 을은 상품을 추천하는 콘텐츠를 제작 및 게시하는 추천인이다.</li><li>갑과 을 사이에서 상품의 품질 · 하자, 배송 및 표시 · 광고에 대한 책임은 갑이 진다. 다만 제13조 제3항 및 제14조 제3항에 따라 을이 책임지는 부분은 그러하지 아니하다.</li><li>제3항은 갑과 을 사이의 책임 분담을 정한 것이며, 관계 법령에 따라 플랫폼이 소비자에게 지는 의무에는 영향을 미치지 아니한다.</li></ol>
 <h2 class="art">제3조 (계약의 성립)</h2>
-<ol class="cl"><li>본 계약은 갑과 을이 모두 전자서명을 마친 때에 성립한다.</li><li><span th:text="${values['서명기한']}"></span>까지 어느 한쪽이라도 서명하지 아니하면 본 계약은 성립하지 아니하며, 갑과 을은 이를 이유로 서로 책임을 묻지 아니한다.</li></ol>
+<ol class="cl"><li>본 계약은 갑과 을이 모두 전자서명을 마친 때에 성립한다.</li><li>전자서명 요청에 적힌 기한까지 어느 한쪽이라도 서명하지 아니하면 본 계약은 성립하지 아니하며, 갑과 을은 이를 이유로 서로 책임을 묻지 아니한다.</li></ol>
 <h2 class="art">제4조 (공동구매 기간)</h2>
 <ol class="cl"><li>공동구매명: <span th:text="${values['공구명']}"></span></li><li>기간: <span th:text="${values['공구_시작일시']}"></span>부터 <span th:text="${values['공구_종료일시']}"></span>까지</li></ol>
 <h2 class="art">제5조 (대상 상품)</h2>

@@ -484,7 +484,7 @@ public interface CreatorBasicInfoControllerDocs {
                     반영한다. 예금주는 받지 않는다.
 
                     **흐름**
-                    1. 통장 사본을 `POST /v1/creator/images?type=CREATOR_DOCUMENT`(jpg · jpeg · png · pdf · 10MB)로 먼저 올린다.
+                    1. 통장 사본을 `POST /v1/creator/images?type=CREATOR_DOCUMENT`(jpg · jpeg · png · pdf · 5MB)로 먼저 올린다.
                     2. 확인 모달(T6)의 재료는 `GET …/settlement-account/change-impact`.
                     3. 이 API 로 요청 — 응답의 `pendingAccountChange` 에 요청 번호 · 은행 · 마스킹 계좌 · 보류 지급이 실린다. `account` 는 **기존 계좌 그대로**다.
                     4. 운영자 승인 → 새 계좌로 바뀌고 PG 계좌 실존 확인(`verification.status = VERIFYING` → `VERIFIED` · `FAILED`)이 이어진다.
@@ -591,7 +591,7 @@ public interface CreatorBasicInfoControllerDocs {
                       반려 · 취소되면 바로 다시 요청할 수 있다.
                     - `BUSINESS` 인데 `taxType` 이 없으면 400 `CREATOR_TAX_TYPE_REQUIRED`. 승인되면 과세유형도 함께 반영된다(확인 완료 상태).
                     - 적용 기준은 **정산 확정일에 승인된 값**이다(12-10 2-3 · 소급 없음).
-                    - 증빙은 `POST /v1/creator/images?type=CREATOR_DOCUMENT`(jpg · jpeg · png · pdf · 10MB)로 먼저 올리고 URL · 파일명 · 크기를 싣는다.
+                    - 증빙은 `POST /v1/creator/images?type=CREATOR_DOCUMENT`(jpg · jpeg · png · pdf · 5MB)로 먼저 올리고 URL · 파일명 · 크기를 싣는다.
                     - 주민등록번호 원문은 암호화해 요청 행에만 두고 처리(승인 · 반려 · 취소) 즉시 지운다. 응답 · 로그에 원문이 없다(배너는 `900101-*******`).
                     - 변경 사유 입력은 받지 않는다(시안에 입력란 없음). 상호 · 대표자도 받지 않는다 — 운영자가 등록증에서 읽는다.
                     - 요청 코드 `CHG-{연도}-{4자리}` 는 브랜드 변경 요청과 같은 순번을 쓴다.
@@ -661,10 +661,10 @@ public interface CreatorBasicInfoControllerDocs {
                                             { "code": "CREATOR_WITHDRAWN", "message": "탈퇴한 인플루언서입니다. 조치할 수 없습니다." }
                                             """)
                             })),
-            @ApiResponse(responseCode = "413", description = "증빙 10MB 초과 — FILE_SIZE_EXCEEDED",
+            @ApiResponse(responseCode = "413", description = "증빙 5MB 초과 — FILE_SIZE_EXCEEDED",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class),
                             examples = @ExampleObject(value = """
-                                    { "code": "FILE_SIZE_EXCEEDED", "message": "파일 크기가 10MB를 초과했습니다. 10MB 이하의 파일을 선택해 주세요." }
+                                    { "code": "FILE_SIZE_EXCEEDED", "message": "파일 크기가 5MB를 초과했습니다. 5MB 이하의 파일을 선택해 주세요." }
                                     """)))
     })
     ResponseEntity<CreatorBasicInfoDto.BusinessTypeChangeCreated> requestBusinessTypeChange(
@@ -726,7 +726,7 @@ public interface CreatorBasicInfoControllerDocs {
                                               "message": "사업자 여부 변경 요청(TO_INDIVIDUAL)이 확인 중이에요. 처리된 뒤 요청할 수 있어요." }
                                             """)
                             })),
-            @ApiResponse(responseCode = "413", description = "증빙 10MB 초과 — FILE_SIZE_EXCEEDED",
+            @ApiResponse(responseCode = "413", description = "증빙 5MB 초과 — FILE_SIZE_EXCEEDED",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class)))
     })
     ResponseEntity<CreatorBasicInfoDto.BusinessTypeChangeCreated> requestTaxTypeChange(

@@ -94,7 +94,7 @@ public class ProposalInviteService {
 
     public enum ViewState { OPEN, CLAIMED_BY_OTHER, CLOSED }
 
-    public enum ClaimOutcome { NEED_APPLICATION, APPLICATION_PENDING, REQUEST_CREATED, THREAD_CARD, REJECTED_RECENTLY, CLOSED }
+    public enum ClaimOutcome { NEED_APPLICATION, APPLICATION_PENDING, REQUEST_CREATED, THREAD_CARD, CLOSED }
 
     public record RegisteredCreator(Long creatorId, String showroomName, String relation) {
     }
@@ -239,7 +239,8 @@ public class ProposalInviteService {
     // ── 로그인 뒤 이어받기 ───────────────────────────────────────────────
 
     /**
-     * 이어받기(6-4) — 갈래는 신청 API 의 판정 순서와 같다(이미 인플루언서 → 심사 중 신청 → 반려 뒤 14일 → 신청 필요). 멱등.
+     * 이어받기(6-4) — 갈래는 신청 API 의 판정 순서와 같다(이미 인플루언서 → 심사 중 신청 → 신청 필요). 멱등.
+     * 반려된 적이 있어도 링크가 살아 있으면 신청 필요다(AF-25). 심사 반려로 닫힌 제안은 링크도 닫혀 CLOSED 로 끝난다.
      */
     @Transactional
     public ClaimResult claim(String rawCode, Users user, LocalDateTime now) {
@@ -264,18 +265,6 @@ public class ProposalInviteService {
             link.claim(user.getId(), now);
             bindToApplication(r, pending.get(), user.getId(), now);
             return ClaimResult.of(ClaimOutcome.APPLICATION_PENDING);
-        }
-        Optional<CreatorApplication> rejected = applicationRepository.findTopByUser_IdAndStatusOrderByCreatedAtDesc(user.getId(),
-                CreatorApplicationStatus.REJECTED);
-        if (rejected.isPresent() && now.isBefore(rejected.get().resolveReapplyAvailableAt())) {
-            if (link.isDedicated() && r.send() != null) {
-                ProposalSend send = sendService.lockSend(r.send().getId());
-                if (send.isWaiting()) {
-                    send.expire(ProposalExpireReason.APPLICATION_REJECTED, now);
-                }
-                link.close(InviteLinkClosedReason.SEND_ENDED, now);
-            }
-            return ClaimResult.of(ClaimOutcome.REJECTED_RECENTLY);
         }
         link.claim(user.getId(), now);
         return new ClaimResult(ClaimOutcome.NEED_APPLICATION, null, null, null, link.isDedicated() ? link.getRecipientHandle() : null);

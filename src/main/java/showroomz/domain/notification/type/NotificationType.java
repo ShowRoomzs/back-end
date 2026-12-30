@@ -71,6 +71,7 @@ public enum NotificationType {
     CONTRACT_CANCELED_BY_ADMIN("계약", false),
     CONTRACT_RESEND_HANDLED("계약", false),
     CONTRACT_SIGN_DEADLINE_D1("계약", false),
+    /** [폐기] 고정 지급비 지급 기록(수정요청 J-6) — 새로 보내지 않는다. 이미 저장된 알림을 읽으려고 남긴다. */
     CONTRACT_FIXED_FEE_PAID("계약", false),
     /** 사전 검수 초안 도착 — 브랜드는 3영업일 안에 회신해야 한다(B-13). */
     CONTRACT_DRAFT_SUBMITTED("계약", false),

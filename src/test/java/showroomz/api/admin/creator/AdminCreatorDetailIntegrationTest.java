@@ -590,7 +590,7 @@ class AdminCreatorDetailIntegrationTest extends AdminCreatorTestSupport {
             if (outcome == CreatorApplicationStatusOf.APPROVED) {
                 app.approve(operator.getEmail());
             } else {
-                app.reject("ETC", "자료 보완", "자료 보완", operator.getEmail());
+                app.reject("ETC", null, "자료 보완", "자료 보완", operator.getEmail());
             }
             return applications.save(app);
         });

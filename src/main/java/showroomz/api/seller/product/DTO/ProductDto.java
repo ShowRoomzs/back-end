@@ -419,7 +419,7 @@ public class ProductDto {
                 allowableValues = {"PREPARING", "READY", "IN_PROGRESS", "NOT_CONNECTED"})
         private ProductGroupBuyStatus groupBuyStatus;
 
-        @Schema(description = "최근 미진열 정보 (displayStatus=HIDDEN일 때만, 가장 최근 HIDDEN 이력 기준)")
+        @Schema(description = "최근 미진열 정보 (displayStatus=HIDDEN · HIDE_REQUEST일 때만, 가장 최근 미진열 이력 기준)")
         private ProductProcessingHistoryDto.LatestHideInfo latestHideInfo;
 
         @Schema(description = "추천 상품 여부", example = "false")
@@ -648,9 +648,9 @@ public class ProductDto {
         private List<Long> productIds;
 
         @NotNull(message = "진열 상태는 필수 입력값입니다.")
-        @Schema(description = "진열 상태 (DISPLAY: 진열, HIDDEN: 미진열, PENDING_REVIEW: 재검토 대기, HIDE_REQUEST: 미진열 요청)",
-                example = "HIDDEN",
-                allowableValues = {"DISPLAY", "HIDDEN", "PENDING_REVIEW", "HIDE_REQUEST"})
+        @Schema(description = "진열 상태 (DISPLAY: 진열, HIDE_REQUEST: 미진열). HIDDEN 을 보내면 HIDE_REQUEST 로 저장한다 · PENDING_REVIEW 는 400",
+                example = "HIDE_REQUEST",
+                allowableValues = {"DISPLAY", "HIDE_REQUEST"})
         private ProductDisplayStatus displayStatus;
     }
 

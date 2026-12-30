@@ -218,10 +218,10 @@ public interface AdminCreatorControllerDocs {
 
     @Operation(summary = "계약", description = """
             인플루언서에게 도착한 계약(서명 진행중 이후) · 최신순 페이지. 고정 지급비 · 지급 시점(`fixedFeeTrigger` — `CONTRACT_SIGNED` 계약 체결 후(도래 = 계약 성립 시각) · `POST_REGISTERED` 공구 게시물 등록 후 ·
-            `GROUP_BUY_ENDED` 공구 종료 후 · `SETTLEMENT_COMPLETED` 정산 완료 후) · 지급 시점 도래 시각 · 브랜드 지급 기록(자기 신고).
+            `GROUP_BUY_ENDED` 공구 종료 후 · `SETTLEMENT_COMPLETED` 정산 완료 후) · 지급 시점 도래 시각.
 
             - `fixedFeeAmount = null` 이면 「없음」.
-            - 「기록 없음 ∧ 시점 경과」의 경고색은 FE 판단 — 플랫폼은 고정 지급비를 보관 · 보증하지 않아 배지 · 조치 버튼이 없다.
+            - 플랫폼은 고정 지급비를 보관 · 보증 · 기록하지 않아 지급 여부 · 배지 · 조치 버튼이 없다.
 
             **권한:** ADMIN
             """)
@@ -234,7 +234,7 @@ public interface AdminCreatorControllerDocs {
                                         { "contractId": 220, "contractNumber": "CT-2609-0031", "marketName": "코코브라운", "title": "가을 수분 크림 공구 계약",
                                           "status": "CONCLUDED", "statusLabel": "계약 성립", "tone": "SUCCESS",
                                           "fixedFeeAmount": 300000, "fixedFeeTrigger": "POST_REGISTERED", "fixedFeeTriggerLabel": "공구 게시물 등록 후",
-                                          "fixedFeeTriggerReachedAt": "2026-09-05T12:00:00", "fixedFeePaidAt": null }
+                                          "fixedFeeTriggerReachedAt": "2026-09-05T12:00:00" }
                                       ],
                                       "pageInfo": { "currentPage": 1, "totalPages": 1, "totalResults": 1, "limit": 20, "hasNext": false }
                                     }

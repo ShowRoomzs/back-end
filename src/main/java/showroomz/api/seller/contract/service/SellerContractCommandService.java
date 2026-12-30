@@ -481,41 +481,6 @@ public class SellerContractCommandService {
     }
 
     /**
-     * [기획 제외] 고정 지급비 [지급 완료 기록] — 플랫폼은 직접 지급을 기록하지 않는다(수정요청 J-6). 항상 409.
-     * 폐기 전 동작은 {@link #wouldRecordFixedFeePayment}으로 남긴다(CLAUDE.md 메서드 단위 기획 제외).
-     */
-    public ContractDetailResponse recordFixedFeePayment(String sellerEmail, Long contractId) {
-        throw new BusinessException(ErrorCode.CONTRACT_STATUS_CONFLICT);
-    }
-
-    /** 폐기 전 지급 완료 기록 — 호출하지 않는다. 기획이 되살리면 {@link #recordFixedFeePayment}이 이것을 부르게 한다. */
-    ContractDetailResponse wouldRecordFixedFeePayment(String sellerEmail, Long contractId) {
-        Market market = accessGuard.resolveMarket(sellerEmail);
-        Contract contract = accessGuard.loadOwned(contractId, market);
-
-        if (contract.getStatus() != ContractStatus.CONCLUDED || !contract.hasFixedFee()) {
-            throw new BusinessException(ErrorCode.CONTRACT_STATUS_CONFLICT);
-        }
-        if (contract.getFixedFeePaidAt() != null) {
-            throw new BusinessException(ErrorCode.CONTRACT_FIXED_FEE_ALREADY_PAID);
-        }
-
-        LocalDateTime now = LocalDateTime.now();
-        int changed = contractRepository.markFixedFeePaid(contract.getId(), now);
-        if (changed == 0) {
-            // 읽은 뒤 커밋된 다른 요청이 먼저 기록했다.
-            throw new BusinessException(ErrorCode.CONTRACT_FIXED_FEE_ALREADY_PAID);
-        }
-
-        contract.applyFixedFeePaid(now);
-        historyRecorder.recordBySeller(contract, ContractEventType.FIXED_FEE_PAID, null, now);
-        contractNotifier.notifyCounterparty(contract, ContractEventType.FIXED_FEE_PAID.name());
-
-        contractRepository.saveAndFlush(contract);
-        return detailAssembler.assemble(contract);
-    }
-
-    /**
      * 「이 조건으로 새 계약 작성」(§26-5). 복사가 아니라 <b>새 행 생성</b>이다 —
      * 원 계약은 그대로 종결 상태로 남는다.
      *

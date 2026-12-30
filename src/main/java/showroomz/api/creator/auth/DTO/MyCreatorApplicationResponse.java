@@ -42,16 +42,10 @@ public class MyCreatorApplicationResponse {
     @Schema(description = "신청 상태 (PENDING, APPROVED, REJECTED)", example = "REJECTED")
     private final CreatorApplicationStatus status;
 
-    @Schema(description = "반려 사유 — 신청자 통지 라벨(1021 기-36 · 상세 사유는 내리지 않는다)", example = "채널 운영 기준 미충족")
+    @Schema(description = "반려 사유 — 신청자 통지 라벨. 「기타」면 운영자가 신청자에게 보내려고 적은 글(1021 기-36 · AF-24 · 상세 사유는 내리지 않는다)", example = "채널 운영 기준 미충족")
     private final String rejectReason;
 
-    @Schema(description = "재신청 가능 일시 (반려 처리일 + 14일)", example = "2026-08-05T15:30:00")
-    private final LocalDateTime reapplyAvailableAt;
-
-    @Schema(description = "현재 재신청 가능 여부", example = "false")
-    private final boolean canReapply;
-
-    public MyCreatorApplicationResponse(CreatorApplication ca, LocalDateTime reapplyAvailableAt) {
+    public MyCreatorApplicationResponse(CreatorApplication ca) {
         this.applicationId = ca.getId();
         this.name = ca.getUser().getName();
         this.snsType = ca.getSnsType();
@@ -63,10 +57,8 @@ public class MyCreatorApplicationResponse {
         this.processedAt = ca.getProcessedAt();
         this.status = ca.getStatus();
         this.rejectReason = showroomz.api.admin.creator.type.CreatorRejectionReasonType.fromCode(ca.getRejectReasonType())
-                .map(showroomz.api.admin.creator.type.CreatorRejectionReasonType::getNoticeLabel)
+                .map(reason -> reason.noticeLabel(ca.getApplicantNotice()))
                 .orElse(ca.getStatus() == showroomz.domain.member.creator.type.CreatorApplicationStatus.REJECTED
                         ? "기타" : null);
-        this.reapplyAvailableAt = reapplyAvailableAt;
-        this.canReapply = !LocalDateTime.now().isBefore(reapplyAvailableAt);
     }
 }

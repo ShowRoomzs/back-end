@@ -88,7 +88,6 @@ public enum ErrorCode {
     ACCOUNT_NOT_PENDING(HttpStatus.BAD_REQUEST, "ACCOUNT_NOT_PENDING", "승인 대기 상태인 계정만 처리할 수 있습니다."),
     ACCOUNT_ROLE_MISMATCH(HttpStatus.BAD_REQUEST, "ACCOUNT_ROLE_MISMATCH", "해당 계정의 유형이 올바르지 않습니다."),
     DUPLICATE_APPLICATION(HttpStatus.BAD_REQUEST, "DUPLICATE_APPLICATION", "이미 검수 대기 중인 신청이 있습니다."),
-    APPLICATION_REAPPLY_COOLDOWN(HttpStatus.BAD_REQUEST, "APPLICATION_REAPPLY_COOLDOWN", "반려일로부터 14일이 지나야 다시 신청할 수 있습니다."),
     CREATOR_APPLICATION_UNDER_AGE(HttpStatus.BAD_REQUEST, "CREATOR_APPLICATION_UNDER_AGE", "만 19세 이상만 크리에이터로 신청할 수 있습니다."),
     APPLICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "APPLICATION_NOT_FOUND", "존재하지 않는 신청입니다."),
     INVALID_APPLICATION_STATUS(HttpStatus.BAD_REQUEST, "INVALID_APPLICATION_STATUS", "검수 대기 상태인 신청만 처리할 수 있습니다."),
@@ -128,6 +127,7 @@ public enum ErrorCode {
     /* 상품 삭제 = 숨김(1220 수정계획 6-1). 공구 · 진행 중 계약에 묶인 상품은 숨길 수 없다. */
     PRODUCT_DELETE_NOT_ALLOWED(HttpStatus.CONFLICT, "PRODUCT_DELETE_NOT_ALLOWED", "공구에 연결된 상품은 삭제할 수 없어요"),
     PRODUCT_ALREADY_DELETED(HttpStatus.CONFLICT, "PRODUCT_ALREADY_DELETED", "브랜드가 삭제한 상품이라 진열 상태를 바꿀 수 없습니다."),
+    PRODUCT_DISPLAY_LOCKED(HttpStatus.CONFLICT, "PRODUCT_DISPLAY_LOCKED", "운영팀이 미진열한 상품이라 진열 상태를 바꿀 수 없습니다. 상품 정보를 고치면 운영팀이 다시 검토합니다."),
     PRODUCT_EDIT_RESTRICTED(HttpStatus.BAD_REQUEST, "PRODUCT_EDIT_RESTRICTED",
             "진열 중이며 공구 진행 중인 상품은 옵션·재고만 수정할 수 있습니다."),
     CART_ITEM_NOT_FOUND(HttpStatus.NOT_FOUND, "CART_ITEM_NOT_FOUND", "장바구니 항목을 찾을 수 없습니다."),
@@ -339,6 +339,7 @@ public enum ErrorCode {
     CONTRACT_EXPIRE_NOT_DUE(HttpStatus.CONFLICT, "CONTRACT_EXPIRE_NOT_DUE", "서명 기한이 지나지 않았습니다."),
     CONTRACT_SIGNATURE_DEADLINE_PASSED(HttpStatus.CONFLICT, "CONTRACT_SIGNATURE_DEADLINE_PASSED", "서명 기한이 지나 계약이 성립하지 않습니다. 기한 후 서명은 입력할 수 없습니다."),
     CONTRACT_DOCUMENT_INVALID(HttpStatus.BAD_REQUEST, "CONTRACT_DOCUMENT_INVALID", "업로드한 PDF 문서 정보를 확인해 주세요."),
+    CONTRACT_PDF_INCOMPLETE(HttpStatus.CONFLICT, "CONTRACT_PDF_INCOMPLETE", "계약서에 확정되지 않은 내용이 있어 만들 수 없습니다. 반려한 뒤 다시 제출받아 주세요."),
     CONTRACT_PDF_GENERATION_FAILED(HttpStatus.SERVICE_UNAVAILABLE, "CONTRACT_PDF_GENERATION_FAILED", "계약서 생성에 실패했습니다. 다시 시도해 주세요."),
     CONTRACT_NOT_FOUND(HttpStatus.NOT_FOUND, "CONTRACT_NOT_FOUND", "존재하지 않는 계약입니다."),
     CONTRACT_NOT_OWNED_BY_SELLER(HttpStatus.FORBIDDEN, "CONTRACT_NOT_OWNED_BY_SELLER", "해당 브랜드의 계약이 아닙니다."),
@@ -353,7 +354,6 @@ public enum ErrorCode {
     CONTRACT_ITEM_OPTION_NOT_OF_PRODUCT(HttpStatus.BAD_REQUEST, "CONTRACT_ITEM_OPTION_NOT_OF_PRODUCT", "선택한 상품의 옵션이 아닙니다."),
     CONTRACT_ITEM_OPTION_DUPLICATED(HttpStatus.BAD_REQUEST, "CONTRACT_ITEM_OPTION_DUPLICATED", "같은 옵션이 두 번 입력되었습니다."),
     CONTRACT_FIXED_FEE_NOTICE_REQUIRED(HttpStatus.BAD_REQUEST, "CONTRACT_FIXED_FEE_NOTICE_REQUIRED", "고정 지급비 지급 조건 확인이 필요합니다."),
-    CONTRACT_FIXED_FEE_ALREADY_PAID(HttpStatus.CONFLICT, "CONTRACT_FIXED_FEE_ALREADY_PAID", "이미 지급 완료로 기록된 계약입니다."),
     CONTRACT_GROUP_BUY_ALREADY_CREATED(HttpStatus.CONFLICT, "CONTRACT_GROUP_BUY_ALREADY_CREATED", "이미 공구가 생성된 계약입니다."),
     CONTRACT_DOCUMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "CONTRACT_DOCUMENT_NOT_FOUND", "체결 문서가 아직 등록되지 않았습니다."),
     /* 하드 검증 H1~H8 실패. 응답 바디에 위반 항목 목록(hardViolations)이 함께 실린다(설계서 2-2·2-4). */

@@ -171,18 +171,19 @@ public interface SellerContractControllerDocs {
                     요약과 전문을 같은 행에서 파생시킨다(설계서 4-6) — 두 목록을 따로 관리하면
                     현재 시안의 요약 11개 ↔ 전문 9조 같은 어긋남이 또 생긴다.
 
-                    문안이 법률 검토 대기인 조항(단독 판매·샘플 제공)은 `fullTitle`·`fullBody`가 `null`이다.
-                    전문 모달은 이 두 값이 있는 조항만 그린다.
+                    지금 버전은 계약서 양식 v1.6 과 같은 **1.6** 이다 — 전문 28개 조가 모두 있다(AG-22).
+                    요약 카드는 `summaryTitle` 이 있는 18줄만 그린다. 여러 조를 묶은 요약은 앞 조의 행에 있고 나머지 조는 `null` 이다.
                     """)
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "현행 조항 버전과 요약·전문",
                     content = @Content(schema = @Schema(implementation = ContractClausesResponse.class),
                             examples = @ExampleObject(value = """
-                                    {"clauseVersionId":1,"versionNumber":"1.0","effectiveDate":"2026-01-01",
-                                     "clauses":[{"code":"PRICE_POLICY","summaryTitle":"가격 정책",
-                                       "summaryDescription":"공구 기간 중 타 채널 최저가 준수",
-                                       "fullTitle":"제3조 최저가 정책",
-                                       "fullBody":"브랜드는 공구 기간 중 동일 상품을 공구가보다 낮은 가격으로 타 채널에 판매하지 않는다. 불가피한 사유가 있으면 사전에 인플루언서에게 알리고 협의한다."}]}
+                                    {"clauseVersionId":2,"versionNumber":"1.6","effectiveDate":"2026-12-29",
+                                     "clauses":[{"code":"PURPOSE","summaryTitle":null,"summaryDescription":null,
+                                       "fullTitle":"제1조 (목적)","fullBody":"본 계약은 을이 갑의 상품을 추천하는 콘텐츠를 제작 및 게시하고, …"},
+                                      {"code":"FIXED_FEE","summaryTitle":"제7조 고정 지급비",
+                                       "summaryDescription":"지급 시점부터 7영업일 안에 브랜드가 직접 지급 · …",
+                                       "fullTitle":"제7조 (고정 지급비)","fullBody":"① 갑은 을에게 고정 지급비 금 [ ]원(₩       )을 지급한다. …"}]}
                                     """))),
             @ApiResponse(responseCode = "404", description = "시행중인 표준 조항 버전 없음",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
@@ -506,28 +507,6 @@ public interface SellerContractControllerDocs {
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     ResponseEntity<ContractResendRequestResponse> requestResend(
-            @Parameter(description = "계약 ID", example = "128") @PathVariable Long contractId);
-
-    @Operation(
-            summary = "고정 지급비 지급 완료 기록",
-            description = """
-                    브랜드가 인플루언서에게 직접 지급한 사실을 기록한다(B5a). **상태는 변하지 않는다.**
-
-                    **권한:** SELLER · **허용 조건:** `CONCLUDED` + 고정 지급비 > 0 + 아직 미기록
-
-                    되돌리는 API를 만들지 않는다 — 시안에 취소 버튼이 없고 정정 경로가 미결이다(설계서 미결 #4).
-                    """)
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "지급 완료 시각이 반영된 계약 상세",
-                    content = @Content(schema = @Schema(implementation = ContractDetailResponse.class))),
-            @ApiResponse(responseCode = "403", description = "다른 브랜드의 계약 (`CONTRACT_NOT_OWNED_BY_SELLER`)",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
-            @ApiResponse(responseCode = "404", description = "계약 없음 (`CONTRACT_NOT_FOUND`)",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
-            @ApiResponse(responseCode = "409", description = "체결완료가 아니거나 이미 기록됨 (`CONTRACT_STATUS_CONFLICT` · `CONTRACT_FIXED_FEE_ALREADY_PAID`)",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
-    })
-    ResponseEntity<ContractDetailResponse> recordFixedFeePayment(
             @Parameter(description = "계약 ID", example = "128") @PathVariable Long contractId);
 
     @Operation(

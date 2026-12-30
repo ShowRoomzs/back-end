@@ -30,8 +30,8 @@ public interface CreatorAuthControllerDocs {
             description = "카카오, 네이버, 구글, 애플 소셜 로그인으로 크리에이터 계정을 인증합니다.\n\n" +
                     "**유저 로그인과의 차이:**\n" +
                     "- 승인된 크리에이터(`role=CREATOR`)만 크리에이터 토큰 발급\n" +
-                    "- 신청 이력이 없는 경우(또는 반려 후 재신청 가능일이 지난 경우): **USER** access/refresh 토큰과 함께 사유(`code`, `message`) 반환\n" +
-                    "- 신청 반려 시(재신청 가능일 이전): 토큰 없이 `code`(ACCOUNT_REJECTED), `rejectReasonType`, `rejectReasonDetail`, `reapplyAvailableAt`(반려일+14일) 반환\n" +
+                    "- 신청 이력이 없는 경우: **USER** access/refresh 토큰과 함께 사유(`code`, `message`) 반환\n" +
+                    "- 최근 신청이 반려된 경우: 신청 이력 없음과 **같은 USER 토큰**(신청서 작성용)과 함께 `code`(ACCOUNT_REJECTED), `rejectReasonType`, `rejectReasonLabel`(신청자에게 보이는 사유) 반환. 새 신청서를 낼 때까지 로그인할 때마다 같다\n" +
                     "- 승인 대기(PENDING)인 경우 로그인 불가 (403)\n\n" +
                     "**추가 정보 미입력 (`isNewMember=true`):**\n" +
                     "- 셀러와 동일하게 `registerToken`만 반환 (access/refresh 미발급, 5분 유효)\n" +
@@ -40,7 +40,7 @@ public interface CreatorAuthControllerDocs {
     @ApiResponses(value = {
             @ApiResponse(
                     responseCode = "200",
-                    description = "로그인 성공 (크리에이터 토큰 / 사유와 함께 유저 토큰 / 반려 시 사유·재신청일만)",
+                    description = "로그인 성공 (크리에이터 토큰 / 사유와 함께 유저 토큰 / 반려 시 유저 토큰과 반려 사유)",
                     content = @Content(
                             mediaType = "application/json",
                             schema = @Schema(implementation = TokenResponse.class),
@@ -81,12 +81,20 @@ public interface CreatorAuthControllerDocs {
                                                     "}"
                                     ),
                                     @ExampleObject(
-                                            name = "신청 반려 (반려 사유·재신청일)",
+                                            name = "신청 반려 (유저 토큰 + 반려 사유)",
                                             value = "{\n" +
+                                                    "  \"tokenType\": \"Bearer\",\n" +
+                                                    "  \"accessToken\": \"eyJhbGciOiJIUzI1NiJ9...\",\n" +
+                                                    "  \"refreshToken\": \"dGhpcyBpcyBhIHJlZnJlc2ggdG9rZW4...\",\n" +
+                                                    "  \"accessTokenExpiresIn\": 3600,\n" +
+                                                    "  \"refreshTokenExpiresIn\": 1209600,\n" +
+                                                    "  \"isNewMember\": false,\n" +
+                                                    "  \"role\": \"USER\",\n" +
                                                     "  \"code\": \"ACCOUNT_REJECTED\",\n" +
+                                                    "  \"message\": \"가입 승인이 반려된 계정입니다.\",\n" +
                                                     "  \"rejectReasonType\": \"SUSPECTED_FAKE_FOLLOWERS\",\n" +
-                                                    "  \"rejectReasonDetail\": \"제출하신 채널의 팔로워 수가 기준에 미달합니다.\",\n" +
-                                                    "  \"reapplyAvailableAt\": \"2026-08-05T15:30:00\"\n" +
+                                                    "  \"rejectReasonLabel\": \"채널 운영 기준 미충족\",\n" +
+                                                    "  \"rejectedAt\": \"2026-07-22T15:30:00\"\n" +
                                                     "}"
                                     )
                             }
@@ -276,7 +284,7 @@ public interface CreatorAuthControllerDocs {
                     "`SIMPLIFIED_RECEIPT`(간이과세자 · 세금계산서 발급 불가). 없으면 400 `CREATOR_TAX_TYPE_REQUIRED`. 면세사업자는 받지 않습니다. " +
                     "운영팀이 홈택스로 확인하기 전에도 저장됩니다(`PENDING`). 정산 증빙이 이 값으로 정해집니다 — 발급 불가 간이과세자는 리워드 전액 + " +
                     "지출증빙용 현금영수증(입금 뒤 5일 안에 제출 · 브랜드 확인)\n\n" +
-                    "**서류 업로드:** `POST /v1/common/images?type=CREATOR_DOCUMENT` (jpg, jpeg, png, pdf / **최대 10MB**, 인증 불필요)\n\n" +
+                    "**서류 업로드:** `POST /v1/common/images?type=CREATOR_DOCUMENT` (jpg, jpeg, png, pdf / **최대 5MB**, 인증 불필요)\n\n" +
                     "**쇼룸 주소:** 계정 아이디(인스타그램 핸들) 기준으로 이 시점에 발급되며 이후 바뀌지 않는다(`registration-info`의 `showroomAddress`가 미리보기)\n\n" +
                     "**완료 후:** `isNewMember`가 `false`로 변경되며 access/refresh 토큰이 발급됩니다."
     )

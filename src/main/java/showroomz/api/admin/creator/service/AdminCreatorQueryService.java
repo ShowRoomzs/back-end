@@ -385,7 +385,7 @@ public class AdminCreatorQueryService {
                     c.getStatus().getLabel(), c.getStatus().getTone().name(), hasFee ? c.getFixedFeeAmount() : null,
                     hasFee ? c.getFixedFeeTrigger() : null,
                     hasFee && c.getFixedFeeTrigger() != null ? c.getFixedFeeTrigger().getLabel() : null,
-                    hasFee ? reached : null, hasFee ? c.getFixedFeePaidAt() : null);
+                    hasFee ? reached : null);
         }).toList();
         org.springframework.data.domain.Page<ContractRow> pageResult = new org.springframework.data.domain.PageImpl<>(
                 content, org.springframework.data.domain.PageRequest.of(safePage - 1, safeSize),

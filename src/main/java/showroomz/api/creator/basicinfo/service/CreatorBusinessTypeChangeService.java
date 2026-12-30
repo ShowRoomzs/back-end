@@ -1,5 +1,6 @@
 package showroomz.api.creator.basicinfo.service;
 
+import showroomz.api.app.image.service.ImageService;
 import showroomz.domain.message.service.ThreadEventPublisher;
 import showroomz.domain.message.type.ThreadEventCode;
 import lombok.RequiredArgsConstructor;
@@ -34,7 +35,7 @@ public class CreatorBusinessTypeChangeService {
 
     private static final String BUSINESS_REGISTRATION_NUMBER_PATTERN = "^\\d{3}-\\d{2}-\\d{5}$";
     /** 스튜디오 서류 상한(T3 · 온보딩 rev.3) — 업로드에서 이미 막지만 서버가 한 번 더 본다. */
-    private static final long EVIDENCE_MAX_BYTES = 10L * 1024 * 1024;
+    private static final long EVIDENCE_MAX_BYTES = ImageService.DOCUMENT_MAX_FILE_SIZE;
 
     private final CreatorRepository creatorRepository;
     private final ChangeRequestRepository changeRequestRepository;
@@ -207,7 +208,7 @@ public class CreatorBusinessTypeChangeService {
             throw new BusinessException(ErrorCode.CHANGE_REQUEST_EVIDENCE_REQUIRED);
         }
         if (fileSize > EVIDENCE_MAX_BYTES) {
-            throw new BusinessException(ErrorCode.FILE_SIZE_EXCEEDED, "파일 크기가 10MB를 초과했습니다. 10MB 이하의 파일을 선택해 주세요.");
+            throw new BusinessException(ErrorCode.FILE_SIZE_EXCEEDED, ImageService.DOCUMENT_SIZE_MESSAGE);
         }
     }
 

@@ -54,6 +54,7 @@ public class AdminSellerService {
                 .status(application.getStatus().name())
                 .rejectionReason(application.getRejectReason())
                 .rejectionReasonDetail(application.getRejectReasonDetail())
+                .noticeSent(application.noticeSent())
                 .businessType(application.getBusinessType())
                 .representativeName(application.getRepresentativeName())
                 .representativeContact(application.getRepresentativeContact())

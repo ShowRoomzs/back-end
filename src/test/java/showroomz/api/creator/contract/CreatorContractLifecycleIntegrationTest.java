@@ -177,13 +177,9 @@ class CreatorContractLifecycleIntegrationTest extends CreatorContractTestSupport
     }
 
     @Test
-    @DisplayName("[지급 완료 기록]은 폐기돼 409다(수정요청 J-6) — 스튜디오에 지급 상태 · 이력이 없다")
+    @DisplayName("[지급 완료 기록]은 삭제됐다(수정요청 J-6) — 스튜디오에 지급 상태 · 이력이 없다")
     void brandPaymentRecordIsNotShownAsPaid() throws Exception {
         long contractId = concludedThroughApis();
-
-        mockMvc.perform(post(SELLER_CONTRACTS + "/" + contractId + "/fixed-fee/payment")
-                        .header(HttpHeaders.AUTHORIZATION, brandToken))
-                .andExpect(status().isConflict());
 
         detail(contractId)
                 .andExpect(jsonPath("$.fixedFee.paymentState").doesNotExist())

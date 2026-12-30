@@ -404,7 +404,7 @@ class AdminCreatorIntegrationTest extends SettlementTestSupport {
                 .andExpect(jsonPath("$.content[0].status").value("CONCLUDED"))
                 .andExpect(jsonPath("$.content[0].fixedFeeAmount").value(300_000))
                 .andExpect(jsonPath("$.content[0].fixedFeeTrigger").value("POST_REGISTERED"))
-                .andExpect(jsonPath("$.content[0].fixedFeePaidAt").value(nullValue()));
+                .andExpect(jsonPath("$.content[0].fixedFeePaidAt").doesNotExist());
         adminGet(base + "/connections").andExpect(status().isOk())
                 .andExpect(jsonPath("$.total").value(1))
                 .andExpect(jsonPath("$.content[0].marketName").value("글로우랩"))

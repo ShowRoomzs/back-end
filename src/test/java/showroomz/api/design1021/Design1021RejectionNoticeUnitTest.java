@@ -4,86 +4,64 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.junit.jupiter.params.provider.EnumSource;
 import showroomz.api.admin.creator.type.CreatorRejectionReasonType;
 import showroomz.api.creator.auth.service.CreatorRejectionNotice;
-import showroomz.domain.member.creator.entity.CreatorApplication;
 
 import java.time.LocalDate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * 1021 설계서 9절 · 기-36 — 반려 통지 하나가 어드민 미리보기 · 실제 메일 · 스튜디오 반려 모달의 문안이다. 사유마다 통지 라벨이 정해져 있고
- * 내부 라벨 · 상세 사유는 통지에 나가지 않는다.
+ * 1021 설계서 9절 · 기-36 · 요청서 AF-24 — 반려 통지 하나가 어드민 미리보기 · 실제 메일 · 스튜디오 반려 모달의 문안이다. 사유마다 통지 라벨이
+ * 정해져 있고 내부 라벨 · 상세 사유는 통지에 나가지 않는다. 「기타」만 운영자가 신청자에게 보내려고 적은 글이 나간다.
  */
-@DisplayName("1021 기-36 반려 통지 — 사유 4종 통지 라벨 · 내부 라벨 미노출 · 반려일 · 재신청일 · HTML 이스케이프")
+@DisplayName("반려 통지 — 사유 4종 통지 라벨 · 「기타」 직접 입력 · 내부 라벨 미노출 · HTML 이스케이프")
 class Design1021RejectionNoticeUnitTest {
 
     private static final LocalDate REJECTED_ON = LocalDate.of(2026, 10, 23);
+    private static final String STUDIO = "https://studio.showroomz.test/login";
 
     @ParameterizedTest(name = "{0} → 통지 「{1}」")
     @CsvSource({
             "CHANNEL_PERFORMANCE_UNVERIFIABLE, 채널 실적 확인 불가",
             "IDENTITY_INFO_MISMATCH, 본인 인증 정보 불일치",
-            "SUSPECTED_FAKE_FOLLOWERS, 채널 운영 기준 미충족",
-            "OTHER, 기타"
+            "SUSPECTED_FAKE_FOLLOWERS, 채널 운영 기준 미충족"
     })
-    @DisplayName("사유별 통지 라벨 — 본문 「반려 사유」 줄이 통지 라벨이다")
+    @DisplayName("정형 사유 — 통지 라벨이 나간다 · 운영자가 적은 글이 섞여 들어와도 쓰지 않는다")
     void noticeLabelPerReason(CreatorRejectionReasonType type, String noticeLabel) {
-        CreatorRejectionNotice notice = CreatorRejectionNotice.of(type, REJECTED_ON);
+        CreatorRejectionNotice notice = notice(type, "무시되는 글");
 
         assertThat(notice.noticeLabel()).isEqualTo(noticeLabel).isEqualTo(type.getNoticeLabel());
-        assertThat(notice.body()).contains("반려 사유: " + noticeLabel);
-        assertThat(notice.subject()).isEqualTo(CreatorRejectionNotice.SUBJECT);
+        assertThat(notice.rejectedOn()).isEqualTo(REJECTED_ON);
+        assertThat(notice.mail().plainBody()).contains("반려 사유\n" + noticeLabel).doesNotContain("무시되는 글");
     }
 
     @Test
-    @DisplayName("허위 팔로워 의심 — 내부 라벨은 통지 어디에도 없다(본문 · HTML)")
+    @DisplayName("「기타」 — 신청자에게 보낼 사유가 라벨 자리에 나간다 · 아직 안 적었으면(미리보기) 「기타」")
+    void otherUsesApplicantNotice() {
+        assertThat(notice(CreatorRejectionReasonType.OTHER, "모집 분야와 맞지 않습니다.").mail().plainBody())
+                .contains("반려 사유\n모집 분야와 맞지 않습니다.").doesNotContain("기타");
+        assertThat(notice(CreatorRejectionReasonType.OTHER, null).noticeLabel()).isEqualTo("기타");
+    }
+
+    @Test
+    @DisplayName("허위 팔로워 의심 — 내부 라벨은 통지 어디에도 없다(글 · HTML) · 재신청 대기 날짜도 없다")
     void internalLabelNeverLeaks() {
-        CreatorRejectionNotice notice = CreatorRejectionNotice.of(CreatorRejectionReasonType.SUSPECTED_FAKE_FOLLOWERS,
-                REJECTED_ON);
+        CreatorRejectionNotice notice = notice(CreatorRejectionReasonType.SUSPECTED_FAKE_FOLLOWERS, null);
 
         assertThat(CreatorRejectionReasonType.SUSPECTED_FAKE_FOLLOWERS.getDescription()).isEqualTo("허위 팔로워 의심");
-        assertThat(notice.body()).doesNotContain("허위 팔로워");
-        assertThat(notice.htmlBody()).doesNotContain("허위 팔로워");
-    }
-
-    @ParameterizedTest(name = "{0}")
-    @EnumSource(CreatorRejectionReasonType.class)
-    @DisplayName("날짜 — 반려일 · 재신청 가능일(반려일 + 재신청 대기 일수)을 yyyy.MM.dd 로 쓴다")
-    void datesUseCooldown(CreatorRejectionReasonType type) {
-        CreatorRejectionNotice notice = CreatorRejectionNotice.of(type, REJECTED_ON);
-
-        assertThat(CreatorApplication.REAPPLY_COOLDOWN_DAYS).isEqualTo(14);
-        assertThat(notice.rejectedOn()).isEqualTo(REJECTED_ON);
-        assertThat(notice.reapplyAvailableOn()).isEqualTo(LocalDate.of(2026, 11, 6));
-        assertThat(notice.body()).contains("반려일: 2026.10.23").contains("2026.11.06 부터 새로 신청할 수 있습니다.");
+        assertThat(notice.mail().plainBody() + notice.mail().htmlBody())
+                .doesNotContain("허위 팔로워", "2026.11.06", "14일").contains("지금 바로 다시 신청하실 수 있습니다.");
     }
 
     @Test
-    @DisplayName("월말 반려 — 재신청일은 달을 넘긴다")
-    void cooldownCrossesMonth() {
-        CreatorRejectionNotice notice = CreatorRejectionNotice.of(CreatorRejectionReasonType.OTHER, LocalDate.of(2026, 12, 25));
+    @DisplayName("HTML — 이름 · 사유의 특수문자는 이스케이프한다")
+    void htmlIsEscaped() {
+        CreatorRejectionNotice notice = CreatorRejectionNotice.of(CreatorRejectionReasonType.OTHER,
+                "<script>alert(1)</script>", "<b>이름</b>", REJECTED_ON, STUDIO);
 
-        assertThat(notice.reapplyAvailableOn()).isEqualTo(LocalDate.of(2027, 1, 8));
-        assertThat(notice.body()).contains("2027.01.08 부터");
-    }
-
-    @Test
-    @DisplayName("HTML 본문 — 줄마다 단락 · 본문 줄 수와 단락 수가 같다 · 특수문자는 이스케이프")
-    void htmlBodyParagraphs() {
-        CreatorRejectionNotice notice = CreatorRejectionNotice.of(CreatorRejectionReasonType.IDENTITY_INFO_MISMATCH,
-                REJECTED_ON);
-        String html = notice.htmlBody();
-
-        assertThat(html).startsWith("<html>").endsWith("</body></html>");
-        assertThat(html.split("<p>", -1).length - 1).isEqualTo(notice.body().split("\n").length);
-        assertThat(html).contains("<p>반려 사유: 본인 인증 정보 불일치</p>");
-
-        CreatorRejectionNotice tampered = new CreatorRejectionNotice(notice.reasonType(), notice.noticeLabel(),
-                notice.rejectedOn(), notice.reapplyAvailableOn(), notice.subject(), "<script>alert(1)</script>");
-        assertThat(tampered.htmlBody()).contains("&lt;script&gt;").doesNotContain("<script>");
+        assertThat(notice.mail().htmlBody()).contains("&lt;script&gt;", "&lt;b&gt;이름", "href=\"" + STUDIO + "\"")
+                .doesNotContain("<script>", "<b>");
     }
 
     @Test
@@ -94,5 +72,9 @@ class Design1021RejectionNoticeUnitTest {
         assertThat(CreatorRejectionReasonType.fromCode("FAKE_FOLLOWERS")).isEmpty();
         assertThat(CreatorRejectionReasonType.fromCode(null)).isEmpty();
         assertThat(CreatorRejectionReasonType.values()).hasSize(4);
+    }
+
+    private static CreatorRejectionNotice notice(CreatorRejectionReasonType type, String applicantNotice) {
+        return CreatorRejectionNotice.of(type, applicantNotice, "뷰티 소연", REJECTED_ON, STUDIO);
     }
 }

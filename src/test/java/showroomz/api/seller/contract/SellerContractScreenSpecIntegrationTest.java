@@ -225,7 +225,7 @@ class SellerContractScreenSpecIntegrationTest extends SellerContractTestSupport 
                 .andExpect(jsonPath("$.groupBuy.canCreate").doesNotExist())
                 .andExpect(jsonPath("$.permissions.canCreateGroupBuy").doesNotExist())
                 // 지급 완료 기록은 폐기됐다(수정요청 J-6).
-                .andExpect(jsonPath("$.permissions.canRecordPayment").value(false));
+                .andExpect(jsonPath("$.permissions.canRecordPayment").doesNotExist());
 
         // 체결 전에는 연결된 공구가 없다.
         detail(seedInStatus(ContractStatus.SIGNING).getId())

@@ -73,7 +73,7 @@ class CreatorBusinessTypeChangeScenarioIntegrationTest extends SettlementTestSup
     private static final String RESIDENT = "950812-2345678";
     private static final String RESIDENT_BACK = "2345678";
     private static final String EVIDENCE_URL = "https://cdn.showroomz.test/creator-document/evidence.pdf";
-    private static final long TEN_MB = 10L * 1024 * 1024;
+    private static final long FIVE_MB = 5L * 1024 * 1024;
 
     @Autowired private ChangeRequestRepository brandChangeRequests;
     /** 처리 이력 — 사업자 구분 변경 승인 · 반려는 저장하지 않고 요청 행에서 파생한다(정합 계획서 R1-8 · D-2). 화면과 같은 리더로 읽는다. */
@@ -171,17 +171,17 @@ class CreatorBusinessTypeChangeScenarioIntegrationTest extends SettlementTestSup
         }
 
         @Test
-        @DisplayName("[ST-04] 증빙 10MB 는 통과 · 10MB + 1byte 는 413 FILE_SIZE_EXCEEDED")
+        @DisplayName("[ST-04] 증빙 5MB 는 통과 · 5MB + 1byte 는 413 FILE_SIZE_EXCEEDED")
         void evidenceSizeLimit() throws Exception {
             Map<String, Object> over = body("BUSINESS");
             over.put("businessRegistrationNumber", "214-37-55120");
-            over.put("evidenceFileSize", TEN_MB + 1);
+            over.put("evidenceFileSize", FIVE_MB + 1);
             create(creatorToken, over).andExpect(status().isPayloadTooLarge())
                     .andExpect(jsonPath("$.code").value("FILE_SIZE_EXCEEDED"))
-                    .andExpect(jsonPath("$.message").value("파일 크기가 10MB를 초과했습니다. 10MB 이하의 파일을 선택해 주세요."));
+                    .andExpect(jsonPath("$.message").value("파일 크기가 5MB를 초과했습니다. 5MB 이하의 파일을 선택해 주세요."));
             assertThat(creatorRows()).isZero();
 
-            over.put("evidenceFileSize", TEN_MB);
+            over.put("evidenceFileSize", FIVE_MB);
             create(creatorToken, over).andExpect(status().isCreated());
         }
 
@@ -962,7 +962,7 @@ class CreatorBusinessTypeChangeScenarioIntegrationTest extends SettlementTestSup
 
             assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM creator_admin_history", Long.class)).isZero();
             verify(notifier, never()).businessTypeChangeApproved(any(), any(), any());
-            verify(mailService).sendChangeRequestApprovedEmail(anyString(), anyString(), anyString(), any());
+            org.mockito.Mockito.verifyNoInteractions(mailService);
         }
     }
 

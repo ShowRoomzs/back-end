@@ -18,21 +18,21 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * 스튜디오 서류(`CREATOR_DOCUMENT`) 업로드 경계(50 테스트 시나리오 UP-02) — 정확히 10MB 는 받는다(`size > 10MB` 만 거절) · jpg · jpeg · png ·
+ * 스튜디오 서류(`CREATOR_DOCUMENT`) 업로드 경계(50 테스트 시나리오 UP-02) — 정확히 5MB 는 받는다(`size > 5MB` 만 거절) · jpg · jpeg · png ·
  * pdf 는 모두 S3 까지 간다. 거절 쪽 문구는 {@link ImageServiceDocumentLimitTest}가 본다.
  */
-@DisplayName("이미지 업로드 — 크리에이터 서류 10MB 경계 · 허용 확장자")
+@DisplayName("이미지 업로드 — 크리에이터 서류 5MB 경계 · 허용 확장자")
 class ImageServiceCreatorDocumentBoundaryTest {
 
-    private static final int TEN_MB = 10 * 1024 * 1024;
+    private static final int FIVE_MB = 5 * 1024 * 1024;
 
     private final S3Client s3Client = mock(S3Client.class);
     private final ImageService imageService = new ImageService(s3Client, s3Properties());
 
     @Test
-    @DisplayName("정확히 10MB pdf 는 용량으로 막히지 않고 업로드된다")
-    void exactlyTenMegabytesIsAccepted() {
-        ImageUploadResponse response = imageService.uploadImage(file("통장사본.pdf", TEN_MB), ImageType.CREATOR_DOCUMENT);
+    @DisplayName("정확히 5MB pdf 는 용량으로 막히지 않고 업로드된다")
+    void exactlyFiveMegabytesIsAccepted() {
+        ImageUploadResponse response = imageService.uploadImage(file("통장사본.pdf", FIVE_MB), ImageType.CREATOR_DOCUMENT);
 
         assertThat(response.getImageUrl()).startsWith("https://cdn.showroomz.test/").endsWith(".pdf");
         verify(s3Client, times(1)).putObject(any(PutObjectRequest.class), any(RequestBody.class));

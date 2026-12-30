@@ -35,14 +35,11 @@ public class TokenResponse {
     private String rejectReasonDetail;
 
     @Schema(description = "크리에이터 신청 반려 사유 — 신청자 통지 라벨(반려 계정 로그인 시 · 화면 표시는 이 값). "
-            + "「허위 팔로워 의심」은 「채널 운영 기준 미충족」으로 내린다", example = "채널 운영 기준 미충족")
+            + "「허위 팔로워 의심」은 「채널 운영 기준 미충족」으로, 「기타」는 운영자가 신청자에게 보내려고 적은 글로 내린다", example = "채널 운영 기준 미충족")
     private String rejectReasonLabel;
 
     @Schema(description = "크리에이터 신청 반려일시 (반려 계정 로그인 시)")
     private LocalDateTime rejectedAt;
-
-    @Schema(description = "크리에이터 재신청 가능 일시 (반려 계정 로그인 시, 반려 처리일 + 14일)")
-    private LocalDateTime reapplyAvailableAt;
 
     // 기존 회원용 생성자
     public TokenResponse(String accessToken, String refreshToken, long accessTokenExpiresIn, long refreshTokenExpiresIn, boolean isNewMember, String role) {

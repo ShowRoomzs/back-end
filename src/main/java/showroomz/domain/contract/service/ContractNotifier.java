@@ -149,7 +149,7 @@ public class ContractNotifier {
                 event, contract.getId(), contract.getContractNumber());
     }
 
-    /** 상대(인플루언서) — 서명 요청 도착 · 브랜드 서명 · 체결 · 만료 · 취소 · 고정 지급비 지급 기록. */
+    /** 상대(인플루언서) — 서명 요청 도착 · 브랜드 서명 · 체결 · 만료 · 취소. */
     public void notifyCounterparty(Contract contract, String event) {
         if (contract.getCreator() == null) {
             return;
@@ -202,12 +202,6 @@ public class ContractNotifier {
             case "RESEND_HANDLED" -> {
                 type = NotificationType.CONTRACT_RESEND_HANDLED;
                 sentence = "「" + title + "」 서명 안내가 다시 발송됐어요";
-            }
-            case "FIXED_FEE_PAID" -> {
-                type = NotificationType.CONTRACT_FIXED_FEE_PAID;
-                actor = NotificationActorType.BRAND;
-                actorName = brand;
-                sentence = brand + "가 「" + title + "」 고정 지급비 지급을 기록했어요";
             }
             case "TERMINATION_REQUEST_REJECTED" -> {
                 type = NotificationType.CONTRACT_TERMINATION_REJECTED;

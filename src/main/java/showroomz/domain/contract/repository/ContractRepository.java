@@ -103,16 +103,6 @@ public interface ContractRepository extends JpaRepository<Contract, Long>, Contr
                                 @Param("to") ContractStatus to);
 
     /**
-     * 고정 지급비 [지급 완료 기록](B5a). 0행이면 이미 기록됐거나 체결완료가 아니다.
-     * 되돌리는 경로는 만들지 않는다(설계서 미결 #4).
-     */
-    @Modifying(flushAutomatically = true)
-    @Query("UPDATE Contract c SET c.fixedFeePaidAt = :now "
-            + "WHERE c.id = :contractId AND c.status = showroomz.domain.contract.type.ContractStatus.CONCLUDED "
-            + "AND c.fixedFeeAmount > 0 AND c.fixedFeePaidAt IS NULL")
-    int markFixedFeePaid(@Param("contractId") Long contractId, @Param("now") LocalDateTime now);
-
-    /**
      * 공구 생성 게이트(설계서 1-8). 계약 1건 = 공구 1건.
      * 0행이면 체결완료가 아니거나 이미 공구가 생성된 계약이다 —
      * B5a의 "공구가 이미 생성돼 있어 추가로 만들 수 없습니다"가 이 한 줄로 성립한다.

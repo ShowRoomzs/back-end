@@ -1,6 +1,7 @@
 package showroomz.api.admin.market.service;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -21,11 +22,14 @@ import showroomz.domain.member.seller.entity.Seller;
 import showroomz.domain.member.seller.entity.SellerApplication;
 import showroomz.domain.member.seller.repository.SellerApplicationRepository;
 import showroomz.domain.product.repository.ProductRepository;
+import showroomz.domain.settlement.service.AfterCommit;
 import showroomz.global.dto.PageResponse;
 import showroomz.global.dto.PaginationInfo;
 import showroomz.global.error.exception.BusinessException;
 import showroomz.global.error.exception.ErrorCode;
 import showroomz.global.service.MailService;
+import showroomz.global.service.OnboardingMail;
+import showroomz.global.service.OnboardingMailLinks;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -34,6 +38,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class AdminService {
@@ -50,6 +55,7 @@ public class AdminService {
     private final MarketRepository marketRepository;
     private final ProductRepository productRepository;
     private final MailService mailService;
+    private final OnboardingMailLinks mailLinks;
     private final SellerApplicationRepository sellerApplicationRepository;
     private final SellerApplicationHistoryRepository sellerApplicationHistoryRepository;
     private final OperatorChannelService operatorChannelService;
@@ -91,16 +97,17 @@ public class AdminService {
         if (status == SellerStatus.APPROVED) {
             application.approve();
             seller.setIsNewMember(true);
-            mailService.sendApprovalEmail(seller.getEmail(), marketName, processedAt);
+            sendResultMail(application.getId(), seller.getEmail(),
+                    OnboardingMail.brandApproved(marketName, mailLinks.partnerLogin()));
             // §13-3 운영자 고정 채널 — 입점 승인 즉시 요청·수락 없이 CONNECTED로 열린다(연결·소통 §1-1).
             marketRepository.findBySeller(seller).ifPresent(operatorChannelService::ensureMarketChannel);
         } else if (status == SellerStatus.REJECTED) {
             String mailDetail = reasonDetail != null && !reasonDetail.isBlank() ? reasonDetail.strip() : "";
             String recipientEmail = seller.getEmail();
 
-            // 반려 메일 발송 후 신청서·계정·마켓 개인정보를 파기 (브랜드명 + 사업자등록번호 해시만 보존)
-            mailService.sendRejectionEmail(
-                    recipientEmail, marketName, processedAt, reasonType.getDescription(), mailDetail);
+            // 주소는 파기 전에 읽는다 — 신청서·계정·마켓 개인정보는 바로 파기한다(브랜드명 + 사업자등록번호 해시만 보존)
+            sendResultMail(application.getId(), recipientEmail, OnboardingMail.brandRejected(
+                    marketName, reasonType.getDescription(), mailDetail, mailLinks.partnerSignup()));
 
             application.reject(reasonType.name(), reasonDetail);
             seller.purgePersonalDataOnRejection(application.getBusinessRegistrationNumber());
@@ -124,43 +131,30 @@ public class AdminService {
         seller.setModifiedAt(processedAt);
     }
 
-    /**
-     * 크리에이터(CREATOR) 계정 승인/반려 처리
-     */
-    @Transactional
-    public void updateCreatorStatus(Long sellerId, SellerStatus status,
-                                    RejectionReasonType reasonType, String reasonDetail) {
-        Seller seller = sellerRepository.findById(sellerId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
-
-        if (seller.getRoleType() != RoleType.CREATOR) {
-            throw new BusinessException(ErrorCode.ACCOUNT_ROLE_MISMATCH);
+    /** 심사 결과 메일(AF-26) — 커밋된 뒤 보내고 성공 · 실패를 신청 행에 남긴다(상세 {@code noticeSent}). */
+    private void sendResultMail(Long applicationId, String to, OnboardingMail mail) {
+        if (to == null || to.isBlank()) {
+            return;
         }
+        AfterCommit.run(() -> {
+            var sending = mailService.sendOnboardingResult(to, mail);
+            if (sending != null) {
+                sending.whenComplete((ignored, error) -> recordResultMail(applicationId, error));
+            }
+        });
+    }
 
-        if (seller.getStatus() != SellerStatus.PENDING) {
-            throw new BusinessException(ErrorCode.ACCOUNT_NOT_PENDING);
+    private void recordResultMail(Long applicationId, Throwable error) {
+        try {
+            if (error == null) {
+                sellerApplicationRepository.markNoticeMailSent(applicationId, LocalDateTime.now());
+            } else {
+                log.warn("[입점 심사] 결과 메일 실패 - sellerApplicationId: {}", applicationId, error);
+                sellerApplicationRepository.markNoticeMailFailed(applicationId, LocalDateTime.now());
+            }
+        } catch (RuntimeException e) {
+            log.error("[입점 심사] 결과 메일 기록 실패 - sellerApplicationId: {}", applicationId, e);
         }
-
-        validateRejectionReasonTypeWhenRejected(status, reasonType);
-
-        applySellerStatusAndRejectionFields(seller, status, reasonType, reasonDetail);
-
-        LocalDateTime processedAt = LocalDateTime.now();
-        seller.setProcessedAt(processedAt);
-
-        if (status == SellerStatus.APPROVED) {
-            mailService.sendCreatorApprovalEmail(seller.getEmail(), seller.getName(), processedAt);
-
-        } else if (status == SellerStatus.REJECTED) {
-            String reasonSummary = reasonType != null ? reasonType.getDescription() : "";
-            mailService.sendCreatorRejectionEmail(
-                    seller.getEmail(),
-                    seller.getName(),
-                    processedAt,
-                    reasonSummary,
-                    reasonDetail);
-        }
-        seller.setModifiedAt(processedAt);
     }
 
     /**

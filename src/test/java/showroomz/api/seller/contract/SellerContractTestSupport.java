@@ -209,11 +209,6 @@ abstract class SellerContractTestSupport extends IntegrationTestSupport {
                 .header(HttpHeaders.AUTHORIZATION, brandToken));
     }
 
-    protected ResultActions recordFixedFeePayment(long contractId) throws Exception {
-        return mockMvc.perform(post(CONTRACTS + "/" + contractId + "/fixed-fee/payment")
-                .header(HttpHeaders.AUTHORIZATION, brandToken));
-    }
-
     protected ResultActions duplicate(long contractId) throws Exception {
         return mockMvc.perform(post(CONTRACTS + "/" + contractId + "/duplicate")
                 .header(HttpHeaders.AUTHORIZATION, brandToken));

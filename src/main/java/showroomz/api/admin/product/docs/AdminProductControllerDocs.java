@@ -45,7 +45,7 @@ public interface AdminProductControllerDocs {
                     "**검색 조건 (Query):**\n" +
                     "- displayStatus: 진열 상태 (DISPLAY, HIDDEN, PENDING_REVIEW, HIDE_REQUEST, 미입력 시 전체)\n" +
                     "- groupBuyStatus: 공구 상태 (PREPARING, READY, IN_PROGRESS, NOT_CONNECTED, 미입력 시 전체)\n" +
-                    "- keyword: 검색어 (상품명, 상품번호, 브랜드명)\n" +
+                    "- keyword: 검색어 (상품명, 상품번호, 브랜드상품코드, 브랜드명)\n" +
                     "- sortType: 정렬 (CREATED_AT, MODIFIED_AT, STOCK_ASC, 미입력 시 CREATED_AT)\n" +
                     "- page / size: 페이징\n\n" +
                     "**권한:** ADMIN\n" +
@@ -129,7 +129,7 @@ public interface AdminProductControllerDocs {
     @Operation(
             summary = "관리자 상품 개별 조회",
             description = "관리자가 특정 상품의 상세 정보를 조회합니다. 브랜드 개별 상품 조회와 동일한 응답이며, 마켓 소유권 제한 없이 조회합니다.\n\n" +
-                    "- `displayStatus=HIDDEN`인 경우 `latestHideInfo`에 가장 최근 미진열 사유·상세사유·일시·운영자명이 포함됩니다.\n" +
+                    "- `displayStatus=HIDDEN` · `HIDE_REQUEST`인 경우 `latestHideInfo`에 가장 최근 미진열 사유·상세사유·일시·운영자명이 포함됩니다.\n" +
                     "- `groupBuyStatus`: PREPARING(준비중), READY(준비완료), IN_PROGRESS(진행중), NOT_CONNECTED(연결없음, 등록 시 기본값)\n\n" +
                     "**processingHistory.historyType (상품 처리 이력):**\n" +
                     "- `PRODUCT_CREATED` → 상품 등록\n" +
@@ -345,11 +345,14 @@ public interface AdminProductControllerDocs {
                     "BRAND_REQUEST(브랜드 요청), OTHER(기타)\n" +
                     "- hideDetail(상세 사유)은 선택\n" +
                     "- 처리 이력에 미진열 사유+상세사유가 묶여 기록됨\n" +
-                    "- 이미 미진열(HIDDEN) 상태면 이력 저장 없이 성공 응답만 반환\n\n" +
+                    "- 사유가 BRAND_REQUEST 면 브랜드가 직접 내린 것과 같은 **HIDE_REQUEST(미진열 요청)** 로 저장된다(AG-3) — 응답의 `displayStatus` 로 확인\n" +
+                    "- 브랜드 알림에 사유와 상세 사유가 실린다(AG-5)\n" +
+                    "- 이미 같은 상태면 이력 · 알림 없이 성공 응답만 반환\n\n" +
                     "**다시 진열 (DISPLAY):**\n" +
                     "- 미진열 사유 필드 초기\n" +
                     "- 처리 이력에 '다시 진열' 기록\n" +
-                    "- 이미 진열(DISPLAY) 상태면 이력 저장 없이 성공 응답만 반환\n\n" +
+                    "- **정지 중인 브랜드의 상품은 409 `BRAND_SUSPENDED`** — 정지를 먼저 해제한다(AG-1)\n" +
+                    "- 이미 진열(DISPLAY) 상태면 이력 · 알림 없이 성공 응답만 반환\n\n" +
                     "**권한:** ADMIN"
     )
     @ApiResponses(value = {

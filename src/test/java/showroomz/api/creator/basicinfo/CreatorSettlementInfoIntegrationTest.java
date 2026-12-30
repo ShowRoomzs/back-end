@@ -77,15 +77,15 @@ class CreatorSettlementInfoIntegrationTest extends SettlementTestSupport {
     }
 
     @Test
-    @DisplayName("[UP-01] 로그인 인플루언서도 서류(CREATOR_DOCUMENT)를 올린다 — 10MB 초과 413 · heic 400 — 화면 문구")
+    @DisplayName("[UP-01] 로그인 인플루언서도 서류(CREATOR_DOCUMENT)를 올린다 — 5MB 초과 413 · heic 400 — 화면 문구")
     void creatorDocumentUploadRules() throws Exception {
         // 용량 초과는 기존 FILE_SIZE_EXCEEDED(413) — 문구만 스튜디오 화면 문구다.
         MockMultipartFile tooLarge = new MockMultipartFile("file", "통장사본.pdf", "application/pdf",
-                new byte[10 * 1024 * 1024 + 1]);
+                new byte[5 * 1024 * 1024 + 1]);
         mockMvc.perform(multipart("/v1/creator/images").file(tooLarge).param("type", "CREATOR_DOCUMENT")
                         .header(HttpHeaders.AUTHORIZATION, creatorToken))
                 .andExpect(status().isPayloadTooLarge())
-                .andExpect(jsonPath("$.message").value("파일 크기가 10MB를 초과했습니다. 10MB 이하의 파일을 선택해 주세요."));
+                .andExpect(jsonPath("$.message").value("파일 크기가 5MB를 초과했습니다. 5MB 이하의 파일을 선택해 주세요."));
 
         MockMultipartFile heic = new MockMultipartFile("file", "통장사본.heic", "image/heic", new byte[1024]);
         mockMvc.perform(multipart("/v1/creator/images").file(heic).param("type", "CREATOR_DOCUMENT")
@@ -156,10 +156,10 @@ class CreatorSettlementInfoIntegrationTest extends SettlementTestSupport {
     }
 
     @Test
-    @DisplayName("[UP-03 · UP-04] 비로그인 온보딩 경로도 10MB 상한 · 스튜디오 업로드는 인플루언서만(셀러 403 · 토큰 없음 401)")
+    @DisplayName("[UP-03 · UP-04] 비로그인 온보딩 경로도 5MB 상한 · 스튜디오 업로드는 인플루언서만(셀러 403 · 토큰 없음 401)")
     void creatorDocumentUploadPaths() throws Exception {
         MockMultipartFile tooLarge = new MockMultipartFile("file", "통장사본.pdf", "application/pdf",
-                new byte[11 * 1024 * 1024]);
+                new byte[6 * 1024 * 1024]);
         mockMvc.perform(multipart("/v1/common/images").file(tooLarge).param("type", "CREATOR_DOCUMENT"))
                 .andExpect(status().isPayloadTooLarge())
                 .andExpect(jsonPath("$.code").value("FILE_SIZE_EXCEEDED"));

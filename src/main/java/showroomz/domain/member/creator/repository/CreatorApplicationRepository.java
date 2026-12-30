@@ -20,7 +20,7 @@ public interface CreatorApplicationRepository extends JpaRepository<CreatorAppli
     @Query("UPDATE CreatorApplication a SET a.noticeMailSentAt = :at WHERE a.id = :id")
     int markNoticeMailSent(@Param("id") Long id, @Param("at") java.time.LocalDateTime at);
 
-    /** 반려 통지 메일 실패 기록 — 실패는 로그 + 이 시각(재발송은 하지 않는다 · 1021 9절). */
+    /** 심사 결과 메일 실패 기록 — 실패는 로그 + 이 시각(재발송은 하지 않는다 · 1021 9절). */
     @org.springframework.transaction.annotation.Transactional(
             propagation = org.springframework.transaction.annotation.Propagation.REQUIRES_NEW)
     @org.springframework.data.jpa.repository.Modifying

@@ -33,12 +33,12 @@ public class ImageService {
 
     private static final long MAX_FILE_SIZE = 20 * 1024 * 1024; // 20MB
     /**
-     * 쇼룸 스튜디오 서류(통장 사본 · 사업자등록증 — 온보딩 rev.3 「최대 10MB · jpg, png, pdf」). 화면이 먼저 막고 서버는 2차
-     * 검증이다 — 문구는 화면의 형식 · 용량 오류 문구 그대로 쓴다. 브랜드 서류는 기존 20MB 그대로.
+     * 제출 서류(브랜드 가입 · 기본정보 변경 · 인플루언서 온보딩) — 1개 최대 5MB · jpg, jpeg, png, pdf(Y-13 · 2026-12-24 대표 결정). 화면이 먼저 막고
+     * 서버는 2차 검증이다 — 문구는 화면의 형식 · 용량 오류 문구 그대로 쓴다. 연결 요청 첨부(20MB) · 정산 증빙(10MB)은 다른 경로다.
      */
-    private static final long CREATOR_DOCUMENT_MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
-    private static final String CREATOR_DOCUMENT_SIZE_MESSAGE = "파일 크기가 10MB를 초과했습니다. 10MB 이하의 파일을 선택해 주세요.";
-    private static final String CREATOR_DOCUMENT_EXTENSION_MESSAGE = "jpg, png, pdf 파일만 업로드할 수 있습니다.";
+    public static final long DOCUMENT_MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
+    public static final String DOCUMENT_SIZE_MESSAGE = "파일 크기가 5MB를 초과했습니다. 5MB 이하의 파일을 선택해 주세요.";
+    private static final String DOCUMENT_EXTENSION_MESSAGE = "jpg, png, pdf 파일만 업로드할 수 있습니다.";
     private static final List<String> ALLOWED_EXTENSIONS = Arrays.asList("jpg", "jpeg", "png", "gif");
     /** 브랜드·인플루언서 가입/추가정보 서류 */
     private static final List<String> DOCUMENT_ALLOWED_EXTENSIONS = Arrays.asList("jpg", "jpeg", "png", "pdf");
@@ -57,10 +57,10 @@ public class ImageService {
         }
 
         // 2. 파일 크기 검증
-        boolean creatorDocument = type == ImageType.CREATOR_DOCUMENT;
-        if (file.getSize() > (creatorDocument ? CREATOR_DOCUMENT_MAX_FILE_SIZE : MAX_FILE_SIZE)) {
-            throw creatorDocument
-                    ? new BusinessException(ErrorCode.FILE_SIZE_EXCEEDED, CREATOR_DOCUMENT_SIZE_MESSAGE)
+        boolean document = isDocument(type);
+        if (file.getSize() > (document ? DOCUMENT_MAX_FILE_SIZE : MAX_FILE_SIZE)) {
+            throw document
+                    ? new BusinessException(ErrorCode.FILE_SIZE_EXCEEDED, DOCUMENT_SIZE_MESSAGE)
                     : new BusinessException(ErrorCode.FILE_SIZE_EXCEEDED);
         }
 
@@ -72,8 +72,8 @@ public class ImageService {
 
         String extension = getFileExtension(originalFilename);
         if (!getAllowedExtensions(type).contains(extension.toLowerCase())) {
-            throw creatorDocument
-                    ? new BusinessException(ErrorCode.INVALID_FILE_EXTENSION, CREATOR_DOCUMENT_EXTENSION_MESSAGE)
+            throw document
+                    ? new BusinessException(ErrorCode.INVALID_FILE_EXTENSION, DOCUMENT_EXTENSION_MESSAGE)
                     : new BusinessException(ErrorCode.INVALID_FILE_EXTENSION);
         }
 
@@ -103,8 +103,12 @@ public class ImageService {
         // uploadToS3 내부에서 발생하는 BusinessException(S3 관련)은 그대로 전파됨
     }
 
+    private static boolean isDocument(ImageType type) {
+        return type == ImageType.SIGNUP_DOCUMENT || type == ImageType.CREATOR_DOCUMENT || type == ImageType.CHANGE_REQUEST_DOCUMENT;
+    }
+
     private List<String> getAllowedExtensions(ImageType type) {
-        if (type == ImageType.SIGNUP_DOCUMENT || type == ImageType.CREATOR_DOCUMENT || type == ImageType.CHANGE_REQUEST_DOCUMENT) {
+        if (isDocument(type)) {
             return DOCUMENT_ALLOWED_EXTENSIONS;
         }
         if (type == ImageType.POST) {

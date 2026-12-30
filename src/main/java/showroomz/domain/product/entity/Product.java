@@ -6,6 +6,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import showroomz.domain.category.entity.Category;
 import showroomz.domain.market.entity.Market;
+import showroomz.domain.product.service.ProductDescriptionSanitizer;
 import showroomz.domain.product.type.ProductDisplayStatus;
 import showroomz.domain.product.type.ProductGender;
 import showroomz.domain.product.type.ProductGroupBuyStatus;
@@ -120,6 +121,16 @@ public class Product {
 
     @OneToMany(mappedBy = "product", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<ProductVariant> variants = new ArrayList<>();
+
+    /** 저장할 때 허용 태그만 남긴다(AF-57). */
+    public void setDescription(String description) {
+        this.description = ProductDescriptionSanitizer.sanitize(description);
+    }
+
+    /** 읽을 때도 한 번 더 거른다 — 규칙이 생기기 전에 저장된 설명까지 안전하게(응답마다 따로 부르지 않는다). */
+    public String getDescription() {
+        return ProductDescriptionSanitizer.sanitize(description);
+    }
 
     /** 삭제 = 숨김. 미진열로 함께 내려 소비자 목록 · 검색 · 결제에서 바로 빠지게 한다. */
     public void markDeleted(Instant now) {

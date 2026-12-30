@@ -22,10 +22,10 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
- * 스튜디오 온보딩(ui-studio-03 rev.3) 서류 업로드 — 통장 사본 · 사업자등록증은 최대 10MB · jpg, png, pdf. 화면이 먼저 막고 서버는 2차
- * 검증이며, 문구는 화면의 형식 · 용량 오류 문구 그대로다. 브랜드 서류(20MB)는 바뀌지 않는다.
+ * 스튜디오 온보딩(ui-studio-03 rev.3) 서류 업로드 — 통장 사본 · 사업자등록증은 최대 5MB · jpg, png, pdf. 화면이 먼저 막고 서버는 2차
+ * 검증이며, 문구는 화면의 형식 · 용량 오류 문구 그대로다. 브랜드 가입 서류 · 변경 요청 증빙도 같다(Y-13).
  */
-@DisplayName("이미지 업로드 — 크리에이터 서류 10MB · 문구")
+@DisplayName("이미지 업로드 — 크리에이터 서류 5MB · 문구")
 class ImageServiceDocumentLimitTest {
 
     private static final int MB = 1024 * 1024;
@@ -34,13 +34,13 @@ class ImageServiceDocumentLimitTest {
     private final ImageService imageService = new ImageService(s3Client, mock(S3Properties.class));
 
     @Test
-    @DisplayName("크리에이터 서류가 10MB를 넘으면 화면과 같은 용량 문구로 거절한다")
-    void creatorDocumentOver10MbIsRejected() {
-        MockMultipartFile file = file("license.png", 10 * MB + 1);
+    @DisplayName("크리에이터 서류가 5MB를 넘으면 화면과 같은 용량 문구로 거절한다")
+    void creatorDocumentOver5MbIsRejected() {
+        MockMultipartFile file = file("license.png", 5 * MB + 1);
 
         assertThatThrownBy(() -> imageService.uploadImage(file, ImageType.CREATOR_DOCUMENT))
                 .isInstanceOf(BusinessException.class)
-                .hasMessage("파일 크기가 10MB를 초과했습니다. 10MB 이하의 파일을 선택해 주세요.")
+                .hasMessage("파일 크기가 5MB를 초과했습니다. 5MB 이하의 파일을 선택해 주세요.")
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(ErrorCode.FILE_SIZE_EXCEEDED);
         verifyNoInteractions(s3Client);
@@ -60,17 +60,23 @@ class ImageServiceDocumentLimitTest {
     }
 
     @Test
-    @DisplayName("브랜드 서류는 10MB를 넘어도 용량으로 막히지 않는다 — 20MB 규칙 그대로(형식 검사까지 간다)")
-    void brandDocumentKeeps20MbLimit() {
-        MockMultipartFile file = file("license.hwp", 12 * MB);
-
-        assertThatThrownBy(() -> imageService.uploadImage(file, ImageType.SIGNUP_DOCUMENT))
-                .isInstanceOf(BusinessException.class)
-                .hasMessage(ErrorCode.INVALID_FILE_EXTENSION.getMessage());
+    @DisplayName("브랜드 가입 서류 · 변경 요청 증빙도 같은 5MB · 같은 문구다(Y-13) — 정확히 5MB pdf 는 형식까지 통과한다")
+    void brandDocumentsShareTheLimit() {
+        for (ImageType type : new ImageType[]{ImageType.SIGNUP_DOCUMENT, ImageType.CHANGE_REQUEST_DOCUMENT}) {
+            assertThatThrownBy(() -> imageService.uploadImage(file("license.pdf", 5 * MB + 1), type))
+                    .as(type.name())
+                    .isInstanceOf(BusinessException.class)
+                    .hasMessage("파일 크기가 5MB를 초과했습니다. 5MB 이하의 파일을 선택해 주세요.");
+            assertThatThrownBy(() -> imageService.uploadImage(file("license.hwp", 5 * MB), type))
+                    .as(type.name())
+                    .isInstanceOf(BusinessException.class)
+                    .hasMessage("jpg, png, pdf 파일만 업로드할 수 있습니다.");
+        }
+        verifyNoInteractions(s3Client);
     }
 
     @Test
-    @DisplayName("[DU-01 · DU-02] jpg · jpeg · png · pdf(대문자 포함)와 정확히 10MB 는 올라간다")
+    @DisplayName("[DU-01 · DU-02] jpg · jpeg · png · pdf(대문자 포함)와 정확히 5MB 는 올라간다")
     void allowedCreatorDocumentsAreUploaded() {
         S3Properties properties = mock(S3Properties.class);
         when(properties.getBucket()).thenReturn("showroomz-test");
@@ -82,7 +88,7 @@ class ImageServiceDocumentLimitTest {
             ImageUploadResponse response = service.uploadImage(file(name, 1024), ImageType.CREATOR_DOCUMENT);
             assertThat(response.getImageUrl()).as(name).startsWith("https://cdn.showroomz.test/uploads/creator_document/");
         }
-        ImageUploadResponse limit = service.uploadImage(file("bankbook.pdf", 10 * MB), ImageType.CREATOR_DOCUMENT);
+        ImageUploadResponse limit = service.uploadImage(file("bankbook.pdf", 5 * MB), ImageType.CREATOR_DOCUMENT);
 
         assertThat(limit.getImageUrl()).endsWith(".pdf");
         verify(s3Client, times(6)).putObject(any(PutObjectRequest.class), any(RequestBody.class));

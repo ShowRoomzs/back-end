@@ -18,8 +18,7 @@ public interface UserProposalInviteControllerDocs {
                     + "| `REQUEST_CREATED` | 승인된 인플루언서 · 연결 안 됨(또는 요청 대기 중) | `requestId` |\n"
                     + "| `THREAD_CARD` | 이미 연결됨 — 대화방에 제안 카드 | `threadId` · `messageId` |\n"
                     + "| `APPLICATION_PENDING` | 심사 중 신청 있음 — 그 신청에 묶음 | — |\n"
-                    + "| `REJECTED_RECENTLY` | 반려 뒤 14일 안 — 전용 건은 마감 | — |\n"
-                    + "| `NEED_APPLICATION` | 신청 이력 없음 — 신청서에 `inviteCode` 를 실어 보낸다 | `prefillAccountId`(전용 링크) |\n"
+                    + "| `NEED_APPLICATION` | 신청 이력 없음 · 반려된 신청만 있음(대기 기간 없음) — 신청서에 `inviteCode` 를 실어 보낸다 | `prefillAccountId`(전용 링크) |\n"
                     + "| `CLOSED` | 닫힌 링크 | — |\n\n"
                     + "전용 링크를 다른 사람이 먼저 이어받았으면 409 `PROPOSAL_INVITE_CLAIMED`.\n\n**권한:** USER · CREATOR(셀러 토큰은 403)")
     @ApiResponses({

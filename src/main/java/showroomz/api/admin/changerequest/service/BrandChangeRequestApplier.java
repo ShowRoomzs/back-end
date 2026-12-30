@@ -21,7 +21,6 @@ import showroomz.domain.settlement.service.AfterCommit;
 import showroomz.domain.settlement.service.SettlementPartnerSyncService;
 import showroomz.global.error.exception.BusinessException;
 import showroomz.global.error.exception.ErrorCode;
-import showroomz.global.service.MailService;
 
 import java.time.LocalDateTime;
 
@@ -35,15 +34,13 @@ public class BrandChangeRequestApplier implements ChangeRequestApplier {
 
     private final ObjectProvider<SettlementPartnerSyncService> partnerSync;
     private final MarketRepository marketRepository;
-    private final MailService mailService;
     private final NotificationPublisher notificationPublisher;
 
     public BrandChangeRequestApplier(ObjectProvider<SettlementPartnerSyncService> partnerSync,
-                                     MarketRepository marketRepository, MailService mailService,
+                                     MarketRepository marketRepository,
                                      NotificationPublisher notificationPublisher) {
         this.partnerSync = partnerSync;
         this.marketRepository = marketRepository;
-        this.mailService = mailService;
         this.notificationPublisher = notificationPublisher;
     }
 
@@ -87,10 +84,9 @@ public class BrandChangeRequestApplier implements ChangeRequestApplier {
         }
     }
 
+    /** 결과는 서비스 안 알림으로만 알린다 — 메일은 보내지 않는다(AF-27 · 인플루언서와 같다). */
     @Override
     public void notifyApproved(ChangeRequest request) {
-        mailService.sendChangeRequestApprovedEmail(request.getMarket().getSeller().getEmail(), request.getRequestCode(),
-                String.join(", ", request.changedFieldLabels()), request.getProcessedAt());
         notifyBrand(request, NotificationType.CHANGE_REQUEST_APPROVED,
                 subject(request) + " 변경이 승인됐어요", "기본정보에 반영됐어요");
     }
@@ -120,8 +116,6 @@ public class BrandChangeRequestApplier implements ChangeRequestApplier {
 
     @Override
     public void notifyRejected(ChangeRequest request, ChangeRequestRejectReason reason, String detail) {
-        mailService.sendChangeRequestRejectedEmail(request.getMarket().getSeller().getEmail(), request.getRequestCode(),
-                request.getProcessedAt(), reason.getDescription(), detail);
         notifyBrand(request, NotificationType.CHANGE_REQUEST_REJECTED,
                 subject(request) + " 변경이 반려됐어요", "사유를 확인해 주세요");
     }
