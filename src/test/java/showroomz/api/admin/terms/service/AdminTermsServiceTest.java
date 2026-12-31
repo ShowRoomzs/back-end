@@ -255,6 +255,7 @@ class AdminTermsServiceTest {
         ReflectionTestUtils.setField(request, "effectiveDate", effectiveDate);
         ReflectionTestUtils.setField(request, "content", "제1조(목적) ...");
         ReflectionTestUtils.setField(request, "unfavorableChange", false);
+        ReflectionTestUtils.setField(request, "revisionReason", "개정 사유");   // 68 AJ-8 — 소비자 이용약관 · 운영정책은 필수
         return request;
     }
 

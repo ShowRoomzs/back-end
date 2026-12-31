@@ -51,6 +51,12 @@ public class AdminInquiryDto {
         @Schema(description = "계정 이용 정지 소명 문의 — true 면 typeName 이 「계정 이용 정지」다. 유형 탭 집계는 계정(ACCOUNT)에 들어간다",
                 example = "false")
         private boolean sanctionAppeal;
+        @Schema(description = "연결된 반품·교환(68 계획 · AJ-3) — 반려 이의면 값이 있다", nullable = true, example = "88")
+        private Long claimId;
+        @Schema(description = "참조 주문번호(68 계획 · AJ-3)", nullable = true, example = "ORD-24147")
+        private String orderNumber;
+        @Schema(description = "구분(68 계획 · AJ-26 ②) — CLAIM_DISPUTE(반품·교환 이의) · SANCTION_APPEAL(이용 정지 의견) · GENERAL", example = "GENERAL")
+        private String kind;
     }
 
     @Getter
@@ -124,6 +130,8 @@ public class AdminInquiryDto {
     @Builder
     @Schema(description = "상세 응답 (§17-3)")
     public static class DetailResponse {
+        @Schema(description = "연결된 건의 요약(68 계획 · AJ-27) — 번호마다 화면에 보일 내용. 없는 건 null", nullable = true)
+        private Linked linked;
         @Schema(example = "21")
         private Long inquiryId;
         @Schema(description = "문의번호", example = "INQ-20260716-021")
@@ -209,5 +217,41 @@ public class AdminInquiryDto {
         private String operatorName;
         @Schema(description = "답변 등록 후 남은 미답변 건수 — GNB 배지 갱신용", example = "1")
         private long unansweredCount;
+    }
+
+    /** 문의에 걸린 건의 요약(68 계획 · AJ-27). */
+    @Schema(name = "AdminInquiryLinked", description = "문의에 걸린 주문 · 반품·교환 · 이용 정지 · 환불의 요약")
+    public record Linked(
+            @Schema(nullable = true) LinkedOrder order,
+            @Schema(description = "반품·교환 — 문의의 claimId, 없으면 그 주문의 진행 중인 건", nullable = true) LinkedClaim claim,
+            @Schema(nullable = true) LinkedSanction sanction,
+            @Schema(nullable = true) LinkedRefund refund) {
+    }
+
+    public record LinkedOrder(Long orderId,
+                              @Schema(example = "ORD-24147") String orderNumber,
+                              @Schema(description = "결제 금액", example = "39800") Integer totalAmount,
+                              @Schema(description = "브랜드 · 상품 · 옵션 · 수량 · 상태 · 발송 기한") List<LinkedOrderLine> lines) {
+    }
+
+    public record LinkedOrderLine(Long orderProductId, String brandName, String productName,
+                                  @Schema(nullable = true) String optionName, Integer quantity,
+                                  @Schema(example = "PREPARING") String status,
+                                  @Schema(nullable = true) LocalDateTime shipDueAt) {
+    }
+
+    public record LinkedClaim(Long claimId, @Schema(example = "CLM-20270105-0001") String claimNumber,
+                              @Schema(example = "REJECT_HOLD") String status, String statusLabel,
+                              @Schema(nullable = true) String rejectReasonLabel, @Schema(nullable = true) String rejectDetail) {
+    }
+
+    public record LinkedSanction(Long sanctionId, String reasonLabel, LocalDateTime suspendedAt,
+                                 @Schema(description = "정지 끝나는 날 — 무기한이면 null", nullable = true) java.time.LocalDate endsOn,
+                                 @Schema(description = "의견 제출 기한", nullable = true) LocalDateTime appealDeadlineAt,
+                                 @Schema(nullable = true) LocalDateTime releasedAt) {
+    }
+
+    public record LinkedRefund(Long refundTaskId, @Schema(example = "RFD-000042") String refundNumber,
+                               Integer amount, @Schema(example = "PENDING") String status) {
     }
 }

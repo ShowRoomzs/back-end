@@ -118,6 +118,21 @@ class AdminClaimDisputeIntegrationTest extends ClaimTestSupport {
         dispute(claimId, null).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("CLAIM_DISPUTE_ALREADY_EXISTS"));
 
+        // [68 AJ-26 · AJ-3] 반려 이의는 「답변할 문의」와 메뉴 숫자에서 빠지고, 전체 목록 행에 claimId · 구분 · 주문번호가 있다.
+        // 문의번호 · 주문번호로도 찾는다.
+        adminGet("/v1/admin/inquiries?status=TO_ANSWER").andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(0));
+        adminGet("/v1/admin/inquiries/summary").andExpect(jsonPath("$.unansweredCount").value(0));
+        JsonNode row = json(adminGet("/v1/admin/inquiries?status=ALL")).get("content").get(0);
+        assertThat(row.get("claimId").asLong()).isEqualTo(claimId);
+        assertThat(row.get("kind").asText()).isEqualTo("CLAIM_DISPUTE");
+        String inquiryNumber = json(adminGet("/v1/admin/inquiries/" + first)).get("inquiryNumber").asText();
+        adminGet("/v1/admin/inquiries?keyword=" + inquiryNumber).andExpect(jsonPath("$.content[0].inquiryId").value(first));
+        if (!row.get("orderNumber").isNull()) {
+            adminGet("/v1/admin/inquiries?keyword=" + row.get("orderNumber").asText())
+                    .andExpect(jsonPath("$.content[0].inquiryId").value(first));
+        }
+
         // [68 AJ-24] 이의 문의는 일반 답변으로 답할 수 없다 — 반려 유지 판정으로만.
         adminPost("/v1/admin/inquiries/" + first + "/answer", Map.of("content", "일반 답변"))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("INQUIRY_ANSWER_VIA_DISPUTE"));

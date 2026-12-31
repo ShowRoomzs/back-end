@@ -20,15 +20,25 @@ Dec 24, 2026 (Dec 30 수정: 월 $60 구성으로 변경 · Dec 31 수정: Claud
 
 | 구분 | 하는 일 |
 |---|---|
-| **[Claude]** · `aws-infra` 폴더 | 옛 계정 조회(`old` 프로필 · 읽기 전용), 새 계정 Terraform 작성 · plan · apply, S3 복사, 서버 명령(SSM), 확인 · 점검 |
+| **[Claude]** · `aws-infra` 폴더 | 옛 계정 조회(`old` 프로필), 아래 「옛 계정에서 Claude가 바꿔도 되는 것」, 새 계정 Terraform 작성 · plan · apply, S3 복사, 서버 명령(SSM), 확인 · 점검 |
 | **[Claude]** · `back-end` 저장소 | 3절 코드 변경, 7-5 배포 파일, 7-7 `deploy.yml`, 12절 정리 |
-| **[사용자]** | 계정 · 결제 · MFA, `terraform apply` 와 푸시 승인, 비밀값 입력, DNS 레코드, **옛 EC2에서 하는 일 전부**, 옛 계정을 바꾸는 일, 브라우저 확인 · 실결제, 진행 여부 결정 |
+| **[사용자]** | 계정 · 결제 · MFA, `terraform apply` 와 푸시 · 옛 계정 변경 승인, 비밀값 입력, 옛 계정 밖(등록업체 등)의 DNS, 옛 EC2가 SSM에 없으면 옛 EC2에서 하는 일, 브라우저 확인 · 실결제, 진행 여부 결정 |
 
-`old` 프로필은 `ReadOnlyAccess` 라 Claude는 옛 계정을 바꿀 수 없고 옛 EC2에도 들어갈 수 없다. 옛 EC2의 명령은 Claude가 정확히 적어 주고 사용자가 실행한다.
+**`old` 프로필은 옛 계정 root로 로그인한다(12-31 사용자 결정).** 권한으로는 무엇이든 할 수 있으므로 규칙으로 막는다.
+
+- 기본은 **조회만** 한다.
+- **옛 계정에서 Claude가 바꿔도 되는 것**은 아래뿐이다. 실행 전에 명령 전체를 보여 주고 승인받는다.
+  - 6-2 옛 버킷 정책에 `MigrationRead` 추가(이전 뒤 제거)
+  - DNS가 옛 계정 Route 53에 있을 때의 레코드 추가 · 변경(6-1 · 7-6 · 10절 9 · 11번). 변경 전 레코드를 `inventory/route53-before.json` 에 저장해 두고 되돌릴 때 쓴다
+  - 옛 EC2가 SSM에 등록돼 있을 때, 4절 · 9절 · 10절 2~5번 · 되돌리기의 옛 EC2 명령(A-3 `SSM_INLINE`)
+  - 10절 되돌리기의 `media` 도메인 되가져오기
+- 삭제 · 종료 · IAM 사용자 · 키 · 결제 설정은 절대 하지 않는다. 12절의 옛 계정 정리는 사용자가 한다.
+- 옛 EC2가 SSM에 없으면(`aws ssm describe-instance-information --profile old` 에 안 나오면) 사용자에게 알린다. 사용자가 원하면 옛 EC2 역할에 `AmazonSSMManagedInstanceCore` 를 콘솔에서 붙인다(앱에는 영향 없음 · IAM은 Claude 금지). 붙이지 않으면 옛 EC2 명령은 사용자가 SSH로 실행한다.
+- 이전이 끝나면 [사용자] 가 `aws logout --profile old` 로 로그아웃한다. 옛 계정 root에 MFA가 켜져 있는지 확인한다.
 
 ### A-2. 작업 폴더 설정 [사용자]
 
-계정 · IAM 사용자 · 도구 설치 · `aws login --profile old/new` 는 받은 안내 1~3번 그대로 한다. 4번의 두 파일은 아래 내용으로 만든다. 받은 안내와 달리 **이 문서를 기준으로 삼는 줄과 비밀 폴더 · 서버 명령 규칙**이 들어 있다.
+계정 · 도구 설치 · `aws login --profile old/new` 는 받은 안내 1~3번 그대로 한다(`old` 는 root로 로그인하므로 `migration-reader` 사용자는 만들지 않는다). 4번의 두 파일은 아래 내용으로 만든다. 받은 안내와 달리 **이 문서를 기준으로 삼는 줄과 비밀 폴더 · 서버 명령 규칙**이 들어 있다.
 
 비밀이 든 파일(운영 `.env` 원본 등)은 `aws-infra` 밖의 **`$HOME\showroomz-secrets`** 에만 둔다. Claude는 이 폴더를 읽지 않는다.
 
@@ -47,7 +57,9 @@ mkdir $HOME\showroomz-secrets
 - 기준 문서: C:\Users\my\Desktop\back-end\dev\66_AWS_계정이전_RDS_무중단배포_매뉴얼.md
   구성 · 이름 · 값 · 순서는 이 문서를 따른다. 다르게 하려면 먼저 묻는다
 - 단계가 끝날 때마다 progress.md 에 한 일 · 만든 리소스 · 남은 일 · 사용자에게 넘긴 일을 적는다. 새 세션은 progress.md 부터 읽는다
-- old 프로필: 기존 계정, 조회만 한다
+- old 프로필: 기존 계정 root. 조회만 한다
+  예외: 매뉴얼 A-1 「옛 계정에서 Claude가 바꿔도 되는 것」만, 명령 전체를 보여 주고 내 승인 뒤
+  삭제 · 종료 · IAM · 키 · 결제 설정은 하지 않는다
 - new 프로필: 새 계정. 리소스 생성 · 변경은 Terraform 으로만 한다
   예외(CLI 허용): 조회, S3 복사, scripts/ssm.sh, CloudFront 도메인 이동(매뉴얼 10절)
 - AWS Provider 6.23.0 이상 · Terraform 1.15 이상 · 기본 리전 ap-northeast-2 · CloudFront 용 ACM 만 us-east-1
@@ -57,7 +69,7 @@ mkdir $HOME\showroomz-secrets
 - DB 는 외부에 공개하지 않는다. 22번 포트를 열지 않는다. 서버 명령은 scripts/ssm.sh 로만 실행한다
 - 비밀 값은 코드, Terraform, 로그, 채팅에 출력하지 않는다. set -x 를 쓰지 않는다
 - ~/showroomz-secrets 는 읽지 않는다. 비밀을 다루는 일은 스크립트만 만들고 실행은 내가 한다
-- 옛 EC2 · 옛 계정 변경 · DNS · 결제 · 브라우저 확인은 내가 한다. 할 일과 명령을 정확히 적어 주고 기다린다
+- 옛 EC2 명령(SSM 이 없을 때) · 옛 계정 밖 DNS · 결제 · 브라우저 확인은 내가 한다. 할 일과 명령을 정확히 적어 주고 기다린다
 ```
 
 **`.claude\settings.json`**
@@ -79,9 +91,15 @@ mkdir $HOME\showroomz-secrets
       "Bash(terraform destroy *)",
       "Bash(aws * delete-*)",
       "Bash(aws * terminate-*)",
+      "Bash(aws iam *--profile old*)",
+      "Bash(aws organizations *)",
+      "Bash(aws account *)",
       "PowerShell(terraform destroy *)",
       "PowerShell(aws * delete-*)",
       "PowerShell(aws * terminate-*)",
+      "PowerShell(aws iam *--profile old*)",
+      "PowerShell(aws organizations *)",
+      "PowerShell(aws account *)",
       "Read(./.env)",
       "Read(./**/*.env)",
       "Read(./**/*.tfvars)",
@@ -109,15 +127,24 @@ GitHub 변수 등록 · 워크플로 실행을 Claude에게 맡기려면 `winget
 #!/bin/bash
 # 사용법: bash scripts/ssm.sh <서버에서 돌릴 스크립트 파일> [제한 초, 기본 900]
 # 서버의 root 로 실행하고, 끝날 때까지 기다려 출력을 보여 준다.
+# 옛 EC2: AWS_PROFILE=old IID=<옛 인스턴스 ID> SSM_INLINE=1 bash scripts/ssm.sh <파일>
+#   (S3 를 거치지 않고 스크립트를 명령에 담는다 · 4KB 이하 스크립트만)
 set -euo pipefail
 f=${1:?스크립트 파일}; limit=${2:-900}
 cd "$(dirname "$0")/.."
 IID=${IID:-$(terraform output -raw instance_id)}
-INFRA=${INFRA:-$(terraform output -raw infra_bucket)}
-key="ops/$(date +%Y%m%d-%H%M%S)-$(basename "$f")"
-aws s3 cp "$f" "s3://$INFRA/$key" --only-show-errors
-printf '{"executionTimeout":["%s"],"commands":["set -e","export HOME=/root","/usr/local/bin/aws s3 cp s3://%s/%s /tmp/op.sh --only-show-errors","bash /tmp/op.sh"]}' \
-  "$limit" "$INFRA" "$key" > .ssm-params.json
+if [ "${SSM_INLINE:-}" = 1 ]; then
+  [ "$(wc -c < "$f")" -le 4096 ] || { echo "SSM_INLINE 은 4KB 이하만" >&2; exit 1; }
+  b64=$(base64 -w0 < "$f")
+  printf '{"executionTimeout":["%s"],"commands":["set -e","export HOME=/root","echo %s | base64 -d > /tmp/op.sh","bash /tmp/op.sh"]}' \
+    "$limit" "$b64" > .ssm-params.json
+else
+  INFRA=${INFRA:-$(terraform output -raw infra_bucket)}
+  key="ops/$(date +%Y%m%d-%H%M%S)-$(basename "$f")"
+  aws s3 cp "$f" "s3://$INFRA/$key" --only-show-errors
+  printf '{"executionTimeout":["%s"],"commands":["set -e","export HOME=/root","/usr/local/bin/aws s3 cp s3://%s/%s /tmp/op.sh --only-show-errors","bash /tmp/op.sh"]}' \
+    "$limit" "$INFRA" "$key" > .ssm-params.json
+fi
 id=$(aws ssm send-command --instance-ids "$IID" --document-name AWS-RunShellScript \
      --parameters file://.ssm-params.json --query Command.CommandId --output text)
 rm -f .ssm-params.json
@@ -142,18 +169,18 @@ result StandardOutputContent; result StandardErrorContent >&2
 | # | 어디서 · 요청 | Claude가 하는 일 | [사용자] 가 하는 일 | 끝난 기준 |
 |---|---|---|---|---|
 | 1 | `back-end`: 「66 매뉴얼 3절 코드 변경을 넣어줘」 | 3-1~3-4 구현, 3-5 테스트, 브랜치 커밋 | 검토 → `main` 병합 승인 → 운영에서 며칠 지켜보기 · `super` 비밀번호 확인(0절 2) | 운영 로그에 `스케줄러 잠금 획득` |
-| 2 | `aws-infra`: 「66 매뉴얼 0절 · 4절대로 옛 계정을 조사해서 inventory.md 로 정리해줘. 변경 금지」 | `deploy.zip` 공개 확인, DNS 관리처 조회, 옛 S3 · CloudFront · 청구 조회 → `inventory/` | 옛 EC2 조사 명령 실행 · 결과 저장, 운영 `.env` 원본 복사, IP 등록처 · 크레딧 확인(0절 · 4절) | `inventory.md` 에 0절 표 6항목이 다 채워짐 |
+| 2 | `aws-infra`: 「66 매뉴얼 0절 · 4절대로 옛 계정을 조사해서 inventory.md 로 정리해줘. 변경 금지」 | `deploy.zip` 공개 확인, DNS 관리처 조회, 옛 S3 · CloudFront · 청구 조회, 옛 EC2 SSM 등록 확인 · (등록돼 있으면) 4절 옛 EC2 조사 → `inventory/` | (SSM 없으면) 옛 EC2 조사 명령 실행 · 결과 저장, 운영 `.env` 원본 복사, IP 등록처 · 크레딧 확인(0절 · 4절) | `inventory.md` 에 0절 표 6항목이 다 채워짐 |
 | 3 | 「inventory.md 와 매뉴얼을 비교해서 plan.md 를 써줘」 | 만들 리소스 목록 · 월 비용(2-3 기준) · 매뉴얼과 다른 점(옮길 서비스 · `sql_mode` · 시간대 등) · 결정할 것 | 결정할 것에 답하기 | 사용자가 `plan.md` 승인. **앱 시간대가 UTC가 아니면 여기서 멈춘다** |
 | 4 | 「Terraform 상태 버킷, VPC, 보안 그룹을 만들어줘」(5-2) | Terraform 작성 · plan | apply 승인 | `terraform plan` 변경 없음 |
 | 5 | 「RDS 를 만들어줘」(5-3) | 위와 같음 | apply 승인 | DB `available` |
-| 6 | 「S3, CloudFront, ACM 을 만들어줘」(6-1~6-3) | Terraform, 인증서 검증 레코드 안내, 첫 `s3 sync` | DNS에 검증 CNAME 추가, **옛 버킷 정책에 MigrationRead 추가** | 새 CloudFront 주소로 이미지가 열리고 `contracts/` 는 403 |
-| 7 | 「ECR · 로그 · IAM 역할 · EC2 를 만들고 서버와 DB 계정을 준비해줘」(7-1~7-3) | Terraform, `scripts/ssm.sh`, 서버 준비 · DB 계정 스크립트 실행, GeoIP 업로드 주소 발급 | 옛 EC2에서 GeoIP 올리기(명령은 Claude가 준다) | `my -e "SELECT VERSION(), @@time_zone"` 가 8.4 · UTC |
+| 6 | 「S3, CloudFront, ACM 을 만들어줘」(6-1~6-3) | Terraform, 인증서 검증 레코드(옛 계정 Route 53이면 직접 추가), 옛 버킷 정책에 MigrationRead 추가, 첫 `s3 sync` | 옛 계정 변경 승인, (DNS가 다른 업체면) 검증 CNAME 추가 | 새 CloudFront 주소로 이미지가 열리고 `contracts/` 는 403 |
+| 7 | 「ECR · 로그 · IAM 역할 · EC2 를 만들고 서버와 DB 계정을 준비해줘」(7-1~7-3) | Terraform, `scripts/ssm.sh`, 서버 준비 · DB 계정 스크립트 실행, GeoIP 업로드 주소 발급 | (옛 EC2가 SSM에 없으면) 옛 EC2에서 GeoIP 올리기(명령은 Claude가 준다) | `my -e "SELECT VERSION(), @@time_zone"` 가 8.4 · UTC |
 | 8 | 「비밀값 스크립트를 만들어줘」(7-4) | `scripts/put-app-secret.ps1` 작성 · 가짜 파일로 시험 | `.env` 원본을 비밀 폴더에 두고 스크립트를 **리허설 모드**로 실행, 암호화 키를 AWS 밖에 보관 | `showroomz/prod` 에 값이 있음(Claude는 키 이름만 확인) |
 | 9 | `back-end`: 「7-5 · 7-7 배포 파일과 deploy.yml 을 infra/new-account 브랜치에 넣어줘」 / `aws-infra`: 「GitHub OIDC 배포 역할을 만들고 변수를 넣어줘」 | 파일 작성 · 푸시, Terraform, `gh variable set` | 푸시 · apply 승인, `main` 푸시 권한 제한 | 브랜치가 원격에 있음 |
 | 10 | 「HTTPS 인증서와 nginx 를 설정해줘」(7-6) | 서버에서 certbot 시작 · TXT 값 안내 · 확인 뒤 nginx 설정 | DNS에 `_acme-challenge.api` TXT 추가, 인증서 메일 주소 알려주기 | `/etc/letsencrypt/live/api.showroomz.co.kr` 있음 |
 | 11 | 「알람을 만들어줘」(7-8) | Terraform | SNS 구독 확인 메일 클릭, 외부 감시 서비스 등록 | 알람 `OK` |
 | 12 | 「보안 그룹, S3 공개 여부, 암호화, 백업, IAM 을 점검해줘」 | 조회만 하고 보고서 작성 | 고칠 것 승인 | 보고서의 문제 0건 |
-| 13 | 「리허설을 하자」(9절) | 새 서버 쪽 전부, 첫 배포 실행, 해시 비교, 로그 · 메모리 확인, 11-1 무중단 확인 | 옛 EC2에서 덤프 · 올리기 · 해시, hosts 파일로 화면 확인 | 9절 ⑤ 목록 통과 · 무중단 실패 0 · 점검 시간 측정 |
+| 13 | 「리허설을 하자」(9절) | 새 서버 쪽 전부, 첫 배포 실행, 해시 비교, 로그 · 메모리 확인, 11-1 무중단 확인 | (SSM 없으면) 옛 EC2에서 덤프 · 올리기 · 해시, hosts 파일로 화면 확인 | 9절 ⑤ 목록 통과 · 무중단 실패 0 · 점검 시간 측정 |
 | 14 | D-7 · D-1: 「이전 준비를 점검해줘」(8절) | 남은 일 · 시각표 정리, S3 미리 복사 | 네임서버(필요할 때) · TTL 60초 · 점검 공지 · `main` 병합 중지 | |
 | 15 | D-day: 「10절 이전 당일을 한 줄씩 진행해줘」 | 10절 표의 [Claude] 행 | 10절 표의 [사용자] 행 · 10번 진행 결정 | 10절 15번까지 |
 | 16 | D+14: 「12절 정리를 해줘」 | 저장소 · Terraform 정리 | 옛 계정 삭제 · 해지 | |
@@ -164,7 +191,7 @@ result StandardOutputContent; result StandardErrorContent >&2
 
 **준비**
 
-- [ ] 새 계정 생성 · 루트 MFA · `admin` 사용자(MFA) · 옛 계정 `migration-reader` 사용자(받은 안내 1)
+- [ ] 새 계정 생성 · 루트 MFA · `admin` 사용자(MFA)(받은 안내 1) · 옛 계정 root에 MFA가 켜져 있는지 확인(`old` 는 root로 로그인 · `migration-reader` 는 만들지 않는다)
 - [ ] Budgets 월 $80 · 50/80/100% 알림 · 「크레딧 제외」(5-1)
 - [ ] Activate 크레딧이 **새 계정에** 붙어 있는지 · 만료일(0절 6)
 - [ ] 도구 설치 · 두 프로필 로그인 · A-2의 폴더 설정(선택: `gh auth login`)
@@ -173,17 +200,16 @@ result StandardOutputContent; result StandardErrorContent >&2
 
 - [ ] 운영 `super` 계정 비밀번호를 바꿨는지(0절 2)
 - [ ] 3절 코드 변경 검토 → `main` 병합 → 며칠 지켜보기
-- [ ] 옛 EC2에서 4절 조사 명령 실행 → 결과를 `aws-infra\inventory\old-ec2.txt` 와 `nginx-old.conf` 로 저장(값은 안 나오는 명령이다)
+- [ ] 옛 EC2가 SSM에 없다고 Claude가 알리면: 역할에 SSM 권한을 붙일지 결정(A-1). 안 붙이면 4절 조사 명령을 직접 실행 → `aws-infra\inventory\old-ec2.txt` 와 `nginx-old.conf` 로 저장
 - [ ] 운영 `.env` 원본을 `$HOME\showroomz-secrets\prod.real.env` 로 복사(0절 3)
 - [ ] 우리 서버 IP를 등록해 둔 곳 목록(스마트택배 · 포트원 · Gmail 등)(0절 5)
-- [ ] Claude가 청구 내역을 못 읽으면 옛 계정 청구서의 서비스 · 리전 목록(4절)
 
 **인프라를 만드는 동안(Claude가 요청할 때)**
 
 - [ ] `terraform apply` 승인 — destroy 0 · replace 없음 · 대상이 새 계정 ID인지 본다
-- [ ] DNS 레코드: `media` 인증서 검증 CNAME(6-1), `_acme-challenge.api` TXT(7-6). DNS가 옛 계정 Route 53이면 이전 1주 전 네임서버 이전 여부 결정(6-1)
-- [ ] 옛 버킷 정책에 `MigrationRead` 추가(6-2 · 옛 계정 콘솔)
-- [ ] 옛 EC2에서 GeoIP 파일 올리기(7-2 · 명령은 Claude가 준다)
+- [ ] DNS 레코드: 옛 계정 Route 53이면 Claude가 넣는 것을 승인, 다른 업체면 직접 추가 — `media` 인증서 검증 CNAME(6-1), `_acme-challenge.api` TXT(7-6). 옛 계정 Route 53이면 네임서버 이전 여부 결정(6-1)
+- [ ] Claude가 하는 옛 계정 변경 승인 — 옛 버킷 정책 `MigrationRead` 추가(6-2) 등 A-1 목록
+- [ ] (옛 EC2가 SSM에 없으면) 옛 EC2에서 GeoIP 파일 올리기(7-2 · 명령은 Claude가 준다)
 - [ ] `put-app-secret.ps1` 리허설 모드 실행(7-4)
 - [ ] `PERSONAL_DATA_KEY` · `TOKEN_SECRET` 을 AWS 밖 두 사람 이상이 열 수 있는 곳에 보관(7-4)
 - [ ] 새 고정 IP를 외부 서비스에 등록(7-2)
@@ -192,7 +218,7 @@ result StandardOutputContent; result StandardErrorContent >&2
 
 **리허설(9절)**
 
-- [ ] 옛 EC2: 덤프 → Claude가 준 주소로 올리기 → 해시 값 알려주기
+- [ ] (SSM 없으면) 옛 EC2: 덤프 → Claude가 준 주소로 올리기 → 해시 값 알려주기
 - [ ] hosts 파일에 새 IP를 넣고 9절 ⑤ 목록을 화면에서 확인 → **hosts 원복**
 
 **D-7 ~ D-1**
@@ -201,7 +227,7 @@ result StandardOutputContent; result StandardErrorContent >&2
 
 **D-day(10절 표의 [사용자] 행)**
 
-- [ ] 옛 앱 정지 · 옛 DB 읽기 전용 · 덤프 · 올리기 · 해시(2~5번)
+- [ ] 옛 앱 정지 · 옛 DB 읽기 전용 · 덤프 · 올리기 · 해시(2~5번) — SSM이 있으면 Claude가 하고 사용자는 각 단계를 승인
 - [ ] `put-app-secret.ps1` 실제 모드 실행(7번)
 - [ ] 계속할지 결정(10번)
 - [ ] CloudFront 소유 확인 TXT · `media` 레코드 변경(9번) · `api` A 레코드 변경(11번)
@@ -569,11 +595,13 @@ app:
 ./gradlew test --tests '*SettlementPayoutSafetyIntegrationTest' --tests '*SettlementInicisSeamScenarioIntegrationTest' --tests '*PayoutGroupPlannerTest' --tests '*AdminBrandSanctionIntegrationTest'
 ```
 
-복사본에 적용해 확인했다(12-30 · 3-4 제외). 위 테스트 55건이 통과했고, MySQL 8.4에서 앱이 떠서 스케줄러 잠금을 잡았다. 앱 전체와 별도로 스케줄러 잠금만 떼어, 한쪽만 잡는 것 · 놓으면 다른 쪽이 이어받는 것 · 건너뛴 뒤에도 cron이 살아 있는 것 · DB가 연결을 끊어도 다시 잡는 것도 확인했다. **저장소에는 아직 넣지 않았다.**
+복사본에 적용해 확인했다(12-30 · 3-4 제외). 위 테스트 55건이 통과했고, MySQL 8.4에서 앱이 떠서 스케줄러 잠금을 잡았다. 앱 전체와 별도로 스케줄러 잠금만 떼어, 한쪽만 잡는 것 · 놓으면 다른 쪽이 이어받는 것 · 건너뛴 뒤에도 cron이 살아 있는 것 · DB가 연결을 끊어도 다시 잡는 것도 확인했다.
+
+12-31 저장소에 넣었다(`feat/add` 의 커밋 0b6574ee 에 1226 작업과 함께 들어감 · 푸시 전). 위 테스트 55건이 다시 통과했다. 3-4는 클래스를 지우지 않고 `@Profile("local")` 로 했다 — 운영 DB에 이미 있는 `super` 계정은 그대로 남으므로 0절 2의 확인은 여전히 필요하다.
 
 ## 4. 옛 계정 조사
 
-**[사용자] 옛 EC2에서 실행한다.** 읽기만 하고 비밀값은 출력하지 않는 명령이다. 전체 출력을 `aws-infra\inventory\old-ec2.txt` 에, `~/nginx-old.conf` 를 `aws-infra\inventory\nginx-old.conf` 에 저장하면 Claude가 읽고 판단한다.
+**옛 EC2에서 실행한다** — SSM에 등록돼 있으면 [Claude] 가 `SSM_INLINE` 으로(root로 돌므로 `crontab -l` 은 `crontab -u ubuntu -l` 도 함께), 없으면 [사용자] 가 SSH로. 읽기만 하고 비밀값은 출력하지 않는 명령이다. 사용자가 실행했다면 전체 출력을 `aws-infra\inventory\old-ec2.txt` 에, `~/nginx-old.conf` 를 `aws-infra\inventory\nginx-old.conf` 에 저장하면 Claude가 읽고 판단한다.
 
 ```bash
 cd /home/ubuntu/app-deploy
@@ -711,7 +739,7 @@ aws rds wait db-instance-available --db-instance-identifier showroomz-prod
 
 ### 6-1. DNS와 인증서
 
-**DNS 레코드를 넣고 바꾸는 일은 [사용자] 가 한다.** DNS가 옛 계정 Route 53이면 `old` 프로필로는 바꿀 수 없고, 다른 업체면 Claude가 접근할 수 없다. Claude는 넣을 레코드(이름 · 종류 · 값)를 정확히 적어 주고, 넣은 뒤 `nslookup` 으로 확인한다.
+**DNS 레코드** — DNS가 옛 계정 Route 53이면 [Claude] 가 `old` 프로필로 넣고 바꾼다(A-1 · 바꾸기 전 레코드 저장 · 매번 승인). 다른 업체면 [사용자] 가 넣는다 — Claude는 넣을 레코드(이름 · 종류 · 값)를 정확히 적어 준다. 어느 쪽이든 넣은 뒤 Claude가 `nslookup` 으로 확인한다. 이 문서에서 「[사용자] 가 DNS에 넣는다」는 다른 업체일 때의 말이다.
 
 - DNS가 **옛 계정 Route 53**에 있으면 새 계정에 같은 이름의 호스팅 영역을 만들고 레코드를 전부 복사한 뒤, 등록업체에서 네임서버를 바꾼다. 네임서버 변경은 퍼지는 데 최대 이틀이 걸리므로 **이전 1주 전**에 끝낸다. 그동안 두 영역의 내용은 같아야 한다.
 - 다른 곳에 있으면 옮길 필요가 없다.
@@ -751,7 +779,7 @@ aws s3api put-bucket-lifecycle-configuration --bucket $MEDIA_BUCKET --lifecycle-
 - 4절에서 옛 버킷의 수명 주기 규칙이 나왔으면 `Rules` 에 함께 넣는다. 이 명령은 규칙 전체를 바꿔 쓴다.
 - 앱이 지운 파일도 30일 동안은 남는다. 더 빨리 완전히 지워야 하는 개인정보가 있으면 일수를 줄인다.
 
-**[사용자]** 옛 계정 콘솔 → S3 → 옛 버킷 → 권한 → 버킷 정책에 새 계정의 읽기를 허용한다. 기존 정책이 있으면 `Statement` 배열에 아래 하나만 추가한다(Claude가 계정 ID · 버킷 이름을 채운 완성본을 준다). `old` 프로필은 읽기 전용이라 Claude가 할 수 없다.
+**[Claude · 옛 계정 변경 · 승인 뒤]** 옛 버킷 정책에 새 계정의 읽기를 허용한다. 먼저 지금 정책을 `inventory/old-bucket-policy.json` 에 저장하고, 기존 정책이 있으면 `Statement` 배열에 아래 하나만 추가해 `aws s3api put-bucket-policy --profile old` 로 넣는다. 넣기 전에 완성본 전체를 사용자에게 보여 준다. 12절 정리 때 이 Statement를 뺀다.
 
 ```json
 {
@@ -922,7 +950,7 @@ chmod +x /usr/local/bin/upload-url
 upload-url geoip/GeoLite2-City.mmdb
 ```
 
-**[사용자]** Claude가 보여 준 주소로 옛 EC2에서 GeoIP 파일을 올린다. 이 주소는 그 파일 하나를 1시간 동안 올릴 수만 있다.
+옛 EC2에서 이 주소로 GeoIP 파일을 올린다 — 옛 EC2가 SSM에 있으면 [Claude](`SSM_INLINE`), 없으면 [사용자]. 이 주소는 그 파일 하나를 1시간 동안 올릴 수만 있다.
 
 ```bash
 # 옛 EC2
@@ -1359,7 +1387,7 @@ SNS 주제에 메일을 구독시키고 CloudWatch 알람을 건다. **[사용�
 
 ## 9. 리허설
 
-운영을 멈추지 않고 전 과정을 한 번 해 본다. 덤프에는 개인정보가 들어 있으니 끝나면 지운다. **옛 EC2 명령은 [사용자], 새 서버 명령은 [Claude]**(`scripts/ssm.sh`)가 실행한다. Claude는 각 단계의 걸린 시간을 `progress.md` 에 적는다.
+운영을 멈추지 않고 전 과정을 한 번 해 본다. 덤프에는 개인정보가 들어 있으니 끝나면 지운다. **새 서버 명령은 [Claude]**(`scripts/ssm.sh`), **옛 EC2 명령은 SSM에 있으면 [Claude](`SSM_INLINE` · 승인 뒤), 없으면 [사용자]** 가 실행한다. 덤프 명령처럼 4KB를 넘지 않는다. Claude는 각 단계의 걸린 시간을 `progress.md` 에 적는다.
 
 **옛 EC2 명령은 `tmux` 안에서 실행한다.** SSH 접속이 끊기면 덤프도 같이 멈출 수 있다. 새 서버 쪽은 SSM 명령이라 접속과 무관하게 돈다(A-3).
 
@@ -1450,9 +1478,9 @@ Claude는 이 표를 한 줄씩 진행한다. [사용자] 행에 오면 할 일�
 | # | 담당 | 할 일 | 확인 |
 |---|---|---|---|
 | 1 | Claude(`gh`) 또는 사용자 | GitHub Actions `deploy.yml` 비활성화: `gh workflow disable deploy.yml --repo ShowRoomzs/back-end` | 옛 서버로 배포가 나가지 않는다 |
-| 2 | 사용자 · 옛 EC2 | 옛 앱 정지: `docker update --restart=no showroomz-backend && docker stop -t 90 showroomz-backend` | `docker ps` 에 없음 |
-| 3 | 사용자 · 옛 EC2 | 옛 DB 쓰기 잠금: `SET GLOBAL super_read_only=ON;` | 이후 데이터가 바뀌지 않는다 |
-| 4 | 사용자 ①② · Claude ③ | 9절 ① ~ ③(새로 덤프 · 전송 · DB 비우고 넣기) | |
+| 2 | 옛 EC2(SSM 있으면 Claude · 승인 뒤, 없으면 사용자) | 옛 앱 정지: `docker update --restart=no showroomz-backend && docker stop -t 90 showroomz-backend` | `docker ps` 에 없음 |
+| 3 | 옛 EC2(위와 같음) | 옛 DB 쓰기 잠금: `SET GLOBAL super_read_only=ON;` | 이후 데이터가 바뀌지 않는다 |
+| 4 | ①② 옛 EC2(위와 같음) · ③ Claude | 9절 ① ~ ③(새로 덤프 · 전송 · DB 비우고 넣기) | |
 | 5 | 사용자 · Claude | 9절 ④ 해시 비교 | **같지 않으면 중단하고 되돌린다** |
 | 6 | Claude | S3 마지막 복사(6-2 `sync`) | 오류 0건 |
 | 7 | 사용자 | 실제 비밀값 적용: `.\scripts\put-app-secret.ps1 -Mode real`(7-4) | 스크립트가 검사를 통과했다고 출력 · `APP_SCHEDULING_ENABLED=false` |
@@ -1601,7 +1629,7 @@ DB가 고장 나면 RDS가 보통 자동으로 다시 뜬다. 데이터가 망�
       "token.actions.githubusercontent.com:sub":"repo:ShowRoomzs/back-end:ref:refs/heads/main"}}}]}'
    ```
 6. [Claude · back-end 저장소] `appspec.yml` · `scripts/` · 루트의 `docker-compose.yml` 을 지우고, `CLAUDE.md` · `README.md` 의 배포 설명을 고친다. `application.yml` CORS의 옛 IP(`54.180.85.237`)도 뺀다.
-7. [사용자] 7-4의 암호화 키를 AWS 밖에 보관했는지 다시 확인한다. 그다음 옛 계정의 EC2 · EIP · 스냅샷 · 버킷 · IAM 키(`migration-reader` 포함)를 지우고, 청구가 0인 것을 확인한 뒤 계정을 닫는다. `$HOME\showroomz-secrets` 의 파일도 지운다.
+7. [사용자] 7-4의 암호화 키를 AWS 밖에 보관했는지 다시 확인한다. 그다음 옛 계정의 EC2 · EIP · 스냅샷 · 버킷 · IAM 키를 지우고, 청구가 0인 것을 확인한 뒤 계정을 닫는다. `aws logout --profile old` 로 root 로그인을 끊고, `$HOME\showroomz-secrets` 의 파일도 지운다.
 8. [Claude] RDS 스냅샷 복원을 한 번 해 본다(Terraform 밖의 임시 DB로 만들고 확인 뒤 사용자가 지운다 · 비용은 몇 시간에 $0.1 안쪽). 해 보지 않은 백업은 백업이 아니다.
 
 이번에 하지 않고 남기는 것: 통장 사본 · 사업자등록증을 공개 경로에서 빼기(6-3).

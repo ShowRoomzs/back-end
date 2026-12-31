@@ -48,6 +48,11 @@ public class AdminInquiryService {
     private final NotificationPublisher notificationPublisher;
     private final AdminInquiryQueryRepository inquiryQueryRepository;
     private final SellerRepository sellerRepository;
+    private final showroomz.domain.order.repository.OrderRepository orderRepository;
+    private final showroomz.domain.order.repository.OrderProductRepository orderProductRepository;
+    private final showroomz.domain.order.repository.OrderClaimRepository claimRepository;
+    private final showroomz.domain.member.user.repository.UserSanctionRepository sanctionRepository;
+    private final showroomz.domain.order.repository.OrderRefundTaskRepository refundTaskRepository;
 
     /** @param userId 작성한 소비자로 좁힌다 — 소비자 상세에서 넘어온 진입(56 C1). 탭 건수도 같은 소비자 기준이다 */
     public AdminInquiryDto.ListResponse getList(AdminInquiryStatusFilter statusFilter, CsCategory type,
@@ -57,8 +62,14 @@ public class AdminInquiryService {
                 pageable);
 
         LocalDateTime now = LocalDateTime.now();
+        // 주문번호는 페이지 단위로 한 번에 읽는다(68 계획 · AJ-3)
+        List<Long> orderIds = page.getContent().stream().map(OneToOneInquiry::getOrderId).filter(java.util.Objects::nonNull).distinct().toList();
+        Map<Long, String> orderNumbers = new java.util.HashMap<>();
+        if (!orderIds.isEmpty()) {
+            orderRepository.findAllById(orderIds).forEach(o -> orderNumbers.put(o.getId(), o.getOrderNumber()));
+        }
         List<AdminInquiryDto.ListItem> content = page.getContent().stream()
-                .map(inquiry -> toListItem(inquiry, now))
+                .map(inquiry -> toListItem(inquiry, now, orderNumbers))
                 .toList();
 
         return AdminInquiryDto.ListResponse.builder()
@@ -70,7 +81,7 @@ public class AdminInquiryService {
 
     public AdminInquiryDto.SummaryResponse getSummary() {
         return AdminInquiryDto.SummaryResponse.builder()
-                .unansweredCount(inquiryRepository.countWaitingWithoutOpenDispute())
+                .unansweredCount(inquiryRepository.countToAnswer())
                 .build();
     }
 
@@ -114,6 +125,7 @@ public class AdminInquiryService {
                 .sanctionAppeal(inquiry.isSanctionAppeal())
                 .sanctionId(inquiry.getSanctionId())
                 .refundTaskId(inquiry.getRefundTaskId())
+                .linked(linked(inquiry))
                 .createdAt(inquiry.getCreatedAt())
                 .answeredAt(inquiry.getAnsweredAt())
                 .elapsedText(elapsedText(inquiry, now))
@@ -148,7 +160,7 @@ public class AdminInquiryService {
                 .status(inquiry.getStatus())
                 .answeredAt(inquiry.getAnsweredAt())
                 .operatorName(resolveOperatorName(operatorId))
-                .unansweredCount(inquiryRepository.countWaitingWithoutOpenDispute())
+                .unansweredCount(inquiryRepository.countToAnswer())
                 .build();
     }
 
@@ -172,7 +184,7 @@ public class AdminInquiryService {
                 .targetType(NotificationTargetType.INQUIRY).targetId(inquiry.getId()).targetSub("ONE_TO_ONE").build());
     }
 
-    private AdminInquiryDto.ListItem toListItem(OneToOneInquiry inquiry, LocalDateTime now) {
+    private AdminInquiryDto.ListItem toListItem(OneToOneInquiry inquiry, LocalDateTime now, Map<Long, String> orderNumbers) {
         return AdminInquiryDto.ListItem.builder()
                 .inquiryId(inquiry.getId())
                 .type(inquiry.getType())
@@ -188,6 +200,9 @@ public class AdminInquiryService {
                 .resultDueAt(inquiry.isSanctionAppeal() ? null : deadlineService.resultDueAt(inquiry))
                 .status(inquiry.getStatus())
                 .sanctionAppeal(inquiry.isSanctionAppeal())
+                .claimId(inquiry.getClaimId())
+                .orderNumber(inquiry.getOrderId() == null ? null : orderNumbers.get(inquiry.getOrderId()))
+                .kind(inquiry.getClaimId() != null ? "CLAIM_DISPUTE" : inquiry.isSanctionAppeal() ? "SANCTION_APPEAL" : "GENERAL")
                 .build();
     }
 
@@ -270,6 +285,40 @@ public class AdminInquiryService {
 
     private String writerName(Users user) {
         return showroomz.api.admin.common.AdminMemberMasker.writerName(user.getName(), user.getNickname());
+    }
+
+    /** 걸린 건의 요약(68 계획 · AJ-27) — 번호마다 기존 리포지토리를 읽어 조립한다. 목록에는 넣지 않는다. */
+    private AdminInquiryDto.Linked linked(OneToOneInquiry inquiry) {
+        AdminInquiryDto.LinkedOrder order = inquiry.getOrderId() == null ? null
+                : orderRepository.findById(inquiry.getOrderId()).map(o -> new AdminInquiryDto.LinkedOrder(o.getId(),
+                        o.getOrderNumber(), o.getTotalAmount(),
+                        orderProductRepository.findByOrderIdsWithGroup(List.of(o.getId())).stream()
+                                .map(p -> new AdminInquiryDto.LinkedOrderLine(p.getId(),
+                                        p.getDeliveryGroup() == null ? null : p.getDeliveryGroup().getMarketName(),
+                                        p.getProductName(), p.getOptionName(), p.getQuantity(), p.getStatus().name(),
+                                        p.getDeliveryGroup() == null ? null : p.getDeliveryGroup().getShipDueAt()))
+                                .toList())).orElse(null);
+        showroomz.domain.order.entity.OrderClaim claim = inquiry.getClaimId() != null
+                ? claimRepository.findById(inquiry.getClaimId()).orElse(null)
+                : inquiry.getOrderId() == null ? null
+                : claimRepository.findByOrderIdsWithCollection(List.of(inquiry.getOrderId())).stream()
+                        .filter(c -> c.getStatus() != showroomz.domain.order.type.ClaimStatus.COMPLETED).findFirst().orElse(null);
+        AdminInquiryDto.LinkedClaim linkedClaim = claim == null ? null
+                : new AdminInquiryDto.LinkedClaim(claim.getId(), claim.claimNumber(), claim.getStatus().name(),
+                        claim.getStatus().getLabel(),
+                        claim.getRejectReasonCode() == null ? null : claim.getRejectReasonCode().getLabel(), claim.getRejectDetail());
+        AdminInquiryDto.LinkedSanction sanction = inquiry.getSanctionId() == null ? null
+                : sanctionRepository.findById(inquiry.getSanctionId()).map(s -> new AdminInquiryDto.LinkedSanction(s.getId(),
+                        s.getReason() == null ? null : s.getReason().getLabel(), s.getSuspendedAt(), s.getEndsOn(),
+                        s.getAppealDeadlineAt(), s.getReleasedAt())).orElse(null);
+        AdminInquiryDto.LinkedRefund refund = inquiry.getRefundTaskId() == null ? null
+                : refundTaskRepository.findById(inquiry.getRefundTaskId()).map(t -> new AdminInquiryDto.LinkedRefund(t.getId(),
+                        showroomz.api.admin.transaction.AdminRefundNumber.format(t.getId()), t.getRefundAmount(),
+                        t.getStatus().name())).orElse(null);
+        if (order == null && linkedClaim == null && sanction == null && refund == null) {
+            return null;
+        }
+        return new AdminInquiryDto.Linked(order, linkedClaim, sanction, refund);
     }
 
     private String normalize(String keyword) {

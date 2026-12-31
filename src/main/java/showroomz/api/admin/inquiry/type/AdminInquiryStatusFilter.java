@@ -10,6 +10,8 @@ import showroomz.domain.inquiry.type.InquiryStatus;
 public enum AdminInquiryStatusFilter {
 
     ALL("전체", null),
+    /** 답변할 문의(68 계획 · AJ-26) — 접수이면서 반품·교환 이의(claimId)가 아닌 문의 · 답변 기한이 빠른 순. 메뉴 숫자와 같은 조건. */
+    TO_ANSWER("답변할 문의", InquiryStatus.WAITING),
     WAITING("접수", InquiryStatus.WAITING),
     ANSWERED("답변완료", InquiryStatus.ANSWERED);
 

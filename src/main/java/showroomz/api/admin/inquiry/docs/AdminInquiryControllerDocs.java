@@ -30,7 +30,10 @@ public interface AdminInquiryControllerDocs {
                     "**상태 탭(`status`)** — 기본 진입 탭은 `ALL`입니다.\n" +
                     "- `ALL`: 전체 / `WAITING`: 접수(미답변) / `ANSWERED`: 답변완료\n\n" +
                     "**유형 필터(`type`)** — 미지정 시 전체 유형. `DELIVERY`, `CANCEL_EXCHANGE_RETURN`, `ORDER_PAYMENT`, `SERVICE`, `ACCOUNT`\n\n" +
-                    "**검색(`keyword`)** — 작성자 · 문의 내용 통합 검색(단일 입력)\n\n" +
+                    "**검색(`keyword`)** — 작성자 · 문의 내용 통합 검색(단일 입력). 휴대폰(전체 번호나 뒤 4자리) · 문의번호(INQ-yyyyMMdd-NNN) · "
+                    + "주문번호도 찾는다(68 계획 · AJ-26 ③)\n\n" +
+                    "**`status=TO_ANSWER`** — 답변할 문의(접수이면서 `claimId` 없음 · 오래된 순). 왼쪽 메뉴 숫자(`/summary`)와 같은 조건이다. "
+                    + "행마다 `claimId` · `orderNumber` · `kind`(CLAIM_DISPUTE · SANCTION_APPEAL · GENERAL)를 준다\n\n" +
                     "**소비자(`userId`)** — 그 소비자가 쓴 문의만(정확 일치 · 선택). 소비자 상세의 「1:1 문의 전체 보기」 · 진행 중 칩 「열린 문의」" +
                     "(`pendingChips[].links[].query` 그대로)에서 들어옵니다. `statusCounts`도 같은 소비자 기준이고, 상세의 이전/다음도 `userId`를 함께 넘기면 그 소비자 안에서 움직입니다.\n\n" +
                     "**경과·SLA** — `elapsedText`는 모든 행에 값이 있습니다(미답변이면 현재까지, 답변 건이면 접수→답변 소요). " +
@@ -74,9 +77,9 @@ public interface AdminInquiryControllerDocs {
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class)))
     })
     ResponseEntity<AdminInquiryDto.ListResponse> getList(
-            @Parameter(description = "상태 탭", example = "ALL") @RequestParam(value = "status", defaultValue = "ALL") AdminInquiryStatusFilter status,
+            @Parameter(description = "상태 탭 — ALL · TO_ANSWER(답변할 문의 · 68 AJ-26) · WAITING · ANSWERED", example = "TO_ANSWER") @RequestParam(value = "status", defaultValue = "ALL") AdminInquiryStatusFilter status,
             @Parameter(description = "유형 필터 (미지정 시 전체 유형)", example = "DELIVERY") @RequestParam(value = "type", required = false) CsCategory type,
-            @Parameter(description = "작성자 · 문의 내용 검색어") @RequestParam(value = "keyword", required = false) String keyword,
+            @Parameter(description = "작성자 · 문의 내용 · 휴대폰 · 문의번호 · 주문번호 검색어") @RequestParam(value = "keyword", required = false) String keyword,
             @Parameter(description = "작성한 소비자 ID — 소비자 상세에서 넘어온 진입(선택)", example = "88231") @RequestParam(value = "userId", required = false) Long userId,
             @Parameter(description = "페이징 (page: 1부터, size: 20/50/100)") PagingRequest pagingRequest
     );

@@ -75,12 +75,11 @@ public class AdminOperationsQueryRepository {
                 .setParameter("ids", settlementIds).getResultList();
     }
 
-    /** 답변할 1:1 문의(처리할 반려 이의 제외 · {@code OneToOneInquiryRepository.countWaitingWithoutOpenDispute}와 같은 조건) — 접수순. */
+    /** 답변할 1:1 문의(claimId 없는 접수 · {@code OneToOneInquiryRepository.countToAnswer}와 같은 조건 · 68 AJ-26) — 접수순. */
     public List<OneToOneInquiry> findWaitingInquiries() {
         return em.createQuery("SELECT i FROM OneToOneInquiry i "
                         + "WHERE i.status = showroomz.domain.inquiry.type.InquiryStatus.WAITING "
-                        + "AND NOT EXISTS (SELECT 1 FROM OrderClaim c WHERE c.disputeInquiryId = i.id "
-                        + "    AND c.status = showroomz.domain.order.type.ClaimStatus.REJECT_HOLD) "
+                        + "AND i.claimId IS NULL "
                         + "ORDER BY i.createdAt ASC, i.id ASC", OneToOneInquiry.class)
                 .getResultList();
     }

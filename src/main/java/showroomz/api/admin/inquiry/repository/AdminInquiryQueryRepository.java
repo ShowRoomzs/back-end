@@ -14,6 +14,7 @@ import showroomz.domain.inquiry.entity.QOneToOneInquiry;
 import showroomz.domain.inquiry.type.InquiryStatus;
 import showroomz.domain.cs.type.CsCategory;
 import showroomz.domain.member.user.entity.QUsers;
+import showroomz.domain.order.entity.QOrder;
 
 import java.util.EnumMap;
 import java.util.List;
@@ -41,7 +42,7 @@ public class AdminInquiryQueryRepository {
                 .selectFrom(inquiry)
                 .join(inquiry.user, user).fetchJoin()
                 .where(where)
-                .orderBy(inquiry.createdAt.desc(), inquiry.id.desc())
+                .orderBy(order(statusFilter))
                 .offset(pageable.getOffset())
                 .limit(pageable.getPageSize())
                 .fetch();
@@ -64,8 +65,15 @@ public class AdminInquiryQueryRepository {
                 .from(inquiry)
                 .join(inquiry.user, user)
                 .where(createWhere(statusFilter, type, keyword, userId))
-                .orderBy(inquiry.createdAt.desc(), inquiry.id.desc())
+                .orderBy(order(statusFilter))
                 .fetch();
+    }
+
+    /** 답변할 문의는 오래된 순(= 답변 기한 이른 순 · 68 계획 · AJ-26), 나머지는 접수 최신순. */
+    private static com.querydsl.core.types.OrderSpecifier<?>[] order(AdminInquiryStatusFilter statusFilter) {
+        return statusFilter == AdminInquiryStatusFilter.TO_ANSWER
+                ? new com.querydsl.core.types.OrderSpecifier<?>[]{inquiry.createdAt.asc(), inquiry.id.asc()}
+                : new com.querydsl.core.types.OrderSpecifier<?>[]{inquiry.createdAt.desc(), inquiry.id.desc()};
     }
 
     /** 탭 건수 — 상태 조건만 제외하고 유형·검색어 · 소비자는 그대로 반영한다 */
@@ -102,15 +110,57 @@ public class AdminInquiryQueryRepository {
         if (statusFilter != null && statusFilter.getStatus() != null) {
             where.and(inquiry.status.eq(statusFilter.getStatus()));
         }
+        if (statusFilter == AdminInquiryStatusFilter.TO_ANSWER) {
+            where.and(inquiry.claimId.isNull());
+        }
         if (type != null) {
             where.and(inquiry.type.eq(type));
         }
         if (keyword != null && !keyword.isBlank()) {
             String trimmed = keyword.trim();
-            where.and(inquiry.content.containsIgnoreCase(trimmed)
+            BooleanBuilder match = new BooleanBuilder(inquiry.content.containsIgnoreCase(trimmed)
                     .or(user.name.containsIgnoreCase(trimmed))
                     .or(user.nickname.containsIgnoreCase(trimmed)));
+            // 휴대폰(전체 번호나 뒤 4자리) · 문의번호 · 주문번호(68 계획 · AJ-26 ③)
+            String digits = trimmed.replaceAll("[^0-9]", "");
+            if (digits.length() == 4 || digits.length() >= 10) {
+                var phone = com.querydsl.core.types.dsl.Expressions.stringTemplate("REPLACE({0}, '-', '')", user.phoneNumber);
+                match.or(digits.length() == 4 ? phone.endsWith(digits) : phone.eq(digits));
+            }
+            Long numbered = inquiryIdOfNumber(trimmed);
+            if (numbered != null) {
+                match.or(inquiry.id.eq(numbered));
+            }
+            QOrder order = QOrder.order;
+            match.or(inquiry.orderId.in(com.querydsl.jpa.JPAExpressions.select(order.id).from(order)
+                    .where(order.orderNumber.equalsIgnoreCase(trimmed))));
+            where.and(match);
         }
         return where;
+    }
+
+    /**
+     * 문의번호 INQ-yyyyMMdd-NNN 의 문의 — 번호는 그날 접수한 문의 가운데 id 순번이다({@code OneToOneInquiryNumber}). 형식이 아니면 null.
+     */
+    private Long inquiryIdOfNumber(String keyword) {
+        var matcher = java.util.regex.Pattern.compile("(?i)^INQ-(\\d{8})-(\\d{1,6})$").matcher(keyword);
+        if (!matcher.matches()) {
+            return null;
+        }
+        java.time.LocalDate day;
+        try {
+            day = java.time.LocalDate.parse(matcher.group(1), java.time.format.DateTimeFormatter.BASIC_ISO_DATE);
+        } catch (java.time.format.DateTimeParseException e) {
+            return null;
+        }
+        long sequence = Long.parseLong(matcher.group(2));
+        if (sequence < 1) {
+            return null;
+        }
+        java.time.LocalDateTime start = showroomz.global.utils.KstDates.startOfDay(day);
+        List<Long> ids = queryFactory.select(inquiry.id).from(inquiry)
+                .where(inquiry.createdAt.goe(start), inquiry.createdAt.lt(start.plusDays(1)))
+                .orderBy(inquiry.id.asc()).offset(sequence - 1).limit(1).fetch();
+        return ids.isEmpty() ? null : ids.get(0);
     }
 }
