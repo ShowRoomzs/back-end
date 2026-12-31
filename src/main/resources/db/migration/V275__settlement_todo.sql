@@ -26,8 +26,8 @@ FROM (SELECT c.clawback_id, c.origin_settlement_id AS settlement_id, c.market_id
       FROM settlement_clawback c
                JOIN settlement s ON s.settlement_id = c.origin_settlement_id
       WHERE c.side = 'BRAND' AND c.seq = 1) f
-         JOIN MARKET m ON m.MARKET_ID = f.market_id
-         LEFT JOIN SELLER se ON se.SELLER_ID = m.SELLER_ID
+         JOIN market m ON m.MARKET_ID = f.market_id
+         LEFT JOIN seller se ON se.SELLER_ID = m.SELLER_ID
          LEFT JOIN settlement_tax_document o ON o.document_id =
              (SELECT MIN(x.document_id) FROM settlement_tax_document x
               WHERE x.settlement_id = f.settlement_id AND x.type = 'BRAND_TAX_INVOICE' AND x.clawback_id IS NULL)
