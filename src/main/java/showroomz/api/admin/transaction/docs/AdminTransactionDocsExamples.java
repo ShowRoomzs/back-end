@@ -19,7 +19,7 @@ final class AdminTransactionDocsExamples {
               "content": [
                 {
                   "orderId": 5012, "orderNumber": "20261003-000123", "paidAt": "2026-10-03T10:12:00",
-                  "recipientName": "김민지", "totalAmount": 54800,
+                  "recipientName": "김*지", "totalAmount": 54800,
                   "groups": [
                     {
                       "deliveryGroupId": 1024, "subOrderNumber": "20261003-000123-01", "brandName": "데일리랩",
@@ -44,7 +44,7 @@ final class AdminTransactionDocsExamples {
                 },
                 {
                   "orderId": 5009, "orderNumber": "20261002-000098", "paidAt": "2026-10-02T21:40:00",
-                  "recipientName": "박서윤", "totalAmount": 27200,
+                  "recipientName": "박*윤", "totalAmount": 27200,
                   "groups": [
                     {
                       "deliveryGroupId": 1019, "subOrderNumber": "20261002-000098-01", "brandName": "데일리랩",
@@ -72,7 +72,7 @@ final class AdminTransactionDocsExamples {
               "content": [
                 {
                   "orderId": 4877, "orderNumber": "20260905-000311", "paidAt": "2026-09-05T13:02:00",
-                  "recipientName": "이도윤", "totalAmount": 31900,
+                  "recipientName": "이*윤", "totalAmount": 31900,
                   "groups": [
                     {
                       "deliveryGroupId": 960, "subOrderNumber": "20260905-000311-01", "brandName": "오브제뷰티",
@@ -111,10 +111,10 @@ final class AdminTransactionDocsExamples {
     private static final String O_HEAD = """
             {
               "orderId": 5012, "orderNumber": "20261003-000123", "orderStatus": "PAID", "paidAt": "2026-10-03T10:12:00",
-              "consumer": {"userId": 881, "name": "김민지", "email": "minji@example.com"},
+              "consumer": {"userId": 881, "name": "김*지"},
               "recipient": {
-                "name": "김민지", "phone": "010-2231-4412", "zipCode": "04524",
-                "address": "서울 중구 세종대로 110", "detailAddress": "3층", "memo": "문 앞에 놓아 주세요"
+                "name": "김*지", "phone": "010-****-4412",
+                "address": "서울 중구", "memo": "문 앞에 놓아 주세요"
               },
             """;
 
@@ -188,7 +188,7 @@ final class AdminTransactionDocsExamples {
                   "settlement": null,
                   "actions": {
                     "canCorrectDeliveredAt": false, "canRegisterShipment": true, "canCancel": true, "canEnqueueRefund": false,
-                    "canOpenDefectClaim": false, "canMarkLost": false, "canMarkDelivered": false
+                    "canOpenDefectClaim": false
                   }
                 }
             """;
@@ -221,7 +221,7 @@ final class AdminTransactionDocsExamples {
                   "settlement": null,
                   "actions": {
                     "canCorrectDeliveredAt": false, "canRegisterShipment": false, "canCancel": false, "canEnqueueRefund": true,
-                    "canOpenDefectClaim": false, "canMarkLost": false, "canMarkDelivered": false
+                    "canOpenDefectClaim": false
                   }
                 }
             """;
@@ -254,7 +254,7 @@ final class AdminTransactionDocsExamples {
                   "settlement": null,
                   "actions": {
                     "canCorrectDeliveredAt": false, "canRegisterShipment": false, "canCancel": false, "canEnqueueRefund": true,
-                    "canOpenDefectClaim": false, "canMarkLost": true, "canMarkDelivered": true
+                    "canOpenDefectClaim": false
                   }
                 }
             """;
@@ -296,7 +296,7 @@ final class AdminTransactionDocsExamples {
                   },
                   "actions": {
                     "canCorrectDeliveredAt": false, "canRegisterShipment": false, "canCancel": false, "canEnqueueRefund": true,
-                    "canOpenDefectClaim": true, "canMarkLost": false, "canMarkDelivered": false
+                    "canOpenDefectClaim": true
                   }
                 }
             """;
@@ -337,7 +337,7 @@ final class AdminTransactionDocsExamples {
                   "settlement": null,
                   "actions": {
                     "canCorrectDeliveredAt": false, "canRegisterShipment": false, "canCancel": false, "canEnqueueRefund": false,
-                    "canOpenDefectClaim": false, "canMarkLost": false, "canMarkDelivered": false
+                    "canOpenDefectClaim": false
                   }
                 }
             """;
@@ -370,7 +370,7 @@ final class AdminTransactionDocsExamples {
                   "settlement": null,
                   "actions": {
                     "canCorrectDeliveredAt": true, "canRegisterShipment": false, "canCancel": false, "canEnqueueRefund": true,
-                    "canOpenDefectClaim": true, "canMarkLost": false, "canMarkDelivered": false
+                    "canOpenDefectClaim": true
                   }
                 }
             """;
@@ -425,7 +425,7 @@ final class AdminTransactionDocsExamples {
                   "settlement": null,
                   "actions": {
                     "canCorrectDeliveredAt": false, "canRegisterShipment": false, "canCancel": false, "canEnqueueRefund": true,
-                    "canOpenDefectClaim": false, "canMarkLost": false, "canMarkDelivered": false
+                    "canOpenDefectClaim": false
                   }
                 }
             """;
@@ -465,7 +465,7 @@ final class AdminTransactionDocsExamples {
                   "settlement": null,
                   "actions": {
                     "canCorrectDeliveredAt": false, "canRegisterShipment": false, "canCancel": false, "canEnqueueRefund": false,
-                    "canOpenDefectClaim": false, "canMarkLost": false, "canMarkDelivered": false
+                    "canOpenDefectClaim": false
                   }
                 }
             """;
@@ -487,14 +487,6 @@ final class AdminTransactionDocsExamples {
             """;
 
     // ── 06a 요청 본문 ────────────────────────────────────────────────────────
-
-    static final String REQ_MARK_LOST = """
-            {"reason": "한진택배 조회 결과 분실 확인(접수번호 HJ-7731)"}
-            """;
-
-    static final String REQ_MARK_DELIVERED = """
-            {"deliveredAt": "2026-10-08T15:00:00", "reason": "소비자 1:1 문의로 수령 확인"}
-            """;
 
     static final String REQ_CORRECT_DELIVERED_AT = """
             {"deliveredAt": "2026-10-08T15:00:00", "reason": "소비자 수령일 이의 · 택배사 확인"}
@@ -776,7 +768,9 @@ final class AdminTransactionDocsExamples {
                 "FAILED": {"count": 1, "amount": 18600, "oldestWaitingDays": 2, "days": null, "byOrigin": null},
                 "DONE": {"count": 48, "amount": 1325400, "oldestWaitingDays": null, "days": 30, "byOrigin": {"PG_AUTO": 45, "OPERATOR": 3}}
               },
-              "badge": 3
+              "badge": 3, "transferPending": 0, "bankTransferAmount": 0,
+              "viewCounts": {"TODO": 3, "WAITING": 0, "DONE": 48, "REJECTED": 1, "ALL": 52},
+              "todoCount": 3
             }
             """;
 
@@ -861,7 +855,7 @@ final class AdminTransactionDocsExamples {
               "origin": "OPERATOR", "originLabel": "운영자 사유",
               "reasonLabel": "위해성 리콜", "reasonDetail": "식약처 회수 공지 2026-10-08 · 해당 제조번호 전량 환불",
               "paymentKind": "ORIGINAL", "partial": true, "paymentMethodLabel": "신한카드", "paymentLabel": "카드 · 원래 부분",
-              "amount": 27200, "status": "VOID", "statusLabel": "취소됨", "statusNote": "편입 철회",
+              "amount": 27200, "status": "VOID", "statusLabel": "환불 거절", "statusNote": "편입 철회",
               "attempt": 0, "lastError": null, "displayAt": "2026-10-10T11:00:00", "createdAt": "2026-10-09T16:05:00",
               "executedAt": null, "executable": false, "voidable": false, "manuallyCompletable": false
             }

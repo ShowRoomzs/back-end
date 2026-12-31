@@ -194,6 +194,27 @@ class AdminGroupBuyCommandIntegrationTest extends AdminGroupBuyTestSupport {
         assertThat(unhidden.getPost().getStatus()).isEqualTo(PostStatus.PUBLISHED);
     }
 
+    @Test
+    @DisplayName("[1226 AG-7] 노출 중지 유지 — 읽은 판본으로만 · 설명 필수 · 중지는 그대로 · 사유와 시각이 새 것으로 · 수정 확인 할 일에서 빠지고 또 고치면 돌아온다")
+    void keepPostHidden() throws Exception {
+        GroupBuy groupBuy = seedIn(GroupBuyStatus.IN_PROGRESS);
+        GroupBuyPost post = seedPost(groupBuy.getId(), GroupBuyPostReviewStatus.APPROVED, true);
+        int latest = seedApprovedWithEdits(post, 1);
+
+        adminAction(groupBuy.getId(), "post/keep-hidden", Map.of("reasonCode", "AD_MEDICAL_CLAIM", "detail", " ",
+                "expectedRevisionNo", latest)).andExpect(status().isBadRequest());
+        adminAction(groupBuy.getId(), "post/keep-hidden", Map.of("reasonCode", "AD_MEDICAL_CLAIM", "detail", "아직 남았어요",
+                "expectedRevisionNo", latest - 1)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("GROUP_BUY_POST_CHANGED_SINCE_VIEW"));
+        adminAction(groupBuy.getId(), "post/keep-hidden", Map.of("reasonCode", "AD_MEDICAL_CLAIM", "detail", "아직 남았어요",
+                "expectedRevisionNo", latest)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.postStatus").value("EXPOSURE_SUSPENDED"));
+        GroupBuyPost kept = loadPost(groupBuy.getId());
+        assertThat(kept.isHidden()).isTrue();
+        assertThat(kept.getHiddenRevisionNo()).isEqualTo(latest);
+        assertThat(reload(groupBuy.getId()).getStatus()).isEqualTo(GroupBuyStatus.IN_PROGRESS);
+    }
+
     // ── 6 직권 중단 ─────────────────────────────────────────────────────────
 
     @Test
@@ -238,7 +259,7 @@ class AdminGroupBuyCommandIntegrationTest extends AdminGroupBuyTestSupport {
         adminAction(groupBuy.getId(), "admin-suspension/notice", notice("ART17_3_BREACH", execute, appeal))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("SUSPENSION_SCHEDULED"))
-                .andExpect(jsonPath("$.clauseCaution").value("C2_POST_ALTERATION"));
+                .andExpect(jsonPath("$.clauseCaution").doesNotExist());
 
         GroupBuyAdminSuspension notice = adminSuspensionRepository
                 .findFirstByGroupBuyIdAndStatus(groupBuy.getId(), AdminSuspensionStatus.NOTICED).orElseThrow();

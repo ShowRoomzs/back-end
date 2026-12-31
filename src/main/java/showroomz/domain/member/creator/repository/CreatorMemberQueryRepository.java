@@ -107,7 +107,7 @@ public class CreatorMemberQueryRepository {
                 .getResultList();
     }
 
-    /** 지급 완료가 아닌 정산 — 정산 확인 중 · 조정 협의 · 지급 예정 · 분배 실패. */
+    /** 지급 완료가 아닌 정산 — 정산 확인 중 · 조정 협의 · 지급 예정 · 지급 실패. */
     public long countUnsettled(Long creatorId) {
         return em.createQuery("SELECT COUNT(s) FROM Settlement s WHERE s.creator.id = :creatorId "
                         + "AND s.status <> :paid", Long.class)

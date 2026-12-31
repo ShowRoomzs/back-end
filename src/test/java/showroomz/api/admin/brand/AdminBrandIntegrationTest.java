@@ -417,8 +417,7 @@ class AdminBrandIntegrationTest extends SettlementTestSupport {
     void reasonOptionsSuspensionTermPreview() throws Exception {
         JsonNode term = json(adminGet(BRANDS + "/reason-options").andExpect(status().isOk())).get("suspensionTerm");
         assertThat(term.get("appealBusinessDays").asInt()).isEqualTo(3);
-        assertThat(term.path("appealReviewBusinessDays").isNull() || term.path("appealReviewBusinessDays").isMissingNode())
-                .isTrue();
+        assertThat(term.has("appealReviewBusinessDays")).isFalse();
         String preview = term.get("appealDeadlineAt").asText();
         assertThat(preview).contains("T23:59:59");
 
@@ -440,39 +439,30 @@ class AdminBrandIntegrationTest extends SettlementTestSupport {
     // ------------------------------------------------------------------ BD-16 · BD-17 메모 · 이력
 
     @Test
-    @DisplayName("BD-16 메모 — 300자 초과 400 · 타인 수정 403 · 24시간 경과 403 · 삭제 뒤 목록 제외 · editable 판정")
+    @DisplayName("BD-16 메모 — 300자 초과 400 · 저장하면 아무도 고치거나 지울 수 없다(AF-59 — 수정 · 삭제 API 없음) · mine 판정")
     void memos() throws Exception {
         String memos = base() + "/memos";
         adminPost(memos, Map.of("content", "가".repeat(301))).andExpect(status().isBadRequest());
         Long memoId = json(adminPost(memos, Map.of("content", "미정산액 318만 원 — 정기 정산 포함 예정"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.editable").value(true))).path("memoId").asLong();
+                .andExpect(status().isOk()).andExpect(jsonPath("$.mine").value(true))
+                .andExpect(jsonPath("$.editable").doesNotExist())).path("memoId").asLong();
 
         Seller other = fixture.createAdmin("other-ops@showroomz.test", "박운영");
         String otherToken = adminToken(other);
-        mockMvc.perform(patch(memos + "/" + memoId).header(HttpHeaders.AUTHORIZATION, otherToken)
-                        .contentType(MediaType.APPLICATION_JSON).content(toJson(Map.of("content", "덮어쓰기"))))
-                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("BRAND_MEMO_NOT_AUTHOR"));
         mockMvc.perform(get(memos).header(HttpHeaders.AUTHORIZATION, otherToken))
-                .andExpect(jsonPath("$.content[0].editable").value(false));
-
+                .andExpect(jsonPath("$.content[0].mine").value(false));
         mockMvc.perform(patch(memos + "/" + memoId).header(HttpHeaders.AUTHORIZATION, adminToken)
                         .contentType(MediaType.APPLICATION_JSON).content(toJson(Map.of("content", "수정본"))))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.modifiedAt").exists());
-
-        jdbc.update("UPDATE brand_admin_memo SET created_at = ? WHERE memo_id = ?",
-                LocalDateTime.now().minusHours(25), memoId);
+                .andExpect(result -> assertThat(result.getResponse().getStatus()).isIn(404, 405));
         mockMvc.perform(delete(memos + "/" + memoId).header(HttpHeaders.AUTHORIZATION, adminToken))
-                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("BRAND_MEMO_EDIT_WINDOW_CLOSED"));
-
-        Long second = json(adminPost(memos, Map.of("content", "두 번째 메모"))).path("memoId").asLong();
-        mockMvc.perform(delete(memos + "/" + second).header(HttpHeaders.AUTHORIZATION, adminToken))
-                .andExpect(status().isNoContent());
-        adminGet(memos).andExpect(jsonPath("$.content.length()").value(1));
+                .andExpect(result -> assertThat(result.getResponse().getStatus()).isIn(404, 405));
+        adminGet(memos).andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].content").value("미정산액 318만 원 — 정기 정산 포함 예정"));
         adminGet(base()).andExpect(jsonPath("$.memos.total").value(1));
     }
 
     @Test
-    @DisplayName("BD-17 이력 병합 — 가입 · 정지 · 메모가 한 목록 최신순 · 레일은 3건 · 전체 건수")
+    @DisplayName("BD-17 이력 병합 — 가입 · 정지 · 해제가 한 목록 최신순 · 메모는 남기지 않는다(1226) · 전체 건수")
     void historyMerge() throws Exception {
         suspend("REPEATED_SHIPPING_DELAY", null).andExpect(status().isOk());
         adminPost(base() + "/memos", Map.of("content", "지연 3회 확인")).andExpect(status().isOk());
@@ -480,7 +470,7 @@ class AdminBrandIntegrationTest extends SettlementTestSupport {
 
         JsonNode page = json(adminGet(base() + "/histories").andExpect(status().isOk()));
         List<String> types = page.path("content").findValuesAsText("type");
-        assertThat(types).containsSubsequence("SUSPENSION_RELEASED", "MEMO_CREATED", "SUSPENDED");
+        assertThat(types).containsSubsequence("SUSPENSION_RELEASED", "SUSPENDED").doesNotContain("MEMO_CREATED");
         assertThat(types).contains("SIGNED_UP");
         adminGet(base()).andExpect(jsonPath("$.rail.histories.items.length()").value(3))
                 .andExpect(jsonPath("$.rail.histories.total").value(types.size()));

@@ -121,7 +121,15 @@ public class SellerOrderController implements SellerOrderControllerDocs {
     @Override
     @GetMapping("/shipments/template")
     public ResponseEntity<byte[]> shipmentTemplate() {
-        return excelResponse(commandService.shipmentTemplate(), "송장_업로드_양식.xlsx");
+        return excelResponse(commandService.shipmentTemplate(getCurrentSellerEmail()),
+                "송장입력_" + java.time.format.DateTimeFormatter.BASIC_ISO_DATE.format(
+                        showroomz.global.utils.KstDates.today()) + ".xlsx");
+    }
+
+    @Override
+    @GetMapping("/shipments/template/count")
+    public ResponseEntity<java.util.Map<String, Integer>> shipmentTemplateCount() {
+        return ResponseEntity.ok(commandService.shipmentTemplateCount(getCurrentSellerEmail()));
     }
 
     @Override
@@ -133,8 +141,17 @@ public class SellerOrderController implements SellerOrderControllerDocs {
 
     @Override
     @PostMapping("/{deliveryGroupId}/stall-refund")
-    public ResponseEntity<SellerOrderDetailResponse> refundStallChoice(@PathVariable Long deliveryGroupId) {
-        return ResponseEntity.ok(commandService.refundStallChoice(getCurrentSellerEmail(), deliveryGroupId));
+    public ResponseEntity<SellerOrderDetailResponse> refundStallChoice(
+            @PathVariable Long deliveryGroupId, @RequestParam(required = false) Long shipmentId) {
+        return ResponseEntity.ok(commandService.refundStallChoice(getCurrentSellerEmail(), deliveryGroupId, shipmentId));
+    }
+
+    @Override
+    @DeleteMapping("/{deliveryGroupId}/shipments/{shipmentId}/items")
+    public ResponseEntity<SellerOrderDetailResponse> unshipItems(
+            @PathVariable Long deliveryGroupId, @PathVariable Long shipmentId,
+            @RequestParam java.util.List<Integer> itemNos) {
+        return ResponseEntity.ok(commandService.unshipItems(getCurrentSellerEmail(), deliveryGroupId, shipmentId, itemNos));
     }
 
     // ── 취소 ────────────────────────────────────────────────────────────────

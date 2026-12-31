@@ -53,6 +53,11 @@ public class CreatorApplicationDetailResponse {
     @Schema(description = "신청일", example = "2026-07-13T18:04:00")
     private LocalDateTime appliedAt;
 
+    @Schema(description = "심사 기한 — 신청 + 3영업일 23:59:59. 처리한 신청은 null", example = "2026-08-12T23:59:59", nullable = true)
+    private LocalDateTime dueAt;
+    @Schema(description = "기한이 지났는가", example = "false")
+    private boolean overdue;
+
     @Schema(description = "승인/반려 처리 일시", example = "2026-07-15T10:00:00")
     private LocalDateTime processedAt;
 
@@ -68,11 +73,15 @@ public class CreatorApplicationDetailResponse {
             })
     private String rejectReasonType;
 
-    @Schema(description = "반려 상세 사유 (반려 시에만, 선택)", example = "제출하신 채널의 팔로워 수가 기준에 미달합니다.")
+    @Schema(description = "신청자에게 보낸 사유 — 「기타」(OTHER)로 반려했을 때만. 그 밖의 사유 · 이 칸이 생기기 전 반려는 null",
+            example = "활동 채널이 신청자 본인 계정인지 확인되지 않았습니다.", nullable = true)
+    private String applicantNotice;
+
+    @Schema(description = "반려 상세 사유 — 내부 기록(신청자에게 보내지 않는다 · 선택)", example = "본인 확인 요청 메일에 답이 없음")
     private String rejectReasonDetail;
 
-    @Schema(description = "반려 통지 메일 — true 발송 성공 · false 발송 실패(재발송하지 않는다 · 신청자에게 따로 연락) · "
-            + "null 기록 없음(이 기능 이전 반려 · 업무 이메일 없음 · 발송 중)", nullable = true)
+    @Schema(description = "승인 · 반려 결과 메일 — true 발송 성공 · false 발송 실패(재발송하지 않는다 · 신청자에게 따로 연락) · "
+            + "null 기록 없음(처리 전 · 이 기능 이전 처리 · 업무 이메일 없음 · 발송 중)", nullable = true)
     private Boolean noticeSent;
 
     @Schema(description = "반려 정보 파기 예정 — 반려 처리 + 14일(2026-11-10 · 그때까지 원래 값을 보관한다). 반려 전이면 null", nullable = true)
@@ -80,10 +89,6 @@ public class CreatorApplicationDetailResponse {
 
     @Schema(description = "반려 정보 파기 시각 — 파기 뒤에는 실명 · 생년월일 · 연락처 · 마케팅 동의가 null 이고 연락처 해시만 남는다", nullable = true)
     private java.time.LocalDateTime personalDataPurgedAt;
-
-    @Schema(description = "재신청 가능일(한국 날짜 · 어-27) — 반려 처리일 + 14일. 반려 건만 · 그 밖에는 null", example = "2026-12-15",
-            nullable = true)
-    private java.time.LocalDate reapplyAvailableOn;
 
     // ── 본인 인증 (회원가입 시 PASS 인증값) ──
 

@@ -22,7 +22,6 @@ import showroomz.api.admin.faq.dto.AdminFaqRegisterRequest;
 import showroomz.api.admin.faq.dto.AdminFaqUpdateRequest;
 import showroomz.api.admin.faq.dto.FaqReorderRequest;
 import showroomz.api.admin.faq.service.AdminFaqService;
-import showroomz.global.dto.PagingRequest;
 
 import java.net.URI;
 import java.util.Objects;
@@ -59,9 +58,8 @@ public class AdminFaqController implements AdminFaqControllerDocs {
     @Override
     @GetMapping
     public ResponseEntity<AdminFaqPageResponse> getFaqs(
-            @ModelAttribute AdminFaqListRequest request,
-            @ModelAttribute PagingRequest pagingRequest) {
-        AdminFaqPageResponse response = adminFaqService.getFaqs(request, pagingRequest);
+            @ModelAttribute AdminFaqListRequest request) {
+        AdminFaqPageResponse response = adminFaqService.getFaqs(request);
         return ResponseEntity.ok(response);
     }
 

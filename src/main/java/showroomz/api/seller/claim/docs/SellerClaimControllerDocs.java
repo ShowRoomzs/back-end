@@ -150,6 +150,7 @@ public interface SellerClaimControllerDocs {
                       대탭 「반품·교환 관리 N」의 숫자다
                     - `typeCounts` — `RETURN` · `EXCHANGE` 가 항상 들어 있다. 여섯 탭(= `ALL`) 기준이다
                     - `kpi.collectWait` = `tabCounts.COLLECT_WAIT`, `kpi.inspection` = `tabCounts.INSPECTION`(입고 확인 전 + 검수 대기),
+                      `kpi.receiveWait` = 입고 확인 전, `kpi.inspectWait` = 검수 대기(둘을 더하면 `kpi.inspection`),
                       `kpi.reship` = `tabCounts.RESHIP`
                     - `kpi.overdue` = 회수 대기 방치(신청 + 2영업일 경과) + 검수 기한 경과. 0이면 경고 톤을 뺀다
                     - 재발송 배송비 결제를 기다리는 교환 요청(아직 접수 전)은 어디에도 세지 않는다
@@ -161,7 +162,7 @@ public interface SellerClaimControllerDocs {
                     content = @Content(schema = @Schema(implementation = SellerClaimSummaryResponse.class),
                             examples = @ExampleObject(name = "요약", value = """
                                     {
-                                      "kpi": { "collectWait": 3, "inspection": 2, "reship": 1, "overdue": 1 },
+                                      "kpi": { "collectWait": 3, "inspection": 2, "receiveWait": 1, "inspectWait": 1, "reship": 1, "overdue": 1 },
                                       "tabCounts": {
                                         "ALL": 12, "COLLECT_WAIT": 3, "COLLECTING": 2, "INSPECTION": 2,
                                         "RESHIP": 1, "REJECT_HOLD": 1, "DONE": 3
@@ -742,6 +743,7 @@ public interface SellerClaimControllerDocs {
                     | `CLAIM_NOT_FOUND` | 없는 접수번호 · 남의 브랜드 접수번호(같은 사유 — 존재 비노출) |
                     | `CLAIM_DUPLICATE_IN_FILE` | 같은 접수번호가 파일에 두 번 — 첫 행만 정상 |
                     | `NOT_RESHIP_READY` | 재발송 대기 상태가 아님 |
+                    | `HELD_BY_DISPUTE` | 소비자 이의를 확인하는 중인 반려 상품(AH-26) — 이 줄만 등록할 수 없다. 재발송 목록 엑셀에도 없다 |
                     | `TRACKING_REQUIRED` | 송장번호 없음 |
                     | `CARRIER_INVALID` | 지원하지 않는 택배사 |
                     | `INVOICE_DUPLICATE` | 다른 박스와 파일 안 중복 · 진행 중인 주문/재발송 송장과 겹침(내 브랜드 건이면 번호를 지목) |

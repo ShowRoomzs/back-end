@@ -34,23 +34,22 @@ public class AnswerTemplate extends BaseTimeEntity {
     @Column(name = "CONTENT", nullable = false, length = 1000)
     private String content;
 
+    /** 「사용 여부」는 없앴다(1226 U-9) — 늘 true 다. 안 쓰는 템플릿은 지운다. */
     @Column(name = "IS_ACTIVE", nullable = false)
     private boolean isActive = true;
 
     @Builder
-    public AnswerTemplate(Seller seller, String title, ProductInquiryType category,
-                          String content, boolean isActive) {
+    public AnswerTemplate(Seller seller, String title, ProductInquiryType category, String content) {
         this.seller = seller;
         this.title = title;
         this.category = category;
         this.content = content;
-        this.isActive = isActive;
     }
 
-    public void update(String title, ProductInquiryType category, String content, boolean isActive) {
+    public void update(String title, ProductInquiryType category, String content) {
         this.title = title;
         this.category = category;
         this.content = content;
-        this.isActive = isActive;
+        this.isActive = true;
     }
 }

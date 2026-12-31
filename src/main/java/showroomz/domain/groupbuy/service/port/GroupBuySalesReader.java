@@ -3,7 +3,9 @@ package showroomz.domain.groupbuy.service.port;
 import showroomz.domain.contract.entity.ContractItem;
 import showroomz.global.utils.RewardCalculator;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -32,6 +34,20 @@ public interface GroupBuySalesReader {
     Optional<Long> countOrdersSince(Long groupBuyId, LocalDateTime since);
 
     /**
+     * 여러 공구의 합계를 한 번에(68 계획 · AG-27) — 목록 한 페이지. 정의는 {@link #readSales} · {@link #readClosure}와 같고, 주문이 없는 공구는
+     * 결과에 없다(0으로 본다).
+     */
+    Map<Long, GroupBuyTotals> readTotals(Collection<Long> groupBuyIds);
+
+    /** 날짜별 주문 수(68 계획 · AG-28) — 결제한 날(한국 시각) · 취소되지 않은 줄이 있는 주문. 주문이 없는 날은 없다. */
+    Map<LocalDate, Long> countOrdersByDay(Long groupBuyId);
+
+    /** @param unclosedCount 남은 주문 — 구매 확정 · 환불로 끝나지 않은 하위 주문 수 */
+    record GroupBuyTotals(int quantity, long amount, int unclosedCount) {
+        public static final GroupBuyTotals NONE = new GroupBuyTotals(0, 0L, 0);
+    }
+
+    /**
      * 기준 시각 이후 이 공구 주문에 연결된 1:1 문의 건수 — 어드민 B3 「CS 문의」(32 설계 4-5). 「이 주문이 어느 공구의
      * 것인가」는 판매 모듈만 안다 — 공구가 1:1 문의 테이블을 직접 조인하면 판매 모듈이 생기기 전까지 항상 0이 나온다.
      */
@@ -55,17 +71,35 @@ public interface GroupBuySalesReader {
          * 단가를 모르는 행은 계약 공구가로 센다. 계약 항목이 없는 상품은 0이다.
          */
         public long rewardAmount(Map<Long, ContractItem> itemsByProduct) {
-            return pricedQuantities.stream()
+            return pricedQuantities.stream().mapToLong(q -> reward(q, itemsByProduct)).sum();
+        }
+
+        /** 상품 하나의 리워드(1226 AK-19) — 합계와 같은 식이라 상품별 값을 더하면 {@link #rewardAmount(Map)} 와 같다. */
+        public long rewardAmount(Long productId, Map<Long, ContractItem> itemsByProduct) {
+            return pricedQuantities.stream().filter(q -> q.productId().equals(productId))
+                    .mapToLong(q -> reward(q, itemsByProduct)).sum();
+        }
+
+        /** 상품 하나의 판매액 = Σ 주문 단가 × 유효 수량 — 더하면 {@link #amount()} 와 같다(단가를 모르는 행은 계약 공구가). */
+        public long amount(Long productId, Map<Long, ContractItem> itemsByProduct) {
+            return pricedQuantities.stream().filter(q -> q.productId().equals(productId))
                     .mapToLong(q -> {
-                        ContractItem item = itemsByProduct.get(q.productId());
-                        if (item == null) {
-                            return 0L;
-                        }
-                        Integer unitPrice = q.unitPrice() != null ? q.unitPrice() : item.getGroupBuyPrice();
-                        Long unit = RewardCalculator.calcUnitReward(unitPrice, item.getRewardRate());
-                        return unit == null ? 0L : unit * q.quantity();
-                    })
-                    .sum();
+                        Integer unitPrice = unitPrice(q, itemsByProduct.get(productId));
+                        return unitPrice == null ? 0L : (long) unitPrice * q.quantity();
+                    }).sum();
+        }
+
+        private static long reward(PricedQuantity q, Map<Long, ContractItem> itemsByProduct) {
+            ContractItem item = itemsByProduct.get(q.productId());
+            if (item == null) {
+                return 0L;
+            }
+            Long unit = RewardCalculator.calcUnitReward(unitPrice(q, item), item.getRewardRate());
+            return unit == null ? 0L : unit * q.quantity();
+        }
+
+        private static Integer unitPrice(PricedQuantity q, ContractItem item) {
+            return q.unitPrice() != null ? q.unitPrice() : item == null ? null : item.getGroupBuyPrice();
         }
     }
 

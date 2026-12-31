@@ -20,6 +20,17 @@ import java.util.Optional;
  */
 public interface OrderRefundTaskRepository extends JpaRepository<OrderRefundTask, Long>, OrderRefundTaskRepositoryCustom {
 
+    /**
+     * 환불계좌 알림 대상(68 계획 · AH-32) — 송금 대기 ∧ 알림 3번 전 ∧ (아직 안 보냈거나 마지막 알림 + 7일 지남) ∧ 요청 뒤 계좌 문의가 없다.
+     */
+    @Query("SELECT t.id FROM OrderRefundTask t WHERE t.method = showroomz.domain.order.type.RefundMethod.BANK_TRANSFER "
+            + "AND t.status = showroomz.domain.order.type.RefundTaskStatus.PENDING AND t.accountNoticeCount < :maxNotices "
+            + "AND (t.accountLastNoticedAt IS NULL OR t.accountLastNoticedAt <= :cutoff) "
+            + "AND NOT EXISTS (SELECT q.id FROM OneToOneInquiry q WHERE q.refundTaskId = t.id "
+            + "    AND q.createdAt >= COALESCE(t.accountRequestedAt, t.createdAt)) ORDER BY t.id ASC")
+    List<Long> findAccountNoticeDue(@Param("cutoff") java.time.LocalDateTime cutoff, @Param("maxNotices") int maxNotices,
+                                    org.springframework.data.domain.Pageable page);
+
     /** 소비자 앱 「환불 처리 중」 판정(C10 설계서 1-2 · 2-4 #4) — 아직 돈이 나가지 않은 환불이 남은 배송 그룹. */
     @Query("SELECT DISTINCT t.deliveryGroup.id FROM OrderRefundTask t WHERE t.order.id IN :orderIds "
             + "AND t.status IN (showroomz.domain.order.type.RefundTaskStatus.PENDING, "
@@ -60,6 +71,19 @@ public interface OrderRefundTaskRepository extends JpaRepository<OrderRefundTask
     java.util.Optional<OrderRefundTask> findWithOrder(@Param("id") Long id);
 
     List<OrderRefundTask> findByDeliveryGroupIdOrderByIdAsc(Long deliveryGroupId);
+
+    /**
+     * 끝나지 않은 환불 중 운영자가 볼 것(68 계획 · AH-30 ①) — 실패 · 결과 확인 중 · 운영자가 보낸 대기. 자동 환불의 대기는 커밋 직후 나가므로 뺀다.
+     */
+    @Query("SELECT t FROM OrderRefundTask t JOIN FETCH t.order JOIN FETCH t.deliveryGroup WHERE "
+            + "t.status IN (showroomz.domain.order.type.RefundTaskStatus.FAILED, showroomz.domain.order.type.RefundTaskStatus.EXECUTING) "
+            + "OR (t.status = showroomz.domain.order.type.RefundTaskStatus.PENDING "
+            + "    AND t.origin = showroomz.domain.order.type.RefundTaskOrigin.OPERATOR) ORDER BY t.id ASC")
+    List<OrderRefundTask> findUnfinishedForAdmin();
+
+    /** 목록의 「환불 결과」(68 계획 · AH-21 ③). */
+    @Query("SELECT t FROM OrderRefundTask t WHERE t.deliveryGroup.id IN :groupIds ORDER BY t.id ASC")
+    List<OrderRefundTask> findByDeliveryGroupIds(@Param("groupIds") java.util.Collection<Long> groupIds);
 
     List<OrderRefundTask> findByOrderIdOrderByIdAsc(Long orderId);
 

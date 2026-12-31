@@ -103,16 +103,6 @@ public interface ContractRepository extends JpaRepository<Contract, Long>, Contr
                                 @Param("to") ContractStatus to);
 
     /**
-     * 고정 지급비 [지급 완료 기록](B5a). 0행이면 이미 기록됐거나 체결완료가 아니다.
-     * 되돌리는 경로는 만들지 않는다(설계서 미결 #4).
-     */
-    @Modifying(flushAutomatically = true)
-    @Query("UPDATE Contract c SET c.fixedFeePaidAt = :now "
-            + "WHERE c.id = :contractId AND c.status = showroomz.domain.contract.type.ContractStatus.CONCLUDED "
-            + "AND c.fixedFeeAmount > 0 AND c.fixedFeePaidAt IS NULL")
-    int markFixedFeePaid(@Param("contractId") Long contractId, @Param("now") LocalDateTime now);
-
-    /**
      * 공구 생성 게이트(설계서 1-8). 계약 1건 = 공구 1건.
      * 0행이면 체결완료가 아니거나 이미 공구가 생성된 계약이다 —
      * B5a의 "공구가 이미 생성돼 있어 추가로 만들 수 없습니다"가 이 한 줄로 성립한다.
@@ -298,6 +288,15 @@ public interface ContractRepository extends JpaRepository<Contract, Long>, Contr
     @Query("UPDATE Contract c SET c.sanctionHoldParty = :party WHERE c.id = :contractId")
     int narrowHold(@Param("contractId") Long contractId,
                    @Param("party") showroomz.domain.contract.type.SanctionHoldParty party);
+
+    /** 파트너 계약 목록 「내 서명이 필요한 계약 N건」(1226 AK-21) — 상대 서명 여부와 무관하게 내 서명이 남은 서명 진행중. */
+    @Query("SELECT COUNT(c) FROM Contract c WHERE c.market.id = :marketId AND c.deletedAt IS NULL "
+            + "AND c.status = showroomz.domain.contract.type.ContractStatus.SIGNING AND c.brandSignedAt IS NULL")
+    long countMySignatureRequired(@Param("marketId") Long marketId);
+
+    /** 기한순 목록 — 상대 이름까지 한 번에 읽는다. */
+    @Query("SELECT c FROM Contract c LEFT JOIN FETCH c.creator WHERE c.id IN :ids")
+    List<Contract> findWithCreatorByIds(@Param("ids") java.util.Collection<Long> ids);
 
     /** 파트너 홈 「내 서명 필요」(1017 설계서 4-1) — 상대만 서명을 마친 서명 진행중. {@link #countActionRequired}의 서명 쪽 절반. */
     @Query("SELECT COUNT(c) FROM Contract c WHERE c.market.id = :marketId AND c.deletedAt IS NULL "

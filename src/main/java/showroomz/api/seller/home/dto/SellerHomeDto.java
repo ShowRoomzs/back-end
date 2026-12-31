@@ -30,7 +30,33 @@ public final class SellerHomeDto {
             @Schema(description = "진행 중 공구 실시간 — 첫 그리기용. 이후 1분 갱신은 `GET /v1/seller/home/live`") Live live,
             ContractsInProgress contractsInProgress,
             UpcomingGroupBuys upcomingGroupBuys,
-            Settlement settlement
+            Settlement settlement,
+            @Schema(description = "「급한 일」 — 기한이 지난 송장 · 검수(1226 AK-28). 앞으로 다가오는 기한은 `/home/calendar` 의 `deadlines` 를 쓴다")
+            Urgent urgent
+    ) {
+    }
+
+    @Schema(name = "SellerHomeUrgent")
+    public record Urgent(
+            @Schema(description = "기한 지난 송장 등록 — 공구 · 발송기한별 한 줄 · 기한이 오래된 순 최대 20줄") List<OverdueShipment> overdueShipments,
+            @Schema(description = "기한 지난 검수 — 신청 1건에 한 줄 · 기한이 오래된 순 최대 20줄") List<OverdueInspection> overdueInspections
+    ) {
+    }
+
+    @Schema(name = "SellerHomeOverdueShipment")
+    public record OverdueShipment(
+            @Schema(description = "공구 — 공구 주문이 아니면 null", nullable = true) Long groupBuyId,
+            @Schema(example = "수분 크림 공구", nullable = true) String groupBuyName,
+            @Schema(description = "발송기한") LocalDateTime shipDueAt,
+            @Schema(description = "송장을 등록하지 않은 하위주문 수", example = "1") long count
+    ) {
+    }
+
+    @Schema(name = "SellerHomeOverdueInspection")
+    public record OverdueInspection(
+            Long claimId,
+            @Schema(description = "신청번호", example = "CLM-000123") String claimNumber,
+            @Schema(description = "검수기한") LocalDateTime inspectDueAt
     ) {
     }
 
@@ -270,10 +296,15 @@ public final class SellerHomeDto {
     @Schema(name = "SellerHomeCalendarDeadline")
     public record Deadline(
             LocalDate date,
-            @Schema(description = "SHIP_DUE(발송 기한) · SIGN_DUE(서명 기한)", example = "SHIP_DUE") String kind,
+            @Schema(description = "SHIP_DUE(발송 기한) · SIGN_DUE(서명 기한) · CANCEL_RESPOND_DUE(취소 요청 응답 기한) · "
+                    + "CASH_RECEIPT_CONFIRM_DUE(현금영수증 확인 기한 — 지나면 자동 확인)", example = "SHIP_DUE") String kind,
             @Schema(example = "발송 기한 · 밤 리페어 크림 공구") String label,
-            @Schema(description = "GROUP_BUY · CONTRACT", example = "GROUP_BUY") String targetType,
-            Long targetId
+            @Schema(description = "GROUP_BUY · CONTRACT · SETTLEMENT", example = "GROUP_BUY") String targetType,
+            @Schema(description = "공구 주문이 아닌 취소 요청이면 null", nullable = true) Long targetId,
+            @Schema(description = "공구명", example = "밤 리페어 크림 공구", nullable = true) String groupBuyName,
+            @Schema(description = "상대 쇼룸명 — SIGN_DUE · CASH_RECEIPT_CONFIRM_DUE", example = "뷰티로그", nullable = true) String counterpartyName,
+            @Schema(description = "건수 — CANCEL_RESPOND_DUE 만(같은 공구 · 같은 날의 요청 수)", example = "1", nullable = true) Long count,
+            @Schema(description = "내 서명이 남았는가 — SIGN_DUE 만. false 면 「급한 일」에 넣지 않는다", nullable = true) Boolean mySignatureRequired
     ) {
     }
 

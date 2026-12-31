@@ -417,6 +417,9 @@ public class UserClaimDto {
         private OverturnPayment payment;
         @Schema(description = "운임 환급 수단 — PG 취소분과 원래 결제액을 넘어 계좌로 보내는 몫. 환급이 없으면 null", nullable = true)
         private RefundSplit refundSplit;
+        @Schema(description = "사유 번복에 이의를 낼 수 있는 요청 id(68 계획 · AH-26) — 1:1 문의 등록의 `claimId` 로 보낸다. 낼 수 없으면(이미 냈거나 "
+                + "새 상품을 보냈다) null — 일반 문의로 연다", nullable = true, example = "501")
+        private Long disputableClaimId;
     }
 
     @Getter
@@ -556,6 +559,9 @@ public class UserClaimDto {
         private List<String> evidenceImageUrls;
         @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = OrderDto.TIME_PATTERN)
         private LocalDateTime rejectedAt;
+        @Schema(description = "이의를 낼 수 있다(68 계획 · AH-34) — 원래 상품을 보내기 전(반려 보류 · 재발송 대기)이고 이 반려에 낸 이의가 없을 때만. 한 번 낸 뒤에는(답변 전 · 후 모두) false",
+                example = "true")
+        private boolean disputable;
     }
 
     @Getter

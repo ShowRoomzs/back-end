@@ -1,11 +1,11 @@
 package showroomz.api.creator.connection.dto;
 
+import showroomz.domain.proposal.type.ProposalSaleMethod;
 import io.swagger.v3.oas.annotations.media.Schema;
 import showroomz.api.common.connection.dto.ConnectionRequestAttachmentItem;
 import showroomz.domain.connection.type.ConnectionRequestOrigin;
 import showroomz.domain.connection.type.ConnectionRequestStatus;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -29,11 +29,13 @@ public record ReceivedConnectionRequestDetail(
                         @Schema(description = "브랜드 사이트") String siteUrl) {
     }
 
-    public record Proposal(@Schema(example = "88") Long sendId, @Schema(example = "겨울 보습 라인 공구 제안") String title,
+    @Schema(name = "ReceivedRequestProposal")
+    public record Proposal(@Schema(example = "88") Long sendId,
+                           @Schema(description = "제안서 이름 — 담은 상품으로 만든다", example = "수분 크림 60ml 외 2종 공구 제안") String name,
                            @Schema(example = "3") Integer productCount,
-                           @Schema(description = "DATES(날짜 지정) · DAYS(일수만)") String periodType,
-                           @Schema(nullable = true) LocalDate periodStart, @Schema(nullable = true) LocalDate periodEnd,
-                           @Schema(nullable = true) String periodText) {
+                           @Schema(description = "희망 공구 기간", example = "1월 12일 ~ 1월 18일 (7일)", nullable = true) String periodText,
+                           @Schema(description = "판매 방식") ProposalSaleMethod saleMethod,
+                           @Schema(description = "회신 기한이 「링크를 닫을 때까지」인가 — true 면 replyDeadlineAt 이 비고 「마감 전까지」로 보인다") boolean replyUntilClosed) {
     }
 
     public record Actions(boolean canAccept, boolean canReject,

@@ -20,7 +20,8 @@ public record ProposalSendDetailResponse(
         @Schema(description = "상태 — 기한이 지났는데 배치가 아직이면 EXPIRED") ProposalSendStatus status,
         @Schema(description = "보낸 길 — 「연결 요청으로 받음」 · 「대화방으로 받음」") ProposalSendChannel channel,
         @Schema(description = "처음 보낸 때") LocalDateTime sentAt,
-        @Schema(description = "회신 기한") LocalDateTime replyDeadlineAt,
+        @Schema(description = "회신 기한 — 「링크를 닫을 때까지」면 null", nullable = true) LocalDateTime replyDeadlineAt,
+        @Schema(description = "회신 기한이 「링크를 닫을 때까지」인가 — true 면 「마감 전까지」") boolean replyUntilClosed,
         @Schema(description = "상태 날짜", nullable = true) LocalDateTime statusAt,
         @Schema(description = "[파트너센터] 받는 사람", nullable = true) Party recipient,
         @Schema(description = "[스튜디오] 보낸 브랜드", nullable = true) Party brand,
@@ -42,6 +43,6 @@ public record ProposalSendDetailResponse(
             @Schema(description = "[스튜디오] [거절] [수락] — 기다리는 중 · 기한 안 · 연결됨(요청함 건은 요청함에서)") boolean canRespond,
             @Schema(description = "[스튜디오] 요청함에서 답해야 하는 건 — 연결 요청이 아직 기다리는 중") boolean answerInRequestInbox,
             @Schema(description = "[파트너센터] 「보내기 취소」 — 연결 요청이 기다리는 중이면 요청 취소로") boolean canCancel,
-            @Schema(description = "[파트너센터] [이 조건으로 계약 작성] — 수락한 건") boolean canCreateContract) {
+            @Schema(description = "[파트너센터] [이 조건으로 계약 작성] — 수락한 건(공구 전용 링크로 판매하는 제안은 계약하지 않는다)") boolean canCreateContract) {
     }
 }

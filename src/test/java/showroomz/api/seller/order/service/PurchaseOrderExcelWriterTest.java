@@ -27,13 +27,13 @@ class PurchaseOrderExcelWriterTest {
     private final PurchaseOrderExcelWriter writer = new PurchaseOrderExcelWriter();
 
     @Test
-    @DisplayName("16종 컬럼이 각자 자기 값으로 채워진다 — 수량·결제금액은 숫자 셀 · 주문일시는 분까지")
+    @DisplayName("17종 컬럼이 각자 자기 값으로 채워진다 — 수량·결제금액은 숫자 셀 · 주문일시는 분까지")
     void everyColumnMapsToItsValue() throws IOException {
         List<PurchaseOrderColumn> columns = Arrays.asList(PurchaseOrderColumn.values());
         Line line = new Line("20261003-000001", "20261003-000001-01", "김수민", "010-1234-5678", "06234",
                 "서울 강남구 테헤란로 000 12층", "서울 강남구 테헤란로 000", "12층", "글로우 크림 50ml", "기본", 2,
                 "글로우 크림 50ml [기본] - 2개, 에코백 - 1개", "문 앞에 놓아주세요",
-                "글로우 크림 앵콜 공구", PAID_AT, 54_400);
+                "글로우 크림 앵콜 공구", PAID_AT, 54_400, "20261003-000001-01-1");
 
         try (Workbook workbook = read(writer.write(columns, List.of(line)))) {
             Sheet sheet = workbook.getSheet("발주서");
@@ -74,7 +74,7 @@ class PurchaseOrderExcelWriterTest {
                 PurchaseOrderColumn.ORDERED_AT, PurchaseOrderColumn.RECIPIENT, PurchaseOrderColumn.BASE_ADDRESS,
                 PurchaseOrderColumn.DETAIL_ADDRESS);
         Line line = new Line("20261003-000001", null, "김수민", null, null, null, null, null, "글로우 세럼 30ml", null, 1,
-                null, null, null, null, 24_000);
+                null, null, null, null, 24_000, null);
 
         try (Workbook workbook = read(writer.write(columns, List.of(line, line)))) {
             Sheet sheet = workbook.getSheetAt(0);

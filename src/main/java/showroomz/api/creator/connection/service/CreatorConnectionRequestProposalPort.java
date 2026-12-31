@@ -9,7 +9,7 @@ import java.util.Map;
 /** 받은 연결 요청 화면이 제안서(P2)에서 빌려 오는 것. */
 public interface CreatorConnectionRequestProposalPort {
 
-    Map<Long, String> proposalTitles(Collection<ConnectionRequest> requests);
+    Map<Long, String> proposalNames(Collection<ConnectionRequest> requests);
 
     ReceivedConnectionRequestDetail.Proposal proposalSummaryForCreator(ConnectionRequest request);
 

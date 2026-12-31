@@ -91,8 +91,9 @@ public class OrderController implements OrderControllerDocs {
     @GetMapping("/groups/{deliveryGroupId}/stall-choice")
     public ResponseEntity<UserOrderDto.StallChoiceResponse> getStallChoice(
             @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable("deliveryGroupId") Long deliveryGroupId) {
-        return ResponseEntity.ok(stallChoiceService.get(principal.getUserId(), deliveryGroupId));
+            @PathVariable("deliveryGroupId") Long deliveryGroupId,
+            @org.springframework.web.bind.annotation.RequestParam(name = "shipmentId", required = false) Long shipmentId) {
+        return ResponseEntity.ok(stallChoiceService.get(principal.getUserId(), deliveryGroupId, shipmentId));
     }
 
     @Override

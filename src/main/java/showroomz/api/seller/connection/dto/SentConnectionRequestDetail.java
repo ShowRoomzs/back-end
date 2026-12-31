@@ -27,7 +27,7 @@ public record SentConnectionRequestDetail(
     public record ProposalSummary(
             @Schema(example = "88") Long sendId,
             @Schema(example = "5") Long proposalId,
-            @Schema(example = "겨울 보습 라인 공구 제안") String title,
+            @Schema(description = "제안서 이름 — 담은 상품으로 만든다", example = "수분 크림 60ml 외 2종 공구 제안") String name,
             @Schema(example = "3") Integer productCount,
             @Schema(description = "보낸 건 상태") String status) {
     }

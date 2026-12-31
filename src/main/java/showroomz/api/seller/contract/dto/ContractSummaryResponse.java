@@ -21,6 +21,10 @@ public record ContractSummaryResponse(
                 + "검토 반려 + 「상대만 서명 완료」(B4c)만 센다 — 검토 대기·공구 생성 대기는 공이 상대에게 있는 "
                 + "정상 대기라 넣지 않는다. 브랜드가 할 수 없는 일로 배지가 켜지면 안 된다",
                 example = "1")
-        long actionRequiredCount
+        long actionRequiredCount,
+
+        @Schema(description = "내 서명이 필요한 계약 — 서명 진행중이고 내가 아직 서명하지 않은 건수. 목록에서 `nextAction.type = SIGN` 인 행의 수와 "
+                + "같다(1226 AK-21 「총 N건 · 내 서명이 필요한 계약 N건」)", example = "1")
+        long mySignatureRequiredCount
 ) {
 }

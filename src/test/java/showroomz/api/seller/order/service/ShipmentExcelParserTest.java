@@ -26,15 +26,18 @@ class ShipmentExcelParserTest {
     private final ShipmentExcelParser parser = new ShipmentExcelParser();
 
     @Test
-    @DisplayName("양식은 헤더 3칸(주문번호 · 택배사 · 송장번호)만 있는 시트 1장")
+    @DisplayName("양식은 보낼 상품이 적힌 7칸 시트 1장(AH-16) — 송장번호 칸은 글자 형식")
     void template() throws IOException {
-        try (Workbook workbook = new XSSFWorkbook(new ByteArrayInputStream(parser.template()))) {
+        byte[] file = parser.template(List.of(new ShipmentExcelParser.TemplateRow("20261003-000001-01-1", "김수민",
+                "글로우 크림", "기본", 1)), List.of("CJ대한통운", "한진택배"));
+        try (Workbook workbook = new XSSFWorkbook(new ByteArrayInputStream(file))) {
             Sheet sheet = workbook.getSheetAt(0);
-            assertThat(sheet.getSheetName()).isEqualTo("송장 업로드");
-            assertThat(sheet.getLastRowNum()).isZero();
+            assertThat(sheet.getSheetName()).isEqualTo("송장 입력");
+            assertThat(sheet.getLastRowNum()).isEqualTo(1);
             Row header = sheet.getRow(0);
-            assertThat(List.of(header.getCell(0).getStringCellValue(), header.getCell(1).getStringCellValue(),
-                    header.getCell(2).getStringCellValue())).containsExactly("주문번호", "택배사", "송장번호");
+            assertThat(header.getCell(0).getStringCellValue()).isEqualTo("상품주문번호");
+            assertThat(header.getCell(6).getStringCellValue()).isEqualTo("송장번호");
+            assertThat(sheet.getRow(1).getCell(0).getStringCellValue()).isEqualTo("20261003-000001-01-1");
         }
     }
 

@@ -24,7 +24,7 @@ import java.time.LocalDateTime;
 public class CreatorPrivacyAccessLog implements PrivacyAccessSession {
 
     public static final Duration SESSION_TTL = PrivacyAccessSession.TTL;
-    public static final String FIELDS = "NAME,BIRTHDAY,PHONE";
+    public static final String FIELDS = "BIRTHDAY";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

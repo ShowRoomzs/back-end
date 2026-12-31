@@ -32,6 +32,8 @@ public interface SellerChangeRequestControllerDocs {
                     "- `type` 은 `BUSINESS_INFO` · `SETTLEMENT_ACCOUNT` 만 — 인플루언서 유형(`TO_BUSINESS` · `TO_INDIVIDUAL`)은 400(`CHANGE_REQUEST_TYPE_NOT_ALLOWED`)\n" +
                     "- 요청값이 현재값과 같으면 400(`CHANGE_REQUEST_VALUE_UNCHANGED`)\n" +
                     "- 사업자등록번호 등 enum에 없는 항목은 역직렬화 단계에서 400\n" +
+                    "- `BUSINESS_TYPE`(사업자 유형)은 `일반과세자` · `간이과세자`만 받는다. 법인사업자는 400(`CHANGE_REQUEST_FIELD_NOT_ALLOWED`)\n" +
+                    "- `일반과세자`로 바꾸는데 등록된 통신판매업 신고번호가 없으면 `MAIL_ORDER_REG_NUMBER` 항목과 신고증(`mailOrderFileUrl` · `mailOrderFileName` · `mailOrderFileSize`)이 함께 필수다(없으면 400 `CHANGE_REQUEST_ITEMS_REQUIRED`)\n" +
                     "- `BUSINESS_INFO`는 변경 사유·증빙(사업자등록증) 필수, `SETTLEMENT_ACCOUNT`는 은행·계좌번호·예금주 3항목 고정 + 통장 사본 필수\n" +
                     "- 증빙은 기존 `POST /v1/seller/images` (`CHANGE_REQUEST_DOCUMENT`) 업로드 결과를 사용\n\n" +
                     "**권한:** SELLER"
@@ -277,7 +279,7 @@ public interface SellerChangeRequestControllerDocs {
     @Operation(
             summary = "모달 진입용 항목 목록",
             description = "M1·M2 모달의 체크박스 항목·라벨·현재값을 내려준다.\n\n" +
-                    "- `BUSINESS_INFO`: 대표자명·상호·업태·사업장 주소·통신판매업 신고번호 (5종 · 브랜드명은 Y-15 로 빠짐 — 브랜드 프로필 `PUT /v1/seller/basic-info/profile` 에서 바로 바꾼다. 보내면 400 `CHANGE_REQUEST_FIELD_NOT_ALLOWED`)\n" +
+                    "- `BUSINESS_INFO`: 사업자 유형(법인사업자에게는 내리지 않는다)·대표자명·대표자 생년월일·상호·업태·사업장 주소·통신판매업 신고번호 (브랜드명은 Y-15 로 빠짐 — 브랜드 프로필 `PUT /v1/seller/basic-info/profile` 에서 바로 바꾼다. 보내면 400 `CHANGE_REQUEST_FIELD_NOT_ALLOWED`)\n" +
                     "- `SETTLEMENT_ACCOUNT`: 은행·계좌번호·예금주 (3종)\n" +
                     "- 사업자등록번호는 변경 불가이므로 이 목록에 없다(§15-1 ③)\n\n" +
                     "**권한:** SELLER"

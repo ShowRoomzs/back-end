@@ -64,7 +64,8 @@ public interface SellerContractControllerDocs {
                                       "title":"가을 앰플 신제품 공구","counterpartyName":"글로우 지민",
                                       "itemCount":2,"startAt":"2026-09-01T10:00:00","endAt":"2026-09-17T23:59:00",
                                       "createdAt":"2026-08-13T10:00:00","status":"REVIEW_PENDING",
-                                      "statusLabel":"검토 대기","statusTone":"INFO","entryMode":"VIEW"}],
+                                      "statusLabel":"검토 대기","statusTone":"INFO","entryMode":"VIEW",
+                                      "nextAction":{"type":"WAIT_REVIEW","deadlineAt":null,"tone":"NEUTRAL"}}],
                                      "pageInfo":{"currentPage":1,"totalPages":1,"totalResults":1,"limit":20,"hasNext":false}}
                                     """))),
             @ApiResponse(responseCode = "404", description = "브랜드(마켓) 없음",
@@ -77,7 +78,7 @@ public interface SellerContractControllerDocs {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @Parameter(description = "공구 기간 조회 종료일(yyyy-MM-dd)", example = "2026-09-30")
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
-            @Parameter(description = "정렬 — CREATED_DESC(기본) / START_AT_ASC", example = "CREATED_DESC")
+            @Parameter(description = "정렬 — CREATED_DESC(기본) / START_AT_ASC / DEADLINE_ASC(기한순 · 기한 없음은 뒤)", example = "CREATED_DESC")
             @RequestParam(required = false) ContractSortType sort,
             @ModelAttribute PagingRequest pagingRequest);
 
@@ -103,7 +104,7 @@ public interface SellerContractControllerDocs {
                     content = @Content(schema = @Schema(implementation = ContractSummaryResponse.class),
                             examples = @ExampleObject(value = """
                                     {"tabCounts":{"ALL":14,"DRAFT":2,"REVIEW":2,"SIGNING":2,"CONCLUDED":5,"CLOSED":3},
-                                     "actionRequiredCount":1}
+                                     "actionRequiredCount":1,"mySignatureRequiredCount":1}
                                     """))),
             @ApiResponse(responseCode = "401", description = "인증 실패",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
@@ -151,13 +152,16 @@ public interface SellerContractControllerDocs {
 
     @Operation(summary = "제안서에서 가져오기 미리보기(B1 · 61 설계서 9-1)",
             description = "수락한 제안(보낸 건)의 사본을 계약 칸 값(`values`)으로 바꿔 준다 — 화면은 이 값으로 칸을 덮어쓰고 `proposalSendId` 를 실어 PUT 한다.\n\n"
-                    + "- 공구 기간: 제안서가 일수만이면 비움(`periodClearedReason=DAYS_ONLY`), 시작일이 오늘 + 7일보다 앞이면 비움(`LEAD_TIME`). 아니면 시작일 10:00 · 종료일 23:59(KST)\n"
+                    + "- 공구명: 담은 상품으로 만든 이름(「수분 크림 60ml 외 2종 공구」 · 40자)\n"
+                    + "- 공구 기간: 비움 — 제안서의 희망 공구 기간은 글이라 `proposalPeriodText` 로 보여 주기만 한다\n"
+                    + "- 샘플: 제공 여부 · 구성 · 비용(무료 · 유료 금액)을 옮긴다. 게시 유지는 30일\n"
                     + "- 옵션 행은 상품의 지금 옵션 전량 · 최소 물량 · 지급 시점 · 고지 확인은 비움(직접 입력)\n"
-                    + "- 가져오지 않음: 배송 · 진행 일정 · 강조할 점 · 피할 표현 · 가격 공개 · 비고 · 소비자 혜택 · 수정 횟수\n"
+                    + "- 가져오지 않음: 배송 · 비고 · 소비자 혜택 · 콘텐츠 의무(직접 입력)\n"
                     + "- `violations`: 지금 상품 상태로 돌린 하드 검증(빈 칸 제외) — 진열에서 내려간 상품 · 정가 < 공구가\n\n"
-                    + "내 건 · 수락 · 그 인플루언서와 지금 연결됨이 아니면 409 `PROPOSAL_IMPORT_NOT_ALLOWED`. 원본 제안서를 지웠어도 가져올 수 있다.\n\n**권한:** SELLER")
+                    + "내 건 · 수락 · 그 인플루언서와 지금 연결됨이 아니면 409 `PROPOSAL_IMPORT_NOT_ALLOWED`. 원본 제안서를 지웠어도 가져올 수 있다. "
+                    + "공구 전용 링크로 판매하는 제안은 계약하지 않으므로 409 `PROPOSAL_CONTRACT_NOT_ALLOWED`.\n\n**권한:** SELLER")
     @ApiResponses({@ApiResponse(responseCode = "200", description = "미리보기"),
-            @ApiResponse(responseCode = "409", description = "PROPOSAL_IMPORT_NOT_ALLOWED")})
+            @ApiResponse(responseCode = "409", description = "PROPOSAL_IMPORT_NOT_ALLOWED · PROPOSAL_CONTRACT_NOT_ALLOWED")})
     ResponseEntity<showroomz.api.seller.contract.dto.ContractProposalImportResponse> proposalImport(
             @Parameter(description = "수락한 보낸 건 ID") Long proposalSendId);
 
@@ -171,18 +175,19 @@ public interface SellerContractControllerDocs {
                     요약과 전문을 같은 행에서 파생시킨다(설계서 4-6) — 두 목록을 따로 관리하면
                     현재 시안의 요약 11개 ↔ 전문 9조 같은 어긋남이 또 생긴다.
 
-                    문안이 법률 검토 대기인 조항(단독 판매·샘플 제공)은 `fullTitle`·`fullBody`가 `null`이다.
-                    전문 모달은 이 두 값이 있는 조항만 그린다.
+                    지금 버전은 계약서 양식 v1.6 과 같은 **1.6** 이다 — 전문 28개 조가 모두 있다(AG-22).
+                    요약 카드는 `summaryTitle` 이 있는 18줄만 그린다. 여러 조를 묶은 요약은 앞 조의 행에 있고 나머지 조는 `null` 이다.
                     """)
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "현행 조항 버전과 요약·전문",
                     content = @Content(schema = @Schema(implementation = ContractClausesResponse.class),
                             examples = @ExampleObject(value = """
-                                    {"clauseVersionId":1,"versionNumber":"1.0","effectiveDate":"2026-01-01",
-                                     "clauses":[{"code":"PRICE_POLICY","summaryTitle":"가격 정책",
-                                       "summaryDescription":"공구 기간 중 타 채널 최저가 준수",
-                                       "fullTitle":"제3조 최저가 정책",
-                                       "fullBody":"브랜드는 공구 기간 중 동일 상품을 공구가보다 낮은 가격으로 타 채널에 판매하지 않는다. 불가피한 사유가 있으면 사전에 인플루언서에게 알리고 협의한다."}]}
+                                    {"clauseVersionId":2,"versionNumber":"1.6","effectiveDate":"2026-12-29",
+                                     "clauses":[{"code":"PURPOSE","summaryTitle":null,"summaryDescription":null,
+                                       "fullTitle":"제1조 (목적)","fullBody":"본 계약은 을이 갑의 상품을 추천하는 콘텐츠를 제작 및 게시하고, …"},
+                                      {"code":"FIXED_FEE","summaryTitle":"제7조 고정 지급비",
+                                       "summaryDescription":"지급 시점부터 7영업일 안에 브랜드가 직접 지급 · …",
+                                       "fullTitle":"제7조 (고정 지급비)","fullBody":"① 갑은 을에게 고정 지급비 금 [ ]원(₩       )을 지급한다. …"}]}
                                     """))),
             @ApiResponse(responseCode = "404", description = "시행중인 표준 조항 버전 없음",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
@@ -222,7 +227,7 @@ public interface SellerContractControllerDocs {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @Parameter(description = "목록 조건 — 공구 기간 조회 종료일(yyyy-MM-dd)")
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
-            @Parameter(description = "목록 조건 — 정렬 CREATED_DESC(기본) / START_AT_ASC")
+            @Parameter(description = "목록 조건 — 정렬 CREATED_DESC(기본) / START_AT_ASC / DEADLINE_ASC(기한순 · 기한 없음은 뒤)")
             @RequestParam(required = false) ContractSortType sort);
 
     @Operation(
@@ -506,28 +511,6 @@ public interface SellerContractControllerDocs {
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     ResponseEntity<ContractResendRequestResponse> requestResend(
-            @Parameter(description = "계약 ID", example = "128") @PathVariable Long contractId);
-
-    @Operation(
-            summary = "고정 지급비 지급 완료 기록",
-            description = """
-                    브랜드가 인플루언서에게 직접 지급한 사실을 기록한다(B5a). **상태는 변하지 않는다.**
-
-                    **권한:** SELLER · **허용 조건:** `CONCLUDED` + 고정 지급비 > 0 + 아직 미기록
-
-                    되돌리는 API를 만들지 않는다 — 시안에 취소 버튼이 없고 정정 경로가 미결이다(설계서 미결 #4).
-                    """)
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "지급 완료 시각이 반영된 계약 상세",
-                    content = @Content(schema = @Schema(implementation = ContractDetailResponse.class))),
-            @ApiResponse(responseCode = "403", description = "다른 브랜드의 계약 (`CONTRACT_NOT_OWNED_BY_SELLER`)",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
-            @ApiResponse(responseCode = "404", description = "계약 없음 (`CONTRACT_NOT_FOUND`)",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
-            @ApiResponse(responseCode = "409", description = "체결완료가 아니거나 이미 기록됨 (`CONTRACT_STATUS_CONFLICT` · `CONTRACT_FIXED_FEE_ALREADY_PAID`)",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
-    })
-    ResponseEntity<ContractDetailResponse> recordFixedFeePayment(
             @Parameter(description = "계약 ID", example = "128") @PathVariable Long contractId);
 
     @Operation(

@@ -251,7 +251,7 @@ public interface CreatorShowroomControllerDocs {
                                             "  \"follower\": {\"total\": 1240, \"newFollowers\": 42, \"changeRate\": 3.5},\n" +
                                             "  \"reach\": {\"visits\": 3180, \"visitors\": 2410, \"followConversionRate\": 1.7},\n" +
                                             "  \"composition\": {\n" +
-                                            "    \"ageGroups\": [{\"label\": \"18–24세\", \"ratio\": 12.0}, {\"label\": \"25–34세\", \"ratio\": 41.0}, {\"label\": \"35–44세\", \"ratio\": 22.0}, {\"label\": \"45세 이상\", \"ratio\": 9.0}, {\"label\": \"미확인\", \"ratio\": 16.0}],\n" +
+                                            "    \"ageGroups\": [{\"label\": \"18–24세\", \"ratio\": 12.0}, {\"label\": \"25–29세\", \"ratio\": 23.0}, {\"label\": \"30–34세\", \"ratio\": 18.0}, {\"label\": \"35–44세\", \"ratio\": 22.0}, {\"label\": \"45세 이상\", \"ratio\": 9.0}, {\"label\": \"미확인\", \"ratio\": 16.0}],\n" +
                                             "    \"genders\": [{\"label\": \"여성\", \"ratio\": 88.0}, {\"label\": \"남성\", \"ratio\": 7.0}, {\"label\": \"미확인\", \"ratio\": 5.0}],\n" +
                                             "    \"sampleSize\": 1240, \"ratioSuppressed\": false, \"minimumSampleSize\": 30\n" +
                                             "  },\n" +
@@ -260,6 +260,8 @@ public interface CreatorShowroomControllerDocs {
                                             "    \"sampleSize\": 780, \"ratioSuppressed\": false, \"minimumSampleSize\": 30\n" +
                                             "  },\n" +
                                             "  \"behavior\": {\"averageVisitsPerFollower\": 2.4, \"followerRevisitRate\": 38.0, \"followerShareOfVisitors\": 61.0},\n" +
+                                            "  \"purchaseExperience\": {\"followerPurchaseRate\": 18.0, \"followerOrderShare\": 64.0},\n" +
+                                            "  \"visitHeatmap\": {\"slots\": [\"0–6\", \"6–9\", \"9–12\", \"12–15\", \"15–18\", \"18–21\", \"21–24\"], \"rows\": [{\"weekday\": \"MONDAY\", \"visits\": [3, 12, 40, 55, 61, 98, 130]}], \"totalVisits\": 3180},\n" +
                                             "  \"topContentSort\": \"LIKES\",\n" +
                                             "  \"topContents\": [\n" +
                                             "    {\"rank\": 1, \"postId\": 301, \"thumbnailUrl\": \"https://cdn.showroomz.co.kr/uploads/post/301/thumb.jpg\", \"excerpt\": \"여름 끝 무너진 장벽, 3주 루틴\", \"publishedAt\": \"2026-08-02T11:00:00\", \"viewCount\": 1510, \"likeCount\": 31}\n" +

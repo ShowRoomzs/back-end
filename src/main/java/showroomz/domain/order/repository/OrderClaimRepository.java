@@ -184,10 +184,28 @@ public interface OrderClaimRepository extends JpaRepository<OrderClaim, Long>, O
     @Query("UPDATE OrderClaim c SET c.status = " + COMPLETED + ", "
             + "c.result = showroomz.domain.order.type.ClaimResult.REFUNDED, c.refundedAmount = :amount, "
             + "c.faultChangedToSeller = true, c.completedAt = :now, c.stageEnteredAt = :now "
-            + "WHERE c.id = :id AND c.type = showroomz.domain.order.type.ClaimType.RETURN AND c.rejectedAt IS NOT NULL "
+            + "WHERE c.id = :id AND c.type IN (showroomz.domain.order.type.ClaimType.RETURN, "
+            + "showroomz.domain.order.type.ClaimType.EXCHANGE) AND c.rejectedAt IS NOT NULL "
             + "AND c.status IN (showroomz.domain.order.type.ClaimStatus.REJECT_HOLD, "
             + "showroomz.domain.order.type.ClaimStatus.RESHIP_READY)")
     int closeRejectedByDispute(@Param("id") Long id, @Param("amount") int amount, @Param("now") LocalDateTime now);
+
+    /**
+     * 교환 사유 번복 이의를 받아들였다(68 계획 · AH-4) — 결제 없이 재발송 대기로. 이미 결제해 재발송 대기면 그대로다(0행).
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE OrderClaim c SET c.status = showroomz.domain.order.type.ClaimStatus.RESHIP_READY, c.stageEnteredAt = :now "
+            + "WHERE c.id = :id AND c.rejectedAt IS NULL "
+            + "AND c.status = showroomz.domain.order.type.ClaimStatus.REJECT_HOLD")
+    int releaseOverturnHold(@Param("id") Long id, @Param("now") LocalDateTime now);
+
+    /** 이의 판정(68 계획 · AH-25) — 판정 전 이의에만 · 먼저 한 판정만 받는다(동시 판정은 0). */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE OrderClaim c SET c.disputeDecision = :decision, c.disputeDecisionReason = :reason, "
+            + "c.disputeDecidedAt = :now, c.disputeDecidedBy = :adminId "
+            + "WHERE c.id = :id AND c.disputeInquiryId IS NOT NULL AND c.disputeDecidedAt IS NULL")
+    int decideDispute(@Param("id") Long id, @Param("decision") String decision, @Param("reason") String reason,
+                      @Param("adminId") Long adminId, @Param("now") LocalDateTime now);
 
     /**
      * 검수 무응답 운영자 환불(어드민 06b · 41 보고 4번) — 입고 · 검수 대기인 건을 환불로 닫는다. 귀책은 바꾸지 않는다(브랜드가 판정하지
@@ -208,12 +226,29 @@ public interface OrderClaimRepository extends JpaRepository<OrderClaim, Long>, O
             + "ORDER BY c.inspectDueAt ASC")
     List<OrderClaim> findInspectOverdue(@Param("now") LocalDateTime now, Pageable limit);
 
+    /** 교환 검수 무응답(68 계획 · AH-28 ①) — 검수 기한이 지났고 자동 알림이 대행 조건 횟수에 닿은 교환. */
+    @Query("SELECT c FROM OrderClaim c JOIN FETCH c.collection JOIN FETCH c.orderProduct JOIN FETCH c.deliveryGroup g JOIN FETCH g.order "
+            + "WHERE c.type = showroomz.domain.order.type.ClaimType.EXCHANGE "
+            + "AND c.status IN (showroomz.domain.order.type.ClaimStatus.ARRIVED, showroomz.domain.order.type.ClaimStatus.RECEIVED) "
+            + "AND c.inspectDueAt < :now AND c.inspectNoticeCount >= :notices ORDER BY c.inspectDueAt ASC, c.id ASC")
+    List<OrderClaim> findExchangeInspectionsUnanswered(@Param("now") LocalDateTime now, @Param("notices") int notices, Pageable limit);
+
+    /** 탈퇴 브랜드 검수(68 계획 · AH-8 · AH-28 ①) — 돌려받은 상품을 판정할 브랜드가 없다. */
+    @Query("SELECT c FROM OrderClaim c JOIN FETCH c.collection JOIN FETCH c.orderProduct JOIN FETCH c.deliveryGroup g JOIN FETCH g.order "
+            + "WHERE c.status IN (showroomz.domain.order.type.ClaimStatus.ARRIVED, showroomz.domain.order.type.ClaimStatus.RECEIVED) "
+            + "AND EXISTS (SELECT m FROM Market m WHERE m.id = c.marketId "
+            + "    AND m.status = showroomz.domain.market.type.MarketStatus.WITHDRAWN) "
+            + "ORDER BY c.stageEnteredAt ASC, c.id ASC")
+    List<OrderClaim> findInspectionsOfWithdrawnBrands(Pageable limit);
+
     /**
      * 어드민 예외 관리 — 재발송 대기 중인 건(06d 재발송 지연). N영업일은 달력일로 최소 N일이므로 {@code before}(지금 − N일)로 먼저
      * 거르고, 영업일 판정은 서비스가 한다(40 설계서 5절 #3).
      */
     @Query("SELECT c FROM OrderClaim c JOIN FETCH c.deliveryGroup g JOIN FETCH g.order WHERE "
             + "c.status = showroomz.domain.order.type.ClaimStatus.RESHIP_READY AND c.stageEnteredAt < :before "
+            // 이의를 확인하는 동안에는 브랜드가 보낼 수 없다(AH-26) — 지연이 아니다.
+            + "AND NOT (c.rejectedAt IS NOT NULL AND c.disputeInquiryId IS NOT NULL AND c.disputeDecidedAt IS NULL) "
             + "ORDER BY c.stageEnteredAt ASC")
     List<OrderClaim> findReshipReadyBefore(@Param("before") LocalDateTime before, Pageable limit);
 
@@ -383,10 +418,16 @@ public interface OrderClaimRepository extends JpaRepository<OrderClaim, Long>, O
             + "JOIN FETCH c.orderProduct WHERE c.marketId = :marketId AND c.id IN :ids ORDER BY c.id ASC")
     List<OrderClaim> findOwnedByIds(@Param("marketId") Long marketId, @Param("ids") Collection<Long> ids);
 
-    /** 재발송 목록의 「선택 없이 열면 전체」 — 내 마켓의 재발송 대기 전부. */
+    /** 이의를 확인하고 있어 보낼 수 없는 재발송 대기(AH-26) — 처리할 일 「재발송」 숫자에서 뺀다. */
+    @Query("SELECT COUNT(c) FROM OrderClaim c WHERE (:marketId IS NULL OR c.marketId = :marketId) "
+            + "AND c.status = showroomz.domain.order.type.ClaimStatus.RESHIP_READY AND (c.rejectedAt IS NOT NULL AND c.disputeInquiryId IS NOT NULL AND c.disputeDecidedAt IS NULL)")
+    long countReshipHeldByDispute(@Param("marketId") Long marketId);
+
+    /** 재발송 목록의 「선택 없이 열면 전체」 — 내 마켓의 재발송 대기 전부. 이의를 확인하는 원래 상품은 뺀다(AH-26). */
     @Query("SELECT c FROM OrderClaim c JOIN FETCH c.collection JOIN FETCH c.deliveryGroup g JOIN FETCH g.order "
             + "JOIN FETCH c.orderProduct WHERE c.marketId = :marketId "
-            + "AND c.status = showroomz.domain.order.type.ClaimStatus.RESHIP_READY ORDER BY c.stageEnteredAt ASC, c.id ASC")
+            + "AND c.status = showroomz.domain.order.type.ClaimStatus.RESHIP_READY "
+            + "AND NOT (c.rejectedAt IS NOT NULL AND c.disputeInquiryId IS NOT NULL AND c.disputeDecidedAt IS NULL) ORDER BY c.stageEnteredAt ASC, c.id ASC")
     List<OrderClaim> findReshipReady(@Param("marketId") Long marketId,
                                      org.springframework.data.domain.Pageable pageable);
 
@@ -422,11 +463,11 @@ public interface OrderClaimRepository extends JpaRepository<OrderClaim, Long>, O
                      @Param("now") LocalDateTime now);
 
     /**
-     * 반려 이의 미처리 건수(어드민 06b 요약 「반려 이의 N건」) — 반려 보류 중이고 걸린 이의 문의가 아직 답변 전인 클레임.
-     * 운영자가 인용하면 반려 보류를 벗어나고, 기각하면 문의 답변이 등록돼 빠진다.
+     * 이의 미처리 건수(어드민 06b 요약 「이의 N건」) — 판정 전 이의. 단계는 보지 않는다(68 계획 · AH-26 ④): 이의는 반려 보류 · 원래 상품을
+     * 보내지 않은 재발송 대기 · 사유 번복으로 배송비를 뺀 건에 걸리고, 판정(받아들이기 · 반려 유지)하면 답변이 등록돼 빠진다.
      */
     @Query("SELECT COUNT(c) FROM OrderClaim c, showroomz.domain.inquiry.entity.OneToOneInquiry i "
-            + "WHERE i.id = c.disputeInquiryId AND c.status = showroomz.domain.order.type.ClaimStatus.REJECT_HOLD "
+            + "WHERE i.id = c.disputeInquiryId AND c.disputeDecidedAt IS NULL "
             + "AND i.status = showroomz.domain.inquiry.type.InquiryStatus.WAITING "
             + "AND (:marketId IS NULL OR c.marketId = :marketId)")
     long countOpenDisputes(@Param("marketId") Long marketId);
@@ -451,6 +492,13 @@ public interface OrderClaimRepository extends JpaRepository<OrderClaim, Long>, O
     @Query("SELECT COUNT(c) FROM OrderClaim c WHERE c.marketId = :marketId "
             + "AND c.status = showroomz.domain.order.type.ClaimStatus.RECEIVED AND c.inspectDueAt < :now")
     long countInspectOverdueByMarket(@Param("marketId") Long marketId, @Param("now") LocalDateTime now);
+
+    /** 파트너 홈 「급한 일」 기한 지난 검수(1226 AK-28) — {@link #countInspectOverdueByMarket} 과 같은 조건. */
+    @Query("SELECT c FROM OrderClaim c WHERE c.marketId = :marketId "
+            + "AND c.status = showroomz.domain.order.type.ClaimStatus.RECEIVED AND c.inspectDueAt < :now "
+            + "ORDER BY c.inspectDueAt ASC, c.id ASC")
+    List<OrderClaim> findInspectOverdueByMarket(@Param("marketId") Long marketId, @Param("now") LocalDateTime now,
+                                                org.springframework.data.domain.Pageable pageable);
 
     /**
      * 소비자 탈퇴 차단(1021 기-31) — 끝나지 않은 반품 · 교환 요청(박스) 수. 결제 대기(접수 전)는 세지 않는다. 구매확정 뒤 운영자가 연 하자

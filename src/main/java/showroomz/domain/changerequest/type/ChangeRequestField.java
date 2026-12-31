@@ -11,6 +11,8 @@ import java.util.Set;
  * 수 있어 유형을 집합으로 든다. 주민등록번호 항목에는 <b>마스킹 값만</b> 싣는다(원문은 요청 행의 암호문 컬럼).
  */
 public enum ChangeRequestField {
+    /** 일반과세자 ↔ 간이과세자만(1226 AF-22) — 법인으로는 바꿀 수 없다. */
+    BUSINESS_TYPE("사업자 유형", ChangeRequestType.BUSINESS_INFO),
     MARKET_NAME("브랜드명", ChangeRequestType.BUSINESS_INFO),
     REPRESENTATIVE_NAME("대표자명", ChangeRequestType.BUSINESS_INFO),
     /** 대표자 생년월일(1220 V-4) — 항목에는 마스킹 값만 싣고 원문은 요청 행의 암호문 컬럼에 둔다. 대표자명을 바꾸면 필수다. */

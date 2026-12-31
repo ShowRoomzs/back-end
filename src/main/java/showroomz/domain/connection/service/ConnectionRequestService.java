@@ -96,16 +96,7 @@ public class ConnectionRequestService {
         // 잘못된 첨부는 잠금 전에 돌려보낸다.
         attachmentService.loadAttachable(market.getId(), attachmentIds);
 
-        Connection connection = lockOrCreatePair(market, target);
-        if (connection.getStatus() == ConnectionStatus.CONNECTED) {
-            throw new BusinessException(ErrorCode.CONNECTION_ALREADY_CONNECTED);
-        }
-        if (connection.getStatus() == ConnectionStatus.REQUESTED) {
-            throw new BusinessException(ErrorCode.CONNECTION_ALREADY_EXISTS);
-        }
-        connection.markRequested();
-        ConnectionRequest request = requestRepository.save(
-                ConnectionRequest.pending(connection, origin, normalizedMessage, now));
+        ConnectionRequest request = open(market, target, origin, normalizedMessage, now);
         attachmentService.attach(request, market.getId(), attachmentIds);
         if (beforeNotify != null) {
             beforeNotify.accept(request);
@@ -116,13 +107,52 @@ public class ConnectionRequestService {
         return request;
     }
 
+    /** 쌍을 잠그고 기다리는 요청 한 건을 연다. */
+    private ConnectionRequest open(Market market, Creator target, ConnectionRequestOrigin origin, String message, LocalDateTime now) {
+        Connection connection = lockOrCreatePair(market, target);
+        if (connection.getStatus() == ConnectionStatus.CONNECTED) {
+            throw new BusinessException(ErrorCode.CONNECTION_ALREADY_CONNECTED);
+        }
+        if (connection.getStatus() == ConnectionStatus.REQUESTED) {
+            throw new BusinessException(ErrorCode.CONNECTION_ALREADY_EXISTS);
+        }
+        connection.markRequested();
+        return requestRepository.save(ConnectionRequest.pending(connection, origin, message, now));
+    }
+
+    /**
+     * 제안 링크에서 수락(69 계획 3-8) — 요청을 열고 그 자리에서 연결과 제안을 함께 수락한다. 인플루언서가 스스로 한 일이라 「연결을 요청했어요」 ·
+     * 「연결을 수락했어요」 알림은 보내지 않는다(브랜드에는 제안 수락 알림 하나만).
+     *
+     * @param attachProposal 쌍을 잠근 뒤 제안서를 붙인다(잠금 순서 connection → proposal → proposal_send)
+     */
+    @Transactional
+    public AcceptResult connectFromLink(Market market, Creator creator, java.util.function.Consumer<ConnectionRequest> attachProposal,
+                                        LocalDateTime now) {
+        requireConnectable(creator);
+        ConnectionRequest request = open(market, creator, ConnectionRequestOrigin.INVITE, null, now);
+        attachProposal.accept(request);
+        listeners().forEach(l -> l.onRequested(request, now));
+        return accept(request, creator, true, false, now);
+    }
+
+    /** 제안 링크에서 수락했는데 기다리던 요청이 있음 — 그 요청을 수락한다. 알림은 {@link #connectFromLink} 와 같다. */
+    @Transactional
+    public AcceptResult acceptFromLink(Creator creator, Long requestId, boolean acceptProposal, LocalDateTime now) {
+        return accept(lockForCreator(creator, requestId), creator, acceptProposal, false, now);
+    }
+
     /**
      * 수락(5-1 · S12b ~ S12d) — 요청 ACCEPTED · 쌍 CONNECTED · 대화방 활성 · 첫 카드 {@code CONNECTION_REQUEST_ACCEPTED} · 브랜드 알림.
      * {@code acceptProposal} 은 붙은 제안서를 함께 수락할지다 — 붙은 것이 없으면 400.
      */
     @Transactional
     public AcceptResult accept(Creator creator, Long requestId, boolean acceptProposal, LocalDateTime now) {
-        ConnectionRequest request = lockForCreator(creator, requestId);
+        return accept(lockForCreator(creator, requestId), creator, acceptProposal, true, now);
+    }
+
+    private AcceptResult accept(ConnectionRequest request, Creator creator, boolean acceptProposal, boolean notifyBrand,
+                                LocalDateTime now) {
         if (request.isPastDeadline(now)) {
             throw new BusinessException(ErrorCode.CONNECTION_REQUEST_EXPIRED);
         }
@@ -145,6 +175,9 @@ public class ConnectionRequestService {
             l.onAccepted(request, acceptProposal, thread, now);
         }
 
+        if (!notifyBrand) {
+            return new AcceptResult(request, thread.getId());
+        }
         String showroom = creator.getShowroomName();
         notificationPublisher.publish(NotificationCommand.toSeller(connection.getMarket().getId(), NotificationType.CONNECTION_ACCEPTED)
                 .actorType(NotificationActorType.CREATOR).actorName(showroom)
@@ -196,10 +229,25 @@ public class ConnectionRequestService {
         if (!request.isPending() || !request.isPastDeadline(now)) {
             return false;
         }
+        expireLocked(request, now);
+        return true;
+    }
+
+    /** 날짜를 보지 않는 마감 — 「링크를 닫을 때까지」로 보낸 제안이 붙은 요청(69 계획 3-7). 이미 처리됐으면 아무것도 하지 않는다. */
+    @Transactional
+    public boolean expireNow(Long requestId, LocalDateTime now) {
+        ConnectionRequest request = lock(requestId);
+        if (!request.isPending()) {
+            return false;
+        }
+        expireLocked(request, now);
+        return true;
+    }
+
+    private void expireLocked(ConnectionRequest request, LocalDateTime now) {
         request.expire(now);
         request.getConnection().markClosed();
         listeners().forEach(l -> l.onExpired(request, now));
-        return true;
     }
 
     /** 제안서 삭제 연쇄(0-12 ③) — 쌍 잠금은 호출한 쪽이 이미 잡았다고 보지 않는다. 이미 처리된 요청이면 건너뛴다. */

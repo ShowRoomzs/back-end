@@ -88,6 +88,14 @@ class Design1021ContractTerminationDetailIntegrationTest extends AdminThreadTest
         Long groupBuyId = reload(c).getGroupBuyId();
         sellerPost(c, "/termination-request", Map.of("reasonCode", "QUALITY_ISSUE")).andExpect(status().isOk());
         summary().andExpect(jsonPath("$.queues.TERMINATION").value(1));
+        // [68 AG-12] 준비 중 공구 상세에 처리 대기 해지 요청 카드 — 요청한 쪽 · 사유 · 기한 · 계약 링크
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/v1/admin/group-buys/" + groupBuyId)
+                        .header(HttpHeaders.AUTHORIZATION, adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.contractTermination.status").value("PENDING"))
+                .andExpect(jsonPath("$.contractTermination.requesterType").value("SELLER"))
+                .andExpect(jsonPath("$.contractTermination.dueAt").isNotEmpty())
+                .andExpect(jsonPath("$.contractTermination.contractLink").value("/admin/contracts/" + c.getId()));
 
         jdbc.update("UPDATE group_buy SET status = 'READY', start_at = ? WHERE group_buy_id = ?",
                 LocalDateTime.now().minusMinutes(5), groupBuyId);

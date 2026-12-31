@@ -13,6 +13,7 @@ import showroomz.api.seller.claim.dto.SellerClaimListItem;
 import showroomz.api.seller.claim.dto.SellerClaimSummaryResponse;
 import showroomz.api.seller.order.service.SellerOrderAccessGuard;
 import showroomz.api.seller.order.service.SellerOrderAccessGuard.SellerScope;
+import showroomz.domain.common.AdminKeywordQuery;
 import showroomz.domain.order.entity.OrderClaim;
 import showroomz.domain.order.entity.OrderClaimAttachment;
 import showroomz.domain.order.entity.OrderClaimCharge;
@@ -31,6 +32,7 @@ import showroomz.domain.order.type.ClaimChargeStatus;
 import showroomz.domain.order.type.ClaimChargeType;
 import showroomz.domain.order.type.ClaimReason;
 import showroomz.domain.order.type.ClaimResult;
+import showroomz.domain.order.type.ClaimSort;
 import showroomz.domain.order.type.ClaimStatus;
 import showroomz.domain.order.type.ClaimTab;
 import showroomz.domain.order.type.ClaimType;
@@ -95,8 +97,8 @@ public class SellerClaimQueryService {
     public PageResponse<SellerClaimListItem> searchClaims(Long marketId, ClaimTab tab, Set<ClaimType> types,
                                                           ClaimReason reason, LocalDate from, LocalDate to,
                                                           String keyword, PagingRequest pagingRequest) {
-        return searchClaims(marketId, tab, types, reason, from, to, keyword, null, null, null, null, false,
-                pagingRequest);
+        LocalDateTime now = LocalDateTime.now();
+        return page(buildCondition(marketId, tab, types, reason, from, to, keyword, now), pagingRequest, now);
     }
 
     /**
@@ -106,26 +108,94 @@ public class SellerClaimQueryService {
      * <p>소비자 상세에서 넘어온 진입(56 C1) — {@code userId}로 주문한 소비자만 남기고, {@code openOnly}면 종결(COMPLETED)을 뺀다.
      * {@code userId}가 있고 기간을 둘 다 비웠으면 기본 1개월을 걸지 않는다 — 한 소비자의 클레임은 많지 않고, 「반품·교환」 칩
      * 건수(기간 없음)와 목록 건수가 같아야 한다.
+     *
+     * <p>68 계획 · AH-28 — 진행 중인 단계는 신청일과 상관없이 모두 보이고 정렬을 비우면 그 단계의 기한 순이다. {@code oneBox}(한 칸 검색)가
+     * 있으면 탭 · 기간 · 다른 조건을 모두 무시한다.
      */
-    public PageResponse<SellerClaimListItem> searchClaims(Long marketId, ClaimTab tab, Set<ClaimType> types,
+    public PageResponse<SellerClaimListItem> searchForAdmin(Long marketId, ClaimTab tab, Set<ClaimType> types,
                                                           ClaimReason reason, LocalDate from, LocalDate to,
                                                           String keyword, String marketName, String consumerName,
                                                           showroomz.domain.order.type.ClaimSort sort, Long userId,
-                                                          boolean openOnly, PagingRequest pagingRequest) {
+                                                          boolean openOnly, AdminKeywordQuery oneBox,
+                                                          PagingRequest pagingRequest) {
         LocalDateTime now = LocalDateTime.now();
-        boolean unbounded = userId != null && from == null && to == null;
         SellerClaimSearchCondition base = buildCondition(marketId, tab, types, reason, from, to, keyword, now);
-        boolean admin = marketId == null;
+        boolean inProgress = isInProgress(base.tab());
+        boolean unbounded = inProgress || (userId != null && from == null && to == null);
+        ClaimSort resolved = oneBox != null ? ClaimSort.REQUESTED_DESC : sort == null && inProgress ? ClaimSort.DUE_ASC : sort;
         SellerClaimSearchCondition condition = new SellerClaimSearchCondition(base.marketId(), base.tab(), base.types(),
                 base.reason(), unbounded ? null : base.from(), unbounded ? null : base.to(), base.claimId(),
-                base.orderNumber(), admin ? marketName : null, admin ? consumerName : null, sort,
-                admin && base.tab() == ClaimTab.ALL, now, userId, openOnly);
+                base.orderNumber(), marketName, consumerName, resolved,
+                oneBox == null && base.tab() == ClaimTab.ALL, now, userId, openOnly, oneBox);
+        if (resolved == ClaimSort.DUE_ASC && base.tab() == ClaimTab.REJECT_HOLD) {
+            return rejectHoldByDue(condition, pagingRequest, now);
+        }
+        return page(condition, pagingRequest, now);
+    }
+
+    /** 신청일과 상관없이 모두 보이는 단계 — 완료 · 전체만 기간이 있다(AH-28 ④). */
+    private static boolean isInProgress(ClaimTab tab) {
+        return tab != ClaimTab.ALL && tab != ClaimTab.DONE;
+    }
+
+    /**
+     * 어드민 단계별 건수(AH-28 ④) — 진행 중인 단계는 신청일과 상관없이, 완료 · 전체는 고른 신청일(기본 1개월) 안에서 센다. 유형 · 브랜드 ·
+     * 사유로 좁히면 숫자도 함께 바뀐다.
+     */
+    public Map<String, Long> countTabsForAdmin(Long marketId, Set<ClaimType> types, ClaimReason reason, LocalDate from,
+                                               LocalDate to) {
+        LocalDateTime now = LocalDateTime.now();
+        SellerClaimSearchCondition bounded = buildCondition(marketId, ClaimTab.ALL, types, reason, from, to, null, now);
+        Map<ClaimStatus, Long> inPeriod = claimRepository.countByStatus(bounded);
+        Map<ClaimStatus, Long> all = claimRepository.countByStatus(new SellerClaimSearchCondition(marketId, ClaimTab.ALL,
+                types, reason, null, null, null, null));
+        Map<String, Long> counts = new LinkedHashMap<>();
+        for (ClaimTab tab : ClaimTab.values()) {
+            Map<ClaimStatus, Long> source = isInProgress(tab) ? all : inPeriod;
+            counts.put(tab.name(), tab.getStatuses().stream().mapToLong(status -> source.getOrDefault(status, 0L)).sum());
+        }
+        return counts;
+    }
+
+    /**
+     * 반려 보류의 기한(AH-28 ②) — 재발송비 결제를 기다리면 결제 기한, 고지가 끝나 보관 중이면 보관 기한. 이의로 멈춘 동안에는 기한이 없다.
+     */
+    public static LocalDateTime rejectHoldDueAt(SellerClaimListItem row) {
+        if (row.stage() != ClaimTab.REJECT_HOLD || (row.dispute() != null && row.dispute().deadlinePaused())) {
+            return null;
+        }
+        if (row.storage() != null && row.storage().storageDueAt() != null) {
+            return row.storage().storageDueAt();
+        }
+        return row.reshipFee() == null || row.reshipFee().status() != ClaimChargeStatus.PENDING ? null : row.reshipFee().dueAt();
+    }
+
+    /** 반려 보류는 고지 횟수에 따라 기한이 갈려 DB 에서 줄 세울 수 없다 — 보류 중인 건은 많지 않아 모두 읽어 정렬한다. */
+    private PageResponse<SellerClaimListItem> rejectHoldByDue(SellerClaimSearchCondition condition, PagingRequest paging,
+                                                              LocalDateTime now) {
+        Pageable pageable = pageable(paging);
+        Page<OrderClaim> all = claimRepository.searchForSeller(condition,
+                PageRequest.of(0, Math.max(1, orderProperties.getException().getFetchLimit())));
+        List<SellerClaimListItem> rows = assembleRows(all.getContent(), now).stream()
+                .sorted(java.util.Comparator.comparing(SellerClaimQueryService::rejectHoldDueAt,
+                        java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder()))
+                        .thenComparing(SellerClaimListItem::claimId)).toList();
+        int start = (int) Math.min(pageable.getOffset(), rows.size());
+        return PageResponse.of(new PageImpl<>(rows.subList(start, Math.min(start + pageable.getPageSize(), rows.size())),
+                pageable, all.getTotalElements()));
+    }
+
+    private Pageable pageable(PagingRequest pagingRequest) {
         int size = pagingRequest.getSize();
         if (size < 1 || size > orderProperties.getListPageSizeMax()) {
             throw new BusinessException(ErrorCode.ORDER_PAGE_SIZE_INVALID);
         }
-        Pageable pageable = PageRequest.of(Math.max(pagingRequest.getPage() - 1, 0), size);
+        return PageRequest.of(Math.max(pagingRequest.getPage() - 1, 0), size);
+    }
 
+    private PageResponse<SellerClaimListItem> page(SellerClaimSearchCondition condition, PagingRequest pagingRequest,
+                                                   LocalDateTime now) {
+        Pageable pageable = pageable(pagingRequest);
         Page<OrderClaim> page = claimRepository.searchForSeller(condition, pageable);
         return PageResponse.of(new PageImpl<>(assembleRows(page.getContent(), now), pageable, page.getTotalElements()));
     }
@@ -160,7 +230,10 @@ public class SellerClaimQueryService {
         }
         return new SellerClaimSummaryResponse(
                 new SellerClaimSummaryResponse.Kpi(tabCounts.get(ClaimTab.COLLECT_WAIT.name()),
-                        tabCounts.get(ClaimTab.INSPECTION.name()), tabCounts.get(ClaimTab.RESHIP.name()),
+                        tabCounts.get(ClaimTab.INSPECTION.name()),
+                        byStatus.getOrDefault(ClaimStatus.ARRIVED, 0L), byStatus.getOrDefault(ClaimStatus.RECEIVED, 0L),
+                        // 이의를 확인하고 있는 원래 상품은 지금 보낼 수 없다 — 처리할 일에서 뺀다(68 계획 · AH-26). 탭 건수에는 남는다.
+                        tabCounts.get(ClaimTab.RESHIP.name()) - claimRepository.countReshipHeldByDispute(marketId),
                         claimRepository.countOverdue(marketId, LocalDateTime.now())),
                 tabCounts, typeCounts);
     }
@@ -230,7 +303,7 @@ public class SellerClaimQueryService {
                                 h.getDetail(), h.getOccurredAt())).toList(),
                 new SellerClaimDetailResponse.Actions(assembler.canConfirmReceipt(status),
                         status == ClaimStatus.RECEIVED, status == ClaimStatus.RECEIVED,
-                        status == ClaimStatus.RESHIP_READY, status == ClaimStatus.RESHIPPING,
+                        status == ClaimStatus.RESHIP_READY && !claim.isReshipHeldByDispute(), status == ClaimStatus.RESHIPPING,
                         status == ClaimStatus.RECEIVED
                                 && collection.getFeeBearer() == showroomz.domain.order.type.ClaimFeeBearer.SELLER,
                         assembler.canDispose(claim, now)),

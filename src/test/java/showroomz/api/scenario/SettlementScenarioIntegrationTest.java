@@ -63,7 +63,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * 배치는 꺼져 있어 진입점(tick · run)이나 서비스를 직접 부른다. 확인 기간 · 합의 기한처럼 「지금」과 비교하는 흐름은 지금 시각으로,
  * 공휴일이 끼는 지급 흐름은 기준 시각표(09.30 생성 · 10.09 한글날만)로 돈다.
  */
-@DisplayName("[시나리오 E2E-1~6] 정산 관리 — 생성부터 지급 · 조정 · 증빙 · 재분배 · 차감까지")
+@DisplayName("[시나리오 E2E-1~6] 정산 관리 — 생성부터 지급 · 조정 · 증빙 · 재지급 · 차감까지")
 class SettlementScenarioIntegrationTest extends SettlementTestSupport {
 
     private static final String ADMIN = "/v1/admin/settlements";
@@ -147,7 +147,7 @@ class SettlementScenarioIntegrationTest extends SettlementTestSupport {
         done.assertSameNumbers(paid);
         assertThat(done.studio().at("/withholding/receiptAvailable").asBoolean()).isTrue();
         assertThat(document(s, TaxDocumentType.WITHHOLDING_RECEIPT).getStatus()).isEqualTo(TaxDocumentStatus.GENERATED);
-        adminGet(ADMIN + "/summary").andExpect(jsonPath("$.gnbBadge").value(1));   // 브랜드 세금계산서 발행 대기
+        adminGet(ADMIN + "/summary").andExpect(jsonPath("$.gnbBadge").value(1));   // 수수료 세금계산서 발행 대기
 
         issue(s, document(s, TaxDocumentType.BRAND_TAX_INVOICE).getId()).andExpect(status().isOk());
         adminGet(ADMIN + "/summary").andExpect(jsonPath("$.gnbBadge").value(0));
@@ -203,7 +203,8 @@ class SettlementScenarioIntegrationTest extends SettlementTestSupport {
                 .isEqualTo(businessCalendar.addBusinessDays(agreed.getConfirmedAt().toLocalDate(), 3));
         assertThat(json(adminGet("/v1/admin/threads/" + threadId + "/info")).at("/issue/settlement/holdLabel").asText())
                 .isEqualTo("보류 해제 · 금액 변경");
-        assertThat(document(s, TaxDocumentType.BRAND_TAX_INVOICE).getSupplyAmount()).isEqualTo(original + 1_000);
+        assertThat(document(s, TaxDocumentType.BRAND_TAX_INVOICE).getTotalAmount())
+                .isEqualTo(agreed.getPlatformFeeAmount() + agreed.getPgFeeAmount());
         Surfaces confirmed = surfaces(agreed);
         confirmed.assertSameNumbers(agreed);
         assertThat(confirmed.partner().at("/breakdown/originalRewardAmount").asLong()).isEqualTo(original);
@@ -350,7 +351,7 @@ class SettlementScenarioIntegrationTest extends SettlementTestSupport {
     // ================================================================== E2E-5
 
     @Test
-    @DisplayName("E2E-5 분배 실패 · 재분배 — 인플루언서 행 거절 → 07a 분배 실패 탭 · 파트너 · 스튜디오도 분배 실패가 보인다(2026-11-10) → M3 → PAID · 공구 SETTLED")
+    @DisplayName("E2E-5 지급 실패 · 재지급 — 인플루언서 행 거절 → 07a 지급 실패 탭 · 파트너 · 스튜디오도 지급 실패가 보인다(2026-11-10) → M3 → PAID · 공구 SETTLED")
     void payoutFailedThenRedistributed() throws Exception {
         hangulDayOnly();
         readyToPay();
@@ -360,7 +361,7 @@ class SettlementScenarioIntegrationTest extends SettlementTestSupport {
         Settlement s = confirm(generate(GENERATED_AT));
         payoutGateway.failFor(SettlementPayee.CREATOR, "BANK_REJECTED", "예금주 불일치");
 
-        // ① 분배 실패.
+        // ① 지급 실패.
         Settlement failed = pay(s, PAYOUT_DUE);
         assertThat(failed.getStatus()).isEqualTo(SettlementStatus.PAYOUT_FAILED);
         assertThat(reload(groupBuy.getId()).getStatus()).isEqualTo(GroupBuyStatus.ENDED);
@@ -368,7 +369,7 @@ class SettlementScenarioIntegrationTest extends SettlementTestSupport {
         assertThat(failedTab.at("/content/0/settlementId").asLong()).isEqualTo(s.getId());
         assertThat(failedTab.at("/toolbar/failedPayeeLabel").asText()).isEqualTo("인플루언서 1");
         adminGet(ADMIN + "/summary").andExpect(jsonPath("$.tabCounts.PAYOUT_FAILED").value(1))
-                .andExpect(jsonPath("$.gnbBadge").value(2));   // 분배 실패 1 + 브랜드 세금계산서 발행 대기 1
+                .andExpect(jsonPath("$.gnbBadge").value(2));   // 지급 실패 1 + 수수료 세금계산서 발행 대기 1
         Surfaces broken = surfaces(failed);
         broken.assertSameNumbers(failed);
         assertThat(broken.admin().at("/actions/canRedistribute").asBoolean()).isTrue();
@@ -383,7 +384,7 @@ class SettlementScenarioIntegrationTest extends SettlementTestSupport {
         assertThat(broken.studio().at("/payouts/rows/0/statusLabel").asText()).isEqualTo("지급 실패 · 재지급 예정");
         assertThat(broken.studio().at("/withholding/receiptAvailable").asBoolean()).isFalse();
 
-        // ② 재분배(지난 계좌) — PAID · 공구 SETTLED · 이력 운영자.
+        // ② 재지급(지난 계좌) — PAID · 공구 SETTLED · 이력 운영자.
         payoutGateway.succeedFor(SettlementPayee.CREATOR);
         Long creatorPayoutId = payout(s.getId(), SettlementPayee.CREATOR).getId();
         JsonNode after = json(adminPost(ADMIN + "/" + s.getId() + "/payouts/" + creatorPayoutId + "/redistribute",
@@ -397,7 +398,7 @@ class SettlementScenarioIntegrationTest extends SettlementTestSupport {
         });
         assertThat(retriedBy).containsExactly("ADMIN:김운영");
         assertThat(reload(groupBuy.getId()).getStatus()).isEqualTo(GroupBuyStatus.SETTLED);
-        assertThat(payoutGateway.groupCalls()).hasSize(3);   // 첫 지급 2묶음(인플루언서 실패) + 재분배 1묶음
+        assertThat(payoutGateway.groupCalls()).hasSize(3);   // 첫 지급 2묶음(인플루언서 실패) + 재지급 1묶음
         Surfaces recovered = surfaces(settlement(s.getId()));
         recovered.assertSameNumbers(settlement(s.getId()));
         assertThat(recovered.studio().at("/payouts/rows/0/status").asText()).isEqualTo("PAID");
@@ -513,7 +514,7 @@ class SettlementScenarioIntegrationTest extends SettlementTestSupport {
         return mockMvc.perform(request.header(HttpHeaders.AUTHORIZATION, creatorToken));
     }
 
-    /** M5 — 브랜드 세금계산서 · 수정세금계산서 발행본 등록. */
+    /** M5 — 수수료 세금계산서 · 수정세금계산서 발행본 등록. */
     private ResultActions issue(Settlement s, Long documentId) throws Exception {
         return mockMvc.perform(multipart(ADMIN + "/" + s.getId() + "/tax-documents/" + documentId + "/issue")
                 .file(new MockMultipartFile("file", "brand-invoice.pdf", "application/pdf", PDF))

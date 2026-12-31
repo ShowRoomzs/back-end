@@ -1,5 +1,7 @@
 package showroomz.api.seller.proposal.controller;
 
+import org.springframework.http.CacheControl;
+import showroomz.api.seller.proposal.dto.ProposalContactResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -12,7 +14,6 @@ import showroomz.api.seller.proposal.dto.ProposalDeleteResponse;
 import showroomz.api.seller.proposal.dto.ProposalDetailResponse;
 import showroomz.api.seller.proposal.dto.ProposalFormSourcesResponse;
 import showroomz.api.seller.proposal.dto.ProposalGuideTextView;
-import showroomz.api.seller.proposal.dto.ProposalInviteRequest;
 import showroomz.api.seller.proposal.dto.ProposalInviteResponse;
 import showroomz.api.seller.proposal.dto.ProposalListResponse;
 import showroomz.api.seller.proposal.dto.ProposalRecipientListResponse;
@@ -24,6 +25,7 @@ import showroomz.api.seller.proposal.service.SellerProposalSendService;
 import showroomz.api.seller.proposal.service.SellerProposalService;
 import showroomz.domain.proposal.service.ProposalForm;
 import showroomz.domain.proposal.type.ProposalRecipientTab;
+import showroomz.global.utils.LockConflictRetry;
 
 import java.util.List;
 
@@ -102,16 +104,21 @@ public class SellerProposalController implements SellerProposalControllerDocs {
 
     @Override
     @PostMapping("/{proposalId}/invites")
-    public ResponseEntity<ProposalInviteResponse> createInvite(@PathVariable("proposalId") Long proposalId,
-                                                               @Valid @RequestBody ProposalInviteRequest request) {
-        return ResponseEntity.ok(inviteService.createInvite(CurrentSeller.email(), proposalId, request));
+    public ResponseEntity<ProposalInviteResponse> createInvite(@PathVariable("proposalId") Long proposalId) {
+        return ResponseEntity.ok(LockConflictRetry.call(() -> inviteService.copyPublicLink(CurrentSeller.email(), proposalId)));
     }
 
     @Override
     @PostMapping("/{proposalId}/public-link/close")
     public ResponseEntity<Void> closePublicLinks(@PathVariable("proposalId") Long proposalId) {
-        inviteService.closePublicLinks(CurrentSeller.email(), proposalId);
+        LockConflictRetry.run(() -> inviteService.closePublicLinks(CurrentSeller.email(), proposalId));
         return ResponseEntity.noContent().build();
+    }
+
+    @Override
+    @PostMapping("/{proposalId}/public-link/renew")
+    public ResponseEntity<ProposalInviteResponse> renewPublicLink(@PathVariable("proposalId") Long proposalId) {
+        return ResponseEntity.ok(LockConflictRetry.call(() -> inviteService.renewPublicLink(CurrentSeller.email(), proposalId)));
     }
 
     @Override
@@ -121,8 +128,10 @@ public class SellerProposalController implements SellerProposalControllerDocs {
     }
 
     @Override
-    @GetMapping("/invites/{code}/pdf")
-    public ResponseEntity<byte[]> invitePdf(@PathVariable("code") String code) {
-        return inviteService.invitePdf(CurrentSeller.email(), code).toResponse();
+    @GetMapping("/{proposalId}/contacts/{contactId}")
+    public ResponseEntity<ProposalContactResponse> contact(@PathVariable("proposalId") Long proposalId,
+                                                           @PathVariable("contactId") Long contactId) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(inviteService.contact(CurrentSeller.email(), proposalId, contactId));
     }
 }

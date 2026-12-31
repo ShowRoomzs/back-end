@@ -38,8 +38,10 @@ public interface AdminProductInquiryControllerDocs {
                     "|------|------|------|\n" +
                     "| `ALL` | 전체 | — |\n" +
                     "| `WAITING` | 답변대기 | 정보 |\n" +
+                    "| `ANSWER_OVERDUE` | 답변 기한이 지난 답변대기(68 계획 AJ-30) | 경고 |\n" +
                     "| `ANSWERED` | 답변완료 | 중립 |\n" +
                     "| `DELETE_REQUESTED` | 삭제 요청(브랜드) | 경고 — 이 화면에서 유일하게 운영자 조치가 필요한 상태 |\n" +
+                    "| `DELETE_REQUEST_ALL` | 지금까지 들어온 삭제 요청 전부 — 처리한 것 포함(AJ-32) | — |\n" +
                     "| `DELETED` | 삭제 | 위험 — 소비자 노출이 실제로 막힌 상태라 원칙 ②의 의도적 예외입니다 |\n\n" +
                     "**검색 조건**\n" +
                     "- `type`: 문의 유형 단일선택 (`OPTION`, `INGREDIENT_USAGE`, `RESTOCK`, `DELIVERY`, `ETC`)\n" +
@@ -60,7 +62,7 @@ public interface AdminProductInquiryControllerDocs {
             )
     })
     ResponseEntity<AdminProductInquiryDto.ListResponse> getList(
-            @Parameter(description = "상태 탭 — ALL(기본) · WAITING · ANSWERED · DELETE_REQUESTED · DELETED", example = "ALL")
+            @Parameter(description = "상태 탭 — ALL(기본) · WAITING · ANSWER_OVERDUE · ANSWERED · DELETE_REQUESTED · DELETE_REQUEST_ALL · DELETED", example = "ALL")
             @RequestParam(value = "status", defaultValue = "ALL") AdminProductInquiryStatusFilter status,
             @Parameter(description = "문의 유형 — OPTION · INGREDIENT_USAGE · RESTOCK · DELIVERY · ETC · 비우면 전체", example = "OPTION")
             @RequestParam(value = "type", required = false) ProductInquiryType type,

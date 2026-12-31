@@ -20,10 +20,13 @@ import showroomz.api.seller.auth.type.SellerStatus;
 import showroomz.global.dto.PagingRequest;
 import showroomz.global.error.exception.BusinessException;
 import showroomz.global.error.exception.ErrorCode;
+import showroomz.global.privacy.PrivacyAccess;
+import showroomz.global.privacy.PrivacyTarget;
 
 @RestController
 @RequestMapping("/v1/admin")
 @RequiredArgsConstructor
+@PrivacyAccess(value = PrivacyTarget.SELLER_APPLICATION, id = "applicationId")
 public class SellerAdminController implements AdminMarketControllerDocs {
 
     private final AdminService adminService;

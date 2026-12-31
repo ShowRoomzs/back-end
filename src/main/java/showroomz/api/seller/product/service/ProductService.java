@@ -19,6 +19,7 @@ import showroomz.domain.groupbuy.type.GroupBuyStatus;
 import showroomz.domain.market.entity.Market;
 import showroomz.domain.market.repository.MarketRepository;
 import showroomz.domain.member.brand.service.BrandSanctionGuard;
+import showroomz.domain.product.service.ProductDisplayPolicy;
 import showroomz.domain.member.brand.type.BrandBlockedAction;
 import showroomz.domain.member.seller.entity.Seller;
 import showroomz.domain.order.repository.OrderProductRepository;
@@ -48,6 +49,7 @@ import java.util.stream.Collectors;
 public class ProductService {
 
     private final ProductRepository productRepository;
+    private final ProductDisplayPolicy productDisplayPolicy;
     private final BrandSanctionGuard brandSanctionGuard;
     private final ProductVariantRepository productVariantRepository;
     private final CategoryRepository categoryRepository;
@@ -619,8 +621,7 @@ public class ProductService {
                 unauthorizedProductIds.add(product.getProductId());
             } else {
                 // 요청된 상태로 명시적 설정
-                ProductDisplayStatus previous = product.getDisplayStatus();
-                applySellerDisplayStatusChange(product, previous, request.getDisplayStatus());
+                applySellerDisplayStatusChange(product, request.getDisplayStatus());
                 processedProductIds.add(product.getProductId());
             }
         }
@@ -696,7 +697,7 @@ public class ProductService {
             product.setSellerProductCode(request.getSellerProductCode());
         }
         if (request.getDisplayStatus() != null) {
-            applySellerDisplayStatusChange(product, product.getDisplayStatus(), request.getDisplayStatus());
+            applySellerDisplayStatusChange(product, request.getDisplayStatus());
         }
         if (request.getRegularPrice() != null) {
             product.setRegularPrice(request.getRegularPrice());
@@ -900,6 +901,7 @@ public class ProductService {
                 .displayStatus(displayStatus)
                 .groupBuyStatus(groupBuyStatus)
                 .stock(stock)
+                .categoryId(product.getCategory() == null ? null : product.getCategory().getCategoryId())
                 .build();
     }
     
@@ -1098,39 +1100,21 @@ public class ProductService {
         return toStockSumMap(orderProductRepository.sumReservedQuantityByVariantIds(variantIds));
     }
 
-    private void applySellerDisplayStatusChange(
-            Product product,
-            ProductDisplayStatus previous,
-            ProductDisplayStatus next
-    ) {
-        if (next == null) {
-            return;
-        }
+    /** 브랜드의 진열 상태 변경 — 바꿀 수 있는지와 저장할 값은 {@link ProductDisplayPolicy} 가 정한다(AG-1 · AG-3). */
+    private void applySellerDisplayStatusChange(Product product, ProductDisplayStatus requested) {
+        ProductDisplayStatus previous = product.getDisplayStatus();
+        ProductDisplayStatus next = productDisplayPolicy.resolveBrandChange(product, requested);
         if (next == previous) {
             return;
         }
-        // 미진열 → 진열 복귀는 정지 중 막는다 — 사실상 새 상품을 내놓는 일이다(ui-partner-15 S2c · 1017 설계서 8-1).
-        // 진열 → 미진열 · 품절 · 재고 · 일반 수정은 그대로다.
-        if (next == ProductDisplayStatus.DISPLAY
-                && (previous == ProductDisplayStatus.HIDDEN || previous == ProductDisplayStatus.HIDE_REQUEST)) {
-            brandSanctionGuard.requireNotSuspended(product.getMarket(), BrandBlockedAction.PRODUCT_REDISPLAY);
-        }
         product.setDisplayStatus(next);
-        if (next == ProductDisplayStatus.HIDDEN) {
-            product.setHideReasonType(ProductHideReasonType.BRAND_REQUEST);
-            product.setHideDetail(null);
-            processingHistoryService.recordHidden(
-                    product, previous, ProductHideReasonType.BRAND_REQUEST, null, null);
-        } else if (next == ProductDisplayStatus.DISPLAY) {
+        product.setHideDetail(null);
+        if (next == ProductDisplayStatus.DISPLAY) {
             product.setHideReasonType(null);
-            product.setHideDetail(null);
             processingHistoryService.recordRedisplayed(product, previous, null);
-        } else if (next == ProductDisplayStatus.HIDE_REQUEST) {
+        } else {
             product.setHideReasonType(ProductHideReasonType.BRAND_REQUEST);
-            product.setHideDetail(null);
             processingHistoryService.recordHideRequested(product, previous);
-        } else if (next == ProductDisplayStatus.PENDING_REVIEW) {
-            processingHistoryService.recordPendingReview(product, previous);
         }
     }
 

@@ -32,6 +32,7 @@ import java.util.stream.Collectors;
 public class SellerOrderAssembler {
 
     private final ShipDuePolicy shipDuePolicy;
+    private final showroomz.domain.order.service.ClaimFeePolicy feePolicy;
 
     /**
      * 하위주문의 반품·교환 오버레이(35 설계서 5-2).
@@ -153,7 +154,10 @@ public class SellerOrderAssembler {
                         h.getActorType().getLabel(), h.getDetail(), h.getOccurredAt())).toList(),
                 SellerOrderDetailResponse.StallChoice.of(
                         showroomz.domain.order.service.OrderStallChoiceService.view(group, now),
-                        status == FulfillmentStatus.SHIPPING));
+                        status == FulfillmentStatus.SHIPPING),
+                (int) items.stream().filter(item -> !item.isCancelled()).count(),
+                (int) items.stream().filter(item -> !item.isCancelled() && item.isShipped()).count(),
+                List.of());
     }
 
     // ------------------------------------------------------------------ 내부
@@ -237,7 +241,30 @@ public class SellerOrderAssembler {
                 hoursSincePrepare,
                 request.getItems().stream().map(this::toRequestItem).toList(),
                 request.totalRefundAmount(),
-                remaining);
+                remaining,
+                deducted(group, items, requestedIds),
+                expectedRefund(group, request, items, requestedIds));
+    }
+
+    /** 일부 취소 배송비 미리보기(AH-23) — 승인 때 계산({@code OrderCancelRequestService.approveInternal})과 같은 규칙. */
+    private int deducted(OrderDeliveryGroup group, List<OrderProduct> items, Set<Long> requestedIds) {
+        long kept = keptAfter(items, requestedIds);
+        return feePolicy.partialCancelDeduction(group, kept, group.isShippingFeeDeductedByCancel());
+    }
+
+    private int expectedRefund(OrderDeliveryGroup group, OrderCancelRequest request, List<OrderProduct> items,
+                               Set<Long> requestedIds) {
+        int total = request.totalRefundAmount();
+        if (keptAfter(items, requestedIds) <= 0) {
+            return total + (group.getDeliveryFee() == null ? 0 : group.getDeliveryFee()) + group.getShippingFeeDeductedAmount();
+        }
+        return Math.max(0, total - deducted(group, items, requestedIds));
+    }
+
+    private static long keptAfter(List<OrderProduct> items, Set<Long> requestedIds) {
+        return items.stream()
+                .filter(item -> item.getStatus() != OrderProductStatus.CANCELLED && !requestedIds.contains(item.getId()))
+                .mapToLong(item -> (long) item.getPrice() * item.getQuantity()).sum();
     }
 
     private SellerOrderDetailResponse.CancelRequestBlock.RequestItem toRequestItem(OrderCancelRequestItem item) {

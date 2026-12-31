@@ -65,6 +65,9 @@ public class OrderFulfillmentService {
     private final OrderNotificationService orderNotifications;
     private final showroomz.domain.payment.repository.PaymentRepository paymentRepository;
     private final showroomz.global.config.properties.DeliveryTrackerProperties trackerProperties;
+    private final OrderShipmentService shipmentService;
+    private final DeliveryGroupProgress progress;
+    private final showroomz.domain.order.repository.OrderShipmentRepository shipmentRepository;
 
     // ------------------------------------------------------------------ 이력
 
@@ -82,6 +85,21 @@ public class OrderFulfillmentService {
                 .build());
         // 알림함(1017 설계서 1-3 · 1-4) — 이력이 쌓이는 같은 지점이라 빠지는 전이가 없다. 알림은 커밋 뒤에 쓰인다.
         orderNotifications.onFulfillment(deliveryGroupId, eventType, actorType);
+    }
+
+    /** 송장 한 장의 사건(AH-15 15번) — 이력은 하위주문에 쌓고, 소비자 알림은 송장마다 한 번 · 그 송장의 상품 이름으로 보낸다. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void appendShipmentHistory(Long deliveryGroupId, Long shipmentId, FulfillmentEventType eventType,
+                                      FulfillmentActorType actorType, Long actorId, String detail, LocalDateTime occurredAt) {
+        historyRepository.save(OrderFulfillmentHistory.builder()
+                .deliveryGroup(deliveryGroupRepository.getReferenceById(deliveryGroupId))
+                .eventType(eventType)
+                .actorType(actorType)
+                .actorId(actorId)
+                .detail(detail)
+                .occurredAt(occurredAt)
+                .build());
+        orderNotifications.onShipment(deliveryGroupId, shipmentId, eventType, actorType);
     }
 
     // ------------------------------------------------------------------ PAID 훅(설계서 5-1)
@@ -176,6 +194,89 @@ public class OrderFulfillmentService {
                     return true;
                 })
                 .toList();
+    }
+
+    /** 일부만 보낸 하위주문의 판매 취소 결과 — 취소된 항목 수와 환불액. */
+    public record PartialCancel(int cancelledCount, int refundAmount) {
+    }
+
+    /**
+     * 판매 취소는 아직 보내지 않은 항목만(AH-15 6번) — 이미 보낸 항목이 살아 있는 하위주문이면 남은 항목만 취소 · 환불하고 상태를 다시
+     * 계산한다. 배송비는 돌려주지 않는다(하위주문의 모든 항목이 끝날 때 마지막 환불에 더한다 · 13번).
+     *
+     * @param marketId 브랜드면 그 마켓, 운영자면 null
+     * @return 보낸 항목이 없으면 null — 부른 쪽이 하위주문 전체를 취소한다
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public PartialCancel cancelUnshipped(Long deliveryGroupId, Long marketId, FulfillmentActorType actor,
+                                         showroomz.domain.order.type.SellerCancelReason reason, String message,
+                                         LocalDateTime now) {
+        if (deliveryGroupRepository.findForUpdate(deliveryGroupId).isEmpty()) {
+            return null;
+        }
+        List<OrderProduct> paid = orderProductRepository.findByDeliveryGroupIds(List.of(deliveryGroupId)).stream()
+                .filter(item -> item.getStatus() == OrderProductStatus.PAID).toList();
+        if (paid.stream().noneMatch(OrderProduct::isShipped)) {
+            return null;
+        }
+        List<OrderProduct> unshipped = paid.stream().filter(item -> !item.isShipped()).toList();
+        if (unshipped.isEmpty() || deliveryGroupRepository.countShippable(deliveryGroupId, marketId) != 1) {
+            return new PartialCancel(0, 0);
+        }
+        int amount = itemsAmount(cancelItemsWithRestock(unshipped, OrderCancelType.SELLER_DIRECT, now));
+        deliveryGroupRepository.recordPartialSellerCancel(deliveryGroupId, actor, reason, message);
+        enqueueRefund(deliveryGroupRepository.findById(deliveryGroupId).orElseThrow(),
+                RefundTaskSource.SELLER_DIRECT_CANCEL, null, amount);
+        progress.refresh(deliveryGroupId, now);
+        return new PartialCancel(unshipped.size(), amount);
+    }
+
+    /**
+     * 하위주문의 모든 항목이 취소 · 환불될 때 마지막 환불에 더할 배송비 — 낸 배송비와, 앞선 일부 취소에서 뺐던 최초 배송비(AH-23).
+     * 뺐던 배송비는 여기서 0으로 돌린다.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public int lastRefundShippingFee(OrderDeliveryGroup group) {
+        int fee = group.getDeliveryFee() + group.getShippingFeeDeductedAmount();
+        if (group.getShippingFeeDeductedAmount() > 0) {
+            deliveryGroupRepository.clearCancelShippingFeeDeducted(group.getId());
+        }
+        return fee;
+    }
+
+    /**
+     * 송장 한 장의 환불(AH-15 13번) — 그 송장의 항목 금액만. 이 환불로 하위주문의 모든 항목이 끝나면 배송비를 더하고 하위주문을 취소로
+     * 닫는다. 상품이 돌아오지 않았거나 상태를 모르므로 재고는 되돌리지 않는다.
+     *
+     * @return 환불액
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public int refundShipment(showroomz.domain.order.entity.OrderShipment shipment, OrderCancelType cancelType,
+                              RefundTaskSource source, String reason, LocalDateTime now) {
+        Long groupId = shipment.getDeliveryGroupId();
+        Long shipmentId = shipment.getId();
+        shipmentRepository.saveAndFlush(shipment);
+        int amount = 0;
+        for (OrderProduct item : orderProductRepository.findByDeliveryGroupIds(List.of(groupId))) {
+            if (shipmentId.equals(item.getShipmentId())
+                    && orderProductRepository.cancelItem(item.getId(), cancelType, now) == 1) {
+                amount += item.getPrice() * item.getQuantity();
+            }
+        }
+        if (amount == 0) {
+            return 0;
+        }
+        if (orderProductRepository.countActiveByGroup(groupId) == 0
+                && deliveryGroupRepository.cancelByShipmentRefund(groupId, cancelType, reason, now) == 1) {
+            amount += lastRefundShippingFee(deliveryGroupRepository.findById(groupId).orElseThrow());
+        }
+        enqueueRefund(deliveryGroupRepository.findById(groupId).orElseThrow(), source, shipmentId, amount);
+        progress.refresh(groupId, now);
+        return amount;
+    }
+
+    private static int itemsAmount(List<OrderProduct> items) {
+        return items.stream().mapToInt(item -> item.getPrice() * item.getQuantity()).sum();
     }
 
     /**
@@ -422,9 +523,17 @@ public class OrderFulfillmentService {
         for (OrderDeliveryGroup group : opened) {
             LocalDateTime due = group.getShippedAt() == null ? null
                     : group.getShippedAt().plusDays(orderProperties.getPurchaseConfirmUndeliveredDays());
-            orderNotifications.onStallChoiceOpened(group, due);
+            orderNotifications.onStallChoiceOpened(group, null, group.getStallChoiceOpenAt(), due);
         }
-        return opened.size();
+        List<showroomz.domain.order.entity.OrderShipment> shipments = shipmentRepository.findStallChoicesOpened(
+                now.minusDays(STALL_CHOICE_NOTICE_WINDOW_DAYS), now, PageRequest.of(0, 500));
+        for (showroomz.domain.order.entity.OrderShipment shipment : shipments) {
+            OrderDeliveryGroup group = deliveryGroupRepository.findById(shipment.getDeliveryGroupId()).orElseThrow();
+            LocalDateTime due = group.getShippedAt() == null ? null
+                    : group.getShippedAt().plusDays(orderProperties.getPurchaseConfirmUndeliveredDays());
+            orderNotifications.onStallChoiceOpened(group, shipment.getId(), shipment.getStallChoiceOpenAt(), due);
+        }
+        return opened.size() + shipments.size();
     }
 
     /** {@code afterId} 초과분을 id 오름차순으로 — 감시 배치가 마지막 id 를 넘기며 대상 전량을 돈다. */
@@ -449,6 +558,31 @@ public class OrderFulfillmentService {
     public void applyTracking(OrderDeliveryGroup target, Optional<TrackSnapshot> result, LocalDateTime now,
                               int pickupAlertHours, int stallAlertDays, boolean judgeAlerts) {
         Long id = target.getId();
+        if (target.getFulfillmentStatus() == FulfillmentStatus.SHIPPING && shipmentRepository.countByDeliveryGroupId(id) > 1) {
+            // 송장이 여러 장이면 송장마다 판단한다(AH-15 7번).
+            shipmentRepository.findByDeliveryGroupId(id).stream()
+                    .filter(s -> s.isInvoice(target.getCarrier(), target.getTrackingNumber())).findFirst()
+                    .ifPresent(s -> applyShipmentTracking(s, result, now, pickupAlertHours, stallAlertDays, judgeAlerts));
+            return;
+        }
+        applyGroupTracking(target, result, now, pickupAlertHours, stallAlertDays, judgeAlerts);
+        mirrorSingleShipment(id);
+    }
+
+    /** 송장이 한 장인 하위주문 — 판정한 값을 송장 행에도 남긴다(화면의 송장 상태). */
+    private void mirrorSingleShipment(Long deliveryGroupId) {
+        List<showroomz.domain.order.entity.OrderShipment> list = shipmentRepository.findByDeliveryGroupId(deliveryGroupId);
+        OrderDeliveryGroup group = list.size() != 1 ? null : deliveryGroupRepository.findById(deliveryGroupId).orElse(null);
+        if (group != null) {
+            list.get(0).mirror(group.getTrackingAlert(), group.getReturnDetectedAt(), group.getReturnCompletedAt());
+            shipmentRepository.save(list.get(0));
+        }
+    }
+
+    /** 송장이 한 장(또는 이관 전)인 하위주문의 추적 반영. */
+    private void applyGroupTracking(OrderDeliveryGroup target, Optional<TrackSnapshot> result, LocalDateTime now,
+                                    int pickupAlertHours, int stallAlertDays, boolean judgeAlerts) {
+        Long id = target.getId();
         // 폴링 당시의 송장 — 전이 WHERE 에 넣어 그사이 송장이 수정됐으면 0행이 된다(N11).
         DeliveryCarrier carrier = target.getCarrier();
         String trackingNumber = target.getTrackingNumber();
@@ -471,6 +605,7 @@ public class OrderFulfillmentService {
         }
         // 소비자 앱 배송 조회가 읽는 이력 — 화면은 택배 API 를 부르지 않는다(앱 클레임 설계서 1-6).
         trackingEventRecorder.record(carrier, trackingNumber, snapshot.events());
+        shipmentService.touchRepresentative(id, carrier, trackingNumber, snapshot.lastEventAt(), lastLocation(snapshot));
 
         if (snapshot.returnCompleted() && target.getFulfillmentStatus() == FulfillmentStatus.RETURNING) {
             if (deliveryGroupRepository.markReturnCompleted(id, carrier, trackingNumber, now) == 1) {
@@ -487,10 +622,15 @@ public class OrderFulfillmentService {
             return;
         }
         if (snapshot.deliveredAt() != null && target.getFulfillmentStatus() == FulfillmentStatus.SHIPPING) {
-            if (deliveryGroupRepository.markDeliveredByTracker(id, carrier, trackingNumber,
-                    snapshot.deliveredAt()) == 1) {
-                appendHistory(id, FulfillmentEventType.DELIVERED, FulfillmentActorType.TRACKER, null,
-                        "자동 확인", now);
+            shipmentService.markRepresentativeDelivered(id, carrier, trackingNumber, snapshot.deliveredAt());
+            if (deliveryGroupRepository.markDeliveredByTracker(id, carrier, trackingNumber, snapshot.deliveredAt()) == 1) {
+                Long shipmentId = shipmentService.idOf(id, carrier, trackingNumber);
+                if (shipmentId == null) {
+                    appendHistory(id, FulfillmentEventType.DELIVERED, FulfillmentActorType.TRACKER, null, "자동 확인", now);
+                } else {
+                    appendShipmentHistory(id, shipmentId, FulfillmentEventType.DELIVERED, FulfillmentActorType.TRACKER, null,
+                            "자동 확인", now);
+                }
             }
             return;
         }
@@ -509,6 +649,80 @@ public class OrderFulfillmentService {
         }
         // 이벤트 재개 — 배지 해제(해제 이력은 두지 않는다 — 소음).
         deliveryGroupRepository.clearTrackingAlert(id, carrier, trackingNumber);
+    }
+
+    // ------------------------------------------------------------------ 송장마다 추적(AH-15 · 요청서 7 · 13번)
+
+    /** 송장마다 추적할 송장 — 일부만 보낸 하위주문의 송장 · 송장이 여러 장인 하위주문의 송장 전부. */
+    @Transactional(readOnly = true)
+    public List<showroomz.domain.order.entity.OrderShipment> findShipmentTrackingTargets(long afterId, int limit) {
+        return shipmentRepository.findShipmentTrackingTargets(afterId, PageRequest.of(0, limit));
+    }
+
+    /**
+     * 송장 1장 반영 — 위치 · 배송 이상 · 반송 · 도착을 그 송장에 남긴다. 도착하면 하위주문 상태를 다시 계산하고(모두 도착해야 배송완료),
+     * 반송이 끝나면 그 송장의 항목만 환불한다. 조회가 멈추면 소비자 선택도 송장마다 연다.
+     */
+    @Transactional
+    public void applyShipmentTracking(showroomz.domain.order.entity.OrderShipment target, Optional<TrackSnapshot> result,
+                                      LocalDateTime now, int pickupAlertHours, int stallAlertDays, boolean judgeAlerts) {
+        var shipment = shipmentRepository.findForUpdate(target.getId()).orElse(null);
+        if (shipment == null || shipment.isDelivered() || shipment.getReturnCompletedAt() != null
+                || !shipment.isInvoice(target.getCarrier(), target.getTrackingNumber())) {
+            return;
+        }
+        Long groupId = shipment.getDeliveryGroupId();
+        Long shipmentId = shipment.getId();
+        String invoice = shipment.getCarrier().getLabel() + " " + shipment.getTrackingNumber();
+        if (result.isEmpty() || result.get().lastEventAt() == null) {
+            if (judgeAlerts && shipment.getLastTrackingAt() == null && shipment.getTrackingAlert() == null
+                    && !shipment.getShippedAt().plusHours(pickupAlertHours).isAfter(now)) {
+                shipment.markAlert(TrackingAlert.PICKUP_UNCONFIRMED);
+                appendShipmentHistory(groupId, shipmentId, FulfillmentEventType.PICKUP_UNCONFIRMED,
+                        FulfillmentActorType.TRACKER, null, invoice, now);
+            }
+            return;
+        }
+        TrackSnapshot snapshot = result.get();
+        trackingEventRecorder.record(shipment.getCarrier(), shipment.getTrackingNumber(), snapshot.events());
+        shipment.touch(snapshot.lastEventAt(), lastLocation(snapshot));
+        if (snapshot.returnCompleted() && shipment.getReturnDetectedAt() != null) {
+            shipment.markReturnCompleted(now);
+            int amount = refundShipment(shipment, OrderCancelType.RETURNED_TO_SENDER, RefundTaskSource.RETURN_COMPLETED,
+                    "배송 반송", now);
+            appendShipmentHistory(groupId, shipmentId, FulfillmentEventType.RETURN_COMPLETED, FulfillmentActorType.TRACKER,
+                    null, invoice + String.format(" · 환불 %,d원", amount), now);
+            return;
+        }
+        if (snapshot.returnDetected()) {
+            if (shipment.getReturnDetectedAt() == null) {
+                shipment.markReturnDetected(now);
+                appendShipmentHistory(groupId, shipmentId, FulfillmentEventType.RETURN_DETECTED,
+                        FulfillmentActorType.TRACKER, null, invoice, now);
+            }
+            return;
+        }
+        if (snapshot.deliveredAt() != null) {
+            shipment.markDelivered(snapshot.deliveredAt());
+            shipmentRepository.saveAndFlush(shipment);
+            appendShipmentHistory(groupId, shipmentId, FulfillmentEventType.DELIVERED, FulfillmentActorType.TRACKER, null,
+                    "자동 확인 · " + invoice, now);
+            progress.refresh(groupId, null);
+            return;
+        }
+        if (!snapshot.lastEventAt().plusDays(stallAlertDays).isAfter(now)) {
+            if (judgeAlerts && shipment.markStalled(now.plusDays(trackerProperties.getConsumerChoiceDays()))) {
+                appendShipmentHistory(groupId, shipmentId, FulfillmentEventType.TRACKING_STALLED,
+                        FulfillmentActorType.TRACKER, null, invoice, now);
+            }
+            return;
+        }
+        shipment.resumeTracking();
+    }
+
+    private static String lastLocation(TrackSnapshot snapshot) {
+        List<showroomz.global.delivery.tracker.DeliveryTrackerPort.TrackEvent> events = snapshot.events();
+        return events.isEmpty() ? null : events.get(events.size() - 1).location();
     }
 
     private int activeItemsAmount(Long deliveryGroupId) {

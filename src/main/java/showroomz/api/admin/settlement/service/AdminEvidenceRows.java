@@ -30,6 +30,7 @@ import java.util.stream.Collectors;
 @Transactional(readOnly = true)
 public class AdminEvidenceRows {
 
+    private final showroomz.domain.common.AdminDuePolicy duePolicy;
     private final SettlementTaxDocumentRepository documentRepository;
     private final SettlementPayoutRepository payoutRepository;
     private final SettlementRepository settlementRepository;
@@ -37,18 +38,18 @@ public class AdminEvidenceRows {
     /**
      * @param operatorActionCount 운영자 조치 = verifyPendingCount + issuePendingCount
      * @param verifyPendingCount  대조 대기 — 인플루언서 세금계산서 확인 대기(어-24)
-     * @param issuePendingCount   발행 대기 — 브랜드 세금계산서(수정 포함) 발행 대기(어-24)
+     * @param issuePendingCount   발행 대기 — 수수료 세금계산서(수정 포함) 발행 대기(어-24)
      */
     public record Rows(List<AdminSettlementDto.EvidenceItem> items, long operatorActionCount, long payoutBlockedCount,
                        long verifyPendingCount, long issuePendingCount) {
     }
 
     public Rows build() {
-        return build(false);
+        return build(false, null, null);
     }
 
-    /** @param byType 「항목별」 정렬(어-24) — 문서 유형순 → 기한 이른순. false 면 기한 이른순. */
-    public Rows build(boolean byType) {
+    /** @param byType 「항목별」 정렬(어-24) — 문서 유형순 → 기한 이른순. false 면 기한 이른순. 회원 조건(1226 AF-30)은 그 회원이 당사자인 문서만 — 브랜드는 수수료 세금계산서, 인플루언서는 본인 증빙. null 이면 전체 */
+    public Rows build(boolean byType, Long marketId, Long creatorId) {
         List<SettlementTaxDocument> documents = documentRepository.findOpen(TaxDocumentStatus.DONE);
         List<Long> settlementIds = new ArrayList<>(documents.stream().map(SettlementTaxDocument::getSettlementId).toList());
         Map<Long, Settlement> settlements = settlementRepository.findAllById(settlementIds.stream().distinct().toList())
@@ -61,7 +62,9 @@ public class AdminEvidenceRows {
         long payoutBlocked = 0;
         for (SettlementTaxDocument d : documents) {
             Settlement s = settlements.get(d.getSettlementId());
-            if (s == null) {
+            boolean brandSide = d.getType().isBrandInvoice();
+            if (s == null || (marketId != null && !(brandSide && marketId.equals(s.getMarketId())))
+                    || (creatorId != null && (brandSide || !creatorId.equals(s.getCreatorId())))) {
                 continue;
             }
             boolean blocking = d.getType() == TaxDocumentType.CREATOR_TAX_INVOICE;
@@ -73,12 +76,16 @@ public class AdminEvidenceRows {
             if (blocking) {
                 payoutBlocked++;
             }
+            // 인플루언서 세금계산서 확인 — 제출 + 3영업일 23:59:59(1226 AF-3)
+            java.time.LocalDateTime verifyDueAt = blocking && d.getStatus() == TaxDocumentStatus.SUBMITTED
+                    ? duePolicy.reviewDueAt(d.getSubmittedAt()) : null;
             items.add(new AdminSettlementDto.EvidenceItem(d.getId(), s.getId(), s.getSettlementNumber(),
                     s.getContract().getTitle(), d.getType().isBrandInvoice() ? s.getMarket().getMarketName()
                     : s.getCreator().getShowroomName(), s.getCreatorBusinessType(), d.getType().name(),
                     d.getType().getLabel(), d.getType().getDirection(), d.getSubmittedAt(), d.getDueDate(),
                     d.getStatus().name(), d.statusLabel(today), blocking ? "BLOCKING" : "NONE",
-                    d.isSubmitOverdue(today)));
+                    d.isSubmitOverdue(today), verifyDueAt,
+                    showroomz.domain.common.AdminDuePolicy.isOverdue(verifyDueAt, java.time.LocalDateTime.now())));
         }
         Comparator<AdminSettlementDto.EvidenceItem> byDue = Comparator.comparing(AdminSettlementDto.EvidenceItem::dueAt,
                         Comparator.nullsLast(Comparator.naturalOrder()))
@@ -89,7 +96,7 @@ public class AdminEvidenceRows {
         return new Rows(items, verifyPending + issuePending, payoutBlocked, verifyPending, issuePending);
     }
 
-    /** 항목별 정렬 순서 — enum 선언 순(원천징수영수증 · 인플루언서 세금계산서 · 브랜드 세금계산서 · 수정세금계산서). */
+    /** 항목별 정렬 순서 — enum 선언 순(원천징수영수증 · 인플루언서 세금계산서 · 수수료 세금계산서 · 수정세금계산서). */
     private static int typeOrder(String documentType) {
         if (documentType == null) {
             return Integer.MAX_VALUE;

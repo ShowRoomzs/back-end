@@ -13,6 +13,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import showroomz.global.privacy.PrivacyAccess;
+import showroomz.global.privacy.PrivacyTarget;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import showroomz.api.admin.post.docs.AdminPostControllerDocs;
@@ -26,6 +28,7 @@ import showroomz.api.app.auth.entity.UserPrincipal;
 import showroomz.domain.post.type.PostAppealStatus;
 import showroomz.domain.post.type.PostMonitoringSort;
 import showroomz.domain.post.type.PostMonitoringTab;
+import showroomz.domain.post.type.PostType;
 import showroomz.domain.post.type.PostReportStatus;
 import showroomz.global.dto.PageResponse;
 import showroomz.global.dto.PagingRequest;
@@ -58,11 +61,12 @@ public class AdminPostController implements AdminPostControllerDocs {
     @GetMapping("/posts")
     public ResponseEntity<PageResponse<AdminPostMonitoringDto.ListItem>> getPosts(
             @RequestParam(value = "tab", required = false) PostMonitoringTab tab,
+            @RequestParam(value = "kind", required = false) PostType kind,
             @RequestParam(value = "sort", required = false) PostMonitoringSort sort,
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "showroomId", required = false) Long showroomId,
             @ParameterObject @ModelAttribute PagingRequest pagingRequest) {
-        return ResponseEntity.ok(adminPostQueryService.getPosts(tab, sort, keyword, showroomId, pagingRequest));
+        return ResponseEntity.ok(adminPostQueryService.getPosts(tab, kind, sort, keyword, showroomId, pagingRequest));
     }
 
     @Override
@@ -72,14 +76,16 @@ public class AdminPostController implements AdminPostControllerDocs {
     }
 
     @Override
+    @PrivacyAccess(value = PrivacyTarget.POST, id = "postId")
     @GetMapping("/posts/{postId}")
     public ResponseEntity<AdminPostMonitoringDto.DetailResponse> getPost(
             @PathVariable("postId") Long postId,
             @RequestParam(value = "tab", required = false) PostMonitoringTab tab,
+            @RequestParam(value = "kind", required = false) PostType kind,
             @RequestParam(value = "sort", required = false) PostMonitoringSort sort,
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "showroomId", required = false) Long showroomId) {
-        return ResponseEntity.ok(adminPostQueryService.getPost(postId, tab, sort, keyword, showroomId));
+        return ResponseEntity.ok(adminPostQueryService.getPost(postId, tab, kind, sort, keyword, showroomId));
     }
 
     @Override
@@ -147,6 +153,7 @@ public class AdminPostController implements AdminPostControllerDocs {
     // ------------------------------------------------------------------ 신고 대기열 · 이의 신청
 
     @Override
+    @PrivacyAccess(value = PrivacyTarget.POST_REPORT, id = "reportId")
     @GetMapping("/post-reports")
     public ResponseEntity<PageResponse<AdminPostReportDto.ReportItem>> getReports(
             @RequestParam(value = "postId", required = false) Long postId,
@@ -156,6 +163,7 @@ public class AdminPostController implements AdminPostControllerDocs {
     }
 
     @Override
+    @PrivacyAccess(value = PrivacyTarget.POST_REPORT, id = "reportId")
     @PostMapping("/post-reports/{reportId}/dismiss")
     public ResponseEntity<Void> dismissReport(
             @AuthenticationPrincipal UserPrincipal principal,

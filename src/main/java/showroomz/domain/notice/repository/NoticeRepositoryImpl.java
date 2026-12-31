@@ -117,11 +117,11 @@ public class NoticeRepositoryImpl implements NoticeRepositoryCustom {
         return status == null ? null : notice.status.eq(status);
     }
 
-    /** 검색은 제목 단일 대상이다 (기획 §20-3) */
+    /** 제목과 본문의 글자에서 찾는다 — 태그와 사진 주소는 빼고(68 계획 · AJ-35 ④) */
     private BooleanExpression containsKeyword(String keyword) {
         if (keyword == null || keyword.trim().isEmpty()) {
             return null;
         }
-        return notice.title.containsIgnoreCase(keyword.trim());
+        return notice.title.containsIgnoreCase(keyword.trim()).or(notice.contentText.containsIgnoreCase(keyword.trim()));
     }
 }

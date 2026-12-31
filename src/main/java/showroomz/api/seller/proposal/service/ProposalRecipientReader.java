@@ -1,5 +1,12 @@
 package showroomz.api.seller.proposal.service;
 
+import java.util.stream.Stream;
+import java.util.Comparator;
+import showroomz.domain.proposal.type.ProposalSendChannel;
+import showroomz.domain.proposal.service.ProposalContactService;
+import showroomz.domain.proposal.repository.ProposalLinkVisitorRepository;
+import showroomz.domain.proposal.repository.ProposalContactRepository;
+import showroomz.domain.proposal.entity.ProposalContact;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import showroomz.api.seller.proposal.dto.ProposalRecipientItem;
@@ -33,6 +40,9 @@ public class ProposalRecipientReader {
     private final ProposalSendRepository sendRepository;
     private final CreatorRepository creatorRepository;
     private final UserRepository userRepository;
+    private final ProposalContactRepository contactRepository;
+    private final ProposalLinkVisitorRepository visitorRepository;
+    private final ProposalContactService contactService;
 
     /** 제안서마다 사람별 최신 건(최근 보낸 순). */
     public Map<Long, List<ProposalSend>> latestPerRecipient(Collection<Long> proposalIds) {
@@ -43,7 +53,8 @@ public class ProposalRecipientReader {
         if (ids.isEmpty()) {
             return Map.of();
         }
-        return sendRepository.findByIdInOrderByIdDesc(ids).stream()
+        // 아이디로 보낸 건 · 가입 신청자 건(1230 이전)은 목록에 올리지 않는다 — 가입한 인플루언서만(AK-86).
+        return sendRepository.findByIdInOrderByIdDesc(ids).stream().filter(s -> s.getCreatorId() != null)
                 .collect(Collectors.groupingBy(ProposalSend::getProposalId));
     }
 
@@ -72,13 +83,46 @@ public class ProposalRecipientReader {
                         .filter(s -> s.getCreatorId() == null && s.getApplicantUserId() != null)
                         .map(ProposalSend::getApplicantUserId).distinct().toList()).stream()
                 .collect(Collectors.toMap(Users::getId, Function.identity()));
-        String q = keyword == null || keyword.isBlank() ? null : keyword.strip().toLowerCase(Locale.ROOT).replaceFirst("^@", "");
+        String q = normalizeKeyword(keyword);
         return sends.stream()
-                .map(s -> new ProposalRecipientItem(s.getId(), recipientOf(s, creators, users), s.getChannel(), s.getSentAt(),
-                        s.displayStatus(now), s.getStatusAt(), s.getReplyDeadlineAt(),
+                .map(s -> new ProposalRecipientItem(s.getId(), null, recipientOf(s, creators, users), s.getChannel(), s.getSentAt(),
+                        s.displayStatus(now), s.getStatusAt(), s.getReplyDeadlineAt(), s.isReplyUntilClosed(),
                         s.getStatus() == ProposalSendStatus.ACCEPTED ? s.getThreadId() : null))
                 .filter(i -> q == null || matches(i.recipient(), q))
                 .toList();
+    }
+
+    /** 보낸 사람 = 보낸 건 + 링크에서 연락처를 남긴 사람, 최근 순(P4a · P4h). 연락처의 번호 · 아이디는 싣지 않는다. */
+    public List<ProposalRecipientItem> merged(List<ProposalSend> sends, List<ProposalContact> contacts, String keyword, LocalDateTime now) {
+        String q = normalizeKeyword(keyword);
+        List<ProposalRecipientItem> contactItems = contacts.stream().map(c -> new ProposalRecipientItem(null, c.getId(),
+                        new ProposalRecipientItem.Recipient("CONTACT", null, null, contactService.nameOf(c), null, true, false),
+                        ProposalSendChannel.PUBLIC_LINK, c.getAcceptedAt(), ProposalSendStatus.ACCEPTED, c.getAcceptedAt(), null, false, null))
+                .filter(i -> q == null || matches(i.recipient(), q)).toList();
+        return Stream.concat(toItems(sends, keyword, now).stream(), contactItems.stream())
+                .sorted(Comparator.comparing(ProposalRecipientItem::sentAt, Comparator.reverseOrder())).toList();
+    }
+
+    /** 제안서마다 링크에서 답한 수 — 연 브라우저 · 거절 · 남아 있는 연락처. */
+    public Map<Long, LinkCounts> linkCounts(Collection<Long> proposalIds) {
+        if (proposalIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, Long> contacts = contactRepository.countByProposalIds(proposalIds).stream()
+                .collect(Collectors.toMap(ProposalContactRepository.Count::getProposalId, ProposalContactRepository.Count::getTotal));
+        Map<Long, ProposalLinkVisitorRepository.Counts> visitors = visitorRepository.countByProposalIds(proposalIds).stream()
+                .collect(Collectors.toMap(ProposalLinkVisitorRepository.Counts::getProposalId, Function.identity()));
+        return proposalIds.stream().distinct().collect(Collectors.toMap(Function.identity(), id -> {
+            ProposalLinkVisitorRepository.Counts v = visitors.get(id);
+            return new LinkCounts(v == null ? 0 : v.getOpened(), v == null ? 0 : v.getDeclined(), contacts.getOrDefault(id, 0L));
+        }));
+    }
+
+    public record LinkCounts(long opened, long declined, long contacts) {
+    }
+
+    private static String normalizeKeyword(String keyword) {
+        return keyword == null || keyword.isBlank() ? null : keyword.strip().toLowerCase(Locale.ROOT).replaceFirst("^@", "");
     }
 
     private static boolean matches(ProposalRecipientItem.Recipient r, String q) {

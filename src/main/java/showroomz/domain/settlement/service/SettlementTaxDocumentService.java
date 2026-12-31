@@ -46,7 +46,11 @@ import java.util.regex.Pattern;
 public class SettlementTaxDocumentService implements SettlementTaxDocumentHook {
 
     /** 국세청 승인번호 — 숫자 24자리 + 하이픈 2. */
-    private static final Pattern APPROVAL_NUMBER = Pattern.compile("^\\d{8}-\\d{8}-\\d{8}$");
+    /**
+     * 국세청 승인번호(AI-36 · 결정 7-42) — 24자리 · 앞 8자리는 작성일자 숫자, 뒤 16자리는 숫자나 영어 소문자. 하이픈은 있어도 없어도 받고,
+     * 대문자는 소문자로 바꿔 {@code XXXXXXXX-XXXXXXXX-XXXXXXXX} 로 저장한다.
+     */
+    private static final Pattern APPROVAL_NUMBER = Pattern.compile("^\\d{8}[0-9a-z]{16}$");
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("MM.dd");
 
     private final SettlementTaxDocumentRepository documentRepository;
@@ -75,7 +79,7 @@ public class SettlementTaxDocumentService implements SettlementTaxDocumentHook {
     // ------------------------------------------------------------------ 훅(확정 · 지급 완료)
 
     /**
-     * 확정(3-2 #3) — 브랜드 세금계산서 발행 대기(공급가 = 리워드 · 부가세 = 리워드 부가세 · 기한 = 확정일이 속한 달의 다음 달 N일) ·
+     * 확정(3-2 #3) — 수수료 세금계산서 발행 대기(플랫폼 수수료 + 결제 수수료 · 부가세 포함 금액에서 공급가를 나눈다 · AI-6 · 기한 = 확정일이 속한 달의 다음 달 N일) ·
      * 사업자면 인플루언서 세금계산서 입력 대기(공급가 = 차감 후 리워드 · 부가세 · 「발행할 내용」). 0원이면 행을 만들지 않는다.
      */
     @Override
@@ -85,24 +89,21 @@ public class SettlementTaxDocumentService implements SettlementTaxDocumentHook {
         // 확정은 수취자 행 UPDATE 로 영속성 컨텍스트를 비운 뒤 부른다 — 마켓 · 판매자 · 인플루언서를 다시 읽는다.
         Settlement settlement = settlementRepository.findDetailById(settlementId).orElse(confirmed);
         StringBuilder detail = new StringBuilder();
-        if (settlement.getRewardAmount() > 0
+        // SHOWROOMZ 가 브랜드에게 받는 돈은 수수료뿐이다 — 리워드의 세금계산서는 인플루언서가 브랜드에 끊는다(AI-6).
+        long feeTotal = settlement.getPlatformFeeAmount() + settlement.getPgFeeAmount();
+        if (feeTotal > 0
                 && documentRepository.findBySettlementIdAndTypeAndClawbackIdIsNull(settlementId,
                 TaxDocumentType.BRAND_TAX_INVOICE).isEmpty()) {
             Seller seller = settlement.getMarket().getSeller();
             LocalDate dueDate = brandInvoiceDueDate(KstDates.toKstDate(confirmedAt));
-            // 리워드 = 부가세 포함(2026-11-10)이면 리워드 안에서 공급가 · 부가세를 나눈다. 그 전 정산은 리워드 + 별도 부가세.
-            long brandVat = settlement.isRewardVatInclusive()
-                    ? SettlementCalculator.includedVat(settlement.getRewardAmount(), settlement.getRewardVatRate())
-                    : settlement.getRewardVatAmount();
-            long brandSupply = settlement.isRewardVatInclusive() ? settlement.getRewardAmount() - brandVat
-                    : settlement.getRewardAmount();
+            long feeSupply = SettlementCalculator.supplyOfVatInclusive(feeTotal);
             documentRepository.save(SettlementTaxDocument.create(settlementId, TaxDocumentType.BRAND_TAX_INVOICE,
-                    TaxDocumentStatus.PENDING_ISSUE, brandSupply, brandVat,
+                    TaxDocumentStatus.PENDING_ISSUE, feeSupply, feeTotal - feeSupply,
                     seller == null || seller.getCompanyName() == null ? settlement.getMarket().getMarketName()
                             : seller.getCompanyName(),
                     seller == null ? null : seller.getBusinessRegistrationNumber(),
                     seller == null ? null : seller.getTaxEmail(), dueDate, confirmedAt));
-            detail.append("브랜드 세금계산서 발행 대기 · 기한 ").append(DAY.format(dueDate));
+            detail.append("수수료 세금계산서 발행 대기 · 기한 ").append(DAY.format(dueDate));
         }
         if (settlement.requiresTaxInvoice() && settlement.getRewardAfterClawback() > 0
                 && documentRepository.findBySettlementIdAndTypeAndClawbackIdIsNull(settlementId,
@@ -124,6 +125,34 @@ public class SettlementTaxDocumentService implements SettlementTaxDocumentHook {
             historyRecorder.recordBySystem(settlementId, SettlementEventType.TAX_INVOICE_REQUESTED, detail.toString(),
                     confirmedAt);
         }
+    }
+
+    /**
+     * 수정세금계산서(68 계획 · AI-25) — 정산 뒤 환불한 주문(차감 번호)마다 「발행 전」 한 장. 금액 = 돌려준 수수료의 음수, 공급가액 = 수수료
+     * ÷ 1.1(원 미만 버림), 발행 기한 = 환불한 다음 달 N일. 탈퇴한 브랜드도 만든다 — 판매자 행은 파기돼 있어(상호 없음 · 사업자등록번호 해시)
+     * 공급받는자는 당초 세금계산서의 스냅샷을 쓴다.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void createCreditInvoice(Long originSettlementId, Long clawbackId, long returnedFee, LocalDateTime refundedAt) {
+        if (returnedFee <= 0) {
+            return;
+        }
+        SettlementTaxDocument original = documentRepository.findBySettlementIdAndTypeAndClawbackIdIsNull(originSettlementId,
+                TaxDocumentType.BRAND_TAX_INVOICE).stream().findFirst().orElse(null);
+        Settlement origin = settlementRepository.findDetailById(originSettlementId).orElseThrow();
+        Seller seller = origin.getMarket().getSeller();
+        boolean fromSeller = original == null && seller != null && seller.getCompanyName() != null;
+        LocalDate dueDate = brandInvoiceDueDate(KstDates.toKstDate(refundedAt));
+        long supply = SettlementCalculator.supplyOfVatInclusive(returnedFee);
+        documentRepository.save(SettlementTaxDocument.create(originSettlementId, TaxDocumentType.BRAND_TAX_INVOICE_CREDIT,
+                TaxDocumentStatus.PENDING_ISSUE, -supply, -(returnedFee - supply),
+                original != null ? original.getCounterpartyName()
+                        : fromSeller ? seller.getCompanyName() : origin.getMarket().getMarketName(),
+                original != null ? original.getCounterpartyRegNumber() : fromSeller ? seller.getBusinessRegistrationNumber() : null,
+                original != null ? original.getCounterpartyEmail() : fromSeller ? seller.getTaxEmail() : null,
+                dueDate, refundedAt).withClawback(clawbackId));
+        historyRecorder.recordBySystem(originSettlementId, SettlementEventType.TAX_INVOICE_REQUESTED,
+                "수정세금계산서 발행 대기 · −%,d원 · 기한 %s".formatted(returnedFee, DAY.format(dueDate)), refundedAt);
     }
 
     /**
@@ -425,6 +454,28 @@ public class SettlementTaxDocumentService implements SettlementTaxDocumentHook {
         return true;
     }
 
+    // ------------------------------------------------------------------ AI-27 현금영수증 요청(운영자)
+
+    /**
+     * 제출 기한이 지난 현금영수증을 운영자가 요청했다 — 할 일에서 빠지고 14일이 지나도 없으면 다시 나온다. 글을 보내는 일은 호출자가 한다.
+     *
+     * @return 요청한 정산 — 인플루언서 채널로 글을 보낼 때 쓴다
+     */
+    @Transactional
+    public Settlement markCashReceiptRequested(Long settlementId, Long documentId, String message, Long operatorId,
+                                               LocalDateTime now) {
+        settlementRepository.findForUpdate(settlementId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.SETTLEMENT_NOT_FOUND));
+        if (!documentOf(settlementId, documentId).isSubmitOverdue(KstDates.today(now))
+                || documentRepository.markReceiptRequested(documentId, operatorId, now) != 1) {
+            throw new BusinessException(ErrorCode.SETTLEMENT_TAX_DOCUMENT_STATE_CHANGED);
+        }
+        historyRecorder.record(settlementId, SettlementEventType.CASH_RECEIPT_REQUESTED, SettlementActorType.ADMIN,
+                operatorId, message, now);
+        AfterCommit.run(() -> notifier.cashReceiptRequestedByOperator(settlementId, documentId, now));
+        return settlementRepository.findDetailById(settlementId).orElseThrow();
+    }
+
     // ------------------------------------------------------------------ 7-7 M5 발행본 등록
 
     @Transactional
@@ -456,7 +507,7 @@ public class SettlementTaxDocumentService implements SettlementTaxDocumentHook {
         return document.hasFile() ? storage.read(document.getFileKey()) : null;
     }
 
-    /** 브랜드 세금계산서 기한 — 공급일(확정일)이 속한 달의 다음 달 N일. */
+    /** 수수료 세금계산서 기한 — 공급일(확정일)이 속한 달의 다음 달 N일. */
     public LocalDate brandInvoiceDueDate(LocalDate suppliedOn) {
         LocalDate nextMonth = suppliedOn.withDayOfMonth(1).plusMonths(1);
         return nextMonth.withDayOfMonth(Math.min(properties.getBrandInvoiceDueDay(), nextMonth.lengthOfMonth()));
@@ -476,11 +527,12 @@ public class SettlementTaxDocumentService implements SettlementTaxDocumentHook {
         return requireApprovalNumber(approvalNumber);
     }
 
-    private static String requireApprovalNumber(String approvalNumber) {
-        String number = approvalNumber == null ? "" : approvalNumber.trim();
-        if (!APPROVAL_NUMBER.matcher(number).matches()) {
+    static String requireApprovalNumber(String approvalNumber) {
+        String compact = approvalNumber == null ? ""
+                : approvalNumber.trim().replace("-", "").replace(" ", "").toLowerCase(java.util.Locale.ROOT);
+        if (!APPROVAL_NUMBER.matcher(compact).matches()) {
             throw new BusinessException(ErrorCode.SETTLEMENT_TAX_INVOICE_NUMBER_INVALID);
         }
-        return number;
+        return compact.substring(0, 8) + "-" + compact.substring(8, 16) + "-" + compact.substring(16);
     }
 }

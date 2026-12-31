@@ -1,5 +1,7 @@
 package showroomz.api.admin.user.service;
 
+import java.util.Comparator;
+import showroomz.api.admin.common.AdminMemberTodos;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -41,6 +43,7 @@ import java.util.Map;
 @Transactional(readOnly = true)
 public class AdminUserService {
 
+    static final String MEMBER_PARAM = "userId";
     private static final int DETAIL_MEMO_LIMIT = 3;
     private static final int DETAIL_HISTORY_LIMIT = 5;
 
@@ -56,6 +59,7 @@ public class AdminUserService {
     private final AdminUserHistoryReader historyReader;
     private final AdminUserTradeReader tradeReader;
     private final AdminUserDetailAssembler detailAssembler;
+    private final AdminUserTodoReader todoReader;
     private final showroomz.domain.member.common.service.SanctionTermPolicy termPolicy;
 
     /**
@@ -74,11 +78,21 @@ public class AdminUserService {
 
         AdminUserTab resolvedTab = tab != null ? tab : AdminUserTab.ALL;
 
+        AdminUserSort resolvedSort = sort != null ? sort : AdminUserSort.TODO_FIRST;
+        LocalDateTime now = LocalDateTime.now();
+
+        // 소비자는 수가 많다 — 할 일이 있는 소비자만 메모리에서 정렬해 앞에 두고 나머지는 DB 페이징으로 잇는다(1226 AF-48).
+        Map<Long, AdminMemberTodos> todos = resolvedSort == AdminUserSort.TODO_FIRST ? todoReader.read(null, now) : null;
+        List<Long> first = todos == null ? List.of() : todoOrder(todos,
+                adminUserQueryRepository.findKeys(resolvedTab, keyword, providerType, todos.keySet()));
         Page<AdminUserQueryRepository.Row> page =
-                adminUserQueryRepository.search(resolvedTab, keyword, providerType, sort, pageable);
+                adminUserQueryRepository.search(resolvedTab, keyword, providerType, resolvedSort, first, pageable);
+        Map<Long, AdminMemberTodos> shown = todos != null ? todos
+                : todoReader.read(page.getContent().stream().map(AdminUserQueryRepository.Row::userId).toList(), now);
 
         List<AdminUserDto.ListItem> content = page.getContent().stream()
-                .map(this::toListItem)
+                .map(row -> toListItem(row, row.status() == UserStatus.WITHDRAWN ? AdminMemberTodos.NONE
+                        : shown.getOrDefault(row.userId(), AdminMemberTodos.NONE)))
                 .toList();
 
         return AdminUserDto.ListResponse.builder()
@@ -88,17 +102,30 @@ public class AdminUserService {
                 .build();
     }
 
-    private AdminUserDto.ListItem toListItem(AdminUserQueryRepository.Row row) {
+    private static List<Long> todoOrder(Map<Long, AdminMemberTodos> todos, Map<Long, LocalDateTime> joinedAt) {
+        return joinedAt.keySet().stream()
+                .sorted(Comparator.comparing((Long id) -> todos.get(id).rank())
+                        .thenComparing(id -> todos.get(id).topDueAt(), Comparator.nullsLast(Comparator.naturalOrder()))
+                        .thenComparing(joinedAt::get, Comparator.nullsLast(Comparator.reverseOrder()))
+                        .thenComparing(Comparator.reverseOrder()))
+                .toList();
+    }
+
+    private AdminUserDto.ListItem toListItem(AdminUserQueryRepository.Row row, AdminMemberTodos todos) {
         return AdminUserDto.ListItem.builder()
                 .userId(row.userId())
                 .memberNo(AdminMemberNumber.format(row.userId()))
                 .nickname(row.nickname())
-                .maskedName(AdminMemberMasker.maskName(row.name()))
+                .maskedName(row.name()) // 이름은 가리지 않는다(AF-2) — 필드 이름은 호환을 위해 둔다
                 .maskedPhone(AdminMemberMasker.maskPhone(row.phoneNumber()))
                 .providerType(row.providerType())
                 .joinedAt(row.joinedAt())
                 .orderCount(row.orderCount())
                 .status(row.status())
+                .topTodo(todos.top(MEMBER_PARAM, row.userId()))
+                .otherTodoCount(todos.otherCount())
+                .claimOrderCount(row.claimOrderCount())
+                .lastOrderAt(row.lastOrderAt())
                 .build();
     }
 
@@ -129,8 +156,8 @@ public class AdminUserService {
 
     /**
      * 유저 상세 정보 조회 — 현재 상태 카드 · 메모 최신 3건 · 처리 이력 최신 5건을 함께 싣는다(51-6 설계서 2-3). 메모의 {@code editable}은
-     * 요청 운영자 기준이다. 거래 지표 · 기본 배송지는 {@link AdminUserTradeReader}가 실제 주문 · 결제에서 낸다(55 계획서 M3-1). 시안 필드
-     * (회원번호 · 이전/다음 · 최근 로그인 · 알림 수신 · 본인확인 · 최근 주문 · 최근 문의 · 배송지 · 진행 중 · 판단 메타)는
+     * 요청 운영자 기준이다. 거래 지표는 {@link AdminUserTradeReader}가 실제 주문 · 결제에서 낸다(55 계획서 M3-1). 시안 필드
+     * (회원번호 · 이전/다음 · 최근 로그인 · 알림 수신 · 본인확인 · 최근 주문 · 반품 교환 · 문의 · 할 일 · 판단 메타)는
      * {@link AdminUserDetailAssembler}가 조립한다(M3-2).
      */
     public AdminUserDto.UserDetailResponse getUserDetail(Long userId, Long operatorId) {
@@ -153,7 +180,7 @@ public class AdminUserService {
                 reviewCount,
                 inquiryCount,
                 trade,
-                detailAssembler.assemble(user, trade, inquiryCount, operatorId, now),
+                detailAssembler.assemble(user, trade, oneToOneInquiryCount, productInquiryCount, operatorId, now),
                 statusCardAssembler.statusCard(user),
                 memoService.latest(user, operatorId, DETAIL_MEMO_LIMIT),
                 historyReader.summary(user, DETAIL_HISTORY_LIMIT)

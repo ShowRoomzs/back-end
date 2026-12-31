@@ -2,8 +2,8 @@ package showroomz.api.creator.contract.dto;
 
 import showroomz.api.common.sanction.SanctionHoldView;
 import io.swagger.v3.oas.annotations.media.Schema;
-import showroomz.api.creator.contract.type.CreatorFixedFeePaymentState;
 import showroomz.api.creator.contract.type.CreatorSettlementTiming;
+import showroomz.domain.common.type.SampleFeeType;
 import showroomz.domain.contract.type.ContractActorType;
 import showroomz.domain.contract.type.ContractDocumentType;
 import showroomz.domain.contract.type.ContractEventType;
@@ -225,6 +225,8 @@ public record CreatorContractDetailResponse(
             @Schema(description = "게시 유지 기간(일) — 30 · 60 · 90(계약서 제8조③). 배포 전 계약은 null", example = "30", nullable = true) Integer postRetentionDays,
             @Schema(description = "샘플 제공 여부(제12조) — 배포 전 계약은 null", example = "true", nullable = true) Boolean sampleProvided,
             @Schema(description = "샘플 구성 — 비어 있으면 「따로 정하지 않음」 · 제공 안 함이면 null", nullable = true) String sampleComposition,
+            @Schema(description = "샘플 비용 종류 — FREE 무료 · PAID 유료 · 제공 안 함이면 null", example = "PAID", nullable = true) SampleFeeType sampleFeeType,
+            @Schema(description = "샘플 비용(원, 배송비와 부가가치세 포함) — 무료 0 · 제공 안 함이면 null. 정산에서 빼지 않는다", example = "30000", nullable = true) Integer sampleFee,
             @Schema(description = "의무가 살아 있는지 — 종결 3종이면 false. "
                     + "카드는 남기되 「효력 없음」으로 표기한다(§27-6)", example = "true")
             boolean obligationAlive
@@ -274,9 +276,7 @@ public record CreatorContractDetailResponse(
             @Schema(example = "공구 게시물 등록 후", nullable = true) String triggerLabel,
             @Schema(description = "지급 시점 정의(툴팁 · 1021 기-28)", example = "운영자 오픈 승인 후 게시물이 쇼룸에 노출된 때", nullable = true)
             String triggerDescription,
-            @Schema(description = "지급 시점 뒤 N영업일 안에 지급 — null 이면 [정책값 미정]", nullable = true) Integer paymentBusinessDays,
-            @Schema(description = "[폐기] 지급 상태 — 플랫폼은 직접 지급을 기록하지 않는다(수정요청 J-6). 항상 null",
-                    nullable = true) CreatorFixedFeePaymentState paymentState
+            @Schema(description = "지급 시점 뒤 N영업일 안에 지급 — null 이면 [정책값 미정]", nullable = true) Integer paymentBusinessDays
     ) {
     }
 
@@ -289,7 +289,7 @@ public record CreatorContractDetailResponse(
                     + "**실지급액은 계산하지 않는다**(§25-5-6). 스튜디오는 이 값이 파트너보다 중요한데, "
                     + "세무가 확정되기 전에 숫자를 지어내면 그 숫자로 서명을 결정하게 된다",
                     nullable = true) WithholdingType withholdingType,
-            @Schema(example = "원천징수 3.3%", nullable = true) String withholdingLabel,
+            @Schema(example = "원천징수 2.2%", nullable = true) String withholdingLabel,
             @Schema(description = "리워드 지급자 — SHOWROOMZ(PG 분배 · 1009 기획 수정본 9절 · 2026-10-07 리워드 지급 구조)",
                     example = "SHOWROOMZ") String rewardPayer,
             @Schema(description = "「정산 방식」 블록의 예상 실수령 미리보기 — 리워드 100,000원 기준 예시. 실제 금액은 정산 관리가 정본이다",
@@ -299,12 +299,12 @@ public record CreatorContractDetailResponse(
     ) {
     }
 
-    @Schema(name = "CreatorContractNetPreview", description = "예상 실수령 미리보기 — 비사업자는 3.3% 원천징수 후 입금, 사업자는 "
+    @Schema(name = "CreatorContractNetPreview", description = "예상 실수령 미리보기 — 비사업자는 원천징수(오늘 지급한다면 쓸 세율 · 2027-01-01부터 2.2%) 후 입금, 사업자는 "
             + "공급가 = 리워드 · 부가세 10% 별도(세금계산서는 SHOWROOMZ 앞으로)")
     public record NetPreview(
             @Schema(description = "예시 리워드(세전)", example = "100000") long gross,
             @Schema(description = "예상 입금액", example = "96700") long net,
-            @Schema(description = "계산식 문구", example = "100,000원 − 원천징수 3.3%(3,300원) = 96,700원") String formula
+            @Schema(description = "계산식 문구", example = "100,000원 − 원천징수 2.2%(2,200원) = 97,800원") String formula
     ) {
     }
 

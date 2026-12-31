@@ -316,11 +316,16 @@ class CreatorOnboardingScenarioIntegrationTest extends IntegrationTestSupport {
     @DisplayName("[BZ-04b] 성별 자리 1 · 8 · 체크섬이 맞지 않는 번호도 통과한다(2020.10 이후 임의 번호)")
     void residentNumberBoundariesPass() throws Exception {
         Map<String, Object> body = individualBody("소연의 뷰티로그");
+        // 성별 자리 8 은 2000년대 출생이다 — 본인인증 생년월일과 맞아야 저장한다(AK-42)
         body.put("residentRegistrationNumber", "900101-8000000");
+        submit(registerToken, body).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("CREATOR_RESIDENT_NUMBER_BIRTHDAY_MISMATCH"));
+        jdbc.update("UPDATE creator SET birthday = '2000-01-01' WHERE creator_id = ?", reload().getId());
+        body.put("residentRegistrationNumber", "000101-8000000");
 
         complete(body);
 
-        assertThat(personalDataCipher.decrypt(reload().getResidentRegistrationNumberEnc())).isEqualTo("9001018000000");
+        assertThat(personalDataCipher.decrypt(reload().getResidentRegistrationNumberEnc())).isEqualTo("0001018000000");
     }
 
     @Test

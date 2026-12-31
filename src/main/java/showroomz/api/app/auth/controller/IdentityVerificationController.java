@@ -46,7 +46,7 @@ public class IdentityVerificationController implements IdentityVerificationContr
                                                                    @RequestBody @Valid IdentityVerificationStartRequest body) {
         String username = usernameOf(request);
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(identityVerificationService.start(username, body.getPurpose(), LocalDateTime.now()));
+                .body(identityVerificationService.start(username, body.getPurpose(), body.getOrigin(), LocalDateTime.now()));
     }
 
     @Override

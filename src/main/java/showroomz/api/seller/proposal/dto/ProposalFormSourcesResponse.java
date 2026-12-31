@@ -12,9 +12,10 @@ public record ProposalFormSourcesResponse(
         ProposalBrandView brand,
         ProposalShippingView shipping,
         @Schema(description = "담당자 기본값 — 판매자 계정 이름 · 이메일 · 연락처") Contact contactDefaults,
-        @Schema(description = "「초안을 채워 드려요」(P1a) — 진열 상위 3개 상품 · 기본값. 그대로 POST 할 수 있는 모양") ProposalForm draft,
+        @Schema(description = "새 제안서의 처음 값(AK-74) — 담당자 · 브랜드 소개 · 회신 기한 14일만 채우고 나머지는 비운다") ProposalForm draft,
         @Schema(description = "지금 살아 있는 제안서 수", example = "3") long liveCount,
-        @Schema(example = "10") int limit) {
+        @Schema(example = "10") int limit,
+        @Schema(description = "「공구 전용 링크로 판매」를 고를 수 있는가 — 링크에서 연락처를 받기 시작하기 전에는 false") boolean externalLinkAvailable) {
 
     @Schema(name = "ProposalContactDefaults")
     public record Contact(String name, String email, @Schema(nullable = true) String phone) {

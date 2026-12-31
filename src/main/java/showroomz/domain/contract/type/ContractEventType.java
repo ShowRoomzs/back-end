@@ -26,6 +26,7 @@ public enum ContractEventType {
     DECLINED,
     EXPIRED,
     CANCELED,
+    /** [폐기] 고정 지급비 지급 기록(수정요청 J-6) — 새로 쓰지 않는다. 이미 저장된 행을 읽으려고 남긴다. */
     FIXED_FEE_PAID,
     GROUP_BUY_CREATED,
     /** 해지 요청(1021 설계서 1-4) — 요청자 · 사유 라벨. */

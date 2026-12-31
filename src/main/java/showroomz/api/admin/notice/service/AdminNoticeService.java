@@ -18,18 +18,18 @@ import showroomz.api.seller.auth.repository.SellerRepository;
 import showroomz.domain.member.seller.entity.Seller;
 import showroomz.domain.notice.entity.Notice;
 import showroomz.domain.notice.repository.NoticeRepository;
+import showroomz.domain.notice.service.NoticeContentSanitizer;
 import showroomz.domain.notice.type.NoticeStatus;
 import showroomz.global.dto.PaginationInfo;
 import showroomz.global.dto.PagingRequest;
 import showroomz.global.error.exception.BusinessException;
 import showroomz.global.error.exception.ErrorCode;
+import showroomz.global.service.StoredFileReader;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 @Service
 @RequiredArgsConstructor
@@ -39,22 +39,21 @@ public class AdminNoticeService {
     /** 본문 이미지 최대 장수 (기획 §20-4) */
     private static final int MAX_CONTENT_IMAGES = 3;
 
-    /** 클라이언트 제한은 우회 가능하므로 서버에서 본문 이미지를 다시 센다 (기획 §20-4) */
-    private static final Pattern CONTENT_IMAGE_TAG = Pattern.compile("<img\\b", Pattern.CASE_INSENSITIVE);
+    /** 본문 이미지 크기의 합(AJ-35 ③). */
+    private static final long MAX_CONTENT_IMAGE_BYTES = 10L * 1024 * 1024;
 
     private static final String UNKNOWN_OPERATOR = "운영자";
 
     private final NoticeRepository noticeRepository;
     private final SellerRepository sellerRepository;
+    private final StoredFileReader storedFileReader;
 
     /** 등록 = 즉시 게시 (기획 §20-2) */
     @Transactional
     public Long registerNotice(AdminNoticeRegisterRequest request, Long operatorId) {
-        validateContentImages(request.getContent());
-
         Notice notice = Notice.builder()
                 .title(request.getTitle().trim())
-                .content(request.getContent())
+                .content(cleanContent(request.getContent()))
                 .pinned(request.isPinned())
                 .authorId(operatorId)
                 .build();
@@ -89,10 +88,8 @@ public class AdminNoticeService {
      */
     @Transactional
     public void updateNotice(Long noticeId, AdminNoticeUpdateRequest request) {
-        validateContentImages(request.getContent());
-
         Notice notice = findNotice(noticeId);
-        notice.update(request.getTitle().trim(), request.getContent(), request.isPinned());
+        notice.update(request.getTitle().trim(), cleanContent(request.getContent()), request.isPinned());
     }
 
     /** 게시 종료 (기획 §20-5) — 삭제가 아니라 노출만 중단하며, 목록에는 남는다. */
@@ -149,22 +146,22 @@ public class AdminNoticeService {
         return sellerRepository.findById(authorId).map(Seller::getName).orElse(UNKNOWN_OPERATOR);
     }
 
-    private void validateContentImages(String content) {
-        if (content == null) {
-            return;
+    /** 허용 태그만 남긴 본문 — 사진은 3장 · 합계 10MB까지(68 계획 · AJ-35 ② ③). */
+    private String cleanContent(String raw) {
+        String content = NoticeContentSanitizer.sanitize(raw);
+        List<String> images = NoticeContentSanitizer.imageUrls(content);
+        if (images.isEmpty() && NoticeContentSanitizer.text(content).isBlank()) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE, "본문은 필수 입력값입니다.");
         }
-
-        Matcher matcher = CONTENT_IMAGE_TAG.matcher(content);
-        int imageCount = 0;
-        while (matcher.find()) {
-            imageCount++;
+        if (images.size() > MAX_CONTENT_IMAGES) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE,
+                    String.format("본문 이미지는 최대 %d장까지 넣을 수 있습니다. (현재 %d장)", MAX_CONTENT_IMAGES, images.size()));
         }
-
-        if (imageCount > MAX_CONTENT_IMAGES) {
-            throw new BusinessException(
-                    ErrorCode.INVALID_INPUT_VALUE,
-                    String.format("본문 이미지는 최대 %d장까지 넣을 수 있습니다. (현재 %d장)", MAX_CONTENT_IMAGES, imageCount)
-            );
+        // 크기를 읽지 못한 사진(저장소 오류 · 외부 주소)은 막지 않는다 — 화면이 먼저 막고 서버는 2차 확인이다.
+        long bytes = images.stream().mapToLong(url -> storedFileReader.sizeOf(url).orElse(0L)).sum();
+        if (bytes > MAX_CONTENT_IMAGE_BYTES) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE, "본문 사진은 모두 합쳐 10MB까지 넣을 수 있습니다.");
         }
+        return content;
     }
 }

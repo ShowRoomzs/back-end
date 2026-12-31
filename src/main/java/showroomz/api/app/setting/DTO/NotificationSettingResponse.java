@@ -37,6 +37,12 @@ public class NotificationSettingResponse {
     @Schema(description = "C15 알림 설정 4행 — 화면 순서")
     private List<Toggle> toggles;
 
+    @Schema(description = "마케팅 목적의 개인정보 수집 및 이용 동의 — 푸시 토글이 아니다", example = "false")
+    private boolean marketingPrivacyAgree;
+
+    @Schema(description = "마케팅 목적의 개인정보 수집 및 이용 동의 · 철회를 마지막으로 바꾼 시각", nullable = true)
+    private LocalDateTime marketingPrivacyAgreeChangedAt;
+
     @Getter
     @AllArgsConstructor
     @Schema(name = "NotificationSettingToggle")

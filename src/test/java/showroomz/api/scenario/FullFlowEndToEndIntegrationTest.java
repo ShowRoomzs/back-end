@@ -126,12 +126,12 @@ class FullFlowEndToEndIntegrationTest extends AdminContractTestSupport {
 
     /*
      * 정산 산식(전 항목 절사) — 크림 1개 · 확정 거래액 38,400 · 비사업자 인플루언서.
-     * PG 3% 1,152 · 플랫폼 0% · 리워드 12% 4,608 · 리워드 부가세 10% 460 · 원천징수 3% 138 + 0.3% 13.
+     * PG 3% 1,152 · 플랫폼 0% · 리워드 12% 4,608 · 리워드 부가세 10% 460 · 원천징수 2% 92 + 0.2% 9(2027-01-01 지급분부터 · AI-29).
      */
     private static final long PG_FEE = 1_152;
     private static final long REWARD = 4_608;
     private static final long REWARD_VAT = 460;
-    private static final long WITHHOLDING = 138 + 13;
+    private static final long WITHHOLDING = 92 + 9;
     private static final long BRAND_PAYOUT = CREAM_GROUP_BUY_PRICE - PG_FEE - REWARD - REWARD_VAT + DELIVERY_FEE;
     private static final long CREATOR_PAYOUT = REWARD - WITHHOLDING;
     private static final long PLATFORM_SHARE = REWARD_VAT;
@@ -464,9 +464,10 @@ class FullFlowEndToEndIntegrationTest extends AdminContractTestSupport {
         assertThat(payoutRepository.findBySettlementId(settlementId))
                 .extracting(SettlementPayout::getStatus).containsOnly(PayoutStatus.PAID);
         // 묶음 지급(60 이니시스 전환 계획서 D-1) — 수취자마다 묶음 1건 · 플랫폼 몫은 묶지 않고 도메인이 바로 지급 완료.
+        // 브랜드 묶음 = 브랜드 몫 + 원천징수액(AI-31 — 원천세는 브랜드가 신고 · 납부).
         assertThat(payoutGateway.groupCalls())
                 .extracting(GroupCommand::payee, GroupCommand::total)
-                .containsExactlyInAnyOrder(tuple(SettlementPayee.BRAND, BRAND_PAYOUT),
+                .containsExactlyInAnyOrder(tuple(SettlementPayee.BRAND, BRAND_PAYOUT + WITHHOLDING),
                         tuple(SettlementPayee.CREATOR, CREATOR_PAYOUT));
         assertThat(payoutRepository.findBySettlementId(settlementId))
                 .filteredOn(p -> p.getPayee() == SettlementPayee.PLATFORM)
@@ -492,7 +493,7 @@ class FullFlowEndToEndIntegrationTest extends AdminContractTestSupport {
         LocalDateTime endAt = startAt.plusDays(7).withHour(23).withMinute(55);
         return new ContractUpdateRequest(version, partner.getId(), "겨울 리페어 크림 공구", startAt, endAt,
                 FIXED_FEE, FixedFeeTrigger.POST_REGISTERED, true, 1, 1, 3, endAt.toLocalDate().plusDays(3),
-                true, SecondaryUsePeriodType.FIXED, 12, false, null, 30, false, null, null,
+                true, SecondaryUsePeriodType.FIXED, 12, false, null, 30, false, null, null, null, null,
                 List.of(new ContractUpdateRequest.Item(null, cream.getProductId(), CREAM_GROUP_BUY_PRICE,
                                 new BigDecimal("12.0"), options(cream, 300)),
                         new ContractUpdateRequest.Item(null, serum.getProductId(), SERUM_GROUP_BUY_PRICE,

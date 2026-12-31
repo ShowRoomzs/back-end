@@ -1,5 +1,11 @@
 package showroomz.api.seller.proposal.service;
 
+import showroomz.global.config.properties.ProposalProperties;
+import showroomz.domain.proposal.type.ProposalReplyDeadlineType;
+import showroomz.domain.proposal.repository.ProposalLinkApplicationRepository;
+import showroomz.domain.proposal.repository.ProposalContactRepository;
+import showroomz.domain.proposal.entity.ProposalContact;
+import showroomz.domain.market.service.MarketDescriptionPolicy;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,21 +37,13 @@ import showroomz.domain.proposal.service.ProposalForms;
 import showroomz.domain.proposal.service.ProposalInviteUrls;
 import showroomz.domain.proposal.service.ProposalSendabilityPolicy;
 import showroomz.domain.proposal.service.ProposalService;
-import showroomz.domain.proposal.service.ProposalValidator;
 import showroomz.domain.proposal.type.InviteLinkKind;
 import showroomz.domain.proposal.type.InviteLinkStatus;
-import showroomz.domain.proposal.type.ProposalPeriodType;
-import showroomz.domain.proposal.type.ProposalPostTiming;
-import showroomz.domain.proposal.type.ProposalPriceDisclosure;
 import showroomz.domain.proposal.type.ProposalRecipientTab;
-import showroomz.domain.proposal.type.ProposalSampleType;
-import showroomz.domain.proposal.type.ProposalSendChannel;
 import showroomz.domain.proposal.type.ProposalSendStatus;
-import showroomz.domain.proposal.type.ProposalTeaserStory;
 import showroomz.global.error.exception.BusinessException;
 import showroomz.global.error.exception.ErrorCode;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
@@ -61,17 +59,17 @@ import java.util.Objects;
 @Transactional(readOnly = true)
 public class SellerProposalService {
 
-    /** 초안(P1a) — 진열 상위 N개 · 공구가는 정가의 85%(10원 내림) · 리워드율 10%. */
-    static final int DRAFT_PRODUCT_COUNT = 3;
-    static final BigDecimal DRAFT_GROUP_BUY_RATIO = new BigDecimal("0.85");
-    static final BigDecimal DRAFT_REWARD_RATE = new BigDecimal("10.0");
-    static final int RECENT_RECIPIENTS = 8;
+    static final int DRAFT_REPLY_DAYS = 14;
+    static final int RECENT_RECIPIENTS = 5;
 
     private final SellerRepository sellerRepository;
     private final MarketRepository marketRepository;
     private final ProductRepository productRepository;
     private final ProposalRepository proposalRepository;
     private final ProposalSendRepository sendRepository;
+    private final ProposalContactRepository contactRepository;
+    private final ProposalLinkApplicationRepository linkApplicationRepository;
+    private final ProposalProperties proposalProperties;
     private final ProposalInviteLinkRepository inviteLinkRepository;
     private final ProposalService proposalService;
     private final ProposalRecipientReader recipientReader;
@@ -83,13 +81,15 @@ public class SellerProposalService {
         List<Proposal> proposals = proposalRepository.findByMarketIdAndDeletedAtIsNullOrderByModifiedAtDesc(market.getId());
         Map<Long, Product> products = proposalService.productsOf(proposals);
         Map<Long, List<ProposalSend>> latest = recipientReader.latestPerRecipient(proposals.stream().map(Proposal::getId).toList());
+        Map<Long, ProposalRecipientReader.LinkCounts> links = recipientReader.linkCounts(proposals.stream().map(Proposal::getId).toList());
         List<ProposalListResponse.Item> items = proposals.stream().map(p -> {
+            ProposalRecipientReader.LinkCounts link = links.get(p.getId());
             List<ProposalSend> sends = latest.getOrDefault(p.getId(), List.of());
             List<String> thumbs = p.getItems().stream().map(i -> products.get(i.getProductId())).filter(Objects::nonNull)
                     .map(Product::getThumbnailUrl).filter(Objects::nonNull).limit(3).toList();
             return new ProposalListResponse.Item(p.getId(), p.getTitle(), thumbs, p.getItems().size(),
-                    ProposalRecipientReader.count(sends, ProposalSendStatus.ACCEPTED, now),
-                    ProposalRecipientReader.count(sends, ProposalSendStatus.REJECTED, now), p.getModifiedAt(),
+                    accepted(p, sends, link, now),
+                    rejected(sends, link, now), p.getModifiedAt(),
                     ProposalSendabilityPolicy.evaluate(p, products, now));
         }).toList();
         return new ProposalListResponse(items, items.size(), ProposalService.MAX_LIVE_PROPOSALS);
@@ -102,14 +102,15 @@ public class SellerProposalService {
         ProposalFormSourcesResponse.Contact contact = new ProposalFormSourcesResponse.Contact(seller.getName(), seller.getEmail(),
                 seller.getPhoneNumber());
         return new ProposalFormSourcesResponse(displayed.stream().map(SellerProposalService::productOption).toList(),
-                ProposalBrandView.of(market), ProposalShippingView.of(market), contact, draft(market, displayed, contact),
-                proposalRepository.countByMarketIdAndDeletedAtIsNull(market.getId()), ProposalService.MAX_LIVE_PROPOSALS);
+                ProposalBrandView.of(market), ProposalShippingView.of(market), contact, draft(market, contact),
+                proposalRepository.countByMarketIdAndDeletedAtIsNull(market.getId()), ProposalService.MAX_LIVE_PROPOSALS,
+                proposalProperties.isContactAcceptEnabled());
     }
 
     @Transactional
     public ProposalSaveResponse create(String sellerEmail, ProposalForm form) {
         Market market = getMyMarket(sellerEmail);
-        Proposal p = proposalService.create(market, form, LocalDateTime.now());
+        Proposal p = proposalService.create(market, form);
         proposalRepository.flush();
         return new ProposalSaveResponse(p.getId(), p.getVersion());
     }
@@ -117,7 +118,7 @@ public class SellerProposalService {
     @Transactional
     public ProposalSaveResponse update(String sellerEmail, Long proposalId, ProposalForm form) {
         Market market = getMyMarket(sellerEmail);
-        Proposal p = proposalService.update(market, proposalId, form, LocalDateTime.now());
+        Proposal p = proposalService.update(market, proposalId, form);
         return new ProposalSaveResponse(p.getId(), p.getVersion());
     }
 
@@ -127,7 +128,10 @@ public class SellerProposalService {
         LocalDateTime now = LocalDateTime.now();
         Map<Long, Product> products = proposalService.productsOf(p);
         List<ProposalSend> latest = recipientReader.latestPerRecipient(p.getId());
-        List<ProposalRecipientItem> recent = recipientReader.toItems(latest.stream().limit(RECENT_RECIPIENTS).toList(), null, now);
+        ProposalRecipientReader.LinkCounts link = recipientReader.linkCounts(List.of(p.getId())).get(p.getId());
+        List<ProposalContact> contacts = contactRepository.findByProposalIdOrderByAcceptedAtDescIdDesc(p.getId());
+        List<ProposalRecipientItem> recent = recipientReader.merged(latest.stream().limit(RECENT_RECIPIENTS).toList(),
+                contacts.stream().limit(RECENT_RECIPIENTS).toList(), null, now).stream().limit(RECENT_RECIPIENTS).toList();
         List<ContractFormSourcesResponse.ProductOption> itemProducts = p.getItems().stream()
                 .sorted(Comparator.comparing(ProposalItem::getSortOrder))
                 .map(i -> products.get(i.getProductId())).filter(Objects::nonNull)
@@ -135,9 +139,8 @@ public class SellerProposalService {
         return new ProposalDetailResponse(p.getId(), p.getVersion(), p.getCreatedAt(), p.getModifiedAt(), ProposalForms.of(p),
                 itemProducts, ProposalBrandView.of(market), ProposalShippingView.of(market),
                 ProposalSendabilityPolicy.evaluate(p, products, now),
-                new ProposalDetailResponse.Stats(ProposalRecipientReader.count(latest, ProposalSendStatus.ACCEPTED, now),
-                        ProposalRecipientReader.count(latest, ProposalSendStatus.REJECTED, now)),
-                recent, latest.size(), publicLink(p));
+                new ProposalDetailResponse.Stats(accepted(p, latest, link, now), rejected(latest, link, now)),
+                recent, latest.size() + contacts.size(), publicLink(p, link, now));
     }
 
     public ProposalForm duplicateForm(String sellerEmail, Long proposalId) {
@@ -151,45 +154,41 @@ public class SellerProposalService {
         LocalDateTime now = LocalDateTime.now();
         List<ProposalSend> latest = recipientReader.latestPerRecipient(p.getId());
         ProposalRecipientTab t = tab == null ? ProposalRecipientTab.ALL : tab;
+        ProposalRecipientReader.LinkCounts link = recipientReader.linkCounts(List.of(p.getId())).get(p.getId());
+        boolean withContacts = t.getStatuses().contains(ProposalSendStatus.ACCEPTED);
         List<ProposalSend> inTab = latest.stream().filter(s -> t.getStatuses().contains(s.displayStatus(now))).toList();
-        return new ProposalRecipientListResponse(ProposalRecipientReader.tabs(latest, now), recipientReader.toItems(inTab, keyword, now));
+        List<ProposalContact> contacts = withContacts ? contactRepository.findByProposalIdOrderByAcceptedAtDescIdDesc(p.getId()) : List.of();
+        Map<ProposalRecipientTab, Long> tabs = ProposalRecipientReader.tabs(latest, now);
+        long answeredByContact = link.contacts() + p.getPurgedContactCount();
+        tabs.merge(ProposalRecipientTab.ALL, answeredByContact + link.declined(), Long::sum);
+        tabs.merge(ProposalRecipientTab.ACCEPTED, answeredByContact, Long::sum);
+        tabs.merge(ProposalRecipientTab.REJECTED, link.declined(), Long::sum);
+        return new ProposalRecipientListResponse(tabs, recipientReader.merged(inTab, contacts, keyword, now), link.declined());
     }
 
-    private ProposalDetailResponse.PublicLink publicLink(Proposal p) {
-        List<ProposalInviteLink> open = inviteLinkRepository.findByProposalIdAndKindAndStatus(p.getId(), InviteLinkKind.PUBLIC,
-                InviteLinkStatus.OPEN);
-        long applicants = sendRepository.findByProposalIdAndStatusIn(p.getId(), java.util.EnumSet.allOf(ProposalSendStatus.class))
-                .stream().filter(s -> s.getChannel() == ProposalSendChannel.PUBLIC_LINK).count();
-        if (!open.isEmpty()) {
-            ProposalInviteLink latest = open.stream().max(Comparator.comparing(ProposalInviteLink::getId)).get();
-            return new ProposalDetailResponse.PublicLink("OPEN", inviteUrls.of(latest.getCode()), applicants, null);
-        }
-        if (p.getPublicLinkClosedAt() != null) {
-            return new ProposalDetailResponse.PublicLink("CLOSED", null, applicants, p.getPublicLinkClosedAt());
-        }
-        return new ProposalDetailResponse.PublicLink("NONE", null, applicants, null);
+    /** 수락 인원 — 지운 연락처도 센다(줄은 사라져도 수는 남는다 · P4g). */
+    private static long accepted(Proposal p, List<ProposalSend> latest, ProposalRecipientReader.LinkCounts link, LocalDateTime now) {
+        return ProposalRecipientReader.count(latest, ProposalSendStatus.ACCEPTED, now) + link.contacts() + p.getPurgedContactCount();
     }
 
-    /** 「초안을 채워 드려요」(P1a) — 저장 검증을 통과하는 기본값. 공구 기간은 일수(7일 · 조율 가능)로 둬 날짜 규칙에 걸리지 않게 한다. */
-    private static ProposalForm draft(Market market, List<Product> displayed, ProposalFormSourcesResponse.Contact contact) {
-        List<ProposalForm.Item> items = displayed.stream()
-                .filter(p -> p.getRegularPrice() != null && p.getRegularPrice() >= 10)
-                .limit(DRAFT_PRODUCT_COUNT)
-                .map(p -> new ProposalForm.Item(p.getProductId(), draftPrice(p.getRegularPrice()), DRAFT_REWARD_RATE, null))
-                .toList();
-        String title = (market.getMarketName() == null ? "" : market.getMarketName() + " ") + "공구 제안";
-        if (title.length() > ProposalValidator.TITLE_MAX) {
-            title = title.substring(0, ProposalValidator.TITLE_MAX);
-        }
-        return new ProposalForm(null, title, 14, contact.name(), contact.email(), contact.phone(), false, null, null, null,
-                items, true, null, null, ProposalPeriodType.DAYS, null, null, 7, true, ProposalSampleType.NONE, null,
-                null, null, null, 0, 1, 0, ProposalPostTiming.OPEN_DAY, ProposalTeaserStory.NONE, null, null, null, null,
-                false, null, ProposalPriceDisclosure.ALLOWED, false, null, null, null);
+    private static long rejected(List<ProposalSend> latest, ProposalRecipientReader.LinkCounts link, LocalDateTime now) {
+        return ProposalRecipientReader.count(latest, ProposalSendStatus.REJECTED, now) + link.declined();
     }
 
-    static int draftPrice(int regular) {
-        int price = new BigDecimal(regular).multiply(DRAFT_GROUP_BUY_RATIO).intValue() / 10 * 10;
-        return Math.max(10, Math.min(price, regular / 10 * 10));
+    private ProposalDetailResponse.PublicLink publicLink(Proposal p, ProposalRecipientReader.LinkCounts link, LocalDateTime now) {
+        ProposalInviteLink open = inviteLinkRepository.findFirstByProposalIdAndKindAndStatusOrderByIdDesc(p.getId(),
+                InviteLinkKind.PUBLIC, InviteLinkStatus.OPEN).orElse(null);
+        String status = open != null ? "OPEN" : p.getPublicLinkClosedAt() != null ? "CLOSED" : "NONE";
+        return new ProposalDetailResponse.PublicLink(status, open == null ? null : inviteUrls.of(open.getCode()),
+                open == null ? null : open.getReplyDeadlineAt(), link.opened(), linkApplicationRepository.countApplicants(p.getId()),
+                link.declined(), sendRepository.countByProposalIdAndReplyUntilClosedTrueAndStatusIn(p.getId(), ProposalSendStatus.WAITING), open == null ? p.getPublicLinkClosedAt() : null);
+    }
+
+    /** 새 제안서의 처음 값(AK-74) — 상품 · 가격 · 조건은 채우지 않는다. */
+    private static ProposalForm draft(Market market, ProposalFormSourcesResponse.Contact contact) {
+        return new ProposalForm(null, null, ProposalReplyDeadlineType.DAYS, DRAFT_REPLY_DAYS, contact.name(), contact.email(),
+                contact.phone(), false, MarketDescriptionPolicy.normalize(market.getMarketDescription()), null, List.of(), false, null,
+                null, null, false, null, null, null, null, null, null, null);
     }
 
     static ContractFormSourcesResponse.ProductOption productOption(Product p) {

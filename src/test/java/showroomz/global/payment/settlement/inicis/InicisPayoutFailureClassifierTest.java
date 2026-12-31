@@ -42,6 +42,9 @@ class InicisPayoutFailureClassifierTest {
     @DisplayName("서브몰 등록 거절 — 은행 코드(EM06) → UNSUPPORTED_BANK · 필수 누락(EB01 · EM16) → PARTNER_PROFILE_INCOMPLETE · 계약 · 위변조 → PAYOUT_CONTRACT_BLOCKED · 그 밖(EM07 · EM50 예금주 조회 실패) → PARTNER_NOT_READY(재시도)")
     void subMallFailCode() {
         assertThat(InicisPayoutFailureClassifier.subMallFailCode("EM06")).isEqualTo(PayoutBlockReason.UNSUPPORTED_BANK.name());
+        assertThat(InicisPayoutFailureClassifier.subMallFailCode("3003")).as("성명 비교 검증 실패 — 운영 응답")
+                .isEqualTo(PayoutBlockReason.ACCOUNT_HOLDER_MISMATCH.name());
+        assertThat(InicisPayoutFailureClassifier.isTransient("3003")).isFalse();
         assertThat(InicisPayoutFailureClassifier.subMallFailCode("EB01")).isEqualTo(PayoutBlockReason.PARTNER_PROFILE_INCOMPLETE.name());
         assertThat(InicisPayoutFailureClassifier.subMallFailCode("EM02")).isEqualTo(PayoutBlockReason.PAYOUT_CONTRACT_BLOCKED.name());
         assertThat(InicisPayoutFailureClassifier.subMallFailCode("EM07")).isEqualTo(PayoutBlockReason.PARTNER_NOT_READY.name())

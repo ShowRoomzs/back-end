@@ -23,7 +23,7 @@ import java.time.LocalDateTime;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class UserPrivacyAccessLog implements PrivacyAccessSession {
 
-    public static final String FIELDS = "NAME,BIRTHDAY,PHONE,ADDRESS";
+    public static final String FIELDS = "NAME,BIRTHDAY,PHONE";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

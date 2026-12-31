@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 import showroomz.api.app.auth.entity.UserPrincipal;
 import showroomz.api.seller.settlement.docs.SellerSettlementControllerDocs;
 import showroomz.api.seller.settlement.dto.SellerSettlementDto;
+import showroomz.api.seller.settlement.dto.SellerTaxReportDto;
 import showroomz.api.seller.settlement.service.SellerSettlementQueryService;
 import showroomz.domain.settlement.service.SettlementStatementExcel;
 import showroomz.domain.settlement.type.SettlementPartySort;
@@ -38,6 +39,8 @@ public class SellerSettlementController implements SellerSettlementControllerDoc
 
     private final SellerSettlementQueryService queryService;
     private final SellerCashReceiptService cashReceiptService;
+    private final showroomz.api.seller.settlement.service.SellerWithholdingReportService withholdingReports;
+    private final showroomz.api.seller.settlement.service.SellerVatReportService vatReports;
 
     @Override
     @GetMapping
@@ -48,6 +51,39 @@ public class SellerSettlementController implements SellerSettlementControllerDoc
             @ModelAttribute PagingRequest pagingRequest) {
         return ResponseEntity.ok(queryService.getSettlements(getCurrentSellerEmail(), status, keyword, sort,
                 pagingRequest));
+    }
+
+    @Override
+    @GetMapping("/withholding-reports")
+    public ResponseEntity<java.util.List<SellerTaxReportDto.WithholdingMonth>> getWithholdingMonths() {
+        return ResponseEntity.ok(withholdingReports.months(getCurrentSellerEmail()));
+    }
+
+    @Override
+    @GetMapping("/withholding-reports/{month}")
+    public ResponseEntity<SellerTaxReportDto.WithholdingReport> getWithholdingReport(@PathVariable java.time.YearMonth month) {
+        return ResponseEntity.ok(withholdingReports.report(getCurrentSellerEmail(), month));
+    }
+
+    @Override
+    @GetMapping("/withholding-reports/{month}/excel")
+    public ResponseEntity<byte[]> downloadWithholdingReport(@PathVariable java.time.YearMonth month,
+            @org.springframework.web.bind.annotation.RequestHeader(value = showroomz.api.seller.auth.service.SellerPasswordConfirmService.HEADER, required = false) String confirmToken,
+            jakarta.servlet.http.HttpServletRequest request) {
+        return withholdingReports.excel(getCurrentSellerEmail(), month, confirmToken,
+                showroomz.global.utils.ClientUtils.getRemoteIP(request)).toResponse();
+    }
+
+    @Override
+    @GetMapping("/vat-reports")
+    public ResponseEntity<SellerTaxReportDto.VatReport> getVatReport(@RequestParam("period") String period) {
+        return ResponseEntity.ok(vatReports.report(getCurrentSellerEmail(), period));
+    }
+
+    @Override
+    @GetMapping("/vat-reports/excel")
+    public ResponseEntity<byte[]> downloadVatReport(@RequestParam("period") String period) {
+        return vatReports.excel(getCurrentSellerEmail(), period).toResponse();
     }
 
     @Override
@@ -71,8 +107,11 @@ public class SellerSettlementController implements SellerSettlementControllerDoc
 
     @Override
     @GetMapping("/{settlementId}/tax-documents/{documentId}/download")
-    public ResponseEntity<byte[]> downloadTaxDocument(@PathVariable Long settlementId, @PathVariable Long documentId) {
-        return queryService.downloadTaxDocument(getCurrentSellerEmail(), settlementId, documentId).toResponse();
+    public ResponseEntity<byte[]> downloadTaxDocument(@PathVariable Long settlementId, @PathVariable Long documentId,
+            @org.springframework.web.bind.annotation.RequestHeader(value = showroomz.api.seller.auth.service.SellerPasswordConfirmService.HEADER, required = false) String confirmToken,
+            jakarta.servlet.http.HttpServletRequest request) {
+        return queryService.downloadTaxDocument(getCurrentSellerEmail(), settlementId, documentId, confirmToken,
+                showroomz.global.utils.ClientUtils.getRemoteIP(request)).toResponse();
     }
 
     @Override

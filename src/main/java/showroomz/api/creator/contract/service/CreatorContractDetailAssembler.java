@@ -6,8 +6,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import showroomz.api.admin.contract.service.ContractDocumentStorage;
 import showroomz.api.creator.contract.dto.CreatorContractDetailResponse;
-import showroomz.api.creator.contract.type.CreatorFixedFeePaymentState;
 import showroomz.api.creator.contract.type.CreatorSettlementTiming;
+import showroomz.domain.common.type.SampleFeeType;
 import showroomz.domain.connection.entity.Connection;
 import showroomz.domain.connection.repository.ConnectionRepository;
 import showroomz.domain.connection.type.ConnectionStatus;
@@ -55,6 +55,7 @@ public class CreatorContractDetailAssembler {
     private final showroomz.global.config.properties.ContractProperties contractProperties;
     private final showroomz.domain.contract.repository.ContractTerminationRequestRepository terminationRequestRepository;
     private final showroomz.api.seller.contract.service.ContractDetailAssembler partnerAssembler;
+    private final showroomz.domain.settlement.service.WithholdingRateSchedule withholdingRates;
 
     public CreatorContractDetailResponse assemble(Contract contract,
                                                   CreatorContractDetailResponse.Navigation navigation) {
@@ -204,6 +205,8 @@ public class CreatorContractDetailAssembler {
                 contract.getPostRetentionDays(),
                 contract.getSampleProvided(),
                 contract.getSampleComposition(),
+                Boolean.TRUE.equals(contract.getSampleProvided()) ? SampleFeeType.of(contract.getSampleFee()) : null,
+                contract.getSampleFee(),
                 contract.isObligationAlive());
     }
 
@@ -236,29 +239,14 @@ public class CreatorContractDetailAssembler {
                 option.unitReward());
     }
 
-    /**
-     * 고정 지급비(설계서 4-4) — 「체결완료 = <b>지급 전</b>」을 못박는 자리다.
-     * {@code fixed_fee_paid_at} 원시값은 내리지 않고 상태 enum만 내린다.
-     */
+    /** 고정 지급비(설계서 4-4) — 플랫폼은 직접 지급을 기록하지 않아 지급 여부를 내리지 않는다(수정요청 J-6). */
     private CreatorContractDetailResponse.FixedFee fixedFee(Contract contract) {
         return new CreatorContractDetailResponse.FixedFee(
                 contract.getFixedFeeAmount(),
                 contract.getFixedFeeTrigger(),
                 contract.getFixedFeeTrigger() == null ? null : contract.getFixedFeeTrigger().getLabel(),
                 contract.getFixedFeeTrigger() == null ? null : contract.getFixedFeeTrigger().getDescription(),
-                contractProperties.getFixedFeePaymentBusinessDays(),
-                null);
-    }
-
-    /** [기획 제외] 지급 상태는 내리지 않는다(수정요청 J-6) — 폐기 전 판정만 남긴다. */
-    CreatorFixedFeePaymentState wouldPaymentState(Contract contract) {
-        if (!contract.isObligationAlive()) {
-            // 계약이 성립하지 않아 지급 없음 — 종결 3종은 「지급 없음」으로만 표기한다(§27-5).
-            return CreatorFixedFeePaymentState.NONE;
-        }
-        return contract.getFixedFeePaidAt() == null
-                ? CreatorFixedFeePaymentState.NOT_YET
-                : CreatorFixedFeePaymentState.RECORDED_BY_BRAND;
+                contractProperties.getFixedFeePaymentBusinessDays());
     }
 
     /**
@@ -273,9 +261,9 @@ public class CreatorContractDetailAssembler {
                 // 자문 회신 전이라 null이다. 0으로 내리면 「수수료가 없다」는 뜻이 되어버린다.
                 null,
                 withholdingType,
-                withholdingType == null ? null : withholdingType.getLabel(),
+                withholdingLabel(withholdingType),
                 REWARD_PAYER,
-                netPreview(withholdingType),
+                netPreview(withholdingType, withholdingRates.rateOn(showroomz.global.utils.KstDates.today())),
                 FIXED_FEE_NOTE);
     }
 
@@ -286,10 +274,16 @@ public class CreatorContractDetailAssembler {
 
     /**
      * 「정산 방식」 블록의 예상 실수령 미리보기(1009 기획 수정본 9절 · 스튜디오 08 rev.4) — 리워드 100,000원 예시로 계산식만 보여 준다.
-     * 이 계약의 실제 금액이 아니다(판매가 끝나야 정해진다). 비사업자 = 3.3% 원천징수(원 단위 절사) 후 입금, 사업자 = 리워드 그대로
+     * 이 계약의 실제 금액이 아니다(판매가 끝나야 정해진다). 비사업자 = 원천징수(세율표 · 소득세 · 지방소득세 각각 원 단위 절사) 후 입금, 사업자 = 리워드 그대로
      * (리워드 = 부가세 포함 · 공급가 = 리워드 ÷ 1.1 · 2026-11-10).
      */
-    private static CreatorContractDetailResponse.NetPreview netPreview(WithholdingType type) {
+    /** 「원천징수 2.2%」 — 세율은 오늘 지급한다면 쓸 값(AI-30). 사업자는 「세금계산서」. */
+    private String withholdingLabel(WithholdingType type) {
+        return withholdingRates.typeLabel(type);
+    }
+
+    private static CreatorContractDetailResponse.NetPreview netPreview(WithholdingType type,
+                                                                       showroomz.domain.settlement.service.WithholdingRateSchedule.Rate rate) {
         if (type == null) {
             return null;
         }
@@ -300,9 +294,13 @@ public class CreatorContractDetailAssembler {
                     String.format("%,d원(부가세 %,d원 포함 · 공급가 %,d원) · 세금계산서는 SHOWROOMZ 앞으로", PREVIEW_GROSS, vat,
                             PREVIEW_GROSS - vat));
         }
-        long tax = PREVIEW_GROSS * 33 / 1000;
+        // 소득세 · 지방소득세를 각각 원 미만 버림 — 정산 계산(SettlementCalculator)과 같은 방식.
+        long tax = showroomz.domain.settlement.service.SettlementCalculator.apply(PREVIEW_GROSS, rate.income())
+                + showroomz.domain.settlement.service.SettlementCalculator.apply(PREVIEW_GROSS, rate.local());
         return new CreatorContractDetailResponse.NetPreview(PREVIEW_GROSS, PREVIEW_GROSS - tax,
-                String.format("%,d원 − 원천징수 3.3%%(%,d원) = %,d원", PREVIEW_GROSS, tax, PREVIEW_GROSS - tax));
+                String.format("%,d원 − 원천징수 %s(%,d원) = %,d원", PREVIEW_GROSS,
+                        showroomz.domain.settlement.service.WithholdingRateSchedule.label(rate.total()), tax,
+                        PREVIEW_GROSS - tax));
     }
 
     /**

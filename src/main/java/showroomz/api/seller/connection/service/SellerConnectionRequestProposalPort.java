@@ -17,8 +17,8 @@ public interface SellerConnectionRequestProposalPort {
     ConnectionRequestCreateResponse requestWithProposal(Market market, Creator target, ConnectionRequestCreateRequest body,
                                                         LocalDateTime now);
 
-    /** 요청 id → 붙은 제안서 제목. 없는 요청은 빠진다. */
-    Map<Long, String> proposalTitles(Collection<ConnectionRequest> requests);
+    /** 요청 id → 붙은 제안서 이름. 없는 요청은 빠진다. */
+    Map<Long, String> proposalNames(Collection<ConnectionRequest> requests);
 
     SentConnectionRequestDetail.ProposalSummary proposalSummary(ConnectionRequest request);
 }

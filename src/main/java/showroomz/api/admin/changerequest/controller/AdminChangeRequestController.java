@@ -16,12 +16,15 @@ import showroomz.domain.changerequest.type.ChangeRequestType;
 import showroomz.global.dto.PagingRequest;
 import showroomz.global.error.exception.BusinessException;
 import showroomz.global.error.exception.ErrorCode;
+import showroomz.global.privacy.PrivacyAccess;
+import showroomz.global.privacy.PrivacyTarget;
 
 import java.util.List;
 
 @RestController
 @RequestMapping("/v1/admin/change-requests")
 @RequiredArgsConstructor
+@PrivacyAccess(value = PrivacyTarget.CHANGE_REQUEST, id = "requestId")
 public class AdminChangeRequestController implements AdminChangeRequestControllerDocs {
 
     private final AdminChangeRequestService adminChangeRequestService;
@@ -34,9 +37,11 @@ public class AdminChangeRequestController implements AdminChangeRequestControlle
             @RequestParam(value = "requesterType", required = false)
             showroomz.domain.changerequest.type.ChangeRequesterType requesterType,
             @RequestParam(value = "type", required = false) ChangeRequestType type,
+            @RequestParam(value = "marketId", required = false) Long marketId,
+            @RequestParam(value = "creatorId", required = false) Long creatorId,
             @ModelAttribute PagingRequest pagingRequest) {
         Pageable pageable = pagingRequest.toPageable(Sort.unsorted());
-        return ResponseEntity.ok(adminChangeRequestService.getList(status, keyword, requesterType, type, pageable));
+        return ResponseEntity.ok(adminChangeRequestService.getList(status, keyword, requesterType, type, marketId, creatorId, pageable));
     }
 
     @Override

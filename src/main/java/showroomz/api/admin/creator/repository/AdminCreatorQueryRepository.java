@@ -41,7 +41,7 @@ public class AdminCreatorQueryRepository {
     private static final Set<ConnectionStatus> LISTED_CONNECTION_STATUSES =
             Set.of(ConnectionStatus.CONNECTED, ConnectionStatus.DISCONNECTED);
     private static final Set<PostStatus> LISTED_GENERAL_POST_STATUSES =
-            Set.of(PostStatus.PUBLISHED, PostStatus.SUSPENDED, PostStatus.UNDER_REVIEW);
+            Set.of(PostStatus.PUBLISHED, PostStatus.SUSPENDED, PostStatus.UNDER_REVIEW, PostStatus.PRIVATE);
     private static final Set<PayoutStatus> SETTLED_PAYOUTS = PayoutStatus.SETTLED;
 
     @PersistenceContext
@@ -108,6 +108,16 @@ public class AdminCreatorQueryRepository {
         return sum == null ? 0L : sum;
     }
 
+    /** 지급한 리워드 합계(세전 · 1226 AF-39) — 인플루언서 몫이 지급 완료인 정산의 리워드 합. */
+    public long sumPaidReward(Long creatorId) {
+        return em.createQuery("SELECT COALESCE(SUM(s.rewardAmount), 0) FROM Settlement s, SettlementPayout p "
+                        + "WHERE p.settlementId = s.id AND s.creator.id = :creatorId AND p.payee = :payee AND p.status = :paid", Long.class)
+                .setParameter("creatorId", creatorId)
+                .setParameter("payee", SettlementPayee.CREATOR)
+                .setParameter("paid", PayoutStatus.PAID)
+                .getSingleResult();
+    }
+
     public long countGroupBuyPosts(Long creatorId) {
         return em.createQuery("SELECT COUNT(p) FROM GroupBuyPost p WHERE p.groupBuy.creator.id = :creatorId "
                         + "AND p.reviewStatus <> :draft", Long.class)
@@ -153,54 +163,58 @@ public class AdminCreatorQueryRepository {
                 .getSingleResult();
     }
 
-    public List<Settlement> findRecentSettlements(Long creatorId, int size) {
-        return em.createQuery("SELECT s FROM Settlement s JOIN FETCH s.market LEFT JOIN FETCH s.contract "
-                        + "WHERE s.creator.id = :creatorId ORDER BY s.createdAt DESC, s.id DESC", Settlement.class)
-                .setParameter("creatorId", creatorId)
-                .setMaxResults(size)
-                .getResultList();
+    /** 리워드가 아직 지급되지 않은 정산 전부 — 지급 예정일이 가까운 순, 확정 전은 뒤(1226 AF-44). */
+    public List<Settlement> findUnpaidSettlements(Long creatorId) {
+        return settlements(creatorId, "NOT IN", "s.payoutDueDate ASC NULLS LAST, s.id ASC").getResultList();
     }
 
-    public long countReceivedContracts(Long creatorId) {
+    /** 리워드 지급이 끝난 정산 — 최근 지급한 순. */
+    public List<Settlement> findRecentPaidSettlements(Long creatorId, int size) {
+        return settlements(creatorId, "IN", "p.paidAt DESC NULLS LAST, s.id DESC").setMaxResults(size).getResultList();
+    }
+
+    private jakarta.persistence.TypedQuery<Settlement> settlements(Long creatorId, String settled, String order) {
+        return em.createQuery("SELECT s FROM SettlementPayout p, Settlement s JOIN FETCH s.market LEFT JOIN FETCH s.contract "
+                        + "WHERE p.settlementId = s.id AND s.creator.id = :creatorId AND p.payee = :payee AND p.status " + settled
+                        + " :settled ORDER BY " + order, Settlement.class)
+                .setParameter("creatorId", creatorId)
+                .setParameter("payee", SettlementPayee.CREATOR)
+                .setParameter("settled", SETTLED_PAYOUTS);
+    }
+
+    /** 체결 전이거나 정산이 끝나지 않은 계약 — 거절 · 만료 · 취소 · 해지, 지급까지 끝난 정산, 판 것 없이 끝난 공구의 계약을 뺀다. */
+    private static final String UNFINISHED_ONLY = " AND (c.status IN (showroomz.domain.contract.type.ContractStatus.SIGNING, "
+            + "showroomz.domain.contract.type.ContractStatus.CONCLUSION_PENDING) "
+            + "OR (c.status = showroomz.domain.contract.type.ContractStatus.CONCLUDED "
+            + "AND NOT EXISTS (SELECT 1 FROM Settlement s WHERE s.contract = c "
+            + "    AND s.status = showroomz.domain.settlement.type.SettlementStatus.PAID) "
+            + "AND NOT EXISTS (SELECT 1 FROM GroupBuy g WHERE g.contract = c "
+            + "    AND (g.status = showroomz.domain.groupbuy.type.GroupBuyStatus.TERMINATED "
+            // 판 것이 없이 끝난 공구는 정산을 만들지 않는다 — 기다릴 정산이 없다.
+            + "        OR (g.status IN (showroomz.domain.groupbuy.type.GroupBuyStatus.ENDED, "
+            + "            showroomz.domain.groupbuy.type.GroupBuyStatus.SUSPENDED) "
+            + "            AND NOT EXISTS (SELECT 1 FROM OrderDeliveryGroup d WHERE d.groupBuy = g "
+            + "                AND d.order.paidAt IS NOT NULL))))))";
+
+    /** @param unfinishedOnly 체결 전이거나 정산이 끝나지 않은 계약만(1226 AF-44) */
+    public long countReceivedContracts(Long creatorId, boolean unfinishedOnly) {
         return em.createQuery("SELECT COUNT(c) FROM Contract c WHERE c.creator.id = :creatorId AND c.deletedAt IS NULL "
-                        + "AND c.status IN :statuses", Long.class)
+                        + "AND c.status IN :statuses" + (unfinishedOnly ? UNFINISHED_ONLY : ""), Long.class)
                 .setParameter("creatorId", creatorId)
                 .setParameter("statuses", ContractStatus.RECEIVED_BY_CREATOR)
                 .getSingleResult();
     }
 
     /** 인플루언서에게 도착한 계약 — 브랜드 전용 상태(작성중 · 검토)는 제외(§27 설계 1-1 과 같은 집합). */
-    public List<Contract> findReceivedContracts(Long creatorId, int offset, int size) {
+    public List<Contract> findReceivedContracts(Long creatorId, boolean unfinishedOnly, int offset, int size) {
         return em.createQuery("SELECT c FROM Contract c JOIN FETCH c.market WHERE c.creator.id = :creatorId "
-                        + "AND c.deletedAt IS NULL AND c.status IN :statuses ORDER BY c.createdAt DESC, c.id DESC", Contract.class)
+                        + "AND c.deletedAt IS NULL AND c.status IN :statuses" + (unfinishedOnly ? UNFINISHED_ONLY : "")
+                        + " ORDER BY c.createdAt DESC, c.id DESC", Contract.class)
                 .setParameter("creatorId", creatorId)
                 .setParameter("statuses", ContractStatus.RECEIVED_BY_CREATOR)
                 .setFirstResult(offset)
                 .setMaxResults(size)
                 .getResultList();
-    }
-
-    /** 공구 종료 시각 · 게시물 승인 시각 · 정산 지급 완료 시각 — 고정 지급비 「지급 시점」 도래 판정의 원천. [groupBuyId → 시각]. */
-    public Map<Long, LocalDateTime> findGroupBuyEndedAt(Collection<Long> groupBuyIds) {
-        return pairs("SELECT g.id, g.endedAt FROM GroupBuy g WHERE g.id IN :ids", groupBuyIds);
-    }
-
-    public Map<Long, LocalDateTime> findPostApprovedAt(Collection<Long> groupBuyIds) {
-        if (groupBuyIds.isEmpty()) {
-            return Map.of();
-        }
-        Map<Long, LocalDateTime> result = new HashMap<>();
-        em.createQuery("SELECT p.groupBuy.id, p.reviewedAt FROM GroupBuyPost p WHERE p.groupBuy.id IN :ids "
-                        + "AND p.reviewStatus = :approved", Object[].class)
-                .setParameter("ids", groupBuyIds)
-                .setParameter("approved", GroupBuyPostReviewStatus.APPROVED)
-                .getResultList()
-                .forEach(row -> result.put((Long) row[0], (LocalDateTime) row[1]));
-        return result;
-    }
-
-    public Map<Long, LocalDateTime> findSettlementPaidAt(Collection<Long> groupBuyIds) {
-        return pairs("SELECT s.groupBuy.id, s.paidAt FROM Settlement s WHERE s.groupBuy.id IN :ids", groupBuyIds);
     }
 
     /** 연결 브랜드 — 연결중 먼저 · 연결 종료 아래(요청중 · 거절은 「연결」이 아니다). */
@@ -222,18 +236,6 @@ public class AdminCreatorQueryRepository {
                 .setParameter("statuses", GroupBuyStatus.SELLING)
                 .getResultList()
                 .forEach(row -> result.put((Long) row[0], ((Number) row[1]).longValue()));
-        return result;
-    }
-
-    private Map<Long, LocalDateTime> pairs(String jpql, Collection<Long> ids) {
-        if (ids.isEmpty()) {
-            return Map.of();
-        }
-        Map<Long, LocalDateTime> result = new HashMap<>();
-        em.createQuery(jpql, Object[].class)
-                .setParameter("ids", ids)
-                .getResultList()
-                .forEach(row -> result.put((Long) row[0], (LocalDateTime) row[1]));
         return result;
     }
 }

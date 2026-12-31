@@ -18,10 +18,13 @@ import showroomz.api.creator.auth.service.CreatorApplicationService;
 import showroomz.global.dto.PagingRequest;
 import showroomz.global.error.exception.BusinessException;
 import showroomz.global.error.exception.ErrorCode;
+import showroomz.global.privacy.PrivacyAccess;
+import showroomz.global.privacy.PrivacyTarget;
 
 @RestController
 @RequestMapping("/v1/admin/creator/applications")
 @RequiredArgsConstructor
+@PrivacyAccess(value = PrivacyTarget.CREATOR_APPLICATION, id = "applicationId")
 public class AdminCreatorApplicationController implements AdminCreatorApplicationControllerDocs {
 
     private final CreatorApplicationService creatorApplicationService;
@@ -64,9 +67,10 @@ public class AdminCreatorApplicationController implements AdminCreatorApplicatio
     @GetMapping("/{applicationId}/reject-preview")
     public ResponseEntity<CreatorRejectionNoticeResponse> previewRejectionNotice(
             @PathVariable("applicationId") Long applicationId,
-            @RequestParam("reasonType") CreatorRejectionReasonType reasonType) {
+            @RequestParam("reasonType") CreatorRejectionReasonType reasonType,
+            @RequestParam(value = "applicantNotice", required = false) String applicantNotice) {
         return ResponseEntity.ok(CreatorRejectionNoticeResponse.of(
-                creatorApplicationService.previewRejectionNotice(applicationId, reasonType)));
+                creatorApplicationService.previewRejectionNotice(applicationId, reasonType, applicantNotice)));
     }
 
     private Long requireAdminUserId(UserPrincipal principal) {

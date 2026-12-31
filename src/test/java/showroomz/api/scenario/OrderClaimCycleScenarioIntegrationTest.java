@@ -150,7 +150,7 @@ class OrderClaimCycleScenarioIntegrationTest extends OrderFlowTestSupport {
         userGet(USER_CLAIMS + "/form?orderProductId=" + orderProductId + "&type=RETURN")
                 // 반품 폼은 「기타」까지 5종 · 택배사는 추적 연동 목록 하나(1009 기획 수정본 5-a · 5-c)
                 .andExpect(jsonPath("$.reasons.length()").value(5))
-                .andExpect(jsonPath("$.carriers.length()").value(11))
+                .andExpect(jsonPath("$.carriers.length()").value(12))
                 .andExpect(jsonPath("$.returnTo.address").value(notNullValue()))
                 .andExpect(jsonPath("$.fees.consumerFault").value(RETURN_FEE));
 

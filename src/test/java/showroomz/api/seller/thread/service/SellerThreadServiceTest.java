@@ -1,5 +1,6 @@
 package showroomz.api.seller.thread.service;
 
+import showroomz.api.common.thread.service.ThreadRequestComposer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -81,6 +82,9 @@ class SellerThreadServiceTest {
     private ThreadAdjustmentViews adjustmentViews;
     @Mock
     private SettlementAdjustmentThreadGuard adjustmentThreadGuard;
+
+    @Mock
+    private ThreadRequestComposer requestComposer;
 
     @InjectMocks
     private SellerThreadService sellerThreadService;
@@ -253,7 +257,7 @@ class SellerThreadServiceTest {
             Message saved = Message.create(myThread, ParticipantType.SELLER, MARKET_ID, "uuid-1", "안녕하세요");
             ReflectionTestUtils.setField(saved, "id", 100L);
             given(messageThreadService.sendMessage(
-                    myThread, ParticipantType.SELLER, MARKET_ID, "uuid-1", "안녕하세요", null))
+                    myThread, ParticipantType.SELLER, MARKET_ID, "uuid-1", "안녕하세요", null, null))
                     .willReturn(new MessageThreadService.SendResult(saved, true));
             given(messageAttachmentRepository.findByMessage_IdInOrderBySortOrderAsc(List.of(100L)))
                     .willReturn(List.of());
@@ -276,7 +280,7 @@ class SellerThreadServiceTest {
             ReflectionTestUtils.setField(saved, "id", 100L);
             given(messageThreadService.sendMessage(
                     eq(myThread), eq(ParticipantType.SELLER), eq(MARKET_ID),
-                    eq("uuid-1"), isNull(), eq(List.of(501L, 502L))))
+                    eq("uuid-1"), isNull(), eq(List.of(501L, 502L)), isNull()))
                     .willReturn(new MessageThreadService.SendResult(saved, true));
             given(messageAttachmentRepository.findByMessage_IdInOrderBySortOrderAsc(List.of(100L)))
                     .willReturn(List.of());
@@ -285,7 +289,7 @@ class SellerThreadServiceTest {
                     SELLER_EMAIL, THREAD_ID, sendRequest("uuid-1", null, List.of(501L, 502L)));
 
             verify(messageThreadService).sendMessage(
-                    myThread, ParticipantType.SELLER, MARKET_ID, "uuid-1", null, List.of(501L, 502L));
+                    myThread, ParticipantType.SELLER, MARKET_ID, "uuid-1", null, List.of(501L, 502L), null);
         }
     }
 

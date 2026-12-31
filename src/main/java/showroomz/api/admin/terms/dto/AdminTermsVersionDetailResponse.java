@@ -19,6 +19,11 @@ public class AdminTermsVersionDetailResponse {
     @Schema(description = "문서 ID", example = "1")
     private Long documentId;
 
+    @Schema(description = "고정 문서 구분값(68 계획 · AJ-41) — CONSUMER_TERMS · CONSUMER_MARKETING_CONSENT · CONSUMER_ADVERTISING_CONSENT · PARTNER_TERMS · "
+            + "STUDIO_TERMS · INFLUENCER_MARKETING_CONSENT · PRIVACY_POLICY · OPERATION_POLICY. 8개 밖의 옛 문서는 null", nullable = true,
+            example = "CONSUMER_TERMS")
+    private showroomz.domain.terms.type.TermsDocumentKey documentKey;
+
     @Schema(description = "문서명", example = "소비자 이용약관")
     private String documentName;
 
@@ -85,4 +90,20 @@ public class AdminTermsVersionDetailResponse {
 
     @io.swagger.v3.oas.annotations.media.Schema(description = "고지일(등록일 · KST) — 2026-11-10 이전 등록 버전은 null", nullable = true)
     private LocalDate noticedOn;
+
+    @io.swagger.v3.oas.annotations.media.Schema(description = "개정 사유(68 계획 · AJ-8) — 소비자 이용약관 · 서비스 운영정책의 두 번째 버전부터. "
+            + "그 밖에는 null", nullable = true, example = "공동구매 취소 기준을 바꿨어요.")
+    private String revisionReason;
+
+    @io.swagger.v3.oas.annotations.media.Schema(description = "등록을 취소한 시각(68 계획 · AJ-9) — `CANCELED` 만", nullable = true)
+    private java.time.LocalDateTime canceledAt;
+
+    @io.swagger.v3.oas.annotations.media.Schema(description = "등록을 취소한 운영자 이름 — `CANCELED` 만", nullable = true, example = "김운영")
+    private String canceledByName;
+
+    @Schema(description = "견준 앞 버전(68 계획 · AJ-42) — 등록 취소한 버전은 건너뛴다. 첫 버전이면 null", nullable = true, example = "v1.2")
+    private String comparedVersion;
+
+    @Schema(description = "앞 버전과 바뀐 곳 — 첫 버전이면 null", nullable = true)
+    private showroomz.domain.terms.vo.TermsChanges changes;
 }

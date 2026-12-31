@@ -230,7 +230,7 @@ class CreatorContractIntegrationTest extends CreatorContractTestSupport {
     }
 
     @Test
-    @DisplayName("지급 상태는 내리지 않는다(수정요청 J-6) — 옛 기록이 남은 계약도 같다")
+    @DisplayName("지급 상태는 내리지 않는다(수정요청 J-6)")
     void marksConcludedAsNotYetPaid() throws Exception {
         Long contractId = concludedContract();
 
@@ -238,12 +238,6 @@ class CreatorContractIntegrationTest extends CreatorContractTestSupport {
                 .andExpect(jsonPath("$.fixedFee.paymentState").doesNotExist())
                 // 원시값은 내리지 않는다.
                 .andExpect(jsonPath("$.fixedFee.paidAt").doesNotExist());
-
-        transactionTemplate.executeWithoutResult(status ->
-                contractRepository.markFixedFeePaid(contractId, LocalDateTime.now()));
-
-        mockMvc.perform(get(CONTRACTS + "/" + contractId).header(HttpHeaders.AUTHORIZATION, myToken))
-                .andExpect(jsonPath("$.fixedFee.paymentState").doesNotExist());
     }
 
     @Test

@@ -68,7 +68,7 @@ class AdminPostActionScenarioIntegrationTest extends AdminPostScenarioSupport {
                     .containsEntry("resolution", null);
             LocalDateTime suspendedAt = ((java.sql.Timestamp) suspension.get("suspended_at")).toLocalDateTime();
             LocalDateTime deadline = ((java.sql.Timestamp) suspension.get("appeal_deadline")).toLocalDateTime();
-            assertThat(deadline).isEqualTo(suspendedAt.plusDays(7));
+            assertThat(deadline).isEqualTo(suspendedAt.toLocalDate().plusDays(7).atTime(23, 59, 59));
             // 조치 응답은 초 단위로 직렬화된다
             assertThat(at(response.get("appealDeadline"))).isEqualTo(deadline.truncatedTo(java.time.temporal.ChronoUnit.SECONDS));
 
@@ -607,6 +607,11 @@ class AdminPostActionScenarioIntegrationTest extends AdminPostScenarioSupport {
             Long handled = report(postId, consumer("q-h", "오서린"), PostReportReason.ABUSE_HATE, null,
                     LocalDateTime.now().minusHours(3));
             dismiss(handled).andExpect(status().isNoContent());
+            // [68 AJ-15] 신고가 닫히면 신고자에게 결과 없이 「검토를 마쳤어요」 1건 — 게시물 링크는 싣지 않는다
+            assertThat(jdbc.queryForList("SELECT title FROM notification WHERE type = 'POST_REPORT_REVIEWED'", String.class))
+                    .containsExactly("신고하신 게시물의 검토를 마쳤어요");
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notification WHERE type = 'POST_REPORT_REVIEWED' AND target_id IS NULL",
+                    Integer.class)).isEqualTo(1);
             report(postId, consumer("q-1", "한지준"), PostReportReason.OTHER, "기타 사유", LocalDateTime.now().minusHours(2));
             report(postId, consumer("q-2", "임서현"), PostReportReason.SPAM, null, LocalDateTime.now().minusHours(1));
             Long groupBuy = groupBuyPost(harin, "공구 게시물");
@@ -614,7 +619,8 @@ class AdminPostActionScenarioIntegrationTest extends AdminPostScenarioSupport {
 
             String raw = adminGet("/v1/admin/post-reports").andReturn().getResponse().getContentAsString();
             JsonNode items = objectMapper.readTree(raw).get("content");
-            assertThat(raw).doesNotContain("한지준").doesNotContain("오서린").doesNotContain("임서현");
+            // 신고자 이름은 가리지 않는다(68 계획 · AF-2 · 결정 7-45).
+            assertThat(raw).contains("한지준").contains("임서현");
 
             JsonNode other = null;
             JsonNode dismissed = null;
@@ -629,7 +635,7 @@ class AdminPostActionScenarioIntegrationTest extends AdminPostScenarioSupport {
                 }
             }
             assertThat(other).isNotNull();
-            assertThat(other.get("reporterMaskedName").asText()).isEqualTo("한*준");
+            assertThat(other.get("reporterMaskedName").asText()).isEqualTo("한지준");
             assertThat(other.get("reporterUserId").isNumber()).isTrue();
             assertThat(other.get("reasonLabel").asText()).isEqualTo("기타");
             assertThat(other.get("suspensionReasonCode").asText()).isEqualTo("OTHER");
@@ -863,7 +869,7 @@ class AdminPostActionScenarioIntegrationTest extends AdminPostScenarioSupport {
     class GroupBuyAndReportCodes {
 
         @Test
-        @DisplayName("[GB-03 · GB-04 · RC-09 · CC-11 · FL-07] 공구 게시물 조치는 전부 409 — 근거 규정보다 먼저, 빈 사유 검증보다는 나중")
+        @DisplayName("[GB-03 · GB-04 · CC-11 · FL-07] 공구 게시물 조치는 409(신고 종료만 받는다 · AJ-39) — 근거 규정보다 먼저, 빈 사유 검증보다는 나중")
         void groupBuyActionsBlocked() throws Exception {
             Long postId = groupBuyPost(soyeon, "공구");
             report(postId, "gb-r", "한지준", LocalDateTime.now().minusHours(1));
@@ -871,7 +877,6 @@ class AdminPostActionScenarioIntegrationTest extends AdminPostScenarioSupport {
             for (ResultActions result : List.of(
                     suspendRequest(postId, body("reasonCode", "SPAM", "policyClause", "ARTICLE_5")),
                     suspendRequest(postId, body("reasonCode", "SPAM")),
-                    closeReports(postId),
                     cancelSuspension(postId, null),
                     mockMvc.perform(put(ADMIN_POSTS + "/" + postId + "/images/1/report-flag")
                             .header(HttpHeaders.AUTHORIZATION, admin)),

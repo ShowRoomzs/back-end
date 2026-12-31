@@ -19,4 +19,17 @@ public enum CreatorTaxType {
 
     private final String description;
     private final boolean issuesTaxInvoice;
+
+    /** 저장된 코드의 표시 이름 — 값이 없으면(12.10 이전 사업자) 「미등록」, 모르는 코드는 그대로. */
+    public static String labelOf(String code) {
+        if (code == null || code.isBlank()) {
+            return "미등록";
+        }
+        for (CreatorTaxType type : values()) {
+            if (type.name().equals(code)) {
+                return type.description;
+            }
+        }
+        return code;
+    }
 }

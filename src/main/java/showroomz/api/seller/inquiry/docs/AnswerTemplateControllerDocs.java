@@ -1,5 +1,6 @@
 package showroomz.api.seller.inquiry.docs;
 
+import showroomz.api.seller.inquiry.dto.AnswerTemplateListResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -21,7 +22,6 @@ import showroomz.api.seller.inquiry.dto.AnswerTemplateRegisterRequest;
 import showroomz.api.seller.inquiry.dto.AnswerTemplateRegisterResponse;
 import showroomz.api.seller.inquiry.dto.AnswerTemplateUpdateRequest;
 import showroomz.domain.inquiry.type.ProductInquiryType;
-import showroomz.global.dto.PageResponse;
 import showroomz.global.dto.PagingRequest;
 
 @Tag(name = "Seller - Answer Template", description = "판매자 답변 템플릿 API")
@@ -36,8 +36,7 @@ public interface AnswerTemplateControllerDocs {
                     "- `title`: 템플릿 제목 (최대 30자)\n" +
                     "- `category`: 카테고리 (OPTION, INGREDIENT_USAGE, RESTOCK, DELIVERY, ETC)\n" +
                     "- `content`: 답변 내용 (최대 1000자)\n\n" +
-                    "**선택 입력:**\n" +
-                    "- `isActive`: 사용 여부. false 설정 시 템플릿 목록에 노출되지 않습니다. 기본값은 true(사용)입니다.\n\n" +
+                    "**규칙:** 브랜드마다 50개까지(넘으면 409 `ANSWER_TEMPLATE_LIMIT_EXCEEDED`) · 같은 제목은 저장할 수 없다(409 `ANSWER_TEMPLATE_TITLE_DUPLICATED`)\n\n" +
                     "**카테고리 설명:**\n" +
                     "| 코드 | 설명 |\n" +
                     "|------|------|\n" +
@@ -122,21 +121,19 @@ public interface AnswerTemplateControllerDocs {
                     schema = @Schema(implementation = AnswerTemplateRegisterRequest.class),
                     examples = {
                             @ExampleObject(
-                                    name = "사용 중인 템플릿 등록",
+                                    name = "재입고 안내 템플릿 등록",
                                     value = "{\n" +
                                             "  \"title\": \"재입고 안내 템플릿\",\n" +
                                             "  \"category\": \"RESTOCK\",\n" +
-                                            "  \"content\": \"안녕하세요, 해당 상품은 다음 주 중 재입고 예정입니다. 감사합니다.\",\n" +
-                                            "  \"isActive\": true\n" +
+                                            "  \"content\": \"안녕하세요, 해당 상품은 다음 주 중 재입고 예정입니다. 감사합니다.\"\n" +
                                             "}"
                             ),
                             @ExampleObject(
-                                    name = "미사용 템플릿 등록",
+                                    name = "옵션 안내 템플릿 등록",
                                     value = "{\n" +
                                             "  \"title\": \"사이즈 안내\",\n" +
                                             "  \"category\": \"OPTION\",\n" +
-                                            "  \"content\": \"상세페이지의 실측 사이즈를 참고해 주세요. 추가 문의 주시면 안내드리겠습니다.\",\n" +
-                                            "  \"isActive\": false\n" +
+                                            "  \"content\": \"상세페이지의 실측 사이즈를 참고해 주세요. 추가 문의 주시면 안내드리겠습니다.\"\n" +
                                             "}"
                             )
                     }
@@ -152,7 +149,6 @@ public interface AnswerTemplateControllerDocs {
                     "**권한:** SELLER\n" +
                     "**요청 헤더:** Authorization: Bearer {accessToken}\n\n" +
                     "**필터 조건 (선택):**\n" +
-                    "- `includeInactive`: 미사용(isActive=false) 템플릿 포함 여부. `true` 설정 시 사용/미사용 템플릿 모두 조회, `false`(기본값) 설정 시 사용 중인(isActive=true) 템플릿만 조회\n" +
                     "- `category`: 카테고리로 필터링. 미입력 시 전체 조회\n" +
                     "- `keyword`: 템플릿 제목 검색 (부분 일치). 미입력 시 전체 조회\n\n" +
                     "**페이징:**\n" +
@@ -174,7 +170,7 @@ public interface AnswerTemplateControllerDocs {
                     description = "목록 조회 성공",
                     content = @Content(
                             mediaType = "application/json",
-                            schema = @Schema(implementation = PageResponse.class),
+                            schema = @Schema(implementation = AnswerTemplateListResponse.class),
                             examples = {
                                     @ExampleObject(
                                             name = "전체 조회",
@@ -187,8 +183,7 @@ public interface AnswerTemplateControllerDocs {
                                                     "      \"categoryName\": \"재입고\",\n" +
                                                     "      \"content\": \"안녕하세요, 해당 상품은 다음 주 중 재입고 예정입니다.\",\n" +
                                                     "      \"createdAt\": \"2026-04-01T10:30:00\",\n" +
-                                                    "      \"modifiedAt\": \"2026-04-01T12:00:00\",\n" +
-                                                    "      \"isActive\": true\n" +
+                                                    "      \"modifiedAt\": \"2026-04-01T12:00:00\"\n" +
                                                     "    },\n" +
                                                     "    {\n" +
                                                     "      \"templateId\": 2,\n" +
@@ -197,8 +192,7 @@ public interface AnswerTemplateControllerDocs {
                                                     "      \"categoryName\": \"성분·사용법\",\n" +
                                                     "      \"content\": \"문의 주신 상품의 상세 정보는 상세페이지에서 확인하실 수 있습니다.\",\n" +
                                                     "      \"createdAt\": \"2026-04-01T09:00:00\",\n" +
-                                                    "      \"modifiedAt\": \"2026-04-01T09:00:00\",\n" +
-                                                    "      \"isActive\": true\n" +
+                                                    "      \"modifiedAt\": \"2026-04-01T09:00:00\"\n" +
                                                     "    }\n" +
                                                     "  ],\n" +
                                                     "  \"pageInfo\": {\n" +
@@ -244,11 +238,7 @@ public interface AnswerTemplateControllerDocs {
                     )
             )
     })
-    ResponseEntity<PageResponse<AnswerTemplateDto>> getTemplates(
-            @Parameter(description = "미사용 템플릿 포함 여부. true 시 사용/미사용 모두 조회, false(기본값) 시 사용 중인 템플릿만 조회",
-                    example = "false",
-                    schema = @Schema(defaultValue = "false"))
-            @RequestParam(value = "includeInactive", required = false, defaultValue = "false") Boolean includeInactive,
+    ResponseEntity<AnswerTemplateListResponse> getTemplates(
 
             @Parameter(description = "카테고리 필터. 미입력 시 전체 조회",
                     example = "RESTOCK",
@@ -284,8 +274,7 @@ public interface AnswerTemplateControllerDocs {
                                             "  \"categoryName\": \"재입고\",\n" +
                                             "  \"content\": \"안녕하세요, 해당 상품은 다음 주 중 재입고 예정입니다.\",\n" +
                                             "  \"createdAt\": \"2026-04-01T10:30:00\",\n" +
-                                            "  \"modifiedAt\": \"2026-04-01T12:00:00\",\n" +
-                                            "  \"isActive\": true\n" +
+                                            "  \"modifiedAt\": \"2026-04-01T12:00:00\"\n" +
                                             "}"
                             )
                     )
@@ -357,8 +346,7 @@ public interface AnswerTemplateControllerDocs {
                             value = "{\n" +
                                     "  \"title\": \"재입고 안내 - 수정본\",\n" +
                                     "  \"category\": \"RESTOCK\",\n" +
-                                    "  \"content\": \"안녕하세요, 해당 상품은 이번 주 내로 재입고 예정입니다.\",\n" +
-                                    "  \"isActive\": true\n" +
+                                    "  \"content\": \"안녕하세요, 해당 상품은 이번 주 내로 재입고 예정입니다.\"\n" +
                                     "}"
                     )
             )

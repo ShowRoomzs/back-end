@@ -68,6 +68,7 @@ public class SettlementClawbackService implements SettlementClawbackLedger {
     private final SettlementNumberGenerator numberGenerator;
     private final SettlementHistoryRecorder historyRecorder;
     private final SettlementNotifier notifier;
+    private final SettlementTaxDocumentService taxDocumentService;
     private final SettlementRecalculationPolicy recalculationPolicy;
 
     public static boolean isClawbackSource(RefundTaskSource source) {
@@ -121,6 +122,8 @@ public class SettlementClawbackService implements SettlementClawbackLedger {
                 .refundAmount(target.refundAmount()).amount(brandAmount).marketId(origin.getMarketId())
                 .creatorId(origin.getCreatorId()).createdAt(now)
                 .build());
+        // 돌려준 수수료(결제 + 플랫폼)만큼 빼는 수정세금계산서를 한 장 발행해야 한다(68 AI-25).
+        taxDocumentService.createCreditInvoice(origin.getId(), created.getId(), target.refundAmount() - brandAmount, now);
         historyRecorder.recordBySystem(origin.getId(), SettlementEventType.CLAWBACK_REGISTERED,
                 "차감 발생 · %s · %s · 브랜드 −%,d".formatted(number, reasonLabel(reason), brandAmount), now);
         Long originId = origin.getId();

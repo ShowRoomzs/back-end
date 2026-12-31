@@ -93,7 +93,8 @@ class AdminPostServiceTest {
         PostAppealReviewDue reviewDue = new PostAppealReviewDue(new BusinessCalendar(new String[0]), postProperties);
         adminPostService = new AdminPostService(postRepository, postImageRepository, postSuspensionRepository,
                 postAppealRepository, postReportRepository, postNotificationService, postProperties, reviewDue,
-                adminOperatorResolver, new PostReportTransitions(postReportRepository));
+                adminOperatorResolver, new PostReportTransitions(postReportRepository, org.mockito.Mockito.mock(showroomz.domain.notification.service.NotificationPublisher.class)),
+                org.mockito.Mockito.mock(showroomz.domain.groupbuy.repository.GroupBuyPostRepository.class));
 
         given(postSuspensionRepository.save(any(PostSuspension.class)))
                 .willAnswer(invocation -> invocation.getArgument(0));

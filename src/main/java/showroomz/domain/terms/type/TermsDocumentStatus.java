@@ -13,7 +13,9 @@ public enum TermsDocumentStatus {
 
     EFFECTIVE("시행중"),
     SCHEDULED("시행 예정"),
-    SUPERSEDED("구버전");
+    SUPERSEDED("구버전"),
+    /** 등록된 버전이 하나도 없는 고정 문서(68 계획 · AJ-41) — 등록 취소한 버전만 있어도 같다. */
+    NO_VERSION("등록된 버전 없음");
 
     private final String displayName;
 

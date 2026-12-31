@@ -5,6 +5,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import showroomz.api.seller.contract.dto.ContractDetailResponse;
+import showroomz.domain.common.type.SampleFeeType;
 import showroomz.domain.connection.repository.ConnectionRepository;
 import showroomz.domain.contract.entity.Contract;
 import showroomz.domain.contract.entity.ContractItem;
@@ -34,6 +35,7 @@ public class ContractDetailAssembler {
     private static final int PLATFORM_FEE_RATE = 2;
 
     private final ContractHistoryRepository contractHistoryRepository;
+    private final showroomz.domain.settlement.service.WithholdingRateSchedule withholdingRates;
     private final ConnectionRepository connectionRepository;
     private final PartyContractDocuments partyContractDocuments;
     private final showroomz.api.admin.contract.service.ContractDocumentStorage contractDocumentStorage;
@@ -191,7 +193,6 @@ public class ContractDetailAssembler {
                 contract.getFixedFeeTrigger() == null ? null : contract.getFixedFeeTrigger().getDescription(),
                 contractProperties.getFixedFeePaymentBusinessDays(),
                 contract.getFixedFeeNoticeAgreedAt(),
-                contract.getFixedFeePaidAt(),
                 contract.isObligationAlive());
     }
 
@@ -209,7 +210,9 @@ public class ContractDetailAssembler {
                 contract.getSecondaryUseScope(),
                 contract.getPostRetentionDays(),
                 contract.getSampleProvided(),
-                contract.getSampleComposition());
+                contract.getSampleComposition(),
+                Boolean.TRUE.equals(contract.getSampleProvided()) ? SampleFeeType.of(contract.getSampleFee()) : null,
+                contract.getSampleFee());
     }
 
     private ContractDetailResponse.Review review(Contract contract) {
@@ -246,7 +249,7 @@ public class ContractDetailAssembler {
                 // 수수료가 없다는 뜻이 되어버린다 — null과 0은 다르다(설계서 4-5).
                 null,
                 withholdingType,
-                withholdingType == null ? null : withholdingType.getLabel());
+                withholdingRates.typeLabel(withholdingType));
     }
 
     private ContractDetailResponse.Closure closure(Contract contract) {
@@ -302,7 +305,6 @@ public class ContractDetailAssembler {
                 // [서명 안내 다시 받기]는 「내 서명 안내」를 다시 보내달라는 요청이다 —
                 // 내가 이미 서명했으면 받을 안내가 없어 B4a에서는 버튼이 사라진다(§26-B4a).
                 status == ContractStatus.SIGNING && contract.getBrandSignedAt() == null && !suspended,
-                false, // [기획 제외] 고정 지급비 지급 완료 기록(수정요청 J-6)
                 ContractStatus.DUPLICABLE.contains(status) && !suspended,
                 canRequestTermination(contract),
                 contract.getId() != null && terminationRequestRepository.findPending(contract.getId()).isPresent(),

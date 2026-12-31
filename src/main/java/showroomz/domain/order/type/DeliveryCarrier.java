@@ -51,12 +51,9 @@ public enum DeliveryCarrier {
         return trackerCode != null;
     }
 
-    /**
-     * 선택지 목록 — 선언 순서(시안의 노출 순서). 일양로지스는 시안의 11개에 없어 목록에서만 뺀다(1220 수정계획 4-5) — 추적은 되므로 이미
-     * 등록된 송장의 수정 · 엑셀 입력은 받는다.
-     */
+    /** 선택지 목록 12곳 — 선언 순서가 화면 순서다(1226 AK-3). 쿠팡택배는 추적이 안 돼 빠진다. */
     public static List<DeliveryCarrier> selectable() {
-        return Arrays.stream(values()).filter(carrier -> carrier.isSelectable() && carrier != ILYANG).toList();
+        return Arrays.stream(values()).filter(DeliveryCarrier::isSelectable).toList();
     }
 
     /** 택배사 조회 페이지 주소 — 템플릿이 없으면 null. */

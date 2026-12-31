@@ -31,6 +31,8 @@ public enum NotificationType {
     CLAIM_INSPECTION_REJECTED("반품·교환", false),
     /** 운임 환급 초과분 계좌 송금 완료(1021 설계서 4-5) — 「계좌로 N원을 송금했어요」. */
     CLAIM_REFUND_TRANSFERRED("반품·교환", false),
+    /** 환불계좌 등록 요청(68 계획 · AH-32) — 처음 요청 · 다시 요청(사유) · 7일마다 재알림(모두 3번). */
+    REFUND_ACCOUNT_REQUESTED("반품·교환", false),
     REFUND_COMPLETED("주문", false),
     INQUIRY_ANSWERED("문의", false),
     /** 1:1 문의 처리 경과 통지 — 접수 + 3영업일 미답변(소비자 불만 · 분쟁 처리 기한 · 수정요청 C). */
@@ -45,7 +47,11 @@ public enum NotificationType {
     MARKETING_CONSENT_CHANGED("계정", false),
     /** 마케팅 수신 동의 2년 재확인 통지(정보통신망법 시행령 제62조의3 · 수정요청 C). */
     MARKETING_CONSENT_RECONFIRM("계정", false),
+    /** 신고가 닫힘(68 계획 · AJ-15) — 「신고하신 게시물의 검토를 마쳤어요」. 조치 내용은 적지 않는다. */
+    POST_REPORT_REVIEWED("서비스", false),
     TERMS_CHANGED("서비스", false),
+    /** 알렸던 개정의 등록 취소(68 계획 · AJ-9) — 「… 변경이 취소됐어요 / 지금 약관이 그대로 이어져요」 */
+    TERMS_CHANGE_CANCELED("서비스", false),
 
     // ── 파트너센터 · 쇼룸 스튜디오(16 알림 표 · 14 H1a) ─────────────────────────
     PRODUCT_UNLISTED_BY_ADMIN("상품", false),
@@ -59,6 +65,8 @@ public enum NotificationType {
     /** 브랜드 — 제안 수락 · 거절. */
     PROPOSAL_ACCEPTED("연결·소통", false),
     PROPOSAL_REJECTED("연결·소통", false),
+    /** 브랜드 — 공구 전용 링크 제안에서 연락처를 남기고 수락함(69 계획 3-9). */
+    PROPOSAL_CONTACT_LEFT("연결·소통", false),
     OPERATOR_CHANNEL_REPLY("연결·소통", false),
 
     CONTRACT_REVIEW_PASSED("계약", false),
@@ -71,6 +79,7 @@ public enum NotificationType {
     CONTRACT_CANCELED_BY_ADMIN("계약", false),
     CONTRACT_RESEND_HANDLED("계약", false),
     CONTRACT_SIGN_DEADLINE_D1("계약", false),
+    /** [폐기] 고정 지급비 지급 기록(수정요청 J-6) — 새로 보내지 않는다. 이미 저장된 알림을 읽으려고 남긴다. */
     CONTRACT_FIXED_FEE_PAID("계약", false),
     /** 사전 검수 초안 도착 — 브랜드는 3영업일 안에 회신해야 한다(B-13). */
     CONTRACT_DRAFT_SUBMITTED("계약", false),
@@ -128,7 +137,7 @@ public enum NotificationType {
     SETTLEMENT_RECALCULATED("정산", false),
     SETTLEMENT_CONFIRMED("정산", false),
     SETTLEMENT_PAID("정산", false),
-    /** 브랜드 몫 지급 실패(1220 Y-23) — 정산 계좌를 확인할 차례. */
+    /** 내 몫 지급 실패(브랜드 1220 Y-23 · 인플루언서 AI-3) — 정산 계좌를 확인할 차례. */
     SETTLEMENT_PAYOUT_FAILED("정산", false),
     REWARD_PAID("정산", false),
     CLAWBACK_APPLIED("정산", false),
@@ -137,6 +146,8 @@ public enum NotificationType {
     TAX_INVOICE_REJECTED("정산", false),
     /** 간이과세자(발급 불가) 현금영수증(2026-12-10 2-2) — 인플루언서 제출 요청 · 브랜드 확인 요청 · 확인 · 반려. */
     CASH_RECEIPT_NEEDED("정산", false),
+    /** 지난달 원천징수액이 있는 브랜드에게 매월 1일 10:00 — 원천세 신고 · 납부 안내(68 계획 3-3 · AI-32 ④). target = 정산 관리 · sub = YYYY-MM. */
+    WITHHOLDING_REPORT_DUE("정산", false),
     CASH_RECEIPT_SUBMITTED("정산", false),
     CASH_RECEIPT_CONFIRMED("정산", false),
     /** 현금영수증이 2영업일 지나 자동으로 확인됐다 — 브랜드에게(1220 Y-23). */
@@ -153,6 +164,8 @@ public enum NotificationType {
 
     INQUIRY_DELETE_APPROVED("문의", false),
     INQUIRY_DELETE_REJECTED("문의", false),
+    /** 오늘까지 답변할 상품 문의 — 기한 날 10:00 브랜드마다 한 번(68 계획 · AK-45). */
+    PRODUCT_INQUIRY_ANSWER_DUE("문의", false),
 
     CHANGE_REQUEST_APPROVED("기본정보", false),
     CHANGE_REQUEST_REJECTED("기본정보", false),
@@ -161,9 +174,10 @@ public enum NotificationType {
     ACCOUNT_VERIFICATION_FAILED("기본정보", false),
     BUSINESS_TYPE_CHANGE_APPROVED("기본정보", false),
     BUSINESS_TYPE_CHANGE_REJECTED("기본정보", false),
-    /** 과세유형 변경 요청 승인 · 반려 · 온보딩 과세유형 확인 · 반려(개편정리 12-10 2-1). */
+    /** 과세유형 변경 요청 승인 · 반려 · 온보딩 과세유형을 운영팀이 바꿈(1226 AF-46 · 확인 · 반려 알림은 없앴고 예전 행만 읽는다). */
     TAX_TYPE_CHANGE_APPROVED("기본정보", false),
     TAX_TYPE_CHANGE_REJECTED("기본정보", false),
+    TAX_TYPE_CORRECTED("기본정보", false),
     TAX_TYPE_VERIFIED("기본정보", false),
     TAX_TYPE_REJECTED("기본정보", false),
     /** 정산 계좌 변경 요청 승인 · 반려(1021 기-22). */

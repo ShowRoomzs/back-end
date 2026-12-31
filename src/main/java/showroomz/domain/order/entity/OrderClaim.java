@@ -226,6 +226,20 @@ public class OrderClaim {
     @Column(name = "dispute_paused_days", nullable = false)
     private int disputePausedDays;
 
+    /** 이의 판정(68 계획 3-8 · AH-25) — ACCEPTED(받아들임) · REJECT_KEPT(반려 유지). 판정 전 · 이의 없음은 null. */
+    @Column(name = "dispute_decision", length = 16)
+    private String disputeDecision;
+
+    /** 판정 사유 — 연결된 1:1 문의의 답변으로도 등록된다. 브랜드 상세에 「운영팀」 이름으로 보인다. */
+    @Column(name = "dispute_decision_reason", length = 500)
+    private String disputeDecisionReason;
+
+    @Column(name = "dispute_decided_at")
+    private LocalDateTime disputeDecidedAt;
+
+    @Column(name = "dispute_decided_by")
+    private Long disputeDecidedBy;
+
     @Builder
     public OrderClaim(OrderClaimCollection collection, Long orderId, OrderDeliveryGroup deliveryGroup,
                       OrderProduct orderProduct, Long marketId, Long userId, ClaimType type, Integer quantity,
@@ -274,6 +288,19 @@ public class OrderClaim {
         this.disputeInquiryId = null;
         this.disputedAt = null;
         return true;
+    }
+
+    /** 판정을 기다리는 이의가 걸려 있는가 — 이의가 있고 판정 전(AH-25 · 판정되면 멈춘 기한이 다시 흐른다). */
+    public boolean isDisputeOpen() {
+        return disputeInquiryId != null && disputeDecidedAt == null;
+    }
+
+    /**
+     * 이의를 확인하는 동안 원래 상품을 보낼 수 없는가(68 계획 · AH-26) — 반려한 원래 상품의 재발송 대기만. 검수를 통과한 교환 재발송은 막지
+     * 않는다.
+     */
+    public boolean isReshipHeldByDispute() {
+        return rejectedAt != null && status == ClaimStatus.RESHIP_READY && isDisputeOpen();
     }
 
     /** 이의로 멈췄던 날수를 고지 간격 · 보관 기한에 더한다. */

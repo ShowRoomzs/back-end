@@ -49,6 +49,14 @@ public final class AdminGroupBuyDto {
     ) {
     }
 
+    @Schema(description = "노출 중지 유지 — 고친 게시물을 확인했지만 문제가 남았을 때. 읽은 판본을 돌려준다")
+    public record PostKeepHiddenRequest(
+            @NotNull GroupBuyPostHideReason reasonCode,
+            @Schema(description = "인플루언서에게 전달할 설명 · 필수 · 1,000자") @Size(max = 1000) String detail,
+            @Schema(description = "상세의 post.latestRevisionNo") @NotNull Integer expectedRevisionNo
+    ) {
+    }
+
     @Schema(description = "노출 중지 해제 — 읽은 판본을 돌려준다. 그사이 수정됐으면 409 GROUP_BUY_POST_CHANGED_SINCE_VIEW")
     public record PostUnhideRequest(
             @Schema(description = "상세의 post.latestRevisionNo") @NotNull Integer expectedRevisionNo
@@ -112,10 +120,7 @@ public final class AdminGroupBuyDto {
             String postStatusLabel,
             @Schema(description = "준비완료가 됐으면 시작 일시", nullable = true) LocalDateTime openAt,
             @Schema(description = "노출 중지 — 운영자가 본 판본 이후 수정이 있었다. 최신 본문을 확인하라고 띄운다", nullable = true)
-            Boolean revisionAdvanced,
-            @Schema(description = "통지 3호 — C2_POST_ALTERATION: 게시물 변경을 이유로 삼으면 브랜드가 소명할 수 없는 사유다",
-                    nullable = true)
-            String clauseCaution
+            Boolean revisionAdvanced
     ) {
     }
 

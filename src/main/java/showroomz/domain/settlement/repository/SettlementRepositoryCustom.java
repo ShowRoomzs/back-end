@@ -42,6 +42,22 @@ public interface SettlementRepositoryCustom {
     Page<OverdueCashReceipt> searchOverdueCashReceipts(LocalDate today, String keyword, Long marketId, Long creatorId,
                                                        Pageable pageable);
 
+    /** 어드민 「지급할 정산」(68 계획 · AI-24 ②) — 한쪽이라도 지급하지 않은 정산. marketId 가 null 이면 전체. */
+    java.util.List<Settlement> findUnpaidForAdmin(Long marketId);
+
+    /** 어드민 「지급 내역」(68 계획 · AI-24 ③) — 양쪽을 모두 지급한 정산, 최근에 지급한 순. {@code [from, to)} · 조건은 null 이면 전체. */
+    Page<Settlement> searchPaid(java.time.LocalDateTime from, java.time.LocalDateTime to, Long marketId, Long creatorId,
+                                Pageable pageable);
+
+    /** {@link #searchPaid}와 같은 조건의 금액 합. */
+    SettlementTotals totalsOfPaid(java.time.LocalDateTime from, java.time.LocalDateTime to, Long marketId, Long creatorId);
+
+    /**
+     * 어드민 정산 한 칸 검색(68 계획 · AI-24 ④) — 정산번호 · 공구 · 브랜드 · 쇼룸 · 주문번호 · 차감번호를 전체 기간에서 찾는다. 두 글자보다
+     * 짧으면 0건이다.
+     */
+    Page<Settlement> searchByKeyword(showroomz.domain.common.AdminKeywordQuery query, Pageable pageable);
+
     /** 어드민 07a 합계 행 · 툴바 — {@link #searchForAdmin}과 같은 조건의 금액 합. */
     SettlementTotals totalsForAdmin(Collection<SettlementStatus> statuses, String keyword);
 

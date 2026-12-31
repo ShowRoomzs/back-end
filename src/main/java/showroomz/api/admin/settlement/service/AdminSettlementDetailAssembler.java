@@ -55,6 +55,7 @@ public class AdminSettlementDetailAssembler {
             java.util.EnumSet.of(showroomz.domain.order.type.ClaimChargeStatus.PAID,
                     showroomz.domain.order.type.ClaimChargeStatus.DEDUCTED);
 
+    private final showroomz.domain.settlement.repository.SettlementClawbackRepository clawbackRepository;
     private final SettlementItemRepository itemRepository;
     private final SettlementHistoryRepository historyRepository;
     private final SettlementPartyViews views;
@@ -74,7 +75,7 @@ public class AdminSettlementDetailAssembler {
     private final showroomz.domain.member.brand.repository.BrandSanctionRepository brandSanctionRepository;
     private final showroomz.domain.member.creator.repository.CreatorSanctionRepository creatorSanctionRepository;
 
-    public AdminSettlementDto.Detail detail(Settlement s) {
+    public AdminSettlementDto.Detail detail(Settlement s, showroomz.api.admin.common.AdminPrivacySessions.View privacy) {
         boolean confirmed = s.getStatus().isConfirmed();
         Map<SettlementPayee, SettlementPayout> payouts = views.payoutsOf(s.getId());
         AdjustmentSummary adjustment = adjustmentReader.findBySettlementId(s.getId()).orElse(null);
@@ -89,7 +90,8 @@ public class AdminSettlementDetailAssembler {
                         s.getPeriodStartAt(), s.getPeriodEndAt(), s.getOrdersClosedAt(), s.getCreatedAt(),
                         orderCount, orderCount),
                 stage(s, adjustment), breakdown(s), clawbacksApplied(s), adjustment(s, adjustment),
-                confirmed ? payouts(s, payouts) : null, taxDocuments(s, documents), fixedFee(s.getContract()),
+                confirmed ? payouts(s, payouts, privacy.unmasked()) : null, AdminSettlementDto.Unmask.of(privacy),
+                taxDocuments(s, documents), fixedFee(s.getContract()),
                 items(s, totals), rail(s, payouts, adjustment), actions(s, payouts, documents), history(s));
     }
 
@@ -126,7 +128,8 @@ public class AdminSettlementDetailAssembler {
                 s.getConsumerDeliveryFeeAmount(),
                 new SettlementPartyDto.AmountCount(s.getReturnDeductionFeeAmount(), s.getReturnDeductionCount()),
                 freightAdjustment(s),
-                s.getBrandPayoutBeforeClawback(), s.getBrandClawbackAmount(), s.getBrandPayoutAmount());
+                s.getBrandPayoutBeforeClawback(), s.getBrandClawbackAmount(), s.getBrandPayoutAmount(),
+                s.getWithholdingAmount(), s.getBrandDepositAmount());
         AdminSettlementDto.CreatorAxis creator = new AdminSettlementDto.CreatorAxis(s.getCreatorBusinessType(),
                 s.getRewardAmount(), s.getRewardClawbackAmount(),
                 s.isBusinessCreator() ? null : new AdminSettlementDto.Withholding(s.getWithholdingAmount(),
@@ -213,14 +216,19 @@ public class AdminSettlementDetailAssembler {
                 }).toList());
     }
 
-    private AdminSettlementDto.Payouts payouts(Settlement s, Map<SettlementPayee, SettlementPayout> payouts) {
+    private AdminSettlementDto.Payouts payouts(Settlement s, Map<SettlementPayee, SettlementPayout> payouts,
+                                               boolean unmasked) {
         List<AdminSettlementDto.Payout> rows = List.of(SettlementPayee.BRAND, SettlementPayee.CREATOR,
                         SettlementPayee.PLATFORM).stream()
                 .filter(payouts::containsKey)
-                .map(payee -> payout(s, payouts.get(payee)))
+                .map(payee -> payout(s, payouts.get(payee), unmasked))
                 .toList();
         long payoutTotal = payouts.values().stream().mapToLong(SettlementPayout::getAmount).sum();
-        long total = payoutTotal + s.getPgFeeAmount() + s.getWithholdingAmount();
+        // 원천징수액은 브랜드 행에 실려 나간다(AI-31). 그 전에 지시된 행은 브랜드 몫만이라 원천징수액을 따로 더한다.
+        SettlementPayout brandRow = payouts.get(SettlementPayee.BRAND);
+        boolean carried = brandRow != null && s.getWithholdingAmount() > 0
+                && brandRow.getAmount() == s.getBrandDepositAmount();
+        long total = payoutTotal + s.getPgFeeAmount() + (carried ? 0 : s.getWithholdingAmount());
         // 생성 검산(SettlementCalculator.verify)과 같은 식 — 1021 6-1 「반품 시 차감한 최초 배송비 · ± 운임 정산」도 재원이다.
         long inflow = s.getConfirmedSalesAmount() + s.getReshipFeeAmount() + s.getConsumerDeliveryFeeAmount()
                 + s.getReturnDeductionFeeAmount() + s.getFreightAdjustmentAmount();
@@ -229,8 +237,8 @@ public class AdminSettlementDetailAssembler {
                         total == inflow));
     }
 
-    /** 계좌 — 스냅샷(브랜드는 확정 시점 · 인플루언서는 지시 시점)이 있으면 그것, 없으면 회원 정보의 현재 계좌(어드민은 전체 노출 · 기본정보 정책). */
-    private AdminSettlementDto.Payout payout(Settlement s, SettlementPayout p) {
+    /** 계좌 — 스냅샷(브랜드는 확정 시점 · 인플루언서는 지시 시점)이 있으면 그것, 없으면 회원 정보의 현재 계좌. 해제 전에는 가린 값(AF-2). */
+    private AdminSettlementDto.Payout payout(Settlement s, SettlementPayout p, boolean unmasked) {
         String bankName;
         String accountNumber;
         String holder;
@@ -239,7 +247,7 @@ public class AdminSettlementDetailAssembler {
                 : payoutTransitions.currentAccount(s, p.getPayee());
         if (p.hasAccountSnapshot()) {
             bankName = p.getBankName();
-            accountNumber = p.getAccountNumberEnc() == null ? null : cipher.decrypt(p.getAccountNumberEnc());
+            accountNumber = cipher.decryptOrNull(p.getAccountNumberEnc());
             holder = p.getAccountHolder();
             source = "SNAPSHOT";
         } else if (p.getPayee() == SettlementPayee.PLATFORM) {
@@ -255,12 +263,17 @@ public class AdminSettlementDetailAssembler {
             source = current.isMissing() ? "NONE" : "CURRENT_PROFILE";
         }
         return new AdminSettlementDto.Payout(p.getId(), p.getPayee(), p.getPayee().getLabel(), payeeName(s, p.getPayee()),
-                p.getAmount(), bankName, accountNumber, holder, source, p.getStatus(), p.getStatus().getLabel(),
+                p.getAmount(), bankName, account(accountNumber, unmasked), holder, source, p.getStatus(), p.getStatus().getLabel(),
                 p.getStatus().getTone(), p.getDueDate(), p.getRequestedAt(), p.getPaidAt(), p.getFailedAt(),
                 p.getFailCode(), p.getFailReason(), p.getPgReference(), p.getAttempt(), p.getPgProvider(), p.getPgPayoutDate(),
                 p.getPayoutGroupId() == null ? null : (int) payoutRepository.countSettlementsInGroup(p.getPayoutGroupId()),
                 profile == null || profile.isMissing() ? null
-                        : new AdminSettlementDto.ProfileAccount(profile.bankName(), profile.accountNumber(), profile.holder()));
+                        : new AdminSettlementDto.ProfileAccount(profile.bankName(),
+                                account(profile.accountNumber(), unmasked), profile.holder()));
+    }
+
+    private static String account(String accountNumber, boolean unmasked) {
+        return unmasked ? accountNumber : showroomz.api.admin.common.AdminMemberMasker.maskAccountNumberTail(accountNumber);
     }
 
     private static AdminSettlementDto.FixedFee fixedFee(Contract contract) {
@@ -313,7 +326,7 @@ public class AdminSettlementDetailAssembler {
                 .orElse(null);
         Suspension suspension = suspension(s, payouts);
         return new AdminSettlementDto.Rail(s.getStatus(), s.getStatus().getLabel(), s.getStatus().getTone(),
-                s.getConfirmedSalesAmount(), s.getBrandPayoutAmount(), s.getCreatorPayoutAmount(), s.getReviewDueAt(),
+                s.getConfirmedSalesAmount(), s.getBrandDepositAmount(), s.getCreatorPayoutAmount(), s.getReviewDueAt(),
                 adjustment == null ? null : adjustment.deadlineAt(), s.getConfirmedAt(), s.getConfirmReason(),
                 s.getConfirmReason() == null ? null : s.getConfirmReason().getLabel(), s.getPayoutDueDate(),
                 confirmed ? views.payoutBasis(s.getId()) : null, s.getPaidAt(), blockReasons,
@@ -356,7 +369,7 @@ public class AdminSettlementDetailAssembler {
     }
 
     /**
-     * 버튼 판정 — 커맨드가 같은 식을 다시 검사한다. 대조 = 인플루언서 세금계산서 확인 대기 · 등록 = 브랜드 세금계산서(수정 포함)
+     * 버튼 판정 — 커맨드가 같은 식을 다시 검사한다. 대조 = 인플루언서 세금계산서 확인 대기 · 등록 = 수수료 세금계산서(수정 포함)
      * 발행 대기 — 정상 등록 뒤 버튼이 사라진다(M5 덮어쓰기 방지).
      */
     AdminSettlementDto.Actions actions(Settlement s, Map<SettlementPayee, SettlementPayout> payouts,
@@ -384,11 +397,24 @@ public class AdminSettlementDetailAssembler {
                 d.getVatAmount(), d.getTotalAmount(), d.getStatus().name(), d.statusLabel(today),
                 maskApprovalNumber(d.getApprovalNumber()), d.getIssuedDate(), d.getDueDate(), d.getSubmittedAt(),
                 d.getVerifiedAt(), d.getRejectReason() == null ? null : d.getRejectReason().name(),
-                d.rejectReasonText(), d.getFileName(),
-                new AdminSettlementDto.TaxDocumentActions(canVerify(d), canRegister(d)),
+                // 원천징수영수증은 발급일 · 금액만 — 파일 이름도 내리지 않아 [보기]가 생기지 않는다(AI-34 ①).
+                d.rejectReasonText(), d.getType() == TaxDocumentType.WITHHOLDING_RECEIPT ? null : d.getFileName(),
+                new AdminSettlementDto.TaxDocumentActions(canVerify(d), canRegister(d), d.isSubmitOverdue(today)),
                 recipientOf(s, d),
                 issueMethodOf(d.getType()), d.getVerifiedBy() == null ? null : verifiers.get(d.getVerifiedBy()),
-                d.isSubmitOverdue(today))).toList();
+                d.isSubmitOverdue(today), d.getReceiptRequestedAt(), creditBasis(d, documents))).toList();
+    }
+
+    /** 수정세금계산서의 근거(68 계획 · AI-25) — 처음 세금계산서의 승인번호 · 작성일과 환불. 다른 서류면 null. */
+    private AdminSettlementDto.CreditBasis creditBasis(SettlementTaxDocument d, List<SettlementTaxDocument> documents) {
+        if (d.getType() != TaxDocumentType.BRAND_TAX_INVOICE_CREDIT || d.getClawbackId() == null) {
+            return null;
+        }
+        SettlementTaxDocument original = documents.stream().filter(o -> o.getType() == TaxDocumentType.BRAND_TAX_INVOICE)
+                .findFirst().orElse(null);
+        return clawbackRepository.findById(d.getClawbackId()).map(c -> new AdminSettlementDto.CreditBasis(
+                original == null ? null : original.getApprovalNumber(), original == null ? null : original.getIssuedDate(),
+                c.getClawbackNumber(), showroomz.global.utils.KstDates.toKstDate(c.getCreatedAt()), c.getRefundAmount())).orElse(null);
     }
 
     /** 발행 방식(통합 요청 C10) — 원천징수영수증만 시스템이 만든다. 세금계산서는 사람이 발행하고 승인번호를 등록한다. */
@@ -398,7 +424,7 @@ public class AdminSettlementDetailAssembler {
 
     /**
      * 공급받는자 — 인플루언서 세금계산서 · 현금영수증은 공구 브랜드(리워드 세무 구조 2026-12-08 · 스튜디오 「세금계산서 발행 정보」와 같은 값),
-     * 브랜드 세금계산서는 운영사(company.* · 설계 6-5), 원천징수영수증은 null. 빈 값은 null.
+     * 수수료 세금계산서는 운영사(company.* · 설계 6-5), 원천징수영수증은 null. 빈 값은 null.
      */
     private AdminSettlementDto.Recipient recipientOf(Settlement s, SettlementTaxDocument d) {
         if (d.getType() == TaxDocumentType.WITHHOLDING_RECEIPT) {

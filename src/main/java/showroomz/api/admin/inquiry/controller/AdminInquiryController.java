@@ -23,12 +23,15 @@ import showroomz.domain.cs.type.CsCategory;
 import showroomz.global.dto.PagingRequest;
 import showroomz.global.error.exception.BusinessException;
 import showroomz.global.error.exception.ErrorCode;
+import showroomz.global.privacy.PrivacyAccess;
+import showroomz.global.privacy.PrivacyTarget;
 
 import java.util.List;
 
 @RestController
 @RequestMapping("/v1/admin/inquiries")
 @RequiredArgsConstructor
+@PrivacyAccess(value = PrivacyTarget.INQUIRY, id = "inquiryId")
 public class AdminInquiryController implements AdminInquiryControllerDocs {
 
     private final AdminInquiryService adminInquiryService;

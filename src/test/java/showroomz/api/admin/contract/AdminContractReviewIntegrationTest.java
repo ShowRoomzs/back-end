@@ -34,6 +34,18 @@ class AdminContractReviewIntegrationTest extends AdminContractTestSupport {
     // ------------------------------------------------------------------ B1
 
     @Test
+    @DisplayName("[68 AG-17] 상세에 브랜드가 확인하고 넘긴 주의 항목 — 저장된 코드만 · 모르는 코드는 건너뜀 · 없으면 빈 배열")
+    void warningsOnDetail() throws Exception {
+        Contract c = seed(ContractStatus.REVIEW_PENDING);
+        jdbc.update("UPDATE contract SET warning_flags = NULL WHERE contract_id = ?", c.getId());
+        detail(c).andExpect(jsonPath("$.warnings").isEmpty());
+        jdbc.update("UPDATE contract SET warning_flags = 'W1,W6,ZZ' WHERE contract_id = ?", c.getId());
+        detail(c).andExpect(jsonPath("$.warnings.length()").value(2))
+                .andExpect(jsonPath("$.warnings[0].code").value("W1"))
+                .andExpect(jsonPath("$.warnings[1].message").value("고정 지급비가 1,000,000원을 넘습니다."));
+    }
+
+    @Test
     @DisplayName("B1: 검토 대기 상세 — 양측 딥링크 · 스레드 · 8일 · 대기 경과 1일 2시간 · 승인/반려만 열림")
     void reviewPendingDetail() throws Exception {
         Contract c = seed(ContractStatus.REVIEW_PENDING);

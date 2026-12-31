@@ -13,7 +13,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
- * 증빙 문서 1행(44 어드민 설계서 1-6 · 5절) — 원천징수영수증 · 인플루언서 세금계산서 · 브랜드 세금계산서 · 수정세금계산서.
+ * 증빙 문서 1행(44 어드민 설계서 1-6 · 5절) — 원천징수영수증 · 인플루언서 세금계산서 · 수수료 세금계산서 · 수정세금계산서.
  *
  * <p><b>상태 전이는 리포지토리 조건부 UPDATE 로만 바꾼다</b>({@code SettlementTaxDocumentRepository}) — 이 클래스에는 생성 외의
  * 쓰기 메서드가 없다. 금액 · 상대방은 생성 시점의 스냅샷이다. 반려 → 재제출은 같은 행이다(이전 반려 사유는 이력에 남는다).
@@ -68,7 +68,7 @@ public class SettlementTaxDocument {
     @Column(name = "issued_date")
     private LocalDate issuedDate;
 
-    /** 기한 — 브랜드 세금계산서 = 발행 기한 · 인플루언서 현금영수증 = 제출 기한(입금일 + 5일 · 1222 S-4). 그 밖 null. */
+    /** 기한 — 수수료 세금계산서 = 발행 기한 · 인플루언서 현금영수증 = 제출 기한(입금일 + 5일 · 1222 S-4). 그 밖 null. */
     @Column(name = "due_date")
     private LocalDate dueDate;
 
@@ -81,6 +81,13 @@ public class SettlementTaxDocument {
     /** 파일 타입(V240) — null 이면 PDF(이전 행은 PDF 만 받았다). */
     @Column(name = "file_content_type", length = 64)
     private String fileContentType;
+
+    /** 운영자가 마지막으로 현금영수증을 요청한 시각(V275 · AI-27) — 14일이 지나면 다시 할 일이다. */
+    @Column(name = "receipt_requested_at")
+    private LocalDateTime receiptRequestedAt;
+
+    @Column(name = "receipt_requested_by")
+    private Long receiptRequestedBy;
 
     @Column(name = "submitted_at")
     private LocalDateTime submittedAt;

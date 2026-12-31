@@ -248,7 +248,6 @@ public class CreatorSettlementInfoService {
                 .status(status == null ? null : status.name())
                 .statusLabel(status == null ? null : status.getLabel())
                 .verifiedAt(creator.getTaxTypeVerifiedAt())
-                .rejectNote(status == showroomz.domain.member.creator.type.CreatorTaxTypeStatus.REJECTED ? creator.getTaxTypeRejectNote() : null)
                 .effectiveFrom(creator.getTaxTypeEffectiveFrom())
                 .evidenceType(showroomz.domain.settlement.type.SettlementEvidenceType.of(creator.getBusinessType(), taxType).name())
                 .build();

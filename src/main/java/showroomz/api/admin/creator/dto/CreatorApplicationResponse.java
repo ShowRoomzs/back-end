@@ -45,7 +45,15 @@ public class CreatorApplicationResponse {
     @Schema(description = "반려 사유")
     private final String rejectReason;
 
-    public CreatorApplicationResponse(CreatorApplication ca) {
+    @Schema(description = "심사 기한 — 신청 + 3영업일 23:59:59. 처리한 신청은 null", example = "2026-08-12T23:59:59", nullable = true)
+    private final LocalDateTime dueAt;
+
+    @Schema(description = "기한이 지났는가", example = "false")
+    private final boolean overdue;
+
+    public CreatorApplicationResponse(CreatorApplication ca, LocalDateTime dueAt) {
+        this.dueAt = dueAt;
+        this.overdue = showroomz.domain.common.AdminDuePolicy.isOverdue(dueAt, LocalDateTime.now());
         this.applicationId = ca.getId();
         this.activityName = ca.getUser().getNickname();
         this.email = ca.getBusinessEmail();

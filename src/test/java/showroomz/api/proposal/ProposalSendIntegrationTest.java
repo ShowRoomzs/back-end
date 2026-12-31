@@ -18,7 +18,6 @@ import showroomz.domain.proposal.type.ProposalCancelReason;
 import showroomz.domain.proposal.type.ProposalSendStatus;
 import showroomz.global.scheduler.ProposalReplyExpiryScheduler;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Map;
 
@@ -50,12 +49,12 @@ class ProposalSendIntegrationTest extends ProposalTestSupport {
 
         getAs("/v1/creator/connection-requests/" + requestId, creatorToken).andExpect(status().isOk())
                 .andExpect(jsonPath("$.proposal.sendId").value(sendId))
-                .andExpect(jsonPath("$.proposal.title").value("겨울 보습 라인 공구 제안"))
-                .andExpect(jsonPath("$.proposal.periodText").value("7일"))
+                .andExpect(jsonPath("$.proposal.name").value(NAME))
+                .andExpect(jsonPath("$.proposal.periodText").value("1월 셋째 주부터 7일"))
                 .andExpect(jsonPath("$.replyDeadlineAt").exists())
                 .andExpect(jsonPath("$.actions.canAcceptWithProposal").value(true));
         getAs("/v1/creator/connection-requests", creatorToken)
-                .andExpect(jsonPath("$.content[0].proposalTitle").value("겨울 보습 라인 공구 제안"));
+                .andExpect(jsonPath("$.content[0].proposalName").value(NAME));
         Notification requested = notificationRepository.findByDedupKey("connection-requested:" + requestId).orElseThrow();
         assertThat(requested.getBody()).startsWith("제안서가 함께 왔어요 · ");
         assertThat(requested.getTodoDueAt()).isNotNull();
@@ -75,7 +74,7 @@ class ProposalSendIntegrationTest extends ProposalTestSupport {
 
         getAs("/v1/seller/threads/" + threadId + "/messages", brandToken).andExpect(status().isOk())
                 .andExpect(result -> assertThat(result.getResponse().getContentAsString())
-                        .contains("CONNECTION_REQUEST_ACCEPTED").contains("겨울 보습 라인 공구 제안").contains("\"canCreateContract\":true"));
+                        .contains("CONNECTION_REQUEST_ACCEPTED").contains(NAME).contains("\"canCreateContract\":true"));
         getAs("/v1/seller/proposal-sends/" + sendId, brandToken).andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("ACCEPTED"))
                 .andExpect(jsonPath("$.content.contact.email").value("md@purelab.co.kr"))
@@ -218,19 +217,8 @@ class ProposalSendIntegrationTest extends ProposalTestSupport {
     }
 
     @Test
-    @DisplayName("기간이 지난 제안서는 보낼 수 없다 · 저장 뒤 상품이 내려가면 상품 고쳐야 보낼 수 있다 · 정지 브랜드는 못 보낸다")
+    @DisplayName("저장 뒤 상품이 내려가면 상품을 고쳐야 보낼 수 있다")
     void sendability() throws Exception {
-        long proposalId = createProposal("기간 지난 제안");
-        transactionTemplate.executeWithoutResult(s -> entityManager.createQuery(
-                        "UPDATE Proposal p SET p.periodType = showroomz.domain.proposal.type.ProposalPeriodType.DATES, "
-                                + "p.periodStartDate = :s, p.periodEndDate = :e, p.periodDays = null WHERE p.id = :id")
-                .setParameter("s", LocalDate.now().minusDays(10)).setParameter("e", LocalDate.now().minusDays(3))
-                .setParameter("id", proposalId).executeUpdate());
-        getAs(PROPOSALS, brandToken).andExpect(jsonPath("$.items[0].sendability.code").value("PERIOD_PASSED"));
-        postJson(REQUESTS, brandToken, Map.of("creatorId", creator.getId(), "proposalId", proposalId))
-                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("PROPOSAL_PERIOD_NOT_SENDABLE"));
-        assertThat(requestRepository.findAll()).isEmpty();
-
         long other = createProposal("상품 내려간 제안");
         transactionTemplate.executeWithoutResult(s -> entityManager.createQuery(
                         "UPDATE Product p SET p.displayStatus = showroomz.domain.product.type.ProductDisplayStatus.HIDDEN WHERE p.productId = :id")

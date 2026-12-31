@@ -101,7 +101,7 @@ class AdminChangeRequestIntegrationTest extends IntegrationTestSupport {
         @DisplayName("검토 대기가 항상 위 — 그 안에서는 오래 기다린 순, 처리 완료 건은 최신순으로 내려간다")
         void ordering() throws Exception {
             long oldPending = pendingBusinessInfoRequest();
-            fixture.backdateRequestedAt(oldPending, LocalDateTime.now().minusDays(3));
+            fixture.backdateRequestedAt(oldPending, LocalDateTime.now().minusDays(14));
 
             long recentPending = changeRequests.createBusinessInfo(otherBrandToken, "상호 변경",
                     Map.of("COMPANY_NAME", "주식회사 오하"));
@@ -119,7 +119,7 @@ class AdminChangeRequestIntegrationTest extends IntegrationTestSupport {
                     .andExpect(jsonPath("$.content[*].requestId",
                             contains((int) oldPending, (int) recentPending, (int) processed)))
                     // 경과는 요청 시각 기준, 처리 완료 건은 표시하지 않는다
-                    .andExpect(jsonPath("$.content[0].elapsedText").value("3일 0h"))
+                    .andExpect(jsonPath("$.content[0].elapsedText").value("14일 0h"))
                     .andExpect(jsonPath("$.content[0].slaExceeded").value(true))
                     .andExpect(jsonPath("$.content[1].elapsedText").value("1h"))
                     .andExpect(jsonPath("$.content[1].slaExceeded").value(false))
@@ -237,18 +237,19 @@ class AdminChangeRequestIntegrationTest extends IntegrationTestSupport {
     class RejectReasons {
 
         @Test
-        @DisplayName("사업자 정보는 6종 — 기타만 상세 사유가 필수다")
+        @DisplayName("사업자 정보는 7종(1226 — 홈택스 과세유형 불일치 추가) — 기타만 상세 사유가 필수다")
         void businessInfoReasons() throws Exception {
             mockMvc.perform(get("/v1/admin/change-requests/reject-reasons")
                             .param("type", "BUSINESS_INFO")
                             .header(HttpHeaders.AUTHORIZATION, opsToken))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$", hasSize(6)))
+                    .andExpect(jsonPath("$", hasSize(7)))
                     .andExpect(jsonPath("$[0].code").value("EVIDENCE_MISSING"))
                     .andExpect(jsonPath("$[0].label").value("증빙 서류 미첨부"))
                     .andExpect(jsonPath("$[0].detailRequired").value(false))
-                    .andExpect(jsonPath("$[5].code").value("OTHER"))
-                    .andExpect(jsonPath("$[5].detailRequired").value(true));
+                    .andExpect(jsonPath("$[5].code").value("TAX_TYPE_MISMATCH"))
+                    .andExpect(jsonPath("$[6].code").value("OTHER"))
+                    .andExpect(jsonPath("$[6].detailRequired").value(true));
         }
 
         @Test
@@ -270,7 +271,7 @@ class AdminChangeRequestIntegrationTest extends IntegrationTestSupport {
     class Detail {
 
         @Test
-        @DisplayName("사업자 정보 — 요청하지 않은 항목도 라이브 현재값으로 9행 전부 노출하고, 사업자등록번호는 잠긴 행이다")
+        @DisplayName("사업자 정보 — 요청하지 않은 항목도 라이브 현재값으로 8행 전부 노출하고(브랜드명은 요청 항목이 아니라 빠진다 · 1226 AF-7), 사업자등록번호는 잠긴 행이다")
         void businessInfoDetail() throws Exception {
             long requestId = pendingBusinessInfoRequest();
 
@@ -283,28 +284,27 @@ class AdminChangeRequestIntegrationTest extends IntegrationTestSupport {
                     .andExpect(jsonPath("$.requesterName").value("김담당"))
                     .andExpect(jsonPath("$.reason").value("대표자 변경 및 사업장 이전"))
                     .andExpect(jsonPath("$.changedFieldLabels", contains("대표자명", "대표자 생년월일", "사업장 주소")))
-                    .andExpect(jsonPath("$.diff", hasSize(9)))
+                    .andExpect(jsonPath("$.diff", hasSize(8)))
                     .andExpect(jsonPath("$.diff[*].fieldKey", contains(
-                            "BUSINESS_TYPE", "MARKET_NAME", "REPRESENTATIVE_NAME", "REPRESENTATIVE_BIRTHDATE", "COMPANY_NAME",
+                            "BUSINESS_TYPE", "REPRESENTATIVE_NAME", "REPRESENTATIVE_BIRTHDATE", "COMPANY_NAME",
                             "BUSINESS_REG_NUMBER", "BUSINESS_CONDITION", "BUSINESS_ADDRESS",
                             "MAIL_ORDER_REG_NUMBER")))
                     // 요청 항목: 스냅샷된 현재값 + 요청값
-                    .andExpect(jsonPath("$.diff[2].label").value("대표자명"))
-                    .andExpect(jsonPath("$.diff[2].currentValue").value("김대표"))
-                    .andExpect(jsonPath("$.diff[2].requestedValue").value("이대표"))
-                    .andExpect(jsonPath("$.diff[2].changed").value(true))
-                    .andExpect(jsonPath("$.diff[2].locked").value(false))
+                    .andExpect(jsonPath("$.diff[1].label").value("대표자명"))
+                    .andExpect(jsonPath("$.diff[1].currentValue").value("김대표"))
+                    .andExpect(jsonPath("$.diff[1].requestedValue").value("이대표"))
+                    .andExpect(jsonPath("$.diff[1].changed").value(true))
+                    .andExpect(jsonPath("$.diff[1].locked").value(false))
                     // 생년월일은 연도만 보인다(1220 V-4)
-                    .andExpect(jsonPath("$.diff[3].requestedValue").value("1990.**.**"))
+                    .andExpect(jsonPath("$.diff[2].requestedValue").value("1990.**.**"))
                     // 미요청 항목: 요청값 없음
-                    .andExpect(jsonPath("$.diff[1].currentValue").value(BRAND_NAME))
-                    .andExpect(jsonPath("$.diff[1].requestedValue").value(nullValue()))
-                    .andExpect(jsonPath("$.diff[1].changed").value(false))
+                    .andExpect(jsonPath("$.diff[3].requestedValue").value(nullValue()))
+                    .andExpect(jsonPath("$.diff[3].changed").value(false))
                     // 변경 불가 항목: 행은 있고 잠겨 있다
-                    .andExpect(jsonPath("$.diff[5].label").value("사업자등록번호"))
-                    .andExpect(jsonPath("$.diff[5].currentValue").value("123-45-67890"))
-                    .andExpect(jsonPath("$.diff[5].locked").value(true))
-                    .andExpect(jsonPath("$.diff[5].changed").value(false))
+                    .andExpect(jsonPath("$.diff[4].label").value("사업자등록번호"))
+                    .andExpect(jsonPath("$.diff[4].currentValue").value("123-45-67890"))
+                    .andExpect(jsonPath("$.diff[4].locked").value(true))
+                    .andExpect(jsonPath("$.diff[4].changed").value(false))
                     .andExpect(jsonPath("$.diff[0].label").value("사업자 유형"))
                     .andExpect(jsonPath("$.diff[0].currentValue").value("일반과세자"))
                     .andExpect(jsonPath("$.evidence.documentLabel").value("사업자등록증"))
@@ -421,9 +421,8 @@ class AdminChangeRequestIntegrationTest extends IntegrationTestSupport {
             assertThat(approved.getProcessedBy()).isEqualTo(operator.getId());
             assertThat(approved.getProcessedAt()).isNotNull();
 
-            verify(mailService).sendChangeRequestApprovedEmail(
-                    eq("brand@showroomz.test"), eq(approved.getRequestCode()),
-                    eq("대표자명, 대표자 생년월일, 사업장 주소"), any(LocalDateTime.class));
+            // 결과 안내는 센터 안 알림으로만 간다 — 메일은 보내지 않는다(AF-26 ④)
+            org.mockito.Mockito.verifyNoInteractions(mailService);
         }
 
         @Test
@@ -459,7 +458,7 @@ class AdminChangeRequestIntegrationTest extends IntegrationTestSupport {
             assertThat(market.getMarketName()).isEqualTo(BRAND_NAME);
             assertThat(changeRequestRepository.findById(requestId).orElseThrow().getStatus())
                     .isEqualTo(ChangeRequestStatus.PENDING);
-            verify(mailService, never()).sendChangeRequestApprovedEmail(anyString(), anyString(), anyString(), any());
+            org.mockito.Mockito.verifyNoInteractions(mailService);
         }
 
         @Test
@@ -530,9 +529,7 @@ class AdminChangeRequestIntegrationTest extends IntegrationTestSupport {
             assertThat(sellerRepository.findById(brand.seller().getId()).orElseThrow().getRepresentativeName())
                     .isEqualTo("김대표");
 
-            verify(mailService).sendChangeRequestRejectedEmail(
-                    eq("brand@showroomz.test"), eq(rejected.getRequestCode()), any(LocalDateTime.class),
-                    eq("변경 사유 불충분"), eq(null));
+            org.mockito.Mockito.verifyNoInteractions(mailService);
         }
 
         @Test

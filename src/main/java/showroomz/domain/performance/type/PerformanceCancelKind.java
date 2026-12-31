@@ -27,7 +27,7 @@ public enum PerformanceCancelKind {
             case CONSUMER -> AFTER_PAYMENT;
             case REQUEST_APPROVED -> PREPARING;
             case SELLER_DIRECT -> SELLER_DIRECT;
-            case LOST -> OTHER;
+            case LOST, RETURNED_TO_SENDER -> OTHER;
         };
     }
 }

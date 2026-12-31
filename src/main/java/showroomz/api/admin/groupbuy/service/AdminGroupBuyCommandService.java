@@ -35,7 +35,6 @@ import showroomz.domain.groupbuy.type.GroupBuyActorType;
 import showroomz.domain.groupbuy.type.GroupBuyEventType;
 import showroomz.domain.groupbuy.type.GroupBuyPostStatus;
 import showroomz.domain.groupbuy.type.GroupBuyStatus;
-import showroomz.domain.groupbuy.type.SuspensionReasonClause;
 import showroomz.global.error.exception.BusinessException;
 import showroomz.global.error.exception.ErrorCode;
 import showroomz.global.utils.KstDates;
@@ -60,8 +59,6 @@ public class AdminGroupBuyCommandService {
 
     private static final DateTimeFormatter NOTICE_EXECUTE_FORMAT = DateTimeFormatter.ofPattern("MM.dd HH:mm");
     private static final DateTimeFormatter NOTICE_APPEAL_FORMAT = DateTimeFormatter.ofPattern("MM.dd");
-    /** 3호 선택 시 FE 주의 문구 코드 — 「게시물 무단 변경」은 브랜드가 소명할 수 없는 사유다(C-2). C-2 개정 시 걷는다. */
-    private static final String CLAUSE_CAUTION_POST_ALTERATION = "C2_POST_ALTERATION";
 
     private final AdminGroupBuyAccess access;
     private final AdminGroupBuyPermissionPolicy permissionPolicy;
@@ -80,6 +77,8 @@ public class AdminGroupBuyCommandService {
     private final GroupBuySalesReader salesReader;
     private final GroupBuySettlementGateway settlementGateway;
     private final showroomz.domain.message.service.MessageGroupBuyChannelGateway channelGateway;
+    private final showroomz.domain.message.service.OperatorChannelRequests channelRequests;
+    private final showroomz.domain.post.service.PostReportTransitions reportTransitions;
 
     // ── 5-1 · 5-2 오픈 승인 · 반려 ────────────────────────────────────────────
 
@@ -107,7 +106,7 @@ public class AdminGroupBuyCommandService {
         notifier.notifyBothParties(groupBuy, "OPEN_APPROVED");
         // 운영자가 마지막 게이트면 OPEN_APPROVED가 준비완료를 함께 말한다 — 별도 READY 이력을 남기지 않는다.
         readiness.promoteIfSatisfied(groupBuy, GroupBuyActorType.ADMIN, admin.id(), admin.displayName(), false, now);
-        return result(groupBuy, post, null, null);
+        return result(groupBuy, post, null);
     }
 
     /**
@@ -130,7 +129,7 @@ public class AdminGroupBuyCommandService {
         historyRecorder.record(groupBuy, GroupBuyEventType.OPEN_REJECTED, admin, request.reasonCode().getLabel(),
                 post.getPostId(), now);
         notifier.notifyBothParties(groupBuy, "OPEN_REJECTED");
-        return result(groupBuy, post, null, null);
+        return result(groupBuy, post, null);
     }
 
     // ── 5-3 · 5-4 게시물 숨김 · 해제 ──────────────────────────────────────────
@@ -157,12 +156,13 @@ public class AdminGroupBuyCommandService {
         Integer revisionNo = latestRevisionNo(post);
         post.hide(request.reasonCode().name(), detail, revisionNo, operatorId, now);
         GroupBuyPostExposure.sync(groupBuy, post, now);
+        reportTransitions.closePending(post.getPostId(), operatorId, now, true); // 걸린 신고를 함께 닫는다(68 계획 · AJ-39)
         historyRecorder.record(groupBuy, GroupBuyEventType.POST_HIDDEN, admin, request.reasonCode().getLabel(),
                 post.getPostId(), now);
         notifier.notifyBothParties(groupBuy, "POST_HIDDEN");
         boolean advanced = request.observedRevisionNo() != null
                 && !request.observedRevisionNo().equals(revisionNo);
-        return result(groupBuy, post, advanced, null);
+        return result(groupBuy, post, advanced);
     }
 
     /**
@@ -188,7 +188,34 @@ public class AdminGroupBuyCommandService {
         GroupBuyPostExposure.sync(groupBuy, post, now);
         historyRecorder.record(groupBuy, GroupBuyEventType.POST_UNHIDDEN, admin, null, post.getPostId(), now);
         notifier.notifyBothParties(groupBuy, "POST_UNHIDDEN");
-        return result(groupBuy, post, null, null);
+        return result(groupBuy, post, null);
+    }
+
+    /**
+     * 노출 중지 유지(1226 AG-7) — 고친 게시물에도 문제가 남았을 때. 사유 · 설명 · 시각 · 판본을 새 것으로 바꿔 「수정 확인」 할 일에서 빼고,
+     * 인플루언서가 또 고치면 다시 들어온다. 해제와 같은 판본 확인을 한다 — 읽은 글을 보고 판단한 것이어야 한다.
+     */
+    public AdminGroupBuyDto.ActionResponse keepPostHidden(Long groupBuyId, Long operatorId,
+                                                          AdminGroupBuyDto.PostKeepHiddenRequest request) {
+        Locked locked = lockWithPost(groupBuyId);
+        GroupBuyActor admin = admin(operatorId);
+        if (!permissionPolicy.canUnhidePost(locked.facts())) {
+            throw new BusinessException(ErrorCode.GROUP_BUY_POST_NOT_HIDDEN);
+        }
+        String detail = requireText(request.detail(), ErrorCode.GROUP_BUY_REJECT_DETAIL_REQUIRED);
+        GroupBuyPost post = locked.post();
+        Integer revisionNo = latestRevisionNo(post);
+        if (!request.expectedRevisionNo().equals(revisionNo)) {
+            throw new BusinessException(ErrorCode.GROUP_BUY_POST_CHANGED_SINCE_VIEW);
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        GroupBuy groupBuy = locked.groupBuy();
+        post.hide(request.reasonCode().name(), detail, revisionNo, operatorId, now);
+        historyRecorder.record(groupBuy, GroupBuyEventType.POST_HIDE_KEPT, admin, request.reasonCode().getLabel(),
+                post.getPostId(), now);
+        notifier.notifyPostHideKept(groupBuy, request.reasonCode().getLabel() + " — " + detail);
+        return result(groupBuy, post, null);
     }
 
     // ── 6-2 ~ 6-5 직권 중단 ──────────────────────────────────────────────────
@@ -242,8 +269,7 @@ public class AdminGroupBuyCommandService {
         // 알림을 누르면 이 카드로 가므로 카드를 먼저 붙인다.
         channelGateway.postSuspensionNoticeCards(groupBuy, notice, operatorId);
         notifier.notifyBothParties(groupBuy, "SUSPENSION_NOTICED");
-        return result(groupBuy, facts.post(), null,
-                request.clause() == SuspensionReasonClause.ART17_3_BREACH ? CLAUSE_CAUTION_POST_ALTERATION : null);
+        return result(groupBuy, facts.post(), null);
     }
 
     /**
@@ -269,7 +295,8 @@ public class AdminGroupBuyCommandService {
         notice.applyExecuted(note, operatorId, now);
         terminator.terminate(groupBuy,
                 Termination.suspendedByNotice(notice.getId(), admin, notice.basisLabel(), now), now);
-        return result(groupBuy, facts.post(), null, null);
+        completeOpinions(groupBuyId, "공구를 중단함", operatorId, now);
+        return result(groupBuy, facts.post(), null);
     }
 
     /**
@@ -300,8 +327,15 @@ public class AdminGroupBuyCommandService {
         groupBuy.applyStatus(GroupBuyStatus.IN_PROGRESS);
         historyRecorder.record(groupBuy, GroupBuyEventType.SUSPENSION_WITHDRAWN, admin,
                 request.reasonCode().getLabel(), notice.getId(), now);
+        completeOpinions(groupBuyId, "중단 예고를 철회함", operatorId, now);
         notifier.notifyBothParties(groupBuy, "SUSPENSION_WITHDRAWN");
-        return result(groupBuy, facts.post(), null, null);
+        return result(groupBuy, facts.post(), null);
+    }
+
+    /** 「공구 중단 의견」 요청은 중단하거나 예고를 철회하면 끝난다(68 계획 AJ-51). */
+    private void completeOpinions(Long groupBuyId, String result, Long operatorId, LocalDateTime now) {
+        channelRequests.handled(showroomz.domain.message.type.MessageTargetType.GROUP_BUY, groupBuyId,
+                java.util.Set.of(showroomz.domain.message.type.MessageRequestType.GROUP_BUY_SUSPENSION_OPINION), result, operatorId, now);
     }
 
     /**
@@ -325,7 +359,8 @@ public class AdminGroupBuyCommandService {
                 sales == null ? null : sales.orderCount(), sales == null ? null : sales.amount(), operatorId, now));
         terminator.terminate(groupBuy, Termination.suspendedEmergency(emergency.getId(), admin,
                 "긴급 · " + request.emergencyReason().getLabel(), now), now);
-        return result(groupBuy, facts.post(), null, null);
+        completeOpinions(groupBuyId, "공구를 중단함", operatorId, now);
+        return result(groupBuy, facts.post(), null);
     }
 
     // ── 7 중단 · 조기 마감 요청 판정 ──────────────────────────────────────────
@@ -353,7 +388,7 @@ public class AdminGroupBuyCommandService {
                 ? Termination.suspendedByRequest(changeRequest.getId(), admin, changeRequest.reasonLabel(), now)
                 : Termination.earlyClosed(changeRequest.getId(), admin, changeRequest.reasonLabel(), now);
         terminator.terminate(groupBuy, termination, now);
-        return result(groupBuy, facts.post(), null, null);
+        return result(groupBuy, facts.post(), null);
     }
 
     /**
@@ -374,7 +409,7 @@ public class AdminGroupBuyCommandService {
                 ? GroupBuyEventType.SUSPENSION_REJECTED : GroupBuyEventType.EARLY_CLOSE_REJECTED;
         historyRecorder.record(groupBuy, event, admin, reason, changeRequest.getId(), now);
         notifier.notifyBothParties(groupBuy, event.name());
-        return result(groupBuy, facts.post(), null, null);
+        return result(groupBuy, facts.post(), null);
     }
 
     private GroupBuyChangeRequest requirePendingRequest(GroupBuyFacts facts, Long requestId) {
@@ -468,13 +503,13 @@ public class AdminGroupBuyCommandService {
     }
 
     private static AdminGroupBuyDto.ActionResponse result(GroupBuy groupBuy, GroupBuyPost post,
-                                                          Boolean revisionAdvanced, String clauseCaution) {
+                                                          Boolean revisionAdvanced) {
         GroupBuyStatus status = groupBuy.getStatus();
         GroupBuyPostStatus postStatus = GroupBuyPostStatus.of(post, groupBuy);
         return new AdminGroupBuyDto.ActionResponse(groupBuy.getId(), status, status.getLabel(),
                 postStatus, postStatus.getLabel(),
                 status == GroupBuyStatus.READY ? groupBuy.getStartAt() : null,
-                revisionAdvanced, clauseCaution);
+                revisionAdvanced);
     }
 
     private record Locked(GroupBuy groupBuy, GroupBuyPost post, GroupBuyFacts facts) {

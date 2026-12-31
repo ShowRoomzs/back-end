@@ -57,6 +57,10 @@ public enum MessageCardType {
     PROPOSAL_REJECTED("제안 거절"),
     PROPOSAL_CANCELED("제안 보내기 취소"),
 
+    // 운영팀 채널(68 계획 3-17) — 브랜드 · 인플루언서의 운영팀 채널에만 붙는다.
+    /** 운영자가 상품을 다시 진열함(AJ-58) — 버튼 없음. */
+    PRODUCT_RELISTED("상품을 다시 진열했어요"),
+
     /**
      * 소통 스레드 자동 안내(개편정리 12-10 2-4) — 계약 · 공구 · 정산 이벤트를 1:1 스레드에, 플랫폼 이벤트(과세유형 · 사업자 전환)를 운영팀 채널에.
      * 종류는 {@code event_code}, 문장은 {@code content} · {@code detail.event.text}. 버튼 없음 · 링크만.

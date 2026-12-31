@@ -36,6 +36,14 @@ public record SettlementAmounts(SettlementRates rates, CreatorBusinessType busin
                 creatorPayoutAmount, platformShareAmount, brandClawbackCarryover, rewardClawbackCarryover, 0, 0);
     }
 
+    /**
+     * 브랜드 입금 금액(AI-31 · 결정 7-40) = 브랜드 몫 + 원천징수액. 원천세는 브랜드가 신고 · 납부하므로 뗀 세금을 브랜드 정산금과 함께 한 번에
+     * 보낸다. 브랜드 지급 행 금액이 이 값이다. 사업자 인플루언서는 원천징수액이 0이라 브랜드 몫과 같다.
+     */
+    public long brandDepositAmount() {
+        return brandPayoutAmount + withholdingAmount;
+    }
+
     /** 「차감 전 브랜드 수취액」 — 07b D3-b · 파트너 분해. */
     public long brandPayoutBeforeClawback() {
         return brandPayoutAmount + brandClawbackAmount;

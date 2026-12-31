@@ -150,8 +150,9 @@ class AdminSettlementClawbackIntegrationTest extends SettlementTestSupport {
         assertThat(row.get("brandStatus").asText()).isEqualTo("PENDING");
         assertThat(row.get("creatorStatus").asText()).isEqualTo("UNRECOVERABLE");
         assertThat(row.get("unrecoverableReasonLabel").asText()).isEqualTo("인플루언서 탈퇴");
-        assertThat(tab.at("/toolbar/unrecoverableCount").asLong()).isEqualTo(1);
-        assertThat(tab.at("/toolbar/unrecoverableAmount").asLong()).isEqualTo(CREAM_REWARD);
+        // 68 AI-5 — 인플루언서에게는 청구하지 않아 「청구 전」 할 일 숫자에 세지 않는다
+        assertThat(tab.at("/toolbar/unrecoverableCount").asLong()).isZero();
+        assertThat(tab.at("/toolbar/unrecoverableAmount").asLong()).isZero();
         adminGet(SETTLEMENTS + "?tab=CLAWBACK&keyword=clw-0001").andExpect(jsonPath("$.pageInfo.totalResults").value(1));
         adminGet(SETTLEMENTS + "?tab=CLAWBACK&keyword=CLW-9999").andExpect(jsonPath("$.pageInfo.totalResults").value(0));
         adminGet(SETTLEMENTS + "/summary").andExpect(jsonPath("$.tabCounts.CLAWBACK").value(1));
@@ -295,7 +296,7 @@ class AdminSettlementClawbackIntegrationTest extends SettlementTestSupport {
         assertThat(clawbackService.markUnrecoverable(LocalDateTime.now())).isEqualTo(1);
 
         adminGet(ADMIN_REFUNDS + "/" + taskId).andExpect(jsonPath("$.settlement.clawback.status").value("UNRECOVERABLE"))
-                .andExpect(jsonPath("$.settlement.clawback.statusLabel").value("미회수 · 베타: 플랫폼 손실 처리"));
+                .andExpect(jsonPath("$.settlement.clawback.statusLabel").value("청구 전"));
         JsonNode clawbacks = json(adminGet(ADMIN_ORDERS + "/" + creamGroup.getOrder().getId())).at("/groups/0/settlement/clawbacks");
         assertThat(clawbacks).extracting(c -> c.get("side").asText() + ":" + c.get("status").asText())
                 .containsExactly("BRAND:PENDING", "CREATOR:UNRECOVERABLE");

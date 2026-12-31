@@ -49,6 +49,7 @@ import java.util.Set;
 public class OrderAssembler {
 
     private final OrderDeliveryGroupRepository deliveryGroupRepository;
+    private final showroomz.domain.order.service.OrderShipmentService shipmentService;
     private final OrderProductRepository orderProductRepository;
     private final PaymentRepository paymentRepository;
     private final OrderCancelRequestRepository cancelRequestRepository;
@@ -101,8 +102,14 @@ public class OrderAssembler {
         }
 
         List<OrderDto.Group> groupDtos = new ArrayList<>();
+        Map<Long, showroomz.domain.order.service.OrderShipmentService.Summary> shippingByGroup = shipmentService.summaries(
+                groups.stream().map(OrderDeliveryGroup::getId).toList(),
+                groups.stream().filter(g -> g.getSubOrderNumber() != null)
+                        .collect(java.util.stream.Collectors.toMap(OrderDeliveryGroup::getId, OrderDeliveryGroup::getSubOrderNumber)));
         for (OrderDeliveryGroup group : groups) {
             List<OrderProduct> groupProducts = byGroup.getOrDefault(group.getId(), List.of());
+            var shippingSummary = shippingByGroup.getOrDefault(group.getId(),
+                    showroomz.domain.order.service.OrderShipmentService.Summary.EMPTY);
             groupDtos.add(OrderDto.Group.builder()
                     .marketId(group.getMarketId())
                     .marketName(group.getMarketName())
@@ -122,6 +129,9 @@ public class OrderAssembler {
                     .expectedShipDueDate(group.getShipDueAt() != null ? KstDates.toKstDate(group.getShipDueAt())
                             : expectedShipDueDate(group))
                     .shipDueText(ShipDuePolicy.noticeText(group.getShipDueBusinessDays()))
+                    .itemCount(shippingSummary.itemCount())
+                    .shippedItemCount(shippingSummary.shippedItemCount())
+                    .shipments(shippingSummary.shipments())
                     .build());
         }
         // 그룹이 없는 옛 행(백필 전)도 상품은 보여 준다.
@@ -175,12 +185,14 @@ public class OrderAssembler {
     private List<UserOrderDto.ItemRow> toItemRows(Order order, List<OrderProduct> products, boolean cancellable) {
         List<Long> orderIds = List.of(order.getId());
         boolean paid = order.getPaidAt() != null;
+        List<showroomz.domain.order.entity.OrderShipment> shipments = shipmentService.shipmentsOf(products);
         UserOrderItemAssembler.Context context = UserOrderItemAssembler.Context.of(
                 paid ? cancelRequestRepository.findOpenOrRejectedByOrderIds(orderIds) : List.of(),
                 paid ? new HashSet<>(refundTaskRepository.findPendingGroupIdsByOrderIds(orderIds)) : Set.of(),
                 cancellable ? Set.of(order.getId()) : Set.of())
+                .withShipments(shipments)
                 .withClaims(paid ? claimLoader.load(products) : UserOrderClaimContext.EMPTY)
-                .withExchangeUnavailable(exchangeUnavailable(products));
+                .withExchangeUnavailable(exchangeUnavailable(products, shipments));
         return products.stream()
                 .map(product -> itemAssembler.toRow(product, context, UserOrderItemAssembler.View.DETAIL))
                 .toList();
@@ -191,14 +203,19 @@ public class OrderAssembler {
      * 없다. 신청 API 의 재고 판정과 같은 곳({@link ClaimExchangeOptionReader})을 읽는다. 상세에서만 본다 — 목록은
      * [반품 · 교환] 하나라 필요 없다. 버튼이 꺼져 있는 동안에는 조회하지 않는다.
      */
-    private Set<Long> exchangeUnavailable(List<OrderProduct> products) {
+    private Set<Long> exchangeUnavailable(List<OrderProduct> products,
+                                          List<showroomz.domain.order.entity.OrderShipment> shipments) {
         if (!itemAssembler.isEnabled(UserOrderAction.EXCHANGE_REQUEST)) {
             return Set.of();
         }
+        // 먼저 도착한 상품도 교환을 신청할 수 있다(68 계획 · AH-15 14번).
+        Set<Long> arrivedShipmentIds = shipments.stream().filter(showroomz.domain.order.entity.OrderShipment::isDelivered)
+                .map(showroomz.domain.order.entity.OrderShipment::getId).collect(java.util.stream.Collectors.toSet());
         Set<Long> unavailable = new HashSet<>();
         for (OrderProduct product : products) {
             if (product.getStatus() == OrderProductStatus.PAID && product.getDeliveryGroup() != null
-                    && product.getDeliveryGroup().getFulfillmentStatus() == FulfillmentStatus.DELIVERED
+                    && (product.getDeliveryGroup().getFulfillmentStatus() == FulfillmentStatus.DELIVERED
+                    || product.getShipmentId() != null && arrivedShipmentIds.contains(product.getShipmentId()))
                     && !exchangeOptionReader.hasAvailableOption(product)) {
                 unavailable.add(product.getId());
             }

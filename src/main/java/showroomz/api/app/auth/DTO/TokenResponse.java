@@ -19,7 +19,9 @@ public class TokenResponse {
     private Long accessTokenExpiresIn;
     private Long refreshTokenExpiresIn;
     private Boolean isNewMember;
-    private String registerToken; // 신규 회원(GUEST)일 때만 제공 (5분 유효)
+    private String registerToken; // 신규 회원(GUEST)일 때만 제공 — 소비자 5분 · 브랜드와 인플루언서 온보딩 30분 유효(1226 AK-20)
+    @Schema(description = "가입할 때 적은 브랜드명 — 브랜드 승인 뒤 첫 로그인(registerToken 응답)에서만", example = "코코브라운", nullable = true)
+    private String brandName;
     private String role; // 권한 정보 (예: "SELLER", "CREATOR", "ADMIN", "GUEST", "USER")
 
     @Schema(description = "크리에이터 로그인 시 크리에이터 권한이 아닌 경우의 사유 코드 (예: ACCOUNT_ROLE_MISMATCH, ACCOUNT_REJECTED)")
@@ -35,14 +37,11 @@ public class TokenResponse {
     private String rejectReasonDetail;
 
     @Schema(description = "크리에이터 신청 반려 사유 — 신청자 통지 라벨(반려 계정 로그인 시 · 화면 표시는 이 값). "
-            + "「허위 팔로워 의심」은 「채널 운영 기준 미충족」으로 내린다", example = "채널 운영 기준 미충족")
+            + "「허위 팔로워 의심」은 「채널 운영 기준 미충족」으로, 「기타」는 운영자가 신청자에게 보내려고 적은 글로 내린다", example = "채널 운영 기준 미충족")
     private String rejectReasonLabel;
 
     @Schema(description = "크리에이터 신청 반려일시 (반려 계정 로그인 시)")
     private LocalDateTime rejectedAt;
-
-    @Schema(description = "크리에이터 재신청 가능 일시 (반려 계정 로그인 시, 반려 처리일 + 14일)")
-    private LocalDateTime reapplyAvailableAt;
 
     // 기존 회원용 생성자
     public TokenResponse(String accessToken, String refreshToken, long accessTokenExpiresIn, long refreshTokenExpiresIn, boolean isNewMember, String role) {

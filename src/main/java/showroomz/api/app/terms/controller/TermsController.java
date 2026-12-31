@@ -38,4 +38,26 @@ public class TermsController implements TermsControllerDocs {
             @PathVariable("documentId") Long documentId) {
         return ResponseEntity.ok(termsService.getTermsDetail(documentId));
     }
+
+    @Override
+    @GetMapping("/{documentId}/upcoming")
+    public ResponseEntity<showroomz.api.app.terms.dto.UpcomingTermsResponse> getUpcoming(
+            @PathVariable("documentId") Long documentId) {
+        return ResponseEntity.ok(termsService.getUpcoming(documentId));
+    }
+
+    @Override
+    @GetMapping("/{documentId}/past")
+    public ResponseEntity<List<showroomz.api.app.terms.dto.PastPrivacyPolicyResponse.Item>> getPastPrivacyPolicies(
+            @PathVariable("documentId") Long documentId) {
+        return ResponseEntity.ok(termsService.getPastPrivacyPolicies(documentId));
+    }
+
+    @Override
+    @GetMapping("/{documentId}/past/{versionId}")
+    public ResponseEntity<showroomz.api.app.terms.dto.PastPrivacyPolicyResponse.Detail> getPastPrivacyPolicy(
+            @PathVariable("documentId") Long documentId,
+            @PathVariable("versionId") Long versionId) {
+        return ResponseEntity.ok(termsService.getPastPrivacyPolicy(documentId, versionId));
+    }
 }

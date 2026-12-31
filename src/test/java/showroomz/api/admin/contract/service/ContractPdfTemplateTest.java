@@ -12,6 +12,8 @@ import showroomz.domain.market.entity.Market;
 import showroomz.domain.member.creator.entity.Creator;
 import showroomz.domain.member.creator.type.CreatorBusinessType;
 import showroomz.domain.member.seller.entity.Seller;
+import showroomz.global.error.exception.BusinessException;
+import showroomz.global.error.exception.ErrorCode;
 import java.math.BigDecimal;
 import java.time.*;
 import java.util.*;
@@ -51,6 +53,7 @@ class ContractPdfTemplateTest {
             rows.add(row);
         }
         c.replaceItems(rows);
+        c.updateAgreementTerms(90, false, null, null, null);
         return c;
     }
 
@@ -64,9 +67,11 @@ class ContractPdfTemplateTest {
         String html = template().render(fixture(10, fee ? 1500000 : 0, preReview, true, secondary, fixed, business));
         var doc = Jsoup.parse(html);
         assertThat(doc.select("script")).isEmpty();
-        assertThat(doc.text()).contains("CTR-20260923-001", "미확정: 주소 수집 필요", "양식 v1.5")
-                .doesNotContain("not-a-postal-address", "CTR-20260813-017", "글로우랩");
-        // 제5조 옵션 행(양식 v1.5) — 첫 상품 2행 + 나머지 9상품 1행씩. 옵션 없는 상품은 「단품」으로 적는다.
+        assertThat(doc.text()).contains("CTR-20260923-001", "양식 v1.8", "전자서명 요청에 적힌 기한까지",
+                        "관계 법령에서 정한 세율에 따라 원천징수한 세액", "연결 · 소통 스레드로 한다")
+                .doesNotContain("미확정", "미입력", "자문대기", "not-a-postal-address", "CTR-20260813-017", "글로우랩",
+                        "3.3%", "대화방");
+        // 제5조 옵션 행(양식 v1.6) — 첫 상품 2행 + 나머지 9상품 1행씩. 옵션 없는 상품은 「단품」으로 적는다.
         assertThat(doc.select("tr.opt").size()).isEqualTo(11);
         assertThat(doc.select("tr.opt").get(1).text()).contains("2개 세트", "100");
         assertThat(doc.select("tr.opt").get(2).text()).contains("계약 상품 2", "단품", "300");
@@ -76,8 +81,8 @@ class ContractPdfTemplateTest {
         assertThat(doc.select("td.c").eachText().contains("12개월")).isEqualTo(secondary && fixed);
         assertThat(doc.select("td.c").eachText().contains("무기한")).isEqualTo(secondary && !fixed);
         assertThat(doc.text().contains("해당 없음 (개인)")).isEqualTo(!business);
-        // 배포 전 계약 — 게시 유지 · 샘플 칸이 비어 있으면 「[미입력]」으로 드러낸다(61 수정계획 D14).
-        assertThat(doc.select("td.c").eachText()).contains("[미입력]");
+        assertThat(doc.select("td.c").eachText()).contains("90일", "제공 안 함", "—");
+        assertThat(doc.text().contains("제28조 비고에 적은 대로")).isEqualTo(secondary);
         assertThat(doc.select(".signpage").text()).contains("서 명 란");
     }
 
@@ -89,11 +94,40 @@ class ContractPdfTemplateTest {
 
     @Test void printsAgreementTermsAndContractSignedTrigger() {
         Contract c = fixture(1, 1500000, false, false, true, true, false);
-        c.updateAgreementTerms(60, true, "본품 1개 · 미니 1개", "자사 상세페이지 · 인스타 광고");
+        c.updateAgreementTerms(60, true, "본품 1개 · 미니 1개", 30000, "자사 상세페이지 · 인스타 광고");
         var doc = Jsoup.parse(template().render(c));
-        assertThat(doc.select("td.c").eachText()).contains("60일", "제공").doesNotContain("[미입력]");
-        assertThat(doc.text()).contains("본품 1개 · 미니 1개", "자사 상세페이지 · 인스타 광고",
+        assertThat(doc.select("td.c").eachText()).contains("60일", "제공", "30,000원");
+        assertThat(doc.text()).contains("본품 1개 · 미니 1개", "따로 정하지 않음",
                 FixedFeeTrigger.GROUP_BUY_ENDED.getPrintText());
+    }
+
+    /** 제12조 비용(결정 7-111) — 무료 · 값이 없는 예전 계약 · 제공 안 함. */
+    @Test void printsSampleFee() {
+        Contract c = fixture(1, 0, false, false, false, true, false);
+        for (Integer fee : new Integer[]{0, null}) {
+            c.updateAgreementTerms(60, true, "본품 1개", fee, null);
+            assertThat(Jsoup.parse(template().render(c)).select("td.c").eachText()).contains("무료");
+        }
+        c.updateAgreementTerms(60, false, "본품 1개", 30000, null);
+        assertThat(c.getSampleFee()).isNull();
+        assertThat(Jsoup.parse(template().render(c)).select("td.c").eachText()).contains("—").doesNotContain("무료", "30,000원");
+    }
+
+    /** AG-14 ④ — 새 칸이 생기기 전 계약은 만들지 않고, 무엇이 비었는지 알린다. */
+    @Test void refusesToRenderIncompleteContract() {
+        Contract c = fixture(1, 0, false, false, false, true, false);
+        c.updateAgreementTerms(null, null, null, null, null);
+        assertThatThrownBy(() -> template().render(c)).isInstanceOf(BusinessException.class)
+                .hasMessageContaining("게시 유지 기간, 샘플 제공").hasMessageNotContaining("고정 지급비")
+                .extracting(e -> ((BusinessException) e).getErrorCode()).isEqualTo(ErrorCode.CONTRACT_PDF_INCOMPLETE);
+    }
+
+    /** 비고에 적힌 작업용 글자도 계약서로 나가지 않는다. */
+    @Test void refusesWorkingMarksInOutput() {
+        Contract c = fixture(1, 0, false, false, false, true, false);
+        org.springframework.test.util.ReflectionTestUtils.setField(c, "note", "샘플 [미확정] 협의");
+        assertThatThrownBy(() -> template().render(c)).isInstanceOf(BusinessException.class)
+                .extracting(e -> ((BusinessException) e).getErrorCode()).isEqualTo(ErrorCode.CONTRACT_PDF_INCOMPLETE);
     }
 
     @Test void spellsAmountsWithoutRounding() {

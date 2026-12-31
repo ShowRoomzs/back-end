@@ -11,7 +11,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
- * 3자 분배 — 수취자 1행(44 어드민 설계서 1-4). 정산 상태(분배 실패 · 지급 완료)는 이 행들에서 파생한다(0-4).
+ * 3자 분배 — 수취자 1행(44 어드민 설계서 1-4). 정산 상태(지급 실패 · 지급 완료)는 이 행들에서 파생한다(0-4).
  *
  * <p><b>상태 · 계좌 · 결과는 리포지토리 조건부 UPDATE 로만 바꾼다</b>({@code SettlementPayoutRepository}) — 이 클래스에는
  * 생성 외의 쓰기 메서드가 없다. 계좌는 회원 정보의 스냅샷이다(운영자가 계좌를 입력하지 않는다 · 0-5) — 브랜드는 <b>확정 시점</b>
@@ -75,9 +75,13 @@ public class SettlementPayout {
     @Column(name = "fail_reason", length = 500)
     private String failReason;
 
-    /** 재분배 횟수 — 상한 {@code settlement.payout-retry-limit}. */
+    /** 재지급 횟수 — 상한 {@code settlement.payout-retry-limit}. */
     @Column(name = "attempt", nullable = false)
     private int attempt;
+
+    /** 지급 실패 뒤 수취자 계좌가 바뀐 시각(V275) — 기한과 다시 보내기 횟수를 이때부터 다시 센다. */
+    @Column(name = "account_changed_at")
+    private LocalDateTime accountChangedAt;
 
     /**
      * PG 지급 참조 — 토스: {@code refPayoutId}(우리 발급 · 지시 때 · 결과 조회 · 멱등 키의 원본). 묶음 지급(이니시스 · 시뮬레이터): 묶음 키 표시값

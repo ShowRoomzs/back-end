@@ -56,6 +56,7 @@ public class UserOrderQueryService {
     private final PaymentRepository paymentRepository;
     private final OrderAssembler orderAssembler;
     private final UserOrderItemAssembler itemAssembler;
+    private final showroomz.domain.order.service.OrderShipmentService shipmentService;
     private final UserOrderClaimLoader claimLoader;
     private final OrderProperties orderProperties;
 
@@ -80,6 +81,7 @@ public class UserOrderQueryService {
         UserOrderItemAssembler.Context context = UserOrderItemAssembler.Context.of(
                 loadCancelRequests(products), loadRefundPendingGroupIds(products),
                 cancellableOrderIds(orders.getContent(), productsByOrder))
+                .withShipments(shipmentService.shipmentsOf(products))
                 .withClaims(claimLoader.load(products));
 
         List<UserOrderDto.OrderCard> cards = orders.getContent().stream()

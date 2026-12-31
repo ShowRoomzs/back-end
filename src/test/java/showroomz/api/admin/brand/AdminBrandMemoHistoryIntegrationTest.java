@@ -56,70 +56,34 @@ class AdminBrandMemoHistoryIntegrationTest extends AdminBrandTestSupport {
         JsonNode created = json(adminPost(memos, Map.of("content", "  미정산액 318만 원 확인  ")).andExpect(status().isOk()));
         assertThat(created.path("content").asText()).isEqualTo("미정산액 318만 원 확인");
         assertThat(created.path("authorName").asText()).isEqualTo("김운영");
-        assertThat(created.path("editable").asBoolean()).isTrue();
-        assertThat(created.path("modifiedAt").isNull()).isTrue();
+        assertThat(created.path("mine").asBoolean()).isTrue();
+        assertThat(created.has("editable")).isFalse();
         assertThat(created.path("createdAt").isMissingNode()).isFalse();
 
-        JsonNode latest = json(adminGet(base() + "/histories")).path("content").get(0);
-        assertThat(latest.path("type").asText()).isEqualTo("MEMO_CREATED");
-        assertThat(latest.path("refType").asText()).isEqualTo("BRAND_ADMIN_MEMO");
-        assertThat(latest.path("refId").asLong()).isEqualTo(created.path("memoId").asLong());
-        assertThat(latest.path("detail").isNull()).isTrue();
+        // 메모는 메모 목록에만 — 처리 이력에는 나오지 않는다(1226 AF-34).
+        assertNoMemoHistory();
         assertThat(jdbc.queryForObject("SELECT admin_memo FROM market WHERE market_id = ?", String.class, brand.marketId()))
                 .isNull();
     }
 
     @Test
-    @DisplayName("MM-03 · MM-04 수정 권한 · 24시간 경계 — 작성자 검사가 먼저 · 23시간 59분은 수정 가능 · 24시간 1분은 닫힘 · editable 도 같은 경계")
-    void memoEditWindow() throws Exception {
-        Seller other = fixture.createAdmin("other-ops@showroomz.test", "박운영");
-        String otherToken = adminToken(other);
-        Long memoId = createMemo("수정 대상");
+    @DisplayName("MM-03 · MM-05 메모는 저장하면 아무도 고치거나 지울 수 없다(AF-59) — 수정 · 삭제 API 가 없다 · 내용 그대로")
+    void memoIsAppendOnly() throws Exception {
+        Long memoId = createMemo("고칠 수 없는 메모");
         String memo = base() + "/memos/" + memoId;
-
-        patchAs(adminToken, memo, Map.of("content", "수정본")).andExpect(status().isOk())
-                .andExpect(jsonPath("$.modifiedAt").exists());
-        assertThat(json(adminGet(base() + "/histories")).path("content").get(0).path("type").asText())
-                .isEqualTo("MEMO_UPDATED");
-
-        backdateMemo(memoId, LocalDateTime.now().minusHours(23).minusMinutes(59));
-        patchAs(adminToken, memo, Map.of("content", "창 안")).andExpect(status().isOk());
-        adminGet(base() + "/memos").andExpect(jsonPath("$.content[0].editable").value(true));
-
-        backdateMemo(memoId, LocalDateTime.now().minusHours(24).minusMinutes(1));
-        patchAs(adminToken, memo, Map.of("content", "창 밖")).andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("BRAND_MEMO_EDIT_WINDOW_CLOSED"));
-        adminGet(base() + "/memos").andExpect(jsonPath("$.content[0].editable").value(false));
-        patchAs(otherToken, memo, Map.of("content", "남의 수정")).andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("BRAND_MEMO_NOT_AUTHOR"));
-        assertThat(memoRepository.findById(memoId).orElseThrow().getContent()).isEqualTo("창 안");
-    }
-
-    @Test
-    @DisplayName("MM-05 삭제 — 204 · 목록 · 건수에서 빠짐 · 이력 · 삭제된 메모 · 남의 브랜드 메모 · 없는 id 는 404")
-    void memoDelete() throws Exception {
-        Long memoId = createMemo("지울 메모");
-        createMemo("남길 메모");
-        BrandFixture.Brand other = cleanBrand("남의메모");
-        Long othersMemo = json(adminPost(base(other.marketId()) + "/memos", Map.of("content", "남의 메모"))).path("memoId").asLong();
-
-        deleteAs(adminToken, base() + "/memos/" + memoId).andExpect(status().isNoContent());
-        assertThat(memoRepository.findById(memoId).orElseThrow().getDeletedAt()).isNotNull();
+        patchAs(adminToken, memo, Map.of("content", "수정본"))
+                .andExpect(result -> assertThat(result.getResponse().getStatus()).isIn(404, 405));
+        deleteAs(adminToken, memo).andExpect(result -> assertThat(result.getResponse().getStatus()).isIn(404, 405));
+        assertThat(memoRepository.findById(memoId).orElseThrow().getContent()).isEqualTo("고칠 수 없는 메모");
+        assertThat(memoRepository.findById(memoId).orElseThrow().getDeletedAt()).isNull();
         adminGet(base() + "/memos").andExpect(jsonPath("$.content.length()").value(1))
-                .andExpect(jsonPath("$.content[0].content").value("남길 메모"));
-        brandDetail(brand.marketId()).andExpect(jsonPath("$.memos.total").value(1));
-        assertThat(json(adminGet(base() + "/histories")).path("content").get(0).path("type").asText())
-                .isEqualTo("MEMO_DELETED");
-
-        for (Long id : List.of(memoId, othersMemo, 999_999L)) {
-            patchAs(adminToken, base() + "/memos/" + id, Map.of("content", "x")).andExpect(status().isNotFound())
-                    .andExpect(jsonPath("$.code").value("BRAND_MEMO_NOT_FOUND"));
-            deleteAs(adminToken, base() + "/memos/" + id).andExpect(status().isNotFound());
-        }
+                .andExpect(jsonPath("$.content[0].editable").doesNotExist())
+                .andExpect(jsonPath("$.content[0].modifiedAt").doesNotExist());
+        assertNoMemoHistory();
     }
 
     @Test
-    @DisplayName("MM-06 목록 — 최신순(작성 시각 · id 역순) · 페이지 · 행마다 요청 운영자 기준 editable")
+    @DisplayName("MM-06 목록 — 최신순(작성 시각 · id 역순) · 페이지 · 행마다 요청 운영자 기준 mine")
     void memoList() throws Exception {
         Seller other = fixture.createAdmin("other-ops@showroomz.test", "박운영");
         LocalDateTime base = LocalDateTime.now().withNano(0).minusHours(1);
@@ -131,8 +95,8 @@ class AdminBrandMemoHistoryIntegrationTest extends AdminBrandTestSupport {
         JsonNode first = json(adminGet(base() + "/memos?page=1&size=20"));
         assertThat(first.path("content")).hasSize(20);
         assertThat(first.path("content").get(0).path("content").asText()).isEqualTo("메모 24");
-        assertThat(first.path("content").get(0).path("editable").asBoolean()).isTrue();
-        assertThat(first.path("content").get(1).path("editable").asBoolean()).isFalse();
+        assertThat(first.path("content").get(0).path("mine").asBoolean()).isTrue();
+        assertThat(first.path("content").get(1).path("mine").asBoolean()).isFalse();
         JsonNode second = json(adminGet(base() + "/memos?page=2&size=20"));
         assertThat(textsAt(second.path("content"), "content")).containsExactly("메모 4", "메모 3", "메모 2", "메모 1", "메모 0");
     }
@@ -157,7 +121,7 @@ class AdminBrandMemoHistoryIntegrationTest extends AdminBrandTestSupport {
     // ------------------------------------------------------------------ 9 처리 이력
 
     @Test
-    @DisplayName("HS-01 이력 14종 라벨 · 톤 — 저장 9종 · 파생 5종이 한 목록에 최신순")
+    @DisplayName("HS-01 이력 11종 라벨 · 톤 — 저장 6종 · 파생 5종이 한 목록에 최신순 · 메모 3종은 나오지 않는다")
     void historyLabelsAndTones() throws Exception {
         BrandFixture.Brand owner = cleanBrand("이력전수");
         Long id = owner.marketId();
@@ -168,9 +132,7 @@ class AdminBrandMemoHistoryIntegrationTest extends AdminBrandTestSupport {
         changeRequest(owner, ChangeRequestType.BUSINESS_INFO, ChangeRequestStatus.REJECTED);
         suspend(id, "REPEATED_SHIPPING_DELAY", null).andExpect(status().isOk());
         release(id, Map.of()).andExpect(status().isOk());
-        Long memoId = json(adminPost(base(id) + "/memos", Map.of("content", "메모"))).path("memoId").asLong();
-        patchAs(adminToken, base(id) + "/memos/" + memoId, Map.of("content", "메모 수정")).andExpect(status().isOk());
-        deleteAs(adminToken, base(id) + "/memos/" + memoId).andExpect(status().isNoContent());
+        adminPost(base(id) + "/memos", Map.of("content", "메모"));
         Long canceled = withdrawalService.request(id, null, null, LocalDateTime.now()).getId();
         withdrawalService.cancel(id, canceled, LocalDateTime.now());
         Long rejected = withdrawalService.request(id, null, null, LocalDateTime.now()).getId();
@@ -191,9 +153,6 @@ class AdminBrandMemoHistoryIntegrationTest extends AdminBrandTestSupport {
                 Map.entry("WITHDRAWAL_CANCELED", new String[]{"탈퇴 신청 취소", "NEUTRAL"}),
                 Map.entry("WITHDRAWAL_APPROVED", new String[]{"탈퇴 승인 · 계정 해지", "NEUTRAL"}),
                 Map.entry("WITHDRAWAL_REJECTED", new String[]{"탈퇴 신청 반려", "INFO"}),
-                Map.entry("MEMO_CREATED", new String[]{"관리자 메모 기입", "NEUTRAL"}),
-                Map.entry("MEMO_UPDATED", new String[]{"관리자 메모 수정", "NEUTRAL"}),
-                Map.entry("MEMO_DELETED", new String[]{"관리자 메모 삭제", "NEUTRAL"}),
                 Map.entry("SIGNED_UP", new String[]{"가입 신청", "INFO"}),
                 Map.entry("ONBOARDING_APPROVED", new String[]{"입점 승인", "SUCCESS"}),
                 Map.entry("CHANGE_REQUEST_RECEIVED", new String[]{"변경 요청 접수", "INFO"}),
@@ -263,9 +222,13 @@ class AdminBrandMemoHistoryIntegrationTest extends AdminBrandTestSupport {
     @Test
     @DisplayName("HS-04 · HS-05 페이지 · 저장 대상 — 26건을 20 · 6 · 0 으로 중복 · 누락 없이 · 파생 유형은 기록기가 거부한다")
     void historyPagingAndRecorderGuard() throws Exception {
-        for (int i = 0; i < 25; i++) {
-            createMemo("메모 " + i);
-        }
+        inTransaction(() -> {
+            for (int i = 0; i < 25; i++) {
+                historyRecorder.byAdmin(brand.marketId(), BrandAdminEventType.SUSPENDED, operator.getId(), "김운영", null,
+                        "BRAND_SANCTION", 1_000L + i, LocalDateTime.now());
+            }
+            return null;
+        });
         JsonNode first = json(adminGet(base() + "/histories?page=1&size=20")).path("content");
         JsonNode second = json(adminGet(base() + "/histories?page=2&size=20")).path("content");
         JsonNode third = json(adminGet(base() + "/histories?page=3&size=20")).path("content");
@@ -390,7 +353,8 @@ class AdminBrandMemoHistoryIntegrationTest extends AdminBrandTestSupport {
         List<String> payloads = jdbc.queryForList("SELECT m.card_payload FROM message m JOIN message_thread t "
                 + "ON t.thread_id = m.thread_id JOIN connection c ON c.connection_id = t.connection_id "
                 + "WHERE c.market_id = ? AND m.card_type IS NOT NULL", String.class, brand.marketId());
-        assertThat(payloads).hasSize(2);
+        // 정지 · 해제 카드 2장 — 공구 예정 같은 자동 안내(1220)는 따로 센다.
+        assertThat(payloads.stream().filter(p -> p.contains("\"sanction\""))).hasSize(2);
         for (String payload : payloads) {
             assertThat(payload).doesNotContain(ACCOUNT_RAW).doesNotContain("김운영");
         }
@@ -415,6 +379,11 @@ class AdminBrandMemoHistoryIntegrationTest extends AdminBrandTestSupport {
     }
 
     // ------------------------------------------------------------------ 보조
+
+    private void assertNoMemoHistory() throws Exception {
+        assertThat(textsAt(json(adminGet(base() + "/histories?size=50")).path("content"), "type"))
+                .noneMatch(type -> type.startsWith("MEMO_"));
+    }
 
     private Long createMemo(String content) throws Exception {
         return json(adminPost(base() + "/memos", Map.of("content", content)).andExpect(status().isOk())).path("memoId").asLong();
@@ -453,8 +422,6 @@ class AdminBrandMemoHistoryIntegrationTest extends AdminBrandTestSupport {
                 new String[]{"GET", b + "/histories", null},
                 new String[]{"GET", b + "/memos", null},
                 new String[]{"POST", b + "/memos", toJson(Map.of("content", "권한 밖 메모"))},
-                new String[]{"PATCH", b + "/memos/" + memoId, toJson(Map.of("content", "권한 밖 수정"))},
-                new String[]{"DELETE", b + "/memos/" + memoId, null},
                 new String[]{"GET", b + "/connected-creators", null});
     }
 

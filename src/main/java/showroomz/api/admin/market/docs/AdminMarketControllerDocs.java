@@ -189,9 +189,9 @@ public interface AdminMarketControllerDocs {
                     "- `rejectionReasonType`: **`status`가 `REJECTED`일 때 필수.** DB `rejectionReason`에는 enum 이름(예: `INSUFFICIENT_DOCUMENTS`)이 저장됩니다.\n" +
                     "- `rejectionReasonDetail`: **선택.** 전달 시 DB `rejectionReasonDetail`에 저장하고, `null`이면 해당 컬럼을 비웁니다. \n\n" +
                     "**`rejectionReasonType` 목록:**\n" +
-                    "- `INSUFFICIENT_DOCUMENTS`: 서류 미비\n" +
+                    "- `INSUFFICIENT_DOCUMENTS`: 첨부 서류 불량·누락\n" +
                     "- `BUSINESS_REG_NUMBER_MISMATCH`: 사업자등록번호 불일치\n" +
-                    "- `MAIL_ORDER_REPORT_INCOMPLETE`: 통신판매업신고 미완료\n" +
+                    "- `MAIL_ORDER_REPORT_INCOMPLETE`: 통신판매업 신고 미완료\n" +
                     "- `BANK_ACCOUNT_ERROR`: 계좌 정보 오류\n" +
                     "- `DUPLICATE_APPLICATION`: 중복 신청\n" +
                     "- `OTHER`: 기타 (상세는 `rejectionReasonDetail`에 선택 입력)\n\n" +

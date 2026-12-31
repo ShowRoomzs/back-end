@@ -43,12 +43,8 @@ public interface MemberNotifier {
     default void taxTypeChangeRejected(Long creatorId, String requestCode, String reasonLabel) {
     }
 
-    /** 온보딩에서 고른 과세유형을 운영팀이 확인했다(12-10 2-1). */
-    default void taxTypeVerified(Long creatorId, String taxTypeLabel) {
-    }
-
-    /** 온보딩에서 고른 과세유형이 홈택스와 달라 반려했다(12-10 2-1) — 과세유형 변경 요청으로 고친다. */
-    default void taxTypeRejected(Long creatorId, String note) {
+    /** 온보딩에서 고른 과세유형이 홈택스와 달라 운영팀이 바꿨다(1226 AF-46) — 같으면 알리지 않는다. */
+    default void taxTypeCorrected(Long creatorId, String taxTypeLabel, boolean issuesTaxInvoice) {
     }
 
     /** 인플루언서 정산 계좌 변경 요청 승인(1021 기-22) — 새 계좌 실존 확인(PG)이 이어진다. */

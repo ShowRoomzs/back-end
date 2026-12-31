@@ -34,6 +34,8 @@ import showroomz.global.dto.PagingRequest;
 import showroomz.global.error.exception.BusinessException;
 import showroomz.global.error.exception.ErrorCode;
 import showroomz.global.service.MailService;
+import showroomz.global.service.OnboardingMail;
+import showroomz.global.service.OnboardingMailLinks;
 import showroomz.domain.settlement.service.AfterCommit;
 import showroomz.global.utils.BusinessRegistrationNumberHasher;
 import showroomz.global.utils.KstDates;
@@ -58,10 +60,12 @@ public class CreatorApplicationService {
     /** 크리에이터 신청 최소 나이(만) — 통합 요청 B1. */
     public static final int CREATOR_MIN_AGE = 19;
 
+    private final showroomz.domain.common.AdminDuePolicy duePolicy;
     private final CreatorApplicationRepository creatorApplicationRepository;
     private final UserRepository userRepository;
     private final CreatorRepository creatorRepository;
     private final MailService mailService;
+    private final OnboardingMailLinks mailLinks;
     private final CreatorApplicationHistoryRepository applicationHistoryRepository;
     private final SellerRepository sellerRepository;
     private final TermsConsentRecorder termsConsentRecorder;
@@ -82,7 +86,6 @@ public class CreatorApplicationService {
             throw new BusinessException(ErrorCode.DUPLICATE_APPLICATION);
         }
 
-        validateReapplyCooldown(userId);
         validateMinimumAge(user.getBirthday(), KstDates.today());
 
         CreatorApplication application = CreatorApplication.createApplication(
@@ -142,17 +145,7 @@ public class CreatorApplicationService {
                 .findTopByUser_IdAndStatusOrderByCreatedAtDesc(userId, CreatorApplicationStatus.REJECTED)
                 .orElseThrow(() -> new BusinessException(ErrorCode.APPLICATION_NOT_FOUND));
 
-        return new MyCreatorApplicationResponse(application, application.resolveReapplyAvailableAt());
-    }
-
-    private void validateReapplyCooldown(Long userId) {
-        creatorApplicationRepository
-                .findTopByUser_IdAndStatusOrderByCreatedAtDesc(userId, CreatorApplicationStatus.REJECTED)
-                .ifPresent(rejected -> {
-                    if (LocalDateTime.now().isBefore(rejected.resolveReapplyAvailableAt())) {
-                        throw new BusinessException(ErrorCode.APPLICATION_REAPPLY_COOLDOWN);
-                    }
-                });
+        return new MyCreatorApplicationResponse(application);
     }
 
     public CreatorApplicationListResponse getApplications(
@@ -164,11 +157,11 @@ public class CreatorApplicationService {
         Page<CreatorApplication> applicationPage = creatorApplicationRepository.search(
                 condition.getStatus(),
                 keyword,
-                pagingRequest.toPageable()
+                pagingRequest.toPageable(org.springframework.data.domain.Sort.unsorted())
         );
 
         List<CreatorApplicationResponse> content = applicationPage.getContent().stream()
-                .map(CreatorApplicationResponse::new)
+                .map(application -> new CreatorApplicationResponse(application, reviewDueAt(application)))
                 .toList();
 
         return new CreatorApplicationListResponse(
@@ -176,6 +169,12 @@ public class CreatorApplicationService {
                 applicationPage,
                 buildStatusCounts(keyword)
         );
+    }
+
+    /** 심사 기한 — 신청 + 3영업일 23:59:59(1226 AF-3). 처리한 신청은 null. */
+    private LocalDateTime reviewDueAt(CreatorApplication application) {
+        return application.getStatus() == CreatorApplicationStatus.PENDING
+                ? duePolicy.reviewDueAt(application.getCreatedAt()) : null;
     }
 
     private CreatorApplicationListResponse.StatusCounts buildStatusCounts(String keyword) {
@@ -220,15 +219,16 @@ public class CreatorApplicationService {
                 .applicationId(application.getId())
                 .status(application.getStatus())
                 .appliedAt(application.getCreatedAt())
+                .dueAt(reviewDueAt(application))
+                .overdue(showroomz.domain.common.AdminDuePolicy.isOverdue(reviewDueAt(application), LocalDateTime.now()))
                 .processedAt(application.getProcessedAt())
                 .processorEmail(application.getProcessorEmail())
                 .rejectReasonType(application.getRejectReasonType())
+                .applicantNotice(application.getApplicantNotice())
                 .rejectReasonDetail(application.getRejectReasonDetail())
                 .noticeSent(application.noticeSent())
                 .personalDataPurgeDueAt(application.getPersonalDataPurgeDueAt())
                 .personalDataPurgedAt(application.getPersonalDataPurgedAt())
-                .reapplyAvailableOn(application.getStatus() == CreatorApplicationStatus.REJECTED
-                        ? KstDates.toKstDate(application.resolveReapplyAvailableAt()) : null)
                 .name(rejected ? null : application.getRealName())
                 .birthday(rejected ? null : application.getBirthday())
                 .phoneNumber(rejected ? null : application.getPhoneNumber())
@@ -347,12 +347,7 @@ public class CreatorApplicationService {
         // 초대로 묶인 제안 → 연결 요청 자동 생성(61 설계서 6-5) — 새 creator_id 가 있어야 하고, 메일에 브랜드명을 넣으므로 메일 앞.
         List<String> proposalBrands = proposalInviteService.onApplicationApproved(application, creator, LocalDateTime.now());
 
-        mailService.sendCreatorApprovalEmail(
-                application.getBusinessEmail(),
-                user.getNickname(),
-                application.getProcessedAt(),
-                proposalBrands
-        );
+        sendResultMail(application, OnboardingMail.creatorApproved(applicantName(application), proposalBrands, mailLinks.studioLogin()));
     }
 
     @Transactional
@@ -368,6 +363,7 @@ public class CreatorApplicationService {
         CreatorApplicationStatus previousStatus = application.getStatus();
 
         String reasonSummary = request.getRejectReasonType().getDescription();
+        String applicantNotice = resolveApplicantNotice(request.getRejectReasonType(), request.getApplicantNotice());
         String reasonDetail = request.getRejectReasonDetail();
 
         String fullRejectReason = reasonSummary;
@@ -377,24 +373,15 @@ public class CreatorApplicationService {
 
         application.reject(
                 request.getRejectReasonType().name(),
+                applicantNotice,
                 reasonDetail,
                 fullRejectReason,
                 processorEmail
         );
 
-        // 통지(1021 기-36) — 정형 사유만 · 상세는 내부 기록. 커밋 뒤 보낸다.
-        String noticeEmail = application.getBusinessEmail();
-        CreatorRejectionNotice notice = CreatorRejectionNotice.of(request.getRejectReasonType(),
-                KstDates.toKstDate(application.getProcessedAt()));
-        if (noticeEmail != null && !noticeEmail.isBlank()) {
-            Long id = application.getId();
-            AfterCommit.run(() -> {
-                var sending = mailService.sendCreatorRejectionNotice(noticeEmail, notice.subject(), notice.htmlBody());
-                if (sending != null) {
-                    sending.whenComplete((ignored, error) -> recordNoticeMail(id, error));
-                }
-            });
-        }
+        // 통지(1021 기-36 · AF-24) — 정형 사유, 「기타」면 신청자에게 보낼 사유. 상세 사유는 내부 기록이라 나가지 않는다.
+        sendResultMail(application, rejectionNotice(application, request.getRejectReasonType(), applicantNotice,
+                KstDates.toKstDate(application.getProcessedAt())).mail());
 
         // 개인정보 · 약관 동의는 즉시 파기하지 않는다 — 14일 보관 뒤 CreatorRejectionPurgeScheduler 가 파기한다(B-8 · 2026-11-10).
 
@@ -410,24 +397,69 @@ public class CreatorApplicationService {
                 .build());
     }
 
-    /** 반려 통지 메일 결과 기록(58 계획 5-24) — 기록이 실패해도 반려는 이미 커밋됐다. */
+    /** 신청자에게 보낼 사유(AF-24) — 「기타」면 필수, 다른 사유면 받지 않는다(정형 라벨이 나간다). */
+    private static String resolveApplicantNotice(CreatorRejectionReasonType reasonType, String applicantNotice) {
+        boolean blank = applicantNotice == null || applicantNotice.isBlank();
+        if (reasonType != CreatorRejectionReasonType.OTHER) {
+            if (!blank) {
+                throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE, "신청자에게 보낼 사유는 「기타」를 골랐을 때만 적을 수 있습니다.");
+            }
+            return null;
+        }
+        if (blank) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE, "신청자에게 보낼 사유를 입력해 주세요.");
+        }
+        return applicantNotice.strip();
+    }
+
+    private CreatorRejectionNotice rejectionNotice(CreatorApplication application, CreatorRejectionReasonType reasonType,
+                                                   String applicantNotice, LocalDate rejectedOn) {
+        return CreatorRejectionNotice.of(reasonType, applicantNotice, applicantName(application), rejectedOn,
+                mailLinks.studioLogin());
+    }
+
+    /** 메일에서 부르는 이름 — 활동명(소비자 계정 닉네임), 없으면 본인인증 실명. */
+    private static String applicantName(CreatorApplication application) {
+        String nickname = application.getUser().getNickname();
+        if (nickname != null && !nickname.isBlank()) {
+            return nickname;
+        }
+        return application.getRealName() == null || application.getRealName().isBlank() ? "신청자" : application.getRealName();
+    }
+
+    /** 심사 결과 메일(AF-26) — 신청서의 업무 이메일로, 커밋된 뒤 보내고 성공 · 실패를 신청 행에 남긴다. */
+    private void sendResultMail(CreatorApplication application, OnboardingMail mail) {
+        String to = application.getBusinessEmail();
+        if (to == null || to.isBlank()) {
+            return;
+        }
+        Long id = application.getId();
+        AfterCommit.run(() -> {
+            var sending = mailService.sendOnboardingResult(to, mail);
+            if (sending != null) {
+                sending.whenComplete((ignored, error) -> recordNoticeMail(id, error));
+            }
+        });
+    }
+
+    /** 심사 결과 메일 기록(58 계획 5-24) — 기록이 실패해도 심사는 이미 커밋됐다. */
     private void recordNoticeMail(Long applicationId, Throwable error) {
         try {
             if (error == null) {
                 creatorApplicationRepository.markNoticeMailSent(applicationId, LocalDateTime.now());
             } else {
-                log.warn("[입점 반려] 통지 메일 실패 - applicationId: {}", applicationId, error);
+                log.warn("[입점 심사] 결과 메일 실패 - applicationId: {}", applicationId, error);
                 creatorApplicationRepository.markNoticeMailFailed(applicationId, LocalDateTime.now());
             }
         } catch (RuntimeException e) {
-            log.error("[입점 반려] 통지 메일 결과 기록 실패 - applicationId: {}", applicationId, e);
+            log.error("[입점 심사] 결과 메일 기록 실패 - applicationId: {}", applicationId, e);
         }
     }
 
     /** 어드민 C1 「신청자 통지 미리보기」 — 실제 발송과 같은 템플릿. 반려일은 오늘. */
     @Transactional(readOnly = true)
-    public CreatorRejectionNotice previewRejectionNotice(Long applicationId,
-                                                         showroomz.api.admin.creator.type.CreatorRejectionReasonType reasonType) {
+    public CreatorRejectionNotice previewRejectionNotice(Long applicationId, CreatorRejectionReasonType reasonType,
+                                                         String applicantNotice) {
         CreatorApplication application = creatorApplicationRepository.findById(applicationId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.APPLICATION_NOT_FOUND));
         if (application.getStatus() != CreatorApplicationStatus.PENDING) {
@@ -436,7 +468,8 @@ public class CreatorApplicationService {
         if (reasonType == null) {
             throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE, "반려 사유를 선택해 주세요.");
         }
-        return CreatorRejectionNotice.of(reasonType, KstDates.today());
+        // 「기타」인데 아직 적지 않았으면 「기타」로 보인다 — 반려 처리는 막힌다.
+        return rejectionNotice(application, reasonType, applicantNotice, KstDates.today());
     }
 
     private String resolveProcessorEmail(Long adminUserId) {

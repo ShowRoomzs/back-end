@@ -13,8 +13,8 @@ import lombok.NoArgsConstructor;
  * <p>요약(작성 화면 카드)과 전문(모달 C5)을 「같은 행에서」 파생시킨다(설계서 4-6).
  * 두 목록을 따로 관리하면 현재 시안의 요약 11개 ↔ 전문 9조 같은 어긋남이 또 생긴다.
  *
- * <p>전문이 아직 없는 조항(단독 판매·샘플 제공)은 {@code fullTitle}·{@code fullBody}가 null이다.
- * 기획·법률 확정 전까지 없는 문안을 지어내지 않는다(설계서 미결 #5).
+ * <p>버전 1.6(계약서 양식 v1.6)부터 전문은 28개 조가 모두 있고, 요약은 18줄이다 — 여러 조를 묶은 요약은 앞 조의 행에 적고 나머지 조는
+ * {@code summaryTitle} · {@code summaryDescription} 이 null 이다(AG-22). 버전 1.0 에는 전문이 null 인 조항이 있다.
  */
 @Entity
 @Table(name = "contract_clause")
@@ -39,10 +39,10 @@ public class ContractClause {
     @Column(name = "sort_order", nullable = false)
     private Integer sortOrder;
 
-    @Column(name = "summary_title", nullable = false, length = 100)
+    @Column(name = "summary_title", length = 100)
     private String summaryTitle;
 
-    @Column(name = "summary_description", nullable = false, length = 500)
+    @Column(name = "summary_description", length = 500)
     private String summaryDescription;
 
     @Column(name = "full_title", length = 100)

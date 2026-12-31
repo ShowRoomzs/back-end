@@ -1,5 +1,6 @@
 package showroomz.api.creator.home.service;
 
+import showroomz.domain.groupbuy.service.GroupBuyPostDeadline;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -87,8 +88,10 @@ public class CreatorHomeTodoBuilder {
     private final GroupBuyExtensionRequestRepository extensionRequestRepository;
     private final GroupBuyRepository groupBuyRepository;
     private final GroupBuyPostRepository groupBuyPostRepository;
+    private final showroomz.domain.groupbuy.repository.GroupBuyPostRevisionRepository groupBuyPostRevisionRepository;
     private final ConnectionRepository connectionRepository;
     private final MemberProperties memberProperties;
+    private final GroupBuyPostDeadline postDeadline;
     private final SettlementAdjustmentReader adjustmentReader;
     private final ConnectionRequestRepository connectionRequestRepository;
     private final ProposalSendRepository proposalSendRepository;
@@ -107,7 +110,7 @@ public class CreatorHomeTodoBuilder {
         for (GroupBuyExtensionRequest request : extensionRequestRepository.findPendingForCreator(creator.getId(), now)) {
             dated.add(new Dated(request.getGroupBuy().getEndAt(), extensionRespond(request, suspended)));
         }
-        postTodos(creator.getId(), suspended && memberProperties.getSanction().isBlockGroupBuyPost(), dated, undated);
+        postTodos(creator.getId(), suspended && memberProperties.getSanction().isBlockGroupBuyPost(), now, dated, undated);
         for (Dated adjustment : adjustmentResponds(creator.getId())) {
             dated.add(adjustment);
         }
@@ -243,7 +246,15 @@ public class CreatorHomeTodoBuilder {
 
     // ------------------------------------------------------------------ 공구 게시물
 
-    private void postTodos(Long creatorId, boolean postBlocked, List<Dated> dated, List<CreatorHomeDto.Todo> undated) {
+    /** 게시물을 쓰거나 다시 올려야 하는 준비중 공구인가 — 홈 달력도 이 판정을 쓴다. */
+    static boolean needsPost(GroupBuy groupBuy, GroupBuyPostStatus postStatus) {
+        return groupBuy.getStatus() == GroupBuyStatus.PREPARING && (postStatus == GroupBuyPostStatus.NOT_WRITTEN
+                || postStatus == GroupBuyPostStatus.WRITING || postStatus == GroupBuyPostStatus.REJECTED);
+    }
+
+    /** 작성 · 재등록의 기한은 등록 마감일 23:59 — 마감이 지나면 할 일에서 뺀다(1226 AK-7). */
+    private void postTodos(Long creatorId, boolean postBlocked, LocalDateTime now, List<Dated> dated,
+                           List<CreatorHomeDto.Todo> undated) {
         List<GroupBuy> groupBuys = groupBuyRepository.findByCreatorAndStatuses(creatorId, POST_TODO_STATUSES);
         if (groupBuys.isEmpty()) {
             return;
@@ -255,20 +266,24 @@ public class CreatorHomeTodoBuilder {
             GroupBuyPostStatus postStatus = GroupBuyPostStatus.of(posts.get(groupBuy.getId()), groupBuy);
             String name = groupBuy.getContract().getTitle();
             CreatorHomeDto.Target target = new CreatorHomeDto.Target("GROUP_BUY", groupBuy.getId());
-            String openLabel = "오픈 " + KstDates.toKst(groupBuy.getStartAt()).format(MONTH_DAY);
-            if (groupBuy.getStatus() == GroupBuyStatus.PREPARING
-                    && (postStatus == GroupBuyPostStatus.NOT_WRITTEN || postStatus == GroupBuyPostStatus.WRITING)) {
-                // dueAt = 오픈일 — 재등록 카드와 같다. 제출 마감 규칙은 없어 달력에는 넣지 않는다(55 계획서 S10 · 시안 「카드에는 오픈일」).
-                dated.add(new Dated(groupBuy.getStartAt(), new CreatorHomeDto.Todo(GROUP_BUY_POST_WRITE,
-                        groupBuy.getStartAt(), openLabel,
+            if (needsPost(groupBuy, postStatus)) {
+                LocalDateTime dueAt = postDeadline.dueAt(groupBuy);
+                if (dueAt.isBefore(now)) {
+                    continue;
+                }
+                String dueLabel = "등록 마감 " + KstDates.toKst(dueAt).format(MONTH_DAY);
+                boolean rejected = postStatus == GroupBuyPostStatus.REJECTED;
+                dated.add(new Dated(dueAt, rejected ? new CreatorHomeDto.Todo(GROUP_BUY_POST_RESUBMIT,
+                        dueAt, dueLabel, "게시물 재등록 · " + name,
+                        "운영팀이 게시물을 반려했어요 · 사유를 확인하고 다시 등록해 주세요", "수정하기", target,
+                        postBlocked ? new CreatorHomeDto.Blocked("정지 해제 후 재등록할 수 있어요") : null, null)
+                        : new CreatorHomeDto.Todo(GROUP_BUY_POST_WRITE, dueAt, dueLabel,
                         "공구 게시물 작성 · " + name, "오픈 전에 게시물을 등록하면 운영팀 검토 후 공개돼요", "작성하기", target,
                         postBlocked ? new CreatorHomeDto.Blocked("정지 해제 후 등록할 수 있어요") : null, null)));
-            } else if (groupBuy.getStatus() == GroupBuyStatus.PREPARING && postStatus == GroupBuyPostStatus.REJECTED) {
-                dated.add(new Dated(groupBuy.getStartAt(), new CreatorHomeDto.Todo(GROUP_BUY_POST_RESUBMIT,
-                        groupBuy.getStartAt(), openLabel, "게시물 재등록 · " + name,
-                        "운영팀이 게시물을 반려했어요 · 사유를 확인하고 다시 등록해 주세요", "수정하기", target,
-                        postBlocked ? new CreatorHomeDto.Blocked("정지 해제 후 재등록할 수 있어요") : null, null)));
-            } else if (groupBuy.getStatus() != GroupBuyStatus.PREPARING && postStatus == GroupBuyPostStatus.EXPOSURE_SUSPENDED) {
+            } else if (groupBuy.getStatus() != GroupBuyStatus.PREPARING && postStatus == GroupBuyPostStatus.EXPOSURE_SUSPENDED
+                    && !posts.get(groupBuy.getId()).isFixPending(groupBuyPostRevisionRepository.findLastRevisionNo(
+                    posts.get(groupBuy.getId()).getPostId()))) {
+                // 고친 뒤 운영팀 확인을 기다리는 동안은 할 일이 아니다 — 노출 중지가 유지되면 다시 올라온다(1226 AG-7).
                 undated.add(new CreatorHomeDto.Todo(GROUP_BUY_POST_HIDDEN_FIX, null, null, "노출 중지 게시물 수정 · " + name,
                         "운영팀이 게시물을 숨겼어요 · 사유를 확인하고 수정해 주세요", "수정하기", target, null, null));
             }
@@ -293,9 +308,11 @@ public class CreatorHomeTodoBuilder {
         String title = "연결 요청 · " + names + (count > 2 ? " 외 " + (count - 2) + "곳" : "");
         List<ConnectionRequest> withProposal = connectionRequestRepository.findByCreator_IdAndStatus(creator.getId(),
                         ConnectionRequestStatus.PENDING).stream()
-                .filter(r -> r.getProposalSendId() != null && r.getReplyDeadlineAt() != null && !r.getReplyDeadlineAt().isBefore(now))
+                .filter(r -> r.getProposalSendId() != null
+                        && (r.getReplyDeadlineAt() == null || !r.getReplyDeadlineAt().isBefore(now)))
                 .toList();
-        LocalDateTime earliest = withProposal.stream().map(ConnectionRequest::getReplyDeadlineAt).min(Comparator.naturalOrder())
+        LocalDateTime earliest = withProposal.stream().map(ConnectionRequest::getReplyDeadlineAt)
+                .filter(Objects::nonNull).min(Comparator.naturalOrder())
                 .orElse(null);
         Map<String, Object> extra = new LinkedHashMap<>();
         extra.put("count", count);
@@ -305,7 +322,8 @@ public class CreatorHomeTodoBuilder {
         }
         return new CreatorHomeDto.Todo(CONNECTION_REQUESTS, null,
                 earliest == null ? null : "회신 기한 " + KstDates.toKst(earliest).format(MONTH_DAY), title,
-                earliest == null ? "브랜드가 연결을 요청했어요 · 수락하면 계약을 받을 수 있어요"
+                withProposal.isEmpty() ? "브랜드가 연결을 요청했어요 · 수락하면 계약을 받을 수 있어요"
+                        : earliest == null ? "브랜드가 연결을 요청했어요 · 제안서가 함께 온 요청은 마감 전까지 답해 주세요"
                         : "브랜드가 연결을 요청했어요 · 제안서가 함께 온 요청은 기한 안에 답해 주세요",
                 "요청 보기",
                 new CreatorHomeDto.Target("CONNECTION_REQUESTS", null),
@@ -324,14 +342,14 @@ public class CreatorHomeTodoBuilder {
         if (sends.isEmpty()) {
             return List.of();
         }
-        Map<Long, String> titles = proposalSnapshotRepository.findAllById(sends.stream().map(ProposalSend::getSnapshotId)
+        Map<Long, String> names = proposalSnapshotRepository.findAllById(sends.stream().map(ProposalSend::getSnapshotId)
                         .filter(Objects::nonNull).distinct().toList()).stream()
-                .collect(Collectors.toMap(ProposalSnapshot::getId, ss -> ProposalSnapshotFactory.read(ss).title()));
+                .collect(Collectors.toMap(ProposalSnapshot::getId, ss -> ProposalSnapshotFactory.read(ss).name()));
         Map<Long, String> brands = marketRepository.findAllById(sends.stream().map(ProposalSend::getMarketId).distinct().toList())
                 .stream().collect(Collectors.toMap(Market::getId, Market::getMarketName));
         List<Dated> cards = new ArrayList<>();
         for (ProposalSend send : sends) {
-            String title = titles.getOrDefault(send.getSnapshotId(), "제안서");
+            String name = names.getOrDefault(send.getSnapshotId(), "제안서");
             String brandName = brands.get(send.getMarketId());
             Map<String, Object> extra = new LinkedHashMap<>();
             extra.put("proposalSendId", send.getId());
@@ -342,9 +360,11 @@ public class CreatorHomeTodoBuilder {
                 extra.put("acceptBlockedMessage", PROPOSAL_ACCEPT_BLOCKED);
             }
             cards.add(new Dated(send.getReplyDeadlineAt(), new CreatorHomeDto.Todo(PROPOSAL_RESPOND, send.getReplyDeadlineAt(),
-                    send.getReplyDeadlineAt() == null ? null : "회신 기한 " + KstDates.toKst(send.getReplyDeadlineAt()).format(MONTH_DAY),
-                    "제안 답하기 · " + title,
-                    (brandName == null ? "브랜드" : brandName + " 브랜드") + "가 공구를 제안했어요 · 기한이 지나면 자동으로 마감돼요",
+                    send.getReplyDeadlineAt() != null ? "회신 기한 " + KstDates.toKst(send.getReplyDeadlineAt()).format(MONTH_DAY)
+                            : send.isReplyUntilClosed() ? "마감 전까지" : null,
+                    "제안 답하기 · " + name,
+                    (brandName == null ? "브랜드" : brandName + " 브랜드") + "가 공구를 제안했어요 · "
+                            + (send.isReplyUntilClosed() ? "브랜드가 마감하기 전까지 답해 주세요" : "기한이 지나면 자동으로 마감돼요"),
                     "제안서 보기", new CreatorHomeDto.Target("THREAD", send.getThreadId()), null, extra)));
         }
         return cards;

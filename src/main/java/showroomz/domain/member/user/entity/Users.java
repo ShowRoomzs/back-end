@@ -109,6 +109,13 @@ public class Users {
     @Column(name = "MARKETING_AGREE_CHANGED_AT")
     private LocalDateTime marketingAgreeChangedAt;
 
+    /** [선택] 마케팅 목적의 개인정보 수집 및 이용 동의(1226 AF-53 · V261) — 광고성 정보 수신과 따로 받고 따로 철회한다. */
+    @Column(name = "MARKETING_PRIVACY_AGREE", nullable = false)
+    private boolean marketingPrivacyAgree;
+
+    @Column(name = "MARKETING_PRIVACY_AGREE_CHANGED_AT")
+    private LocalDateTime marketingPrivacyAgreeChangedAt;
+
     /** 마케팅 수신 동의 2년 재확인 통지(정보통신망법 시행령 제62조의3) — 마지막 통지 시각. 동의 · 통지 중 늦은 날부터 다시 2년을 센다. */
     @Column(name = "marketing_consent_noticed_at")
     private LocalDateTime marketingConsentNoticedAt;
@@ -235,6 +242,16 @@ public class Users {
         return true;
     }
 
+    /** 마케팅 목적의 개인정보 수집 및 이용 동의 · 철회 — 값이 바뀐 경우에만 시각을 남기고 true. */
+    public boolean updateMarketingPrivacyAgree(boolean agree, LocalDateTime now) {
+        if (this.marketingPrivacyAgree == agree) {
+            return false;
+        }
+        this.marketingPrivacyAgree = agree;
+        this.marketingPrivacyAgreeChangedAt = now;
+        return true;
+    }
+
     /** 2년 재확인 통지를 보냈다 — 다음 통지는 이 시각부터 2년 뒤다. */
     public void markMarketingConsentNoticed(LocalDateTime now) {
         this.marketingConsentNoticedAt = now;
@@ -296,6 +313,7 @@ public class Users {
         this.refundAccount = null;
         this.marketingAgree = false;
         this.marketingAgreeChangedAt = LocalDateTime.now();
+        updateMarketingPrivacyAgree(false, LocalDateTime.now());
     }
 
     public void updateAdminMemo(String adminMemo) {

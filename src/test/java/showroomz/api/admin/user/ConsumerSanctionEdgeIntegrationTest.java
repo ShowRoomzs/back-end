@@ -163,8 +163,8 @@ class ConsumerSanctionEdgeIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("정지 소명 문의는 내용만 고칠 수 있고, 정지가 풀린 뒤에도 답변 전이면 고칠 수 있다")
-    void appealCanBeEditedEvenAfterRelease() throws Exception {
+    @DisplayName("정지 소명 문의는 내용만 고칠 수 있고, 운영자가 정지를 풀면 결과 답변이 달려 더는 고칠 수 없다(1226 AJ-2)")
+    void appealIsAnsweredOnRelease() throws Exception {
         suspend(mia).andExpect(status().isOk());
         JsonNode created = objectMapper.readTree(mockMvc.perform(post("/v1/user/inquiries")
                         .contentType(MediaType.APPLICATION_JSON).header(HttpHeaders.AUTHORIZATION, miaToken)
@@ -176,12 +176,15 @@ class ConsumerSanctionEdgeIntegrationTest extends IntegrationTestSupport {
         updateInquiry(inquiryId, "{\"type\":\"SERVICE\",\"content\":\"유형을 바꿔 봅니다\"}")
                 .andExpect(status().isBadRequest());
 
+        updateInquiry(inquiryId, "{\"type\":\"ACCOUNT\",\"content\":\"주문 내역을 다시 확인해 주세요\"}")
+                .andExpect(status().is2xxSuccessful());
+
         mockMvc.perform(post(ADMIN + "/" + mia.getId() + "/release").contentType(MediaType.APPLICATION_JSON)
                         .header(HttpHeaders.AUTHORIZATION, adminToken).content("{\"reason\":\"RESOLVED\"}"))
                 .andExpect(status().isOk());
 
-        updateInquiry(inquiryId, "{\"type\":\"ACCOUNT\",\"content\":\"주문 내역을 다시 확인해 주세요\"}")
-                .andExpect(status().is2xxSuccessful());
+        updateInquiry(inquiryId, "{\"type\":\"ACCOUNT\",\"content\":\"답변 뒤에 고쳐 봅니다\"}")
+                .andExpect(status().isBadRequest());
         mockMvc.perform(get("/v1/user/inquiries/" + inquiryId).header(HttpHeaders.AUTHORIZATION, miaToken))
                 .andExpect(jsonPath("$.content").value("주문 내역을 다시 확인해 주세요"))
                 .andExpect(jsonPath("$.typeName").value("계정 이용 정지"));

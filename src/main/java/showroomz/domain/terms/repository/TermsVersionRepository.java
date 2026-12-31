@@ -27,6 +27,16 @@ public interface TermsVersionRepository extends JpaRepository<TermsVersion, Long
 
     List<TermsVersion> findAllByDocumentId(Long documentId);
 
+    /**
+     * 시행 예정 버전의 등록 취소(68 계획 · AJ-9) — 시행일 00:00(KST) 전이고 아직 시행 예정일 때만. 먼저 온 한 번만 바뀐다.
+     */
+    @org.springframework.data.jpa.repository.Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE TermsVersion v SET v.status = showroomz.domain.terms.type.TermsVersionStatus.CANCELED, "
+            + "v.canceledBy = :operatorId, v.canceledAt = :now "
+            + "WHERE v.id = :id AND v.status = showroomz.domain.terms.type.TermsVersionStatus.SCHEDULED AND v.effectiveDate > :today")
+    int cancelScheduled(@Param("id") Long id, @Param("operatorId") Long operatorId,
+                        @Param("now") java.time.LocalDateTime now, @Param("today") java.time.LocalDate today);
+
     boolean existsByDocumentIdAndVersionNumber(Long documentId, String versionNumber);
 
     /** 시행 전환 배치 — 시행일이 도래한 시행 예정 버전 (기획 §21-6) */

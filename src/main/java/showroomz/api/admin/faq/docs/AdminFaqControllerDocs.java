@@ -19,7 +19,6 @@ import showroomz.api.admin.faq.dto.AdminFaqRegisterRequest;
 import showroomz.api.admin.faq.dto.AdminFaqUpdateRequest;
 import showroomz.api.admin.faq.dto.FaqReorderRequest;
 import showroomz.api.app.auth.DTO.ErrorResponse;
-import showroomz.global.dto.PagingRequest;
 
 @Tag(name = "Admin - FAQ", description = "관리자 FAQ 관리 API")
 public interface AdminFaqControllerDocs {
@@ -226,8 +225,8 @@ public interface AdminFaqControllerDocs {
             description = "관리자가 FAQ 목록을 조회합니다.\n\n" +
                     "**카테고리 조회:**\n" +
                     "- 카테고리 값(`category`)은 Common API `GET /v1/common/faqs/categories`를 사용해 조회하세요.\n\n" +
-                    "**필터 조건:** 카테고리 탭, 질문 검색 (복합 적용 가능)\n\n" +
-                    "**정렬:** 카테고리 노출 순서 → 카테고리 내 노출 순서(displayOrder) 오름차순\n\n" +
+                    "**필터 조건:** 카테고리 탭, 질문 · 답변 검색 (복합 적용 가능)\n\n" +
+                    "**정렬:** 카테고리 노출 순서 → 카테고리 내 노출 순서(displayOrder) 오름차순. **쪽 나눔 없이 모두** 내려 준다\n\n" +
                     "**응답:** `content`(목록) · `pageInfo`(`totalResults` = 툴바의 '총 N건') · " +
                     "`categoryCounts`(카테고리 탭 건수 — 전체 + 5종, 검색어가 있으면 검색 결과 기준)\n\n" +
                     "**권한:** ADMIN\n" +
@@ -264,23 +263,12 @@ public interface AdminFaqControllerDocs {
             ),
             @Parameter(
                     name = "keyword",
-                    description = "질문 키워드 필터 (부분 일치, 대소문자 무시)",
+                    description = "질문 · 답변 검색 (부분 일치, 대소문자 무시)",
                     example = "배송"
-            ),
-            @Parameter(
-                    name = "page",
-                    description = "페이지 번호 (1부터 시작)",
-                    example = "1"
-            ),
-            @Parameter(
-                    name = "size",
-                    description = "페이지당 항목 수 (어드민 표시 건수 드롭다운: 20 / 50 / 100)",
-                    example = "20"
             )
     })
     ResponseEntity<AdminFaqPageResponse> getFaqs(
-            @Parameter(hidden = true) AdminFaqListRequest request,
-            @Parameter(hidden = true) PagingRequest pagingRequest
+            @Parameter(hidden = true) AdminFaqListRequest request
     );
 
     @Operation(

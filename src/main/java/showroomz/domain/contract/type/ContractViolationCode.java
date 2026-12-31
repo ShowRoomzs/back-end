@@ -75,7 +75,9 @@ public enum ContractViolationCode {
     POST_RETENTION_INVALID("POST_RETENTION_INVALID", ContractViolationKind.RULE, "게시 유지 기간은 30일 · 60일 · 90일 중에서 골라 주세요."),
 
     /** 계약서 제12조(ⓗ) — 제공 / 제공 안 함. */
-    SAMPLE_PROVIDED_REQUIRED("SAMPLE_PROVIDED_REQUIRED", ContractViolationKind.REQUIRED, "샘플 제공 여부를 선택해 주세요.");
+    SAMPLE_PROVIDED_REQUIRED("SAMPLE_PROVIDED_REQUIRED", ContractViolationKind.REQUIRED, "샘플 제공 여부를 선택해 주세요."),
+    /** 제12조 비용(결정 7-111) — 유료를 골랐는데 1원 이상 금액이 없다. */
+    SAMPLE_FEE_REQUIRED("SAMPLE_FEE_REQUIRED", ContractViolationKind.REQUIRED, "샘플 비용을 1원 이상 입력해 주세요.");
 
     private final String code;
     private final ContractViolationKind kind;

@@ -372,6 +372,17 @@ public class Settlement {
         return evidenceType != null ? evidenceType : SettlementEvidenceType.of(creatorBusinessType, creatorTaxType);
     }
 
+    /** 브랜드 입금 금액(AI-31) = 브랜드 몫 + 원천징수액 — 브랜드 지급 행 금액. 열을 따로 두지 않는다. */
+    public long getBrandDepositAmount() {
+        return brandPayoutAmount + withholdingAmount;
+    }
+
+    /** 원천징수 세율을 지급일 기준으로 바꾼다(AI-29) — 금액은 호출자가 {@link #applyAmounts}로 함께 넣는다. */
+    public void applyWithholdingRates(java.math.BigDecimal incomeRate, java.math.BigDecimal localRate) {
+        this.withholdingIncomeRate = incomeRate;
+        this.withholdingLocalRate = localRate;
+    }
+
     /** 「차감 전 브랜드 수취액」 — 열을 따로 두지 않는다(1-2 · 07b D3-b). */
     public long getBrandPayoutBeforeClawback() {
         return brandPayoutAmount + brandClawbackAmount;

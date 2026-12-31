@@ -185,7 +185,7 @@ class SellerPerformanceListIntegrationTest extends SettlementTestSupport {
         confirmedGroup(serumVariant, 1);
         endGroupBuy();
 
-        // GB4 — 분배 실패(= 지급 완료) · 세럼 구매확정 1(남성) + 직권 취소 3
+        // GB4 — 지급 실패(= 지급 완료) · 세럼 구매확정 1(남성) + 직권 취소 3
         GroupBuy gb4 = openNextGroupBuy(creator);
         reassign(confirmedGroup(serumVariant, 1), male);
         for (int i = 0; i < 3; i++) {
@@ -229,7 +229,7 @@ class SellerPerformanceListIntegrationTest extends SettlementTestSupport {
 
         // LS-03 상태 필터
         assertThat(ids(PERF + "/group-buys?status=AGGREGATING")).containsExactly(s.gb3().getId());
-        // 분배 실패는 지급 완료로 접지 않는다(2026-11-10) — 따로 고른다.
+        // 지급 실패는 지급 완료로 접지 않는다(2026-11-10) — 따로 고른다.
         assertThat(ids(PERF + "/group-buys?status=PAID")).containsExactly(s.gb2().getId());
         assertThat(ids(PERF + "/group-buys?status=PAYOUT_FAILED")).containsExactly(s.gb4().getId());
         assertThat(ids(PERF + "/group-buys?status=PAID&status=PAYOUT_FAILED")).containsExactly(s.gb4().getId(), s.gb2().getId());
@@ -308,9 +308,9 @@ class SellerPerformanceListIntegrationTest extends SettlementTestSupport {
         JsonNode summary = json(sellerGet(PERF + "/summary").andExpect(status().isOk()));
         assertThat(summary.at("/population/statuses").toString()).isEqualTo("[\"PAYOUT_SCHEDULED\",\"PAID\",\"PAYOUT_FAILED\"]");
         assertThat(summary.at("/population/status").isMissingNode()).isTrue(); // 55 계획서 P1 — status 는 없어졌다
-        assertThat(summary.at("/population/count").asLong()).isEqualTo(2); // GB2 지급 완료 + GB4 분배 실패
+        assertThat(summary.at("/population/count").asLong()).isEqualTo(2); // GB2 지급 완료 + GB4 지급 실패
         assertThat(summary.at("/population/breakdown/PAYOUT_SCHEDULED").asLong()).isZero();
-        // 분배 실패는 지급 완료로 접지 않는다(2026-11-10) — 모집단에는 그대로 든다.
+        // 지급 실패는 지급 완료로 접지 않는다(2026-11-10) — 모집단에는 그대로 든다.
         assertThat(summary.at("/population/breakdown/PAID").asLong()).isEqualTo(1);
         assertThat(summary.at("/population/breakdown/PAYOUT_FAILED").asLong()).isEqualTo(1);
         assertThat(summary.at("/statusCounts/AGGREGATING").asLong()).isEqualTo(1);
@@ -356,10 +356,10 @@ class SellerPerformanceListIntegrationTest extends SettlementTestSupport {
     }
 
     @Test
-    @DisplayName("55 계획서 P1 · D3 KPI 모집단 — 지급 예정 1 + 분배 실패 1 = 정산 2건 · 내역 · 정산 확인 중 · 조정 협의는 빠진다")
+    @DisplayName("55 계획서 P1 · D3 KPI 모집단 — 지급 예정 1 + 지급 실패 1 = 정산 2건 · 내역 · 정산 확인 중 · 조정 협의는 빠진다")
     void summaryPopulationScope() throws Exception {
         Seeded s = seedFour(false);
-        // GB2 지급 완료 → 지급 예정 · GB4 분배 실패(= 지급 완료) · GB1 정산 확인 중 · GB3 집계 중
+        // GB2 지급 완료 → 지급 예정 · GB4 지급 실패(= 지급 완료) · GB1 정산 확인 중 · GB3 집계 중
         jdbc.update("UPDATE settlement SET status = 'PAYOUT_SCHEDULED' WHERE settlement_id = ?", s.s2().getId());
 
         JsonNode summary = json(sellerGet(PERF + "/summary").andExpect(status().isOk()));

@@ -12,7 +12,7 @@ import lombok.Getter;
 public enum ProductInquiryRejectReason {
 
     NOT_QUALIFYING("삭제 기준에 해당하지 않음"),
-    INSUFFICIENT_EVIDENCE("근거 부족 — 사실관계 확인 불가"),
+    INSUFFICIENT_EVIDENCE("근거 부족"),
     NORMAL_INQUIRY("정상적인 상품 문의"),
     ETC("기타(직접 입력)");
 

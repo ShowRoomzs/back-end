@@ -70,6 +70,10 @@ public class ProposalSend extends BaseTimeEntity {
     @Column(name = "reply_deadline_at")
     private LocalDateTime replyDeadlineAt;
 
+    /** 회신 기한 「링크를 닫을 때까지」로 보낸 건 — 공용 링크를 닫을 때 이 표시가 있는 건만 마감한다(기한 없이 저장된 옛 건과 구분). */
+    @Column(name = "reply_until_closed", nullable = false)
+    private boolean replyUntilClosed;
+
     @Column(name = "sent_at", nullable = false)
     private LocalDateTime sentAt;
 
@@ -118,43 +122,14 @@ public class ProposalSend extends BaseTimeEntity {
         return "C:" + creatorId;
     }
 
-    public static String handleKey(String handle) {
-        return "H:" + handle;
-    }
-
-    public static String userKey(Long userId) {
-        return "U:" + userId;
-    }
-
-    /** 입점 인플루언서에게(연결 요청 · 대화방). */
+    /** 입점 인플루언서에게(연결 요청 · 대화방 · 공용 링크로 수락). 아이디에게 보낸 건 · 신청자 건은 1230 이전 기록으로만 있다. */
     public static ProposalSend toCreator(Proposal proposal, Long snapshotId, Long creatorId, ProposalSendChannel channel,
                                          LocalDateTime replyDeadlineAt, LocalDateTime now) {
         ProposalSend s = base(proposal, snapshotId, channel, now);
         s.creatorId = creatorId;
         s.recipientKey = creatorKey(creatorId);
         s.replyDeadlineAt = replyDeadlineAt;
-        return s;
-    }
-
-    /** 미가입 아이디에게(PDF · 링크 · 안내문). */
-    public static ProposalSend toHandle(Proposal proposal, Long snapshotId, String handle, ProposalSendChannel channel,
-                                        String message, LocalDateTime replyDeadlineAt, LocalDateTime now) {
-        ProposalSend s = base(proposal, snapshotId, channel, now);
-        s.recipientHandle = handle;
-        s.recipientKey = handleKey(handle);
-        s.message = message;
-        s.replyDeadlineAt = replyDeadlineAt;
-        return s;
-    }
-
-    /** 공용 링크로 들어온 사용자(신청 · 로그인한 때 생김). */
-    public static ProposalSend toPublicApplicant(Proposal proposal, Long snapshotId, Long userId, String message,
-                                                 LocalDateTime replyDeadlineAt, LocalDateTime now) {
-        ProposalSend s = base(proposal, snapshotId, ProposalSendChannel.PUBLIC_LINK, now);
-        s.applicantUserId = userId;
-        s.recipientKey = userKey(userId);
-        s.message = message;
-        s.replyDeadlineAt = replyDeadlineAt;
+        s.replyUntilClosed = proposal.isReplyUntilClosed();
         return s;
     }
 
@@ -209,14 +184,6 @@ public class ProposalSend extends BaseTimeEntity {
         this.inviteLinkId = inviteLinkId;
     }
 
-    /** 미가입 탭에서 같은 사람에게 다시 누름 — 행은 하나 · 보낸 방법은 마지막 것 · 보낸 날은 처음 것(0-3). 사본 · 메시지는 마지막 것. */
-    public void resend(Long snapshotId, ProposalSendChannel channel, String message, LocalDateTime now) {
-        this.snapshotId = snapshotId;
-        this.channel = channel;
-        this.message = message;
-        this.lastSentAt = now;
-    }
-
     public void accept(LocalDateTime now) {
         requireWaiting();
         this.status = ProposalSendStatus.ACCEPTED;
@@ -243,39 +210,13 @@ public class ProposalSend extends BaseTimeEntity {
         this.expiredAt = now;
     }
 
-    public void markLinkOpened(LocalDateTime now) {
-        if (status == ProposalSendStatus.PENDING) {
-            this.status = ProposalSendStatus.LINK_OPENED;
-            this.linkOpenedAt = now;
-        }
-    }
-
-    /** 그 링크로 스튜디오 신청을 냄 — 신청한 링크의 사본으로 바꾼다(6-1). */
-    public void markApplied(Long applicationId, Long userId, Long linkSnapshotId, LocalDateTime now) {
-        requireWaiting();
-        this.status = ProposalSendStatus.APPLIED;
-        this.appliedAt = now;
-        this.creatorApplicationId = applicationId;
-        this.applicantUserId = userId;
-        if (linkSnapshotId != null) {
-            this.snapshotId = linkSnapshotId;
-        }
-    }
-
-    /** 승인 · 로그인으로 입점 인플루언서가 됨 — 키를 {@code C:} 로 바꾸고, 신청 상태였으면 기다리는 중으로 돌리며 기한을 정한다(6-5). */
+    /** [옛 신청 건] 1230 이전에 신청한 사람이 승인됨 — 키를 {@code C:} 로 바꾸고 기다리는 중으로 돌린다(69 계획 Q3). */
     public void bindCreator(Long creatorId, LocalDateTime replyDeadlineAt) {
+        requireWaiting();
         this.creatorId = creatorId;
         this.recipientKey = creatorKey(creatorId);
-        if (status == ProposalSendStatus.APPLIED || status == ProposalSendStatus.LINK_OPENED) {
-            this.status = ProposalSendStatus.PENDING;
-        }
-        if (replyDeadlineAt != null) {
-            this.replyDeadlineAt = replyDeadlineAt;
-        }
-    }
-
-    public void bindApplicant(Long userId) {
-        this.applicantUserId = userId;
+        this.status = ProposalSendStatus.PENDING;
+        this.replyDeadlineAt = replyDeadlineAt;
     }
 
     private void requireWaiting() {

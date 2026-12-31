@@ -75,6 +75,16 @@ public class ChangeRequest extends BaseTimeEntity {
     @Column(name = "evidence_file_size", nullable = false)
     private Long evidenceFileSize;
 
+    /** 두 번째 증빙(통신판매업 신고증 · 1226 AF-22 · V260) — 통신판매업 신고번호를 새로 받는 요청만. 없으면 셋 다 null. */
+    @Column(name = "extra_evidence_file_url", length = 1024)
+    private String extraEvidenceFileUrl;
+
+    @Column(name = "extra_evidence_file_name")
+    private String extraEvidenceFileName;
+
+    @Column(name = "extra_evidence_file_size")
+    private Long extraEvidenceFileSize;
+
     @Column(name = "requested_at", nullable = false)
     private LocalDateTime requestedAt;
 
@@ -166,6 +176,17 @@ public class ChangeRequest extends BaseTimeEntity {
 
     public void attachRepresentativeBirthdate(String encrypted) {
         this.representativeBirthdateEnc = encrypted;
+    }
+
+    public void attachExtraEvidence(String fileUrl, String fileName, Long fileSize) {
+        this.extraEvidenceFileUrl = fileUrl;
+        this.extraEvidenceFileName = fileName;
+        this.extraEvidenceFileSize = fileSize;
+    }
+
+    /** 이 요청이 바꾸는 항목인가. */
+    public boolean changes(ChangeRequestField field) {
+        return items.stream().anyMatch(item -> item.getFieldKey() == field);
     }
 
     public void attachResidentNumber(String encrypted) {

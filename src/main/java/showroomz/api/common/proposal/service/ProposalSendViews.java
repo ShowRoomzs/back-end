@@ -46,9 +46,9 @@ public class ProposalSendViews {
     public ProposalSendDetailResponse detail(ProposalSend send, boolean forCreator, ProposalSendDetailResponse.Party recipient,
                                              ProposalSendDetailResponse.Party brand) {
         LocalDateTime now = LocalDateTime.now();
-        ProposalSnapshotContent content = content(send);
+        ProposalSnapshotContent content = content(send).withoutTitle();
         if (forCreator) {
-            content = withoutContact(content);
+            content = content.withoutContact();
         }
         ProposalSendStatus status = send.displayStatus(now);
         boolean inInbox = isAttachedToPendingRequest(send);
@@ -58,9 +58,9 @@ public class ProposalSendViews {
                 forCreator && status == ProposalSendStatus.PENDING && !inInbox && send.getThreadId() != null,
                 forCreator && status == ProposalSendStatus.PENDING && inInbox,
                 !forCreator && status.isWaiting() && !inInbox,
-                !forCreator && status == ProposalSendStatus.ACCEPTED);
+                !forCreator && status == ProposalSendStatus.ACCEPTED && !content.soldByExternalLink());
         return new ProposalSendDetailResponse(send.getId(), send.getProposalId(), status, send.getChannel(), send.getSentAt(),
-                send.getReplyDeadlineAt(), send.getStatusAt(), recipient, brand, send.getThreadId(), send.getConnectionRequestId(),
+                send.getReplyDeadlineAt(), send.isReplyUntilClosed(), send.getStatusAt(), recipient, brand, send.getThreadId(), send.getConnectionRequestId(),
                 attachments, content, actions);
     }
 
@@ -77,17 +77,12 @@ public class ProposalSendViews {
             Integer maxDiscount = items.stream().map(ProposalSnapshotContent.Item::discountRate).filter(Objects::nonNull)
                     .max(Integer::compare).orElse(null);
             ProposalSnapshotContent.Conditions cond = c == null ? null : c.conditions();
-            return new ProposalSendSummaryItem(s.getId(), s.getProposalId(), c == null ? null : c.title(), s.getSentAt(),
-                    s.getChannel(), s.displayStatus(now), s.getReplyDeadlineAt(), s.getStatusAt(), items.size(), minPrice,
+            return new ProposalSendSummaryItem(s.getId(), s.getProposalId(), c == null ? null : c.name(), c == null ? null : c.saleMethod(), s.getSentAt(),
+                    s.getChannel(), s.displayStatus(now), s.getReplyDeadlineAt(), s.isReplyUntilClosed(), s.getStatusAt(), items.size(), minPrice,
                     maxDiscount, cond == null ? null : cond.rewardRateMin(), cond == null ? null : cond.rewardRateMax(),
                     cond == null ? null : cond.fixedFeeAmount(), c == null ? null : ProposalCards.periodText(c),
                     cond == null || cond.sample() == null ? null : cond.sample().type(),
                     c == null || c.shipping() == null ? null : c.shipping().deliveryFee());
         }).toList();
-    }
-
-    static ProposalSnapshotContent withoutContact(ProposalSnapshotContent c) {
-        return new ProposalSnapshotContent(c.schemaVersion(), c.proposalId(), c.title(), c.replyDays(), null, c.brand(), c.items(),
-                c.priceNegotiable(), c.consumerBenefit(), c.conditions(), c.schedule(), c.content(), c.shipping(), c.note());
     }
 }

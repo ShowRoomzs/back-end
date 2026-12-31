@@ -24,6 +24,8 @@ public enum GroupBuyEventType {
     /** 공구 시작 · 게시물 노출 시작 — SYSTEM. */
     OPENED,
     POST_HIDDEN,
+    /** 고친 게시물을 확인하고 노출 중지를 이어 간다(1226 AG-7). */
+    POST_HIDE_KEPT,
     POST_UNHIDDEN,
     EXTENSION_REQUESTED,
     EXTENSION_ACCEPTED,

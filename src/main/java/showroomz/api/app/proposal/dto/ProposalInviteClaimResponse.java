@@ -3,16 +3,15 @@ package showroomz.api.app.proposal.dto;
 import io.swagger.v3.oas.annotations.media.Schema;
 import showroomz.domain.proposal.service.ProposalInviteService;
 
-@Schema(description = "초대 이어받기 결과(61 설계서 6-4 · 7-7)")
+@Schema(description = "로그인 뒤 수락 결과(69 계획 3-8)")
 public record ProposalInviteClaimResponse(
-        @Schema(description = "NEED_APPLICATION · APPLICATION_PENDING · REQUEST_CREATED · THREAD_CARD · REJECTED_RECENTLY · CLOSED")
+        @Schema(description = "ACCEPTED(연결과 수락이 끝남) · APPLICATION_PENDING(가입 심사 중 — 승인되면 수락) · NEED_APPLICATION(신청 필요) · CLOSED")
         ProposalInviteService.ClaimOutcome outcome,
-        @Schema(description = "REQUEST_CREATED") Long requestId,
-        @Schema(description = "THREAD_CARD") Long threadId,
-        @Schema(description = "THREAD_CARD") Long messageId,
-        @Schema(description = "NEED_APPLICATION · 전용 링크 — 스튜디오 아이디 미리 채움") String prefillAccountId) {
+        @Schema(description = "[ACCEPTED] 받은 제안 id", nullable = true) Long sendId,
+        @Schema(description = "[ACCEPTED] 브랜드와의 스레드", nullable = true) Long threadId,
+        @Schema(description = "[ACCEPTED] 제안서 카드 — 연결 첫 카드에 붙은 제안이면 null", nullable = true) Long messageId) {
 
     public static ProposalInviteClaimResponse of(ProposalInviteService.ClaimResult r) {
-        return new ProposalInviteClaimResponse(r.outcome(), r.requestId(), r.threadId(), r.messageId(), r.prefillAccountId());
+        return new ProposalInviteClaimResponse(r.outcome(), r.sendId(), r.threadId(), r.messageId());
     }
 }

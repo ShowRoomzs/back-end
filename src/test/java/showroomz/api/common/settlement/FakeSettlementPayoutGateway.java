@@ -233,7 +233,7 @@ public class FakeSettlementPayoutGateway implements SettlementPayoutGateway {
         remitAccounts.put(payee, RemittedAccount.of(bankCode, accountNumber));
     }
 
-    /** 다음 결과 조회에서 이 수취자 묶음이 분배 실패로 닫힌다. */
+    /** 다음 결과 조회에서 이 수취자 묶음이 지급 실패로 닫힌다. */
     public synchronized void failLookupFor(SettlementPayee payee, String code, String reason) {
         lookupScripts.put(payee, new Script(Outcome.FAILED, code, reason));
     }

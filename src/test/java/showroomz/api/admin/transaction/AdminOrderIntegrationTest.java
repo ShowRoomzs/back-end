@@ -167,9 +167,8 @@ class AdminOrderIntegrationTest extends OrderFlowTestSupport {
         assertThat(jdbc.queryForMap("SELECT opened_by, open_reason, fee_bearer FROM order_claim WHERE claim_id = ?", claimId))
                 .containsEntry("opened_by", "OPERATOR").containsEntry("open_reason", "구매확정 후 하자")
                 .containsEntry("fee_bearer", "SELLER");
-        assertThat(groupRow(group).get("confirm_paused_at")).isNotNull();
-        adminGet(ADMIN_ORDERS + "/" + group.getOrder().getId())
-                .andExpect(jsonPath("$.groups[0].purchaseConfirm.paused").value(true));
+        // 68 AH-22 — 구매확정 뒤에만 열리므로 멈출 구매확정이 없다.
+        assertThat(groupRow(group).get("confirm_paused_at")).isNull();
     }
 
     // ------------------------------------------------------------------ T5 탭
@@ -284,31 +283,8 @@ class AdminOrderIntegrationTest extends OrderFlowTestSupport {
     // ------------------------------------------------------------------ T12 동시 조치
 
     @Test
-    @DisplayName("[T12] 동시 조치 — 분실 · 배송완료 처리가 겹치면 하나만 · 대행 송장 두 건이 겹치면 하나만(나머지 409 · 환불 · 이력 중복 없음)")
+    @DisplayName("[T12] 동시 조치 — 대행 송장 두 건이 겹치면 하나만(분실 · 배송완료 판정은 68 AH-7로 삭제)(나머지 409 · 환불 · 이력 중복 없음)")
     void concurrentOperatorActions() throws Exception {
-        OrderDeliveryGroup stalledGroup = shippingGroup("400060012001");
-        stalled(stalledGroup, 29);
-        List<String> resolved = ConcurrentCalls.race(
-                () -> {
-                    commandService.markLost(operator.getId(), stalledGroup.getId(),
-                            new AdminOrderDto.MarkLostRequest("택배사 분실 확인"));
-                    return "LOST";
-                },
-                () -> {
-                    commandService.markDelivered(operator.getId(), stalledGroup.getId(),
-                            new AdminOrderDto.MarkDeliveredRequest(LocalDateTime.now().minusHours(1).withNano(0), "소비자 수령 확인"));
-                    return "DELIVERED";
-                });
-        assertThat(resolved).filteredOn(result -> result.equals("ORDER_STATE_CHANGED")).hasSize(1);
-        String status = (String) groupRow(stalledGroup).get("fulfillment_status");
-        if (resolved.contains("LOST")) {
-            assertThat(status).isEqualTo("CANCELLED");
-            assertThat(refundTasks(stalledGroup)).hasSize(1);
-        } else {
-            assertThat(status).isEqualTo("DELIVERED");
-            assertThat(refundTasks(stalledGroup)).isEmpty();
-        }
-
         OrderDeliveryGroup overdueGroup = preparingGroup();
         overdue(overdueGroup, 3);
         List<String> shipped = ConcurrentCalls.race(
@@ -416,66 +392,6 @@ class AdminOrderIntegrationTest extends OrderFlowTestSupport {
 
     // ------------------------------------------------------------------ T9 추적 정지 종결(41 보고 3번 · 권고 3)
 
-    @Test
-    @DisplayName("[T9] 추적 정지 종결 — 27일은 조건 미충족 · 28일이면 분실(취소 · 재고 그대로 · PG 자동 환불) 또는 배송완료(출처 · 타이머) · 06d 표시")
-    void resolveStalled() throws Exception {
-        OrderDeliveryGroup lost = shippingGroup("400060009001");
-        Long variantId = itemsOf(lost).get(0).getVariantId();
-        int stockBefore = stock(variantId);
-        stalled(lost, 27);
-        adminGet(ADMIN_ORDERS + "/" + orderOf(lost)).andExpect(jsonPath("$.groups[0].actions.canMarkLost").value(false))
-                .andExpect(jsonPath("$.groups[0].actions.canMarkDelivered").value(false));
-        adminPost(ADMIN_ORDERS + "/groups/" + lost.getId() + "/lost", Map.of("reason", "택배사 분실 확인"))
-                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ORDER_STATE_CHANGED"));
-
-        stalled(lost, 29);
-        adminGet(ADMIN_ORDERS + "/" + orderOf(lost)).andExpect(jsonPath("$.groups[0].actions.canMarkLost").value(true))
-                .andExpect(jsonPath("$.groups[0].actions.canMarkDelivered").value(true));
-        adminPost(ADMIN_ORDERS + "/groups/" + lost.getId() + "/lost", Map.of("reason", "택배사 분실 확인"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.groups[0].status").value("CANCELLED"))
-                .andExpect(jsonPath("$.groups[0].refunds[0].source").value("LOST_IN_TRANSIT"))
-                .andExpect(jsonPath("$.groups[0].refunds[0].origin").value("PG_AUTO"))
-                // [F-A05] 응답의 취소 블록 · 항목 — DB 와 같은 값이 화면 문장으로 나간다.
-                .andExpect(jsonPath("$.groups[0].cancel.cancelTypeLabel").value("배송 분실 · 운영자 처리"))
-                .andExpect(jsonPath("$.groups[0].items[0].status").value("CANCELLED"))
-                .andExpect(jsonPath("$.groups[0].items[0].cancelTypeLabel").value("배송 분실 · 운영자 처리"));
-        assertThat(refundTasks(lost)).singleElement().satisfies(task -> {
-            assertThat(task.source()).isEqualTo("LOST_IN_TRANSIT");
-            assertThat(task.amount()).isEqualTo(CREAM_PRICE + DELIVERY_FEE);
-            assertThat(task.status()).isEqualTo("DONE");
-        });
-        assertThat(stock(variantId)).isEqualTo(stockBefore);
-        assertThat(groupRow(lost)).containsEntry("cancel_type", "LOST").containsEntry("status_at_cancel", "SHIPPING");
-        assertThat(jdbc.queryForMap("SELECT status, cancel_type FROM order_product WHERE delivery_group_id = ?", lost.getId()))
-                .containsEntry("status", "CANCELLED").containsEntry("cancel_type", "LOST");
-        assertThat(fulfillmentEvents(lost)).contains("LOST_RESOLVED");
-        adminPost(ADMIN_ORDERS + "/groups/" + lost.getId() + "/lost", Map.of("reason", "다시")).andExpect(status().isConflict());
-
-        OrderDeliveryGroup arrived = shippingGroup("400060009002");
-        stalled(arrived, 29);
-        adminPost(ADMIN_ORDERS + "/groups/" + arrived.getId() + "/delivered",
-                Map.of("deliveredAt", LocalDateTime.now().plusHours(1).toString(), "reason", "x")).andExpect(status().isBadRequest());
-        adminPost(ADMIN_ORDERS + "/groups/" + arrived.getId() + "/delivered",
-                Map.of("deliveredAt", LocalDateTime.now().minusHours(2).withNano(0).toString(), "reason", "소비자 수령 확인"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.groups[0].status").value("DELIVERED"))
-                .andExpect(jsonPath("$.groups[0].shipping.deliveredSourceLabel").value("운영자 처리 · 추적 정지"))
-                .andExpect(jsonPath("$.groups[0].purchaseConfirm.dueAt").exists())
-                .andExpect(jsonPath("$.groups[0].actions.canCorrectDeliveredAt").value(true));
-        assertThat(groupRow(arrived)).containsEntry("delivered_source", "ADMIN_STALLED").containsEntry("tracking_alert", null);
-        assertThat(jdbc.queryForObject("SELECT actor_type FROM order_fulfillment_history WHERE delivery_group_id = ? "
-                + "AND event_type = 'DELIVERED'", String.class, arrived.getId())).isEqualTo("ADMIN");
-
-        OrderDeliveryGroup watching = shippingGroup("400060009003");
-        stalled(watching, 30);
-        JsonNode rows = json(adminGet(ADMIN_EXCEPTIONS + "?tab=DELIVERY&kind=TRACKING_STALLED")).at("/page/content");
-        JsonNode row = StreamSupport.stream(rows.spliterator(), false)
-                .filter(item -> item.get("deliveryGroupId").asLong() == watching.getId()).findFirst().orElseThrow();
-        assertThat(row.get("actOnBehalfAvailable").asBoolean()).isTrue();
-        assertThat(row.get("handlerLabel").asText()).contains("운영자 판정");
-    }
-
     // ------------------------------------------------------------------ 45 보완 시나리오 — 응답 필드 · 연계
 
     @Test
@@ -527,7 +443,7 @@ class AdminOrderIntegrationTest extends OrderFlowTestSupport {
         OrderDeliveryGroup group = deliveredGroup("400060015001", LocalDateTime.now().minusDays(1).withNano(0));
         long claimId = json(defect(group, itemsOf(group).get(0).getId(), "DAMAGED_OR_DEFECTIVE",
                 List.of("https://img.test/d.jpg")).andExpect(status().isOk())).get("claimIds").get(0).asLong();
-        assertThat(groupRow(group).get("confirm_paused_at")).isNotNull();
+        assertThat(groupRow(group).get("confirm_paused_at")).isNull(); // 68 AH-22 — 이미 구매확정
 
         consumerPut("/v1/user/claims/" + claimId + "/collection-invoice", Map.of("carrier", "CJ", "trackingNumber", "500060015001"))
                 .andExpect(status().isOk());
@@ -562,7 +478,7 @@ class AdminOrderIntegrationTest extends OrderFlowTestSupport {
         long claimId = json(defect(group, itemsOf(group).get(0).getId(), "DAMAGED_OR_DEFECTIVE",
                 List.of("https://img.test/d.jpg")).andExpect(status().isOk())).get("claimIds").get(0).asLong();
         JsonNode open = rowGroup(group);
-        assertThat(open.get("status").asText()).isEqualTo("DELIVERED");
+        assertThat(open.get("status").asText()).isEqualTo("CONFIRMED"); // 68 AH-22
         assertThat(open.at("/claim/claimId").asLong()).isEqualTo(claimId);
         assertThat(open.at("/claim/claimNumber").asText()).isEqualTo("CLM-" + claimId);
         assertThat(open.at("/claim/type").asText()).isEqualTo("RETURN");
@@ -630,25 +546,6 @@ class AdminOrderIntegrationTest extends OrderFlowTestSupport {
         });
     }
 
-    @Test
-    @DisplayName("[L-06] 추적 정지 배송완료 처리 → 7일 뒤 구매확정 배치 — 확정 · 06a 확정 시각 · 남은 일수 없음")
-    void stalledDeliveredThenConfirmedByBatch() throws Exception {
-        OrderDeliveryGroup group = shippingGroup("400060017001");
-        stalled(group, 29);
-        adminPost(ADMIN_ORDERS + "/groups/" + group.getId() + "/delivered",
-                Map.of("deliveredAt", LocalDateTime.now().minusDays(8).withNano(0).toString(), "reason", "소비자 수령 확인"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.groups[0].purchaseConfirm.confirmedAt").doesNotExist());
-
-        new PurchaseConfirmScheduler(fulfillmentService, orderProperties).tick();
-
-        JsonNode detail = json(adminGet(ADMIN_ORDERS + "/" + orderOf(group)));
-        assertThat(detail.at("/groups/0/status").asText()).isEqualTo("CONFIRMED");
-        assertThat(detail.at("/groups/0/purchaseConfirm/confirmedAt").isNull()).isFalse();
-        assertThat(detail.at("/groups/0/shipping/deliveredSourceLabel").asText()).isEqualTo("운영자 처리 · 추적 정지");
-        assertThat(jdbc.queryForList("SELECT status FROM order_product WHERE delivery_group_id = ?", String.class, group.getId()))
-                .containsOnly("PURCHASE_CONFIRMED");
-    }
-
     private ResultActions consumerPut(String url, Object body) throws Exception {
         return mockMvc.perform(put(url).header(HttpHeaders.AUTHORIZATION, consumerToken)
                 .contentType(MediaType.APPLICATION_JSON).content(toJson(body)));
@@ -714,6 +611,9 @@ class AdminOrderIntegrationTest extends OrderFlowTestSupport {
 
     private ResultActions defect(OrderDeliveryGroup group, Long orderProductId, String reasonCode, List<String> evidence)
             throws Exception {
+        // 하자 반품은 구매확정 뒤에만(68 AH-22) — 배송완료 픽스처는 구매확정으로 올려 둔다.
+        jdbc.update("UPDATE order_delivery_group SET fulfillment_status = 'CONFIRMED', confirmed_at = ? "
+                + "WHERE delivery_group_id = ? AND fulfillment_status = 'DELIVERED'", LocalDateTime.now(), group.getId());
         return adminPost(ADMIN_ORDERS + "/groups/" + group.getId() + "/defect-claims", Map.of(
                 "items", List.of(Map.of("orderProductId", orderProductId, "quantity", 1)),
                 "reasonCode", reasonCode, "detail", "1:1 문의 — 구매확정 후 용기 파손 발견", "evidenceImageUrls", evidence,

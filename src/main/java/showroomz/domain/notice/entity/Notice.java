@@ -6,6 +6,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import showroomz.domain.common.BaseTimeEntity;
+import showroomz.domain.notice.service.NoticeContentSanitizer;
 import showroomz.domain.notice.type.NoticeStatus;
 
 import java.time.LocalDateTime;
@@ -30,8 +31,12 @@ public class Notice extends BaseTimeEntity {
     @Column(name = "TITLE", nullable = false)
     private String title;
 
-    @Column(name = "CONTENT", nullable = false, columnDefinition = "TEXT")
+    @Column(name = "CONTENT", nullable = false, columnDefinition = "MEDIUMTEXT")
     private String content;
+
+    /** 본문의 글자만 — 어드민 검색이 태그와 사진 주소를 빼고 찾는다(68 계획 · AJ-35 ④). */
+    @Column(name = "content_text", columnDefinition = "MEDIUMTEXT")
+    private String contentText;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "STATUS", nullable = false, length = 20)
@@ -52,7 +57,7 @@ public class Notice extends BaseTimeEntity {
     @Builder
     public Notice(String title, String content, boolean pinned, Long authorId) {
         this.title = title;
-        this.content = content;
+        writeContent(content);
         this.pinned = pinned;
         this.authorId = authorId;
         // 등록 = 즉시 게시. 초안 상태를 두지 않는다 (기획 §20-2)
@@ -65,8 +70,13 @@ public class Notice extends BaseTimeEntity {
      */
     public void update(String title, String content, boolean pinned) {
         this.title = title;
-        this.content = content;
+        writeContent(content);
         this.pinned = pinned;
+    }
+
+    private void writeContent(String html) {
+        this.content = html;
+        this.contentText = NoticeContentSanitizer.text(html);
     }
 
     public boolean isPublished() {

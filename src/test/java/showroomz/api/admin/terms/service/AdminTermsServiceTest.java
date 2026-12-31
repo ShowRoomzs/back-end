@@ -9,7 +9,6 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
-import showroomz.api.admin.terms.dto.AdminTermsDocumentRegisterRequest;
 import showroomz.api.admin.terms.dto.AdminTermsVersionRegisterRequest;
 import showroomz.api.seller.auth.repository.SellerRepository;
 import showroomz.domain.terms.entity.TermsDocument;
@@ -32,6 +31,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 @ExtendWith(MockitoExtension.class)
 class AdminTermsServiceTest {
@@ -50,6 +50,9 @@ class AdminTermsServiceTest {
     private TermsVersionRepository termsVersionRepository;
     @Mock
     private SellerRepository sellerRepository;
+
+    @org.mockito.Spy
+    private showroomz.domain.terms.service.TermsComparisonService termsComparison = new showroomz.domain.terms.service.TermsComparisonService();
 
     @InjectMocks
     private AdminTermsService adminTermsService;
@@ -140,7 +143,7 @@ class AdminTermsServiceTest {
         givenDocument(document(false));
 
         assertThatThrownBy(() -> adminTermsService.registerVersion(
-                DOCUMENT_ID, versionRequest("3.2", LocalDate.now(ZoneId.of("Asia/Seoul"))), OPERATOR_ID))
+                DOCUMENT_ID, versionRequest("1.0", LocalDate.now(ZoneId.of("Asia/Seoul"))), OPERATOR_ID))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("오늘 이후");
     }
@@ -193,34 +196,22 @@ class AdminTermsServiceTest {
     }
 
     @Test
-    @DisplayName("신규 문서의 첫 버전은 v1.0으로 자동 부여된다 — 버전 번호를 입력받지 않는다")
+    @DisplayName("버전이 없는 문서의 첫 버전은 v1.0 — 고지 기간 · 개정 사유 · 알림이 없다(68 AJ-41)")
     void registersFirstVersionAsOnePointZero() {
-        given(termsDocumentRepository.existsByNameAndTarget("소비자 이용약관", TermsTarget.USER)).willReturn(false);
-        given(termsDocumentRepository.save(any(TermsDocument.class))).willAnswer(invocation -> {
-            TermsDocument saved = invocation.getArgument(0);
-            ReflectionTestUtils.setField(saved, "id", DOCUMENT_ID);
-            return saved;
-        });
+        givenDocument(document(false));
+        given(termsVersionRepository.findAllByDocumentId(DOCUMENT_ID)).willReturn(List.of());
+        given(termsVersionRepository.save(any(TermsVersion.class))).willAnswer(invocation -> invocation.getArgument(0));
+        AdminTermsVersionRegisterRequest request = versionRequest(null, TOMORROW);
+        ReflectionTestUtils.setField(request, "revisionReason", null);
+        ReflectionTestUtils.setField(request, "unfavorableChange", null);
 
-        Long documentId = adminTermsService.registerDocument(documentRequest(), OPERATOR_ID);
+        adminTermsService.registerVersion(DOCUMENT_ID, request, OPERATOR_ID);
 
         ArgumentCaptor<TermsVersion> captor = ArgumentCaptor.forClass(TermsVersion.class);
         verify(termsVersionRepository).save(captor.capture());
-        assertThat(documentId).isEqualTo(DOCUMENT_ID);
         assertThat(captor.getValue().getVersionNumber()).isEqualTo("1.0");
         assertThat(captor.getValue().getStatus()).isEqualTo(TermsVersionStatus.SCHEDULED);
-    }
-
-    @Test
-    @DisplayName("문서명은 대상까지 같아야 중복이다 — 마케팅 동의는 대상별로 같은 이름을 쓴다")
-    void rejectsDuplicateNameWithinSameTarget() {
-        given(termsDocumentRepository.existsByNameAndTarget("소비자 이용약관", TermsTarget.USER)).willReturn(true);
-
-        assertThatThrownBy(() -> adminTermsService.registerDocument(documentRequest(), OPERATOR_ID))
-                .isInstanceOf(BusinessException.class)
-                .hasMessageContaining("이미 등록된 문서명");
-
-        verify(termsDocumentRepository, never()).save(any());
+        verifyNoInteractions(notificationBroadcast);
     }
 
     private void givenDocument(TermsDocument document) {
@@ -255,16 +246,7 @@ class AdminTermsServiceTest {
         ReflectionTestUtils.setField(request, "effectiveDate", effectiveDate);
         ReflectionTestUtils.setField(request, "content", "제1조(목적) ...");
         ReflectionTestUtils.setField(request, "unfavorableChange", false);
-        return request;
-    }
-
-    private static AdminTermsDocumentRegisterRequest documentRequest() {
-        AdminTermsDocumentRegisterRequest request = new AdminTermsDocumentRegisterRequest();
-        ReflectionTestUtils.setField(request, "name", "소비자 이용약관");
-        ReflectionTestUtils.setField(request, "type", TermsType.TERMS_OF_SERVICE);
-        ReflectionTestUtils.setField(request, "target", TermsTarget.USER);
-        ReflectionTestUtils.setField(request, "effectiveDate", TOMORROW);
-        ReflectionTestUtils.setField(request, "content", "제1조(목적) ...");
+        ReflectionTestUtils.setField(request, "revisionReason", "개정 사유");   // 68 AJ-8 — 소비자 이용약관 · 운영정책은 필수
         return request;
     }
 }

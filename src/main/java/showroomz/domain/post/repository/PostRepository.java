@@ -117,4 +117,10 @@ public interface PostRepository extends JpaRepository<Post, Long>, PostRepositor
            "GROUP BY p.creator.id " +
            "ORDER BY MAX(p.createdAt) DESC")
     List<Long> findCreatorIdsOrderByLatestPost(Pageable pageable);
+
+    /** 탈퇴 승인 — 게시중인 게시물(일반 · 공구)을 비공개로(AF-16). 노출 중지 · 심사 중은 그대로 두고, 재게시될 때 비공개가 된다. */
+    @org.springframework.data.jpa.repository.Modifying(flushAutomatically = true)
+    @Query("UPDATE Post p SET p.status = showroomz.domain.post.type.PostStatus.PRIVATE "
+            + "WHERE p.creator.id = :creatorId AND p.status = showroomz.domain.post.type.PostStatus.PUBLISHED")
+    int hideAllOfWithdrawnCreator(@Param("creatorId") Long creatorId);
 }

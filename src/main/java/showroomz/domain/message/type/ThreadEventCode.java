@@ -100,6 +100,16 @@ public enum ThreadEventCode {
         this.sellerTemplate = null;
     }
 
+    /** 변경 요청 접수 · 결과 안내인가 — 어드민에서 그 요청으로 잇는다(1226 AJ-18). */
+    public boolean isChangeRequest() {
+        return switch (this) {
+            case ACCOUNT_CHANGE_RECEIVED, ACCOUNT_CHANGE_APPROVED, ACCOUNT_CHANGE_REJECTED,
+                 BUSINESS_TYPE_CHANGE_RECEIVED, BUSINESS_TYPE_CHANGE_APPROVED, BUSINESS_TYPE_CHANGE_REJECTED,
+                 TAX_TYPE_CHANGE_RECEIVED, TAX_TYPE_CHANGE_APPROVED, TAX_TYPE_CHANGE_REJECTED -> true;
+            default -> false;
+        };
+    }
+
     public String text(Object... args) {
         return args.length == 0 ? template : template.formatted(args);
     }

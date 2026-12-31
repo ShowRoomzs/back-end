@@ -147,7 +147,7 @@ class SellerPerformanceAssemblerTest {
     // ------------------------------------------------------------------ FS 상태 파생
 
     @Test
-    @DisplayName("FS-02 상태 파생 — 정산 없음 = 집계 중 · 분배 실패는 그대로(2026-11-10 · 위험색) · 나머지 톤은 정보 · 위험색 없음")
+    @DisplayName("FS-02 상태 파생 — 정산 없음 = 집계 중 · 지급 실패는 그대로(2026-11-10 · 위험색) · 나머지 톤은 정보 · 위험색 없음")
     void statusDerivation() {
         assertThat(PerformanceStatus.of(null)).isEqualTo(PerformanceStatus.AGGREGATING);
         assertThat(PerformanceStatus.of(SettlementStatus.REVIEWING)).isEqualTo(PerformanceStatus.REVIEWING);

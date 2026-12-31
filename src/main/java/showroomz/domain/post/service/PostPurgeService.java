@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import showroomz.global.utils.S3ObjectKeys;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import showroomz.domain.post.entity.Post;
@@ -19,9 +20,6 @@ import showroomz.domain.post.repository.PostSuspensionRepository;
 import showroomz.global.config.properties.PostProperties;
 import showroomz.global.config.properties.S3Properties;
 
-import java.net.URI;
-import java.net.URLDecoder;
-import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -109,7 +107,7 @@ public class PostPurgeService {
      * 파기가 통째로 멈춰 보관 기간이 지난 자료가 계속 남는 것보다 낫다. 실패는 로그로 추적한다.
      */
     private void deleteObjectSafely(String url) {
-        String key = toS3Key(url);
+        String key = S3ObjectKeys.fromUrl(url);
         if (key == null) {
             log.warn("파기 대상 이미지의 S3 키를 알 수 없어 건너뛴다 - url={}", url);
             return;
@@ -121,27 +119,6 @@ public class PostPurgeService {
                     .build());
         } catch (Exception e) {
             log.warn("게시물 이미지 객체 삭제 실패 - key={}", key, e);
-        }
-    }
-
-    /**
-     * 업로드가 URL만 저장하기 때문에 키를 역산한다.
-     *
-     * <p>업로드 쪽이 키를 URL 인코딩해 붙였으므로 여기서 되돌린다. CloudFront를 쓰든 S3 기본 도메인을
-     * 쓰든 경로 부분은 같다.
-     */
-    private static String toS3Key(String url) {
-        if (url == null || url.isBlank()) {
-            return null;
-        }
-        try {
-            String path = URI.create(url).getPath();
-            if (path == null || path.isBlank()) {
-                return null;
-            }
-            return URLDecoder.decode(path.startsWith("/") ? path.substring(1) : path, StandardCharsets.UTF_8);
-        } catch (IllegalArgumentException e) {
-            return null;
         }
     }
 }

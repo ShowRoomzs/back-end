@@ -55,6 +55,9 @@ import java.lang.annotation.Target;
                 "aws.s3.secret-key=integration-test-secret-key",
                 "aws.s3.cloud-front-domain=",
                 "sentry.enabled=false",
+                // H2 에는 GET_LOCK 이 없다 — 스케줄러 리더 잠금 · 지급 수취자 DB 잠금을 끈다(66 매뉴얼 3-5).
+                "app.scheduling.leader-lock-enabled=false",
+                "settlement.payout.db-lock-enabled=false",
                 // 공구 수명주기 스케줄러는 매분 돈다 — 테스트 중간에 오픈·종료가 끼어들지 않게 끄고 서비스를 직접 부른다.
                 "groupbuy.scheduler-enabled=false",
                 // 알림 배치(지연 푸시 · 보관 · D-1 안내) — 서비스를 직접 부른다(1017 설계서 1-6).
@@ -66,6 +69,7 @@ import java.lang.annotation.Target;
                 "portone.identity.required=true",
                 "portone.webhook-secret=whsec_aW50ZWdyYXRpb24tdGVzdC13ZWJob29rLXNlY3JldA==",
                 "order.expiration-scheduler-enabled=false",
+                "order.refund-account-reminder-scheduler-enabled=false",
                 "order.reconciliation-enabled=false",
                 "order.health-check-enabled=false",
                 // 구매확정 배치(매시)도 끄고 서비스를 직접 부른다.
@@ -95,8 +99,14 @@ import java.lang.annotation.Target;
                 "message.retention-purge-scheduler-enabled=false",
                 "member.marketing-reconfirm-scheduler-enabled=false",
                 "admin.inquiry-deadline-scheduler-enabled=false",
+                "admin.product-inquiry-due-notice-scheduler-enabled=false",
                 "proposal.attachment-cleanup-scheduler-enabled=false",
                 "proposal.reply-expiry-scheduler-enabled=false",
+                "proposal.contact-purge-scheduler-enabled=false",
+                // 연락처 받기 — 운영 기본값은 꺼짐(69 계획 3-9). 켠 뒤의 동작을 검증한다. 요청 제한은 RequestRateLimiterTest 가 따로 본다.
+                "proposal.contact-accept-enabled=true",
+                "proposal.rate-limit.read-per-minute=100000",
+                "proposal.rate-limit.answer-per-minute=100000",
                 "proposal.invite-base-url=https://studio.test/invite/",
                 // 리워드 부가세 — 기존 정산 시나리오(1021 시안 숫자)는 별도 부담 산식으로 짜여 있다. 부가세 포함 산식(2026-11-10 · 운영 기본값)은
                 // SettlementVatInclusiveIntegrationTest · SettlementCalculatorTest 가 설정을 켜고 따로 본다.

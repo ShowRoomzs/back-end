@@ -536,9 +536,13 @@ public interface SellerOrderControllerDocs {
             @RequestPart("file") MultipartFile file);
 
     @Operation(
-            summary = "송장 업로드 양식",
+            summary = "송장 입력 양식 — 보낼 상품이 적힌 엑셀(AH-16)",
             description = """
-                    주문번호 · 택배사 · 송장번호 3열 xlsx(헤더만 있는 빈 양식). 파일명 `송장_업로드_양식.xlsx`.
+                    상품준비중 하위주문의 **보내지 않은 항목 전부**를 한 줄씩 적은 7칸 xlsx — 상품주문번호 · 받는 사람 · 상품 · 옵션 · 수량 ·
+                    택배사(목록에서 고름) · 송장번호(글자 형식). 취소 요청 중인 주문은 빼고, 화면의 검색 · 기간과 상관없이 발송 기한 빠른 순으로
+                    최대 1,000행. 파일명 `송장입력_YYYYMMDD.xlsx`. 항목 수는 `GET /shipments/template/count` 로 먼저 보여 준다.
+
+                    업로드(`POST /shipments/parse`)는 칸 이름으로 읽어 이 7칸 파일과 옛 3칸 파일(주문번호 · 택배사 · 송장번호)을 모두 받는다.
 
                     **권한:** SELLER
                     """)
@@ -551,6 +555,20 @@ public interface SellerOrderControllerDocs {
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     ResponseEntity<byte[]> shipmentTemplate();
+
+    @Operation(
+            summary = "송장 입력 양식의 항목 수(AH-16)",
+            description = """
+                    양식에 들어갈 항목 수(최대 1,000으로 자르기 전 전체)와 실제로 담기는 수. 버튼 옆 「N개 상품」에 쓴다.
+
+                    **권한:** SELLER
+                    """)
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "itemCount 12 · includedCount 12"),
+            @ApiResponse(responseCode = "401", description = "인증 실패",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    ResponseEntity<java.util.Map<String, Integer>> shipmentTemplateCount();
 
     @Operation(
             summary = "송장 수정",
@@ -607,6 +625,9 @@ public interface SellerOrderControllerDocs {
             소비자가 **재발송**을 골랐으면 이 API 가 아니라 송장 수정(`PATCH /{deliveryGroupId}/shipment`)으로 새 송장을 등록한다 — 이력
             「추적 정지 후 재발송」이 남는다.
 
+            **송장이 여러 장이면** 그 송장의 상품 금액만 환불한다(`shipments[].stall.choice = REFUND` 인 송장의 `shipmentId`). 배송비는 하위주문의
+            모든 상품이 끝나는 마지막 환불에 더한다. 환불을 고른 송장이 하나면 `shipmentId` 를 비워도 된다.
+
             **권한:** SELLER (내 브랜드 주문만)
             """)
     @ApiResponses({
@@ -617,7 +638,30 @@ public interface SellerOrderControllerDocs {
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     ResponseEntity<SellerOrderDetailResponse> refundStallChoice(
-            @Parameter(description = "하위주문 id", example = "1024") @PathVariable Long deliveryGroupId);
+            @Parameter(description = "하위주문 id", example = "1024") @PathVariable Long deliveryGroupId,
+            @Parameter(description = "송장 id — 송장이 여러 장일 때", example = "88") Long shipmentId);
+
+    @Operation(summary = "송장 지우기 — 고른 상품을 상품준비중으로 (AH-15)", description = """
+            송장을 잘못 넣은 상품을 다시 「보내지 않음」으로 되돌린다. 하위주문은 상품준비중이 되고 **발송 기한은 원래대로**다. 처리 이력에 남는다.
+
+            - 택배사의 집화 기록이 있으면 지울 수 없다 — 송장번호를 고친다(`PATCH /{deliveryGroupId}/shipment`)
+            - 보낸 상품이 하나는 남아야 한다
+
+            **권한:** SELLER (내 브랜드 주문만)
+            """)
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "처리 후 상세"),
+            @ApiResponse(responseCode = "400", description = "INVALID_INPUT — 그 송장에 없는 상품",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "404", description = "ORDER_GROUP_NOT_FOUND — 없는 주문 · 타 브랜드 주문",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "409", description = "ORDER_STATE_CHANGED — 집화됨 · 도착함 · 남는 상품이 없음",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    ResponseEntity<SellerOrderDetailResponse> unshipItems(
+            @Parameter(description = "하위주문 id", example = "1024") Long deliveryGroupId,
+            @Parameter(description = "송장 id(`shipments[].shipmentId`)", example = "88") Long shipmentId,
+            @Parameter(description = "되돌릴 항목 번호", example = "2") java.util.List<Integer> itemNos);
 
     // ── 취소 ────────────────────────────────────────────────────────────────
 

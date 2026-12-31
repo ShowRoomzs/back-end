@@ -7,6 +7,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import showroomz.domain.message.type.MessageRequestType;
+import showroomz.domain.message.type.MessageTargetType;
+
 import java.util.List;
 
 @Getter
@@ -28,4 +31,18 @@ public class SendMessageRequest {
     @Schema(description = "complete까지 마친 첨부 ID 목록 — 배열 순서가 곧 표시 순서(§4-5)",
             example = "[501, 502]", nullable = true)
     private List<Long> attachmentIds;
+
+    @Schema(description = "[운영팀 채널] 무엇에 대한 글인가(68 계획 AJ-51) — 화면이 붙인다. 보통 글이면 생략", example = "CONTRACT_INQUIRY", nullable = true)
+    private MessageRequestType requestType;
+
+    @Schema(description = "[운영팀 채널] 요청의 대상 종류 — `targetId`와 함께. 요청 이름에 맞는 종류이고 내 것이어야 한다"
+            + "(400 `MESSAGE_REQUEST_TARGET_INVALID`)", example = "CONTRACT", nullable = true)
+    private MessageTargetType targetType;
+
+    @Schema(description = "[운영팀 채널] 요청의 대상 id", example = "41", nullable = true)
+    private Long targetId;
+
+    @Schema(description = "[운영팀 채널] 이 글이 답하는 카드의 메시지 id — 계약 취소 · 해지 동의 확인 · 공구 중단 예고 · 이용 정지 카드. "
+            + "`requestType`과 함께 보내지 않는다", example = "9001", nullable = true)
+    private Long replyToMessageId;
 }

@@ -23,6 +23,8 @@ import showroomz.domain.order.type.ClaimTab;
 import showroomz.domain.order.type.ClaimType;
 import showroomz.global.dto.PageResponse;
 import showroomz.global.dto.PagingRequest;
+import showroomz.global.privacy.PrivacyAccess;
+import showroomz.global.privacy.PrivacyTarget;
 
 import java.time.LocalDate;
 import java.util.Set;
@@ -30,6 +32,7 @@ import java.util.Set;
 @RestController
 @RequestMapping("/v1/admin/claims")
 @RequiredArgsConstructor
+@PrivacyAccess(value = PrivacyTarget.CLAIM, id = "claimId")
 public class AdminClaimController implements AdminClaimControllerDocs {
 
     private final AdminClaimService claimService;
@@ -37,6 +40,7 @@ public class AdminClaimController implements AdminClaimControllerDocs {
     @Override
     @GetMapping
     public ResponseEntity<PageResponse<AdminTransactionDto.ClaimListItem>> getClaims(
+            @AuthenticationPrincipal UserPrincipal principal,
             @RequestParam(value = "marketId", required = false) Long marketId,
             @RequestParam(value = "tab", defaultValue = "ALL") ClaimTab tab,
             @RequestParam(value = "types", required = false) Set<ClaimType> types,
@@ -49,16 +53,30 @@ public class AdminClaimController implements AdminClaimControllerDocs {
             @RequestParam(value = "sort", required = false) ClaimSort sort,
             @RequestParam(value = "userId", required = false) Long userId,
             @RequestParam(value = "openOnly", defaultValue = "false") boolean openOnly,
+            @RequestParam(value = "q", required = false) String q,
             @ModelAttribute PagingRequest pagingRequest) {
         return ResponseEntity.ok(claimService.getClaims(marketId, tab, types, reason, from, to, keyword, marketName,
-                consumerName, sort, userId, openOnly, pagingRequest));
+                consumerName, sort, userId, openOnly, q, AdminOrderController.operatorId(principal), pagingRequest));
     }
 
     @Override
     @GetMapping("/summary")
     public ResponseEntity<AdminTransactionDto.ClaimSummary> getSummary(
-            @RequestParam(value = "marketId", required = false) Long marketId) {
-        return ResponseEntity.ok(claimService.getSummary(marketId));
+            @RequestParam(value = "marketId", required = false) Long marketId,
+            @RequestParam(value = "types", required = false) Set<ClaimType> types,
+            @RequestParam(value = "reason", required = false) ClaimReason reason,
+            @RequestParam(value = "from", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(value = "to", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return ResponseEntity.ok(claimService.getSummary(marketId, types, reason, from, to));
+    }
+
+    @Override
+    @GetMapping("/todo")
+    public ResponseEntity<PageResponse<AdminTransactionDto.ClaimTodo>> getTodos(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam(value = "sort", required = false) ClaimSort sort,
+            @ModelAttribute PagingRequest pagingRequest) {
+        return ResponseEntity.ok(claimService.getTodos(sort, AdminOrderController.operatorId(principal), pagingRequest));
     }
 
     @Override
@@ -81,5 +99,31 @@ public class AdminClaimController implements AdminClaimControllerDocs {
             @AuthenticationPrincipal UserPrincipal principal, @PathVariable Long claimId,
             @Valid @RequestBody AdminTransactionDto.DisputeAcceptRequest request) {
         return ResponseEntity.ok(claimService.acceptDispute(AdminOrderController.operatorId(principal), claimId, request));
+    }
+
+    @Override
+    @PostMapping("/{claimId}/inspection/pass")
+    public ResponseEntity<AdminTransactionDto.ClaimDetail> passForWithdrawnBrand(
+            @AuthenticationPrincipal UserPrincipal principal, @PathVariable Long claimId,
+            @RequestParam(value = "faultToSeller", defaultValue = "false") boolean faultToSeller) {
+        claimService.passForWithdrawnBrand(AdminOrderController.operatorId(principal), claimId, faultToSeller);
+        return ResponseEntity.ok(claimService.getClaim(claimId));
+    }
+
+    @Override
+    @PostMapping("/{claimId}/inspection/reject")
+    public ResponseEntity<AdminTransactionDto.ClaimDetail> rejectForWithdrawnBrand(
+            @AuthenticationPrincipal UserPrincipal principal, @PathVariable Long claimId,
+            @RequestBody showroomz.api.seller.claim.dto.SellerClaimRejectRequest request) {
+        claimService.rejectForWithdrawnBrand(AdminOrderController.operatorId(principal), claimId, request);
+        return ResponseEntity.ok(claimService.getClaim(claimId));
+    }
+
+    @Override
+    @PostMapping("/{claimId}/dispute-rejection")
+    public ResponseEntity<AdminTransactionDto.DisputeKeepResponse> keepDispute(
+            @AuthenticationPrincipal UserPrincipal principal, @PathVariable Long claimId,
+            @Valid @RequestBody AdminTransactionDto.DisputeKeepRequest request) {
+        return ResponseEntity.ok(claimService.keepDispute(AdminOrderController.operatorId(principal), claimId, request));
     }
 }

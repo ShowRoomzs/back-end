@@ -106,12 +106,12 @@ class AdminCreatorSanctionIntegrationTest extends AdminCreatorTestSupport {
     }
 
     @Test
-    @DisplayName("[SP-10 · RL-06] 사유 7종(1021 기-03 허위 기재 추가) — 지급 정지는 정산 정보 불일치만 · 정지 1건 = 1행(해제해도 남는다) · 이력 · 카드가 정지마다 쌓인다")
+    @DisplayName("[SP-10 · RL-06] 사유 7종(1021 기-03 허위 기재 추가) — 지급 정지는 정산 정보 불일치와 허위 기재(1226 Q7) · 정지 1건 = 1행(해제해도 남는다) · 이력 · 카드가 정지마다 쌓인다")
     void everyReasonAndRepeatedSuspension() throws Exception {
         int reasons = CreatorSuspensionReason.values().length;
         assertThat(reasons).isEqualTo(7);
         for (CreatorSuspensionReason reason : CreatorSuspensionReason.values()) {
-            boolean held = reason == CreatorSuspensionReason.SETTLEMENT_INFO_MISMATCH;
+            boolean held = reason.isHoldsPayout();
             suspend(reason.name(), reason == CreatorSuspensionReason.OTHER ? "직접 입력 사유" : null)
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.rail.currentStatus.suspension.reasonLabel").value(reason.getLabel()))
@@ -123,7 +123,7 @@ class AdminCreatorSanctionIntegrationTest extends AdminCreatorTestSupport {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM creator_sanction WHERE creator_id = ? AND released_at IS NOT NULL",
                 Long.class, creator.getId())).isEqualTo((long) reasons);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM creator_sanction WHERE creator_id = ? AND payout_held = TRUE",
-                Long.class, creator.getId())).isEqualTo(1L);
+                Long.class, creator.getId())).isEqualTo(2L);
         assertThat(events().stream().filter(e -> e == CreatorAdminEventType.SUSPENDED)).hasSize(reasons);
         assertThat(cardTypes()).hasSize(reasons * 2);   // 정지 · 해제 카드
     }

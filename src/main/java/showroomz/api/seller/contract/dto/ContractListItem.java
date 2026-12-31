@@ -1,5 +1,6 @@
 package showroomz.api.seller.contract.dto;
 
+import showroomz.api.seller.contract.type.ContractNextActionType;
 import showroomz.api.common.sanction.SanctionHoldView;
 import io.swagger.v3.oas.annotations.media.Schema;
 import showroomz.domain.contract.entity.Contract;
@@ -53,12 +54,52 @@ public record ContractListItem(
         EntryMode entryMode,
 
         @Schema(description = "정지 보류 보조 배지 — 내 정지(MINE · 경고) · 상대 사정(COUNTERPARTY · 중립). 없으면 null(1017 설계서 8-4 · 8-5)", nullable = true)
-        SanctionHoldView sanctionHold
+        SanctionHoldView sanctionHold,
+
+        @Schema(description = "「다음 할 일」 열의 판정(1226 AK-21) — 글은 화면이 고른다")
+        NextAction nextAction
 ) {
 
     public enum EntryMode { EDIT, VIEW }
 
-    public static ContractListItem of(Contract contract, long itemCount) {
+    @Schema(name = "ContractNextAction", description = "「다음 할 일」 판정")
+    public record NextAction(
+            @Schema(description = "표시 종류", example = "SIGN") ContractNextActionType type,
+            @Schema(description = "기한 — `SIGN`(서명 기한) · `FIXED_FEE_DUE`(고정 지급비 지급 기한)일 때만 값이 있다", nullable = true)
+            LocalDateTime deadlineAt,
+            @Schema(description = "`FIX_AND_RESUBMIT` · `SIGN` 은 WARNING, 나머지는 NEUTRAL", example = "WARNING") ContractStatusTone tone
+    ) {
+    }
+
+    /**
+     * 「다음 할 일」 — 이 판정이 사는 유일한 자리. 기한순 정렬도 여기의 {@code deadlineAt} 을 쓴다.
+     *
+     * @param fixedFeeDueAt 고정 지급비 지급 기한 — 지급 시점에 도달하지 않았으면 null. 기한이 지나면 「서명 완료」로 돌아간다
+     *                      (플랫폼은 지급 여부를 모른다)
+     */
+    public static NextAction nextActionOf(Contract contract, LocalDateTime fixedFeeDueAt, LocalDateTime now) {
+        return switch (contract.getStatus()) {
+            case DRAFT -> neutral(ContractNextActionType.CONTINUE_DRAFT);
+            case REVIEW_PENDING -> neutral(ContractNextActionType.WAIT_REVIEW);
+            case REVIEW_REJECTED ->
+                    new NextAction(ContractNextActionType.FIX_AND_RESUBMIT, null, ContractStatusTone.WARNING);
+            case SIGNING -> contract.getBrandSignedAt() != null
+                    ? neutral(ContractNextActionType.MY_SIGNED)
+                    : new NextAction(ContractNextActionType.SIGN, contract.getSignatureDeadlineAt(), ContractStatusTone.WARNING);
+            case CONCLUSION_PENDING -> neutral(ContractNextActionType.BOTH_SIGNED);
+            case CONCLUDED -> fixedFeeDueAt != null && !now.isAfter(fixedFeeDueAt)
+                    ? new NextAction(ContractNextActionType.FIXED_FEE_DUE, fixedFeeDueAt, ContractStatusTone.NEUTRAL)
+                    : neutral(ContractNextActionType.SIGNED);
+            case EXPIRED -> neutral(ContractNextActionType.PASSED);
+            default -> neutral(ContractNextActionType.NONE);
+        };
+    }
+
+    private static NextAction neutral(ContractNextActionType type) {
+        return new NextAction(type, null, ContractStatusTone.NEUTRAL);
+    }
+
+    public static ContractListItem of(Contract contract, long itemCount, LocalDateTime fixedFeeDueAt, LocalDateTime now) {
         ContractStatus status = contract.getStatus();
         return new ContractListItem(
                 contract.getId(),
@@ -73,7 +114,8 @@ public record ContractListItem(
                 status.getLabel(),
                 status.getTone(),
                 status.isEditable() ? EntryMode.EDIT : EntryMode.VIEW,
-                SanctionHoldView.forBrand(contract)
+                SanctionHoldView.forBrand(contract),
+                nextActionOf(contract, fixedFeeDueAt, now)
         );
     }
 }

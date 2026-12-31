@@ -11,9 +11,12 @@ import showroomz.domain.contract.service.port.ContractChannelGateway;
 import showroomz.domain.contract.type.ContractActorType;
 import showroomz.domain.message.entity.Message;
 import showroomz.domain.message.entity.MessageCardPayload;
+import showroomz.domain.message.entity.MessageContext;
 import showroomz.domain.message.entity.MessageThread;
 import showroomz.domain.message.type.MessageCardType;
 import showroomz.domain.message.type.MessageRefType;
+import showroomz.domain.message.type.MessageRequestType;
+import showroomz.domain.message.type.MessageTargetType;
 import showroomz.domain.message.type.ParticipantType;
 
 /**
@@ -53,7 +56,9 @@ public class MessageContractChannelGateway implements ContractChannelGateway {
                 RESEND_CARD_KEY.formatted(request.getId()),
                 MessageCardType.CONTRACT_RESEND_REQUEST, MessageRefType.CONTRACT_RESEND_REQUEST, request.getId(),
                 MessageCardPayload.resendRequest(contract.getId(), contract.getContractNumber(), contract.getTitle(),
-                        request.getRequesterType().name(), requesterName, request.getRequestedAt())).message();
+                        request.getRequesterType().name(), requesterName, request.getRequestedAt()),
+                MessageContext.request(MessageRequestType.SIGN_RESEND, MessageTargetType.CONTRACT, contract.getId(),
+                        contract.getTitle(), contract.getContractNumber())).message();
         return new ChannelCard(thread.getId(), card.getId());
     }
 

@@ -1,5 +1,12 @@
 package showroomz.api.admin.thread.service;
 
+import showroomz.api.admin.thread.dto.AdminThreadDto.AwaitingState;
+import showroomz.domain.connection.type.ConnectionType;
+import showroomz.domain.message.entity.MessageContext;
+import showroomz.domain.message.service.OperatorChannelRequests;
+import showroomz.global.error.exception.DetailedBusinessException;
+import java.util.HashMap;
+import java.util.Map;
 import showroomz.domain.notification.type.NotificationType;
 import showroomz.domain.notification.type.NotificationTargetType;
 import showroomz.domain.notification.type.NotificationActorType;
@@ -49,7 +56,7 @@ public class AdminThreadCommandService {
      * 문구 확정 · 관리 위치(고정 / 설정에서 수정)는 §36-9 B-11 미결이라 상수로 둔다.
      */
     static final String RESEND_NOTICE_MESSAGE =
-            "모두싸인에서 서명 안내를 다시 보내드렸습니다. 메일함(스팸함 포함)을 확인해 주세요.";
+            "서명 안내를 다시 보냈어요. 메일함(스팸함 포함)과 문자를 확인해 주세요.";
     private static final String RESEND_NOTICE_KEY = "resend-notice-%d";
 
     private final AdminThreadAccess access;
@@ -59,6 +66,8 @@ public class AdminThreadCommandService {
     private final ContractResendRequestRepository resendRequests;
     private final AdminMessageAssembler messageAssembler;
     private final NotificationPublisher notificationPublisher;
+    private final OperatorChannelRequests channelRequests;
+    private final AdminThreadQueryService queries;
 
     public record SendOutcome(MessageItem item, boolean created) {
     }
@@ -67,19 +76,60 @@ public class AdminThreadCommandService {
     public SendOutcome send(Long threadId, Long operatorId, SendRequest request) {
         access.operatorName(operatorId);
         MessageThread thread = access.requireWritableChannel(threadId);
-        MessageThreadService.SendResult result = messageThreadService.sendMessage(thread, ParticipantType.ADMIN,
-                operatorId, request.clientMessageId(), request.content(), request.attachmentIds());
-        // 파트너 알림 「운영팀 채널 답장」(16 알림 표) — 스튜디오는 새 메시지를 알림으로 보내지 않는다(14 H1a · 연결·소통 배지가 맡는다).
-        if (result.created() && thread.getConnection() != null
-                && thread.getConnection().getType() == showroomz.domain.connection.type.ConnectionType.OPERATOR_MARKET) {
-            notificationPublisher.publish(NotificationCommand.toSeller(thread.getConnection().getMarket().getId(),
-                            NotificationType.OPERATOR_CHANNEL_REPLY)
-                    .actorType(NotificationActorType.OPERATOR).title("운영팀이 답변했어요")
-                    .body("운영팀 채널")
-                    .targetType(NotificationTargetType.THREAD).targetId(thread.getId())
-                    .targetSub(String.valueOf(result.message().getId())).build());
+        // 재전송은 먼저 저장된 메시지를 그대로 받는다 — 자기가 완료한 요청을 「이미 답변한 요청」으로 보지 않게 요청 검사보다 앞에 둔다.
+        Message sent = messages.findByThreadAndClientMessageId(thread, request.clientMessageId()).orElse(null);
+        if (sent != null) {
+            return new SendOutcome(messageAssembler.assembleOne(thread, sent), false);
         }
-        return new SendOutcome(messageAssembler.assembleOne(thread, result.message()), result.created());
+        Message answered = request.replyToMessageId() == null ? null : requireUnansweredRequest(thread, request.replyToMessageId());
+        String requestLabel = answered == null ? null : answered.getRequestType().getLabel();
+        LocalDateTime now = LocalDateTime.now();
+        Message reply = messageThreadService.sendMessage(thread, ParticipantType.ADMIN, operatorId, request.clientMessageId(),
+                request.content(), request.attachmentIds(), MessageContext.replyTo(request.replyToMessageId())).message();
+        if (answered != null) {
+            // 첨부를 붙이면 영속성 컨텍스트가 비워진다 — 요청 행을 다시 읽어(이미 잠갔다) 완료로 바꾼다.
+            channelRequests.answered(thread.getId(), answered.getId(), reply.getId(), operatorId, now);
+        }
+        notifyReply(thread, reply.getId(), requestLabel == null ? "운영팀 채널" : requestLabel);
+        return new SendOutcome(messageAssembler.assembleOne(thread, reply), true);
+    }
+
+    /** 답하려는 요청 — 다른 운영자가 먼저 답했으면 그 답변 · 운영자 · 시각을 돌려주고 저장하지 않는다(68 계획 AJ-51 ③). */
+    private Message requireUnansweredRequest(MessageThread thread, Long messageId) {
+        Message request = messages.findInThreadForUpdate(messageId, thread.getId()).filter(Message::isRequest)
+                .orElseThrow(() -> new BusinessException(ErrorCode.MESSAGE_REPLY_TARGET_INVALID));
+        if (request.getRequestAnswerMessageId() != null) {
+            Message answer = messages.findById(request.getRequestAnswerMessageId()).orElse(null);
+            Map<String, Object> details = new HashMap<>();
+            details.put("answer", answer == null ? null : messageAssembler.assembleOne(thread, answer));
+            throw new DetailedBusinessException(ErrorCode.MESSAGE_REQUEST_ALREADY_ANSWERED, details);
+        }
+        return request;
+    }
+
+    /** 「운영팀이 답변했어요」(68 계획 AK-48 ①) — 브랜드 · 인플루언서 모두. 보조 줄은 답한 요청 이름, 없으면 「운영팀 채널」. */
+    private void notifyReply(MessageThread thread, Long messageId, String body) {
+        boolean brand = thread.getConnection().getType() == ConnectionType.OPERATOR_MARKET;
+        notificationPublisher.publish((brand
+                ? NotificationCommand.toSeller(thread.getConnection().getMarket().getId(), NotificationType.OPERATOR_CHANNEL_REPLY)
+                : NotificationCommand.toCreator(thread.getConnection().getCreator().getId(), NotificationType.OPERATOR_CHANNEL_REPLY))
+                .actorType(NotificationActorType.OPERATOR).title("운영팀이 답변했어요").body(body)
+                .targetType(NotificationTargetType.THREAD).targetId(thread.getId()).targetSub(String.valueOf(messageId)).build());
+    }
+
+    /** [확인 완료](68 계획 AJ-50 ④) — 답하지 않아도 되는 글을 「답할 것」에서 뺀다. 탈퇴 회원의 채널도 된다. */
+    public AwaitingState confirm(Long threadId, Long operatorId, Long lastMessageId) {
+        access.operatorName(operatorId);
+        MessageThread thread = access.requireOperatorChannel(threadId);
+        channelRequests.confirm(thread, lastMessageId, operatorId, LocalDateTime.now());
+        return queries.awaitingState(threadId);
+    }
+
+    /** [확인 취소]. */
+    public AwaitingState cancelConfirm(Long threadId, Long operatorId) {
+        access.operatorName(operatorId);
+        channelRequests.cancelConfirm(access.requireOperatorChannel(threadId));
+        return queries.awaitingState(threadId);
     }
 
     /**
@@ -156,6 +206,7 @@ public class AdminThreadCommandService {
         Message notice = messageThreadService.sendAutoNotice(thread, ParticipantType.ADMIN, operatorId,
                 RESEND_NOTICE_KEY.formatted(request.getId()), RESEND_NOTICE_MESSAGE).message();
         request.markNotified(operatorId, notice.getId(), LocalDateTime.now());
+        channelRequests.answered(thread.getId(), card.getId(), notice.getId(), operatorId, LocalDateTime.now());
         resendRequests.flush();
         return new ResendNoticeResponse(false, messageAssembler.assembleOne(thread, card),
                 messageAssembler.assembleOne(thread, notice));

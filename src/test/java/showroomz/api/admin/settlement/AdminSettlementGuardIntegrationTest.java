@@ -37,12 +37,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *
  * <ul>
  *   <li>AG-01 역할 경계 — 운영자 외 403 · 토큰 없음 401 · 주민등록번호가 담긴 원천세 자료는 반출 기록도 남지 않는다</li>
- *   <li>AG-02 M3 재분배 — 남의 행 · 없는 정산 404 · 분배 실패가 아닌 정산 409 · 본문 400 · 회차 · 이력 · 지시 불변</li>
+ *   <li>AG-02 M3 재지급 — 남의 행 · 없는 정산 404 · 지급 실패가 아닌 정산 409 · 본문 400 · 회차 · 이력 · 지시 불변</li>
  *   <li>AG-03 M4 대조 — 제출 전 · 브랜드 문서 409 · 다른 정산 경로 404 · 본문 400 · 보류 그대로</li>
  *   <li>AG-04 M5 발행본 — 인플루언서 문서 409 · 승인번호 · 파일 · 발행일 · PDF 아님 400 · 다른 정산 경로 404 · 저장 0건</li>
  * </ul>
  */
-@DisplayName("어드민 정산 관리 보완 — 역할 경계 · M3 재분배 · M4 대조 · M5 발행본 등록의 거절 분기")
+@DisplayName("어드민 정산 관리 보완 — 역할 경계 · M3 재지급 · M4 대조 · M5 발행본 등록의 거절 분기")
 class AdminSettlementGuardIntegrationTest extends SettlementTestSupport {
 
     private static final String SETTLEMENTS = "/v1/admin/settlements";
@@ -55,7 +55,7 @@ class AdminSettlementGuardIntegrationTest extends SettlementTestSupport {
     // ------------------------------------------------------------------ AG-01 역할 경계
 
     @Test
-    @DisplayName("AG-01 운영자만 — 브랜드 · 인플루언서 토큰은 목록 · 요약 · 상세 · 명세 · 원천세 자료 · 재분배 · 대조 403 · 토큰 없으면 401 · 반출 기록 없음")
+    @DisplayName("AG-01 운영자만 — 브랜드 · 인플루언서 토큰은 목록 · 요약 · 상세 · 명세 · 원천세 자료 · 재지급 · 대조 403 · 토큰 없으면 401 · 반출 기록 없음")
     void operatorsOnly() throws Exception {
         Settlement s = seedSettlement("가을 립밤 공구", 1_000_000, SettlementStatus.REVIEWING);
         Long payoutId = payout(s.getId(), SettlementPayee.CREATOR).getId();
@@ -70,8 +70,6 @@ class AdminSettlementGuardIntegrationTest extends SettlementTestSupport {
                     .andExpect(status().isForbidden());
             mockMvc.perform(get(base + "/items").header(HttpHeaders.AUTHORIZATION, token))
                     .andExpect(status().isForbidden());
-            mockMvc.perform(get(SETTLEMENTS + "/withholding-report").param("month", "2026-10")
-                    .header(HttpHeaders.AUTHORIZATION, token)).andExpect(status().isForbidden());
             mockMvc.perform(post(base + "/payouts/" + payoutId + "/redistribute")
                     .header(HttpHeaders.AUTHORIZATION, token).contentType(MediaType.APPLICATION_JSON)
                     .content(toJson(Map.of("accountSource", "PREVIOUS")))).andExpect(status().isForbidden());
@@ -81,14 +79,12 @@ class AdminSettlementGuardIntegrationTest extends SettlementTestSupport {
         }
         mockMvc.perform(get(SETTLEMENTS)).andExpect(status().isUnauthorized());
         mockMvc.perform(get(base)).andExpect(status().isUnauthorized());
-        mockMvc.perform(get(SETTLEMENTS + "/withholding-report").param("month", "2026-10"))
-                .andExpect(status().isUnauthorized());
 
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM settlement_withholding_report_log", Long.class)).isZero();
         assertThat(settlementEvents(s.getId())).doesNotContain(SettlementEventType.PAYOUT_RETRIED);
     }
 
-    // ------------------------------------------------------------------ AG-02 M3 재분배
+    // ------------------------------------------------------------------ AG-02 M3 재지급
 
     @Test
     @DisplayName("AG-02 M3 거절 — 다른 정산의 행 · 없는 정산 404 · 확인 중 정산 409 STATE_CHANGED · accountSource 없음 · 모르는 값 400 · 회차 · 이력 · PG 지시 불변")
@@ -106,7 +102,7 @@ class AdminSettlementGuardIntegrationTest extends SettlementTestSupport {
                 .andExpect(jsonPath("$.code").value("SETTLEMENT_NOT_FOUND"));
         redistribute(999_999L, creatorPayoutId, "PREVIOUS").andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("SETTLEMENT_NOT_FOUND"));
-        // 분배 실패가 아닌 정산(확인 중)의 행.
+        // 지급 실패가 아닌 정산(확인 중)의 행.
         redistribute(reviewing.getId(), otherPayoutId, "CURRENT_PROFILE").andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("SETTLEMENT_STATE_CHANGED"));
         // 운영자는 계좌를 입력하지 않는다 — 출처만 고른다.
@@ -129,7 +125,7 @@ class AdminSettlementGuardIntegrationTest extends SettlementTestSupport {
     // ------------------------------------------------------------------ AG-03 M4 대조
 
     @Test
-    @DisplayName("AG-03 M4 거절 — 제출 전 · 브랜드 세금계산서 409 · 다른 정산 경로 404 · result 없음 · 모르는 값 · 폐기된 MATCH · 반려 사유 없음 · 승인번호 형식 400 · 인플루언서 행 BLOCKED 그대로")
+    @DisplayName("AG-03 M4 거절 — 제출 전 · 수수료 세금계산서 409 · 다른 정산 경로 404 · result 없음 · 모르는 값 · 폐기된 MATCH · 반려 사유 없음 · 승인번호 형식 400 · 인플루언서 행 BLOCKED 그대로")
     void verifyRejections() throws Exception {
         makeCreatorBusiness();
         registerSellerAccount();
@@ -141,7 +137,7 @@ class AdminSettlementGuardIntegrationTest extends SettlementTestSupport {
         // 제출 전(입력 대기) — 대조할 승인번호가 없다.
         verify(s.getId(), creatorInvoiceId, "APPROVE").andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("SETTLEMENT_TAX_DOCUMENT_STATE_CHANGED"));
-        // 브랜드 세금계산서는 SHOWROOMZ 가 발행한다 — 대조 대상이 아니다.
+        // 수수료 세금계산서는 SHOWROOMZ 가 발행한다 — 대조 대상이 아니다.
         verify(s.getId(), brandInvoiceId, "APPROVE").andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("SETTLEMENT_TAX_DOCUMENT_STATE_CHANGED"));
 

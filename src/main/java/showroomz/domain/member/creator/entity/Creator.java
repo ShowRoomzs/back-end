@@ -48,7 +48,8 @@ public class Creator extends BaseTimeEntity {
     @Column(name = "FOLLOWER_COUNT", nullable = false)
     private Integer followerCount;
 
-    @Column(name = "BUSINESS_EMAIL", nullable = false, length = 512)
+    /** 업무용 이메일 — 탈퇴 승인 때 파기해 null 이 된다(AF-1). */
+    @Column(name = "BUSINESS_EMAIL", length = 512)
     private String businessEmail;
 
     @Column(name = "REAL_NAME", length = 64)
@@ -114,9 +115,6 @@ public class Creator extends BaseTimeEntity {
 
     @Column(name = "tax_type_verified_at")
     private LocalDateTime taxTypeVerifiedAt;
-
-    @Column(name = "tax_type_reject_note", length = 500)
-    private String taxTypeRejectNote;
 
     /** 변경 요청 승인으로 바뀐 과세유형의 적용 시작일(KST) — 온보딩 값은 null. */
     @Column(name = "tax_type_effective_from")
@@ -277,22 +275,14 @@ public class Creator extends BaseTimeEntity {
         this.taxType = taxType;
         this.taxTypeStatus = CreatorTaxTypeStatus.PENDING;
         this.taxTypeVerifiedAt = null;
-        this.taxTypeRejectNote = null;
         this.taxTypeEffectiveFrom = null;
     }
 
-    /** 운영팀 확인 승인(2-1 어드민) — 호출자가 {@code PENDING}인지 확인한다. */
-    public void verifyTaxType(LocalDateTime now) {
+    /** 운영팀 확인(1226 AF-46) — 홈택스에 등록된 값으로 저장한다. 고른 값과 다르면 그 값으로 바뀐다. 호출자가 {@code PENDING}인지 확인한다. */
+    public void verifyTaxType(CreatorTaxType registered, LocalDateTime now) {
+        this.taxType = registered;
         this.taxTypeStatus = CreatorTaxTypeStatus.VERIFIED;
         this.taxTypeVerifiedAt = now;
-        this.taxTypeRejectNote = null;
-    }
-
-    /** 운영팀 확인 반려(사유 필수) — 값은 남긴다. 바른 값은 과세유형 변경 요청으로 다시 받는다. */
-    public void rejectTaxType(String note) {
-        this.taxTypeStatus = CreatorTaxTypeStatus.REJECTED;
-        this.taxTypeVerifiedAt = null;
-        this.taxTypeRejectNote = note;
     }
 
     /** 변경 요청 승인(과세유형 변경 · 사업자 전환) — 운영자가 증빙으로 확인한 값이라 바로 확인 완료다. 적용 시작일을 남긴다. */
@@ -300,7 +290,6 @@ public class Creator extends BaseTimeEntity {
         this.taxType = taxType;
         this.taxTypeStatus = CreatorTaxTypeStatus.VERIFIED;
         this.taxTypeVerifiedAt = now;
-        this.taxTypeRejectNote = null;
         this.taxTypeEffectiveFrom = effectiveFrom;
     }
 
@@ -308,7 +297,6 @@ public class Creator extends BaseTimeEntity {
         this.taxType = null;
         this.taxTypeStatus = null;
         this.taxTypeVerifiedAt = null;
-        this.taxTypeRejectNote = null;
         this.taxTypeEffectiveFrom = null;
     }
 
@@ -442,11 +430,11 @@ public class Creator extends BaseTimeEntity {
     }
 
     /**
-     * 탈퇴 승인 — 즉시 파기 집합(53 설계서 0-10). 본인확인(이름 · 생년월일 · 휴대폰) · 정산 계좌 · 서류 이미지 · 인스타 · 연결코드를 지운다.
+     * 탈퇴 승인 — 즉시 파기 집합(53 설계서 0-10 · AF-1). 본인확인(이름 · 생년월일 · 휴대폰) · 업무 이메일 · 프로필(이미지 · 소개 · 인스타) ·
+     * 연결코드 · 정산 계좌 · 서류 이미지를 지운다. 계좌 · 서류 · 사업자 정보는 부르기 전에 {@code WithdrawnMemberArchiver} 가 분리 보관한다.
      *
-     * <p><b>보존</b>: 주민등록번호 암호문 · 사업자등록번호 · 사업자 여부(원천세 신고 · 지급명세서 · 세금계산서 기록의 식별자 — 보존 기간은
-     * 쟁점 G 자문 대기) · 업무 이메일(시안대로) · 쇼룸명 · 쇼룸 주소 · 프로필 이미지 · PG 셀러 연결 id. 상태 전이는 호출자가 조건부
-     * UPDATE 로 먼저 끝낸다 — 여기서는 같은 값을 엔티티에도 맞춘다.
+     * <p><b>남는 값</b>: 주민등록번호 암호문 · 사업자등록번호 · 사업자 여부(원천세 · 세금계산서 기록의 식별자 — 5년 뒤
+     * {@link #purgeSettlementData}) · 쇼룸명 · 쇼룸 주소(주문 · 계약 기록의 상대 표시) · PG 셀러 연결 id.
      */
     public void purgeOnWithdrawal(Long operatorId, LocalDateTime now) {
         this.status = CreatorStatus.WITHDRAWN;
@@ -460,6 +448,9 @@ public class Creator extends BaseTimeEntity {
         this.bankbookImageUrl = null;
         this.businessLicenseImageUrl = null;
         this.instagramUrl = null;
+        this.businessEmail = null;
+        this.profileImageUrl = null;
+        this.introduction = null;
         this.channelUrl = "";
         this.connectionCode = null;
         this.connectionCodeIssuedAt = null;
@@ -468,11 +459,12 @@ public class Creator extends BaseTimeEntity {
 
     /**
      * 정산 정보 보존 기간 경과 파기(탈퇴 + 5년 · 2026-11-29 수정 요청 4) — 탈퇴 때 보존한 주민등록번호 암호문 · 마스킹과, 남아 있다면
-     * 정산 계좌 · 통장 사본까지 지운다. 사업자등록번호 · 쇼룸 표시 정보는 범위 밖이다.
+     * 정산 계좌 · 통장 사본 · 사업자등록번호까지 지운다(AF-1). 쇼룸 표시 정보는 범위 밖이다.
      */
     public void purgeSettlementData(LocalDateTime now) {
         this.residentRegistrationNumberEnc = null;
         this.residentRegistrationNumberMasked = null;
+        this.businessRegistrationNumber = null;
         this.bankName = null;
         this.accountNumber = null;
         this.bankbookImageUrl = null;

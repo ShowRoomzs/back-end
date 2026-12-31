@@ -96,6 +96,7 @@ public final class CreatorPerformanceDistribution {
 
     private static CreatorPerformanceDto.AgeGroup group(String label, long[] counts, long sample) {
         return new CreatorPerformanceDto.AgeGroup(label, counts[0], Percent.oneDecimal(counts[0], sample),
-                Percent.oneDecimal(counts[1], sample), Percent.oneDecimal(counts[2], sample));
+                Percent.oneDecimal(counts[1], sample), Percent.oneDecimal(counts[2], sample),
+                counts[1], counts[2]);
     }
 }

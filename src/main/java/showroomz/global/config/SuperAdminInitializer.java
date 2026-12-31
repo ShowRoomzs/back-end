@@ -2,6 +2,7 @@ package showroomz.global.config; // 패키지 위치는 프로젝트 구조에 �
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.context.annotation.Profile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
@@ -12,7 +13,11 @@ import showroomz.domain.member.seller.entity.Seller;
 
 import java.time.LocalDateTime;
 
+/**
+ * 로컬 개발용 기본 관리자(super / super). 고정 비밀번호라 운영 · 테스트 프로파일에서는 만들지 않는다(66 매뉴얼 0절 2 · 3-4).
+ */
 @Component
+@Profile("local")
 @RequiredArgsConstructor
 public class SuperAdminInitializer implements CommandLineRunner {
 

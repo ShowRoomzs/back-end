@@ -8,13 +8,19 @@ import showroomz.domain.order.repository.OrderDeliveryGroupRepository;
 import showroomz.domain.order.repository.OrderProductRepository;
 import showroomz.domain.order.type.FulfillmentStatus;
 import showroomz.domain.order.type.OrderStatus;
+import showroomz.global.utils.KstDates;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
+import java.util.stream.Collectors;
 
 /**
  * 판매 관리 포트 구현(결제 계획서 7-2) — {@code order_product.group_buy_id}로 공구별 판매 실적을 읽는다.
@@ -93,6 +99,31 @@ public class OrderGroupBuySalesReader implements GroupBuySalesReader {
     @Override
     public Optional<Long> countOrdersSince(Long groupBuyId, LocalDateTime since) {
         return Optional.of(orderProductRepository.countOrdersSince(groupBuyId, OrderStatus.PAID_OR_LATER, since));
+    }
+
+    @Override
+    public Map<Long, GroupBuyTotals> readTotals(Collection<Long> groupBuyIds) {
+        if (groupBuyIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, long[]> totals = new HashMap<>();   // [수량, 금액, 남은 주문]
+        for (Object[] row : orderProductRepository.sumTotalsByGroupBuys(groupBuyIds, OrderStatus.PAID_OR_LATER)) {
+            long[] values = totals.computeIfAbsent((Long) row[0], id -> new long[3]);
+            values[0] = ((Number) row[1]).longValue();
+            values[1] = ((Number) row[2]).longValue();
+        }
+        for (Object[] row : deliveryGroupRepository.countUnclosedByGroupBuys(groupBuyIds)) {
+            totals.computeIfAbsent((Long) row[0], id -> new long[3])[2] = ((Number) row[1]).longValue();
+        }
+        Map<Long, GroupBuyTotals> result = new HashMap<>();
+        totals.forEach((id, v) -> result.put(id, new GroupBuyTotals(Math.toIntExact(v[0]), v[1], Math.toIntExact(v[2]))));
+        return result;
+    }
+
+    @Override
+    public Map<LocalDate, Long> countOrdersByDay(Long groupBuyId) {
+        return orderProductRepository.findOrderPaidTimes(groupBuyId, OrderStatus.PAID_OR_LATER).stream()
+                .collect(Collectors.groupingBy(row -> KstDates.toKstDate((LocalDateTime) row[1]), TreeMap::new, Collectors.counting()));
     }
 
     @Override

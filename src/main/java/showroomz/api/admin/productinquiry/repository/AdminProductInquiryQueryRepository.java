@@ -2,6 +2,9 @@ package showroomz.api.admin.productinquiry.repository;
 
 import com.querydsl.core.BooleanBuilder;
 import com.querydsl.core.Tuple;
+import com.querydsl.core.types.OrderSpecifier;
+import com.querydsl.core.types.dsl.BooleanExpression;
+import com.querydsl.core.types.dsl.Expressions;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -12,10 +15,12 @@ import showroomz.api.admin.productinquiry.type.AdminProductInquiryStatusFilter;
 import showroomz.domain.inquiry.entity.ProductInquiry;
 import showroomz.domain.inquiry.entity.QProductInquiry;
 import showroomz.domain.inquiry.type.InquiryExposureStatus;
+import showroomz.domain.inquiry.service.ProductInquiryDuePolicy;
 import showroomz.domain.inquiry.type.InquiryStatus;
 import showroomz.domain.inquiry.type.ProductInquiryType;
 import showroomz.domain.product.entity.QProduct;
 
+import java.time.LocalDateTime;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -26,6 +31,7 @@ import java.util.Map;
 public class AdminProductInquiryQueryRepository {
 
     private final JPAQueryFactory queryFactory;
+    private final ProductInquiryDuePolicy duePolicy;
 
     private static final QProductInquiry inquiry = QProductInquiry.productInquiry;
     private static final QProduct product = QProduct.product;
@@ -43,7 +49,7 @@ public class AdminProductInquiryQueryRepository {
                 .join(inquiry.product, product).fetchJoin()
                 .join(product.market).fetchJoin()
                 .where(where)
-                .orderBy(inquiry.createdAt.desc(), inquiry.id.desc())
+                .orderBy(order())
                 .offset(pageable.getOffset())
                 .limit(pageable.getPageSize())
                 .fetch();
@@ -66,8 +72,23 @@ public class AdminProductInquiryQueryRepository {
                 .from(inquiry)
                 .join(inquiry.product, product)
                 .where(createWhere(statusFilter, type, keyword, userId, marketId))
-                .orderBy(inquiry.createdAt.desc(), inquiry.id.desc())
+                .orderBy(order())
                 .fetch();
+    }
+
+    /** 처리할 삭제 요청이 맨 위(요청이 오래된 순 = 기한이 빠른 순), 그다음 등록일 최신순(68 계획 · AJ-32 ①). */
+    private static OrderSpecifier<?>[] order() {
+        BooleanExpression pending = inquiry.exposureStatus.eq(InquiryExposureStatus.DELETE_REQUESTED);
+        return new OrderSpecifier<?>[]{
+                Expressions.numberTemplate(Integer.class, "CASE WHEN {0} THEN 0 ELSE 1 END", pending).asc(),
+                Expressions.dateTimeTemplate(LocalDateTime.class, "CASE WHEN {0} THEN {1} END", pending, inquiry.deleteRequestedAt).asc(),
+                inquiry.createdAt.desc(), inquiry.id.desc()};
+    }
+
+    private long count(AdminProductInquiryStatusFilter filter, ProductInquiryType type, String keyword, Long userId, Long marketId) {
+        Long count = queryFactory.select(inquiry.count()).from(inquiry).join(inquiry.product, product)
+                .where(createWhere(filter, type, keyword, userId, marketId)).fetchOne();
+        return count == null ? 0 : count;
     }
 
     /** 탭 건수 — 유형·검색어 · 소비자는 그대로 반영하고 상태 조건만 제외한다 */
@@ -96,6 +117,11 @@ public class AdminProductInquiryQueryRepository {
             if (tab != null) {
                 counts.merge(tab, count, Long::sum);
             }
+        }
+        // 다른 탭과 겹치는 두 묶음은 따로 센다.
+        for (AdminProductInquiryStatusFilter filter : List.of(AdminProductInquiryStatusFilter.ANSWER_OVERDUE,
+                AdminProductInquiryStatusFilter.DELETE_REQUEST_ALL)) {
+            counts.put(filter, count(filter, type, keyword, userId, marketId));
         }
         return counts;
     }
@@ -127,6 +153,14 @@ public class AdminProductInquiryQueryRepository {
             if (statusFilter.getExposureStatus() != null) {
                 where.and(inquiry.exposureStatus.eq(statusFilter.getExposureStatus()));
             }
+            if (statusFilter == AdminProductInquiryStatusFilter.DELETE_REQUEST_ALL) {
+                where.and(inquiry.deleteRequestedAt.isNotNull());
+            }
+            if (statusFilter == AdminProductInquiryStatusFilter.ANSWER_OVERDUE) {
+                LocalDateTime before = duePolicy.overdueBasisBefore(LocalDateTime.now());
+                where.and(before == null ? Expressions.FALSE.isTrue() : inquiry.createdAt.lt(before)
+                        .and(inquiry.deleteReviewedAt.isNull().or(inquiry.deleteReviewedAt.lt(before))));
+            }
         }
         if (type != null) {
             where.and(inquiry.type.eq(type));
@@ -135,7 +169,8 @@ public class AdminProductInquiryQueryRepository {
             String trimmed = keyword.trim();
             where.and(inquiry.content.containsIgnoreCase(trimmed)
                     .or(product.name.containsIgnoreCase(trimmed))
-                    .or(product.market.marketName.containsIgnoreCase(trimmed)));
+                    .or(product.market.marketName.containsIgnoreCase(trimmed))
+                    .or(inquiry.user.name.containsIgnoreCase(trimmed)));
         }
         return where;
     }

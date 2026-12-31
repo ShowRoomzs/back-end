@@ -1,8 +1,7 @@
 package showroomz.api.admin.faq.service;
 
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import showroomz.api.admin.faq.dto.AdminFaqCategoryCount;
@@ -12,7 +11,6 @@ import showroomz.api.admin.faq.dto.AdminFaqPageResponse;
 import showroomz.api.admin.faq.dto.AdminFaqRegisterRequest;
 import showroomz.api.admin.faq.dto.AdminFaqUpdateRequest;
 import showroomz.api.admin.faq.dto.FaqReorderRequest;
-import showroomz.global.dto.PagingRequest;
 import showroomz.global.dto.PaginationInfo;
 import showroomz.global.error.exception.BusinessException;
 import showroomz.domain.cs.type.CsCategory;
@@ -84,12 +82,9 @@ public class AdminFaqService {
         validateOrderRange(requestedOrders, category);
         validateOrderConflictWithDatabase(category, requestedOrders, requestedFaqIds);
 
-        Map<Long, Faq> faqMap = existingFaqs.stream()
-                .collect(Collectors.toMap(Faq::getId, Function.identity()));
-
+        // 순서만 바꾸면 수정일은 그대로 둔다(68 계획 · AJ-33 ③) — 엔티티를 고치면 감사 필드가 갱신되므로 벌크 UPDATE 로.
         for (FaqReorderRequest.FaqOrderDto orderDto : reorderList) {
-            Faq faq = faqMap.get(orderDto.getFaqId());
-            faq.updateDisplayOrder(orderDto.getDisplayOrder());
+            faqRepository.updateDisplayOrderOnly(orderDto.getFaqId(), orderDto.getDisplayOrder());
         }
     }
 
@@ -97,16 +92,16 @@ public class AdminFaqService {
         return AdminFaqListResponse.from(findFaq(faqId));
     }
 
-    public AdminFaqPageResponse getFaqs(AdminFaqListRequest request, PagingRequest pagingRequest) {
-        Pageable pageable = pagingRequest.toPageable();
+    public AdminFaqPageResponse getFaqs(AdminFaqListRequest request) {
         CsCategory category = request.toCategory();
         String keyword = request.getKeyword();
 
-        Page<Faq> faqPage = faqRepository.findAdminFaqList(category, keyword, pageable);
+        // 쪽 나눔 없이 분류 순 · 순서대로 모두 내려 준다(68 계획 · AJ-33 ④) — 소비자 앱 목록과 같은 조건 · 정렬이다.
+        List<Faq> faqs = faqRepository.findFaqList(category, keyword);
 
         return AdminFaqPageResponse.builder()
-                .content(faqPage.getContent().stream().map(AdminFaqListResponse::from).toList())
-                .pageInfo(new PaginationInfo(faqPage))
+                .content(faqs.stream().map(AdminFaqListResponse::from).toList())
+                .pageInfo(new PaginationInfo(new PageImpl<>(faqs)))
                 .categoryCounts(buildCategoryCounts(keyword))
                 .build();
     }

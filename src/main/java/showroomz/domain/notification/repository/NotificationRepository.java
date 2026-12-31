@@ -1,5 +1,6 @@
 package showroomz.domain.notification.repository;
 
+import java.util.Collection;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -17,6 +18,12 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     Optional<Notification> findByDedupKey(String dedupKey);
 
     boolean existsByDedupKey(String dedupKey);
+
+    /** 개인정보를 지울 때 — 알림에 굳혀 둔 이름을 함께 지운다(제안 연락처 · 69 계획 3-9). */
+    @Modifying(flushAutomatically = true)
+    @Query("UPDATE Notification n SET n.actorName = NULL, n.emphasis = NULL, n.title = :title, n.body = :body "
+            + "WHERE n.dedupKey IN :dedupKeys")
+    int eraseActor(@Param("dedupKeys") Collection<String> dedupKeys, @Param("title") String title, @Param("body") String body);
 
     @Query("SELECT n FROM Notification n WHERE n.recipientType = :type AND n.recipientId = :recipientId "
             + "AND n.createdAt >= :since AND (:unreadOnly = false OR n.readAt IS NULL) "

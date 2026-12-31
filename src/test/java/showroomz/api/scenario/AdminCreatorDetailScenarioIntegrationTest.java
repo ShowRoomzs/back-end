@@ -54,7 +54,7 @@ class AdminCreatorDetailScenarioIntegrationTest extends AdminCreatorTestSupport 
         jdbc.update("UPDATE settlement_payout SET status = 'SCHEDULED', due_date = ? WHERE settlement_id = ?",
                 LocalDate.now().plusDays(2), s.getId());
 
-        adminGet(base).andExpect(jsonPath("$.identity.name").value("김*민"))
+        adminGet(base).andExpect(jsonPath("$.identity.name").value("김지민"))
                 .andExpect(jsonPath("$.unmask.allowed").value(true));
         adminPost(base + "/privacy-unmask", Map.of("reason", "SETTLEMENT_WITHHOLDING_CHECK")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.identity.name").value(REAL_NAME));
@@ -93,7 +93,7 @@ class AdminCreatorDetailScenarioIntegrationTest extends AdminCreatorTestSupport 
         adminGet(base).andExpect(jsonPath("$.status").value("ACTIVE"))
                 .andExpect(jsonPath("$.rail.withdrawalReview.requestId").value(first))
                 .andExpect(jsonPath("$.rail.withdrawalReview.conditions.unfinishedGroupBuys").value(0))
-                .andExpect(jsonPath("$.rail.recentHistories.length()").value(2))
+                .andExpect(jsonPath("$.rail.recentHistories.length()").value(1))   // 메모는 빠진다
                 .andExpect(jsonPath("$.rail.recentHistories[0].eventType").value("WITHDRAWAL_REQUESTED"));
 
         adminPost(base + "/withdrawal-requests/" + first + "/reject",

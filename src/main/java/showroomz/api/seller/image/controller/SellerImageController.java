@@ -1,5 +1,7 @@
 package showroomz.api.seller.image.controller;
 
+import org.springframework.security.core.context.SecurityContextHolder;
+import showroomz.api.seller.auth.service.SellerImageUploadAuthorization;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -38,6 +40,11 @@ public class SellerImageController implements AdminImageControllerDocs {
         }
 
         if (!ImageType.SELLER_ALLOWED_TYPES.contains(imageType)) {
+            throw new BusinessException(ErrorCode.INVALID_IMAGE_TYPE);
+        }
+        // 온보딩 registerToken(1226 AK-20)은 브랜드 프로필 이미지만 올릴 수 있다.
+        if (imageType != ImageType.MARKET
+                && !SellerImageUploadAuthorization.hasRole(SecurityContextHolder.getContext().getAuthentication())) {
             throw new BusinessException(ErrorCode.INVALID_IMAGE_TYPE);
         }
 

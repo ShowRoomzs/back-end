@@ -295,7 +295,7 @@ public class SellerBasicInfoDto {
         @Schema(description = "작성 중인 계약 — 승인 때 함께 삭제된다(4-G 하단 · M5 「작성 중인 계약 N건은 함께 삭제됩니다」). 0 이면 줄을 숨긴다",
                 example = "1")
         private long draftContractCount;
-        @Schema(description = "운영팀 1:1 채널 스레드 — 「운영팀에 문의 ↗」(계약 서명 진행중 · 분배 실패 · 차감 대기 행). 채널이 없으면 null",
+        @Schema(description = "운영팀 1:1 채널 스레드 — 「운영팀에 문의 ↗」(계약 서명 진행중 · 지급 실패 · 차감 대기 행). 채널이 없으면 null",
                 example = "812", nullable = true)
         private Long operatorThreadId;
         @Schema(description = "PENDING 일 때만", nullable = true)

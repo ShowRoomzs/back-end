@@ -61,6 +61,7 @@ import java.util.stream.Collectors;
 public class SellerOrderQueryService {
 
     private final SellerOrderAccessGuard accessGuard;
+    private final showroomz.domain.order.service.OrderShipmentService shipmentService;
     private final OrderDeliveryGroupRepository deliveryGroupRepository;
     private final OrderProductRepository orderProductRepository;
     private final OrderCancelRequestRepository cancelRequestRepository;
@@ -139,6 +140,7 @@ public class SellerOrderQueryService {
                 reshipExchange += (Long) row[2];
             }
         }
+        reshipExchange -= claimRepository.countReshipHeldByDispute(marketId); // 이의 확인 중 — 보낼 수 없다(68 · AH-26)
         return new SellerOrderSummaryResponse(
                 new SellerOrderSummaryResponse.ActionBar(newCount, preparingCount, deliveryIssue, incomingCheck,
                         reshipExchange, deliveryGroupRepository.countShipOverdue(marketId, LocalDateTime.now())),
@@ -164,7 +166,8 @@ public class SellerOrderQueryService {
         return assembler.toDetail(group, groupBuyTitle, paymentMethod, items, pending,
                 historyRepository.findByDeliveryGroupId(deliveryGroupId), LocalDateTime.now(),
                 orderProperties.getPurchaseConfirmDays(),
-                claimOverlays(List.of(group)).getOrDefault(deliveryGroupId, ClaimOverlay.NONE), lastTrackingEvent);
+                claimOverlays(List.of(group)).getOrDefault(deliveryGroupId, ClaimOverlay.NONE), lastTrackingEvent)
+                .withShipments(shipmentService.summary(group).shipments());
     }
 
     // ------------------------------------------------------------------ 내부 · 공용

@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Getter;
 import showroomz.api.common.attachment.dto.AttachmentSummary;
 import showroomz.api.common.thread.dto.MessageCardResponse;
+import showroomz.api.common.thread.dto.MessageRequestInfo;
 import showroomz.domain.message.type.MessageType;
 import showroomz.domain.message.type.ParticipantType;
 
@@ -38,14 +39,21 @@ public class MessageItem {
     @Schema(description = "시스템 카드 — messageType = SYSTEM일 때만. 운영자 개인 정보는 담기지 않는다", nullable = true)
     private final MessageCardResponse card;
 
+    @Schema(description = "[운영팀 채널] 글 위에 붙는 요청 이름 · 대상(68 계획 AJ-51) — 요청이 아닌 글은 null", nullable = true)
+    private final MessageRequestInfo request;
+
+    @Schema(description = "[운영팀 채널] 어느 요청 · 카드에 답한 글인가 — 「{label}에 답변」. 답한 글이 아니면 null", nullable = true)
+    private final MessageRequestInfo.ReplyTo replyTo;
+
     public MessageItem(Long messageId, ParticipantType senderType, boolean mine, String content,
                         List<AttachmentSummary> attachments, LocalDateTime createdAt) {
-        this(messageId, senderType, mine, content, attachments, createdAt, MessageType.TEXT, null);
+        this(messageId, senderType, mine, content, attachments, createdAt, MessageType.TEXT, null, null, null);
     }
 
     public MessageItem(Long messageId, ParticipantType senderType, boolean mine, String content,
                         List<AttachmentSummary> attachments, LocalDateTime createdAt,
-                        MessageType messageType, MessageCardResponse card) {
+                        MessageType messageType, MessageCardResponse card, MessageRequestInfo request,
+                        MessageRequestInfo.ReplyTo replyTo) {
         this.messageId = messageId;
         this.senderType = senderType;
         this.mine = mine;
@@ -54,5 +62,7 @@ public class MessageItem {
         this.createdAt = createdAt;
         this.messageType = messageType;
         this.card = card;
+        this.request = request;
+        this.replyTo = replyTo;
     }
 }

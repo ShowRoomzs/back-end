@@ -8,11 +8,14 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import showroomz.domain.post.type.PostAppealStatus;
 import showroomz.domain.post.type.PostDeleteReason;
+import showroomz.domain.groupbuy.type.GroupBuyStatus;
+import showroomz.domain.post.type.PostHandledResult;
 import showroomz.domain.post.type.PostMonitoringStatus;
 import showroomz.domain.post.type.PostPolicyClause;
 import showroomz.domain.post.type.PostReportReason;
 import showroomz.domain.post.type.PostReportStatus;
 import showroomz.domain.post.type.PostStatus;
+import showroomz.domain.post.type.PostType;
 import showroomz.domain.post.type.PostSuspensionReason;
 import showroomz.domain.post.type.SuspensionResolution;
 
@@ -42,6 +45,14 @@ public class AdminPostMonitoringDto {
         private Long postId;
         @Schema(description = "게시물 번호 — 잠정 포맷 POST-{게시일 yyyyMMdd}-{id 4자리}", example = "POST-20260811-0342")
         private String postNo;
+        @Schema(description = "종류 — GENERAL(일반) · GROUP_BUY(공구)", example = "GENERAL")
+        private PostType kind;
+        @Schema(description = "종류 표시명", example = "일반")
+        private String kindLabel;
+        @Schema(description = "공구 정보 — 공구 게시물만", nullable = true)
+        private GroupBuyInfo groupBuy;
+        @Schema(description = "마지막 처리 — 신고나 이의가 있었고 지금은 처리할 것이 없는 게시물만(`tab=HANDLED` 목록은 항상 있음)", nullable = true)
+        private Handled handled;
         @Schema(description = "모니터링 상태 — 저장하지 않는 파생값", example = "REPORTED")
         private PostMonitoringStatus monitoringStatus;
         @Schema(description = "모니터링 상태 표시명", example = "신고 접수")
@@ -52,7 +63,7 @@ public class AdminPostMonitoringDto {
         private Long showroomId;
         @Schema(description = "쇼룸명 — 없으면 닉네임", example = "김소연")
         private String showroomName;
-        @Schema(description = "대표 사진(첫 장)")
+        @Schema(description = "대표 사진(첫 장) — 공구 게시물은 사진이 없어 첫 상품의 대표 이미지")
         private String thumbnailUrl;
         @Schema(description = "본문 미리보기 한 줄(80자) — 본문 없는 게시물은 null")
         private String contentPreview;
@@ -79,6 +90,9 @@ public class AdminPostMonitoringDto {
         @Schema(description = "이의 신청 심사 중 — 심사 기한(「심사 D-n」)")
         @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DATETIME)
         private LocalDateTime reviewDueAt;
+        @Schema(description = "신고 접수 — 검토 기한(처리하지 않은 첫 신고 + 3영업일 23:59:59)", nullable = true)
+        @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DATETIME)
+        private LocalDateTime reportDueAt;
         @Schema(description = "영구 삭제 — 삭제 시각")
         @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DATETIME)
         private LocalDateTime deletedAt;
@@ -87,6 +101,37 @@ public class AdminPostMonitoringDto {
         @Schema(description = "영구 삭제 — 파기 예정(「보관 ~YYYY.MM」)")
         @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DATETIME)
         private LocalDateTime purgeAt;
+    }
+
+    @Schema(name = "AdminPostGroupBuyInfo", description = "공구 게시물의 공구(68 계획 · AJ-38)")
+    @Getter
+    @AllArgsConstructor
+    public static class GroupBuyInfo {
+        private Long groupBuyId;
+        @Schema(description = "공구번호", example = "GB-20260802-0104")
+        private String groupBuyNumber;
+        @Schema(description = "공구명", example = "글로우 세럼 여름 공구")
+        private String title;
+        private Long marketId;
+        @Schema(description = "브랜드명", example = "글로우랩")
+        private String brandName;
+        private GroupBuyStatus status;
+        @Schema(description = "공구 상태 표시명", example = "진행중")
+        private String statusLabel;
+        @Schema(description = "게시물 제목", example = "자기 전에 바르는 글로우 세럼 공구")
+        private String postTitle;
+    }
+
+    @Schema(name = "AdminPostHandled", description = "마지막 처리(68 계획 · AJ-39)")
+    @Getter
+    @AllArgsConstructor
+    public static class Handled {
+        @Schema(description = "REPORTS_CLOSED(신고 종료) · SUSPENDED(노출 중지) · RESTORED(다시 노출) · DELETED(삭제됨)", example = "REPORTS_CLOSED")
+        private PostHandledResult result;
+        @Schema(example = "신고 종료")
+        private String label;
+        @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DATETIME)
+        private LocalDateTime at;
     }
 
     @Schema(description = "탭 건수 · GNB 배지")
@@ -105,6 +150,14 @@ public class AdminPostMonitoringDto {
         private long underReview;
         @Schema(description = "종결(영구 삭제)", example = "1")
         private long closed;
+        @Schema(description = "게시 중(대기 신고 없음)", example = "1840")
+        private long published;
+        @Schema(description = "종료 — 끝난 공구의 게시물", example = "12")
+        private long ended;
+        @Schema(description = "비공개 — 탈퇴한 인플루언서의 게시물", example = "0")
+        private long privateCount;
+        @Schema(description = "처리한 게시물(`tab=HANDLED`)", example = "7")
+        private long handled;
         @Schema(description = "조치 필요 = 신고 접수 + 이의 신청 심사 중 — GNB 배지", example = "3")
         private long actionRequired;
     }
@@ -119,6 +172,13 @@ public class AdminPostMonitoringDto {
     public static class DetailResponse {
         private Long postId;
         private String postNo;
+        @Schema(description = "종류 — GENERAL(일반) · GROUP_BUY(공구)", example = "GENERAL")
+        private PostType kind;
+        private String kindLabel;
+        @Schema(description = "공구 정보 — 공구 게시물만", nullable = true)
+        private GroupBuyDetail groupBuy;
+        @Schema(description = "마지막 처리 — 목록과 같은 값", nullable = true)
+        private Handled handled;
         private PostMonitoringStatus monitoringStatus;
         private String monitoringStatusLabel;
         private PostStatus status;
@@ -156,6 +216,66 @@ public class AdminPostMonitoringDto {
         private Navigation navigation;
         @Schema(description = "조치 모달 · 안내 문구의 정책값 — 설정(post.*)에서 읽는다 · FE 하드코딩 금지")
         private Policy policy;
+    }
+
+    @Schema(name = "AdminPostGroupBuyDetail", description = "공구 게시물의 공구 · 상품 · 노출 중지(68 계획 · AJ-38)")
+    @Getter
+    @Builder
+    @AllArgsConstructor
+    public static class GroupBuyDetail {
+        private Long groupBuyId;
+        private String groupBuyNumber;
+        @Schema(description = "공구명")
+        private String title;
+        private Long marketId;
+        private String brandName;
+        private GroupBuyStatus status;
+        private String statusLabel;
+        @Schema(description = "주문 수 — 공구 관리와 같은 집계. 판매 시작 전이면 0", example = "184")
+        private int orderCount;
+        @Schema(description = "게시물 제목")
+        private String postTitle;
+        @Schema(description = "게시물 상품 — 계약 상품 순서")
+        private List<GroupBuyProductInfo> products;
+        @Schema(description = "노출 중지 — 지금 내려가 있을 때만", nullable = true)
+        private GroupBuyHidden hidden;
+        @Schema(description = "인플루언서가 마지막으로 고친 시각 — 승인 뒤 수정이 없으면 null", nullable = true)
+        @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DATETIME)
+        private LocalDateTime lastEditedAt;
+        @Schema(description = "지금 보고 있는 판본 — 공구 관리의 `/post/hide`(observedRevisionNo) · `/post/unhide`(expectedRevisionNo)에 그대로 보낸다",
+                nullable = true, example = "3")
+        private Integer latestRevisionNo;
+        @Schema(description = "노출 중지할 수 있는가 — 내려가 있지 않고 공구가 끝나지 않음. 조치는 `POST /v1/admin/group-buys/{id}/post/hide`")
+        private boolean hideable;
+    }
+
+    @Schema(name = "AdminPostGroupBuyProduct", description = "공구 게시물의 상품")
+    @Getter
+    @AllArgsConstructor
+    public static class GroupBuyProductInfo {
+        private Long productId;
+        private String name;
+        @Schema(description = "정가", example = "42000")
+        private Integer regularPrice;
+        @Schema(description = "공구가", example = "29900")
+        private Integer groupBuyPrice;
+        @Schema(description = "대표 이미지(1:1)")
+        private String imageUrl;
+    }
+
+    @Schema(name = "AdminPostGroupBuyHidden", description = "공구 게시물 노출 중지")
+    @Getter
+    @AllArgsConstructor
+    public static class GroupBuyHidden {
+        private String reasonCode;
+        private String reasonLabel;
+        @Schema(description = "인플루언서에게 보낸 설명")
+        private String reasonDetail;
+        @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DATETIME)
+        private LocalDateTime hiddenAt;
+        private String hiddenByName;
+        @Schema(description = "중지할 때 본 판본", nullable = true)
+        private Integer revisionNo;
     }
 
     /**
@@ -245,7 +365,7 @@ public class AdminPostMonitoringDto {
         private Double likeRate;
         private long showroomVisits;
         private long follows;
-        @Schema(description = "집계 상한 — 노출 중지면 조치 시각, 삭제면 삭제 시각, 게시중이면 null")
+        @Schema(description = "집계 상한 — 노출 중지면(공구 게시물 포함) 조치 시각, 삭제면 삭제 시각, 게시중이면 null")
         @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DATETIME)
         private LocalDateTime frozenAt;
     }
@@ -290,8 +410,8 @@ public class AdminPostMonitoringDto {
         private LocalDateTime reportedAt;
         @Schema(description = "신고자 — 회원 상세 링크 재료")
         private Long reporterUserId;
-        @Schema(description = "신고자 마스킹 이름 — 소비자에게 「상대에게 알리지 않는다」를 고지했으므로 어드민에서도 가린다",
-                example = "한*준")
+        @Schema(description = "신고자 이름 — 가리지 않는다(AF-2 · 결정 7-45). 실명이 없으면 닉네임. 필드 이름은 호환을 위해 그대로 둔다",
+                example = "한지준")
         private String reporterMaskedName;
         @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DATETIME)
         private LocalDateTime handledAt;

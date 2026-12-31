@@ -13,6 +13,7 @@ public enum ErrorCode {
     INTERNAL_SERVER_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_SERVER_ERROR", "일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주세요."),
     INVALID_INPUT_VALUE(HttpStatus.BAD_REQUEST, "INVALID_INPUT", "입력값이 올바르지 않습니다."),
     NOT_FOUND(HttpStatus.NOT_FOUND, "NOT_FOUND", "Resource not found"),
+    TOO_MANY_REQUESTS(HttpStatus.TOO_MANY_REQUESTS, "TOO_MANY_REQUESTS", "요청이 너무 많아요. 잠시 후 다시 시도해 주세요."),
     NOT_FOUND_DATA(HttpStatus.NOT_FOUND, "NOT_FOUND_DATA", "데이터를 찾을 수 없습니다."),
 
     /* * 2. 소셜 로그인 (Social Login)
@@ -38,6 +39,8 @@ public enum ErrorCode {
     ALREADY_REGISTERED(HttpStatus.BAD_REQUEST, "ALREADY_REGISTERED", "이미 회원가입이 완료된 사용자입니다."),
     UNDER_MIN_AGE(HttpStatus.FORBIDDEN, "UNDER_MIN_AGE", "만 14세 미만은 가입할 수 없습니다."),
     USER_NOT_FOUND(HttpStatus.NOT_FOUND, "USER_NOT_FOUND", "존재하지 않는 회원입니다."),
+    /** 쇼룸 스튜디오 로그인 — 회원이 아니어서 가입용 토큰을 함께 준다(200 응답의 code · AF-61). */
+    USER_NOT_REGISTERED(HttpStatus.OK, "USER_NOT_REGISTERED", "아직 SHOWROOMZ 회원이 아니에요. 회원가입부터 진행해 주세요."),
     CREATOR_NOT_FOUND(HttpStatus.NOT_FOUND, "CREATOR_NOT_FOUND", "존재하지 않는 크리에이터입니다."),
     
     // UserController 유효성 검증 에러 추가
@@ -88,7 +91,6 @@ public enum ErrorCode {
     ACCOUNT_NOT_PENDING(HttpStatus.BAD_REQUEST, "ACCOUNT_NOT_PENDING", "승인 대기 상태인 계정만 처리할 수 있습니다."),
     ACCOUNT_ROLE_MISMATCH(HttpStatus.BAD_REQUEST, "ACCOUNT_ROLE_MISMATCH", "해당 계정의 유형이 올바르지 않습니다."),
     DUPLICATE_APPLICATION(HttpStatus.BAD_REQUEST, "DUPLICATE_APPLICATION", "이미 검수 대기 중인 신청이 있습니다."),
-    APPLICATION_REAPPLY_COOLDOWN(HttpStatus.BAD_REQUEST, "APPLICATION_REAPPLY_COOLDOWN", "반려일로부터 14일이 지나야 다시 신청할 수 있습니다."),
     CREATOR_APPLICATION_UNDER_AGE(HttpStatus.BAD_REQUEST, "CREATOR_APPLICATION_UNDER_AGE", "만 19세 이상만 크리에이터로 신청할 수 있습니다."),
     APPLICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "APPLICATION_NOT_FOUND", "존재하지 않는 신청입니다."),
     INVALID_APPLICATION_STATUS(HttpStatus.BAD_REQUEST, "INVALID_APPLICATION_STATUS", "검수 대기 상태인 신청만 처리할 수 있습니다."),
@@ -102,7 +104,7 @@ public enum ErrorCode {
 
     /* * 7. 이미지 (Image)
      */
-    INVALID_IMAGE_TYPE(HttpStatus.BAD_REQUEST, "INVALID_INPUT", "유효하지 않은 이미지 타입입니다. (PROFILE, REVIEW, INQUIRY, POST, PRODUCT, MARKET, CATEGORY, SIGNUP_DOCUMENT, CREATOR_DOCUMENT, CHANGE_REQUEST_DOCUMENT, SHOWROOM_PROFILE)"),
+    INVALID_IMAGE_TYPE(HttpStatus.BAD_REQUEST, "INVALID_INPUT", "유효하지 않은 이미지 타입입니다. (PROFILE, REVIEW, INQUIRY, POST, PRODUCT, MARKET, CATEGORY, SIGNUP_DOCUMENT, CREATOR_DOCUMENT, CHANGE_REQUEST_DOCUMENT, SHOWROOM_PROFILE, NOTICE)"),
     EMPTY_FILE_EXCEPTION(HttpStatus.BAD_REQUEST, "EMPTY_FILE", "업로드할 파일이 존재하지 않습니다."),
     INVALID_FILE_EXTENSION(HttpStatus.BAD_REQUEST, "INVALID_FILE_TYPE", "지원하지 않는 이미지 형식입니다"),
     FILE_SIZE_EXCEEDED(HttpStatus.PAYLOAD_TOO_LARGE, "FILE_SIZE_EXCEEDED", "이미지 용량은 최대 20MB까지 등록 가능합니다."),
@@ -128,6 +130,8 @@ public enum ErrorCode {
     /* 상품 삭제 = 숨김(1220 수정계획 6-1). 공구 · 진행 중 계약에 묶인 상품은 숨길 수 없다. */
     PRODUCT_DELETE_NOT_ALLOWED(HttpStatus.CONFLICT, "PRODUCT_DELETE_NOT_ALLOWED", "공구에 연결된 상품은 삭제할 수 없어요"),
     PRODUCT_ALREADY_DELETED(HttpStatus.CONFLICT, "PRODUCT_ALREADY_DELETED", "브랜드가 삭제한 상품이라 진열 상태를 바꿀 수 없습니다."),
+    PRODUCT_DISPLAY_LOCKED(HttpStatus.CONFLICT, "PRODUCT_DISPLAY_LOCKED", "운영팀이 미진열한 상품이라 진열 상태를 바꿀 수 없습니다. 상품 정보를 고치면 운영팀이 다시 검토합니다."),
+    PRODUCT_NOT_PENDING_REVIEW(HttpStatus.CONFLICT, "PRODUCT_NOT_PENDING_REVIEW", "재검토를 기다리는 상품만 미진열을 유지할 수 있습니다."),
     PRODUCT_EDIT_RESTRICTED(HttpStatus.BAD_REQUEST, "PRODUCT_EDIT_RESTRICTED",
             "진열 중이며 공구 진행 중인 상품은 옵션·재고만 수정할 수 있습니다."),
     CART_ITEM_NOT_FOUND(HttpStatus.NOT_FOUND, "CART_ITEM_NOT_FOUND", "장바구니 항목을 찾을 수 없습니다."),
@@ -165,6 +169,8 @@ public enum ErrorCode {
     INQUIRY_DELETE_ALREADY_REQUESTED(HttpStatus.BAD_REQUEST, "INQUIRY_DELETE_ALREADY_REQUESTED", "이미 삭제를 요청한 문의입니다. 요청은 취소할 수 없습니다."),
     INQUIRY_DELETE_NOT_REQUESTED(HttpStatus.BAD_REQUEST, "INQUIRY_DELETE_NOT_REQUESTED", "삭제 요청이 없는 문의입니다."),
     INQUIRY_DELETE_REASON_DETAIL_REQUIRED(HttpStatus.BAD_REQUEST, "INVALID_INPUT", "기타(직접 입력) 사유는 상세 설명이 필요합니다."),
+    ANSWER_TEMPLATE_LIMIT_EXCEEDED(HttpStatus.CONFLICT, "ANSWER_TEMPLATE_LIMIT_EXCEEDED", "답변 템플릿은 50개까지 저장할 수 있어요. 안 쓰는 템플릿을 지우고 다시 등록해 주세요."),
+    ANSWER_TEMPLATE_TITLE_DUPLICATED(HttpStatus.CONFLICT, "ANSWER_TEMPLATE_TITLE_DUPLICATED", "같은 제목의 템플릿이 있어요. 다른 제목을 입력해 주세요."),
     INQUIRY_ALREADY_DELETED(HttpStatus.BAD_REQUEST, "INQUIRY_ALREADY_DELETED", "이미 삭제된 문의입니다."),
     // 1017 알림함
     NOTIFICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "NOTIFICATION_NOT_FOUND", "존재하지 않는 알림입니다."),
@@ -264,8 +270,6 @@ public enum ErrorCode {
     PROPOSAL_VALIDATION_FAILED(HttpStatus.BAD_REQUEST, "PROPOSAL_VALIDATION_FAILED", "고칠 곳이 있어요."),
     PROPOSAL_NOTE_CONTACT_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "PROPOSAL_NOTE_CONTACT_NOT_ALLOWED", "연락처는 담당자 칸에 적어 주세요."),
     PROPOSAL_VERSION_CONFLICT(HttpStatus.CONFLICT, "PROPOSAL_VERSION_CONFLICT", "다른 곳에서 먼저 고쳤어요. 새로 불러와 주세요."),
-    PROPOSAL_BRAND_INTRO_CHANGED(HttpStatus.CONFLICT, "PROPOSAL_BRAND_INTRO_CHANGED", "프로필에서 소개가 바뀌었어요. 새로 불러올까요?"),
-    PROPOSAL_PERIOD_NOT_SENDABLE(HttpStatus.CONFLICT, "PROPOSAL_PERIOD_NOT_SENDABLE", "지금은 보낼 수 없는 공구 기간이에요."),
     PROPOSAL_ITEMS_INVALID(HttpStatus.CONFLICT, "PROPOSAL_ITEMS_INVALID", "상품을 고쳐야 보낼 수 있어요."),
     PROPOSAL_ALREADY_PENDING(HttpStatus.CONFLICT, "PROPOSAL_ALREADY_PENDING", "이 제안서의 답을 기다리는 중이에요."),
     PROPOSAL_SEND_NOT_FOUND(HttpStatus.NOT_FOUND, "PROPOSAL_SEND_NOT_FOUND", "보낸 제안을 찾을 수 없습니다."),
@@ -273,9 +277,15 @@ public enum ErrorCode {
     PROPOSAL_REPLY_EXPIRED(HttpStatus.CONFLICT, "PROPOSAL_REPLY_EXPIRED", "회신 기한이 지났어요."),
     PROPOSAL_ANSWER_IN_REQUEST_INBOX(HttpStatus.CONFLICT, "PROPOSAL_ANSWER_IN_REQUEST_INBOX", "연결 요청함에서 답해 주세요."),
     PROPOSAL_INVITE_CLOSED(HttpStatus.CONFLICT, "PROPOSAL_INVITE_CLOSED", "더 이상 답할 수 없는 제안이에요."),
-    PROPOSAL_INVITE_CLAIMED(HttpStatus.CONFLICT, "PROPOSAL_INVITE_CLAIMED", "다른 분이 이미 쓴 링크예요."),
+    /** 공용 링크를 닫은 제안서 — [새 링크 만들기]로만 다시 연다(68 계획 · AK-52). */
+    PROPOSAL_PUBLIC_LINK_CLOSED(HttpStatus.CONFLICT, "PROPOSAL_PUBLIC_LINK_CLOSED", "공용 링크를 닫았어요. 새 링크를 만들어 주세요."),
+    /** 연락처 받기가 꺼져 있음 · 쇼룸 판매 제안(69 계획 3-9). */
+    PROPOSAL_CONTACT_CLOSED(HttpStatus.CONFLICT, "PROPOSAL_CONTACT_CLOSED", "지금은 연락처를 받지 않아요."),
+    PROPOSAL_CONTACT_NOT_FOUND(HttpStatus.NOT_FOUND, "PROPOSAL_CONTACT_NOT_FOUND", "연락처를 찾을 수 없습니다."),
     PROPOSAL_PDF_GENERATION_FAILED(HttpStatus.SERVICE_UNAVAILABLE, "PROPOSAL_PDF_GENERATION_FAILED", "제안서 PDF 를 만들지 못했어요. 잠시 뒤 다시 받아 주세요."),
     PROPOSAL_IMPORT_NOT_ALLOWED(HttpStatus.CONFLICT, "PROPOSAL_IMPORT_NOT_ALLOWED", "수락한 제안만 계약으로 가져올 수 있어요."),
+    /** 공구 전용 링크로 파는 제안은 쇼룸에서 계약하지 않는다(AK-83). */
+    PROPOSAL_CONTRACT_NOT_ALLOWED(HttpStatus.CONFLICT, "PROPOSAL_CONTRACT_NOT_ALLOWED", "공구 전용 링크로 판매하는 제안은 계약을 만들지 않아요."),
     CONNECTION_NOT_CONNECTED(HttpStatus.CONFLICT, "CONNECTION_NOT_CONNECTED", "연결된 상대에게만 대화방으로 보낼 수 있어요."),
 
     /* * 18. 소통 스레드 (Message)
@@ -285,6 +295,13 @@ public enum ErrorCode {
     THREAD_DORMANT(HttpStatus.CONFLICT, "THREAD_DORMANT", "연결이 해제된 스레드입니다. 열람만 가능합니다."),
     THREAD_READ_ONLY(HttpStatus.CONFLICT, "THREAD_READ_ONLY", "탈퇴한 회원의 채널에는 메시지를 보낼 수 없습니다."),
     MESSAGE_CARD_NOT_FOUND(HttpStatus.NOT_FOUND, "MESSAGE_CARD_NOT_FOUND", "요청 카드를 찾을 수 없습니다."),
+    /** 요청 이름과 맞지 않거나 그 회원의 것이 아닌 대상(68 계획 AJ-51 ②). */
+    MESSAGE_REQUEST_TARGET_INVALID(HttpStatus.BAD_REQUEST, "MESSAGE_REQUEST_TARGET_INVALID", "요청 대상을 확인할 수 없습니다."),
+    MESSAGE_REPLY_TARGET_INVALID(HttpStatus.BAD_REQUEST, "MESSAGE_REPLY_TARGET_INVALID", "답할 수 있는 요청이 아닙니다."),
+    /** 다른 운영자가 먼저 답한 요청 — 그 답변 · 운영자 · 시각을 함께 내린다(68 계획 AJ-51 ③). */
+    MESSAGE_REQUEST_ALREADY_ANSWERED(HttpStatus.CONFLICT, "MESSAGE_REQUEST_ALREADY_ANSWERED", "이미 답변한 요청입니다."),
+    THREAD_NOTHING_TO_CONFIRM(HttpStatus.CONFLICT, "THREAD_NOTHING_TO_CONFIRM", "확인할 메시지가 없습니다."),
+    THREAD_CONFIRM_NOT_FOUND(HttpStatus.CONFLICT, "THREAD_CONFIRM_NOT_FOUND", "취소할 확인 완료가 없습니다."),
     MESSAGE_EMPTY(HttpStatus.BAD_REQUEST, "MESSAGE_EMPTY", "메시지 내용 또는 첨부 중 하나는 필요합니다."),
     ATTACHMENT_COUNT_EXCEEDED(HttpStatus.BAD_REQUEST, "ATTACHMENT_COUNT_EXCEEDED", "첨부는 메시지 1건당 최대 20개까지 가능합니다."),
     ATTACHMENT_SIZE_EXCEEDED(HttpStatus.BAD_REQUEST, "ATTACHMENT_SIZE_EXCEEDED", "첨부 총 용량은 메시지 1건당 500MB를 초과할 수 없습니다."),
@@ -314,6 +331,8 @@ public enum ErrorCode {
     /** 지급 예정 정산이 있으면 계좌 변경 불가(2026-12-10 2-3) — 메시지에 건수 · 금액 · 입금 예정일을 싣는다. */
     CHANGE_REQUEST_ACCOUNT_LOCKED(HttpStatus.CONFLICT, "CHANGE_REQUEST_ACCOUNT_LOCKED", "지급 예정인 정산이 있어 지금은 계좌를 변경할 수 없습니다."),
     CREATOR_TAX_TYPE_REQUIRED(HttpStatus.BAD_REQUEST, "CREATOR_TAX_TYPE_REQUIRED", "사업자는 과세유형을 선택해 주세요."),
+    /** AK-42 — 주민등록번호 앞 6자리 + 7번째 숫자로 구한 생년월일 ≠ 본인인증 생년월일. */
+    CREATOR_RESIDENT_NUMBER_BIRTHDAY_MISMATCH(HttpStatus.BAD_REQUEST, "CREATOR_RESIDENT_NUMBER_BIRTHDAY_MISMATCH", "본인인증한 생년월일과 달라요. 주민등록번호를 다시 확인해 주세요."),
     CREATOR_TAX_TYPE_NOT_PENDING(HttpStatus.CONFLICT, "CREATOR_TAX_TYPE_NOT_PENDING", "확인 중인 과세유형이 아닙니다."),
     CHANGE_REQUEST_PG_RESYNC_PENDING(HttpStatus.CONFLICT, "CHANGE_REQUEST_PG_RESYNC_PENDING", "PG 셀러가 연결된 인플루언서의 사업자 구분 변경은 PG 재등록 절차가 준비된 뒤 승인할 수 있습니다."),
     EMAIL_CHANGE_LIMIT_EXCEEDED(HttpStatus.BAD_REQUEST, "EMAIL_CHANGE_LIMIT_EXCEEDED", "로그인 이메일은 월 1회만 변경할 수 있습니다."),
@@ -339,6 +358,7 @@ public enum ErrorCode {
     CONTRACT_EXPIRE_NOT_DUE(HttpStatus.CONFLICT, "CONTRACT_EXPIRE_NOT_DUE", "서명 기한이 지나지 않았습니다."),
     CONTRACT_SIGNATURE_DEADLINE_PASSED(HttpStatus.CONFLICT, "CONTRACT_SIGNATURE_DEADLINE_PASSED", "서명 기한이 지나 계약이 성립하지 않습니다. 기한 후 서명은 입력할 수 없습니다."),
     CONTRACT_DOCUMENT_INVALID(HttpStatus.BAD_REQUEST, "CONTRACT_DOCUMENT_INVALID", "업로드한 PDF 문서 정보를 확인해 주세요."),
+    CONTRACT_PDF_INCOMPLETE(HttpStatus.CONFLICT, "CONTRACT_PDF_INCOMPLETE", "계약서에 확정되지 않은 내용이 있어 만들 수 없습니다. 반려한 뒤 다시 제출받아 주세요."),
     CONTRACT_PDF_GENERATION_FAILED(HttpStatus.SERVICE_UNAVAILABLE, "CONTRACT_PDF_GENERATION_FAILED", "계약서 생성에 실패했습니다. 다시 시도해 주세요."),
     CONTRACT_NOT_FOUND(HttpStatus.NOT_FOUND, "CONTRACT_NOT_FOUND", "존재하지 않는 계약입니다."),
     CONTRACT_NOT_OWNED_BY_SELLER(HttpStatus.FORBIDDEN, "CONTRACT_NOT_OWNED_BY_SELLER", "해당 브랜드의 계약이 아닙니다."),
@@ -353,7 +373,6 @@ public enum ErrorCode {
     CONTRACT_ITEM_OPTION_NOT_OF_PRODUCT(HttpStatus.BAD_REQUEST, "CONTRACT_ITEM_OPTION_NOT_OF_PRODUCT", "선택한 상품의 옵션이 아닙니다."),
     CONTRACT_ITEM_OPTION_DUPLICATED(HttpStatus.BAD_REQUEST, "CONTRACT_ITEM_OPTION_DUPLICATED", "같은 옵션이 두 번 입력되었습니다."),
     CONTRACT_FIXED_FEE_NOTICE_REQUIRED(HttpStatus.BAD_REQUEST, "CONTRACT_FIXED_FEE_NOTICE_REQUIRED", "고정 지급비 지급 조건 확인이 필요합니다."),
-    CONTRACT_FIXED_FEE_ALREADY_PAID(HttpStatus.CONFLICT, "CONTRACT_FIXED_FEE_ALREADY_PAID", "이미 지급 완료로 기록된 계약입니다."),
     CONTRACT_GROUP_BUY_ALREADY_CREATED(HttpStatus.CONFLICT, "CONTRACT_GROUP_BUY_ALREADY_CREATED", "이미 공구가 생성된 계약입니다."),
     CONTRACT_DOCUMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "CONTRACT_DOCUMENT_NOT_FOUND", "체결 문서가 아직 등록되지 않았습니다."),
     /* 하드 검증 H1~H8 실패. 응답 바디에 위반 항목 목록(hardViolations)이 함께 실린다(설계서 2-2·2-4). */
@@ -505,6 +524,18 @@ public enum ErrorCode {
     CLAIM_EXPORT_COLUMNS_REQUIRED(HttpStatus.BAD_REQUEST, "INVALID_INPUT", "컬럼을 1개 이상 선택해 주세요."),
     CLAIM_UPLOAD_HEADER_MISSING(HttpStatus.BAD_REQUEST, "CLAIM_UPLOAD_HEADER_MISSING", "파일에 접수번호 · 택배사 · 송장번호 열이 있어야 합니다."),
     CLAIM_DISPUTE_ALREADY_EXISTS(HttpStatus.CONFLICT, "CLAIM_DISPUTE_ALREADY_EXISTS", "이미 접수된 이의가 있습니다. 답변 전에는 기존 문의를 수정해 주세요."),
+    /** 판정이 끝난 이의(68 계획 · AH-34) — 반려 한 건에 이의는 한 번. 다시 내면 결제 기한이 계속 멈춘다. */
+    /** 운영자 메모의 대상(하위주문 · 반품·교환 · 환불 · 정산)이 없다(68 계획 3-10). */
+    ADMIN_RECORD_MEMO_TARGET_NOT_FOUND(HttpStatus.NOT_FOUND, "ADMIN_RECORD_MEMO_TARGET_NOT_FOUND", "메모를 남길 기록을 찾을 수 없어요."),
+    /** 반려 이의가 붙은 1:1 문의는 판정 API 로만 답한다(68 계획 · AJ-24). */
+    TERMS_VERSION_CANCEL_NOT_ALLOWED(HttpStatus.CONFLICT, "TERMS_VERSION_CANCEL_NOT_ALLOWED", "시행일 전의 시행 예정 버전만 등록을 취소할 수 있어요."),
+    INQUIRY_CONTENT_CHANGED(HttpStatus.CONFLICT, "INQUIRY_CONTENT_CHANGED", "소비자가 문의를 고쳤습니다. 다시 읽고 답변해 주세요."),
+    INQUIRY_DELETED_BY_USER(HttpStatus.NOT_FOUND, "INQUIRY_DELETED_BY_USER", "소비자가 문의를 지웠습니다."),
+    PRODUCT_INQUIRY_DELETED_BY_USER(HttpStatus.NOT_FOUND, "PRODUCT_INQUIRY_DELETED_BY_USER", "소비자가 이미 지운 문의입니다."),
+    INQUIRY_ANSWER_VIA_DISPUTE(HttpStatus.CONFLICT, "INQUIRY_ANSWER_VIA_DISPUTE", "반려 이의 문의는 반품·교환 화면에서 받아들이기 · 반려 유지로 답해 주세요."),
+    /** 이의가 걸린 반려 상품의 재발송(68 계획 · AH-26) — 판정이 끝나면 풀린다. */
+    CLAIM_RESHIP_HELD_BY_DISPUTE(HttpStatus.CONFLICT, "CLAIM_RESHIP_HELD_BY_DISPUTE", "이의를 확인하고 있어 지금은 보낼 수 없어요."),
+    CLAIM_DISPUTE_CLOSED(HttpStatus.CONFLICT, "CLAIM_DISPUTE_CLOSED", "이의에 대한 답변이 끝난 요청이에요. 같은 요청에는 이의를 한 번만 낼 수 있어요."),
 
     // 정산 관리(44 어드민 정산관리 설계서 9-2 — 44 시리즈 공통 표)
     SETTLEMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "SETTLEMENT_NOT_FOUND", "존재하지 않는 정산입니다."),
@@ -512,12 +543,19 @@ public enum ErrorCode {
     /** 생성 검산(2-6) 실패 — 내부 오류다. 생성을 롤백하고 다음 회차가 다시 시도한다. */
     SETTLEMENT_GENERATION_INCONSISTENT(HttpStatus.INTERNAL_SERVER_ERROR, "SETTLEMENT_GENERATION_INCONSISTENT", "정산 금액 검산이 맞지 않습니다."),
     SETTLEMENT_STATEMENT_NOT_READY(HttpStatus.CONFLICT, "SETTLEMENT_STATEMENT_NOT_READY", "정산이 확정된 뒤에 명세를 내려받을 수 있습니다."),
-    SETTLEMENT_PAYOUT_RETRY_EXCEEDED(HttpStatus.CONFLICT, "SETTLEMENT_PAYOUT_RETRY_EXCEEDED", "재분배 횟수를 넘었습니다. 수동 이체 절차로 처리해 주세요."),
+    SETTLEMENT_PAYOUT_RETRY_EXCEEDED(HttpStatus.CONFLICT, "SETTLEMENT_PAYOUT_RETRY_EXCEEDED", "재지급 횟수를 넘었습니다. 수동 이체 절차로 처리해 주세요."),
     SETTLEMENT_ACCOUNT_MISSING(HttpStatus.BAD_REQUEST, "SETTLEMENT_ACCOUNT_MISSING", "수취자의 등록 계좌가 없습니다."),
 
     // 정산 증빙(44 어드민 정산관리 설계서 5절 · 9-2)
     SETTLEMENT_TAX_DOCUMENT_STATE_CHANGED(HttpStatus.CONFLICT, "SETTLEMENT_TAX_DOCUMENT_STATE_CHANGED", "증빙 상태가 변경되었습니다. 새로고침 후 다시 확인해 주세요."),
-    SETTLEMENT_TAX_INVOICE_NUMBER_INVALID(HttpStatus.BAD_REQUEST, "SETTLEMENT_TAX_INVOICE_NUMBER_INVALID", "승인번호 24자리를 확인해 주세요 — 숫자와 하이픈(-)만 입력할 수 있어요."),
+    /** AI-34 — 원천징수영수증은 주민등록번호가 있어 운영자(최고관리자 포함)는 내려받을 수 없다. */
+    SETTLEMENT_WITHHOLDING_RECEIPT_ADMIN_FORBIDDEN(HttpStatus.FORBIDDEN, "SETTLEMENT_WITHHOLDING_RECEIPT_ADMIN_FORBIDDEN", "원천징수영수증은 주민등록번호가 있어 운영자는 볼 수 없어요."),
+    /** AI-32 · AI-35 — 비밀번호 다시 확인 토큰이 없거나 지났다. */
+    SELLER_PASSWORD_CONFIRM_REQUIRED(HttpStatus.FORBIDDEN, "SELLER_PASSWORD_CONFIRM_REQUIRED", "비밀번호를 다시 확인해 주세요."),
+    SELLER_PASSWORD_CONFIRM_MISMATCH(HttpStatus.BAD_REQUEST, "SELLER_PASSWORD_CONFIRM_MISMATCH", "비밀번호가 맞지 않아요."),
+    SELLER_PASSWORD_CONFIRM_LOCKED(HttpStatus.TOO_MANY_REQUESTS, "SELLER_PASSWORD_CONFIRM_LOCKED", "비밀번호를 5번 틀렸어요. 10분 뒤에 다시 시도해 주세요."),
+    SETTLEMENT_REPORT_PERIOD_INVALID(HttpStatus.BAD_REQUEST, "SETTLEMENT_REPORT_PERIOD_INVALID", "기간을 확인해 주세요."),
+    SETTLEMENT_TAX_INVOICE_NUMBER_INVALID(HttpStatus.BAD_REQUEST, "SETTLEMENT_TAX_INVOICE_NUMBER_INVALID", "승인번호 24자리를 확인해 주세요 — 앞 8자리는 숫자, 뒤 16자리는 숫자나 영어 소문자예요."),
     SETTLEMENT_TAX_INVOICE_NOT_REQUIRED(HttpStatus.CONFLICT, "SETTLEMENT_TAX_INVOICE_NOT_REQUIRED", "세금계산서 증빙 정산만 세금계산서를 제출합니다."),
     SETTLEMENT_CASH_RECEIPT_NOT_REQUIRED(HttpStatus.CONFLICT, "SETTLEMENT_CASH_RECEIPT_NOT_REQUIRED", "간이과세자(세금계산서 발급 불가) 정산만 현금영수증을 제출합니다."),
     SETTLEMENT_TAX_INVOICE_NOT_OPEN(HttpStatus.CONFLICT, "SETTLEMENT_TAX_INVOICE_NOT_OPEN", "지금은 세금계산서를 제출할 수 없습니다."),

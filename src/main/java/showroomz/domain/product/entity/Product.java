@@ -6,6 +6,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import showroomz.domain.category.entity.Category;
 import showroomz.domain.market.entity.Market;
+import showroomz.domain.product.service.ProductDescriptionSanitizer;
 import showroomz.domain.product.type.ProductDisplayStatus;
 import showroomz.domain.product.type.ProductGender;
 import showroomz.domain.product.type.ProductGroupBuyStatus;
@@ -104,6 +105,10 @@ public class Product {
     @Column(name = "modified_at")
     private Instant modifiedAt;
 
+    /** 재검토 대기 중 브랜드가 마지막으로 고친 시각(1226 AG-2) — 재검토 기한의 기준. 재검토 대기가 아니면 null. */
+    @Column(name = "brand_edited_at")
+    private Instant brandEditedAt;
+
     /** 브랜드가 삭제한 시각(1220 수정계획 6-1). 주문 · 계약이 옵션을 참조해 행은 남기고 숨긴다. 삭제 전이면 null. */
     @Column(name = "deleted_at")
     private Instant deletedAt;
@@ -120,6 +125,16 @@ public class Product {
 
     @OneToMany(mappedBy = "product", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<ProductVariant> variants = new ArrayList<>();
+
+    /** 저장할 때 허용 태그만 남긴다(AF-57). */
+    public void setDescription(String description) {
+        this.description = ProductDescriptionSanitizer.sanitize(description);
+    }
+
+    /** 읽을 때도 한 번 더 거른다 — 규칙이 생기기 전에 저장된 설명까지 안전하게(응답마다 따로 부르지 않는다). */
+    public String getDescription() {
+        return ProductDescriptionSanitizer.sanitize(description);
+    }
 
     /** 삭제 = 숨김. 미진열로 함께 내려 소비자 목록 · 검색 · 결제에서 바로 빠지게 한다. */
     public void markDeleted(Instant now) {

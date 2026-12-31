@@ -1,5 +1,6 @@
 package showroomz.domain.proposal.repository;
 
+import org.springframework.data.jpa.repository.Modifying;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -23,4 +24,9 @@ public interface ProposalRepository extends JpaRepository<Proposal, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT p FROM Proposal p WHERE p.id = :id")
     Optional<Proposal> findByIdForUpdate(@Param("id") Long id);
+
+    /** 버전을 올리지 않는다 — 브랜드가 고치던 제안서의 저장이 배치 때문에 막히지 않게. */
+    @Modifying(flushAutomatically = true)
+    @Query("UPDATE Proposal p SET p.purgedContactCount = p.purgedContactCount + 1 WHERE p.id = :id")
+    void addPurgedContact(@Param("id") Long id);
 }

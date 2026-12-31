@@ -36,7 +36,7 @@ public class AnswerTemplateDto {
     private LocalDateTime modifiedAt;
 
     @JsonProperty("isActive")
-    @Schema(description = "활성 여부", example = "true")
+    @Schema(description = "늘 true — 「사용 여부」는 없앴다(1226 U-9)", example = "true", deprecated = true)
     private boolean isActive;
 
     public static AnswerTemplateDto from(AnswerTemplate template) {
@@ -48,7 +48,7 @@ public class AnswerTemplateDto {
                 .content(template.getContent())
                 .createdAt(template.getCreatedAt())
                 .modifiedAt(template.getModifiedAt())
-                .isActive(template.isActive())
+                .isActive(true)
                 .build();
     }
 }

@@ -32,6 +32,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 class CreatorHomeIntegrationTest extends SettlementTestSupport {
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private showroomz.domain.groupbuy.service.GroupBuyPostDeadline postDeadline;
+
     private static final String HOME = "/v1/creator/home";
 
     private int contractSeq;
@@ -72,11 +75,11 @@ class CreatorHomeIntegrationTest extends SettlementTestSupport {
         assertThat(todos.get(2).at("/target/id").asLong()).isEqualTo(groupBuy.getId());
         assertThat(todos.get(2).at("/extra/acceptBlocked").asBoolean()).isFalse();
         assertThat(todos.get(3).at("/target/id").asLong()).isEqualTo(toWrite.getId());
-        assertThat(todos.get(3).get("dueLabel").asText()).startsWith("오픈 ");
-        // 작성 카드 dueAt = 오픈일 — 재등록 카드와 같다(55 S10).
-        assertThat(LocalDateTime.parse(todos.get(3).get("dueAt").asText().replace("Z", ""))).isEqualTo(toWrite.getStartAt());
+        assertThat(todos.get(3).get("dueLabel").asText()).startsWith("등록 마감 ");
+        // 작성 · 재등록 카드 dueAt = 게시물 등록 마감일 23:59(1226 AK-7) — 공구 상세와 같은 값.
+        assertThat(LocalDateTime.parse(todos.get(3).get("dueAt").asText().replace("Z", ""))).isEqualTo(postDeadline.dueAt(toWrite));
         assertThat(todos.get(4).at("/target/id").asLong()).isEqualTo(rejected.getId());
-        assertThat(LocalDateTime.parse(todos.get(4).get("dueAt").asText().replace("Z", ""))).isEqualTo(rejected.getStartAt());
+        assertThat(LocalDateTime.parse(todos.get(4).get("dueAt").asText().replace("Z", ""))).isEqualTo(postDeadline.dueAt(rejected));
 
         JsonNode connections = todos.get(5);
         assertThat(connections.get("title").asText()).isEqualTo("연결 요청 · 모닝랩 · 데일리랩 외 1곳");

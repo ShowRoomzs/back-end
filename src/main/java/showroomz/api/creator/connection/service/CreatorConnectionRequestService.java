@@ -56,7 +56,7 @@ public class CreatorConnectionRequestService {
         statuses.remove(ConnectionRequestStatus.CANCELED);
         Page<ConnectionRequest> page = requestRepository.findReceivedByCreator(creator.getId(), statuses,
                 keyword == null || keyword.isBlank() ? null : keyword.strip(), paging.toPageable());
-        java.util.Map<Long, String> titles = proposalPort.proposalTitles(page.getContent());
+        java.util.Map<Long, String> titles = proposalPort.proposalNames(page.getContent());
         return PageResponse.of(page.map(r -> new ReceivedConnectionRequestItem(r.getId(), r.getStatus(), brandOf(r.getMarket()),
                 titles.get(r.getId()), r.getRequestedAt(), r.getReplyDeadlineAt(), r.getClosedAt())));
     }

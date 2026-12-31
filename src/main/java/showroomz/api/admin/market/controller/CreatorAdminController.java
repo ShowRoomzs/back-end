@@ -48,26 +48,4 @@
 //         return ResponseEntity.ok(response);
 //     }
 
-//     @Override
-//     @PatchMapping("/{creatorId}/status")
-//     public ResponseEntity<Void> updateCreatorStatus(
-//             @PathVariable("creatorId") Long creatorId,
-//             @RequestBody SellerDto.UpdateStatusRequest request) {
-
-//         SellerStatus status;
-//         try {
-//             status = SellerStatus.valueOf(request.getStatus().toUpperCase());
-//         } catch (IllegalArgumentException e) {
-//             throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE);
-//         }
-
-//         adminService.updateCreatorStatus(
-//                 creatorId,
-//                 status,
-//                 request.getRejectionReasonType(),
-//                 request.getRejectionReasonDetail()
-//         );
-
-//         return ResponseEntity.noContent().build();
-//     }
 // }

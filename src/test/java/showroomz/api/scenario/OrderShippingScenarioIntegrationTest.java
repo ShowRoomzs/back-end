@@ -49,7 +49,7 @@ class OrderShippingScenarioIntegrationTest extends OrderFlowTestSupport {
 
             byte[] template = sellerGet(SELLER_ORDERS + "/shipments/template")
                     .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
-            assertThat(readSheet(template).get(0)).containsExactly("주문번호", "택배사", "송장번호");
+            assertThat(readSheet(template).get(0)).containsExactly("상품주문번호", "받는 사람", "상품", "옵션", "수량", "택배사", "송장번호");
 
             String parsed = parseShipments(shipmentFile(List.of(
                     List.of(orderNumberOf(first), "CJ대한통운", "1111-2222-3333"),

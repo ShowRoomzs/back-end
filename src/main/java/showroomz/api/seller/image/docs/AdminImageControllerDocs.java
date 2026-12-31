@@ -27,9 +27,9 @@ public interface AdminImageControllerDocs {
                     "- `PRODUCT`: 상품 이미지 — jpg, jpeg, png, gif, 최대 20MB\n" +
                     "- `MARKET`: 마켓 대표 이미지 — 동일 형식·용량, **최소 160×160px, 정사각형(1:1)**\n" +
                     "- `CLAIM`: 반품·교환 검수 반려 증빙 사진 — 동일 형식·용량, 크기·비율 제약 없음\n\n" +
-                    "**회원가입 증빙 서류:** `POST /v1/common/images?type=SIGNUP_DOCUMENT` (jpg, jpeg, png, pdf / 최대 20MB, 인증 불필요)\n\n" +
-                    "**권한:** SELLER\n" +
-                    "**요청 헤더:** Authorization: Bearer {accessToken}"
+                    "**회원가입 증빙 서류:** `POST /v1/common/images?type=SIGNUP_DOCUMENT` (jpg, jpeg, png, pdf / 최대 5MB, 인증 불필요)\n\n" +
+                    "**권한:** SELLER · 온보딩 중인 브랜드는 `registerToken`으로 `MARKET`만 올릴 수 있습니다(1226 AK-20).\n" +
+                    "**요청 헤더:** Authorization: Bearer {accessToken | registerToken}"
     )
     @ApiResponses(value = {
             @ApiResponse(
@@ -170,7 +170,7 @@ public interface AdminImageControllerDocs {
                             "- `PRODUCT`: 상품 이미지\n" +
                             "- `MARKET`: 마켓 대표 이미지 (160×160px 이상, 1:1)\n" +
                             "- `CLAIM`: 반품·교환 검수 반려 증빙 사진\n\n" +
-                            "회원가입 증빙은 `POST /v1/common/images?type=SIGNUP_DOCUMENT`를 사용하세요. (jpg, jpeg, png, pdf / 최대 20MB)\n\n",
+                            "회원가입 증빙은 `POST /v1/common/images?type=SIGNUP_DOCUMENT`를 사용하세요. (jpg, jpeg, png, pdf / 최대 5MB)\n\n",
                     required = true,
                     example = "MARKET"
             )

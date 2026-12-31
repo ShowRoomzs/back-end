@@ -42,6 +42,9 @@ class TermsServiceTest {
     @Mock
     private TermsVersionRepository termsVersionRepository;
 
+    @org.mockito.Spy
+    private showroomz.domain.terms.service.TermsComparisonService termsComparison = new showroomz.domain.terms.service.TermsComparisonService();
+
     @InjectMocks
     private TermsService termsService;
 

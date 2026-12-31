@@ -64,6 +64,10 @@ public class AdminSellerDetailResponse {
     @Schema(description = "반려 상세 사유 (반려 시, 선택)", example = "사업자 등록증이 흐릿합니다.")
     private String rejectionReasonDetail;
 
+    @Schema(description = "승인 · 반려 결과 메일 — true 발송 성공 · false 발송 실패(재발송하지 않는다 · 신청자에게 따로 연락) · "
+            + "null 기록 없음(처리 전 · 이 기능 이전 처리 · 발송 중)", nullable = true)
+    private Boolean noticeSent;
+
     @Schema(description = "사업자 구분", example = "개인사업자")
     private String businessType;
 
@@ -118,6 +122,11 @@ public class AdminSellerDetailResponse {
 
     @Schema(description = "신청 접수일", example = "2024-05-01T10:00:00")
     private LocalDateTime applicationDate;
+
+    @Schema(description = "심사 기한 — 신청 + 3영업일 23:59:59. 처리한 신청은 null", example = "2026-08-12T23:59:59", nullable = true)
+    private LocalDateTime dueAt;
+    @Schema(description = "기한이 지났는가", example = "false")
+    private boolean overdue;
 
     @Schema(description = "신청 처리일", example = "2024-05-02T15:30:00")
     private LocalDateTime processedDate;

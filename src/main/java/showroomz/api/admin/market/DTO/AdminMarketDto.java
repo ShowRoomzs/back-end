@@ -195,6 +195,11 @@ public class AdminMarketDto {
 
         @Schema(description = "신청 처리 일시", example = "2024-01-02T15:30:00")
         private LocalDateTime processedAt;
+
+        @Schema(description = "심사 기한 — 신청 + 3영업일 23:59:59. 처리한 신청은 null", example = "2026-08-12T23:59:59", nullable = true)
+        private LocalDateTime dueAt;
+        @Schema(description = "기한이 지났는가", example = "false")
+        private boolean overdue;
     }
 
     @Getter

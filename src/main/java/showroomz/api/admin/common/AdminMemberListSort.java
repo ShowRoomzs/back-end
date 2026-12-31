@@ -1,17 +1,26 @@
 package showroomz.api.admin.common;
 
 /**
- * 회원 목록 정렬 — 가입 최신순(기본) · 회원번호순. 전체 탭에서는 이 정렬 앞에 「탈퇴 승인 대기 먼저」가 붙는다(시안 「승인 대기 상단 고정」 · 고정된
- * 건끼리는 이 정렬을 따른다 · D13-5).
+ * 브랜드 · 인플루언서 목록 정렬 6가지(1226 AF-31 · 40) — 기본은 「확인할 일 먼저」. 탈퇴한 회원은 어떤 정렬에서도 맨 아래(최근 탈퇴 순)이고, 값이
+ * 같으면 최근 가입 순 · 번호 큰 순이다. 순서는 {@link AdminMemberListPager}가 정한다.
  */
 public enum AdminMemberListSort {
+    /** 확인할 일 먼저 — 기한 있는 운영팀 할 일(기한 이른 순) → 지급 실패 → 기한 없는 운영팀 할 일 → 회원이 할 일 → 없음 */
+    TODO_FIRST,
+    /** 진행 중 공구 많은 순 */
+    ACTIVE_GROUP_BUYS,
+    /** 미정산액(인플루언서는 지급 전 리워드) 많은 순 */
+    UNSETTLED_AMOUNT,
+    /** 오래 미접속 순 — 접속 기록이 없으면 가입일로 센다 */
+    LEAST_RECENT_LOGIN,
+    /** 최근 가입 순 */
     RECENT_JOINED,
-    MEMBER_NO,
-    /** @deprecated 브랜드 목록의 옛 값 — {@link #MEMBER_NO}와 같다. 이미 보내는 클라이언트를 위해 받는다(D13-4). */
+    /** 이름 순 — 한글 먼저 · 숫자와 영문은 뒤 */
+    NAME,
+    /** @deprecated 회원번호 순 — 새 화면에는 없다. 이미 보내는 클라이언트를 위해 받는다. */
     @Deprecated
-    BRAND_NO;
-
-    public boolean byMemberNo() {
-        return this == MEMBER_NO || this == BRAND_NO;
-    }
+    MEMBER_NO,
+    /** @deprecated {@link #MEMBER_NO}와 같다. */
+    @Deprecated
+    BRAND_NO
 }

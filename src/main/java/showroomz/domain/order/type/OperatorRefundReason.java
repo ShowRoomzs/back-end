@@ -11,7 +11,12 @@ public enum OperatorRefundReason {
     POST_CONFIRM_DEFECT("구매확정 후 하자"),
     RECALL("위해성 리콜"),
     /** 검수 지연 자동 알림 N회 무응답 — 상품은 브랜드에 있고 소비자는 환불을 받는다(41 보고 4번 · 어드민 06b). */
-    INSPECTION_UNANSWERED("검수 무응답");
+    INSPECTION_UNANSWERED("검수 무응답"),
+    /**
+     * 상품 미수령(68 계획 · AH-6 · AH-7) — 추적이 멈춘 뒤 고른 날 + 3영업일이 지나도록 처리되지 않은 건. 택배사 조회 결과를 근거로 반드시 적는다.
+     * 지급된 정산이면 브랜드의 다음 정산에서 차감한다(지급 뒤 환불 경로).
+     */
+    NOT_RECEIVED("상품 미수령");
 
     private final String label;
 

@@ -39,6 +39,37 @@ public interface MessageThreadRepository extends JpaRepository<MessageThread, Lo
             @org.springframework.data.repository.query.Param("disconnectedBefore") java.time.LocalDateTime disconnectedBefore,
             org.springframework.data.domain.Pageable pageable);
 
+    /**
+     * 「답할 것」을 다시 정한다(68 계획 3-17 · AJ-50) — 완료되지 않은 요청이나 운영팀의 마지막 글 · [확인 완료] 뒤에 상대가 쓴 글 가운데 가장
+     * 오래된 것의 시각. 없으면 NULL. 자동 카드 · 자동 안내는 보지 않는다. 운영팀 채널이 아닌 스레드는 건드리지 않는다. 한 문장이라 두 요청이
+     * 겹쳐도 마지막 상태로 남는다. V279 의 채워 넣기와 같은 식이다.
+     */
+    @org.springframework.data.jpa.repository.Modifying(flushAutomatically = true)
+    @Query(value = """
+            UPDATE message_thread SET awaiting_since = (
+                SELECT MIN(m.created_at) FROM message m
+                 WHERE m.thread_id = message_thread.thread_id
+                   AND m.sender_type <> 'ADMIN'
+                   AND m.request_completed_at IS NULL
+                   AND (m.request_type IS NOT NULL
+                        OR (m.message_type = 'TEXT'
+                            AND m.message_id > COALESCE(message_thread.operator_confirmed_message_id, 0)
+                            AND m.message_id > COALESCE((SELECT MAX(o.message_id) FROM message o
+                                                          WHERE o.thread_id = message_thread.thread_id
+                                                            AND o.sender_type = 'ADMIN' AND o.message_type = 'TEXT'
+                                                            AND o.auto_notice = FALSE AND o.sender_id <> 0), 0))))
+             WHERE thread_id = :threadId
+               AND thread_kind = 'CONNECTION'
+               AND connection_id IN (SELECT cn.connection_id FROM connection cn
+                                      WHERE cn.type IN ('OPERATOR_MARKET', 'OPERATOR_CREATOR'))
+            """, nativeQuery = true)
+    int refreshAwaiting(@Param("threadId") Long threadId);
+
+    /** 연결 종류마다 「답할 것」 채널 수 — 탭 숫자이고 둘을 더하면 메뉴 숫자다(AJ-50 ⑤). */
+    @Query("SELECT c.type, COUNT(t) FROM MessageThread t JOIN t.connection c WHERE t.awaitingSince IS NOT NULL "
+            + "AND t.kind = showroomz.domain.message.type.ThreadKind.CONNECTION AND c.type IN :types GROUP BY c.type")
+    List<Object[]> countAwaitingByConnectionType(@Param("types") Collection<showroomz.domain.connection.type.ConnectionType> types);
+
     /** 공구 미이행 3자 스레드 — 공구당 1개다(30-1 1-4). */
     Optional<MessageThread> findFirstByKindAndSubjectIdOrderByIdAsc(ThreadKind kind, Long subjectId);
 
@@ -98,14 +129,13 @@ public interface MessageThreadRepository extends JpaRepository<MessageThread, Lo
     Optional<MessageThread> findWithPartiesById(@Param("threadId") Long threadId);
 
     /**
-     * 「소명 미확인」(55 계획서 A8) — 아래를 모두 만족하는 운영팀 채널. 목록 정렬과 행 표시가 이 한 문장을 같이 쓴다.
+     * 「소명 미확인」(55 계획서 A8) — 아래를 모두 만족하는 운영팀 채널. 목록의 행 표시가 쓴다(68 계획부터 정렬에는 쓰지 않는다).
      * <ul>
      *   <li>열린 정지가 있다 — 별칭 {@code sx}(브랜드 · 인플루언서 정지 행, {@code releasedAt IS NULL}로 LEFT JOIN)</li>
      *   <li>그 채널에 회원이 보낸 말풍선이 있다 — {@code TEXT ∧ senderType <> ADMIN}. 회원 쪽 시스템 카드(재발송 요청 등)는 뺀다</li>
      *   <li>그 말풍선이 정지 카드보다 뒤다 — 정지 행의 카드 id(V193 · V199). 카드가 없으면 0</li>
      *   <li>그 말풍선이 운영팀 공용 읽음 위치({@link #OPERATOR_TEAM_READ}, 별칭 {@code rp})보다 뒤다</li>
      * </ul>
-     * ORDER BY 안의 상관 EXISTS 는 MySQL 8 · H2(MySQL 모드)가 같은 문장을 받는다 — Hibernate 가 CASE 식 그대로 내보낸다.
      */
     String APPEAL_UNCONFIRMED = "(sx.id IS NOT NULL AND EXISTS (SELECT 1 FROM Message am WHERE am.thread = t " +
             "AND am.messageType = showroomz.domain.message.type.MessageType.TEXT " +
@@ -122,52 +152,61 @@ public interface MessageThreadRepository extends JpaRepository<MessageThread, Lo
 
     String OPEN_CREATOR_SANCTION = "LEFT JOIN CreatorSanction sx ON sx.creatorId = cr.id AND sx.releasedAt IS NULL ";
 
+    /** 메시지가 하나도 없는 채널은 검색할 때만(68 계획 AJ-50 ⑥). */
+    String NOT_EMPTY = "AND (:searching = true OR EXISTS (SELECT 1 FROM Message em WHERE em.thread = t)) ";
+
+    /** 「답할 것」(오래 기다린 순) → 최근 메시지순(68 계획 AJ-50 ③). */
+    String AWAITING_FIRST = "ORDER BY CASE WHEN t.awaitingSince IS NULL THEN 1 ELSE 0 END, t.awaitingSince ASC, "
+            + "t.lastMessageAt DESC NULLS LAST, t.id DESC";
+
+    @Query("SELECT t.awaitingSince FROM MessageThread t WHERE t.id = :threadId")
+    java.time.LocalDateTime findAwaitingSince(@Param("threadId") Long threadId);
+
     /**
-     * 어드민 소통 스레드 · 브랜드 탭(36 설계 3-1) — 브랜드당 1개인 운영팀 채널 전량. 메시지 0건 채널도 나온다.
+     * 어드민 소통 스레드 · 브랜드 탭(36 설계 3-1) — 브랜드당 1개인 운영팀 채널.
      * {@code marketId}가 있으면 회원번호 검색이다. 검색어는 브랜드명 · 담당자 부분 일치다.
-     * 「소명 미확인」 채널이 맨 위에 고정되고({@link #APPEAL_UNCONFIRMED}), 그 안팎은 최근 메시지순이다.
-     * 정지 행 · 읽음 위치는 회원 · 채널당 최대 1행이라 행이 불어나지 않는다(count 쿼리는 그대로 둔다).
+     * 순서는 {@link #AWAITING_FIRST}.
      */
     @Query(value = "SELECT t FROM MessageThread t JOIN FETCH t.connection c JOIN FETCH c.market m JOIN FETCH m.seller s " +
-                   OPEN_BRAND_SANCTION + OPERATOR_TEAM_READ +
                    "WHERE c.type = showroomz.domain.connection.type.ConnectionType.OPERATOR_MARKET " +
                    "AND t.kind = showroomz.domain.message.type.ThreadKind.CONNECTION " +
+                   NOT_EMPTY +
                    "AND (:marketId IS NULL OR m.id = :marketId) " +
                    "AND (:keyword IS NULL OR m.marketName LIKE CONCAT('%', :keyword, '%') " +
                    "     OR s.name LIKE CONCAT('%', :keyword, '%')) " +
-                   "ORDER BY CASE WHEN " + APPEAL_UNCONFIRMED + " THEN 0 ELSE 1 END, " +
-                   "t.lastMessageAt DESC NULLS LAST, t.id DESC",
+                   AWAITING_FIRST,
            countQuery = "SELECT COUNT(t) FROM MessageThread t JOIN t.connection c JOIN c.market m JOIN m.seller s " +
                         "WHERE c.type = showroomz.domain.connection.type.ConnectionType.OPERATOR_MARKET " +
                         "AND t.kind = showroomz.domain.message.type.ThreadKind.CONNECTION " +
+                        NOT_EMPTY +
                         "AND (:marketId IS NULL OR m.id = :marketId) " +
                         "AND (:keyword IS NULL OR m.marketName LIKE CONCAT('%', :keyword, '%') " +
                         "     OR s.name LIKE CONCAT('%', :keyword, '%'))")
     Page<MessageThread> findOperatorMarketChannels(@Param("marketId") Long marketId,
                                                    @Param("keyword") String keyword,
-                                                   @Param("teamParticipantId") Long teamParticipantId,
+                                                   @Param("searching") boolean searching,
                                                    Pageable pageable);
 
-    /** 어드민 소통 스레드 · 인플루언서 탭(36 설계 3-1) — 검색어는 쇼룸명 부분 일치다. 「소명 미확인」 고정은 브랜드 탭과 같다. */
+    /** 어드민 소통 스레드 · 인플루언서 탭(36 설계 3-1) — 검색어는 쇼룸명 부분 일치다. 순서는 브랜드 탭과 같다. */
     @Query(value = "SELECT t FROM MessageThread t JOIN FETCH t.connection c JOIN FETCH c.creator cr JOIN FETCH cr.user " +
-                   OPEN_CREATOR_SANCTION + OPERATOR_TEAM_READ +
                    "WHERE c.type = showroomz.domain.connection.type.ConnectionType.OPERATOR_CREATOR " +
                    "AND t.kind = showroomz.domain.message.type.ThreadKind.CONNECTION " +
+                   NOT_EMPTY +
                    "AND (:creatorId IS NULL OR cr.id = :creatorId) " +
                    "AND (:keyword IS NULL OR cr.showroomName LIKE CONCAT('%', :keyword, '%')) " +
-                   "ORDER BY CASE WHEN " + APPEAL_UNCONFIRMED + " THEN 0 ELSE 1 END, " +
-                   "t.lastMessageAt DESC NULLS LAST, t.id DESC",
+                   AWAITING_FIRST,
            countQuery = "SELECT COUNT(t) FROM MessageThread t JOIN t.connection c JOIN c.creator cr " +
                         "WHERE c.type = showroomz.domain.connection.type.ConnectionType.OPERATOR_CREATOR " +
                         "AND t.kind = showroomz.domain.message.type.ThreadKind.CONNECTION " +
+                        NOT_EMPTY +
                         "AND (:creatorId IS NULL OR cr.id = :creatorId) " +
                         "AND (:keyword IS NULL OR cr.showroomName LIKE CONCAT('%', :keyword, '%'))")
     Page<MessageThread> findOperatorCreatorChannels(@Param("creatorId") Long creatorId,
                                                     @Param("keyword") String keyword,
-                                                    @Param("teamParticipantId") Long teamParticipantId,
+                                                    @Param("searching") boolean searching,
                                                     Pageable pageable);
 
-    /** 목록 페이지 중 「소명 미확인」 브랜드 채널 — 정렬과 같은 판정식({@link #APPEAL_UNCONFIRMED})으로 행 표시를 채운다. */
+    /** 목록 페이지 중 「소명 미확인」 브랜드 채널 — 판정식({@link #APPEAL_UNCONFIRMED})으로 행 표시를 채운다. */
     @Query("SELECT t.id FROM MessageThread t JOIN t.connection c JOIN c.market m " +
            OPEN_BRAND_SANCTION + OPERATOR_TEAM_READ +
            "WHERE t.id IN :threadIds AND " + APPEAL_UNCONFIRMED)

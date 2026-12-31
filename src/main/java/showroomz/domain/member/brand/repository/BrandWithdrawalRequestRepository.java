@@ -20,6 +20,11 @@ public interface BrandWithdrawalRequestRepository extends JpaRepository<BrandWit
     Optional<BrandWithdrawalRequest> findFirstByMarketIdAndStatusOrderByProcessedAtDesc(Long marketId,
                                                                                          MemberWithdrawalStatus status);
 
+    /** [마켓 id, 탈퇴한 시각] — 반환 청구 기한의 기산점(68 계획 · AI-26). */
+    @Query("SELECT r.marketId, MAX(r.processedAt) FROM BrandWithdrawalRequest r WHERE r.marketId IN :marketIds "
+            + "AND r.status = showroomz.domain.member.common.type.MemberWithdrawalStatus.APPROVED GROUP BY r.marketId")
+    java.util.List<Object[]> findApprovedAt(@Param("marketIds") java.util.Collection<Long> marketIds);
+
     boolean existsByMarketIdAndStatus(Long marketId, MemberWithdrawalStatus status);
 
     /** 가장 최근 신청(상태 무관) — 파트너센터 계정 탭의 「최근 반려」 안내. */

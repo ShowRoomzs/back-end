@@ -34,7 +34,8 @@ class SellerOrderAssemblerTest {
 
     private final SellerOrderAssembler assembler = new SellerOrderAssembler(
             new showroomz.domain.order.service.ShipDuePolicy(new showroomz.domain.order.service.BusinessDayCalculator(
-                    new showroomz.global.utils.BusinessCalendar(new String[0]))));
+                    new showroomz.global.utils.BusinessCalendar(new String[0]))),
+            new showroomz.domain.order.service.ClaimFeePolicy(new showroomz.global.config.properties.OrderProperties()));
 
     // ------------------------------------------------------------------ 발송기한 경과
 

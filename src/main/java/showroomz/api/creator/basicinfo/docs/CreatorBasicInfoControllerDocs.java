@@ -77,7 +77,7 @@ public interface CreatorBasicInfoControllerDocs {
                                                     "resolution": "모두 지급 완료되어야 합니다",
                                                     "breakdown": [ { "key": "ADJUSTING", "label": "조정 협의", "count": 1 } ] }
                                                 ],
-                                                "approvalDueBusinessDays": 5, "pendingRequest": null, "rejection": null
+                                                "approvalDueBusinessDays": 3, "pendingRequest": null, "rejection": null
                                               }
                                             }
                                             """),
@@ -96,7 +96,7 @@ public interface CreatorBasicInfoControllerDocs {
                                                   { "code": "UNSETTLED", "label": "미정산", "count": 0, "satisfied": true,
                                                     "resolution": "모두 지급 완료되어야 합니다", "breakdown": [] }
                                                 ],
-                                                "approvalDueBusinessDays": 5, "pendingRequest": null, "rejection": null
+                                                "approvalDueBusinessDays": 3, "pendingRequest": null, "rejection": null
                                               }
                                             }
                                             """),
@@ -109,7 +109,7 @@ public interface CreatorBasicInfoControllerDocs {
                                                 "state": "BLOCKED", "suspensionBlockedReason": "계정 이용 정지 중에는 탈퇴를 신청할 수 없습니다.",
                                                 "satisfiedCount": 3, "totalCount": 3,
                                                 "conditions": [ "… 3행 — S5 와 같음(조건은 충족)" ],
-                                                "approvalDueBusinessDays": 5, "pendingRequest": null, "rejection": null
+                                                "approvalDueBusinessDays": 3, "pendingRequest": null, "rejection": null
                                               }
                                             }
                                             """),
@@ -121,7 +121,7 @@ public interface CreatorBasicInfoControllerDocs {
                                               "withdrawal": {
                                                 "state": "PENDING", "suspensionBlockedReason": null, "satisfiedCount": 3, "totalCount": 3,
                                                 "conditions": [ "… 3행 — S5 와 같음" ],
-                                                "approvalDueBusinessDays": 5,
+                                                "approvalDueBusinessDays": 3,
                                                 "pendingRequest": { "requestId": 41, "requestedAt": "2026-10-14T10:20:00",
                                                                     "reasonText": "활동 중단", "dueDate": "2026-10-21" },
                                                 "rejection": null
@@ -136,10 +136,10 @@ public interface CreatorBasicInfoControllerDocs {
                                               "withdrawal": {
                                                 "state": "REJECTED", "suspensionBlockedReason": null, "satisfiedCount": 2, "totalCount": 3,
                                                 "conditions": [ "… 3행 — 현재 판정 그대로" ],
-                                                "approvalDueBusinessDays": 5,
+                                                "approvalDueBusinessDays": 3,
                                                 "pendingRequest": null,
                                                 "rejection": { "requestId": 41, "rejectedAt": "2026-10-16T15:02:00",
-                                                               "reasonCode": "SETTLEMENT_IN_PROGRESS", "reasonLabel": "미정산 남음",
+                                                               "reasonCode": "SETTLEMENT_IN_PROGRESS", "reasonLabel": "지급이 끝나지 않은 정산 남음",
                                                                "note": "9월 정산 지급이 끝난 뒤 다시 신청해 주세요." }
                                               }
                                             }
@@ -201,7 +201,7 @@ public interface CreatorBasicInfoControllerDocs {
                     - 조건(공구 · 계약 · 정산)을 **서버가 다시 판정**한다. 하나라도 남았으면 409 `CREATOR_WITHDRAWAL_CONDITION_UNMET` —
                       응답 최상위 `unmet` 에 미충족 조건별 건수, `message` 에 건수 문장이 실린다.
                     - 사유는 **필수 · 1 ~ 500자**(앞뒤 공백 제거 후). 선택지가 정의되지 않아 FE 가 고른 라벨 문자열을 그대로 보낸다.
-                    - 운영자가 **영업일 5일 이내**에 승인 · 반려한다(`dueDate` — 무응답 자동 승인 없음).
+                    - 운영자가 **영업일 3일 이내**에 승인 · 반려한다(`dueDate` — 무응답 자동 승인 없음).
                     - 대기 중에는 새 연결 수락 · 계약 서명 요청이 막힌다(409 `CREATOR_WITHDRAWAL_PENDING` · 브랜드 쪽 `CREATOR_COUNTERPARTY_WITHDRAWAL_PENDING`).
                       진행 중 공구 운영 · 정산은 그대로다.
                     - **정지 중 신청은 설정에 따른다**(`member.sanction.allow-withdrawal-while-suspended` · 기본 true = 허용 — 정지는 새 일을
@@ -433,7 +433,7 @@ public interface CreatorBasicInfoControllerDocs {
                                                 "businessRegistrationNumber": null, "maskedResidentNumber": "900101-*******",
                                                 "evidence": { "url": "https://cdn…/creator-document/closure.pdf", "fileName": "폐업사실증명원.pdf",
                                                               "fileSize": 302144, "submittedAt": "2026-10-10T10:00:00" },
-                                                "rejectReason": { "code": "CLOSURE_NOT_CONFIRMED", "label": "폐업 사실이 확인되지 않음 (비사업자 전환)" },
+                                                "rejectReason": { "code": "CLOSURE_NOT_CONFIRMED", "label": "폐업 사실이 확인되지 않음" },
                                                 "rejectReasonDetail": null,
                                                 "accountChangeRequiredOnApproval": false
                                               },
@@ -484,7 +484,7 @@ public interface CreatorBasicInfoControllerDocs {
                     반영한다. 예금주는 받지 않는다.
 
                     **흐름**
-                    1. 통장 사본을 `POST /v1/creator/images?type=CREATOR_DOCUMENT`(jpg · jpeg · png · pdf · 10MB)로 먼저 올린다.
+                    1. 통장 사본을 `POST /v1/creator/images?type=CREATOR_DOCUMENT`(jpg · jpeg · png · pdf · 5MB)로 먼저 올린다.
                     2. 확인 모달(T6)의 재료는 `GET …/settlement-account/change-impact`.
                     3. 이 API 로 요청 — 응답의 `pendingAccountChange` 에 요청 번호 · 은행 · 마스킹 계좌 · 보류 지급이 실린다. `account` 는 **기존 계좌 그대로**다.
                     4. 운영자 승인 → 새 계좌로 바뀌고 PG 계좌 실존 확인(`verification.status = VERIFYING` → `VERIFIED` · `FAILED`)이 이어진다.
@@ -496,7 +496,7 @@ public interface CreatorBasicInfoControllerDocs {
 
                     **잠금(개편정리 12-10 2-3)** — 지급 예정(`SCHEDULED`) · 지급 처리 중(`REQUESTED`) 인플루언서 지급이 있으면 409
                     `CHANGE_REQUEST_ACCOUNT_LOCKED`. 메시지에 건수 · 금액 · 가장 이른 입금 예정일이 들어가고, 같은 값이 조회 응답 `accountChangeLock` 에 있다.
-                    지급 보류(`BLOCKED`) · 분배 실패는 잠그지 않는다(계좌 문제로 막힌 지급을 고칠 수 있게).
+                    지급 보류(`BLOCKED`) · 지급 실패는 잠그지 않는다(계좌 문제로 막힌 지급을 고칠 수 있게).
                     정산은 **확정일에 승인된 계좌**로 지급된다.
 
                     **검증** — 은행 코드 3자리(`GET /v1/common/banks`) · 계좌번호 하이픈 없이 숫자 10 ~ 16자리 · 통장 사본 URL 필수 ·
@@ -591,7 +591,7 @@ public interface CreatorBasicInfoControllerDocs {
                       반려 · 취소되면 바로 다시 요청할 수 있다.
                     - `BUSINESS` 인데 `taxType` 이 없으면 400 `CREATOR_TAX_TYPE_REQUIRED`. 승인되면 과세유형도 함께 반영된다(확인 완료 상태).
                     - 적용 기준은 **정산 확정일에 승인된 값**이다(12-10 2-3 · 소급 없음).
-                    - 증빙은 `POST /v1/creator/images?type=CREATOR_DOCUMENT`(jpg · jpeg · png · pdf · 10MB)로 먼저 올리고 URL · 파일명 · 크기를 싣는다.
+                    - 증빙은 `POST /v1/creator/images?type=CREATOR_DOCUMENT`(jpg · jpeg · png · pdf · 5MB)로 먼저 올리고 URL · 파일명 · 크기를 싣는다.
                     - 주민등록번호 원문은 암호화해 요청 행에만 두고 처리(승인 · 반려 · 취소) 즉시 지운다. 응답 · 로그에 원문이 없다(배너는 `900101-*******`).
                     - 변경 사유 입력은 받지 않는다(시안에 입력란 없음). 상호 · 대표자도 받지 않는다 — 운영자가 등록증에서 읽는다.
                     - 요청 코드 `CHG-{연도}-{4자리}` 는 브랜드 변경 요청과 같은 순번을 쓴다.
@@ -661,10 +661,10 @@ public interface CreatorBasicInfoControllerDocs {
                                             { "code": "CREATOR_WITHDRAWN", "message": "탈퇴한 인플루언서입니다. 조치할 수 없습니다." }
                                             """)
                             })),
-            @ApiResponse(responseCode = "413", description = "증빙 10MB 초과 — FILE_SIZE_EXCEEDED",
+            @ApiResponse(responseCode = "413", description = "증빙 5MB 초과 — FILE_SIZE_EXCEEDED",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class),
                             examples = @ExampleObject(value = """
-                                    { "code": "FILE_SIZE_EXCEEDED", "message": "파일 크기가 10MB를 초과했습니다. 10MB 이하의 파일을 선택해 주세요." }
+                                    { "code": "FILE_SIZE_EXCEEDED", "message": "파일 크기가 5MB를 초과했습니다. 5MB 이하의 파일을 선택해 주세요." }
                                     """)))
     })
     ResponseEntity<CreatorBasicInfoDto.BusinessTypeChangeCreated> requestBusinessTypeChange(
@@ -726,7 +726,7 @@ public interface CreatorBasicInfoControllerDocs {
                                               "message": "사업자 여부 변경 요청(TO_INDIVIDUAL)이 확인 중이에요. 처리된 뒤 요청할 수 있어요." }
                                             """)
                             })),
-            @ApiResponse(responseCode = "413", description = "증빙 10MB 초과 — FILE_SIZE_EXCEEDED",
+            @ApiResponse(responseCode = "413", description = "증빙 5MB 초과 — FILE_SIZE_EXCEEDED",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class)))
     })
     ResponseEntity<CreatorBasicInfoDto.BusinessTypeChangeCreated> requestTaxTypeChange(

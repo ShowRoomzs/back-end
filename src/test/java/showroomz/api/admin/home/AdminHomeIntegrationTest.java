@@ -60,7 +60,7 @@ class AdminHomeIntegrationTest extends SettlementTestSupport {
         JsonNode badges = json(adminGet(BADGES).andExpect(status().isOk()));
         long badgeSum = badges.at("/onboarding/total").asLong() + badges.at("/members/todo").asLong()
                 + badges.get("contracts").asLong() + badges.get("groupBuys").asLong() + badges.get("transactions").asLong()
-                + badges.get("settlements").asLong() + badges.at("/cs/total").asLong() + badges.at("/posts/total").asLong();
+                + badges.get("products").asLong() + badges.get("settlements").asLong() + badges.at("/cs/total").asLong() + badges.at("/posts/total").asLong();
         JsonNode todo = home.get("todo");
         assertThat(todo.get("total").asLong()).isEqualTo(badgeSum).isPositive();
         assertThat(todo.get("failed").asLong() + todo.get("overdue").asLong() + todo.get("dueSoon").asLong()
@@ -92,12 +92,12 @@ class AdminHomeIntegrationTest extends SettlementTestSupport {
     }
 
     @Test
-    @DisplayName("A-02 급한 정도 — 환불 실패(건별 · 실패 시각) · 1:1 문의 24시간 초과(건별 기한 초과) + 기한 내(대기 1행) · 오픈 승인 기한 초과")
+    @DisplayName("A-02 급한 정도 — 환불 실패(건별 · 실패 시각) · 1:1 문의 기한 초과 + 다음 영업일 마감(기한 임박) · 오픈 승인 기한 초과")
     void urgencyRows() throws Exception {
         Long taskId = requestOperatorRefund(confirmedGroup(creamVariant, 1));
         jdbc.update("UPDATE order_refund_task SET status = 'FAILED', failed_at = ?, last_error = '이미 취소된 결제' "
                 + "WHERE refund_task_id = ?", LocalDateTime.now().minusHours(3), taskId);
-        seedInquiry(LocalDateTime.now().minusHours(30), "환불은 언제 되나요");
+        seedInquiry(LocalDateTime.now().minusDays(14), "환불은 언제 되나요");
         seedInquiry(LocalDateTime.now().minusHours(1), "교환 문의");
         GroupBuy review = seedIn(GroupBuyStatus.PREPARING);
         seedPost(review.getId(), GroupBuyPostReviewStatus.PENDING, false);
@@ -118,7 +118,7 @@ class AdminHomeIntegrationTest extends SettlementTestSupport {
                 inquiryRows.add(r.get("urgency").asText() + ":" + r.get("count").asLong());
             }
         });
-        assertThat(inquiryRows).containsExactly("OVERDUE:1", "WAITING:1");
+        assertThat(inquiryRows).containsExactly("OVERDUE:1", "DUE_SOON:1");
         JsonNode openReview = rowOf(todo, "OPEN_REVIEW");
         assertThat(openReview.get("urgency").asText()).isEqualTo("OVERDUE");
         assertThat(openReview.get("badge").asText()).isEqualTo("기한 초과");
@@ -156,7 +156,7 @@ class AdminHomeIntegrationTest extends SettlementTestSupport {
         List<String> kinds = new ArrayList<>();
         home.get("todaySchedule").forEach(s -> kinds.add(s.get("kind").asText() + "|" + s.at("/target/id").asText()));
         assertThat(kinds).contains("GROUP_BUY_OPEN|" + opening.getId(), "GROUP_BUY_END|" + groupBuy.getId(),
-                "SETTLEMENT_PAYOUT|null");
+                "SETTLEMENT_PAYOUT|" + settlement.getId());
 
         Map<String, Long> today2 = new java.util.HashMap<>();
         home.at("/metricsToday/items").forEach(i -> today2.put(i.get("key").asText(), i.get("today").asLong()));
@@ -187,24 +187,25 @@ class AdminHomeIntegrationTest extends SettlementTestSupport {
     @DisplayName("A-06 계약 큐(55 계획서 A1 · A2) — 해지 요청 · 검토 대기는 대기 행(경과 = 큐 기준 열) · 계약 배지 = 계약 요약 actionRequiredCount · 할 일 합계에 든다")
     void contractQueues() throws Exception {
         long totalBefore = json(adminGet(HOME).andExpect(status().isOk())).at("/todo/total").asLong();
+        GroupBuy terminating = seedIn(GroupBuyStatus.PREPARING);
         jdbc.update("INSERT INTO contract_termination_request (contract_id, requester_type, requester_id, reason_code, "
                         + "status, requested_at) VALUES (?, 'SELLER', ?, 'QUALITY_ISSUE', 'PENDING', ?)",
-                groupBuy.getContract().getId(), brand.seller().getId(), LocalDateTime.now().minusDays(2));
+                terminating.getContract().getId(), brand.seller().getId(), LocalDateTime.now().minusMinutes(20));
         GroupBuy reviewing = seedIn(GroupBuyStatus.PREPARING);
         jdbc.update("UPDATE contract SET status = 'REVIEW_PENDING', review_requested_at = ? WHERE contract_id = ?",
-                LocalDateTime.now().minusDays(3), reviewing.getContract().getId());
+                LocalDateTime.now().minusMinutes(30), reviewing.getContract().getId());
 
         JsonNode todo = json(adminGet(HOME).andExpect(status().isOk())).get("todo");
         JsonNode termination = rowOf(todo, "CONTRACT_TERMINATION");
         assertThat(termination.get("urgency").asText()).isEqualTo("WAITING");
         assertThat(termination.get("menu").asText()).isEqualTo("CONTRACTS");
-        assertThat(termination.get("title").asText()).isEqualTo("계약 해지 요청");
+        assertThat(termination.get("title").asText()).isEqualTo("해지 요청 검토");
         assertThat(termination.get("count").asLong()).isEqualTo(1);
-        assertThat(termination.get("ageText").asText()).isEqualTo("2일 경과");
+        assertThat(termination.get("ageText").asText()).isEqualTo("20분 경과");
         assertThat(termination.at("/target/type").asText()).isEqualTo("QUEUE");
         assertThat(termination.at("/target/filter").asText()).isEqualTo("/contracts?queue=TERMINATION");
         JsonNode review = rowOf(todo, "CONTRACT_REVIEW");
-        assertThat(review.get("ageText").asText()).isEqualTo("3일 경과");
+        assertThat(review.get("ageText").asText()).isEqualTo("30분 경과");
         assertThat(review.at("/target/filter").asText()).isEqualTo("/contracts?queue=REVIEW");
         assertThat(todo.get("total").asLong()).isEqualTo(totalBefore + 2);
 
@@ -216,7 +217,7 @@ class AdminHomeIntegrationTest extends SettlementTestSupport {
     }
 
     @Test
-    @DisplayName("A-07 소통 스레드 배지(55 계획서 A12 · D24) — 운영팀 채널에 회원 답글이 오면 threads +1(메시지 수) · posts.total · 할 일 합계는 그대로 · 읽으면 빠진다")
+    @DisplayName("A-07 소통 스레드 배지(55 계획서 A12 · D24) — 운영팀 채널에 회원 글이 오면 threads +1(「답할 것」 채널 수) · posts.total · 할 일 합계는 그대로 · 읽어도 남고 [확인 완료]하면 빠진다")
     void operatorThreadBadge() throws Exception {
         MessageThread channel = inTransaction(() -> operatorChannels.requireMarketChannel(brand.market()));
         JsonNode before = json(adminGet(BADGES).andExpect(status().isOk()));
@@ -229,15 +230,17 @@ class AdminHomeIntegrationTest extends SettlementTestSupport {
         }
 
         JsonNode after = json(adminGet(BADGES).andExpect(status().isOk()));
-        assertThat(after.at("/posts/threads").asLong()).isEqualTo(before.at("/posts/threads").asLong() + 2);
+        assertThat(after.at("/posts/threads").asLong()).isEqualTo(before.at("/posts/threads").asLong() + 1);
         assertThat(after.at("/posts/total").asLong()).isEqualTo(before.at("/posts/total").asLong());
         assertThat(json(adminGet(HOME)).at("/todo/total").asLong()).isEqualTo(totalBefore);
         JsonNode tabs = json(adminGet("/v1/admin/connections/summary").andExpect(status().isOk()));
         assertThat(after.at("/posts/threads").asLong())
-                .isEqualTo(tabs.at("/brand/unreadCount").asLong() + tabs.at("/influencer/unreadCount").asLong());
+                .isEqualTo(tabs.at("/brand/awaitingCount").asLong() + tabs.at("/influencer/awaitingCount").asLong());
 
         mockMvc.perform(post("/v1/admin/threads/" + channel.getId() + "/read").header(HttpHeaders.AUTHORIZATION, adminToken))
                 .andExpect(status().isNoContent());
+        assertThat(json(adminGet(BADGES)).at("/posts/threads").asLong()).isEqualTo(before.at("/posts/threads").asLong() + 1);
+        adminPost("/v1/admin/threads/" + channel.getId() + "/confirm", Map.of()).andExpect(status().isOk());
         assertThat(json(adminGet(BADGES)).at("/posts/threads").asLong()).isEqualTo(before.at("/posts/threads").asLong());
     }
 

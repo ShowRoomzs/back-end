@@ -45,8 +45,10 @@ public final class AdminCreatorDto {
             @Schema(example = "3018") Long creatorId,
             @Schema(description = "회원번호", example = "INF-3018") String memberNo,
             @Schema(description = "쇼룸명 — 온보딩 전이면 null", example = "하린의 뷰티랩", nullable = true) String showroomName,
+            @Schema(description = "이름 — 가리지 않는다(AF-41) · 탈퇴로 파기됐으면 null", example = "김하린", nullable = true) String name,
+            @Schema(description = "휴대폰 — 가리지 않는다(AF-41)", example = "010-3391-8842", nullable = true) String phone,
             @Schema(description = "인스타 바로가기 — 미등록이거나 탈퇴로 파기됐으면 null", nullable = true) String instagramUrl,
-            @Schema(description = "업무용 이메일 — 공지 · 정산 안내 · 소명 요청 창구(탈퇴 뒤에도 보존)", example = "harin@beautylab.kr")
+            @Schema(description = "업무용 이메일 — 공지 · 정산 안내 · 소명 요청 창구 · 탈퇴하면 파기돼 null", example = "harin@beautylab.kr")
             String businessEmail,
             CreatorBusinessType businessType,
             @Schema(description = "목록 표기 — 사업자 · 비사업자", example = "사업자") String businessTypeLabel,
@@ -59,7 +61,12 @@ public final class AdminCreatorDto {
             @Schema(example = "탈퇴 승인 대기") String listStatusLabel,
             @Schema(description = "배지 톤 — SUCCESS · DANGER · WARNING · NEUTRAL", example = "WARNING") String listStatusTone,
             @Schema(description = "탈퇴 승인 대기 — 회원 상태가 아니라 열린 신청 행") boolean withdrawalPending,
-            @Schema(description = "탈퇴 신청 시각 — 대기 행만", nullable = true) LocalDateTime withdrawalRequestedAt) {
+            @Schema(description = "탈퇴 신청 시각 — 대기 행만", nullable = true) LocalDateTime withdrawalRequestedAt,
+            @Schema(description = "최근 접속 — 기록이 없으면 null", nullable = true) LocalDateTime lastLoginAt,
+            @Schema(description = "가장 급한 할 일 하나 — 없으면 null", nullable = true) showroomz.api.admin.common.AdminMemberTodo topTodo,
+            @Schema(description = "나머지 할 일의 건수 합 — 「외 N건」", example = "2") long otherTodoCount,
+            @Schema(description = "진행 중 공구 수(중단 예정 포함)", example = "1") long ongoingGroupBuyCount,
+            @Schema(description = "지급 전 리워드(세전) — 상세 operations.rewardInProgressAmount 와 같다", example = "640000") long rewardInProgressAmount) {
     }
 
     @Schema(name = "AdminCreatorListResponse")
@@ -82,6 +89,7 @@ public final class AdminCreatorDto {
             Unmask unmask,
             Business business,
             SettlementAccount settlementAccount,
+            showroomz.api.admin.common.AdminMemberRetention retention,
             Rail rail) {
     }
 
@@ -93,21 +101,21 @@ public final class AdminCreatorDto {
             @Schema(description = "쇼룸 링크 — 탈퇴(비공개)면 null", example = "https://showroomz.co.kr/@soyeon_showroom") String showroomUrl,
             @Schema(description = "쇼룸 공개 여부 — 탈퇴면 false(주소 · 인스타 링크 해제)") boolean showroomPublic,
             @Schema(description = "인스타 — 미등록 · 파기면 null") String instagramUrl,
-            @Schema(description = "업무용 이메일 — 탈퇴 후에도 보존") String businessEmail,
+            @Schema(description = "업무용 이메일 — 탈퇴하면 파기돼 null") String businessEmail,
             @Schema(description = "가입일(스튜디오 가입 = creator 생성)") LocalDateTime joinedAt,
             @Schema(description = "입점 승인일 — 입점 신청 승인 시각") LocalDateTime onboardingApprovedAt,
             LocalDateTime lastLoginAt,
             @Schema(description = "최근 로그인 기기 — 앱 / 스튜디오 서피스는 구분하지 않는다(로그인 이력에 없다)") DeviceType lastLoginDevice) {
     }
 
-    @Schema(description = "본인확인 정보 — 기본 마스킹 · 유효한 해제 세션이 있으면 실값")
+    @Schema(description = "본인확인 정보 — 이름 · 휴대폰은 그대로, 생년월일만 가린다(AF-41). 유효한 해제 세션이 있으면 생년월일 · 나이도 실값")
     public record Identity(
             @Schema(description = "탈퇴 파기 — true 면 값은 전부 null(「— 파기됨」)") boolean destroyed,
-            @Schema(description = "실값으로 열렸는가") boolean unmasked,
-            @Schema(example = "김*연") String name,
+            @Schema(description = "생년월일이 실값으로 열렸는가") boolean unmasked,
+            @Schema(example = "김소연") String name,
             @Schema(example = "1994.**.**") String birthday,
             @Schema(description = "만 나이 — 해제 상태에서만", example = "32") Integer age,
-            @Schema(example = "010-****-8842") String phone,
+            @Schema(example = "010-3391-8842") String phone,
             @Schema(description = "통신사 — PASS 미연동이라 수집하지 않는다(항상 null)") String carrier,
             @Schema(description = "최초 인증") LocalDateTime firstVerifiedAt,
             @Schema(description = "최근 갱신 — 재인증 경로가 없어 수집하지 않는다(항상 null)") LocalDateTime renewedAt) {
@@ -115,7 +123,7 @@ public final class AdminCreatorDto {
 
     @Schema(description = "마스킹 해제 상태 — 카드 헤더 「해제됨 · 처리자 · 시각 · N 후 잠금」")
     public record Unmask(
-            @Schema(description = "해제 버튼 활성 — 최고관리자 한정 · 파기 회원은 false") boolean allowed,
+            @Schema(description = "해제 버튼 활성 — 파기 회원은 false") boolean allowed,
             boolean unmasked,
             String operatorName,
             LocalDateTime unmaskedAt,
@@ -124,7 +132,7 @@ public final class AdminCreatorDto {
             @Schema(description = "직전 해제 사유(M4 프리필)") CreatorPrivacyAccessReason lastReason) {
     }
 
-    @Schema(description = "사업자 정보 카드 — 비사업자면 「비사업자 + 3.3% 원천징수」로 대체")
+    @Schema(description = "사업자 정보 카드 — 비사업자면 「비사업자 + 원천징수(지급일 세율 · 2027-01-01부터 2.2%)」로 대체")
     public record Business(
             boolean destroyed,
             CreatorBusinessType businessType,
@@ -136,10 +144,9 @@ public final class AdminCreatorDto {
             @Schema(example = "세금계산서 발행") String withholdingLabel,
             @Schema(description = "과세유형(12-10 2-1) — 사업자만", nullable = true) CreatorTaxType taxType,
             @Schema(example = "일반과세자", nullable = true) String taxTypeLabel,
-            @Schema(description = "PENDING(확인 전 · 확인 · 반려 버튼) · VERIFIED · REJECTED", nullable = true) CreatorTaxTypeStatus taxTypeStatus,
+            @Schema(description = "PENDING(확인 전) · VERIFIED", nullable = true) CreatorTaxTypeStatus taxTypeStatus,
             @Schema(example = "확인 전", nullable = true) String taxTypeStatusLabel,
             @Schema(nullable = true) LocalDateTime taxTypeVerifiedAt,
-            @Schema(description = "반려 사유 — REJECTED 일 때만", nullable = true) String taxTypeRejectNote,
             @Schema(description = "변경 요청 승인으로 적용 시작한 날(KST)", nullable = true) LocalDate taxTypeEffectiveFrom,
             @Schema(description = "다음 확정 정산의 증빙 — WITHHOLDING · TAX_INVOICE · CASH_RECEIPT", nullable = true) SettlementEvidenceType evidenceType) {
     }
@@ -173,7 +180,9 @@ public final class AdminCreatorDto {
             @Schema(description = "열린 조정 협의") List<OpenAdjustment> openAdjustments,
             @Schema(description = "탈퇴 신청 심사 — 신청이 있을 때만") WithdrawalReview withdrawalReview,
             List<HistoryItem> recentHistories,
-            long historyTotal) {
+            long historyTotal,
+            @Schema(description = "할 일 전부 — 운영팀이 할 일(기한 이른 순) 다음에 인플루언서가 할 일. 목록 줄과 같은 집계")
+            List<showroomz.api.admin.common.AdminMemberTodo> todos) {
     }
 
     @Schema(description = "현재 상태 카드")
@@ -196,7 +205,7 @@ public final class AdminCreatorDto {
             String reasonDetail,
             LocalDateTime suspendedAt,
             String operatorName,
-            @Schema(description = "리워드 지급 정지 — 정산 정보 불일치만") boolean payoutHeld,
+            @Schema(description = "리워드 지급 정지 — 정산 정보 불일치 · 허위 기재") boolean payoutHeld,
             @Schema(example = "유지 · 사유가 정산 정보와 무관") String payoutNote,
             @Schema(description = "정지 기간 · 자동 해제 · 이의 신청 기한 · 소명 검토 일수(1021 기-02) — 파트너 · 스튜디오 · 앱 배너와 같은 꼴 · 55 계획서 M5")
             showroomz.api.common.account.dto.MemberAccountStatusResponse.Term term) {
@@ -214,9 +223,20 @@ public final class AdminCreatorDto {
             Long requestId,
             LocalDateTime requestedAt,
             long elapsedDays,
-            @Schema(description = "승인 기한 안내(신청일 + 5영업일)") LocalDate dueDate,
+            @Schema(description = "승인 기한(날짜) — `dueAt`의 날짜") LocalDate dueDate,
             String reasonText,
-            Conditions conditions) {
+            Conditions conditions,
+            @Schema(description = "승인 기한 — 신청 + 3영업일 23:59:59") LocalDateTime dueAt,
+            @Schema(description = "기한이 지났는가", example = "false") boolean overdue,
+            @Schema(description = "내지 않은 현금영수증(AF-58) — 0건이면 화면에 나오지 않는다. 승인은 막지 않는다") CashReceiptPending cashReceipts) {
+    }
+
+    @Schema(name = "AdminCreatorWithdrawalCashReceipts", description = "내지 않은 현금영수증 — 입력 대기 · 반려")
+    public record CashReceiptPending(
+            @Schema(description = "건수", example = "1") long count,
+            @Schema(description = "가장 이른 제출 기한(한국 날짜)", example = "2027-08-16", nullable = true) LocalDate earliestDueDate,
+            @Schema(description = "가장 이른 기한이 지났는가 — 빨간 글자는 이때만", example = "false") boolean overdue,
+            @Schema(description = "그 정산 — 「현금영수증 미제출 N건 ↗」 링크", example = "25", nullable = true) Long settlementId) {
     }
 
     public record Conditions(long unfinishedGroupBuys, long unfinishedContracts, long unsettled) {
@@ -225,14 +245,17 @@ public final class AdminCreatorDto {
     // ------------------------------------------------------------------ 하단 카드
 
     @Schema(description = "운영 현황 KPI 4 + 쇼룸 활동")
-    public record Overview(Operations operations, Activity activity) {
+    public record Overview(Operations operations, Activity activity,
+                           @Schema(description = "진행 중 공구 — 끝나는 날이 가까운 순")
+                           List<showroomz.api.admin.common.AdminMemberRows.OngoingGroupBuy> ongoingGroupBuys) {
     }
 
     public record Operations(
             long connectedBrandCount,
             long sellingGroupBuyCount,
             @Schema(description = "정산 진행 중 리워드(세전) — 인플루언서 몫이 지급 완료 전인 정산의 리워드 합") long rewardInProgressAmount,
-            @Schema(description = "조정 협의 — 경고색은 이 수치만") long openAdjustmentCount) {
+            @Schema(description = "조정 협의 — 경고색은 이 수치만") long openAdjustmentCount,
+            @Schema(description = "지급한 리워드 합계(세전)") long paidRewardAmount) {
     }
 
     @Schema(description = "쇼룸 활동 — 앱 내 기록만(외부 채널 수치 아님)")
@@ -286,8 +309,7 @@ public final class AdminCreatorDto {
             @Schema(description = "고정 지급비 — null 이면 「없음」") Integer fixedFeeAmount,
             FixedFeeTrigger fixedFeeTrigger,
             String fixedFeeTriggerLabel,
-            @Schema(description = "지급 시점 도래 시각(사실) — 미도래면 null") LocalDateTime fixedFeeTriggerReachedAt,
-            @Schema(description = "브랜드 지급 기록(자기 신고) — 없으면 null. 플랫폼은 보증하지 않는다") LocalDateTime fixedFeePaidAt) {
+            @Schema(description = "지급 시점 도래 시각(사실) — 미도래면 null") LocalDateTime fixedFeeTriggerReachedAt) {
     }
 
     public record ConnectionList(long total, List<ConnectionRow> content) {
@@ -316,8 +338,7 @@ public final class AdminCreatorDto {
     }
 
     public record Memo(Long memoId, String authorName, String content, LocalDateTime createdAt,
-                       LocalDateTime modifiedAt, @Schema(description = "작성자 본인 ∧ 24시간 이내") boolean editable,
-                       @Schema(description = "내가 쓴 메모 — 작성자 = 요청 운영자(편집 가능 여부 `editable` 과 별개 · 58 계획 5-27)") boolean mine) {
+                       @Schema(description = "내가 쓴 메모 — 작성자 = 요청 운영자. 메모는 저장하면 아무도 고치거나 지울 수 없다(AF-59)") boolean mine) {
     }
 
     public record MemoPage(long total, List<Memo> content) {
@@ -343,9 +364,9 @@ public final class AdminCreatorDto {
                                  @Size(max = 500) String note) {
     }
 
-    @Schema(name = "AdminCreatorTaxTypeRejectRequest", description = "과세유형 반려(12-10 2-1) — 사유 필수 · 인플루언서 알림에 그대로 실린다")
-    public record RejectTaxTypeRequest(@NotBlank @Size(max = 500)
-                                       @Schema(description = "반려 사유", example = "홈택스 조회 결과 간이과세자(세금계산서 발급 불가)입니다.") String note) {
+    @Schema(name = "AdminCreatorTaxTypeVerifyRequest", description = "과세유형 확인 — 홈택스에서 조회한 값")
+    public record VerifyTaxTypeRequest(@NotNull(message = "홈택스에서 확인한 과세유형을 선택해 주세요.")
+                                       @Schema(description = "GENERAL · SIMPLIFIED_INVOICE · SIMPLIFIED_RECEIPT", example = "GENERAL") CreatorTaxType taxType) {
     }
 
     public record RejectWithdrawalRequest(@NotNull CreatorWithdrawalRejectReason reason,

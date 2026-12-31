@@ -69,11 +69,6 @@ public class SanctionTermPolicy {
         return properties.getSanction().getAppealBusinessDays();
     }
 
-    /** 소명 검토 N영업일 — 운영자 처리 기한 · 표시만. 미정이면 null(FE 「[정책값 미정]」). */
-    public Integer appealReviewBusinessDays() {
-        return properties.getSanction().getAppealReviewBusinessDays();
-    }
-
     /** 자동 해제 시각 — 종료일(한국 날짜) 다음 날 00:00 KST · 서버 시각. */
     public static LocalDateTime autoReleaseAt(LocalDate endsOn) {
         return endsOn == null ? null : KstDates.startOfDay(endsOn.plusDays(1));

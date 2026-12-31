@@ -22,25 +22,43 @@ public class SettlementTableExcel {
 
     public SettlementStatementExcel.File write(String filename, String sheetName, List<String> headers,
                                                List<List<Object>> rows, List<Object> totalRow) {
+        return writeSheets(filename, List.of(new SheetSpec(sheetName, null, headers, rows, totalRow)));
+    }
+
+    /** 한 장의 표 — {@code note} 가 있으면 맨 위 한 줄에 적고 그 아래에 표를 둔다(예: 「기간이 종료되지 않음」). */
+    public record SheetSpec(String name, String note, List<String> headers, List<List<Object>> rows,
+                            List<Object> totalRow) {
+    }
+
+    /** 여러 장짜리 xlsx — 부가세 신고 자료(68 계획 3-4 · AI-38)처럼 시트가 여럿인 파일. */
+    public SettlementStatementExcel.File writeSheets(String filename, List<SheetSpec> sheets) {
         try (XSSFWorkbook workbook = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             CellStyle bold = workbook.createCellStyle();
             Font font = workbook.createFont();
             font.setBold(true);
             bold.setFont(font);
-            Sheet sheet = workbook.createSheet(sheetName);
-            Row header = sheet.createRow(0);
-            for (int c = 0; c < headers.size(); c++) {
-                Cell cell = header.createCell(c);
-                cell.setCellValue(headers.get(c));
-                cell.setCellStyle(bold);
-                sheet.setColumnWidth(c, 18 * 256);
-            }
-            int rowIndex = 1;
-            for (List<Object> values : rows) {
-                fill(sheet.createRow(rowIndex++), values, null);
-            }
-            if (totalRow != null) {
-                fill(sheet.createRow(rowIndex + 1), totalRow, bold);
+            for (SheetSpec spec : sheets) {
+                Sheet sheet = workbook.createSheet(spec.name());
+                int rowIndex = 0;
+                if (spec.note() != null) {
+                    Cell cell = sheet.createRow(rowIndex).createCell(0);
+                    cell.setCellValue(spec.note());
+                    cell.setCellStyle(bold);
+                    rowIndex += 2;
+                }
+                Row header = sheet.createRow(rowIndex++);
+                for (int c = 0; c < spec.headers().size(); c++) {
+                    Cell cell = header.createCell(c);
+                    cell.setCellValue(spec.headers().get(c));
+                    cell.setCellStyle(bold);
+                    sheet.setColumnWidth(c, 18 * 256);
+                }
+                for (List<Object> values : spec.rows()) {
+                    fill(sheet.createRow(rowIndex++), values, null);
+                }
+                if (spec.totalRow() != null) {
+                    fill(sheet.createRow(rowIndex + 1), spec.totalRow(), bold);
+                }
             }
             workbook.write(out);
             return new SettlementStatementExcel.File(filename, out.toByteArray());

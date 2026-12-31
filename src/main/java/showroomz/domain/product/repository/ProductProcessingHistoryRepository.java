@@ -11,8 +11,8 @@ public interface ProductProcessingHistoryRepository extends JpaRepository<Produc
 
     List<ProductProcessingHistory> findByProduct_ProductIdOrderByCreatedAtDesc(Long productId);
 
-    Optional<ProductProcessingHistory> findFirstByProduct_ProductIdAndHistoryTypeOrderByCreatedAtDesc(
+    Optional<ProductProcessingHistory> findFirstByProduct_ProductIdAndHistoryTypeInOrderByCreatedAtDescIdDesc(
             Long productId,
-            ProductProcessingHistoryType historyType
+            List<ProductProcessingHistoryType> historyTypes
     );
 }

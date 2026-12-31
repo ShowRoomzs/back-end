@@ -202,11 +202,11 @@ public class InicisPayoutsClient {
 
     /**
      * {@code X-Request-ID} — 호출마다 중복되지 않는 값(매뉴얼 유의사항 · 하드코딩 금지). 매뉴얼 샘플과 같은 꼴
-     * {@code UUID-yyyyMMddHHmmssS}(KST · 54자).
+     * {@code UUID-yyyyMMddHHmmssSSS}(KST · 54자). 밀리초는 3자리 고정 — 한 자리면 이니시스가 EH03 으로 거절한다(2026-12-26 운영 호출로 확인).
      */
     static String requestId() {
         return UUID.randomUUID() + "-" + java.time.LocalDateTime.now(showroomz.global.utils.KstDates.KST)
-                .format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMddHHmmssS"));
+                .format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMddHHmmssSSS"));
     }
 
     /** 쿼리 파라미터 — 적은 순서대로(로그 · 테스트가 읽기 쉽게). */

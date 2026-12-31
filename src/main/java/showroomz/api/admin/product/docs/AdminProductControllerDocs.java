@@ -37,6 +37,7 @@ public interface AdminProductControllerDocs {
                     "- createdAt: 등록일\n" +
                     "- modifiedAt: 수정일\n" +
                     "- stock: 재고 수량 (옵션 재고 합계)\n" +
+                    "- reviewDueAt / reviewOverdue: 재검토 기한(브랜드가 마지막으로 고친 날 + 7일)과 초과 여부 — 재검토 대기만\n" +
                     "- groupBuyStatus: 공구 상태\n" +
                     "  - PREPARING: 준비중\n" +
                     "  - READY: 준비완료\n" +
@@ -45,8 +46,8 @@ public interface AdminProductControllerDocs {
                     "**검색 조건 (Query):**\n" +
                     "- displayStatus: 진열 상태 (DISPLAY, HIDDEN, PENDING_REVIEW, HIDE_REQUEST, 미입력 시 전체)\n" +
                     "- groupBuyStatus: 공구 상태 (PREPARING, READY, IN_PROGRESS, NOT_CONNECTED, 미입력 시 전체)\n" +
-                    "- keyword: 검색어 (상품명, 상품번호, 브랜드명)\n" +
-                    "- sortType: 정렬 (CREATED_AT, MODIFIED_AT, STOCK_ASC, 미입력 시 CREATED_AT)\n" +
+                    "- keyword: 검색어 (상품명, 상품번호, 브랜드상품코드, 브랜드명)\n" +
+                    "- sortType: 정렬 (REVIEW_FIRST: 확인할 일 먼저, CREATED_AT, MODIFIED_AT, STOCK_ASC, 미입력 시 CREATED_AT)\n" +
                     "- page / size: 페이징\n\n" +
                     "**권한:** ADMIN\n" +
                     "**요청 헤더:** Authorization: Bearer {accessToken}"
@@ -129,13 +130,16 @@ public interface AdminProductControllerDocs {
     @Operation(
             summary = "관리자 상품 개별 조회",
             description = "관리자가 특정 상품의 상세 정보를 조회합니다. 브랜드 개별 상품 조회와 동일한 응답이며, 마켓 소유권 제한 없이 조회합니다.\n\n" +
-                    "- `displayStatus=HIDDEN`인 경우 `latestHideInfo`에 가장 최근 미진열 사유·상세사유·일시·운영자명이 포함됩니다.\n" +
+                    "- `displayStatus=HIDDEN` · `HIDE_REQUEST` · `PENDING_REVIEW`인 경우 `latestHideInfo`에 가장 최근 미진열 사유·상세사유·일시·운영자명이 포함됩니다.\n" +
                     "- `groupBuyStatus`: PREPARING(준비중), READY(준비완료), IN_PROGRESS(진행중), NOT_CONNECTED(연결없음, 등록 시 기본값)\n\n" +
+                    "- `displayStatus=PENDING_REVIEW`면 `reviewDueAt` · `reviewOverdue`와 `changes`(미진열한 때와 달라진 칸)가 있습니다. 이 기능 전에 미진열한 상품은 `changes`가 null이라 비교를 그리지 않습니다.\n" +
+                    "- `changes`의 상품 설명은 HTML 원문입니다. 화면에서 꼭 걸러서 보여 주세요.\n\n" +
                     "**processingHistory.historyType (상품 처리 이력):**\n" +
                     "- `PRODUCT_CREATED` → 상품 등록\n" +
                     "- `PRODUCT_INFO_UPDATED` → 브랜드가 상품 정보 수정\n" +
                     "- `STOCK_UPDATED` → 재고 수량 수정\n" +
                     "- `HIDDEN` → 미진열 처리\n" +
+                    "- `HIDE_KEPT` → 미진열 유지\n" +
                     "- `REDISPLAYED` → 다시 진열\n" +
                     "- `HIDE_REQUESTED` → 미진열 요청\n" +
                     "- `PENDING_REVIEW` → 재검토 대기\n\n" +
@@ -345,11 +349,14 @@ public interface AdminProductControllerDocs {
                     "BRAND_REQUEST(브랜드 요청), OTHER(기타)\n" +
                     "- hideDetail(상세 사유)은 선택\n" +
                     "- 처리 이력에 미진열 사유+상세사유가 묶여 기록됨\n" +
-                    "- 이미 미진열(HIDDEN) 상태면 이력 저장 없이 성공 응답만 반환\n\n" +
+                    "- 사유가 BRAND_REQUEST 면 브랜드가 직접 내린 것과 같은 **HIDE_REQUEST(미진열 요청)** 로 저장된다(AG-3) — 응답의 `displayStatus` 로 확인\n" +
+                    "- 브랜드 알림에 사유와 상세 사유가 실린다(AG-5)\n" +
+                    "- 이미 같은 상태면 이력 · 알림 없이 성공 응답만 반환\n\n" +
                     "**다시 진열 (DISPLAY):**\n" +
                     "- 미진열 사유 필드 초기\n" +
                     "- 처리 이력에 '다시 진열' 기록\n" +
-                    "- 이미 진열(DISPLAY) 상태면 이력 저장 없이 성공 응답만 반환\n\n" +
+                    "- **정지 중인 브랜드의 상품은 409 `BRAND_SUSPENDED`** — 정지를 먼저 해제한다(AG-1)\n" +
+                    "- 이미 진열(DISPLAY) 상태면 이력 · 알림 없이 성공 응답만 반환\n\n" +
                     "**권한:** ADMIN"
     )
     @ApiResponses(value = {
@@ -427,6 +434,25 @@ public interface AdminProductControllerDocs {
             @RequestBody AdminProductDto.UpdateDisplayStatusRequest request,
             @AuthenticationPrincipal UserPrincipal principal
     );
+
+    @Operation(
+            summary = "재검토 뒤 미진열 유지",
+            description = """
+                    브랜드가 고친 상품을 확인했지만 문제가 남았을 때 미진열을 이어 갑니다. 상태가 `HIDDEN` 으로 돌아가고, 브랜드에게 「상품 노출 중지가 이어져요」를 사유와 함께 보냅니다.
+                    그때의 상품 정보를 새로 저장하므로 브랜드가 또 고치면 지금과 견준 `changes` 가 나옵니다.
+
+                    **권한:** ADMIN · **조건:** `PENDING_REVIEW`(재검토 대기)"""
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "미진열 유지"),
+            @ApiResponse(responseCode = "400", description = "사유 누락 · 기타인데 상세 사유 없음 · 브랜드 요청 사유"),
+            @ApiResponse(responseCode = "404", description = "`PRODUCT_NOT_FOUND`"),
+            @ApiResponse(responseCode = "409", description = "`PRODUCT_NOT_PENDING_REVIEW` 재검토 대기가 아님 · `PRODUCT_ALREADY_DELETED`")
+    })
+    ResponseEntity<AdminProductDto.UpdateDisplayStatusResponse> keepHidden(
+            @Parameter(description = "상품 ID", example = "1") Long productId,
+            AdminProductDto.KeepHiddenRequest request,
+            @Parameter(hidden = true) UserPrincipal principal);
 
     @Operation(
             summary = "관리자 상품 미진열 / 다시 진열 일괄 처리",

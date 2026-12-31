@@ -16,7 +16,6 @@ import showroomz.api.admin.terms.docs.AdminTermsControllerDocs;
 import showroomz.api.admin.terms.dto.AdminTermsContentPreviewRequest;
 import showroomz.api.admin.terms.dto.AdminTermsContentPreviewResponse;
 import showroomz.api.admin.terms.dto.AdminTermsDocumentDetailResponse;
-import showroomz.api.admin.terms.dto.AdminTermsDocumentRegisterRequest;
 import showroomz.api.admin.terms.dto.AdminTermsListRequest;
 import showroomz.api.admin.terms.dto.AdminTermsPageResponse;
 import showroomz.api.admin.terms.dto.AdminTermsVersionDetailResponse;
@@ -40,15 +39,6 @@ import java.net.URI;
 public class AdminTermsController implements AdminTermsControllerDocs {
 
     private final AdminTermsService adminTermsService;
-
-    @Override
-    @PostMapping
-    public ResponseEntity<Void> registerDocument(
-            @Valid @RequestBody AdminTermsDocumentRegisterRequest request,
-            @AuthenticationPrincipal UserPrincipal principal) {
-        Long documentId = adminTermsService.registerDocument(request, requireOperatorId(principal));
-        return ResponseEntity.created(URI.create("/v1/admin/terms/" + documentId)).build();
-    }
 
     @Override
     @PostMapping("/content-preview")
@@ -90,6 +80,16 @@ public class AdminTermsController implements AdminTermsControllerDocs {
             @PathVariable("documentId") Long documentId,
             @PathVariable("versionId") Long versionId) {
         return ResponseEntity.ok(adminTermsService.getVersion(documentId, versionId));
+    }
+
+    @Override
+    @PostMapping("/{documentId}/versions/{versionId}/cancel")
+    public ResponseEntity<Void> cancelVersion(
+            @PathVariable("documentId") Long documentId,
+            @PathVariable("versionId") Long versionId,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        adminTermsService.cancelVersion(documentId, versionId, requireOperatorId(principal));
+        return ResponseEntity.noContent().build();
     }
 
     private Long requireOperatorId(UserPrincipal principal) {

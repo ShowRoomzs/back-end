@@ -11,7 +11,6 @@ import showroomz.domain.post.entity.Post;
 import showroomz.domain.post.entity.PostImage;
 import showroomz.domain.post.type.PostDeleteReason;
 import showroomz.domain.post.type.PostReportReason;
-import showroomz.global.utils.NicknameMasker;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -149,15 +148,12 @@ class AdminPostDetailScenarioIntegrationTest extends AdminPostScenarioSupport {
             assertThat(reports.get("totalCount").asInt()).isEqualTo(4);
             assertThat(at(reports.get("firstPendingAt"))).isEqualTo(base);
             assertThat(texts(reports.get("items"), "reporterMaskedName"))
-                    .containsExactly("한*준", NicknameMasker.mask("r-nick-only"), "박**이", "한*");
+                    .containsExactly("한지준", "r-nick-only", "박다은이", "한결"); // 가리지 않는다(AF-2)
             assertThat(reports.get("items").get(0).get("reporterUserId").asLong()).isEqualTo(three.getId());
             assertThat(texts(reports.get("countsByReason"), "reasonCode"))
                     .containsExactly("MISLEADING_INFO", "SPAM", "OTHER");
             assertThat(reports.get("countsByReason").get(0).get("count").asInt()).isEqualTo(2);
             assertThat(reports.get("countsByReason").get(0).get("reasonLabel").asText()).isEqualTo("허위 · 과장 정보");
-            for (String realName : List.of("박다은이", "한결", "한지준")) {
-                assertThat(raw).doesNotContain(realName);
-            }
         }
 
         @Test
@@ -206,7 +202,7 @@ class AdminPostDetailScenarioIntegrationTest extends AdminPostScenarioSupport {
     class SuspensionAndAppealCards {
 
         @Test
-        @DisplayName("[DT-18 · DT-19] 조치 카드 — 기한 = 조치 + 7일 · 알림 시각 · FCM 미설정이면 미발송")
+        @DisplayName("[DT-18 · DT-19] 조치 카드 — 기한 = 조치 + 7일 23:59:59(1226 AF-3) · 알림 시각 · FCM 미설정이면 미발송")
         void suspensionCard() throws Exception {
             Long postId = publish(soyeon, "조치 카드", LocalDateTime.now().minusDays(1));
             suspendRequest(postId, body("reasonCode", "ABUSE_HATE", "policyClause", "ARTICLE_4_1",
@@ -220,7 +216,7 @@ class AdminPostDetailScenarioIntegrationTest extends AdminPostScenarioSupport {
             assertThat(card.get("policyClauseCode").asText()).isEqualTo("ARTICLE_4_1");
             assertThat(card.get("policyRef").asText()).isEqualTo("서비스 운영정책 — 커뮤니티 장 4조 1항 — 욕설 · 혐오 표현");
             assertThat(card.get("suspendedBy").asLong()).isEqualTo(operator.getId());
-            assertThat(at(card.get("appealDeadline"))).isEqualTo(at(card.get("suspendedAt")).plusDays(7));
+            assertThat(at(card.get("appealDeadline"))).isEqualTo(endOf(card.get("suspendedAt"), 7));
             assertThat(card.get("deadlinePaused").asBoolean()).isFalse();
             assertThat(card.get("resolution").isNull()).isTrue();
             assertThat(at(card.get("notifiedAt"))).isCloseTo(at(card.get("suspendedAt")), within(5, ChronoUnit.SECONDS));
@@ -343,7 +339,7 @@ class AdminPostDetailScenarioIntegrationTest extends AdminPostScenarioSupport {
 
                 suspend(postId);
                 JsonNode card = detail(postId).get("suspensions").get(0);
-                assertThat(at(card.get("appealDeadline"))).isEqualTo(at(card.get("suspendedAt")).plusDays(10));
+                assertThat(at(card.get("appealDeadline"))).isEqualTo(endOf(card.get("suspendedAt"), 10));
             } finally {
                 postProperties.setAppealDeadlineDays(7);
                 postProperties.setAppealReviewBusinessDays(3);
@@ -366,7 +362,7 @@ class AdminPostDetailScenarioIntegrationTest extends AdminPostScenarioSupport {
             assertThat(studioPost.at("/appeal/expectedReviewBusinessDays").asInt())
                     .isEqualTo(policy.get("appealReviewBusinessDays").asInt()).isEqualTo(3);
             assertThat(at(studioPost.at("/suspension/appealDeadline")))
-                    .isEqualTo(at(studioPost.at("/suspension/suspendedAt")).plusDays(policy.get("appealDeadlineDays").asInt()));
+                    .isEqualTo(endOf(studioPost.at("/suspension/suspendedAt"), policy.get("appealDeadlineDays").asInt()));
 
             postProperties.setAppealDeadlineDays(10);
             postProperties.setAppealReviewBusinessDays(5);
@@ -380,8 +376,8 @@ class AdminPostDetailScenarioIntegrationTest extends AdminPostScenarioSupport {
                 suspend(next);
                 JsonNode nextSuspension = studioDetail(next, studio).get("suspension");
                 assertThat(at(nextSuspension.get("appealDeadline")))
-                        .isEqualTo(at(nextSuspension.get("suspendedAt")).plusDays(changed.get("appealDeadlineDays").asInt()))
-                        .isEqualTo(at(nextSuspension.get("suspendedAt")).plusDays(10));
+                        .isEqualTo(endOf(nextSuspension.get("suspendedAt"), changed.get("appealDeadlineDays").asInt()))
+                        .isEqualTo(endOf(nextSuspension.get("suspendedAt"), 10));
 
                 reject(appealId, Map.of("comment", "광고 표기 누락")).andExpect(status().isOk());
                 JsonNode adminAppeal = detail(postId).get("appeal");
@@ -747,7 +743,7 @@ class AdminPostDetailScenarioIntegrationTest extends AdminPostScenarioSupport {
             assertThat(first.get("label").asText()).isEqualTo("신고 접수 (1건째)");
             assertThat(first.get("refId").asLong()).isEqualTo(earlier);
             assertThat(first.get("actorType").asText()).isEqualTo("USER");
-            assertThat(first.get("actorName").asText()).isEqualTo("한*준");
+            assertThat(first.get("actorName").asText()).isEqualTo("한지준");
             assertThat(first.get("detail").asText()).isEqualTo("스팸 · 반복 게시");
             assertThat(first.get("tone").asText()).isEqualTo("WARNING");
             assertThat(second.get("label").asText()).isEqualTo("신고 접수 (2건째)");
@@ -768,7 +764,7 @@ class AdminPostDetailScenarioIntegrationTest extends AdminPostScenarioSupport {
             assertThat(suspended.get("label").asText()).isEqualTo("노출 중지 · 허위 · 과장 정보");
             assertThat(suspended.get("detail").asText()).isEqualTo("서비스 운영정책 — 커뮤니티 장 3조 2항 — 효과 · 가격 오인 표현");
             assertThat(suspended.get("actorName").asText()).isEqualTo("김운영");
-            assertThat(suspended.get("tone").asText()).isEqualTo("DANGER");
+            assertThat(suspended.get("tone").asText()).isEqualTo("WARNING"); // 68 AG-9
             JsonNode canceled = item(timeline, "SUSPENSION_CANCELED", 0);
             assertThat(canceled.get("label").asText()).isEqualTo("조치 취소 · 재게시");
             assertThat(canceled.get("actorType").asText()).isEqualTo("ADMIN");
@@ -1126,5 +1122,10 @@ class AdminPostDetailScenarioIntegrationTest extends AdminPostScenarioSupport {
         report(postId, consumer("t-3-" + postId, "임서현"), PostReportReason.OTHER, "기타 사유",
                 LocalDateTime.now().minusHours(1));
         return postId;
+    }
+
+    /** 이의 기한 — 조치일 + n일 23:59:59 */
+    private static LocalDateTime endOf(JsonNode suspendedAt, int days) {
+        return at(suspendedAt).toLocalDate().plusDays(days).atTime(23, 59, 59);
     }
 }

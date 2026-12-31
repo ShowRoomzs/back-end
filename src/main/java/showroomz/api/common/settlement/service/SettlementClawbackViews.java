@@ -42,7 +42,7 @@ public class SettlementClawbackViews {
     private final SettlementPayoutRepository payoutRepository;
     private final SettlementTaxDocumentRepository documentRepository;
 
-    /** 차감 1행 + 표시용 연결 — 원 정산 · 주문 항목(없을 수 있다) · 수정세금계산서(브랜드 측 반영 행만). */
+    /** 차감 1행 + 표시용 연결 — 원 정산 · 주문 항목(없을 수 있다) · 수정세금계산서(브랜드 측 첫 행만). */
     public record Row(SettlementClawback clawback, Settlement origin, SettlementItem item,
                       SettlementTaxDocument creditInvoice) {
 
@@ -81,13 +81,10 @@ public class SettlementClawbackViews {
                         .map(SettlementClawback::getOrderProductId).filter(Objects::nonNull).distinct().toList()).stream()
                 .collect(Collectors.toMap(SettlementItem::getOrderProductId, Function.identity(), (a, b) -> a));
         Map<Long, SettlementTaxDocument> credits = new LinkedHashMap<>();
-        List<Long> appliedSettlementIds = clawbacks.stream().map(SettlementClawback::getAppliedSettlementId)
-                .filter(Objects::nonNull).distinct().toList();
-        if (!appliedSettlementIds.isEmpty()) {
-            documentRepository.findBySettlementIdIn(appliedSettlementIds).stream()
-                    .filter(d -> d.getType() == TaxDocumentType.BRAND_TAX_INVOICE_CREDIT && d.getClawbackId() != null)
-                    .forEach(d -> credits.put(d.getClawbackId(), d));
-        }
+        // 수정세금계산서는 환불이 난 원 정산에 한 장 붙는다(68 AI-25)
+        documentRepository.findBySettlementIdIn(List.copyOf(origins.keySet())).stream()
+                .filter(d -> d.getType() == TaxDocumentType.BRAND_TAX_INVOICE_CREDIT && d.getClawbackId() != null)
+                .forEach(d -> credits.put(d.getClawbackId(), d));
         return clawbacks.stream().map(c -> new Row(c, origins.get(c.getOriginSettlementId()),
                 c.getOrderProductId() == null ? null : items.get(c.getOrderProductId()), credits.get(c.getId())))
                 .toList();

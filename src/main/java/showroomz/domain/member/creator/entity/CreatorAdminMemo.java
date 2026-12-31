@@ -10,7 +10,7 @@ import showroomz.domain.member.common.service.AdminMemoPolicy;
 import java.time.LocalDateTime;
 
 /**
- * 인플루언서 관리자 메모(§53-1 · §52-2 와 같은 규칙) — 조치하지 않은 판단의 기록 · 누적 기입 · 항목당 300자 · 작성자 본인 24시간 내
+ * 인플루언서 관리자 메모(§53-1 · §52-2 와 같은 규칙) — 조치하지 않은 판단의 기록 · 누적 기입 · 항목당 300자 · 저장하면 수정 · 삭제 불가(AF-59)
  * 수정 · 삭제 · 인플루언서 비노출. 삭제는 soft — 삭제 본문 보관 여부가 미정이라 하드 삭제하면 소급할 수 없다.
  */
 @Entity

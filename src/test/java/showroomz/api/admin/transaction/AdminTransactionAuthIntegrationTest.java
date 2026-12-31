@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 어드민 거래 관리(06a ~ 06d) 권한 — 엔드포인트 23개 전부를 브랜드 셀러 · 소비자 토큰으로 403, 토큰 없이 401 인지 본다. 화면별 테스트는
+ * 어드민 거래 관리(06a ~ 06d) 권한 — 엔드포인트 20개 전부를 브랜드 셀러 · 소비자 토큰으로 403, 토큰 없이 401 인지 본다. 화면별 테스트는
  * 대표 한두 개만 치므로, 새 엔드포인트가 권한 설정 밖으로 새는 것을 여기서 잡는다. id 는 없는 값이어도 된다 — 권한이 먼저 막는다.
  */
 @IntegrationTest
@@ -41,14 +41,13 @@ class AdminTransactionAuthIntegrationTest extends OrderFlowTestSupport {
             // 06a 주문 조회
             new Endpoint(HttpMethod.GET, "/v1/admin/orders"),
             new Endpoint(HttpMethod.GET, "/v1/admin/orders/summary"),
+            new Endpoint(HttpMethod.GET, "/v1/admin/orders/group-buy-shipping"),
             new Endpoint(HttpMethod.GET, "/v1/admin/orders/1"),
             new Endpoint(HttpMethod.PATCH, "/v1/admin/orders/groups/1/delivered-at"),
             new Endpoint(HttpMethod.POST, "/v1/admin/orders/groups/1/shipment"),
             new Endpoint(HttpMethod.POST, "/v1/admin/orders/groups/1/cancel"),
             new Endpoint(HttpMethod.POST, "/v1/admin/orders/groups/1/refund-tasks"),
             new Endpoint(HttpMethod.POST, "/v1/admin/orders/groups/1/defect-claims"),
-            new Endpoint(HttpMethod.POST, "/v1/admin/orders/groups/1/lost"),
-            new Endpoint(HttpMethod.POST, "/v1/admin/orders/groups/1/delivered"),
             // 06b 반품·교환
             new Endpoint(HttpMethod.GET, "/v1/admin/claims"),
             new Endpoint(HttpMethod.GET, "/v1/admin/claims/summary"),
@@ -61,16 +60,13 @@ class AdminTransactionAuthIntegrationTest extends OrderFlowTestSupport {
             new Endpoint(HttpMethod.GET, "/v1/admin/refunds/1"),
             new Endpoint(HttpMethod.POST, "/v1/admin/refunds/1/execute"),
             new Endpoint(HttpMethod.POST, "/v1/admin/refunds/1/void"),
-            new Endpoint(HttpMethod.POST, "/v1/admin/refunds/1/manual-complete"),
-            // 06d 예외 관리
-            new Endpoint(HttpMethod.GET, "/v1/admin/order-exceptions"),
-            new Endpoint(HttpMethod.GET, "/v1/admin/order-exceptions/summary"));
+            new Endpoint(HttpMethod.POST, "/v1/admin/refunds/1/manual-complete"));
 
     @Test
-    @DisplayName("[AU-01] 엔드포인트 23개 — 브랜드 셀러 · 소비자 토큰 403 · 토큰 없음 401")
+    @DisplayName("[AU-01] 엔드포인트 20개 — 브랜드 셀러 · 소비자 토큰 403 · 토큰 없음 401")
     void everyEndpointRequiresAdmin() throws Exception {
         SoftAssertions softly = new SoftAssertions();
-        softly.assertThat(ENDPOINTS).hasSize(23);
+        softly.assertThat(ENDPOINTS).hasSize(20);
         for (Endpoint endpoint : ENDPOINTS) {
             int seller = statusOf(endpoint, brandToken);
             int consumer = statusOf(endpoint, consumerToken);
@@ -83,7 +79,7 @@ class AdminTransactionAuthIntegrationTest extends OrderFlowTestSupport {
     }
 
     @Test
-    @DisplayName("[S-03] 인플루언서(CREATOR) 토큰 — 엔드포인트 23개 전부 403")
+    @DisplayName("[S-03] 인플루언서(CREATOR) 토큰 — 엔드포인트 20개 전부 403")
     void creatorTokenForbidden() throws Exception {
         String creatorToken = bearerToken(creator.getUser().getUsername(), RoleType.CREATOR, creator.getUser().getId());
         SoftAssertions softly = new SoftAssertions();

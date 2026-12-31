@@ -187,6 +187,9 @@ public class AuthController implements AuthControllerDocs {
         // C15 광고성 토글 3종(새 공구 · 새 게시물 · 마감 임박)도 가입 [선택] 동의를 따른다(1017 설계서 2-2) — 동의했으면 켜고 동의 일시 ·
         // 이력을 남긴다. 동의하지 않았으면 끈 채로 둔다(가입 시점의 미동의는 철회가 아니라 이력이 없다).
         LocalDateTime consentAt = LocalDateTime.now();
+        // 마케팅 목적의 개인정보 이용은 광고성 정보 수신과 다른 동의다(1226 AF-53) — 보내지 않는 예전 앱은 미동의.
+        boolean marketingPrivacyAgree = Boolean.TRUE.equals(registerRequest.getMarketingPrivacyAgree());
+        user.updateMarketingPrivacyAgree(marketingPrivacyAgree, consentAt);
         for (NotificationToggle toggle : List.of(NotificationToggle.FOLLOW_GROUP_BUY, NotificationToggle.FOLLOW_POST,
                 NotificationToggle.GROUP_BUY_ENDING)) {
             if (user.updateNotificationToggle(toggle, marketingAgree, consentAt) && marketingAgree) {
@@ -204,11 +207,12 @@ public class AuthController implements AuthControllerDocs {
         user.setModifiedAt(LocalDateTime.now());
         userRepository.save(user);
 
-        // 동의 시점에 시행 중인 약관 문서 id · 버전(통합 요청 C2) — 선택(마케팅)은 미동의도 남긴다.
+        // 동의 시점에 시행 중인 약관 문서 id · 버전(통합 요청 C2) — 선택 2종은 미동의도 남긴다.
         Map<TermsType, Boolean> consents = new LinkedHashMap<>();
         consents.put(TermsType.TERMS_OF_SERVICE, registerRequest.isServiceAgree());
         consents.put(TermsType.PRIVACY_POLICY, registerRequest.isPrivacyAgree());
-        consents.put(TermsType.MARKETING_CONSENT, marketingAgree);
+        consents.put(TermsType.ADVERTISING_CONSENT, marketingAgree);
+        consents.put(TermsType.MARKETING_CONSENT, marketingPrivacyAgree);
         termsConsentRecorder.record(TermsTarget.USER, user.getId(), TermsConsentContext.USER_SIGNUP, null, consents,
                 consentAt);
 

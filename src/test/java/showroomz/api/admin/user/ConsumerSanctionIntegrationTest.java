@@ -462,7 +462,7 @@ class ConsumerSanctionIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("[56 B4 · 2026-11-29] 사유 목록의 정지 모달 미리보기 — 소비자 이의 신청은 통지 후 7일(달력일) · 소명 검토 미정 null(설정하면 그 값) · "
+    @DisplayName("[56 B4 · 2026-11-29] 사유 목록의 정지 모달 미리보기 — 소비자 이의 신청은 통지 후 7일(달력일) · 소명 검토 기한은 싣지 않는다 · "
             + "미리보기 기한 = 지금 정지하면 저장되는 기한")
     void reasonOptionsSuspensionTermPreview() throws Exception {
         JsonNode term = fetchReasonOptions().path("suspensionTerm");
@@ -470,21 +470,13 @@ class ConsumerSanctionIntegrationTest extends IntegrationTestSupport {
         assertThat(term.path("appealDays").asInt()).isEqualTo(7);
         assertThat(term.path("appealDayUnit").asText()).isEqualTo("CALENDAR_DAY");
         assertThat(term.path("appealPeriodLabel").asText()).isEqualTo("통지 후 7일");
-        assertThat(term.path("appealReviewBusinessDays").isNull() || term.path("appealReviewBusinessDays").isMissingNode())
-                .isTrue();
+        assertThat(term.has("appealReviewBusinessDays")).isFalse();
         String preview = term.path("appealDeadlineAt").asText();
         assertThat(preview).contains("T23:59:59");
 
         JsonNode suspended = objectMapper.readTree(suspend(mia, "RETURN_ABUSE", null).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString());
         assertThat(suspended.at("/statusCard/sanction/term/appealDeadlineAt").asText()).isEqualTo(preview);
-
-        memberProperties.getSanction().setAppealReviewBusinessDays(5);
-        try {
-            assertThat(fetchReasonOptions().at("/suspensionTerm/appealReviewBusinessDays").asInt()).isEqualTo(5);
-        } finally {
-            memberProperties.getSanction().setAppealReviewBusinessDays(null);
-        }
     }
 
     /**
@@ -539,49 +531,36 @@ class ConsumerSanctionIntegrationTest extends IntegrationTestSupport {
     // ------------------------------------------------------------------ 메모 · 처리 이력
 
     @Test
-    @DisplayName("메모는 누적 · 300자 · 작성자 본인 24시간 내에만 고치고, 옛 단일 메모는 누구도 고치지 못한다")
+    @DisplayName("메모는 누적 · 300자 · 저장하면 아무도 고치거나 지울 수 없다(AF-59) — 옛 단일 메모도 그대로")
     void memoRules() throws Exception {
         JsonNode memo = objectMapper.readTree(memo(post(ADMIN + "/" + mia.getId() + "/memos"), adminToken, "반품 사유 반복 — 기준 미달이라 넘어감")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.authorName").value("김운영"))
-                .andExpect(jsonPath("$.editable").value(true))
+                .andExpect(jsonPath("$.mine").value(true))
+                .andExpect(jsonPath("$.editable").doesNotExist())
                 .andReturn().getResponse().getContentAsString());
         long memoId = memo.get("memoId").asLong();
 
         memo(post(ADMIN + "/" + mia.getId() + "/memos"), adminToken, "가".repeat(301))
                 .andExpect(status().isBadRequest());
-        memo(patch(ADMIN + "/" + mia.getId() + "/memos/" + memoId), otherAdminToken, "남의 메모 수정")
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("USER_MEMO_NOT_AUTHOR"));
         memo(patch(ADMIN + "/" + mia.getId() + "/memos/" + memoId), adminToken, "오타 정정")
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.modifiedAt").exists());
-
-        UserAdminMemo old = memoRepository.save(UserAdminMemo.write(mia.getId(), admin.getId(), "김운영", "어제 메모",
-                LocalDateTime.now().minusHours(25)));
-        memo(patch(ADMIN + "/" + mia.getId() + "/memos/" + old.getId()), adminToken, "늦은 수정")
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("USER_MEMO_EDIT_WINDOW_CLOSED"));
+                .andExpect(result -> assertThat(result.getResponse().getStatus()).isIn(404, 405));
+        mockMvc.perform(delete(ADMIN + "/" + mia.getId() + "/memos/" + memoId).header(HttpHeaders.AUTHORIZATION, adminToken))
+                .andExpect(result -> assertThat(result.getResponse().getStatus()).isIn(404, 405));
 
         UserAdminMemo legacy = memoRepository.save(UserAdminMemo.write(mia.getId(), null, "이전 단일 메모(작성자 미기록)",
-                "블랙리스트 의심 — 지속 모니터링", LocalDateTime.now()));
-        memo(patch(ADMIN + "/" + mia.getId() + "/memos/" + legacy.getId()), adminToken, "이관 메모 수정")
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("USER_MEMO_NOT_AUTHOR"));
-
+                "블랙리스트 의심 — 지속 모니터링", LocalDateTime.now().plusSeconds(1)));
         mockMvc.perform(get(ADMIN + "/" + mia.getId()).header(HttpHeaders.AUTHORIZATION, adminToken))
-                .andExpect(jsonPath("$.memos.total").value(3))
+                .andExpect(jsonPath("$.memos.total").value(2))
                 .andExpect(jsonPath("$.memos.content[0].memoId").value(legacy.getId()))
-                .andExpect(jsonPath("$.memos.content[0].editable").value(false));
-
-        mockMvc.perform(delete(ADMIN + "/" + mia.getId() + "/memos/" + memoId).header(HttpHeaders.AUTHORIZATION, adminToken))
-                .andExpect(status().isNoContent());
+                .andExpect(jsonPath("$.memos.content[0].mine").value(false));
         mockMvc.perform(get(ADMIN + "/" + mia.getId() + "/memos").header(HttpHeaders.AUTHORIZATION, adminToken))
-                .andExpect(jsonPath("$.total").value(2));
+                .andExpect(jsonPath("$.total").value(2))
+                .andExpect(jsonPath("$.content[1].content").value("반품 사유 반복 — 기준 미달이라 넘어감"));
     }
 
     @Test
-    @DisplayName("처리 이력은 정지 · 소명 접수 · 해제 · 메모 · 가입을 한 목록 최신순으로 합치고, 정지 · 해제를 두 줄로 세지 않는다")
+    @DisplayName("처리 이력은 정지 · 소명 접수 · 해제 · 가입을 한 목록 최신순으로 합치고(메모는 빠진다 · 1226 AF-37), 정지 · 해제를 두 줄로 세지 않는다")
     void historiesMergeStoredAndDerivedEvents() throws Exception {
         suspend(mia, "ABUSIVE_LANGUAGE", null).andExpect(status().isOk());
         appeal(miaToken, "{\"type\":\"ACCOUNT\",\"content\":\"정지 사유를 확인하고 싶어요\",\"sanctionAppeal\":true}")
@@ -591,13 +570,12 @@ class ConsumerSanctionIntegrationTest extends IntegrationTestSupport {
 
         mockMvc.perform(get(ADMIN + "/" + mia.getId() + "/histories").header(HttpHeaders.AUTHORIZATION, adminToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.total").value(5))
-                .andExpect(jsonPath("$.content[0].eventType").value("MEMO_CREATED"))
-                .andExpect(jsonPath("$.content[1].eventType").value("SUSPENSION_RELEASED"))
-                .andExpect(jsonPath("$.content[2].eventType").value("APPEAL_RECEIVED"))
-                .andExpect(jsonPath("$.content[2].refType").value("INQUIRY"))
-                .andExpect(jsonPath("$.content[3].eventType").value("SUSPENDED"))
-                .andExpect(jsonPath("$.content[4].eventType").value("SIGNED_UP"));
+                .andExpect(jsonPath("$.total").value(4))
+                .andExpect(jsonPath("$.content[0].eventType").value("SUSPENSION_RELEASED"))
+                .andExpect(jsonPath("$.content[1].eventType").value("APPEAL_RECEIVED"))
+                .andExpect(jsonPath("$.content[1].refType").value("INQUIRY"))
+                .andExpect(jsonPath("$.content[2].eventType").value("SUSPENDED"))
+                .andExpect(jsonPath("$.content[3].eventType").value("SIGNED_UP"));
     }
 
     // ------------------------------------------------------------------ 헬퍼

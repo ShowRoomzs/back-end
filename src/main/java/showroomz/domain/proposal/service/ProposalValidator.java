@@ -1,15 +1,13 @@
 package showroomz.domain.proposal.service;
 
-import showroomz.domain.market.service.MarketDescriptionPolicy;
+import showroomz.domain.proposal.type.ProposalSampleType;
+import showroomz.domain.proposal.type.ProposalSaleMethod;
+import showroomz.domain.common.type.SampleFeeType;
 import showroomz.domain.product.entity.Product;
-import showroomz.domain.proposal.entity.Proposal;
-import showroomz.domain.proposal.type.ProposalPeriodType;
 import showroomz.global.error.exception.DetailedBusinessException;
 import showroomz.global.error.exception.ErrorCode;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -28,17 +26,16 @@ public final class ProposalValidator {
     public static final int TITLE_MAX = 30;
     public static final Set<Integer> REPLY_DAYS = Set.of(7, 14, 30);
     public static final int MAX_ITEMS = 10;
-    public static final int MIN_PERIOD_DAYS = 3;
-    public static final int MAX_PERIOD_DAYS = 30;
-    /** 공구 시작일은 회신 기한 7일 뒤부터(계약 LEAD_TIME_DAYS 와 같음). */
-    public static final int LEAD_DAYS_AFTER_REPLY = 7;
+    public static final int PERIOD_TEXT_MAX = 30;
+    public static final int BRAND_INTRO_MAX = 300;
+    public static final int INTRODUCTION_MAX = 100;
+    public static final int SAMPLE_FEE_MAX = 100_000_000;
     public static final int FIXED_FEE_MAX = 10_000_000;
-    public static final Set<Integer> RETENTION_DAYS = Set.of(30, 60, 90);
 
     private static final Pattern EMAIL = Pattern.compile("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
     private static final Pattern PHONE = Pattern.compile("^[0-9][0-9-]{7,18}[0-9]$");
 
-    /** 비고 연락처(3-2) — 전화 · 이메일 · 카카오톡 아이디 · URL. 꼭 넣어 주세요의 @계정 · #태그는 보지 않는다. */
+    /** 비고 연락처(3-2) — 전화 · 이메일 · 카카오톡 아이디 · URL. */
     private static final List<Pattern> NOTE_CONTACT = List.of(
             Pattern.compile("(?<![0-9])(?:[0-9][\\s-]?){8,10}[0-9](?![0-9])"),
             Pattern.compile("[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\\.[A-Za-z0-9.-]+"),
@@ -49,32 +46,29 @@ public final class ProposalValidator {
     private ProposalValidator() {
     }
 
-    /** 앞뒤 공백 정리 · 빈 문자열 → null · 특장점 빈 줄 제거. */
+    /** 앞뒤 공백 정리 · 빈 문자열 → null · 한 줄 칸의 줄바꿈 → 공백. */
     public static ProposalForm normalize(ProposalForm f) {
         List<ProposalForm.Item> items = f.items() == null ? List.of() : f.items().stream()
                 .map(i -> i == null ? null : new ProposalForm.Item(i.productId(), i.groupBuyPrice(), i.rewardRate(),
-                        i.features() == null ? List.of() : i.features().stream().map(ProposalValidator::trim)
-                                .filter(java.util.Objects::nonNull).toList()))
+                        trimKeepLines(i.introduction())))
                 .toList();
-        return new ProposalForm(f.version(), trim(f.title()), f.replyDays(), trim(f.contactName()), trim(f.contactEmail()),
-                trim(f.contactPhone()), f.contactPhoneVisible(), f.brandIntro(), f.brandIntroBase(), trim(f.achievements()),
-                items, f.priceNegotiable(), trim(f.consumerBenefit()), f.fixedFeeAmount(), f.periodType(), f.periodStartDate(),
-                f.periodEndDate(), f.periodDays(), f.periodNegotiable(), f.sampleType(), trim(f.sampleComposition()),
-                f.schedSampleOffsetDays(), f.schedDraftDaysBefore(), f.schedContractDaysBefore(), f.contentFeedCount(),
-                f.contentReelsCount(), f.contentStoryCount(), f.postTiming(), f.teaserStory(), f.postRetentionDays(),
-                trim(f.highlights()), trim(f.mustInclude()), trim(f.avoidExpressions()), f.preReview(), f.revisionCount(),
-                f.priceDisclosure(), f.secondaryUse(), f.secondaryUseMonths(), f.preparedQuantity(), trimKeepLines(f.note()));
+        return new ProposalForm(f.version(), trim(f.title()), f.replyDeadlineType(), f.replyDays(), trim(f.contactName()),
+                trim(f.contactEmail()), trim(f.contactPhone()), f.contactPhoneVisible(), trimKeepLines(f.brandIntro()),
+                trim(f.achievements()), items, f.priceNegotiable(), trim(f.consumerBenefit()), f.fixedFeeAmount(),
+                f.periodText() == null ? null : trim(f.periodText().replaceAll("\\s+", " ")), f.periodNegotiable(), f.saleMethod(),
+                f.sampleType(), trim(f.sampleComposition()), f.sampleFeeType(), f.sampleFee(), f.preparedQuantity(),
+                trimKeepLines(f.note()));
     }
 
     /**
-     * @param before   고칠 때 원래 원본(새로 만들면 null) — 공구 기간을 건드리지 않은 저장은 시작일 하한을 보지 않는다
-     * @param products 폼의 상품 id → 상품(없는 id 는 빠진다)
+     * @param products            폼의 상품 id → 상품(없는 id 는 빠진다)
+     * @param externalLinkAllowed 「공구 전용 링크로 판매」를 저장할 수 있는가 — 연락처 받기를 열기 전에는 새로 고를 수 없다(69 계획 Q7)
      */
-    public static void validate(ProposalForm f, Long marketId, Map<Long, Product> products, Proposal before, LocalDate today) {
+    public static void validate(ProposalForm f, Long marketId, Map<Long, Product> products, boolean externalLinkAllowed) {
         List<ProposalViolation> v = new ArrayList<>();
         length(v, "title", f.title(), TITLE_MIN, TITLE_MAX, true);
-        if (f.replyDays() == null || !REPLY_DAYS.contains(f.replyDays())) {
-            v.add(new ProposalViolation("replyDays", "INVALID", "회신 기한은 7 · 14 · 30일 중에서 골라 주세요."));
+        if (!f.isReplyUntilClosed() && (f.replyDays() == null || !REPLY_DAYS.contains(f.replyDays()))) {
+            v.add(new ProposalViolation("replyDays", "INVALID", "회신 기한을 골라 주세요."));
         }
         length(v, "contactName", f.contactName(), 1, 30, true);
         if (f.contactEmail() == null || f.contactEmail().length() > 100 || !EMAIL.matcher(f.contactEmail()).matches()) {
@@ -86,53 +80,25 @@ public final class ProposalValidator {
         if (ProposalForm.isTrue(f.contactPhoneVisible()) && f.contactPhone() == null) {
             v.add(new ProposalViolation("contactPhone", "REQUIRED", "보여 줄 전화번호를 적어 주세요."));
         }
-        if (f.brandIntro() != null && MarketDescriptionPolicy.isTooLong(MarketDescriptionPolicy.normalize(f.brandIntro()))) {
-            v.add(new ProposalViolation("brandIntro", "TOO_LONG", "브랜드 소개는 1,000자까지 쓸 수 있어요."));
-        }
+        length(v, "brandIntro", f.brandIntro(), 0, BRAND_INTRO_MAX, false);
         length(v, "achievements", f.achievements(), 0, 60, false);
         length(v, "consumerBenefit", f.consumerBenefit(), 0, 60, false);
         validateItems(v, f.items(), marketId, products);
         if (f.fixedFeeAmount() != null && (f.fixedFeeAmount() < 0 || f.fixedFeeAmount() > FIXED_FEE_MAX)) {
             v.add(new ProposalViolation("fixedFeeAmount", "OUT_OF_RANGE", "고정 지급비는 0 ~ 1,000만 원이에요."));
         }
-        validatePeriod(v, f, before, today);
-        if (f.sampleType() == null) {
-            v.add(new ProposalViolation("sampleType", "REQUIRED", "샘플을 골라 주세요."));
+        if (f.periodText() == null) {
+            v.add(new ProposalViolation("periodText", "REQUIRED", "희망 공구 기간을 적어 주세요."));
         }
-        length(v, "sampleComposition", f.sampleComposition(), 0, 40, false);
-        range(v, "schedSampleOffsetDays", f.schedSampleOffsetDays(), 0, 30);
-        range(v, "schedDraftDaysBefore", f.schedDraftDaysBefore(), 0, 30);
-        range(v, "schedContractDaysBefore", f.schedContractDaysBefore(), 3, 30);
-        int feed = nz(f.contentFeedCount()), reels = nz(f.contentReelsCount()), story = nz(f.contentStoryCount());
-        if (feed < 0 || reels < 0 || story < 0 || feed > 99 || reels > 99 || story > 99) {
-            v.add(new ProposalViolation("contentFeedCount", "OUT_OF_RANGE", "콘텐츠 수량을 확인해 주세요."));
-        } else if (feed + reels + story < 1) {
-            v.add(new ProposalViolation("contentFeedCount", "REQUIRED", "콘텐츠를 1개 이상 골라 주세요."));
+        length(v, "periodText", f.periodText(), 0, PERIOD_TEXT_MAX, false);
+        if (f.saleMethod() == null) {
+            v.add(new ProposalViolation("saleMethod", "REQUIRED", "판매 방식을 골라 주세요."));
+        } else if (f.saleMethod() == ProposalSaleMethod.EXTERNAL_LINK && !externalLinkAllowed) {
+            v.add(new ProposalViolation("saleMethod", "NOT_AVAILABLE", "공구 전용 링크로 판매는 아직 고를 수 없어요."));
         }
-        if (f.postTiming() == null) {
-            v.add(new ProposalViolation("postTiming", "REQUIRED", "게시 시점을 골라 주세요."));
-        }
-        if (f.teaserStory() == null) {
-            v.add(new ProposalViolation("teaserStory", "REQUIRED", "예고 스토리를 골라 주세요."));
-        }
-        if (f.postRetentionDays() != null && !RETENTION_DAYS.contains(f.postRetentionDays())) {
-            v.add(new ProposalViolation("postRetentionDays", "INVALID", "게시 유지는 30 · 60 · 90일 중에서 골라 주세요."));
-        }
-        length(v, "highlights", f.highlights(), 0, 100, false);
-        length(v, "mustInclude", f.mustInclude(), 0, 100, false);
-        length(v, "avoidExpressions", f.avoidExpressions(), 0, 100, false);
-        if (ProposalForm.isTrue(f.preReview()) && f.revisionCount() != null && f.revisionCount() != 1 && f.revisionCount() != 2) {
-            v.add(new ProposalViolation("revisionCount", "INVALID", "수정 요청은 1회 · 2회 중에서 골라 주세요."));
-        }
-        if (f.priceDisclosure() == null) {
-            v.add(new ProposalViolation("priceDisclosure", "REQUIRED", "가격 공개를 골라 주세요."));
-        }
-        if (ProposalForm.isTrue(f.secondaryUse())
-                && (f.secondaryUseMonths() == null || f.secondaryUseMonths() < 1 || f.secondaryUseMonths() > 99)) {
-            v.add(new ProposalViolation("secondaryUseMonths", "REQUIRED", "2차 활용 기간(개월)을 적어 주세요."));
-        }
+        validateSample(v, f);
         if (f.preparedQuantity() != null && (f.preparedQuantity() < 1 || f.preparedQuantity() > 10_000_000)) {
-            v.add(new ProposalViolation("preparedQuantity", "OUT_OF_RANGE", "준비 수량을 확인해 주세요."));
+            v.add(new ProposalViolation("preparedQuantity", "OUT_OF_RANGE", "준비 물량을 확인해 주세요."));
         }
         length(v, "note", f.note(), 0, 500, false);
         boolean noteContact = f.note() != null && NOTE_CONTACT.stream().anyMatch(p -> p.matcher(f.note()).find());
@@ -180,43 +146,28 @@ public final class ProposalValidator {
             if (rateProblem != null) {
                 v.add(new ProposalViolation(prefix + ".rewardRate", rateProblem, ProposalItemRules.messageOf(rateProblem)));
             }
-            List<String> features = item.features() == null ? List.of() : item.features();
-            if (features.size() > 3 || features.stream().anyMatch(s -> s.codePointCount(0, s.length()) > 30)) {
-                v.add(new ProposalViolation(prefix + ".features", "INVALID", "특장점은 3줄 · 한 줄 30자까지예요."));
-            }
+            length(v, prefix + ".introduction", item.introduction(), 0, INTRODUCTION_MAX, false);
         }
     }
 
-    private static void validatePeriod(List<ProposalViolation> v, ProposalForm f, Proposal before, LocalDate today) {
-        if (f.periodType() == null) {
-            v.add(new ProposalViolation("periodType", "REQUIRED", "공구 기간을 골라 주세요."));
+    /** 샘플을 주지 않으면 구성 · 비용은 보지 않는다(저장도 하지 않는다). */
+    private static void validateSample(List<ProposalViolation> v, ProposalForm f) {
+        if (f.sampleType() == null) {
+            v.add(new ProposalViolation("sampleType", "REQUIRED", "샘플 제공을 골라 주세요."));
             return;
         }
-        if (f.periodType() == ProposalPeriodType.DAYS) {
-            if (f.periodDays() == null || f.periodDays() < MIN_PERIOD_DAYS || f.periodDays() > MAX_PERIOD_DAYS) {
-                v.add(new ProposalViolation("periodDays", "OUT_OF_RANGE", "공구 기간은 3 ~ 30일이에요."));
-            }
+        if (f.sampleType() == ProposalSampleType.NONE) {
             return;
         }
-        LocalDate start = f.periodStartDate();
-        LocalDate end = f.periodEndDate();
-        if (start == null || end == null) {
-            v.add(new ProposalViolation("periodStartDate", "REQUIRED", "공구 시작일과 끝일을 골라 주세요."));
-            return;
+        if (f.sampleType() == ProposalSampleType.AFTER_CONFIRM && f.saleMethod() == ProposalSaleMethod.EXTERNAL_LINK) {
+            v.add(new ProposalViolation("sampleType", "NOT_ALLOWED", "공구 전용 링크로 판매하면 「계약 후」를 고를 수 없어요."));
         }
-        long days = ChronoUnit.DAYS.between(start, end) + 1;
-        if (end.isBefore(start) || days < MIN_PERIOD_DAYS || days > MAX_PERIOD_DAYS) {
-            v.add(new ProposalViolation("periodEndDate", "OUT_OF_RANGE", "공구 기간은 3 ~ 30일이에요."));
-        }
-        boolean changed = before == null || before.getPeriodType() != ProposalPeriodType.DATES
-                || !start.equals(before.getPeriodStartDate()) || !end.equals(before.getPeriodEndDate())
-                || (f.replyDays() != null && !f.replyDays().equals(before.getReplyDays()));
-        if (changed && f.replyDays() != null) {
-            LocalDate earliest = today.plusDays(f.replyDays() + LEAD_DAYS_AFTER_REPLY);
-            if (start.isBefore(earliest)) {
-                v.add(new ProposalViolation("periodStartDate", "TOO_EARLY",
-                        "시작일은 회신 기한 7일 뒤(" + earliest + ")부터 고를 수 있어요."));
-            }
+        length(v, "sampleComposition", f.sampleComposition(), 0, 40, false);
+        Integer fee = SampleFeeType.feeToStore(f.sampleFeeType(), f.sampleFee());
+        if (fee == null) {
+            v.add(new ProposalViolation("sampleFee", "REQUIRED", "샘플 비용을 1원 이상 적어 주세요."));
+        } else if (fee > SAMPLE_FEE_MAX) {
+            v.add(new ProposalViolation("sampleFee", "OUT_OF_RANGE", "샘플 비용을 확인해 주세요."));
         }
     }
 
@@ -231,16 +182,6 @@ public final class ProposalValidator {
         if (len < min || len > max) {
             v.add(new ProposalViolation(field, "LENGTH", (min > 0 ? min + " ~ " : "") + max + "자까지 쓸 수 있어요."));
         }
-    }
-
-    private static void range(List<ProposalViolation> v, String field, Integer value, int min, int max) {
-        if (value != null && (value < min || value > max)) {
-            v.add(new ProposalViolation(field, "OUT_OF_RANGE", min + " ~ " + max + "일 사이로 골라 주세요."));
-        }
-    }
-
-    private static int nz(Integer v) {
-        return v == null ? 0 : v;
     }
 
     private static String trim(String s) {

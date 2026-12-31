@@ -342,7 +342,9 @@ public final class CreatorPerformanceDto {
             @Schema(description = "인원(명)", example = "128") long count,
             @Schema(description = "구간 비율(%)", example = "44.4") Double total,
             @Schema(description = "구간 안 여성 — 전체 대비 %", example = "36.8") Double female,
-            @Schema(description = "구간 안 남성 — 전체 대비 %", example = "7.6") Double male) {
+            @Schema(description = "구간 안 남성 — 전체 대비 %", example = "7.6") Double male,
+            @Schema(description = "구간 안 여성(명) — 1226 AK-13", example = "106") long femaleCount,
+            @Schema(description = "구간 안 남성(명)", example = "22") long maleCount) {
     }
 
     @Schema(name = "CreatorPerformanceFollowers",
@@ -386,7 +388,7 @@ public final class CreatorPerformanceDto {
             Long totalRewardAmount,
             @Schema(description = "판매 리워드 실지급") Payout payout,
             @Schema(description = "정산 ID — [정산 상세 보기] · 정산 전이면 null", example = "26", nullable = true) Long settlementId,
-            @Schema(description = "정산 상태 라벨(수취자 기준 · 분배 실패는 「지급 완료」) — 정산 전이면 null", example = "지급 완료", nullable = true)
+            @Schema(description = "정산 상태 라벨(수취자 기준 · 지급 실패는 「지급 완료」) — 정산 전이면 null", example = "지급 완료", nullable = true)
             String settlementStatusLabel,
             @Schema(description = "조정 이슈 스레드 ID — 조정 이력이 있으면 값", example = "140", nullable = true) Long adjustmentThreadId,
             @Schema(description = "합의 기한 — ADJUSTING 에서만", example = "2026-09-10T23:59:59", nullable = true)
@@ -409,12 +411,14 @@ public final class CreatorPerformanceDto {
     @Schema(name = "CreatorPerformancePayout", description = "판매 리워드 실지급 — 정산 행의 인플루언서 실지급액 그대로(계산하지 않는다)")
     public record Payout(
             @Schema(description = "사업자 구분 — 정산 행 스냅샷 · 정산 전이면 현재 값", example = "INDIVIDUAL") CreatorBusinessType businessType,
-            @Schema(description = "실지급액(원) — 비사업자는 3.3% 원천징수 후 · 사업자는 부가세 포함. CONFIRMED 에서만", example = "583682",
+            @Schema(description = "실지급액(원) — 비사업자는 원천징수(정산에 저장된 세율) 후 · 사업자는 부가세 포함. CONFIRMED 에서만", example = "583682",
                     nullable = true)
             Long amount,
-            @Schema(description = "보조줄 — 「비사업자 · 3.3% 원천징수는 SHOWROOMZ가 신고」 | 「사업자 · 부가세 포함 금액」",
-                    example = "비사업자 · 3.3% 원천징수는 SHOWROOMZ가 신고")
-            String note) {
+            @Schema(description = "보조줄 — 「비사업자 · 원천징수 2.2% · 신고는 브랜드」 | 「사업자 · 부가세 포함 금액」",
+                    example = "비사업자 · 원천징수 2.2% · 신고는 브랜드")
+            String note,
+            @Schema(description = "리워드 지급 완료 시각 — 내 몫이 지급 완료일 때만(정산 관리의 지급일과 같은 값 · 1226 AK-13)", nullable = true)
+            LocalDateTime paidAt) {
     }
 
     @Schema(name = "CreatorPerformanceRecollaboration", description = "[이 브랜드와 재협업 제안] — 브랜드 1:1 스레드로 이동하는 링크 재료")

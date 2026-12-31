@@ -1,5 +1,6 @@
 package showroomz.api.admin.transaction.dto;
 
+import showroomz.api.admin.recordmemo.dto.AdminRecordMemoDto;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -43,7 +44,33 @@ public final class AdminTransactionDto {
             @Schema(description = "가장 최근 이의 접수 시각 — 이의가 없었으면 null", nullable = true) LocalDateTime disputedAt,
             @Schema(description = "「경과」 열 — 현재 단계 진입부터의 영업일(기산일 불산입 · 주말·공휴일 제외). 「입고 3영업일」의 앞말은 "
                     + "FE 가 `claim.stage` · `claim.reshipReason` 으로 고른다. 파트너 `claim.elapsedDays`(달력일)는 그대로다", example = "3")
-            int elapsedBusinessDays
+            int elapsedBusinessDays,
+            @Schema(description = "그 단계의 기한(68 계획 · AH-28 ②) — 회수 대기 = 회수 송장 등록 기한 · 입고·검수 = 검수 기한 · 재발송 = 재발송 기한 · "
+                    + "반려 보류 = 재발송비 결제 기한 또는 보관 기한. 회수 중 · 완료와 이의로 멈춘 건은 null", nullable = true) LocalDateTime stageDueAt,
+            @Schema(description = "기한이 지났다") boolean stageOverdue,
+            @Schema(description = "재발송비(교환 배송비 포함)를 냈는가 — 기한이 지나면 어떻게 되는지는 `claim.stage` · `claim.type` 과 이 값으로 정해진다. "
+                    + "낼 돈이 없으면 null", nullable = true) Boolean feePaid,
+            @Schema(description = "마지막 운영자 메모 — 없으면 null", nullable = true) AdminRecordMemoDto.Memo lastMemo
+    ) {
+    }
+
+    @Schema(name = "AdminClaimTodo", description = "반품·교환 「처리할 일」 한 줄(68 계획 · AH-28 ①)")
+    public record ClaimTodo(
+            @Schema(description = "REJECT_DISPUTE 반려 이의 · FREIGHT_DISPUTE 배송비 이의 · EXCHANGE_UNANSWERED 교환 검수 무응답 · "
+                    + "WITHDRAWN_INSPECTION 탈퇴 브랜드 검수", example = "REJECT_DISPUTE") String kind,
+            @Schema(example = "반려 이의") String kindLabel,
+            Long claimId,
+            @Schema(example = "CLM-3008") String claimNumber,
+            showroomz.domain.order.type.ClaimType type,
+            @Schema(example = "20261003-000123") String orderNumber,
+            @Schema(example = "정윤아") String consumerName,
+            Long marketId,
+            @Schema(example = "글로우랩") String brandName,
+            @Schema(example = "글로우 크림 50ml") String productLabel,
+            @Schema(description = "신청일시") LocalDateTime requestedAt,
+            @Schema(description = "기한 — 이의 = 낸 날 + 3영업일 · 검수 = 돌려받은 날 + 2영업일") LocalDateTime dueAt,
+            boolean overdue,
+            @Schema(description = "마지막 운영자 메모 — 없으면 null", nullable = true) AdminRecordMemoDto.Memo lastMemo
     ) {
     }
 
@@ -54,11 +81,10 @@ public final class AdminTransactionDto {
             Map<String, Long> tabCounts,
             @Schema(example = "{\"RETURN\": 7, \"EXCHANGE\": 5}") Map<String, Long> typeCounts,
             @Schema(description = "반려 이의 미처리 — 반려 보류 중이고 이의 문의가 답변 전. 사이드바 「반품·교환」 배지 후보(기획 §38-8 B-11)",
-                    example = "1") long disputeCount
+                    example = "1") long disputeCount,
+            @Schema(description = "처리할 일 건수(68 계획 · AH-28) — `GET /v1/admin/claims/todo` 의 전체 건수이자 왼쪽 메뉴 「반품·교환」 숫자. 조건과 상관없다",
+                    example = "1") long todoCount
     ) {
-        public static ClaimSummary of(SellerClaimSummaryResponse base, long disputeCount) {
-            return new ClaimSummary(base.kpi(), base.tabCounts(), base.typeCounts(), disputeCount);
-        }
     }
 
     @Schema(name = "AdminClaimDetailResponse")
@@ -147,7 +173,10 @@ public final class AdminTransactionDto {
             List<String> imageUrls,
             LocalDateTime createdAt,
             @Schema(description = "문의 답변 등록 여부 — 기각 · 안내가 끝났다") boolean answered,
-            @Schema(nullable = true) LocalDateTime answeredAt
+            @Schema(nullable = true) LocalDateTime answeredAt,
+            @Schema(description = "판단 기한 — 접수 + 3영업일 23:59:59. 답변이 끝났으면 null", example = "2026-10-23T23:59:59", nullable = true)
+            LocalDateTime dueAt,
+            @Schema(description = "기한이 지났는가", example = "false") boolean overdue
     ) {
     }
 
@@ -158,6 +187,17 @@ public final class AdminTransactionDto {
     ) {
     }
 
+    @Schema(name = "AdminDisputeKeepRequest", description = "반려 유지 판정(68 계획 · AH-25) — 사유는 연결된 1:1 문의의 답변으로 그대로 나간다")
+    public record DisputeKeepRequest(
+            @NotBlank @Size(max = 500) @Schema(description = "판정 사유 — 소비자에게 1:1 답변으로 · 브랜드 상세에 「운영팀」 이름으로",
+                    example = "검수 사진에서 사용 흔적이 확인되어 반려를 유지합니다.") String reason
+    ) {
+    }
+
+    @Schema(name = "AdminDisputeKeepResponse")
+    public record DisputeKeepResponse(Long claimId, @Schema(example = "REJECT_KEPT") String decision, LocalDateTime decidedAt) {
+    }
+
     @Schema(name = "AdminClaimRefundRequest", description = "검수 무응답 운영자 환불 편입 — 환불액은 서버 계산")
     public record ClaimRefundRequest(
             @NotBlank @Size(max = 500) @Schema(description = "근거 — 이력 · 환불 관리에 남는다") String detail
@@ -166,7 +206,7 @@ public final class AdminTransactionDto {
 
     @Schema(name = "AdminDisputeAcceptResponse")
     public record DisputeAcceptResponse(
-            @Schema(description = "편입된 환불 큐 id", example = "918") Long refundTaskId,
+            @Schema(description = "편입된 환불 큐 id — 교환 사유 번복 이의는 결제 취소라 null", nullable = true, example = "918") Long refundTaskId,
             @Schema(description = "환불번호 — 환불 관리 검색어", example = "RFD-918") String refundNo,
             @Schema(description = "편입액 — 서버 계산", example = "27200") int amount
     ) {
@@ -181,6 +221,26 @@ public final class AdminTransactionDto {
         FAILED,
         /** 완료 — PG 자동 포함 전체(CS 「환불 언제 들어와요?」) · 기간은 집행 시각 기준. */
         DONE
+    }
+
+    /** 맨 위 글자 줄의 묶음(68 계획 · AH-30 ①). */
+    public enum RefundView {
+        /** 처리할 일 — 환불하기 · 다시 보내기 · 계좌로 보내기. 기한 가까운 순. */
+        TODO,
+        /** 기다리는 중 — PG 결과 확인 중 · 계좌 등록 전. */
+        WAITING,
+        DONE,
+        /** 환불 거절. */
+        REJECTED,
+        ALL
+    }
+
+    @Schema(name = "AdminRefundRejection", description = "환불 거절(68 계획 · AH-30 ④)")
+    public record RefundRejection(
+            @Schema(description = "거절 사유", example = "오편입 · 금액 재산정", nullable = true) String reason,
+            @Schema(description = "거절한 운영자", example = "김운영", nullable = true) String operatorName,
+            LocalDateTime rejectedAt
+    ) {
     }
 
     /** 경로 셀렉트(39 설계서 3-1) — 서버가 발생 경로 집합으로 바꾼다. 교환은 §39-7 #4 「속할 곳이 없다」의 해소다. */
@@ -242,7 +302,7 @@ public final class AdminTransactionDto {
             @Schema(description = "경로 열 — 서버 문장", example = "반려 이의 인용") String sourceLabel,
             @Schema(description = "경로 보조(회색) — 클레임 · 취소 요청 번호", example = "CLM-3008", nullable = true) String sourceRef,
             RefundTaskOrigin origin,
-            @Schema(description = "출처 열 — PG 자동(중립) · 운영자 사유(경고)", example = "운영자 사유") String originLabel,
+            @Schema(description = "출처 열 — 색 없이 글자만(68 AH-9) · PG 자동 · 운영자 사유", example = "운영자 사유") String originLabel,
             @Schema(description = "운영자 사유 — 운영자 사유 환불만", nullable = true) String reasonLabel,
             @Schema(nullable = true) String reasonDetail,
             @Schema(description = "ORIGINAL 원래 결제 · ADDITIONAL 추가 결제(교환 · 반려 재발송비)", example = "ORIGINAL") String paymentKind,
@@ -264,8 +324,25 @@ public final class AdminTransactionDto {
             @Schema(description = "[수동 완료 기록] 가능 — 대기 · 실패(계좌 송금 행 제외)") boolean manuallyCompletable,
             @Schema(description = "환불 수단 — PG_CANCEL(원 결제 취소) · BANK_TRANSFER(원래 결제액 초과분 · 운영자 계좌 송금 · 결제 열 「계좌 송금」)",
                     example = "PG_CANCEL") RefundMethod method,
-            @Schema(description = "[송금 완료 기록] 가능 — 송금 대기(BANK_TRANSFER ∧ PENDING)") boolean transferable
+            @Schema(description = "[송금 완료 기록] 가능 — 송금 대기(BANK_TRANSFER ∧ PENDING)") boolean transferable,
+            @Schema(description = "할 일 종류(68 계획 · AH-30) — EXECUTE 환불하기 · RETRY 다시 보내기 · TRANSFER 계좌로 보내기 · PG_CHECKING PG 결과 확인 중 · "
+                    + "ACCOUNT_WAITING 계좌 등록 전. 끝난 환불은 null", example = "EXECUTE", nullable = true) String todoKind,
+            @Schema(example = "환불하기", nullable = true) String todoKindLabel,
+            @Schema(description = "환불 기한 — 상세의 `dueAt` 과 같다. 끝난 환불 · 계좌 등록 전은 null", nullable = true) LocalDateTime dueAt,
+            boolean overdue,
+            @Schema(description = "소비자(받는 사람) 이름 — 가리지 않는다", example = "민지선") String consumerName,
+            @Schema(description = "처리한 때 — 환불한 시각 · 거절한 시각. 끝나기 전 null", nullable = true) LocalDateTime processedAt,
+            @Schema(description = "처리한 사람 — 「자동」 또는 운영자 이름. 끝나기 전 null", example = "자동", nullable = true) String processedByName,
+            @Schema(description = "거절한 환불만", nullable = true) RefundRejection rejection,
+            @Schema(description = "마지막 운영자 메모 — 목록에서만 채운다", nullable = true) AdminRecordMemoDto.Memo lastMemo
     ) {
+        public RefundItem withMemo(AdminRecordMemoDto.Memo memo) {
+            return memo == null ? this : new RefundItem(refundTaskId, refundNo, orderId, orderNumber, deliveryGroupId, subOrderNumber,
+                    brandName, source, route, sourceLabel, sourceRef, origin, originLabel, reasonLabel, reasonDetail, paymentKind,
+                    partial, paymentMethodLabel, paymentLabel, amount, status, statusLabel, statusNote, attempt, lastError, displayAt,
+                    createdAt, executedAt, executable, voidable, manuallyCompletable, method, transferable, todoKind, todoKindLabel,
+                    dueAt, overdue, consumerName, processedAt, processedByName, rejection, memo);
+        }
     }
 
     @Schema(name = "AdminRefundSummaryResponse")
@@ -275,7 +352,10 @@ public final class AdminTransactionDto {
             @Schema(description = "송금 대기 건수 — 집행 대기 탭에 함께 있다(1021 설계서 4-5)", example = "1") long transferPending,
             @Schema(description = "집행 대기 중 PG 취소 금액 — 집행 대기 합계 − 계좌 송금 금액(58 계획 5-14)", example = "27200")
             long pgCancelAmount,
-            @Schema(description = "송금 대기 금액(transferPending 건의 합)", example = "3000") long bankTransferAmount
+            @Schema(description = "송금 대기 금액(transferPending 건의 합)", example = "3000") long bankTransferAmount,
+            @Schema(description = "묶음별 건수(68 계획 · AH-30 ①) — TODO · WAITING · DONE · REJECTED · ALL. 사유 · 브랜드 · 처리한 날 · 검색어를 반영한다",
+                    example = "{\"TODO\": 2, \"WAITING\": 0, \"DONE\": 38, \"REJECTED\": 1, \"ALL\": 41}") Map<String, Long> viewCounts,
+            @Schema(description = "처리할 일 전체 건수 — 왼쪽 메뉴 「환불 관리」 숫자. 조건과 상관없다", example = "2") long todoCount
     ) {
     }
 
@@ -342,7 +422,13 @@ public final class AdminTransactionDto {
             RefundFreightAdjustment freightAdjustment,
             @Schema(description = "M3 짝 행 — 같은 환급을 나눈 다른 환불 행(계좌 송금 행이면 PG 취소 행 · PG 취소 행이면 계좌 송금 행). 나뉘지 않았으면 null",
                     example = "919", nullable = true)
-            Long pairedRefundTaskId
+            Long pairedRefundTaskId,
+            @Schema(description = "환불 기한(68 계획 · AH-31) — 환불 대기로 만든 날 + 3영업일(그날 23:59:59). 계좌 송금은 계좌 등록일 기준",
+                    example = "2027-01-06T14:59:59Z") LocalDateTime dueAt,
+            @Schema(description = "기한 지남 — 완료 전이고 기한이 지났다") boolean overdue,
+            @Schema(description = "지연배상금(AH-5) — 환불액 × 연 15% × 늦은 날수 ÷ 365(원 미만 올림). 기한 안이면 0. 완료 건은 완료일까지",
+                    example = "37") long delayCompensation,
+            @Schema(description = "거절 사유 · 사람 · 때 — 거절한 환불만(68 계획 · AH-30 ④)", nullable = true) RefundRejection rejection
     ) {
     }
 
@@ -364,7 +450,30 @@ public final class AdminTransactionDto {
             RefundTransferAccount suggestedAccount,
             @Schema(description = "이 환급 건으로 소비자가 쓴 1:1 문의(「환불 계좌 안내」) 최신 1건 — 「1:1 문의 #N 로 받은 계좌」", nullable = true,
                     example = "4527") Long linkedInquiryId,
-            @Schema(description = "송금 완료 기록 — 완료 뒤에만", nullable = true) RefundTransferRecord transferred
+            @Schema(description = "송금 완료 기록 — 완료 뒤에만", nullable = true) RefundTransferRecord transferred,
+            @Schema(description = "예금주가 주문한 소비자 실명과 같은가(68 계획 · AH-32 ③) — 저장 계좌 기준 · 계좌나 실명이 없으면 null",
+                    nullable = true, example = "true") Boolean holderMatchesBuyer,
+            @Schema(description = "계좌 요청 — 처음 요청 · 다시 요청 · 재알림 상태", nullable = true) RefundAccountRequestInfo accountRequest,
+            @Schema(description = "송금 기한(AH-5) — 요청 뒤 계좌를 받은 날 + 3영업일. 아직 못 받았으면 null(기다리는 중)", nullable = true)
+            LocalDateTime transferDueAt
+    ) {
+    }
+
+    @Schema(name = "AdminRefundAccountRequestInfo", description = "환불계좌 요청(68 계획 · AH-32)")
+    public record RefundAccountRequestInfo(
+            @Schema(description = "마지막 요청 시각", nullable = true) LocalDateTime requestedAt,
+            @Schema(description = "다시 요청 사유 — HOLDER_MISMATCH · ACCOUNT_INVALID · UNRECEIVABLE · 처음 요청은 null", nullable = true)
+            String reason,
+            @Schema(description = "사유 표시", nullable = true, example = "예금주가 주문한 분과 달라요") String reasonLabel,
+            @Schema(description = "요청 뒤 보낸 알림 수 — 처음 것을 더해 3번까지 · 7일 간격", example = "2") int noticeCount,
+            @Schema(description = "요청 뒤 계좌를 받은 시각 — 아직이면 null", nullable = true) LocalDateTime accountReceivedAt
+    ) {
+    }
+
+    @Schema(name = "AdminRefundAccountRerequest", description = "환불계좌 다시 요청(68 계획 · AH-32 ①)")
+    public record RefundAccountRerequest(
+            @jakarta.validation.constraints.NotNull @Schema(description = "HOLDER_MISMATCH · ACCOUNT_INVALID · UNRECEIVABLE",
+                    example = "HOLDER_MISMATCH") showroomz.domain.order.type.RefundAccountRequestReason reason
     ) {
     }
 

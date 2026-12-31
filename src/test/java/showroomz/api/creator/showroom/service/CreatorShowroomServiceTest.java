@@ -1,5 +1,6 @@
 package showroomz.api.creator.showroom.service;
 
+import showroomz.domain.member.creator.service.CreatorAdminHistoryRecorder;
 import showroomz.domain.member.creator.service.CreatorSanctionGuard;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -37,6 +38,10 @@ class CreatorShowroomServiceTest {
     /** 정지 중 쇼룸명 변경 차단(1017 설계서 8-2) — 이 테스트는 정상 계정이라 가드는 통과한다. */
     @Mock
     private CreatorSanctionGuard sanctionGuard;
+
+    /** 프로필 변경은 어드민 처리 이력에 남는다(1226 AF-13). */
+    @Mock
+    private CreatorAdminHistoryRecorder histories;
 
     @InjectMocks
     private CreatorShowroomService creatorShowroomService;

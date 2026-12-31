@@ -11,9 +11,9 @@ import java.util.Set;
 @AllArgsConstructor
 public enum ProposalSendStatus {
     PENDING("기다리는 중"),
-    /** 전용 링크를 처음 엶(미가입만). */
+    /** [1230 이전 기록] 전용 링크를 처음 엶. */
     LINK_OPENED("링크 열림"),
-    /** 그 링크로 스튜디오 신청을 냄 — 마감하지 않는다. */
+    /** [1230 이전 기록] 그 링크로 스튜디오 신청을 냄 — 마감하지 않는다. */
     APPLIED("가입 신청함"),
     ACCEPTED("수락"),
     REJECTED("거절"),

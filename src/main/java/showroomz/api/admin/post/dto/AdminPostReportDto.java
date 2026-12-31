@@ -88,7 +88,7 @@ public class AdminPostReportDto {
         @Schema(description = "신고자 회원 ID — 회원 상세 링크 재료", example = "5521")
         private Long reporterUserId;
 
-        @Schema(description = "신고자 마스킹 이름 — 가운데를 가린다", example = "한*준")
+        @Schema(description = "신고자 이름 — 가리지 않는다(AF-2 · 결정 7-45). 필드 이름은 호환을 위해 그대로 둔다", example = "한지준")
         private String reporterMaskedName;
     }
 }

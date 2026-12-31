@@ -93,15 +93,16 @@ public class SettlementConfirmService {
             throw new BusinessException(ErrorCode.SETTLEMENT_STATE_CHANGED);
         }
         // 확정일 기준 사업자 여부 · 과세유형 · 증빙 유형(2026-12-10 2-3) — 금액이 바뀌면 수취자 행 UPDATE 가 컨텍스트를 비워 다시 읽는다.
-        if (taxProfileSnapshot.apply(settlement, confirmedAt)) {
+        // 원천징수 세율은 확정으로 정해진 지급 예정일 기준(AI-29).
+        LocalDate confirmedDate = KstDates.toKstDate(confirmedAt);
+        LocalDate payoutDueDate = schedule.payoutDueDate(confirmedDate);
+        if (taxProfileSnapshot.apply(settlement, confirmedAt, payoutDueDate)) {
             settlement = settlementRepository.findForUpdate(settlementId)
                     .orElseThrow(() -> new BusinessException(ErrorCode.SETTLEMENT_NOT_FOUND));
         }
         if (settlementRepository.transition(settlementId, CONFIRMABLE, SettlementStatus.PAYOUT_SCHEDULED) != 1) {
             throw new BusinessException(ErrorCode.SETTLEMENT_STATE_CHANGED);
         }
-        LocalDate confirmedDate = KstDates.toKstDate(confirmedAt);
-        LocalDate payoutDueDate = schedule.payoutDueDate(confirmedDate);
         settlement.applyConfirmed(reason, confirmedAt, payoutDueDate);
         boolean creatorBlocked = blockPolicy.isBlocked(settlement);
         String basis = schedule.payoutBasis(reason, confirmedDate, payoutDueDate);
@@ -125,7 +126,7 @@ public class SettlementConfirmService {
             if (payoutRepository.updateStatusWhere(payout.getId(), PayoutStatus.BEFORE_CONFIRM, to, dueDate) != 1) {
                 throw new BusinessException(ErrorCode.SETTLEMENT_STATE_CHANGED);
             }
-            // 계좌가 없으면 고정하지 않는다 — 지시 때 회원 정보를 다시 보고, 그때도 없으면 분배 실패(ACCOUNT_MISSING)다.
+            // 계좌가 없으면 고정하지 않는다 — 지시 때 회원 정보를 다시 보고, 그때도 없으면 지급 실패(ACCOUNT_MISSING)다.
             if (to == PayoutStatus.SCHEDULED && payout.getPayee() == SettlementPayee.BRAND && !brandAccount.isMissing()
                     && payoutRepository.pinAccount(payout.getId(), brandAccount.bankName(),
                     cipher.encrypt(brandAccount.accountNumber()), brandAccount.holder()) != 1) {

@@ -51,7 +51,7 @@ class RejectionHistoryIntegrationTest extends IntegrationTestSupport {
     void creatorPreviousRejection() {
         CreatorApplication rejected = inTransaction(() -> {
             CreatorApplication application = creatorApplications.save(apply(consumer("rejected-before")));
-            application.reject("SUSPECTED_FAKE_FOLLOWERS", "팔로워 급증", "허위 팔로워 의심", "admin@showroomz.test");
+            application.reject("SUSPECTED_FAKE_FOLLOWERS", null, "팔로워 급증", "허위 팔로워 의심", "admin@showroomz.test");
             return application;
         });
         Long current = creatorApplications.save(apply(consumer("applies-again"))).getId();

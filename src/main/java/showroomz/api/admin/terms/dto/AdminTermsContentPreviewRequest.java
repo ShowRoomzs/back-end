@@ -8,6 +8,8 @@ import jakarta.validation.constraints.NotBlank;
 public record AdminTermsContentPreviewRequest(
         @NotBlank(message = "본문은 필수 입력값입니다.")
         @Schema(description = "본문 — 등록 요청의 content 와 같은 값", example = "<h2>제1조(목적)</h2><p onclick=\"x()\">이 약관은 ...</p><script>x()</script>")
-        String content
+        String content,
+        @Schema(description = "문서 ID(68 계획 · AJ-42) — 보내면 그 문서의 마지막 버전과 바뀐 곳(`changes`)을 함께 돌려준다", nullable = true, example = "4")
+        Long documentId
 ) {
 }

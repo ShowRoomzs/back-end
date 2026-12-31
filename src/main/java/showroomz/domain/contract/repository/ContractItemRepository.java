@@ -19,6 +19,11 @@ public interface ContractItemRepository extends JpaRepository<ContractItem, Long
     @Query("SELECT i.contract.id, COUNT(i) FROM ContractItem i WHERE i.contract.id IN :contractIds GROUP BY i.contract.id")
     List<Object[]> countByContractIds(@Param("contractIds") Collection<Long> contractIds);
 
+    /** 계약별 최소 준비 물량 합 — [계약 id, 합](68 계획 · AG-27). */
+    @Query("SELECT i.contract.id, COALESCE(SUM(o.minQuantity), 0) FROM ContractItemOption o JOIN o.contractItem i "
+            + "WHERE i.contract.id IN :contractIds GROUP BY i.contract.id")
+    List<Object[]> sumMinQuantityByContractIds(@Param("contractIds") Collection<Long> contractIds);
+
     /**
      * 공구 게시물 상품 행(공구 게시물 설계 6-2 ②) — 계약 상품 전부 = 게시물 상품. 상품명·정가·공구가는 계약 스냅샷이고,
      * 썸네일·품절만 상품에서 읽는다. 순서는 {@code sort_order}다.

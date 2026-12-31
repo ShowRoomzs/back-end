@@ -32,6 +32,16 @@ public enum FulfillmentStatus {
     private final String label;
     private final OrderBadgeTone tone;
 
+    /** 어드민 응답의 라벨(68 계획 · AH-9) — 신규는 운영자가 할 일이 아니라 「신규」. 파트너센터는 {@link #getLabel()} 그대로. */
+    public String getAdminLabel() {
+        return this == NEW ? "신규" : label;
+    }
+
+    /** 어드민 응답의 색(AH-9) — 신규는 정보색. 파트너센터의 경고색(브랜드가 처리할 일)은 그대로. */
+    public OrderBadgeTone getAdminTone() {
+        return this == NEW ? OrderBadgeTone.INFO : tone;
+    }
+
     /** 작업 큐 2종 — 소비자 단순 취소권이 갈리는 경계이기도 하다(NEW 까지 열려 있다). */
     public static final Set<FulfillmentStatus> WORKABLE = Set.of(NEW, PREPARING);
 

@@ -31,6 +31,7 @@ public class SettlementTaxProfileSnapshot {
     private final SettlementCalculator calculator;
     private final SettlementPayoutRepository payoutRepository;
     private final SettlementHistoryRecorder historyRecorder;
+    private final WithholdingRateSchedule withholdingRates;
 
     /**
      * 확정 트랜잭션 안에서 상태 전이 <b>전</b>에 부른다. 금액이 바뀌면 수취자 행 금액도 맞춘다 — 그 UPDATE 가 영속성 컨텍스트를 비우므로
@@ -40,6 +41,15 @@ public class SettlementTaxProfileSnapshot {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public boolean apply(Settlement settlement, LocalDateTime at) {
+        return apply(settlement, at, null);
+    }
+
+    /**
+     * {@code payDate} 가 있으면 원천징수 세율도 그날 기준으로 다시 본다(AI-29) — 확정으로 정해진 지급 예정일의 세율이 생성 때와 다르면
+     * 리워드 이하를 다시 계산한다.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean apply(Settlement settlement, LocalDateTime at, java.time.LocalDate payDate) {
         Creator creator = settlement.getCreator();
         CreatorBusinessType businessType = creator.getBusinessType() == null
                 ? CreatorBusinessType.INDIVIDUAL : creator.getBusinessType();
@@ -47,7 +57,16 @@ public class SettlementTaxProfileSnapshot {
         SettlementEvidenceType evidenceType = SettlementEvidenceType.of(businessType, taxType);
 
         SettlementEvidenceType before = settlement.getEvidenceTypeOrDefault();
-        boolean recalculate = businessType != settlement.getCreatorBusinessType() || evidenceType != before;
+        boolean rateChanged = false;
+        if (payDate != null && businessType != CreatorBusinessType.BUSINESS) {
+            WithholdingRateSchedule.Rate rate = withholdingRates.rateOn(payDate);
+            if (!rate.sameAs(settlement.getWithholdingIncomeRate(), settlement.getWithholdingLocalRate())) {
+                settlement.applyWithholdingRates(rate.income(), rate.local());
+                rateChanged = true;
+            }
+        }
+        boolean recalculate = businessType != settlement.getCreatorBusinessType() || evidenceType != before
+                || rateChanged;
         long payoutBefore = settlement.getCreatorPayoutAmount();
         SettlementAmounts amounts = null;
         if (recalculate) {
@@ -60,10 +79,13 @@ public class SettlementTaxProfileSnapshot {
         }
         Long settlementId = settlement.getId();
         historyRecorder.recordBySystem(settlementId, SettlementEventType.TAX_PROFILE_APPLIED,
-                "확정일 기준 증빙 %s → %s · 인플루언서 실지급 %,d → %,d".formatted(before.getLabel(),
+                (rateChanged ? "지급 예정일 %s 기준 원천징수 %s · ".formatted(payDate,
+                        WithholdingRateSchedule.label(settlement.getWithholdingIncomeRate()
+                                .add(settlement.getWithholdingLocalRate()))) : "")
+                        + "확정일 기준 증빙 %s → %s · 인플루언서 실지급 %,d → %,d".formatted(before.getLabel(),
                         evidenceType.getLabel(), payoutBefore, amounts.creatorPayoutAmount()), at);
         // 수취자 행 UPDATE 가 정산 엔티티 변경을 먼저 flush 한다(합의 재계산과 같은 순서).
-        payoutRepository.updateAmountBeforeConfirm(settlementId, SettlementPayee.BRAND, amounts.brandPayoutAmount());
+        payoutRepository.updateAmountBeforeConfirm(settlementId, SettlementPayee.BRAND, amounts.brandDepositAmount());
         payoutRepository.updateAmountBeforeConfirm(settlementId, SettlementPayee.CREATOR, amounts.creatorPayoutAmount());
         payoutRepository.updateAmountBeforeConfirm(settlementId, SettlementPayee.PLATFORM, amounts.platformShareAmount());
         return true;

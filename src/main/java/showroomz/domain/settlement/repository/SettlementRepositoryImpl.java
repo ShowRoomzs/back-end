@@ -18,6 +18,7 @@ import org.springframework.data.support.PageableExecutionUtils;
 import org.springframework.stereotype.Repository;
 import showroomz.domain.settlement.adjustment.entity.QSettlementAdjustment;
 import showroomz.domain.settlement.entity.QSettlementPayout;
+import showroomz.domain.common.AdminKeywordQuery;
 import showroomz.domain.settlement.entity.Settlement;
 import showroomz.domain.settlement.type.PayoutStatus;
 import showroomz.domain.settlement.type.SettlementAdminSort;
@@ -38,6 +39,8 @@ import static showroomz.domain.groupbuy.entity.QGroupBuy.groupBuy;
 import static showroomz.domain.market.entity.QMarket.market;
 import static showroomz.domain.member.creator.entity.QCreator.creator;
 import static showroomz.domain.settlement.entity.QSettlement.settlement;
+import static showroomz.domain.settlement.entity.QSettlementClawback.settlementClawback;
+import static showroomz.domain.settlement.entity.QSettlementItem.settlementItem;
 import static showroomz.domain.settlement.entity.QSettlementPayout.settlementPayout;
 import static showroomz.domain.settlement.entity.QSettlementTaxDocument.settlementTaxDocument;
 
@@ -142,9 +145,61 @@ public class SettlementRepositoryImpl implements SettlementRepositoryCustom {
     @Override
     public SettlementTotals totalsForAdmin(Collection<SettlementStatus> statuses, String keyword, Long marketId,
                                            Long creatorId) {
+        return totals(adminWhere(statuses, keyword, marketId, creatorId));
+    }
+
+    @Override
+    public List<Settlement> findUnpaidForAdmin(Long marketId) {
+        return page(adminWhere(EnumSet.complementOf(EnumSet.of(SettlementStatus.PAID)), null, marketId, null),
+                new OrderSpecifier<?>[]{settlement.id.asc()}, Pageable.unpaged()).getContent();
+    }
+
+    @Override
+    public Page<Settlement> searchPaid(LocalDateTime from, LocalDateTime to, Long marketId, Long creatorId, Pageable pageable) {
+        return page(paidWhere(from, to, marketId, creatorId),
+                new OrderSpecifier<?>[]{settlement.paidAt.desc(), settlement.id.desc()}, pageable);
+    }
+
+    @Override
+    public SettlementTotals totalsOfPaid(LocalDateTime from, LocalDateTime to, Long marketId, Long creatorId) {
+        return totals(paidWhere(from, to, marketId, creatorId));
+    }
+
+    private static BooleanBuilder paidWhere(LocalDateTime from, LocalDateTime to, Long marketId, Long creatorId) {
+        BooleanBuilder where = adminWhere(EnumSet.of(SettlementStatus.PAID), null, marketId, creatorId);
+        if (from != null) {
+            where.and(settlement.paidAt.goe(from));
+        }
+        if (to != null) {
+            where.and(settlement.paidAt.lt(to));
+        }
+        return where;
+    }
+
+    @Override
+    public Page<Settlement> searchByKeyword(AdminKeywordQuery query, Pageable pageable) {
+        if (query.tooShort()) {
+            return Page.empty(pageable);
+        }
+        String text = query.text();
+        BooleanExpression any = settlement.settlementNumber.containsIgnoreCase(text)
+                .or(contract.title.containsIgnoreCase(text))
+                .or(market.marketName.containsIgnoreCase(text))
+                .or(creator.showroomName.containsIgnoreCase(text))
+                .or(JPAExpressions.selectOne().from(settlementItem)
+                        .where(settlementItem.settlementId.eq(settlement.id), settlementItem.orderNumber.containsIgnoreCase(text))
+                        .exists())
+                .or(JPAExpressions.selectOne().from(settlementClawback)
+                        .where(settlementClawback.originSettlementId.eq(settlement.id),
+                                settlementClawback.clawbackNumber.containsIgnoreCase(text)).exists());
+        return page(new BooleanBuilder(any), new OrderSpecifier<?>[]{settlement.id.desc()}, pageable);
+    }
+
+    private SettlementTotals totals(BooleanBuilder where) {
         Tuple row = queryFactory.select(settlement.count(),
                         settlement.confirmedSalesAmount.sum().coalesce(0L),
-                        settlement.brandPayoutAmount.sum().coalesce(0L),
+                        // 어드민 브랜드 금액 = 브랜드 몫 + 원천징수액(AI-33)
+                        settlement.brandPayoutAmount.add(settlement.withholdingAmount).sum().coalesce(0L),
                         settlement.pgFeeAmount.sum().coalesce(0L),
                         settlement.creatorPayoutAmount.sum().coalesce(0L),
                         settlement.withholdingAmount.sum().coalesce(0L),
@@ -155,7 +210,7 @@ public class SettlementRepositoryImpl implements SettlementRepositoryCustom {
                 .join(settlement.contract, contract)
                 .join(settlement.market, market)
                 .join(settlement.creator, creator)
-                .where(adminWhere(statuses, keyword, marketId, creatorId))
+                .where(where)
                 .fetchOne();
         if (row == null) {
             return SettlementTotals.EMPTY;
@@ -225,7 +280,7 @@ public class SettlementRepositoryImpl implements SettlementRepositoryCustom {
     }
 
     /**
-     * 「일정」 열 = 상태별 다음 날짜(7-1) — 확인 마감 · 합의 기한 · 지급 예정일 · 지급 완료 · 분배 실패 시각. 같은 식으로 정렬한다.
+     * 「일정」 열 = 상태별 다음 날짜(7-1) — 확인 마감 · 합의 기한 · 지급 예정일 · 지급 완료 · 지급 실패 시각. 같은 식으로 정렬한다.
      */
     private static OrderSpecifier<?>[] adminOrder(SettlementAdminSort sort) {
         QSettlementAdjustment adjustment = new QSettlementAdjustment("orderAdjustment");
@@ -262,16 +317,17 @@ public class SettlementRepositoryImpl implements SettlementRepositoryCustom {
     }
 
     private Page<Settlement> page(BooleanBuilder where, OrderSpecifier<?>[] order, Pageable pageable) {
-        List<Settlement> content = queryFactory.selectFrom(settlement)
+        var query = queryFactory.selectFrom(settlement)
                 .join(settlement.groupBuy, groupBuy).fetchJoin()
                 .join(settlement.contract, contract).fetchJoin()
                 .join(settlement.market, market).fetchJoin()
                 .join(settlement.creator, creator).fetchJoin()
                 .where(where)
-                .orderBy(order)
-                .offset(pageable.getOffset())
-                .limit(pageable.getPageSize())
-                .fetch();
+                .orderBy(order);
+        if (pageable.isPaged()) {
+            query.offset(pageable.getOffset()).limit(pageable.getPageSize());
+        }
+        List<Settlement> content = query.fetch();
         return PageableExecutionUtils.getPage(content, pageable, () -> {
             Long total = queryFactory.select(settlement.count()).from(settlement)
                     .join(settlement.contract, contract)

@@ -29,7 +29,7 @@ import java.util.Set;
  * 기록 이전 가입자(V236 전)는 {@code users} 동의 열 · {@code user_consent_history}에 버전이 없어 「동의 시각에 시행 중이던 버전」
  * (시행일 ≤ 동의 날짜 중 가장 늦은 것)으로 파생한다.
  *
- * <p>항목 대응: 이용 약관 · 개인정보처리방침 = 가입 동의(가입 시각) · 마케팅 동의 = {@link ConsentType#MARKETING}(마지막 변경 시각).
+ * <p>항목 대응: 이용 약관 · 개인정보처리방침 = 가입 동의(가입 시각) · 광고성 정보 수신 동의 = {@link ConsentType#MARKETING}(마지막 변경 시각).
  * 「운영정책」은 열람 전용이라 넣지 않는다.
  */
 @Component
@@ -38,7 +38,8 @@ import java.util.Set;
 public class AdminUserConsentReader {
 
     private static final List<TermsType> CONSENT_TYPES =
-            List.of(TermsType.TERMS_OF_SERVICE, TermsType.PRIVACY_POLICY, TermsType.MARKETING_CONSENT);
+            List.of(TermsType.TERMS_OF_SERVICE, TermsType.PRIVACY_POLICY, TermsType.ADVERTISING_CONSENT,
+                    TermsType.MARKETING_CONSENT);
 
     private final UserRepository userRepository;
     private final UserConsentHistoryRepository consentHistoryRepository;
@@ -63,8 +64,11 @@ public class AdminUserConsentReader {
                         () -> row(TermsType.TERMS_OF_SERVICE, user.isServiceAgree(), user.isServiceAgree() ? signedUpAt : null, versions)),
                 recordedOr(userId, TermsType.PRIVACY_POLICY, user.isPrivacyAgree(),
                         () -> row(TermsType.PRIVACY_POLICY, user.isPrivacyAgree(), user.isPrivacyAgree() ? signedUpAt : null, versions)),
-                recordedOr(userId, TermsType.MARKETING_CONSENT, user.isMarketingAgree(),
-                        () -> row(TermsType.MARKETING_CONSENT, user.isMarketingAgree(), marketingAt, versions))));
+                recordedOr(userId, TermsType.ADVERTISING_CONSENT, user.isMarketingAgree(),
+                        () -> row(TermsType.ADVERTISING_CONSENT, user.isMarketingAgree(), marketingAt, versions)),
+                recordedOr(userId, TermsType.MARKETING_CONSENT, user.isMarketingPrivacyAgree(),
+                        () -> row(TermsType.MARKETING_CONSENT, user.isMarketingPrivacyAgree(),
+                                user.getMarketingPrivacyAgreeChangedAt(), versions))));
     }
 
     /**

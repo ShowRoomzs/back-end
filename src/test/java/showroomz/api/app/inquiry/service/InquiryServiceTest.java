@@ -131,7 +131,7 @@ class InquiryServiceTest {
                     .content("배송이 언제 오나요?")
                     .orderId(MY_ORDER_ID)
                     .build();
-            given(inquiryRepository.findById(INQUIRY_ID)).willReturn(Optional.of(inquiry));
+            given(inquiryRepository.findByIdForUpdate(INQUIRY_ID)).willReturn(Optional.of(inquiry));
         }
 
         @Test
@@ -256,7 +256,7 @@ class InquiryServiceTest {
         void updateKeepsShape() {
             OneToOneInquiry appeal = OneToOneInquiry.builder().user(user).type(CsCategory.ACCOUNT).content("이의")
                     .sanctionId(SANCTION_ID).build();
-            given(inquiryRepository.findById(10L)).willReturn(Optional.of(appeal));
+            given(inquiryRepository.findByIdForUpdate(10L)).willReturn(Optional.of(appeal));
 
             assertThatThrownBy(() -> inquiryService.updateInquiry(USER_ID, 10L, update(CsCategory.SERVICE, null)))
                     .hasFieldOrPropertyWithValue("errorCode", ErrorCode.INVALID_INPUT_VALUE);

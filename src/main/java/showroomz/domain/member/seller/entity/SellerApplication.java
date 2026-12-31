@@ -110,6 +110,21 @@ public class SellerApplication extends BaseTimeEntity {
     @Column(name = "reject_reason_detail", length = 1000)
     private String rejectReasonDetail;
 
+    /** 심사 결과(승인 · 반려) 메일 발송 성공 시각 — 커밋 뒤 비동기 결과를 따로 기록한다(AF-26 ⑤). */
+    @Column(name = "notice_mail_sent_at")
+    private LocalDateTime noticeMailSentAt;
+
+    @Column(name = "notice_mail_failed_at")
+    private LocalDateTime noticeMailFailedAt;
+
+    /** 결과 메일 — 성공 true · 실패 false · 기록 없음 null(처리 전 · 이 기록 이전 처리 · 발송 중). */
+    public Boolean noticeSent() {
+        if (noticeMailSentAt != null) {
+            return true;
+        }
+        return noticeMailFailedAt != null ? false : null;
+    }
+
     public static SellerApplication createFrom(Seller seller, String marketName, String csNumber) {
         return SellerApplication.builder()
                 .seller(seller)
@@ -156,6 +171,12 @@ public class SellerApplication extends BaseTimeEntity {
         this.rejectReasonDetail = rejectReasonDetail;
         this.processedAt = LocalDateTime.now();
         this.businessRegistrationNumber = BusinessRegistrationNumberHasher.hash(this.businessRegistrationNumber);
+        purgePersonalData();
+    }
+
+    /** 탈퇴 승인 — 승인된 신청서에 남은 사업자 · 담당자 · 계좌 값도 지운다(AF-1). 분리 보관은 회원 행의 값으로 한다. */
+    public void purgeOnWithdrawal() {
+        this.businessRegistrationNumber = this.status == SellerStatus.REJECTED ? this.businessRegistrationNumber : null;
         purgePersonalData();
     }
 

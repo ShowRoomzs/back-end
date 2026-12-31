@@ -41,6 +41,8 @@ public interface ChangeRequestRepository extends JpaRepository<ChangeRequest, Lo
             "WHERE r.status IN (:statuses) " +
             "AND (:requesterType IS NULL OR r.requester_type = :requesterType) " +
             "AND (:type IS NULL OR r.type = :type) " +
+            "AND (:marketId IS NULL OR r.market_id = :marketId) " +
+            "AND (:creatorId IS NULL OR r.creator_id = :creatorId) " +
             "AND (:keyword IS NULL OR :keyword = '' OR EXISTS (" +
             "    SELECT 1 FROM market m WHERE m.market_id = r.market_id AND m.market_name LIKE CONCAT('%', :keyword, '%')" +
             ") OR EXISTS (" +
@@ -52,6 +54,8 @@ public interface ChangeRequestRepository extends JpaRepository<ChangeRequest, Lo
             "WHERE r.status IN (:statuses) " +
             "AND (:requesterType IS NULL OR r.requester_type = :requesterType) " +
             "AND (:type IS NULL OR r.type = :type) " +
+            "AND (:marketId IS NULL OR r.market_id = :marketId) " +
+            "AND (:creatorId IS NULL OR r.creator_id = :creatorId) " +
             "AND (:keyword IS NULL OR :keyword = '' OR EXISTS (" +
             "    SELECT 1 FROM market m WHERE m.market_id = r.market_id AND m.market_name LIKE CONCAT('%', :keyword, '%')" +
             ") OR EXISTS (" +
@@ -62,11 +66,13 @@ public interface ChangeRequestRepository extends JpaRepository<ChangeRequest, Lo
                                      @Param("keyword") String keyword,
                                      @Param("requesterType") String requesterType,
                                      @Param("type") String type,
+                                     @Param("marketId") Long marketId,
+                                     @Param("creatorId") Long creatorId,
                                      Pageable pageable);
 
     /** 필터 없는 목록(1021 이전 호출부). */
     default Page<ChangeRequest> search(Collection<String> statuses, String keyword, Pageable pageable) {
-        return search(statuses, keyword, null, null, pageable);
+        return search(statuses, keyword, null, null, null, null, pageable);
     }
 
     /** 상세의 이전/다음(§16-2) — 현재 탭과 동일한 정렬의 전체 id 목록. */
@@ -78,11 +84,11 @@ public interface ChangeRequestRepository extends JpaRepository<ChangeRequest, Lo
     List<Long> findOrderedIds(@Param("statuses") Collection<String> statuses);
 
     /** 탭 건수 — 인플루언서 요청은 market 이 없으므로 LEFT JOIN 이어야 빠지지 않는다(16 설계서 2-4). */
-    @Query("SELECT r.status, COUNT(r) FROM ChangeRequest r LEFT JOIN r.market m LEFT JOIN r.creator c " +
+    @Query("SELECT r.status, r.requesterType, COUNT(r) FROM ChangeRequest r LEFT JOIN r.market m LEFT JOIN r.creator c " +
             "WHERE (:keyword IS NULL OR :keyword = '' OR m.marketName LIKE CONCAT('%', :keyword, '%') " +
             "    OR c.showroomName LIKE CONCAT('%', :keyword, '%')) " +
-            "GROUP BY r.status")
-    List<Object[]> countByStatusGroup(@Param("keyword") String keyword);
+            "GROUP BY r.status, r.requesterType")
+    List<Object[]> countByStatusAndRequester(@Param("keyword") String keyword);
 
     long countByStatus(ChangeRequestStatus status);
 
@@ -135,9 +141,42 @@ public interface ChangeRequestRepository extends JpaRepository<ChangeRequest, Lo
      */
     @org.springframework.data.jpa.repository.Modifying(flushAutomatically = true, clearAutomatically = true)
     @org.springframework.data.jpa.repository.Query("UPDATE ChangeRequest r SET r.residentNumberEnc = NULL, r.accountNumberEnc = NULL, "
-            + "r.accountHolderName = NULL, "
-            + "r.evidenceFileUrl = CASE WHEN r.type = showroomz.domain.changerequest.type.ChangeRequestType.CREATOR_ACCOUNT "
-            + "THEN '' ELSE r.evidenceFileUrl END "
+            + "r.accountHolderName = NULL, r.evidenceFileUrl = '', r.evidenceFileName = NULL "
             + "WHERE r.creator.id = :creatorId")
     int purgeCreatorSettlementData(@org.springframework.data.repository.query.Param("creatorId") Long creatorId);
+
+    /** 브랜드 변경 요청의 사업자 · 계좌 값 파기(탈퇴 + 5년 · AF-1). */
+    @org.springframework.data.jpa.repository.Modifying(flushAutomatically = true, clearAutomatically = true)
+    @org.springframework.data.jpa.repository.Query("UPDATE ChangeRequest r SET r.accountNumberEnc = NULL, r.accountHolderName = NULL, "
+            + "r.representativeBirthdateEnc = NULL, r.evidenceFileUrl = '', r.evidenceFileName = NULL, "
+            + "r.extraEvidenceFileUrl = NULL, r.extraEvidenceFileName = NULL, r.extraEvidenceFileSize = NULL WHERE r.market.id = :marketId")
+    int purgeBrandSettlementData(@org.springframework.data.repository.query.Param("marketId") Long marketId);
+
+    /** 변경 전후 값 — 요청 행의 값을 지운 뒤에도 항목에 상호 · 등록번호 · 계좌가 남는다. */
+    @org.springframework.data.jpa.repository.Modifying(flushAutomatically = true, clearAutomatically = true)
+    @org.springframework.data.jpa.repository.Query("UPDATE ChangeRequestItem i SET i.currentValue = NULL, i.requestedValue = NULL "
+            + "WHERE i.request.id IN (SELECT r.id FROM ChangeRequest r WHERE r.market.id = :marketId)")
+    int purgeBrandItemValues(@org.springframework.data.repository.query.Param("marketId") Long marketId);
+
+    @org.springframework.data.jpa.repository.Modifying(flushAutomatically = true, clearAutomatically = true)
+    @org.springframework.data.jpa.repository.Query("UPDATE ChangeRequestItem i SET i.currentValue = NULL, i.requestedValue = NULL "
+            + "WHERE i.request.id IN (SELECT r.id FROM ChangeRequest r WHERE r.creator.id = :creatorId)")
+    int purgeCreatorItemValues(@org.springframework.data.repository.query.Param("creatorId") Long creatorId);
+
+    /** 증빙 파일 원본 주소 — 파기 전에 읽어 원본까지 지운다. */
+    @org.springframework.data.jpa.repository.Query("SELECT r.extraEvidenceFileUrl FROM ChangeRequest r WHERE r.market.id = :marketId "
+            + "AND r.extraEvidenceFileUrl IS NOT NULL")
+    java.util.List<String> findExtraEvidenceUrlsByMarketId(@org.springframework.data.repository.query.Param("marketId") Long marketId);
+
+    /** 같은 회원의 다른 검토 대기 요청(1226 AF-23 ④) — 오래된 순. */
+    @Query("SELECT r FROM ChangeRequest r WHERE r.id <> :requestId AND r.status = showroomz.domain.changerequest.type.ChangeRequestStatus.PENDING "
+            + "AND (r.market.id = :marketId OR r.creator.id = :creatorId) ORDER BY r.requestedAt ASC, r.id ASC")
+    List<ChangeRequest> findOtherPending(@Param("requestId") Long requestId, @Param("marketId") Long marketId,
+                                         @Param("creatorId") Long creatorId);
+
+    @org.springframework.data.jpa.repository.Query("SELECT r.evidenceFileUrl FROM ChangeRequest r WHERE r.market.id = :marketId")
+    java.util.List<String> findEvidenceUrlsByMarketId(@org.springframework.data.repository.query.Param("marketId") Long marketId);
+
+    @org.springframework.data.jpa.repository.Query("SELECT r.evidenceFileUrl FROM ChangeRequest r WHERE r.creator.id = :creatorId")
+    java.util.List<String> findEvidenceUrlsByCreatorId(@org.springframework.data.repository.query.Param("creatorId") Long creatorId);
 }

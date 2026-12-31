@@ -27,6 +27,7 @@ import java.util.UUID;
  *
  * <ul>
  *   <li>파기 — 담당자명 · 연락처 · 로그인 이메일 · 사이트 · 사업자 정보 · 정산 정보 · 세금계산서 이메일 · 서류 이미지</li>
+ *   <li>분리 보관(AF-1) — 사업자 · 정산 정보 · 서류 이미지는 회원 행에서 지우기 전에 보관소로 옮긴다(승인일 + 5년 뒤 파기)</li>
  *   <li>보존 — 브랜드명 · 회원번호 · 가입일 · 입점 승인일 · 배송 · 반품 정책 전부(남은 반품의 비용 기준) · CS 번호 · 주문 · 정산 · 계약 · 이력 · 메모</li>
  *   <li>차단 — 로그인(이메일 자리표시자 · 비밀번호 폐기 · 리프레시 토큰 삭제) · 상품 전건 미진열 · 작성중 계약 삭제 · 남은 연결 전건 종료 · 기다리는 연결 요청 전건 취소</li>
  * </ul>
@@ -43,6 +44,8 @@ public class BrandWithdrawalPurger {
     private final MessageThreadRepository threadRepository;
     private final ConnectionRequestService connectionRequestService;
     private final showroomz.domain.proposal.service.ProposalSendService proposalSendService;
+    private final showroomz.domain.member.common.service.WithdrawnMemberArchiver archiver;
+    private final showroomz.domain.member.seller.repository.SellerApplicationRepository applicationRepository;
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void purge(Seller seller, Market market, LocalDateTime now) {
@@ -51,6 +54,8 @@ public class BrandWithdrawalPurger {
         if (token != null) {
             refreshTokenRepository.delete(token);
         }
+        archiver.archiveBrand(market.getId(), seller, now);
+        applicationRepository.findBySeller_IdOrderByCreatedAtAsc(seller.getId()).forEach(a -> a.purgeOnWithdrawal());
         seller.purgeOnWithdrawal(BusinessRegistrationNumberHasher.hash(seller.getBusinessRegistrationNumber()),
                 placeholderEmail(seller.getId()), passwordEncoder.encode(UUID.randomUUID().toString()), now);
         market.setBrandSiteUrl(null);

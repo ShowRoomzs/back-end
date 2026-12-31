@@ -68,6 +68,7 @@ public interface ProductRepositoryCustom {
             ProductDisplayStatus displayStatus,
             ProductGroupBuyStatus groupBuyStatus,
             String keyword,
+            Long marketId,
             ProductListSortType sortType,
             Pageable pageable
     );
@@ -79,7 +80,8 @@ public interface ProductRepositoryCustom {
      */
     List<Object[]> countAdminProductsByDisplayStatus(
             ProductGroupBuyStatus groupBuyStatus,
-            String keyword
+            String keyword,
+            Long marketId
     );
 
     /**
@@ -89,6 +91,7 @@ public interface ProductRepositoryCustom {
      */
     List<Object[]> countAdminProductsByGroupBuyStatus(
             ProductDisplayStatus displayStatus,
-            String keyword
+            String keyword,
+            Long marketId
     );
 }

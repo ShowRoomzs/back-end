@@ -128,8 +128,8 @@ class Delivery1222CashReceiptDeadlineIntegrationTest extends SettlementTestSuppo
         Settlement s = paidOn(PAID_ON);
         String groupBuyName = title(s);
         assertThat(needed()).singleElement().satisfies(n -> {
-            assertThat(n.get("title")).isEqualTo("현금영수증을 올려 주세요");
-            assertThat(n.get("body")).isEqualTo(groupBuyName + " · 10.19까지");
+            assertThat(n.get("title")).isEqualTo("현금영수증을 오늘 발급해 주세요");
+            assertThat(n.get("body")).isEqualTo(groupBuyName + " · 파일은 10.19까지 올려요");
             assertThat(n.get("target_type")).isEqualTo("SETTLEMENT");
             assertThat(((Number) n.get("target_id")).longValue()).isEqualTo(s.getId());
         });
@@ -140,9 +140,9 @@ class Delivery1222CashReceiptDeadlineIntegrationTest extends SettlementTestSuppo
         }
 
         List<Map<String, Object>> all = needed();
-        assertThat(all).extracting(n -> n.get("title")).containsExactly("현금영수증을 올려 주세요",
+        assertThat(all).extracting(n -> n.get("title")).containsExactly("현금영수증을 오늘 발급해 주세요",
                 "현금영수증 제출이 2일 남았어요", "오늘까지 현금영수증을 올려 주세요");
-        assertThat(all).extracting(n -> n.get("body")).containsExactly(groupBuyName + " · 10.19까지",
+        assertThat(all).extracting(n -> n.get("body")).containsExactly(groupBuyName + " · 파일은 10.19까지 올려요",
                 groupBuyName + " · 10.19까지", groupBuyName);
         assertThat(all).allSatisfy(n -> assertThat(n.get("recipient_type")).isEqualTo("CREATOR"));
         // 3일째 · 5일째가 정확히 그날 나간다
@@ -297,7 +297,7 @@ class Delivery1222CashReceiptDeadlineIntegrationTest extends SettlementTestSuppo
     // ------------------------------------------------------------------ 어드민
 
     @Test
-    @DisplayName("어드민 「현금영수증 미제출」 탭 — 오래 지난 순 · 행 값 · 검색 · 브랜드 · 인플루언서 조건 · 탭 숫자 · 배지는 그대로")
+    @DisplayName("어드민 「현금영수증 미제출」 탭 — 오래 지난 순 · 행 값 · 검색 · 브랜드 · 인플루언서 조건 · 탭 숫자 · 배지")
     void adminOverdueTab() throws Exception {
         LocalDate today = LocalDate.now();
         long badgeBefore = json(adminGet(ADMIN + "/summary")).get("gnbBadge").asLong();
@@ -330,10 +330,10 @@ class Delivery1222CashReceiptDeadlineIntegrationTest extends SettlementTestSuppo
         adminGet(OVERDUE_TAB + "&creatorId=999999").andExpect(jsonPath("$.content.length()").value(0));
         adminGet(OVERDUE_TAB + "&marketId=999999").andExpect(jsonPath("$.content.length()").value(0));
 
-        // 배지에는 브랜드 세금계산서 발행 대기만 더해진다 — 두 번째 정산은 확정을 거치지 않아 그 문서도 없다.
+        // 배지 = 처리할 일(68 AI-24 · AI-7) — 첫 정산은 수수료 세금계산서 등록 + 현금영수증 요청, 확정을 거치지 않은 둘째는 현금영수증 요청만.
         adminGet(ADMIN + "/summary").andExpect(jsonPath("$.tabCounts.CASH_RECEIPT_OVERDUE").value(2))
-                .andExpect(jsonPath("$.gnbBadge").value(badgeAfterFirst));
-        assertThat(badgeAfterFirst).isEqualTo(badgeBefore + 1);
+                .andExpect(jsonPath("$.gnbBadge").value(badgeAfterFirst + 1));
+        assertThat(badgeAfterFirst).isEqualTo(badgeBefore + 2);
     }
 
     @Test

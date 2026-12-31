@@ -47,8 +47,7 @@ import static org.mockito.Mockito.verify;
  * <p>두 축을 지킨다. <b>소유권</b>: 조회·수정·삭제가 모두 (id, sellerId)로 좁혀지므로 다른 브랜드의
  * 템플릿은 애초에 잡히지 않아야 한다 — 템플릿에는 응대 문구와 정책이 담겨 새면 영업 정보가 샌다.
  *
- * <p><b>사용 여부 기본값</b>: 목록은 기본적으로 사용 중인 템플릿만 보여 준다. 이 기본값이 뒤집히면
- * 답변 작성 화면의 추천 목록에 쓰지 않기로 한 문구가 섞여 나간다.
+ * <p><b>저장 규칙</b>(1226 U-5 · U-6): 브랜드마다 50개까지, 같은 제목은 하나만. 「사용 여부」는 없앴다.
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -75,33 +74,30 @@ class AnswerTemplateServiceTest {
         return seller;
     }
 
-    private AnswerTemplate template(boolean isActive) {
+    private AnswerTemplate template() {
         AnswerTemplate template = AnswerTemplate.builder()
                 .seller(seller)
                 .title("재입고 안내")
                 .category(ProductInquiryType.RESTOCK)
                 .content("이번 주 내로 재입고 예정입니다.")
-                .isActive(isActive)
                 .build();
         ReflectionTestUtils.setField(template, "id", TEMPLATE_ID);
         return template;
     }
 
-    private AnswerTemplateRegisterRequest registerRequest(Boolean isActive) {
+    private AnswerTemplateRegisterRequest registerRequest() {
         AnswerTemplateRegisterRequest request = new AnswerTemplateRegisterRequest();
         ReflectionTestUtils.setField(request, "title", "재입고 안내");
         ReflectionTestUtils.setField(request, "category", ProductInquiryType.RESTOCK);
         ReflectionTestUtils.setField(request, "content", "이번 주 내로 재입고 예정입니다.");
-        ReflectionTestUtils.setField(request, "isActive", isActive);
         return request;
     }
 
-    private AnswerTemplateUpdateRequest updateRequest(Boolean isActive) {
+    private AnswerTemplateUpdateRequest updateRequest() {
         AnswerTemplateUpdateRequest request = new AnswerTemplateUpdateRequest();
         ReflectionTestUtils.setField(request, "title", "재입고 안내 - 수정본");
         ReflectionTestUtils.setField(request, "category", ProductInquiryType.DELIVERY);
         ReflectionTestUtils.setField(request, "content", "고친 문구");
-        ReflectionTestUtils.setField(request, "isActive", isActive);
         return request;
     }
 
@@ -112,7 +108,7 @@ class AnswerTemplateServiceTest {
     private void givenEmptyPage() {
         Pageable pageable = PageRequest.of(0, 20, Sort.by(Sort.Direction.DESC, "modifiedAt"));
         Page<AnswerTemplate> page = new PageImpl<>(List.of(), pageable, 0);
-        given(answerTemplateRepository.findTemplates(anyLong(), any(), any(), any(), any())).willReturn(page);
+        given(answerTemplateRepository.findTemplates(anyLong(), any(), any(), any())).willReturn(page);
     }
 
     @Nested
@@ -129,7 +125,7 @@ class AnswerTemplateServiceTest {
                 return saved;
             });
 
-            assertThat(answerTemplateService.registerTemplate(SELLER_EMAIL, registerRequest(true))
+            assertThat(answerTemplateService.registerTemplate(SELLER_EMAIL, registerRequest())
                     .getTemplateId()).isEqualTo(TEMPLATE_ID);
 
             ArgumentCaptor<AnswerTemplate> captor = ArgumentCaptor.forClass(AnswerTemplate.class);
@@ -138,33 +134,32 @@ class AnswerTemplateServiceTest {
             assertThat(captor.getValue().getCategory()).isEqualTo(ProductInquiryType.RESTOCK);
         }
 
-        /** 사용 여부를 보내지 않으면 "사용"이 기본이다 — 만들자마자 안 보이면 만든 의미가 없다. */
         @Test
-        @DisplayName("사용 여부를 생략하면 사용 중으로 만든다")
-        void omittedActiveFlagDefaultsToTrue() {
+        @DisplayName("51번째는 거부한다 · 저장하지 않는다(1226 U-5)")
+        void limitPerBrand() {
             givenSeller();
-            given(answerTemplateRepository.save(any(AnswerTemplate.class)))
-                    .willAnswer(invocation -> invocation.getArgument(0));
+            given(answerTemplateRepository.countBySellerId(SELLER_ID)).willReturn(50L);
 
-            answerTemplateService.registerTemplate(SELLER_EMAIL, registerRequest(null));
-
-            ArgumentCaptor<AnswerTemplate> captor = ArgumentCaptor.forClass(AnswerTemplate.class);
-            verify(answerTemplateRepository).save(captor.capture());
-            assertThat(captor.getValue().isActive()).isTrue();
+            assertThatThrownBy(() -> answerTemplateService.registerTemplate(SELLER_EMAIL, registerRequest()))
+                    .hasFieldOrPropertyWithValue("errorCode", ErrorCode.ANSWER_TEMPLATE_LIMIT_EXCEEDED);
+            verify(answerTemplateRepository, never()).save(any());
         }
 
         @Test
-        @DisplayName("사용 안 함으로 지정해 만들 수도 있다")
-        void inactiveTemplateCanBeCreated() {
+        @DisplayName("같은 브랜드 안에서 제목이 겹치면 등록 · 수정 모두 거부한다(1226 U-6)")
+        void duplicatedTitle() {
             givenSeller();
-            given(answerTemplateRepository.save(any(AnswerTemplate.class)))
-                    .willAnswer(invocation -> invocation.getArgument(0));
+            given(answerTemplateRepository.existsBySellerIdAndTitle(SELLER_ID, "재입고 안내")).willReturn(true);
+            assertThatThrownBy(() -> answerTemplateService.registerTemplate(SELLER_EMAIL, registerRequest()))
+                    .hasFieldOrPropertyWithValue("errorCode", ErrorCode.ANSWER_TEMPLATE_TITLE_DUPLICATED);
 
-            answerTemplateService.registerTemplate(SELLER_EMAIL, registerRequest(false));
-
-            ArgumentCaptor<AnswerTemplate> captor = ArgumentCaptor.forClass(AnswerTemplate.class);
-            verify(answerTemplateRepository).save(captor.capture());
-            assertThat(captor.getValue().isActive()).isFalse();
+            AnswerTemplate template = template();
+            given(answerTemplateRepository.findByIdAndSellerId(TEMPLATE_ID, SELLER_ID)).willReturn(Optional.of(template));
+            given(answerTemplateRepository.existsBySellerIdAndTitleAndIdNot(SELLER_ID, "재입고 안내 - 수정본", TEMPLATE_ID))
+                    .willReturn(true);
+            assertThatThrownBy(() -> answerTemplateService.updateTemplate(SELLER_EMAIL, TEMPLATE_ID, updateRequest()))
+                    .hasFieldOrPropertyWithValue("errorCode", ErrorCode.ANSWER_TEMPLATE_TITLE_DUPLICATED);
+            assertThat(template.getTitle()).isEqualTo("재입고 안내");
         }
 
         @Test
@@ -172,7 +167,7 @@ class AnswerTemplateServiceTest {
         void unknownSellerIsRejected() {
             given(sellerRepository.findByEmail(SELLER_EMAIL)).willReturn(Optional.empty());
 
-            assertThatThrownBy(() -> answerTemplateService.registerTemplate(SELLER_EMAIL, registerRequest(true)))
+            assertThatThrownBy(() -> answerTemplateService.registerTemplate(SELLER_EMAIL, registerRequest()))
                     .isInstanceOf(BusinessException.class)
                     .hasFieldOrPropertyWithValue("errorCode", ErrorCode.INVALID_AUTH_INFO);
 
@@ -184,41 +179,17 @@ class AnswerTemplateServiceTest {
     @DisplayName("목록 조회")
     class ListTemplates {
 
-        /** 답변 작성 화면의 추천 목록에 쓰지 않기로 한 문구가 섞이면 안 된다. */
         @Test
-        @DisplayName("기본은 사용 중인 템플릿만 조회한다")
-        void defaultShowsActiveOnly() {
+        @DisplayName("저장한 수와 최대 수를 함께 내려 준다")
+        void countIsReturned() {
             givenSeller();
             givenEmptyPage();
+            given(answerTemplateRepository.countBySellerId(SELLER_ID)).willReturn(12L);
 
-            answerTemplateService.getTemplates(SELLER_EMAIL, null, null, null, paging());
+            var response = answerTemplateService.getTemplates(SELLER_EMAIL, null, null, paging());
 
-            verify(answerTemplateRepository).findTemplates(
-                    eq(SELLER_ID), eq(Boolean.TRUE), any(), any(), any());
-        }
-
-        @Test
-        @DisplayName("includeInactive를 켜면 사용 여부로 걸러내지 않는다")
-        void includeInactiveDropsTheFilter() {
-            givenSeller();
-            givenEmptyPage();
-
-            answerTemplateService.getTemplates(SELLER_EMAIL, true, null, null, paging());
-
-            verify(answerTemplateRepository).findTemplates(
-                    eq(SELLER_ID), eq(null), any(), any(), any());
-        }
-
-        @Test
-        @DisplayName("includeInactive를 false로 보내도 사용 중만 조회한다")
-        void explicitFalseKeepsActiveFilter() {
-            givenSeller();
-            givenEmptyPage();
-
-            answerTemplateService.getTemplates(SELLER_EMAIL, false, null, null, paging());
-
-            verify(answerTemplateRepository).findTemplates(
-                    eq(SELLER_ID), eq(Boolean.TRUE), any(), any(), any());
+            assertThat(response.getTemplateCount()).isEqualTo(12);
+            assertThat(response.getMaxTemplateCount()).isEqualTo(50);
         }
 
         /** 공백만 담긴 검색어를 그대로 넘기면 아무것도 안 걸리는 LIKE가 나간다. */
@@ -228,11 +199,11 @@ class AnswerTemplateServiceTest {
             givenSeller();
             givenEmptyPage();
 
-            answerTemplateService.getTemplates(SELLER_EMAIL, null, null, "   ", paging());
-            verify(answerTemplateRepository).findTemplates(anyLong(), any(), any(), eq(null), any());
+            answerTemplateService.getTemplates(SELLER_EMAIL, null, "   ", paging());
+            verify(answerTemplateRepository).findTemplates(anyLong(), any(), eq(null), any());
 
-            answerTemplateService.getTemplates(SELLER_EMAIL, null, null, "  재입고  ", paging());
-            verify(answerTemplateRepository).findTemplates(anyLong(), any(), any(), eq("재입고"), any());
+            answerTemplateService.getTemplates(SELLER_EMAIL, null, "  재입고  ", paging());
+            verify(answerTemplateRepository).findTemplates(anyLong(), any(), eq("재입고"), any());
         }
 
         @Test
@@ -241,10 +212,10 @@ class AnswerTemplateServiceTest {
             givenSeller();
             givenEmptyPage();
 
-            answerTemplateService.getTemplates(SELLER_EMAIL, null, ProductInquiryType.RESTOCK, null, paging());
+            answerTemplateService.getTemplates(SELLER_EMAIL, ProductInquiryType.RESTOCK, null, paging());
 
             verify(answerTemplateRepository).findTemplates(
-                    anyLong(), any(), eq(ProductInquiryType.RESTOCK), any(), any());
+                    anyLong(), eq(ProductInquiryType.RESTOCK), any(), any());
         }
 
         /** 최근에 손댄 템플릿이 위로 와야 방금 고친 문구를 바로 쓸 수 있다. */
@@ -254,10 +225,10 @@ class AnswerTemplateServiceTest {
             givenSeller();
             givenEmptyPage();
 
-            answerTemplateService.getTemplates(SELLER_EMAIL, null, null, null, paging());
+            answerTemplateService.getTemplates(SELLER_EMAIL, null, null, paging());
 
             ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
-            verify(answerTemplateRepository).findTemplates(anyLong(), any(), any(), any(), captor.capture());
+            verify(answerTemplateRepository).findTemplates(anyLong(), any(), any(), captor.capture());
             assertThat(captor.getValue().getSort().getOrderFor("modifiedAt")).isNotNull();
             assertThat(captor.getValue().getSort().getOrderFor("modifiedAt").isDescending()).isTrue();
         }
@@ -268,9 +239,9 @@ class AnswerTemplateServiceTest {
             givenSeller();
             givenEmptyPage();
 
-            answerTemplateService.getTemplates(SELLER_EMAIL, null, null, null, paging());
+            answerTemplateService.getTemplates(SELLER_EMAIL, null, null, paging());
 
-            verify(answerTemplateRepository).findTemplates(eq(SELLER_ID), any(), any(), any(), any());
+            verify(answerTemplateRepository).findTemplates(eq(SELLER_ID), any(), any(), any());
         }
     }
 
@@ -283,7 +254,7 @@ class AnswerTemplateServiceTest {
         void ownTemplateIsReadable() {
             givenSeller();
             given(answerTemplateRepository.findByIdAndSellerId(TEMPLATE_ID, SELLER_ID))
-                    .willReturn(Optional.of(template(true)));
+                    .willReturn(Optional.of(template()));
 
             assertThat(answerTemplateService.getTemplate(SELLER_EMAIL, TEMPLATE_ID).getTitle())
                     .isEqualTo("재입고 안내");
@@ -303,19 +274,19 @@ class AnswerTemplateServiceTest {
         }
 
         @Test
-        @DisplayName("수정하면 제목·카테고리·내용·사용 여부가 함께 바뀐다")
+        @DisplayName("수정하면 제목·카테고리·내용이 함께 바뀐다")
         void updateAppliesEveryField() {
             givenSeller();
-            AnswerTemplate template = template(true);
+            AnswerTemplate template = template();
             given(answerTemplateRepository.findByIdAndSellerId(TEMPLATE_ID, SELLER_ID))
                     .willReturn(Optional.of(template));
 
-            answerTemplateService.updateTemplate(SELLER_EMAIL, TEMPLATE_ID, updateRequest(false));
+            answerTemplateService.updateTemplate(SELLER_EMAIL, TEMPLATE_ID, updateRequest());
 
             assertThat(template.getTitle()).isEqualTo("재입고 안내 - 수정본");
             assertThat(template.getCategory()).isEqualTo(ProductInquiryType.DELIVERY);
             assertThat(template.getContent()).isEqualTo("고친 문구");
-            assertThat(template.isActive()).isFalse();
+            assertThat(template.isActive()).isTrue();
         }
 
         @Test
@@ -326,7 +297,7 @@ class AnswerTemplateServiceTest {
                     .willReturn(Optional.empty());
 
             assertThatThrownBy(() ->
-                    answerTemplateService.updateTemplate(SELLER_EMAIL, TEMPLATE_ID, updateRequest(true)))
+                    answerTemplateService.updateTemplate(SELLER_EMAIL, TEMPLATE_ID, updateRequest()))
                     .isInstanceOf(BusinessException.class)
                     .hasFieldOrPropertyWithValue("errorCode", ErrorCode.NOT_FOUND_DATA);
         }
@@ -339,7 +310,7 @@ class AnswerTemplateServiceTest {
         @DisplayName("일괄 삭제는 내 소유로 확인된 것만 지운다")
         void bulkDeleteOnlyRemovesMine() {
             givenSeller();
-            AnswerTemplate mine = template(true);
+            AnswerTemplate mine = template();
             given(answerTemplateRepository.findAllByIdInAndSellerId(List.of(TEMPLATE_ID, 999L), SELLER_ID))
                     .willReturn(List.of(mine));
 

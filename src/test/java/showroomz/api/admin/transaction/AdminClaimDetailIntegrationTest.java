@@ -316,6 +316,8 @@ class AdminClaimDetailIntegrationTest extends ClaimTestSupport {
     @DisplayName("[F-B05] 운영자 개설 클레임 상세 — 운영자 개설 표시 · 사유 「구매확정 후 하자」 · 이력 첫 줄 접수(ADMIN)")
     void operatorOpenedClaimDetail() throws Exception {
         OrderDeliveryGroup group = deliveredGroup(creamVariant, 1);
+        jdbc.update("UPDATE order_delivery_group SET fulfillment_status = 'CONFIRMED', confirmed_at = ? WHERE delivery_group_id = ? "
+                + "AND fulfillment_status = 'DELIVERED'", java.time.LocalDateTime.now(), group.getId()); // 68 AH-22 — 구매확정 뒤에만
         long claimId = json(adminPost("/v1/admin/orders/groups/" + group.getId() + "/defect-claims", Map.of(
                 "items", List.of(Map.of("orderProductId", items(group).get(0).getId(), "quantity", 1)),
                 "reasonCode", "DAMAGED_OR_DEFECTIVE", "detail", "1:1 문의 — 구매확정 후 용기 파손 발견",

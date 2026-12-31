@@ -133,7 +133,7 @@ public interface InquiryControllerDocs {
             ),
             @ApiResponse(
                     responseCode = "409",
-                    description = "반려 이의(`claimId`) — 반려 보류 중이 아님(`CLAIM_STATE_CHANGED`) · 답변 전인 이의가 이미 있음"
+                    description = "반려 이의(`claimId`) — 이의를 낼 수 없는 단계(`CLAIM_STATE_CHANGED`) · 답변 전인 이의가 이미 있음"
                             + "(`CLAIM_DISPUTE_ALREADY_EXISTS` — 기존 문의를 수정한다) / 정지 소명(`sanctionAppeal`) — 정지 중이 아님"
                             + "(`SANCTION_APPEAL_NOT_AVAILABLE`) · 답변 전 소명이 이미 있음(`SANCTION_APPEAL_ALREADY_EXISTS`) - Status: 409 Conflict",
                     content = @Content(
@@ -167,7 +167,7 @@ public interface InquiryControllerDocs {
     })
     @io.swagger.v3.oas.annotations.parameters.RequestBody(
             description = "1:1 문의 등록 요청 바디 — 반려 안내(C10-5)의 「이의 제기」면 `claimId` 를 함께 보낸다(유형 CANCEL_EXCHANGE_RETURN · "
-                    + "`orderId` 는 비워도 클레임의 주문으로 채운다). 본인 · 반려 보류 중 클레임만 받고, 아니면 400 · 404 · 409. "
+                    + "`orderId` 는 비워도 클레임의 주문으로 채운다). 본인 클레임이고 원래 상품을 보내기 전의 반려(반려 보류 · 재발송 대기) 또는 사유 번복으로 배송비를 뺀 요청만 받는다(68 계획 · AH-26 · 앱은 `rejection.disputable` · `inspection.disputableClaimId`). 아니면 400 · 404 · 409. "
                     + "정지 안내 시트(C20)의 「1:1 문의로 이의 신청」이면 `sanctionAppeal: true` · 유형 ACCOUNT · 주문 · 클레임 없이 보낸다",
             required = true,
             content = @Content(

@@ -4,6 +4,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** DI 해시(57 설계서 4절) — 같은 키면 결정적, 키가 다르면 다르고, 암호문과는 무관하다. */
 @DisplayName("[57 CY] 고유식별정보 암호화 · DI 해시")
@@ -51,5 +52,17 @@ class PersonalDataCipherTest {
         assertThat(cipher.decrypt(enc1)).isEqualTo("DI-VALUE");
         assertThat(cipher.decrypt(enc2)).isEqualTo("DI-VALUE");
         assertThat(cipher.hmac("DI-VALUE")).isNotEqualTo(enc1);
+    }
+
+    @Test
+    @DisplayName("CY-05 다른 키로 저장된 값 — decrypt 는 멈추고 decryptOrNull 은 null 이다")
+    void unreadableValueIsNullOnlyForDisplay() {
+        PersonalDataCipher current = new PersonalDataCipher("", SECRET_A);
+        String foreign = new PersonalDataCipher("", SECRET_B).encrypt("110123456789");
+
+        assertThatThrownBy(() -> current.decrypt(foreign)).isInstanceOf(IllegalStateException.class);
+        assertThat(current.decryptOrNull(foreign)).isNull();
+        assertThat(current.decryptOrNull(null)).isNull();
+        assertThat(current.decryptOrNull(current.encrypt("110123456789"))).isEqualTo("110123456789");
     }
 }

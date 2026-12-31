@@ -35,6 +35,9 @@ public class RegisterRequest {
     @Schema(description = "[선택] 광고성 정보 수신 동의", example = "true", nullable = true)
     private Boolean marketingAgree; // 선택사항
 
+    @Schema(description = "[선택] 마케팅 목적의 개인정보 수집 및 이용 동의 — 보내지 않으면 미동의", example = "true", nullable = true)
+    private Boolean marketingPrivacyAgree;
+
     @Schema(description = "기기 플랫폼 (선택) — WEB 이면 리프레시 토큰을 바디 대신 httpOnly 쿠키로 내린다. 앱은 보내지 않아도 된다",
             example = "WEB", nullable = true)
     private String platform;

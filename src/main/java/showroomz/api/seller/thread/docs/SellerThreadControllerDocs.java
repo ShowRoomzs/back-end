@@ -271,7 +271,11 @@ public interface SellerThreadControllerDocs {
             summary = "메시지 전송",
             description = "clientMessageId는 FE가 발급한 멱등키다. 같은 키로 재전송하면 신규 저장 대신 " +
                     "기존 메시지를 200으로 반환한다(§13-10) — 신규 전송은 201.\n\n" +
-                    "**권한:** SELLER(본인 마켓 스레드만, 휴면 스레드는 작성 불가)"
+                    "**권한:** SELLER(본인 마켓 스레드만, 휴면 스레드는 작성 불가)" +
+                    "\n\n" +
+                    "**운영팀 채널의 요청(68 계획 AJ-51)** — 다른 화면에서 들어온 글이면 `requestType`과 대상(`targetType` · `targetId`)을 함께 보낸다. " +
+                    "요청 이름에 맞는 종류이고 내 것이어야 한다(400 `MESSAGE_REQUEST_TARGET_INVALID`). " +
+                    "카드에 답하는 글이면 `replyToMessageId`를 보낸다(400 `MESSAGE_REPLY_TARGET_INVALID`). 둘을 함께 보내거나 운영팀 채널이 아니면 400이다."
     )
     @ApiResponses(value = {
             @ApiResponse(

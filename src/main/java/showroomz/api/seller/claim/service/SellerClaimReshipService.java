@@ -126,7 +126,7 @@ public class SellerClaimReshipService {
         Long marketId = scope.market().getId();
         List<OrderClaim> claims = request.claimIds() != null && !request.claimIds().isEmpty()
                 ? claimRepository.findOwnedByIds(marketId, new LinkedHashSet<>(request.claimIds())).stream()
-                .filter(claim -> claim.getStatus() == ClaimStatus.RESHIP_READY).toList()
+                .filter(claim -> claim.getStatus() == ClaimStatus.RESHIP_READY && !claim.isReshipHeldByDispute()).toList()
                 : claimRepository.findReshipReady(marketId,
                 PageRequest.of(0, orderProperties.getPurchaseOrderMaxGroups()));
         if (claims.isEmpty()) {
@@ -303,6 +303,9 @@ public class SellerClaimReshipService {
             } else if (claim.getStatus() != ClaimStatus.RESHIP_READY) {
                 code = "NOT_RESHIP_READY";
                 message = "재발송 대기 상태가 아닙니다.";
+            } else if (claim.isReshipHeldByDispute()) {
+                code = "HELD_BY_DISPUTE";
+                message = showroomz.global.error.exception.ErrorCode.CLAIM_RESHIP_HELD_BY_DISPUTE.getMessage();
             } else if (raw.trackingNumber().isEmpty()) {
                 code = "TRACKING_REQUIRED";
                 message = "송장번호를 입력해 주세요.";

@@ -81,7 +81,8 @@ public class SettingService {
                     on ? agreedAt : null));
         }
         return new NotificationSettingResponse(followPostPushAgree, user.isMarketingAgree(),
-                user.getMarketingAgreeChangedAt(), followGroupBuy, ending, toggles);
+                user.getMarketingAgreeChangedAt(), followGroupBuy, ending, toggles,
+                user.isMarketingPrivacyAgree(), user.getMarketingPrivacyAgreeChangedAt());
     }
 
     /**
@@ -115,12 +116,17 @@ public class SettingService {
                         .agreed(on)
                         .build());
                 results.add(toggle.getLabel() + (on ? " 수신에 동의" : " 수신을 철회"));
-                // 「혜택 · 이벤트」는 마케팅 동의 문서의 동의 · 철회다 — 시행 중인 문서 · 버전을 함께 남긴다(통합 요청 C2).
+                // 「혜택 · 이벤트」는 광고성 정보 수신 동의 문서의 동의 · 철회다 — 시행 중인 문서 · 버전을 함께 남긴다(통합 요청 C2).
                 if (toggle == NotificationToggle.BENEFIT) {
                     termsConsentRecorder.record(TermsTarget.USER, user.getId(), TermsConsentContext.MARKETING_SETTING, null,
-                            Map.of(TermsType.MARKETING_CONSENT, on), now);
+                            Map.of(TermsType.ADVERTISING_CONSENT, on), now);
                 }
             }
+        }
+        // 마케팅 목적의 개인정보 이용 동의 · 철회(1226 AF-53) — 푸시 수신이 아니라 토글 · 수신 결과 통지와 묶지 않는다.
+        if (request.getMarketingPrivacyAgree() != null && user.updateMarketingPrivacyAgree(request.getMarketingPrivacyAgree(), now)) {
+            termsConsentRecorder.record(TermsTarget.USER, user.getId(), TermsConsentContext.MARKETING_SETTING, null,
+                    Map.of(TermsType.MARKETING_CONSENT, request.getMarketingPrivacyAgree()), now);
         }
         // 처리 결과 통지(정보통신망법 §50 ④ · C15 「처리 결과를 알림으로 알려드려요」) — 한 번에 바꾼 토글은 한 건으로.
         if (!results.isEmpty() && notificationPublisher != null) {

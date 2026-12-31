@@ -32,7 +32,7 @@ public class AdminContractAccess {
     }
 
     public void requireConclusionPermission(Long operatorId) {
-        // 최고관리자 한정 정책 확정 시 이 지점에서 역할을 추가로 검사한다.
+        // 최고관리자 = ADMIN(67 계획 D1)이라 추가 역할 검사는 없다.
         operatorName(operatorId);
     }
 

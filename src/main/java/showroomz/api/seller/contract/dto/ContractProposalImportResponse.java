@@ -11,8 +11,8 @@ public record ContractProposalImportResponse(
         Long creatorId,
         String showroomName,
         @Schema(description = "계약 칸 값 — version 은 비어 있다(화면이 들고 있는 값으로 PUT)") ContractUpdateRequest values,
-        @Schema(description = "공구 기간을 비운 이유: DAYS_ONLY(제안서가 일수만) · LEAD_TIME(시작일이 오늘 + 7일보다 앞) · null", nullable = true)
-        String periodClearedReason,
+        @Schema(description = "제안서의 희망 공구 기간 — 글이라 칸에 넣지 않고 보여 주기만 한다. 공구 시작 · 종료는 직접 고른다",
+                example = "1월 12일 ~ 1월 18일 (7일)", nullable = true) String proposalPeriodText,
         @Schema(description = "지금 상품 상태로 돌린 하드 검증 — 진열에서 내려간 상품 · 정가 < 공구가 등. 빈 칸(REQUIRED)은 빼고 내린다")
         List<ContractViolation> violations
 ) {

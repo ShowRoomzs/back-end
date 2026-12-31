@@ -1,5 +1,6 @@
 package showroomz.api.common.product.service;
 
+import java.time.Instant;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -100,12 +101,18 @@ public class ProductProcessingHistoryService {
                 product,
                 ProductProcessingHistoryType.HIDDEN,
                 previousStatus,
-                ProductDisplayStatus.HIDDEN,
+                product.getDisplayStatus(),
                 hideReasonType,
                 hideDetail,
                 null,
                 processedBy
         );
+    }
+
+    /** 재검토 뒤 미진열 유지(1226 AG-2). */
+    public void recordHideKept(Product product, ProductDisplayStatus previousStatus, Long processedBy) {
+        record(product, ProductProcessingHistoryType.HIDE_KEPT, previousStatus, product.getDisplayStatus(),
+                product.getHideReasonType(), product.getHideDetail(), null, processedBy);
     }
 
     public void recordRedisplayed(Product product, ProductDisplayStatus previousStatus, Long processedBy) {
@@ -161,19 +168,26 @@ public class ProductProcessingHistoryService {
     }
 
     /**
-     * 브랜드 요청이 아닌 사유로 미진열된 상품이면 재검토 대기로 전환한다.
+     * 운영자가 미진열한(HIDDEN) 상품이면 재검토 대기로 전환한다. 브랜드 요청 미진열은 HIDE_REQUEST 라 해당하지 않는다(AG-3).
+     * 사유가 비어 있는 옛 미진열도 전환한다 — 브랜드가 직접 다시 진열할 수 없어, 검토로 올리지 않으면 풀 길이 없다.
      * 이력은 호출측에서 상품 정보 수정/재고 수정으로 기록한다.
      * @return 상태가 변경되었으면 true
      */
     public boolean moveToPendingReviewIfNeeded(Product product) {
+        if (product.getDisplayStatus() == ProductDisplayStatus.PENDING_REVIEW) {
+            // 재검토를 기다리는 동안 또 고쳤다 — 기한은 마지막으로 고친 날부터다(1226 AG-2).
+            product.setBrandEditedAt(Instant.now());
+            return false;
+        }
         if (product.getDisplayStatus() != ProductDisplayStatus.HIDDEN) {
             return false;
         }
         ProductHideReasonType reason = product.getHideReasonType();
-        if (reason == null || !reason.triggersPendingReviewOnBrandEdit()) {
+        if (reason != null && !reason.triggersPendingReviewOnBrandEdit()) {
             return false;
         }
         product.setDisplayStatus(ProductDisplayStatus.PENDING_REVIEW);
+        product.setBrandEditedAt(Instant.now());
         return true;
     }
 
@@ -185,17 +199,18 @@ public class ProductProcessingHistoryService {
     }
 
     /**
-     * 미진열(HIDDEN) 상태일 때만 가장 최근 미진열 이력을 반환합니다.
+     * 미진열(HIDDEN · HIDE_REQUEST) · 재검토 대기(PENDING_REVIEW) 상태일 때만 가장 최근 미진열 이력을 반환합니다.
      */
     @Transactional(readOnly = true)
     public ProductProcessingHistoryDto.LatestHideInfo getLatestHideInfo(Product product) {
-        if (product == null || product.getDisplayStatus() != ProductDisplayStatus.HIDDEN) {
+        if (product == null || product.getDisplayStatus() == ProductDisplayStatus.DISPLAY) {
             return null;
         }
 
         return historyRepository
-                .findFirstByProduct_ProductIdAndHistoryTypeOrderByCreatedAtDesc(
-                        product.getProductId(), ProductProcessingHistoryType.HIDDEN)
+                .findFirstByProduct_ProductIdAndHistoryTypeInOrderByCreatedAtDescIdDesc(product.getProductId(),
+                        List.of(ProductProcessingHistoryType.HIDDEN, ProductProcessingHistoryType.HIDE_KEPT,
+                                ProductProcessingHistoryType.HIDE_REQUESTED))
                 .map(this::toLatestHideInfo)
                 .orElseGet(() -> {
                     if (product.getHideReasonType() == null && !StringUtils.hasText(product.getHideDetail())) {
@@ -256,7 +271,7 @@ public class ProductProcessingHistoryService {
             Map<Long, Seller> processors
     ) {
         ProductProcessingHistoryDto.HideReason hideReason = null;
-        if (history.getHistoryType() == ProductProcessingHistoryType.HIDDEN
+        if (isOperatorHide(history)
                 && history.getHideReasonType() != null) {
             hideReason = ProductProcessingHistoryDto.HideReason.builder()
                     .reasonType(history.getHideReasonType())
@@ -294,12 +309,17 @@ public class ProductProcessingHistoryService {
         if (processor == null) {
             return null;
         }
-        if (history.getHistoryType() == ProductProcessingHistoryType.HIDDEN) {
+        if (isOperatorHide(history)) {
             return StringUtils.hasText(processor.getEmail()) ? processor.getEmail() : null;
         }
         if (StringUtils.hasText(processor.getName())) {
             return processor.getName() + " 운영자";
         }
         return null;
+    }
+
+    private static boolean isOperatorHide(ProductProcessingHistory history) {
+        return history.getHistoryType() == ProductProcessingHistoryType.HIDDEN
+                || history.getHistoryType() == ProductProcessingHistoryType.HIDE_KEPT;
     }
 }

@@ -263,7 +263,7 @@ class SellerWithdrawalIntegrationTest extends AdminBrandTestSupport {
     }
 
     @Test
-    @DisplayName("WD-12 · WD-13 (D-1) 브랜드 몫 지급 완료 · 인플루언서 몫만 보류 · 분배 실패 — 조건 ④ 0 · 신청 201 · 어드민 승인 200")
+    @DisplayName("WD-12 · WD-13 (D-1) 브랜드 몫 지급 완료 · 인플루언서 몫만 보류 · 지급 실패 — 조건 ④ 0 · 신청 201 · 어드민 승인 200")
     void brandShareOnlyCounts() throws Exception {
         BrandFixture.Brand owner = cleanBrand("몫기준");
         Settlement blocked = settlementOf(owner, SettlementStatus.PAYOUT_SCHEDULED);

@@ -70,6 +70,8 @@ class SellerOrderCommandServiceTrackerTest {
     @Mock private ShipmentExcelParser excelParser;
     @Mock private DeliveryTrackerPort tracker;
     @Mock private OrderProperties orderProperties;
+    @Mock private showroomz.domain.order.repository.OrderShipmentRepository shipmentRepository;
+    @Mock private showroomz.domain.order.service.OrderShipmentService shipmentService;
 
     @InjectMocks private SellerOrderCommandService service;
 
@@ -81,6 +83,16 @@ class SellerOrderCommandServiceTrackerTest {
         ReflectionTestUtils.setField(market, "id", MARKET_ID);
         scope = new SellerScope(SELLER_ID, market);
         when(accessGuard.resolve(EMAIL)).thenReturn(scope);
+        // 송장 한 장 = 하위주문 전체(AH-15) — 전체 전이 함수의 결과대로 등록 · 거부한다.
+        org.mockito.Mockito.lenient().when(shipmentService.register(anyLong(), anyLong(), any(), any(), anyString(), any(), any()))
+                .thenAnswer(invocation -> {
+                    java.util.function.IntSupplier full = invocation.getArgument(6);
+                    return full.getAsInt() == 1
+                            ? new showroomz.domain.order.service.OrderShipmentService.Registration(
+                                    showroomz.domain.order.service.OrderShipmentService.Outcome.ALL_SHIPPED, null, null, List.of(1))
+                            : new showroomz.domain.order.service.OrderShipmentService.Registration(
+                                    showroomz.domain.order.service.OrderShipmentService.Outcome.REJECTED, "STATE_CHANGED", null, List.of());
+                });
     }
 
     @Test
@@ -111,7 +123,7 @@ class SellerOrderCommandServiceTrackerTest {
         BatchActionResponse response = service.registerShipments(EMAIL, register("1234-5678-9012"));
 
         assertThat(response.succeeded()).isEqualTo(1);
-        verify(fulfillmentService).appendHistory(eq(GROUP_ID), eq(FulfillmentEventType.INVOICE_REGISTERED),
+        verify(fulfillmentService).appendShipmentHistory(eq(GROUP_ID), any(), eq(FulfillmentEventType.INVOICE_REGISTERED),
                 eq(FulfillmentActorType.SELLER), eq(SELLER_ID), eq("CJ대한통운 123456789012"), any());
     }
 
@@ -125,7 +137,7 @@ class SellerOrderCommandServiceTrackerTest {
 
         service.registerShipments(EMAIL, register("123456789012"));
 
-        verify(fulfillmentService).appendHistory(eq(GROUP_ID), eq(FulfillmentEventType.INVOICE_REGISTERED),
+        verify(fulfillmentService).appendShipmentHistory(eq(GROUP_ID), any(), eq(FulfillmentEventType.INVOICE_REGISTERED),
                 eq(FulfillmentActorType.SELLER), eq(SELLER_ID), eq("CJ대한통운 123456789012 · 형식 검증 생략(연동 전)"),
                 any());
     }

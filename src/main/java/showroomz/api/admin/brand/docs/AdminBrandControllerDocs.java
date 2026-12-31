@@ -36,7 +36,7 @@ public interface AdminBrandControllerDocs {
               },
               "pendingChips": [
                 { "key": "SHIP_OVERDUE", "label": "발송 기한 경과", "tone": "WARNING", "count": 2, "target": "ORDERS", "threadId": null },
-                { "key": "OPERATOR_THREAD_UNREAD", "label": "운영팀 스레드 미확인", "tone": "WARNING", "count": 1, "target": "THREAD", "threadId": 812 }
+                { "key": "OPERATOR_THREAD_UNREAD", "label": "운영팀 채널 답변", "tone": "WARNING", "count": 1, "target": "THREAD", "threadId": 812 }
               ],
               "withdrawalReview": null,
               "histories": {
@@ -56,9 +56,11 @@ public interface AdminBrandControllerDocs {
 
                     - `tab`: `ALL`(기본) · `ACTIVE`(휴면 포함) · `SUSPENDED` · `WITHDRAWAL_PENDING` · `WITHDRAWN` — **건수가 서로 겹치지 않습니다**.
                       탈퇴 승인 대기 행은 활성 · 정지 탭에서 빠지고(정지 중에 신청했어도 대기 탭), 원래 상태는 `memberStatus` 에 그대로 있습니다.
-                    - **전체 탭은 탈퇴 승인 대기 행이 맨 위에 고정**되고(고정 행끼리는 아래 정렬), 그 밖은 `sort` 를 따릅니다.
-                    - `keyword`: `BRD-`로 시작하면 회원번호 정확 일치(접두사 뒤가 숫자가 아니면 0건) · 그 외 브랜드명 부분 일치
-                    - `sort`: `RECENT_JOINED`(기본 · 가입 최신순) · `MEMBER_NO`(회원번호순 · 옛 값 `BRAND_NO` 도 받는다)
+                    - 순서는 쪽을 나누기 전에 전체를 정렬합니다. 탈퇴한 회원은 어떤 정렬에서도 맨 아래이고, 값이 같으면 최근 가입 순입니다.
+                    - `keyword`: 회원번호는 정확 일치(접두사 뒤가 숫자가 아니면 0건), 그 밖은 아래 파라미터 설명의 여러 축을 한꺼번에 부분 일치로 찾습니다.
+                    - `sort`: `TODO_FIRST`(기본) — 기한이 지난 운영팀 할 일 → 기한이 남은 운영팀 할 일 → 기한 없는 운영팀 할 일(지급 실패 먼저) → 브랜드가 할 일만 → 할 일 없음.
+                    - 행의 할 일: `topTodo`(가장 급한 하나) · `otherTodoCount`(나머지 건수 합 — 「외 N건」) · 진행 중 공구 수 · `unsettledAmount`(미정산액). 상세의 할 일과 같은 집계입니다.
+                      `topTodo.target` 화면의 목록 API 에 `query` 를 그대로 붙이면 그 회원의 건으로 좁혀지고, 1건이면 `targetId` 가 그 건입니다.
                     - 행: `managerContact`(마스킹하지 않음) · `connectedCreatorCount`(연결중 쌍) · 표시 상태 `listStatus` · `listStatusLabel` · `listStatusTone`
                     - `summary` 는 탭 5종 건수(모두 검색어 범위)이고, 대기 탭에서만 `longestPendingDays`(「최장 대기 N일」 · 24시간 단위)가 있습니다.
 
@@ -82,7 +84,11 @@ public interface AdminBrandControllerDocs {
                                           "memberStatus": "ACTIVE", "memberStatusLabel": "활성", "withdrawalPending": false,
                                           "withdrawalRequestedAt": null,
                                           "listStatus": "ACTIVE", "listStatusLabel": "활성", "listStatusTone": "SUCCESS",
-                                          "connectedCreatorCount": 14, "joinedAt": "2026-07-28T15:20:00", "lastLoginAt": "2026-10-01T18:40:00" }
+                                          "connectedCreatorCount": 14, "joinedAt": "2026-07-28T15:20:00", "lastLoginAt": "2026-10-01T18:40:00",
+                                          "topTodo": { "key": "GROUP_BUY_OPEN_REVIEW", "label": "공구 오픈 승인", "actor": "OPERATOR", "tone": "WARNING",
+                                                       "count": 1, "dueAt": "2026-10-20T23:59:59", "overdue": false, "target": "GROUP_BUYS",
+                                                       "targetId": 512, "query": { "queue": "OPEN_REVIEW", "marketId": "39" }, "threadId": null },
+                                          "otherTodoCount": 2, "ongoingGroupBuyCount": 1, "unsettledAmount": 1240000 }
                                       ],
                                       "pageInfo": { "currentPage": 1, "totalPages": 1, "totalResults": 2, "limit": 20, "hasNext": false },
                                       "summary": { "total": 8, "active": 4, "suspended": 1, "withdrawalPending": 2, "withdrawn": 1,
@@ -97,10 +103,12 @@ public interface AdminBrandControllerDocs {
     AdminBrandDto.ListResponse list(@Parameter(description = "탭 — ALL(기본) · ACTIVE(휴면 포함) · SUSPENDED · WITHDRAWAL_PENDING · WITHDRAWN",
                                             example = "ALL")
                                     AdminMemberListTab tab,
-                                    @Parameter(description = "`BRD-1042`(회원번호 정확 일치) 또는 브랜드명(부분 일치)", example = "코코")
+                                    @Parameter(description = "`BRD-1042`(회원번호 정확 일치) 또는 브랜드명 · 담당자 이름 · 담당자 연락처 · 사업자등록번호(부분 일치 · 하이픈과 띄어쓰기 무시). 탈퇴한 브랜드는 브랜드명과 번호로만", example = "코코")
                                     String keyword,
-                                    @Parameter(description = "정렬 — RECENT_JOINED(기본) · MEMBER_NO(옛 값 BRAND_NO 도 받는다)",
-                                            example = "RECENT_JOINED")
+                                    @Parameter(description = "정렬 — TODO_FIRST(기본 · 확인할 일 먼저) · ACTIVE_GROUP_BUYS(진행 중 공구 많은 순) · UNSETTLED_AMOUNT(미정산액 많은 순) · "
+                              + "LEAST_RECENT_LOGIN(오래 미접속 순) · RECENT_JOINED(최근 가입 순) · NAME(브랜드 이름 순). 탈퇴한 회원은 항상 맨 아래. "
+                              + "MEMBER_NO 는 옛 값",
+                                            example = "TODO_FIRST")
                                     AdminMemberListSort sort,
                                     @ParameterObject PagingRequest paging);
 
@@ -177,7 +185,7 @@ public interface AdminBrandControllerDocs {
                                       },
                                       "memos": { "items": [
                                         { "memoId": 9, "authorName": "김운영", "content": "탈퇴 신청 — 9월 정산 지급 완료 확인 후 승인 예정",
-                                          "createdAt": "2026-10-15T10:00:00", "modifiedAt": null, "editable": true } ], "total": 2 }
+                                          "createdAt": "2026-10-15T10:00:00", "mine": true } ], "total": 2 }
                                     }
                                     """))),
             @ApiResponse(responseCode = "404", description = "MARKET_NOT_FOUND — 없거나 입점이 끝나지 않은 브랜드",
@@ -419,7 +427,7 @@ public interface AdminBrandControllerDocs {
 
     @Operation(summary = "관리자 메모 목록",
             description = """
-                    최신순 · 브랜드 비노출. `editable` = 요청 운영자가 작성자 본인 ∧ 작성 24시간 이내 ∧ 탈퇴 계정 아님. `modifiedAt` 이 있으면 「수정됨」.
+                    최신순 · 브랜드 비노출. `mine` = 요청 운영자가 쓴 메모. 메모는 저장하면 아무도 고치거나 지울 수 없다(AF-59).
 
                     **권한:** ADMIN
                     """)
@@ -430,9 +438,9 @@ public interface AdminBrandControllerDocs {
                                     {
                                       "content": [
                                         { "memoId": 9, "authorName": "김운영", "content": "탈퇴 신청 — 9월 정산 지급 완료 확인 후 승인 예정",
-                                          "createdAt": "2026-10-15T10:00:00", "modifiedAt": null, "editable": true },
+                                          "createdAt": "2026-10-15T10:00:00", "mine": true },
                                         { "memoId": 4, "authorName": "박운영", "content": "배송 지연 2회 — 다음 지연 시 정지 검토",
-                                          "createdAt": "2026-09-02T13:00:00", "modifiedAt": "2026-09-02T15:10:00", "editable": false }
+                                          "createdAt": "2026-09-02T13:00:00", "mine": false }
                                       ],
                                       "pageInfo": { "currentPage": 1, "totalPages": 1, "totalResults": 2, "limit": 20, "hasNext": false }
                                     }
@@ -462,7 +470,7 @@ public interface AdminBrandControllerDocs {
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = AdminBrandDto.Memo.class),
                             examples = @ExampleObject(value = """
                                     { "memoId": 9, "authorName": "김운영", "content": "탈퇴 신청 — 9월 정산 지급 완료 확인 후 승인 예정",
-                                      "createdAt": "2026-10-15T10:00:00", "modifiedAt": null, "editable": true }
+                                      "createdAt": "2026-10-15T10:00:00", "mine": true }
                                     """))),
             @ApiResponse(responseCode = "400", description = "빈 내용 · 300자 초과 — INVALID_INPUT",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))),
@@ -474,65 +482,6 @@ public interface AdminBrandControllerDocs {
     AdminBrandDto.Memo createMemo(@Parameter(description = "마켓 ID", required = true, example = "42") Long marketId,
                                   AdminBrandDto.MemoRequest request,
                                   @Parameter(hidden = true) UserPrincipal principal);
-
-    @Operation(summary = "관리자 메모 수정",
-            description = """
-                    작성자 본인만 · 작성 후 24시간 이내만 고칠 수 있습니다. 저장하면 `modifiedAt` 이 채워지고 처리 이력에 「관리자 메모 수정」이 남습니다.
-
-                    **권한:** ADMIN
-                    """)
-    @io.swagger.v3.oas.annotations.parameters.RequestBody(required = true,
-            content = @Content(mediaType = "application/json",
-                    schema = @Schema(implementation = AdminBrandDto.MemoRequest.class),
-                    examples = @ExampleObject(value = """
-                            { "content": "탈퇴 신청 — 9월 정산 지급 완료(10.15) 확인, 승인 진행" }
-                            """)))
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "수정 성공",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = AdminBrandDto.Memo.class))),
-            @ApiResponse(responseCode = "400", description = "빈 내용 · 300자 초과",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))),
-            @ApiResponse(responseCode = "403", description = "작성자 아님 · 24시간 경과",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class),
-                            examples = {
-                                    @ExampleObject(name = "작성자 아님", value = """
-                                            { "code": "BRAND_MEMO_NOT_AUTHOR", "message": "작성자만 수정·삭제할 수 있습니다." }
-                                            """),
-                                    @ExampleObject(name = "24시간 경과", value = """
-                                            { "code": "BRAND_MEMO_EDIT_WINDOW_CLOSED", "message": "작성 후 24시간이 지난 메모는 수정·삭제할 수 없습니다." }
-                                            """)
-                            })),
-            @ApiResponse(responseCode = "404", description = "메모 없음 · 다른 브랜드의 메모 — BRAND_MEMO_NOT_FOUND",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class),
-                            examples = @ExampleObject(value = """
-                                    { "code": "BRAND_MEMO_NOT_FOUND", "message": "존재하지 않는 메모입니다." }
-                                    """))),
-            @ApiResponse(responseCode = "409", description = "탈퇴 브랜드 — BRAND_WITHDRAWN",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class)))
-    })
-    AdminBrandDto.Memo updateMemo(@Parameter(description = "마켓 ID", required = true, example = "42") Long marketId,
-                                  @Parameter(description = "메모 ID", required = true, example = "9") Long memoId,
-                                  AdminBrandDto.MemoRequest request,
-                                  @Parameter(hidden = true) UserPrincipal principal);
-
-    @Operation(summary = "관리자 메모 삭제",
-            description = """
-                    수정과 같은 조건(작성자 본인 · 24시간 이내 · 탈퇴 계정 아님). 삭제된 메모는 목록에서 빠지고, 처리 이력에 「관리자 메모 삭제」가 남습니다.
-
-                    **권한:** ADMIN
-                    """)
-    @ApiResponses({
-            @ApiResponse(responseCode = "204", description = "삭제 성공"),
-            @ApiResponse(responseCode = "403", description = "작성자 아님(BRAND_MEMO_NOT_AUTHOR) · 24시간 경과(BRAND_MEMO_EDIT_WINDOW_CLOSED)",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))),
-            @ApiResponse(responseCode = "404", description = "BRAND_MEMO_NOT_FOUND",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))),
-            @ApiResponse(responseCode = "409", description = "탈퇴 브랜드 — BRAND_WITHDRAWN",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class)))
-    })
-    ResponseEntity<Void> deleteMemo(@Parameter(description = "마켓 ID", required = true, example = "42") Long marketId,
-                                    @Parameter(description = "메모 ID", required = true, example = "9") Long memoId,
-                                    @Parameter(hidden = true) UserPrincipal principal);
 
     @Operation(summary = "연결 인플루언서 전체",
             description = """
@@ -567,7 +516,7 @@ public interface AdminBrandControllerDocs {
                     `detailRequired=true` 인 항목(기타)을 고르면 상세 · 안내 입력란이 필수가 됩니다. 인플루언서 상세의 같은 API 와 같은 모양입니다.
 
                     `suspensionTerm` — 정지 모달 미리보기(1021 7-2): 「이의 신청 기한 · 통지 후 `appealBusinessDays`영업일 이상 · `appealDeadlineAt`까지」
-                    (응답 시각 기준 · 공휴일 반영) · 「소명 검토 · 접수 후 `appealReviewBusinessDays`영업일」(미정이면 null → 「[정책값 미정]」).
+                    (응답 시각 기준 · 공휴일 반영).
                     저장 값은 정지 응답의 `term.appealDeadlineAt` 입니다.
 
                     **권한:** ADMIN
@@ -596,7 +545,7 @@ public interface AdminBrandControllerDocs {
                                         { "code": "UNSETTLED", "label": "진행 중 정산 잔존", "detailRequired": false, "holdsPayout": null },
                                         { "code": "OTHER", "label": "기타(직접 입력)", "detailRequired": true, "holdsPayout": null }
                                       ],
-                                      "suspensionTerm": { "appealBusinessDays": 3, "appealDeadlineAt": "2026-10-22T23:59:59", "appealReviewBusinessDays": null }
+                                      "suspensionTerm": { "appealBusinessDays": 3, "appealDeadlineAt": "2026-10-22T23:59:59" }
                                     }
                                     """))),
             @ApiResponse(responseCode = "401", description = "인증 실패",

@@ -3,6 +3,7 @@ package showroomz.api.seller.contract;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import showroomz.api.seller.contract.dto.ContractUpdateRequest;
+import showroomz.domain.common.type.SampleFeeType;
 import showroomz.domain.connection.entity.Connection;
 import showroomz.domain.contract.entity.ContractHistory;
 import showroomz.domain.contract.type.ContractEventType;
@@ -413,6 +414,29 @@ class SellerContractValidationIntegrationTest extends SellerContractTestSupport 
         validate(contractId)
                 .andExpect(jsonPath("$.canSubmit").value(true))
                 .andExpect(jsonPath("$.warnings[?(@.code == 'W6')].message", hasItem(containsString("1,000,001원"))));
+    }
+
+    @Test
+    @DisplayName("샘플 비용(AK-91) — 보내지 않으면 무료, 유료인데 금액이 없으면 검토 요청을 막고, 제공 안 함이면 비운다")
+    void sampleFee() throws Exception {
+        long contractId = createDraft();
+        String saved = saveOk(contractId, validForm(0L).sample(true, "본품 1개"));
+        assertThat(readString(saved, "$.content.sampleFeeType")).isEqualTo("FREE");
+        assertThat(readLong(saved, "$.content.sampleFee")).isZero();
+
+        saved = saveOk(contractId, validForm(readLong(saved, "$.version")).sample(true, "본품 1개").sampleFee(SampleFeeType.PAID, 0));
+        assertThat(readString(saved, "$.content.sampleFeeType")).isEqualTo("PAID");
+        validate(contractId)
+                .andExpect(jsonPath("$.canSubmit").value(false))
+                .andExpect(jsonPath("$.hardViolations[?(@.code == 'SAMPLE_FEE_REQUIRED')].field", hasItem("sampleFee")));
+
+        saved = saveOk(contractId, validForm(readLong(saved, "$.version")).sample(true, "본품 1개").sampleFee(SampleFeeType.PAID, 30_000));
+        assertThat(readLong(saved, "$.content.sampleFee")).isEqualTo(30_000);
+        validate(contractId).andExpect(jsonPath("$.canSubmit").value(true));
+
+        saveOk(contractId, validForm(readLong(saved, "$.version")).sample(false, null).sampleFee(SampleFeeType.PAID, 30_000));
+        validate(contractId).andExpect(jsonPath("$.canSubmit").value(true));
+        assertThat(contractRepository.findById(contractId).orElseThrow().getSampleFee()).isNull();
     }
 
     @Test

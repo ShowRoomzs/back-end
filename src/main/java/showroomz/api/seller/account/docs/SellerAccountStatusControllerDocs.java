@@ -44,8 +44,7 @@ public interface SellerAccountStatusControllerDocs {
                                                   "endsOn": "2026-10-14",
                                                   "autoReleaseAt": "2026-10-15T00:00:00",
                                                   "periodDays": 7,
-                                                  "appealDeadlineAt": "2026-10-14T23:59:59",
-                                                  "appealReviewBusinessDays": null
+                                                  "appealDeadlineAt": "2026-10-14T23:59:59"
                                                 }
                                               },
                                               "withdrawalPending": false

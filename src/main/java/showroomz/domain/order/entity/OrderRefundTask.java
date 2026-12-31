@@ -138,6 +138,36 @@ public class OrderRefundTask extends BaseTimeEntity {
     @Column(name = "transferred_by")
     private Long transferredBy;
 
+    /** 환불계좌 (다시) 요청(68 계획 · AH-32) — 마지막 요청 시각. 송금 기한은 그 뒤 계좌를 받은 날 + 3영업일. */
+    @Column(name = "account_requested_at")
+    private LocalDateTime accountRequestedAt;
+
+    /** 다시 요청한 사유 — 처음 요청은 null. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "account_request_reason", length = 32)
+    private showroomz.domain.order.type.RefundAccountRequestReason accountRequestReason;
+
+    /** 요청 뒤 보낸 알림 수 — 처음 것을 더해 3번까지(7일 간격). */
+    @Column(name = "account_notice_count", nullable = false)
+    private int accountNoticeCount;
+
+    @Column(name = "account_last_noticed_at")
+    private LocalDateTime accountLastNoticedAt;
+
+    /** 환불계좌 다시 요청(AH-32) — 알림 회차를 새로 센다(이 요청이 1회째). */
+    public void requestAccount(showroomz.domain.order.type.RefundAccountRequestReason reason, LocalDateTime now) {
+        this.accountRequestedAt = now;
+        this.accountRequestReason = reason;
+        this.accountNoticeCount = 1;
+        this.accountLastNoticedAt = now;
+    }
+
+    /** 재알림 한 번(AH-32 ②). */
+    public void noticeAccountAgain(LocalDateTime now) {
+        this.accountNoticeCount++;
+        this.accountLastNoticedAt = now;
+    }
+
     @Builder
     public OrderRefundTask(OrderDeliveryGroup deliveryGroup, Order order, RefundTaskSource source, Long sourceId,
                            Integer refundAmount, RefundTaskOrigin origin, String paymentId,

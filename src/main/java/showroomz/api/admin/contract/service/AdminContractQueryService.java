@@ -1,5 +1,7 @@
 package showroomz.api.admin.contract.service;
 
+import showroomz.domain.contract.entity.ContractTerminationRequest;
+import showroomz.domain.common.AdminDuePolicy;
 import showroomz.api.common.sanction.SanctionHoldView;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
@@ -23,6 +25,7 @@ import java.util.*;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class AdminContractQueryService {
+    private final AdminDuePolicy duePolicy;
     private final AdminContractAccess access;
     private final AdminContractRepository adminContracts;
     private final ContractRepository contracts;
@@ -39,18 +42,46 @@ public class AdminContractQueryService {
     private final MessageThreadRepository threads;
     private final showroomz.domain.groupbuy.repository.GroupBuyRepository groupBuys;
 
-    public PageResponse<ListItem> list(AdminContractTab tab, AdminContractQueue queue, String keyword,
+    public PageResponse<ListItem> list(AdminContractTab tab, AdminContractQueue queue, String keyword, Long marketId, Long creatorId,
                                        AdminContractSort sort, Pageable page) {
-        var result = adminContracts.search(tab, queue, keyword, sort, page, LocalDateTime.now());
+        var result = adminContracts.search(tab, queue, keyword, marketId, creatorId, sort, page, LocalDateTime.now());
         Map<Long, Integer> itemCounts = new HashMap<>();
         if (!result.isEmpty()) items.countByContractIds(result.map(Contract::getId).getContent())
                 .forEach(row -> itemCounts.put((Long) row[0], ((Long) row[1]).intValue()));
-        return PageResponse.of(result.map(c ->
-                new ListItem(c.getId(), c.getContractNumber(), c.getTitle(), c.getMarket().getMarketName(),
-                        c.getCreator() == null ? null : c.getCreator().getShowroomName(), itemCounts.getOrDefault(c.getId(), 0),
-                        c.getGroupBuyStartAt(), c.getGroupBuyEndAt(), c.getReviewRequestedAt(), c.getStatus(),
-                        c.getStatus().getLabel(), c.getStatus().getTone(),
-                        SanctionHoldView.forAdmin(c))));
+        LocalDateTime now = LocalDateTime.now();
+        var terminations = terminationRequests.findPendingByContractIds(result.map(Contract::getId).getContent());
+        // 공구 상태는 페이지 단위로 한 번에 읽는다(68 계획 · AG-24)
+        List<Long> groupBuyIds = result.getContent().stream().map(Contract::getGroupBuyId).filter(java.util.Objects::nonNull).toList();
+        Map<Long, showroomz.domain.groupbuy.type.GroupBuyStatus> groupBuyStatuses = new HashMap<>();
+        if (!groupBuyIds.isEmpty()) groupBuys.findAllById(groupBuyIds).forEach(g -> groupBuyStatuses.put(g.getId(), g.getStatus()));
+        return PageResponse.of(result.map(c -> {
+            var groupBuyStatus = c.getGroupBuyId() == null ? null : groupBuyStatuses.get(c.getGroupBuyId());
+            boolean closed = c.getStatus().isClosed() && c.getStatus() != ContractStatus.CONCLUDED;
+            LocalDateTime due = dueAt(c, terminations.get(c.getId()));
+            return new ListItem(c.getId(), c.getContractNumber(), c.getTitle(), c.getMarket().getMarketName(),
+                    c.getCreator() == null ? null : c.getCreator().getShowroomName(), itemCounts.getOrDefault(c.getId(), 0),
+                    c.getGroupBuyStartAt(), c.getGroupBuyEndAt(), c.getReviewRequestedAt(), c.getStatus(),
+                    c.getStatus().getLabel(), c.getStatus().getTone(),
+                    SanctionHoldView.forAdmin(c), due, AdminDuePolicy.isOverdue(due, now),
+                    groupBuyStatus == null ? null : groupBuyStatus.name(), groupBuyStatus == null ? null : groupBuyStatus.getLabel(),
+                    c.getEstablishedAt(), closed ? c.getStatus() : null, closed ? c.getStatus().getLabel() : null,
+                    closed ? c.getClosedAt() : null, terminations.containsKey(c.getId()));
+        }));
+    }
+
+    /**
+     * 이 계약에서 운영자가 할 일의 기한(1226 AF-3 · AG-16) — 해지 요청이 있으면 그 기한(공구 시작이 빠르면 시작 시각), 검토 대기는 제출 +
+     * 3영업일, 서명 진행 중은 서명 기한. 할 일이 없으면 null.
+     */
+    private LocalDateTime dueAt(Contract c, ContractTerminationRequest termination) {
+        if (termination != null) {
+            return duePolicy.terminationDueAt(termination.getRequestedAt(), c.getGroupBuyStartAt());
+        }
+        return switch (c.getStatus()) {
+            case REVIEW_PENDING -> duePolicy.reviewDueAt(c.getReviewRequestedAt());
+            case SIGNING -> c.getSignatureDeadlineAt();
+            default -> null;
+        };
     }
 
     public Summary summary() {
@@ -70,6 +101,28 @@ public class AdminContractQueryService {
         // 재발송 요청은 소통 스레드에서 끝난다 — 사이드바 「계약 관리」 배지 · 조치 필요 합에서 뺀다(01-contracts rev.8 ② · 58 계획 5-33)
         return new Summary(queues, tabs, queues.entrySet().stream().filter(e -> e.getKey() != AdminContractQueue.RESEND)
                 .mapToLong(Map.Entry::getValue).sum());
+    }
+
+    /** 기한이 있는 큐의 계약들 — 어드민 홈 할 일. 기한 계산은 목록 · 상세와 같은 {@link #dueAt}이다. */
+    public List<QueueItem> queueItems(AdminContractQueue queue, LocalDateTime now) {
+        List<Contract> rows = adminContracts.findInQueue(queue, now);
+        var terminations = queue == AdminContractQueue.TERMINATION
+                ? terminationRequests.findPendingByContractIds(rows.stream().map(Contract::getId).toList())
+                : Map.<Long, ContractTerminationRequest>of();
+        return rows.stream().map(c -> {
+            ContractTerminationRequest termination = terminations.get(c.getId());
+            LocalDateTime enteredAt = switch (queue) {
+                case SIGNATURE -> c.getSignatureDeadlineAt().minusHours(AdminContractRepository.SIGNATURE_CHECK_HOURS);
+                case TERMINATION -> termination == null ? null : termination.getRequestedAt();
+                default -> c.getReviewRequestedAt();
+            };
+            return new QueueItem(c.getId(), c.getTitle(), c.getMarket().getMarketName(),
+                    c.getCreator() == null ? null : c.getCreator().getShowroomName(), enteredAt, dueAt(c, termination));
+        }).toList();
+    }
+
+    public record QueueItem(Long contractId, String title, String brandName, String creatorName, LocalDateTime enteredAt,
+                            LocalDateTime dueAt) {
     }
 
     /** 큐에서 가장 오래 기다린 건의 기준 시각 — 어드민 홈 대기 행의 경과(55 계획서 A1). 비면 null. */
@@ -147,7 +200,19 @@ public class AdminContractQueryService {
                         ContractTerminationPolicy.isTerminable(c, c.getGroupBuyId() == null ? null
                                 : groupBuys.findById(c.getGroupBuyId()).orElse(null))),
                 history.stream().map(h -> new History(h.getEventType(), h.getActorType(), h.getActorId(), h.getActorDisplayName(), h.getDetail(), h.getOccurredAt())).toList(), c.getVersion(),
-                productNotices(id));
+                productNotices(id), warnings(c.getWarningFlags()));
+    }
+
+    /** 저장된 주의 항목(쉼표로 이은 코드)을 읽는다 — 모르는 코드는 건너뛴다(68 계획 · AG-17). */
+    static List<Warning> warnings(String flags) {
+        if (flags == null || flags.isBlank()) {
+            return List.of();
+        }
+        return java.util.Arrays.stream(flags.split("[,\\s]+")).filter(code -> !code.isBlank())
+                .flatMap(code -> java.util.Arrays.stream(showroomz.domain.contract.type.ContractWarningCode.values())
+                        .filter(w -> w.getCode().equalsIgnoreCase(code.trim())).limit(1))
+                .map(w -> new Warning(w.getCode(), w.getMessage()))
+                .toList();
     }
 
     private List<ProductNotice> productNotices(Long contractId) {
@@ -179,7 +244,7 @@ public class AdminContractQueryService {
         return terminationRequests.findPending(c.getId())
                 .map(r -> new TerminationRequestInfo(r.getId(), r.getRequesterType(), partyName(c, r.getRequesterType()),
                         r.getReasonCode().name(), r.getReasonCode().getLabel(), r.getMemo(), r.getRequestedAt(),
-                        r.getConsentCardId()))
+                        r.getConsentCardId(), dueAt(c, r), AdminDuePolicy.isOverdue(dueAt(c, r), LocalDateTime.now())))
                 .orElse(null);
     }
 

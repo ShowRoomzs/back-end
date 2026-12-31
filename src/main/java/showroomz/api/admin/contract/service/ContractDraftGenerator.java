@@ -7,6 +7,8 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 import showroomz.domain.contract.entity.Contract;
 import showroomz.domain.contract.entity.ContractDocument;
+import showroomz.domain.contract.entity.ContractDocumentHtml;
+import showroomz.domain.contract.repository.ContractDocumentHtmlRepository;
 import showroomz.domain.contract.repository.ContractDocumentRepository;
 import showroomz.domain.contract.repository.ContractRepository;
 import showroomz.domain.contract.service.ContractHistoryRecorder;
@@ -14,6 +16,8 @@ import showroomz.domain.contract.type.ContractActorType;
 import showroomz.domain.contract.type.ContractDocumentType;
 import showroomz.domain.contract.type.ContractEventType;
 import showroomz.domain.contract.type.ContractStatus;
+import showroomz.global.error.exception.BusinessException;
+import showroomz.global.error.exception.ErrorCode;
 import showroomz.global.utils.KstDates;
 
 import java.time.LocalDateTime;
@@ -41,6 +45,7 @@ public class ContractDraftGenerator {
     private final ContractRepository contracts;
     private final PlatformTransactionManager transactionManager;
     private final ContractDocumentRepository documents;
+    private final ContractDocumentHtmlRepository documentHtmls;
     private final ContractPdfTemplate template;
     private final ContractPdfRenderer renderer;
     private final ContractDocumentStorage storage;
@@ -64,7 +69,7 @@ public class ContractDraftGenerator {
 
         newTransaction().executeWithoutResult(status -> contracts.findForAdminUpdate(contractId)
                 .filter(c -> isCurrent(c, submission) && cachedDraft(c).isEmpty())
-                .ifPresent(c -> store(c, bytes, ContractActorType.SYSTEM, null, null)));
+                .ifPresent(c -> store(c, submission, bytes, ContractActorType.SYSTEM, null, null)));
     }
 
     /** 지금 제출본으로 만든 생성본 — 있으면 다시 만들지 않고 그대로 준다. */
@@ -75,7 +80,7 @@ public class ContractDraftGenerator {
 
     /**
      * 생성본이 지금 제출본의 것인지 — 제출 시각이 같아야 하고, <b>검토 대기 중이면 양식 버전도 지금 양식</b>이어야 한다.
-     * 배포 전 v0.3으로 만든 캐시를 운영자가 모두싸인에 올리지 않게 다음 다운로드 때 v1.5로 다시 만든다(61 수정계획 2-1 · D15).
+     * 옛 양식으로 만든 캐시를 운영자가 모두싸인에 올리지 않게 다음 다운로드 때 지금 양식으로 다시 만든다(61 수정계획 2-1 · D15).
      * 서명 진행 이후는 이미 보낸 파일이 원본이라 버전과 상관없이 그대로 쓴다.
      */
     public static boolean matchesSubmission(ContractDocument document, Contract c) {
@@ -88,7 +93,8 @@ public class ContractDraftGenerator {
 
     /** 렌더링 입력 — 계약을 읽은 트랜잭션 안에서 부른다. */
     public Submission prepare(Contract c) {
-        return new Submission(c.getReviewRequestedAt(), template.render(c), c.getContractNumber());
+        ContractPdfTemplate.Rendered rendered = template.renderBoth(c);
+        return new Submission(c.getReviewRequestedAt(), rendered.html(), rendered.marked(), c.getContractNumber());
     }
 
     /** 렌더링 — 트랜잭션 밖에서 부른다. 실패하면 그대로 던진다. */
@@ -104,7 +110,7 @@ public class ContractDraftGenerator {
     }
 
     /** 업로드·저장 — 계약 행을 잠근 트랜잭션 안에서 {@link #isCurrent}를 확인한 뒤 부른다. */
-    public ContractDocument store(Contract c, byte[] bytes, ContractActorType actorType, Long actorId, String actorName) {
+    public ContractDocument store(Contract c, Submission submission, byte[] bytes, ContractActorType actorType, Long actorId, String actorName) {
         LocalDateTime now = LocalDateTime.now();
         String key = storage.putGenerated(c.getId(), bytes);
         ContractDocument document = documents.findByContractIdAndDocumentType(c.getId(), ContractDocumentType.GENERATED_DRAFT)
@@ -115,6 +121,10 @@ public class ContractDraftGenerator {
                 c.getReviewRequestedAt());
         document.markTemplateVersion(ContractPdfTemplate.VERSION);
         documents.save(document);
+        // 화면에 펼치는 글도 함께 — 승인한 뒤에는 모두싸인에 보낸 것과 같은 글을 보인다(68 계획 · AG-25).
+        ContractDocumentHtml text = documentHtmls.findById(c.getId()).orElseGet(() -> ContractDocumentHtml.of(c.getId()));
+        text.replace(submission.markedHtml(), c.getReviewRequestedAt(), ContractPdfTemplate.VERSION, now);
+        documentHtmls.save(text);
         storage.deleteAfterCommit(oldKey);
         history.record(c, ContractEventType.CONTRACT_PDF_GENERATED, actorType, actorId, actorName,
                 "제출본 기준 " + formatKst(c.getReviewRequestedAt()), now);
@@ -137,7 +147,32 @@ public class ContractDraftGenerator {
         return time == null ? "" : KstDates.toKst(time).format(DateTimeFormatter.ofPattern("yyyy.MM.dd HH:mm"));
     }
 
+    /**
+     * 화면에 펼칠 계약서 글(68 계획 · AG-25) — 지금 제출본으로 저장해 둔 글. 검토 대기 중인데 아직 없거나 옛 양식이면 지금 계약으로 만들어 보인다
+     * (저장은 PDF 를 만들 때 한다). 저장된 글이 없는 지난 계약과 빈칸이 있어 계약서를 만들 수 없는 계약은 비운다.
+     */
+    public Optional<DocumentText> documentText(Contract c) {
+        boolean pending = c.getStatus() == ContractStatus.REVIEW_PENDING;
+        Optional<ContractDocumentHtml> saved = documentHtmls.findById(c.getId())
+                .filter(h -> Objects.equals(h.getSourceReviewRequestedAt(), c.getReviewRequestedAt()))
+                .filter(h -> !pending || ContractPdfTemplate.VERSION.equals(h.getTemplateVersion()));
+        if (saved.isPresent() || !pending) {
+            return saved.map(h -> new DocumentText(h.getHtml(), h.getTemplateVersion(), h.getSourceReviewRequestedAt()));
+        }
+        try {
+            return Optional.of(new DocumentText(template.renderBoth(c).marked(), ContractPdfTemplate.VERSION, c.getReviewRequestedAt()));
+        } catch (BusinessException e) {
+            if (e.getErrorCode() != ErrorCode.CONTRACT_PDF_INCOMPLETE) {
+                throw e;
+            }
+            return Optional.empty();
+        }
+    }
+
+    public record DocumentText(String html, String templateVersion, LocalDateTime sourceReviewRequestedAt) {
+    }
+
     /** 렌더링 입력과, 그것이 어느 제출본에서 나왔는지. */
-    public record Submission(LocalDateTime reviewRequestedAt, String html, String contractNumber) {
+    public record Submission(LocalDateTime reviewRequestedAt, String html, String markedHtml, String contractNumber) {
     }
 }

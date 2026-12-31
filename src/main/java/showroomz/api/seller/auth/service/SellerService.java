@@ -66,10 +66,14 @@ public class SellerService {
     private final PersonalDataCipher personalDataCipher;
 
     private final static long THREE_DAYS_MSEC = 259200000;
-    private final static long REGISTER_TOKEN_EXPIRY_MSEC = 5 * 60 * 1000;
+    private final static long REGISTER_TOKEN_EXPIRY_MSEC = 30 * 60 * 1000;
 
     @Transactional
     public Map<String, String> registerAdmin(SellerSignUpRequest request) {
+        // 브랜드명 — 프로필과 같은 규칙(AK-53). 글자가 맞을 때만 중복을 본다.
+        if (!showroomz.global.utils.BrandNamePolicy.isValidFormat(request.getMarketName())) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE, showroomz.global.utils.BrandNamePolicy.FORMAT_MESSAGE);
+        }
         // 1. 비밀번호 일치 확인
         if (!request.getPassword().equals(request.getPasswordConfirm())) {
             throw new BusinessException(ErrorCode.PASSWORD_MISMATCH);
@@ -390,6 +394,11 @@ public class SellerService {
         Market market = marketRepository.findBySeller(seller)
                 .orElseThrow(() -> new BusinessException(ErrorCode.MARKET_NOT_FOUND));
 
+        if (request.getMarketName() != null) {
+            // 브랜드 프로필(1226 AK-20) — 프로필 칸이 없는 예전 화면은 브랜드명을 보내지 않는다. 그때는 가입 때 값을 그대로 둔다.
+            showroomz.api.seller.basicinfo.service.BrandProfileWriter.apply(market, marketRepository, request.getMarketName(),
+                    request.getMarketImageUrl(), request.getMarketDescription(), request.getBrandSiteUrl());
+        }
         market.setShippingRecipientName(request.getRecipientName());
         market.setShippingContact(request.getContact());
         market.setShippingAddress(request.getAddress());
@@ -422,7 +431,10 @@ public class SellerService {
                 seller.getEmail(),
                 new Date(now.getTime() + REGISTER_TOKEN_EXPIRY_MSEC)
         );
-        return new TokenResponse(registerToken.getToken(), seller.getRoleType().toString());
+        TokenResponse response = new TokenResponse(registerToken.getToken(), seller.getRoleType().toString());
+        // 온보딩 「브랜드 프로필」의 첫 값(1226 AK-20) — registerToken 으로는 기본정보를 읽을 수 없어 여기서 함께 준다.
+        marketRepository.findBySeller(seller).ifPresent(market -> response.setBrandName(market.getMarketName()));
+        return response;
     }
 
     /**

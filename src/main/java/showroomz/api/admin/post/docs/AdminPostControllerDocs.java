@@ -24,6 +24,7 @@ import showroomz.api.app.auth.entity.UserPrincipal;
 import showroomz.domain.post.type.PostAppealStatus;
 import showroomz.domain.post.type.PostMonitoringSort;
 import showroomz.domain.post.type.PostMonitoringTab;
+import showroomz.domain.post.type.PostType;
 import showroomz.domain.post.type.PostReportStatus;
 import showroomz.global.dto.PageResponse;
 import showroomz.global.dto.PagingRequest;
@@ -36,21 +37,29 @@ public interface AdminPostControllerDocs {
     // ------------------------------------------------------------------ 조회
 
     @Operation(
-            summary = "일반 게시물 목록 (C1 · C9)",
+            summary = "게시물 목록 (C1 · C9 · 일반 · 공구)",
             description = """
-                    일반 게시물만 나온다 — **작성중(노출된 적 없음) · 공구 게시물 제외**. 영구 삭제 · 보관분은 포함된다(운영자 콘솔 전용 조회).
+                    일반 게시물(작성중 제외)과 **한 번이라도 소비자에게 보인 공구 게시물**이 나온다. 작성 중 · 오픈 승인 대기 · 반려 · 오픈 전 공구
+                    게시물은 빠진다. 영구 삭제 · 보관분은 포함된다(운영자 콘솔 전용 조회).
+
+                    공구 게시물에는 이의 신청과 삭제됨이 없다. 여기서는 신고만 닫고, 노출 중지 · 다시 노출은 공구 관리 API
+                    (`POST /v1/admin/group-buys/{id}/post/hide` · `/post/unhide`)로 한다.
 
                     **모니터링 상태(`monitoringStatus`)는 저장하지 않는 파생값**이다.
                     | 값 | 조건 | 색 |
                     | --- | --- | --- |
                     | `PUBLISHED` 게시중 | 게시중 · 대기 신고 0 | 성공 |
                     | `REPORTED` 신고 접수 | 게시중 · 대기 신고 ≥ 1 | 경고 |
-                    | `SUSPENDED` 노출 중지 | 이의 신청 전 | 위험 |
+                    | `SUSPENDED` 노출 중지 | 이의 신청 전 · 공구 게시물은 내려가 있음 | 위험 |
+                    | `ENDED` 종료 | 끝난 공구의 게시물(대기 신고 0) | 중립 |
+                    | `PRIVATE` 비공개 | 탈퇴한 인플루언서의 게시물 | 중립 |
                     | `UNDER_REVIEW` 이의 신청 심사 중 | — | 경고 |
                     | `CLOSED` 영구 삭제 | 비공개 보관 중 | 중립 |
 
                     - **정렬 `ACTION_FIRST`(기본)** — 심사 중 · 신고 접수(오래 기다린 순) → 노출 중지(기한 급한 순) → 게시중(최신) → 영구 삭제(최신)
-                    - **검색** — 쇼룸명(없으면 닉네임) · 본문 부분 일치
+                    - **`tab=HANDLED` 처리한 게시물** — 신고나 이의가 있었고 지금은 처리할 것이 없는 게시물을 **최근 처리한 순**으로.
+                      `handled` = 마지막 처리(`REPORTS_CLOSED` 신고 종료 · `SUSPENDED` 노출 중지 · `RESTORED` 다시 노출 · `DELETED` 삭제됨)와 시각
+                    - **검색** — 쇼룸명(없으면 닉네임) · 공구명 · 게시물 제목 · 브랜드명 · 본문 부분 일치
                     - **기한은 절대 시각**(`appealDeadline` · `reviewDueAt` · `purgeAt`)만 내린다 — D-n은 FE가 센다
                     - `reportCount`는 목록의 「신고」 열이다(대기 + 조치로 이어진 신고). 신고 종결로 닫은 신고는 빠져 0으로 돌아간다
                     - `editedAfterFirstReport` — 최초 대기 신고 뒤에 본문이 고쳐졌는가(조치 판단 재료)
@@ -64,11 +73,14 @@ public interface AdminPostControllerDocs {
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     ResponseEntity<PageResponse<AdminPostMonitoringDto.ListItem>> getPosts(
-            @Parameter(description = "탭 — ALL(기본) · REPORTED · SUSPENDED · UNDER_REVIEW(이의 신청) · CLOSED(종결)", example = "ALL")
+            @Parameter(description = "거르기 — ALL(기본) · TODO(처리할 게시물) · HANDLED(처리한 게시물) · PUBLISHED(게시 중) · REPORTED · SUSPENDED · "
+                    + "UNDER_REVIEW(이의 신청) · ENDED(종료) · PRIVATE(비공개) · CLOSED(삭제됨)", example = "ALL")
             @RequestParam(value = "tab", required = false) PostMonitoringTab tab,
+            @Parameter(description = "종류 — GENERAL(일반) · GROUP_BUY(공구). 생략하면 둘 다", example = "GROUP_BUY")
+            @RequestParam(value = "kind", required = false) PostType kind,
             @Parameter(description = "정렬 — ACTION_FIRST(기본) · LATEST · MOST_REPORTED", example = "ACTION_FIRST")
             @RequestParam(value = "sort", required = false) PostMonitoringSort sort,
-            @Parameter(description = "쇼룸명 · 본문 검색어", example = "루틴")
+            @Parameter(description = "쇼룸명 · 공구명 · 게시물 제목 · 브랜드명 · 본문 검색어", example = "루틴")
             @RequestParam(value = "keyword", required = false) String keyword,
             @Parameter(description = "쇼룸 ID로 좁히기 — 인플루언서 상세의 「일반 게시물 N건」 딥링크", example = "10")
             @RequestParam(value = "showroomId", required = false) Long showroomId,
@@ -77,7 +89,7 @@ public interface AdminPostControllerDocs {
     @Operation(
             summary = "탭 건수 · GNB 배지",
             description = """
-                    탭 5개 건수를 한 번에 센다(검색어와 무관한 전체 기준).
+                    거르기 건수를 한 번에 센다(검색어와 무관한 전체 기준 · 공구 게시물 포함).
                     `actionRequired` = 신고 접수 + 이의 신청 심사 중 — **GNB 「게시물 · 소통 모니터링 › 일반 게시물」 배지**다.
                     신고 접수 탭이 비어도 심사 1건이 남으면 1이다(C9).
                     """
@@ -86,7 +98,7 @@ public interface AdminPostControllerDocs {
             @ApiResponse(responseCode = "200", description = "조회 성공",
                     content = @Content(schema = @Schema(implementation = AdminPostMonitoringDto.SummaryResponse.class),
                             examples = @ExampleObject(value = """
-                                    { "all": 6, "reported": 2, "suspended": 1, "underReview": 1, "closed": 1, "actionRequired": 3 }
+                                    { "all": 6, "reported": 2, "suspended": 1, "underReview": 1, "closed": 1, "published": 1, "ended": 0, "privateCount": 0, "handled": 2, "actionRequired": 3 }
                                     """))),
             @ApiResponse(responseCode = "401", description = "인증 실패",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
@@ -101,6 +113,8 @@ public interface AdminPostControllerDocs {
                     상세 진입 **1회 호출**로 모든 카드의 재료를 내린다. 카드 배치는 FE가 `monitoringStatus`로 정한다
                     (신고 접수면 신고 카드가 원문 위 · 노출 중지면 조치 내역 최상단 · 심사 중이면 이의 신청 최상단).
 
+                    - `groupBuy` — 공구 게시물만: 공구명 · 번호 · 브랜드 · 공구 상태 · 주문 수 · 게시물 제목 · 상품 · 노출 중지 사유 ·
+                      마지막 수정 시각 · `latestRevisionNo`(공구 관리의 노출 중지 · 다시 노출에 그대로 보낸다) · `hideable`
                     - `images[]` — 사진 객체(원본 뷰어용 파일명 · 해상도 · 업로드 시각 · 「신고 지목」)
                     - `metrics` — 스튜디오 인사이트와 같은 집계. 노출 중지 · 심사 중이면 조치 시각, 삭제면 삭제 시각으로 **동결**(`frozenAt`)
                     - `reports.items[]` — 처리분 포함 전부 · 신고자는 **마스킹(한*준)** + 회원 상세용 id
@@ -119,7 +133,7 @@ public interface AdminPostControllerDocs {
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "조회 성공"),
-            @ApiResponse(responseCode = "404", description = "게시물 없음 · 공구 게시물 · 파기됨",
+            @ApiResponse(responseCode = "404", description = "게시물 없음 · 소비자에게 보인 적 없는 공구 게시물 · 파기됨",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     ResponseEntity<AdminPostMonitoringDto.DetailResponse> getPost(
@@ -127,6 +141,8 @@ public interface AdminPostControllerDocs {
             @PathVariable("postId") Long postId,
             @Parameter(description = "[이전 · 다음] 상세를 연 목록의 탭 — 목록 API와 같다(기본 ALL)", example = "REPORTED")
             @RequestParam(value = "tab", required = false) PostMonitoringTab tab,
+            @Parameter(description = "[이전 · 다음] 목록의 종류", example = "GENERAL")
+            @RequestParam(value = "kind", required = false) PostType kind,
             @Parameter(description = "[이전 · 다음] 목록의 정렬 — 기본 ACTION_FIRST", example = "ACTION_FIRST")
             @RequestParam(value = "sort", required = false) PostMonitoringSort sort,
             @Parameter(description = "[이전 · 다음] 목록의 검색어", example = "루틴")
@@ -202,15 +218,16 @@ public interface AdminPostControllerDocs {
             description = """
                     확인했으나 조치가 필요 없을 때 — 이 게시물의 **대기 신고 전부를 반려로 닫는다**.
                     게시물에는 아무 일도 일어나지 않고 게시중으로 돌아간다(목록 신고 수 0). 신고 이력은 남는다.
+                    **공구 게시물도 받는다** — 내려가 있거나 공구가 끝났어도 남은 신고를 닫을 수 있다.
 
-                    작성자 · 신고자 **누구에게도 알리지 않는다**. 메모(`note`)는 선택이며 저장하지 않는다.
+                    신고한 소비자에게는 「신고하신 게시물의 검토를 마쳤어요」만 간다. 작성자에게는 알리지 않는다. 메모(`note`)는 선택이며 저장하지 않는다.
                     """
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "종결 완료 — closedReportCount에 닫은 건수"),
             @ApiResponse(responseCode = "404", description = "게시물 없음",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
-            @ApiResponse(responseCode = "409", description = "대기 신고 없음 · 게시중 아님(POST_REPORT_NOTHING_TO_CLOSE) · 공구 게시물",
+            @ApiResponse(responseCode = "409", description = "대기 신고 없음 · 게시중 아님(POST_REPORT_NOTHING_TO_CLOSE)",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     ResponseEntity<AdminPostDto.AdminPostActionResponse> closeReports(

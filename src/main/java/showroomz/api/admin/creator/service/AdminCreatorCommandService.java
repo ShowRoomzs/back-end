@@ -1,11 +1,12 @@
 package showroomz.api.admin.creator.service;
 
+import showroomz.domain.member.creator.type.CreatorTaxType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import showroomz.api.admin.common.AdminOperatorResolver;
 import showroomz.api.admin.creator.dto.AdminCreatorDto.Detail;
-import showroomz.api.admin.creator.dto.AdminCreatorDto.RejectTaxTypeRequest;
+import showroomz.api.admin.creator.dto.AdminCreatorDto.VerifyTaxTypeRequest;
 import showroomz.api.admin.creator.dto.AdminCreatorDto.RejectWithdrawalRequest;
 import showroomz.api.admin.creator.dto.AdminCreatorDto.ReleaseRequest;
 import showroomz.api.admin.creator.dto.AdminCreatorDto.SuspendRequest;
@@ -64,28 +65,25 @@ public class AdminCreatorCommandService {
         return queryService.assemble(creator, operatorId, now);
     }
 
-    /** 온보딩 과세유형 확인(12-10 2-1) — 운영팀이 홈택스로 확인했다. {@code PENDING} 만. */
-    public Detail verifyTaxType(Long creatorId, Long operatorId) {
+    /**
+     * 온보딩 과세유형 확인(1226 AF-46) — 운영팀이 홈택스에서 본 값을 보낸다. 고른 값과 같으면 확인만, 다르면 그 값으로 바꾸고 알린다.
+     * {@code PENDING} 만.
+     */
+    public Detail verifyTaxType(Long creatorId, Long operatorId, VerifyTaxTypeRequest body) {
         String operatorName = operators.operatorName(operatorId);
         LocalDateTime now = LocalDateTime.now();
         Creator creator = pendingTaxTypeCreator(creatorId);
-        creator.verifyTaxType(now);
-        String label = creator.getTaxType().getDescription();
-        histories.byOperator(creatorId, CreatorAdminEventType.TAX_TYPE_VERIFIED, operatorId, operatorName, label, null, null, now);
-        AfterCommit.run(() -> notifier.taxTypeVerified(creatorId, label));
-        return queryService.assemble(creator, operatorId, now);
-    }
-
-    /** 온보딩 과세유형 반려(12-10 2-1 · 사유 필수) — 값은 남기고, 인플루언서가 과세유형 변경 요청으로 고친다. */
-    public Detail rejectTaxType(Long creatorId, Long operatorId, RejectTaxTypeRequest body) {
-        String operatorName = operators.operatorName(operatorId);
-        LocalDateTime now = LocalDateTime.now();
-        Creator creator = pendingTaxTypeCreator(creatorId);
-        String note = body.note().strip();
-        creator.rejectTaxType(note);
-        histories.byOperator(creatorId, CreatorAdminEventType.TAX_TYPE_REJECTED, operatorId, operatorName,
-                creator.getTaxType().getDescription() + " · " + note, null, null, now);
-        AfterCommit.run(() -> notifier.taxTypeRejected(creatorId, note));
+        CreatorTaxType before = creator.getTaxType();
+        CreatorTaxType registered = body.taxType();
+        creator.verifyTaxType(registered, now);
+        if (before == registered) {
+            histories.byOperator(creatorId, CreatorAdminEventType.TAX_TYPE_VERIFIED, operatorId, operatorName,
+                    registered.getDescription(), null, null, now);
+        } else {
+            histories.byOperator(creatorId, CreatorAdminEventType.TAX_TYPE_CHANGED, operatorId, operatorName,
+                    before.getDescription() + " → " + registered.getDescription(), null, null, now);
+            AfterCommit.run(() -> notifier.taxTypeCorrected(creatorId, registered.getDescription(), registered.isIssuesTaxInvoice()));
+        }
         return queryService.assemble(creator, operatorId, now);
     }
 

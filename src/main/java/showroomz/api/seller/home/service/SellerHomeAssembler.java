@@ -1,5 +1,8 @@
 package showroomz.api.seller.home.service;
 
+import showroomz.domain.order.repository.OrderClaimRepository;
+import showroomz.domain.order.repository.OrderDeliveryGroupRepository;
+import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -38,6 +41,7 @@ import java.util.stream.Collectors;
 public class SellerHomeAssembler {
 
     static final int LIST_LIMIT = 5;
+    static final int URGENT_LIMIT = 20;
     /** 계약 진행 — 체결 전 진행 4상태. 작성중 · 체결완료 · 종결은 뺀다. */
     static final Set<ContractStatus> CONTRACT_IN_PROGRESS = EnumSet.of(ContractStatus.REVIEW_PENDING,
             ContractStatus.REVIEW_REJECTED, ContractStatus.SIGNING, ContractStatus.CONCLUSION_PENDING);
@@ -52,6 +56,8 @@ public class SellerHomeAssembler {
     private final ContractRepository contractRepository;
     private final GroupBuyRepository groupBuyRepository;
     private final GroupBuyPostRepository groupBuyPostRepository;
+    private final OrderDeliveryGroupRepository deliveryGroupRepository;
+    private final OrderClaimRepository claimRepository;
 
     public SellerHomeDto.Home getHome(String sellerEmail) {
         Market market = marketResolver.resolve(sellerEmail);
@@ -64,7 +70,22 @@ public class SellerHomeAssembler {
                 liveService.read(marketId),
                 contractsInProgress(marketId),
                 upcomingGroupBuys(marketId),
-                settlement(market));
+                settlement(market),
+                urgent(marketId, LocalDateTime.now()));
+    }
+
+    /** 「급한 일」(1226 AK-28) — 기한이 이미 지난 송장 · 검수. 건수는 처리 대기와 같은 조건이다. */
+    private SellerHomeDto.Urgent urgent(Long marketId, LocalDateTime now) {
+        PageRequest limit = PageRequest.of(0, URGENT_LIMIT);
+        return new SellerHomeDto.Urgent(
+                deliveryGroupRepository.findShipOverdueByGroupBuy(marketId, now, limit).stream()
+                        .map(row -> new SellerHomeDto.OverdueShipment((Long) row[0], (String) row[1], (LocalDateTime) row[2],
+                                (Long) row[3]))
+                        .toList(),
+                claimRepository.findInspectOverdueByMarket(marketId, now, limit).stream()
+                        .map(claim -> new SellerHomeDto.OverdueInspection(claim.getId(), claim.claimNumber(),
+                                claim.getInspectDueAt()))
+                        .toList());
     }
 
     private SellerHomeDto.ContractsInProgress contractsInProgress(Long marketId) {

@@ -99,7 +99,7 @@ class SettlementInicisSeamScenarioIntegrationTest extends SettlementTestSupport 
     // ================================================================== IN-2 · IN-4
 
     @Test
-    @DisplayName("IN-2 · IN-4 같은 브랜드 정산 2건이 같은 D — 브랜드 묶음 1개 · 전송 1회 · 합계 → 송금 실패(clPay≠01) → 두 정산의 브랜드 행 모두 FAILED · 재분배(M3)는 행마다 새 묶음")
+    @DisplayName("IN-2 · IN-4 같은 브랜드 정산 2건이 같은 D — 브랜드 묶음 1개 · 전송 1회 · 합계 → 송금 실패(clPay≠01) → 두 정산의 브랜드 행 모두 FAILED · 재지급(M3)는 행마다 새 묶음")
     void twoSettlementsOneGroupThenFailed() {
         readyForInicis();
         Settlement a = scheduledSettlement();
@@ -126,7 +126,7 @@ class SettlementInicisSeamScenarioIntegrationTest extends SettlementTestSupport 
         assertThat(settlement(a.getId()).getStatus()).isEqualTo(SettlementStatus.PAYOUT_FAILED);
         assertThat(group(oldGroup).get("status")).isEqualTo("FAILED");
 
-        // M3 재분배(지난 계좌) — 영업일 마감 전이면 바로 새 묶음(다음 지급일)에 넣고 올린다.
+        // M3 재지급(지난 계좌) — 영업일 마감 전이면 바로 새 묶음(다음 지급일)에 넣고 올린다.
         SettlementPayout failed = payout(a.getId(), SettlementPayee.BRAND);
         inTransaction(() -> payoutRepository.reschedule(failed.getId(), d, failed.getBankName(), failed.getAccountNumberEnc(),
                 failed.getAccountHolder(), 3));
@@ -264,7 +264,7 @@ class SettlementInicisSeamScenarioIntegrationTest extends SettlementTestSupport 
         assertThat(payout(s.getId(), SettlementPayee.BRAND).getStatus()).isEqualTo(PayoutStatus.REQUESTED);
         assertThat(group(brandRow.getPayoutGroupId()).get("status")).isEqualTo("OPEN");
 
-        // 앞선 전송이 실제로 올라가 있었다 — 송금 결과가 닫는다(행을 실패로 돌렸다면 재분배가 한 번 더 보냈을 것이다).
+        // 앞선 전송이 실제로 올라가 있었다 — 송금 결과가 닫는다(행을 실패로 돌렸다면 재지급이 한 번 더 보냈을 것이다).
         payoutGateway.completeFor(SettlementPayee.BRAND);
         payoutGateway.completeFor(SettlementPayee.CREATOR);
         payoutService.pollResults(d.atTime(17, 0));
@@ -305,7 +305,7 @@ class SettlementInicisSeamScenarioIntegrationTest extends SettlementTestSupport 
     }
 
     @Test
-    @DisplayName("일시 오류가 마감까지 이어짐 — 다음 배치의 마감 경과 정리가 행을 다음 지급일로 넘기고 같은 배치가 새 묶음으로 다시 지시(attempt 불변 · 재분배 불필요) · 앞 묶음 DELETED")
+    @DisplayName("일시 오류가 마감까지 이어짐 — 다음 배치의 마감 경과 정리가 행을 다음 지급일로 넘기고 같은 배치가 새 묶음으로 다시 지시(attempt 불변 · 재지급 불필요) · 앞 묶음 DELETED")
     void transientErrorPastCutoffMovesToNextPayDate() {
         readyForInicis();
         Settlement s = scheduledSettlement();

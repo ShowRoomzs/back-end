@@ -19,6 +19,11 @@ public interface ThreadParticipantRepository extends JpaRepository<ThreadPartici
     Optional<ThreadParticipant> findByThreadAndParticipantTypeAndParticipantId(
             MessageThread thread, ParticipantType participantType, Long participantId);
 
+    /** 운영자가 아닌 쪽이 마지막으로 읽은 메시지 번호(68 계획 · AJ-54) — 읽은 적 없으면 null. */
+    @org.springframework.data.jpa.repository.Query("SELECT MAX(p.lastReadMessageId) FROM ThreadParticipant p "
+            + "WHERE p.thread = :thread AND p.participantType <> showroomz.domain.message.type.ParticipantType.ADMIN")
+    Long findCounterpartLastRead(@org.springframework.data.repository.query.Param("thread") MessageThread thread);
+
     /**
      * 읽음 위치 upsert — 행이 없으면 만들고, 있으면 <b>앞으로만</b> 옮긴다(28-1 수정계획 3).
      *

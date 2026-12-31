@@ -21,14 +21,14 @@ class ProposalPdfRenderingTest {
         var c = ProposalPdfTemplateTest.content("수량이 더 필요하면 말씀해 주세요.", true);
         String html = ProposalPdfTemplateTest.template().render(c, new ProposalPdfTemplate.Edition("@mint.haru", LocalDateTime.now(),
                 LocalDateTime.now().plusDays(14), "꼭 같이 해요", "https://studio.showroomz.co.kr/invite/7KQ2M9XA", u -> null));
-        byte[] bytes = new ContractPdfRenderer("").renderDocument(html, "퓨어랩 · " + c.title());
+        byte[] bytes = new ContractPdfRenderer("").renderDocument(html, "퓨어랩 · " + c.name());
         Path artifact = Path.of("build", "contract-pdf", "proposal-invite.pdf");
         Files.createDirectories(artifact.getParent());
         Files.write(artifact, bytes);
         try (var pdf = Loader.loadPDF(bytes)) {
             String text = new PDFTextStripper().getText(pdf).replaceAll("\\s+", " ");
             int total = pdf.getNumberOfPages();
-            assertThat(text).contains("겨울 보습 라인 공구 제안", "회신 방법", "퓨어랩 · 겨울 보습 라인 공구 제안", "1 / " + total);
+            assertThat(text).contains("수분 크림 60ml 외 1종 공구 제안", "회신 방법", "퓨어랩 · 수분 크림 60ml 외 1종 공구 제안", "1 / " + total);
         }
     }
 }

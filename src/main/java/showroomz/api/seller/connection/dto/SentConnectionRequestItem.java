@@ -11,7 +11,7 @@ public record SentConnectionRequestItem(
         @Schema(description = "PENDING(기다리는 중) · ACCEPTED(수락) · REJECTED(거절) · EXPIRED(기한 지남) · CANCELED(취소함)",
                 example = "PENDING") ConnectionRequestStatus status,
         CreatorSummary creator,
-        @Schema(description = "붙인 제안서 제목 — 없으면 null(둘째 줄 「연결 요청만 보냈어요」)", nullable = true) String proposalTitle,
+        @Schema(description = "붙인 제안서 이름(담은 상품으로 만든다) — 없으면 null(둘째 줄 「연결 요청만 보냈어요」)", nullable = true) String proposalName,
         @Schema(description = "보낸 시각") LocalDateTime requestedAt,
         @Schema(description = "회신 기한 — 제안서가 붙었을 때만", nullable = true) LocalDateTime replyDeadlineAt,
         @Schema(description = "처리된 시각(수락 · 거절 · 취소 · 기한 지남) — 기다리는 중이면 null", nullable = true) LocalDateTime closedAt) {

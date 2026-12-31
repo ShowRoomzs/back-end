@@ -48,7 +48,7 @@ public class CreatorCompleteRegistrationRequest {
     private showroomz.domain.member.creator.type.CreatorTaxType taxType;
 
     /**
-     * 주민등록번호 — 비사업자(INDIVIDUAL) 필수 · 사업자는 무시한다. 리워드를 SHOWROOMZ 가 지급하고 3.3% 원천징수를
+     * 주민등록번호 — 비사업자(INDIVIDUAL) 필수 · 사업자는 무시한다. 리워드를 SHOWROOMZ 가 지급하고 원천징수(2027-01-01 지급분부터 2.2%)를
      * 신고하는 데 쓴다. 암호화해 저장하고 어떤 응답에도 원문을 내리지 않는다.
      */
     @Schema(description = "주민등록번호 13자리 — 비사업자 필수 · 하이픈 허용(900101-1234567). 사업자는 보내지 않는다",

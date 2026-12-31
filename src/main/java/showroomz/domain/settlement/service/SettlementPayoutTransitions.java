@@ -65,6 +65,7 @@ public class SettlementPayoutTransitions {
     private final SettlementPartnerGateway partnerGateway;
     private final SettlementProperties properties;
     private final PayoutGroupPlanner groupPlanner;
+    private final WithholdingRateRefresher withholdingRefresher;
 
     /** 지급 계좌 — 스냅샷의 원천(회원 정보 · 브랜드는 확정 시점 · 그 밖은 지시 시점). 플랫폼은 내부 계정이다. */
     public record Account(String bankName, String accountNumber, String holder) {
@@ -80,7 +81,7 @@ public class SettlementPayoutTransitions {
     /**
      * 묶음 지급 경로의 지시 선점(60 이니시스 전환 계획서 D-1 · D-2) — 지급일 {@code payDate} 가 되는 SCHEDULED 행(예정일 ≤ payDate)을 REQUESTED 로
      * 올리고 같은 트랜잭션에서 묶음에 붙인다(REQUESTED 행은 언제나 묶음이 있다). 정지 · 0원 행은 지시하지 않고, 계좌가 없으면 게이트웨이를 부르지 않고
-     * {@code FAILED(ACCOUNT_MISSING)} — 운영자 재분배로 간다(13절 A-5). 플랫폼 몫은 묶지 않고
+     * {@code FAILED(ACCOUNT_MISSING)} — 운영자 재지급으로 간다(13절 A-5). 플랫폼 몫은 묶지 않고
      * 바로 지급 완료(내부 계정 · 4-1). AML(D-6): 저장된 AML 상태가 막으면 {@code KYC_REQUIRED} 보류, 7일 누적 기준은 {@code ALERT} 면 지시하고
      * 안내만 · {@code BLOCK} 이면 보류.
      *
@@ -92,6 +93,13 @@ public class SettlementPayoutTransitions {
         if (settlement == null || (settlement.getStatus() != SettlementStatus.PAYOUT_SCHEDULED
                 && settlement.getStatus() != SettlementStatus.PAYOUT_FAILED)) {
             return null;
+        }
+        // 실제 지급일의 원천징수 세율이 저장된 것과 다르면 지시 전에 다시 계산한다(AI-29 ②).
+        if (withholdingRefresher.refreshBeforePayout(settlement, payDate, now)) {
+            settlement = settlementRepository.findForUpdate(settlementId).orElse(null);
+            if (settlement == null) {
+                return null;
+            }
         }
         // 회원 정보는 행 UPDATE(영속성 컨텍스트 비움) 전에 읽는다.
         Seller seller = settlement.getMarket().getSeller();
@@ -271,7 +279,7 @@ public class SettlementPayoutTransitions {
 
     /**
      * 정산 상태 재파생(0-4) — 수취자 행 전부 PAID · NOT_APPLICABLE → PAID(공구 SETTLED) · 하나라도 FAILED → PAYOUT_FAILED ·
-     * 실패가 다 풀렸으면(재분배) PAYOUT_SCHEDULED. 호출자 트랜잭션에 합류한다.
+     * 실패가 다 풀렸으면(재지급) PAYOUT_SCHEDULED. 호출자 트랜잭션에 합류한다.
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void derive(Long settlementId, LocalDateTime now) {
@@ -332,7 +340,7 @@ public class SettlementPayoutTransitions {
         groupBuyCommandService.markSettled(groupBuyId, paidAt);
     }
 
-    /** 수취자의 현재 등록 계좌 — 지시 · 재분배(현재 회원 정보)의 스냅샷 원천. 플랫폼은 내부 계정. */
+    /** 수취자의 현재 등록 계좌 — 지시 · 재지급(현재 회원 정보)의 스냅샷 원천. 플랫폼은 내부 계정. */
     public Account currentAccount(Settlement settlement, SettlementPayee payee) {
         return switch (payee) {
             case BRAND -> accountOf(settlement.getMarket().getSeller());

@@ -33,7 +33,12 @@ public interface SettlementRepository extends JpaRepository<Settlement, Long>, S
             + "WHERE s.id = :settlementId")
     Optional<Settlement> findDetailById(@Param("settlementId") Long settlementId);
 
-    /** 정산 · 수취자 행을 함께 바꾸는 쓰기(확정 · 지급 결과 · 재분배)의 행 잠금 — 조건부 UPDATE 앞의 선검사를 직렬화한다. */
+    /** 여러 정산을 공구 · 계약 · 브랜드 · 인플루언서까지 한 번에(68 계획 · AI-24 처리할 일). */
+    @Query("SELECT s FROM Settlement s JOIN FETCH s.groupBuy JOIN FETCH s.contract JOIN FETCH s.market JOIN FETCH s.creator "
+            + "WHERE s.id IN :ids")
+    java.util.List<Settlement> findAllDetailByIdIn(@Param("ids") java.util.Collection<Long> ids);
+
+    /** 정산 · 수취자 행을 함께 바꾸는 쓰기(확정 · 지급 결과 · 재지급)의 행 잠금 — 조건부 UPDATE 앞의 선검사를 직렬화한다. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT s FROM Settlement s WHERE s.id = :settlementId")
     Optional<Settlement> findForUpdate(@Param("settlementId") Long settlementId);
@@ -132,6 +137,19 @@ public interface SettlementRepository extends JpaRepository<Settlement, Long>, S
             + "AND p.paidAt >= :from AND p.paidAt < :to ORDER BY p.paidAt ASC, s.id ASC")
     List<Object[]> findWithholdingTargets(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 
+    /**
+     * 한 브랜드의 원천세 신고 대상(68 계획 3-3 · AI-32) — 인플루언서 몫 지급이 끝난 비사업자 정산 가운데 원천징수액이 있는 것 · [정산, 지급 시각].
+     * 달은 인플루언서에게 <b>실제로 지급된 날</b>이다.
+     */
+    @Query("SELECT s, p.paidAt FROM Settlement s JOIN FETCH s.creator JOIN FETCH s.contract, SettlementPayout p "
+            + "WHERE p.settlementId = s.id AND s.market.id = :marketId "
+            + "AND p.payee = showroomz.domain.settlement.type.SettlementPayee.CREATOR "
+            + "AND p.status = showroomz.domain.settlement.type.PayoutStatus.PAID "
+            + "AND s.withholdingAmount > 0 "
+            + "AND p.paidAt >= :from AND p.paidAt < :to ORDER BY p.paidAt ASC, s.id ASC")
+    List<Object[]> findWithholdingTargetsForMarket(@Param("marketId") Long marketId, @Param("from") LocalDateTime from,
+                                                   @Param("to") LocalDateTime to);
+
     /** 내 몫 지급 완료가 기간에 속한 정산 — [정산, 지급 시각]. 스튜디오 연간 지급 내역. */
     @Query("SELECT s, p.paidAt FROM Settlement s, SettlementPayout p WHERE p.settlementId = s.id "
             + "AND p.payee = showroomz.domain.settlement.type.SettlementPayee.CREATOR "
@@ -165,12 +183,15 @@ public interface SettlementRepository extends JpaRepository<Settlement, Long>, S
 
     /**
      * 사업자 구분 변경 「승인하면」 카드(16 설계서 3-5 · 구현 계획서 2-2 #21) — 기존 구분으로 끝나는 정산: 그 인플루언서 · 지금 구분으로
-     * <b>이미 확정된</b> 정산 · 지급 완료가 아님(분배 실패 포함 — 기존 구분으로 다시 나간다). 확정 전 정산은 확정일에 승인된 값으로 바뀐다
+     * <b>이미 확정된</b> 정산 · 인플루언서 몫을 아직 지급하지 않음(지급 실패 포함 — 기존 구분으로 다시 나간다). 확정 전 정산은 확정일에 승인된 값으로 바뀐다
      * (개편정리 12-10 2-3 · 소급 없음).
      */
     @Query("SELECT s FROM Settlement s WHERE s.creator.id = :creatorId AND s.creatorBusinessType = :businessType "
             + "AND s.confirmedAt IS NOT NULL "
-            + "AND s.status <> showroomz.domain.settlement.type.SettlementStatus.PAID ORDER BY s.settlementNumber ASC")
+            + "AND s.status <> showroomz.domain.settlement.type.SettlementStatus.PAID "
+            + "AND NOT EXISTS (SELECT 1 FROM SettlementPayout p WHERE p.settlementId = s.id "
+            + "    AND p.payee = showroomz.domain.settlement.type.SettlementPayee.CREATOR "
+            + "    AND p.status IN (showroomz.domain.settlement.type.PayoutStatus.PAID, showroomz.domain.settlement.type.PayoutStatus.NOT_APPLICABLE)) ORDER BY s.settlementNumber ASC")
     List<Settlement> findRetainedForBusinessTypeChange(@Param("creatorId") Long creatorId,
                                                        @Param("businessType") showroomz.domain.member.creator.type.CreatorBusinessType businessType);
 

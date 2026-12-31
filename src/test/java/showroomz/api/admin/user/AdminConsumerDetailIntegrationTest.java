@@ -71,6 +71,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -193,10 +194,9 @@ class AdminConsumerDetailIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("주문이 없으면 0 · 최근 주문일 null · 기본 배송지는 시 · 군 · 구까지만(구가 있는 시는 구까지)")
-    void emptyTradeAndMaskedDefaultAddress() throws Exception {
+    @DisplayName("주문이 없으면 0 · 최근 주문일 null · 배송지는 내려 주지 않는다(1226 AF-47)")
+    void emptyTradeAndNoAddress() throws Exception {
         Users mia = createConsumer("mia", UserStatus.NORMAL);
-        address(mia, "서울특별시 마포구 월드컵로 12", false);
         address(mia, "경기도 성남시 분당구 판교역로 166", true);
 
         mockMvc.perform(get(PATH + mia.getId()).header(HttpHeaders.AUTHORIZATION, adminToken))
@@ -206,21 +206,9 @@ class AdminConsumerDetailIntegrationTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.totalOrderCount").value(0))
                 .andExpect(jsonPath("$.averageOrderAmount").value(0))
                 .andExpect(jsonPath("$.lastOrderDate").doesNotExist())
-                .andExpect(jsonPath("$.defaultAddress").value("경기도 성남시 분당구"));
-    }
-
-    @Test
-    @DisplayName("기본 배송지가 없으면 null · 탈퇴 회원은 파기라 null")
-    void defaultAddressAbsentOrDestroyed() throws Exception {
-        Users noDefault = createConsumer("nodefault", UserStatus.NORMAL);
-        address(noDefault, "서울특별시 마포구 월드컵로 12", false);
-        Users withdrawn = createConsumer("gone", UserStatus.WITHDRAWN);
-        address(withdrawn, "서울특별시 마포구 월드컵로 12", true);
-
-        mockMvc.perform(get(PATH + noDefault.getId()).header(HttpHeaders.AUTHORIZATION, adminToken))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.defaultAddress").doesNotExist());
-        mockMvc.perform(get(PATH + withdrawn.getId()).header(HttpHeaders.AUTHORIZATION, adminToken))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.defaultAddress").doesNotExist());
+                .andExpect(jsonPath("$.defaultAddress").doesNotExist())
+                .andExpect(jsonPath("$.addresses").doesNotExist())
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("판교역로"))));
     }
 
     // ------------------------------------------------------------------ M3-2 시안 필드 보강
@@ -275,7 +263,7 @@ class AdminConsumerDetailIntegrationTest extends IntegrationTestSupport {
         String body = detail(hong)
                 .andExpect(jsonPath("$.identity.destroyed").value(false))
                 .andExpect(jsonPath("$.identity.unmasked").value(false))
-                .andExpect(jsonPath("$.identity.name").value("홍*동"))
+                .andExpect(jsonPath("$.identity.name").value("홍길동"))
                 .andExpect(jsonPath("$.identity.birthday").value("1990.**.**"))
                 .andExpect(jsonPath("$.identity.age").doesNotExist())
                 .andExpect(jsonPath("$.identity.phone").value("010-****-1234"))
@@ -287,7 +275,7 @@ class AdminConsumerDetailIntegrationTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.identity.renewedAt").doesNotExist())
                 .andExpect(jsonPath("$.birthday").value("1990.**.**"))
                 .andReturn().getResponse().getContentAsString();
-        assertThat(body).doesNotContain("홍길동").doesNotContain("1990-03-17").doesNotContain("1111");
+        assertThat(body).doesNotContain("1990-03-17").doesNotContain("1111");
 
         consentHistoryRepository.save(UserConsentHistory.builder().user(hong)
                 .consentType(ConsentType.IDENTITY_VERIFICATION).agreed(true).build());
@@ -314,7 +302,7 @@ class AdminConsumerDetailIntegrationTest extends IntegrationTestSupport {
 
         mockMvc.perform(get(PATH + hong.getId() + "/consents").header(HttpHeaders.AUTHORIZATION, adminToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.content.length()").value(3))
+                .andExpect(jsonPath("$.content.length()").value(4))
                 .andExpect(jsonPath("$.content[0].termsType").value("TERMS_OF_SERVICE"))
                 .andExpect(jsonPath("$.content[0].termsName").value("이용약관(소비자)"))
                 .andExpect(jsonPath("$.content[0].version").value("v1.0"))
@@ -322,11 +310,15 @@ class AdminConsumerDetailIntegrationTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.content[0].agreedAt").isNotEmpty())
                 .andExpect(jsonPath("$.content[1].termsType").value("PRIVACY_POLICY"))
                 .andExpect(jsonPath("$.content[1].version").value("v1.1"))
-                .andExpect(jsonPath("$.content[2].termsType").value("MARKETING_CONSENT"))
-                .andExpect(jsonPath("$.content[2].termsName").value("마케팅 동의"))
+                .andExpect(jsonPath("$.content[2].termsType").value("ADVERTISING_CONSENT"))
+                .andExpect(jsonPath("$.content[2].termsName").value("광고성 정보 수신 동의"))
                 .andExpect(jsonPath("$.content[2].version").doesNotExist())
                 .andExpect(jsonPath("$.content[2].agreed").value(false))
-                .andExpect(jsonPath("$.content[2].agreedAt", org.hamcrest.Matchers.startsWith(iso(marketingAt))));
+                .andExpect(jsonPath("$.content[2].agreedAt", org.hamcrest.Matchers.startsWith(iso(marketingAt))))
+                .andExpect(jsonPath("$.content[3].termsType").value("MARKETING_CONSENT"))
+                .andExpect(jsonPath("$.content[3].termsName").value("마케팅 목적의 개인정보 수집 및 이용 동의"))
+                .andExpect(jsonPath("$.content[3].agreed").value(false))
+                .andExpect(jsonPath("$.content[3].agreedAt").doesNotExist());
 
         mockMvc.perform(get(PATH + "999999/consents").header(HttpHeaders.AUTHORIZATION, adminToken))
                 .andExpect(status().isNotFound());
@@ -351,8 +343,6 @@ class AdminConsumerDetailIntegrationTest extends IntegrationTestSupport {
         detail(gone)
                 .andExpect(jsonPath("$.identity.destroyed").value(true))
                 .andExpect(jsonPath("$.identity.name").doesNotExist())
-                .andExpect(jsonPath("$.addresses.destroyed").value(true))
-                .andExpect(jsonPath("$.addresses.content.length()").value(0))
                 .andExpect(jsonPath("$.notification.destroyed").value(true))
                 .andExpect(jsonPath("$.notification.appPushOn").doesNotExist())
                 .andExpect(jsonPath("$.lastLoginAt").doesNotExist())
@@ -517,7 +507,7 @@ class AdminConsumerDetailIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("최근 문의 3건 — 1:1 · 상품 문의 최신순 합산 · 삭제 집행 제외 · 번호(INQ- · QNA-) · 제목 = 본문 앞 40자 · 상태 라벨")
+    @DisplayName("최근 문의 5건까지 — 1:1 · 상품 문의 최신순 합산 · 삭제 집행 제외 · 번호(INQ- · QNA-) · 제목 = 본문 앞 40자 · 상태 라벨")
     void recentInquiriesMergeBothKinds() throws Exception {
         Users hong = createConsumer("hong", UserStatus.NORMAL);
         Product product = variant.getProduct();
@@ -534,48 +524,25 @@ class AdminConsumerDetailIntegrationTest extends IntegrationTestSupport {
         JsonNode inquiries = json(detail(hong)).path("recentInquiries");
         assertThat(inquiries.path("total").asLong()).isEqualTo(4);
         JsonNode content = inquiries.path("content");
-        assertThat(content).hasSize(3);
+        assertThat(content).hasSize(4);
         assertThat(content.get(0).path("kind").asText()).isEqualTo("PRODUCT");
         assertThat(content.get(0).path("inquiryId").asLong()).isEqualTo(newProduct.getId());
         assertThat(content.get(0).path("kindLabel").asText()).isEqualTo("상품");
         assertThat(content.get(0).path("inquiryNumber").asText()).startsWith("QNA-");
         assertThat(content.get(0).path("typeLabel").asText()).isEqualTo(ProductInquiryType.INGREDIENT_USAGE.getDescription());
         assertThat(content.get(0).path("title").asText()).hasSize(41).endsWith("…").doesNotContain("\n");
-        assertThat(content.get(0).path("statusLabel").asText()).isEqualTo("답변 대기");
+        assertThat(content.get(0).path("statusLabel").asText()).isEqualTo("접수");
         assertThat(content.get(1).path("kind").asText()).isEqualTo("ONE_TO_ONE");
         assertThat(content.get(1).path("inquiryId").asLong()).isEqualTo(newOne.getId());
         assertThat(content.get(1).path("inquiryNumber").asText()).startsWith("INQ-");
         assertThat(content.get(1).path("typeLabel").asText()).isEqualTo(CsCategory.CANCEL_EXCHANGE_RETURN.getDescription());
-        assertThat(content.get(1).path("statusLabel").asText()).isEqualTo("답변 완료");
+        assertThat(content.get(1).path("statusLabel").asText()).isEqualTo("답변완료");
         assertThat(content.get(2).path("inquiryId").asLong()).isEqualTo(oldProduct.getId());
-        // 두 문의는 id 공간이 따로라 (구분, id) 쌍으로 본다 — 4번째 1:1 · 삭제 집행된 상품 문의는 빠진다
+        assertThat(content.get(3).path("inquiryId").asLong()).isEqualTo(oldOne.getId());
+        // 두 문의는 id 공간이 따로라 (구분, id) 쌍으로 본다 — 삭제 집행된 상품 문의는 빠진다
         List<String> keys = new ArrayList<>();
         content.forEach(row -> keys.add(row.path("kind").asText() + ":" + row.path("inquiryId").asLong()));
-        assertThat(keys).doesNotContain("ONE_TO_ONE:" + oldOne.getId(), "PRODUCT:" + deleted.getId());
-    }
-
-    @Test
-    @DisplayName("배송지 — 기본 먼저 · 시 · 군 · 구까지만(구가 있는 시는 구까지) · 상세 · 우편번호 null · 수령인 · 연락처 마스킹 · 최근 사용일 null")
-    void addressesAreMaskedToDistrict() throws Exception {
-        Users mia = createConsumer("mia", UserStatus.NORMAL);
-        address(mia, "서울특별시 강남구 테헤란로 123", false);
-        address(mia, "경기도 고양시 일산동구 중앙로 1", false);
-        address(mia, "서울특별시 마포구 월드컵로 12", true);
-
-        String body = detail(mia)
-                .andExpect(jsonPath("$.addresses.destroyed").value(false))
-                .andExpect(jsonPath("$.addresses.total").value(3))
-                .andExpect(jsonPath("$.addresses.content[0].defaultAddress").value(true))
-                .andExpect(jsonPath("$.addresses.content[0].address").value("서울특별시 마포구"))
-                .andExpect(jsonPath("$.addresses.content[0].detailAddress").doesNotExist())
-                .andExpect(jsonPath("$.addresses.content[0].zipCode").doesNotExist())
-                .andExpect(jsonPath("$.addresses.content[0].recipientName").value("김*민"))
-                .andExpect(jsonPath("$.addresses.content[0].phoneNumber").value("010-****-5678"))
-                .andExpect(jsonPath("$.addresses.content[0].lastUsedOrderAt").doesNotExist())
-                .andExpect(jsonPath("$.addresses.content[*].address", org.hamcrest.Matchers.containsInAnyOrder(
-                        "서울특별시 마포구", "서울특별시 강남구", "경기도 고양시 일산동구")))
-                .andReturn().getResponse().getContentAsString();
-        assertThat(body).doesNotContain("월드컵로").doesNotContain("테헤란로").doesNotContain("06234").doesNotContain("3층");
+        assertThat(keys).doesNotContain("PRODUCT:" + deleted.getId());
     }
 
     @Test
@@ -756,8 +723,10 @@ class AdminConsumerDetailIntegrationTest extends IntegrationTestSupport {
     @DisplayName("판단 메타 — 반품 · 교환률 = 접수된 주문 ÷ 누적 주문(요청 취소 제외 · 반려 포함) · 정지 이력 횟수 · 직전 정지 · 가입 후 경과")
     void judgementMeta() throws Exception {
         Users hong = createConsumer("hong", UserStatus.NORMAL);
-        jdbc.update("UPDATE users SET created_at = ? WHERE user_id = ?",
-                LocalDate.now().minusMonths(6).minusDays(13).atTime(10, 20), hong.getId());
+        LocalDate joinedOn = LocalDate.now().minusMonths(6).minusDays(13);
+        // 오늘이 말일이면 「6개월 13일 전」이 하루 어긋난다 — 가입일에서 앞으로 센 값과 견준다.
+        java.time.Period sinceJoined = java.time.Period.between(joinedOn, LocalDate.now());
+        jdbc.update("UPDATE users SET created_at = ? WHERE user_id = ?", joinedOn.atTime(10, 20), hong.getId());
         Order a = orders.paidOrder(hong, variant, 1, PRICE, OrderProductStatus.RETURNED);
         claim(a, group(a, "DELIVERED"), hong, "RETURN", "COMPLETED", "REFUNDED");
         Order b = orders.paidOrder(hong, variant, 1, PRICE, OrderProductStatus.PURCHASE_CONFIRMED);
@@ -783,8 +752,8 @@ class AdminConsumerDetailIntegrationTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.judgement.sanctions.last.sanctionId").value(first.getId()))
                 .andExpect(jsonPath("$.judgement.sanctions.last.reason").value("RETURN_ABUSE"))
                 .andExpect(jsonPath("$.judgement.sanctions.last.reasonLabel").value("반품 남용"))
-                .andExpect(jsonPath("$.judgement.sinceJoined.months").value(6))
-                .andExpect(jsonPath("$.judgement.sinceJoined.days").value(13));
+                .andExpect(jsonPath("$.judgement.sinceJoined.months").value(sinceJoined.getMonths()))
+                .andExpect(jsonPath("$.judgement.sinceJoined.days").value(sinceJoined.getDays()));
 
         Users fresh = createConsumer("fresh", UserStatus.NORMAL);
         detail(fresh).andExpect(jsonPath("$.judgement.orderCount").value(0))
@@ -796,7 +765,7 @@ class AdminConsumerDetailIntegrationTest extends IntegrationTestSupport {
     // ------------------------------------------------------------------ M3-3 개인정보 열람 해제
 
     @Test
-    @DisplayName("해제 — 실값(이름 · 생년월일 · 나이 · 휴대폰 · 배송지 상세) · 로그 1건(재해제 멱등) · 처리 이력 · 다른 운영자 세션 미적용 · 잠금 멱등")
+    @DisplayName("해제 — 실값(이름 · 생년월일 · 나이 · 휴대폰) · 로그 1건(재해제 멱등) · 처리 이력 · 다른 운영자 세션 미적용 · 잠금 멱등")
     void unmaskAndLock() throws Exception {
         Users hong = createConsumer("hong", UserStatus.NORMAL);
         jdbc.update("UPDATE users SET birthday = ?, phone_number = ? WHERE user_id = ?", "1990-03-17", "01028411234", hong.getId());
@@ -814,10 +783,6 @@ class AdminConsumerDetailIntegrationTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.identity.age").isNumber())
                 .andExpect(jsonPath("$.identity.phone").value("010-2841-1234"))
                 .andExpect(jsonPath("$.birthday").value("1990.03.17"))
-                .andExpect(jsonPath("$.addresses.content[0].address").value("서울특별시 마포구 월드컵로 12"))
-                .andExpect(jsonPath("$.addresses.content[0].detailAddress").value("3층"))
-                .andExpect(jsonPath("$.addresses.content[0].zipCode").value("06234"))
-                .andExpect(jsonPath("$.addresses.content[0].recipientName").value("김수민"))
                 .andExpect(jsonPath("$.unmask.unmasked").value(true))
                 .andExpect(jsonPath("$.unmask.operatorName").value("김운영"))
                 .andExpect(jsonPath("$.unmask.unmaskedAt").isNotEmpty())
@@ -833,13 +798,12 @@ class AdminConsumerDetailIntegrationTest extends IntegrationTestSupport {
         unmask(hong, adminToken, "DELIVERY_ACCIDENT").andExpect(status().isOk());
         assertThat(privacyLogRepository.findByUserId(hong.getId())).hasSize(1);
         assertThat(privacyLogRepository.findByUserId(hong.getId()).get(0).getReason().name()).isEqualTo("CS_RESPONSE");
-        assertThat(privacyLogRepository.findByUserId(hong.getId()).get(0).getFields()).isEqualTo("NAME,BIRTHDAY,PHONE,ADDRESS");
+        assertThat(privacyLogRepository.findByUserId(hong.getId()).get(0).getFields()).isEqualTo("NAME,BIRTHDAY,PHONE");
 
         // 다른 운영자 · 다른 소비자에는 실값이 새지 않는다
         mockMvc.perform(get(PATH + hong.getId()).header(HttpHeaders.AUTHORIZATION, otherToken))
                 .andExpect(jsonPath("$.identity.unmasked").value(false))
-                .andExpect(jsonPath("$.identity.name").value("홍*동"))
-                .andExpect(jsonPath("$.addresses.content[0].detailAddress").doesNotExist());
+                .andExpect(jsonPath("$.identity.name").value("홍길동"));
         Users other = createConsumer("other", UserStatus.NORMAL);
         detail(other).andExpect(jsonPath("$.identity.unmasked").value(false));
 
@@ -848,7 +812,7 @@ class AdminConsumerDetailIntegrationTest extends IntegrationTestSupport {
         assertThat(privacyLogRepository.findByUserId(hong.getId())).hasSize(2);
         lock(hong, adminToken).andExpect(status().isNoContent());
         detail(hong).andExpect(jsonPath("$.identity.unmasked").value(false))
-                .andExpect(jsonPath("$.identity.name").value("홍*동"))
+                .andExpect(jsonPath("$.identity.name").value("홍길동"))
                 .andExpect(jsonPath("$.unmask.lastReason").value("PAYMENT_RETURN_DISPUTE"));
         mockMvc.perform(get(PATH + hong.getId()).header(HttpHeaders.AUTHORIZATION, otherToken))
                 .andExpect(jsonPath("$.identity.unmasked").value(true))
@@ -865,7 +829,7 @@ class AdminConsumerDetailIntegrationTest extends IntegrationTestSupport {
                 LocalDateTime.now().minusSeconds(1), hong.getId());
 
         detail(hong).andExpect(jsonPath("$.identity.unmasked").value(false))
-                .andExpect(jsonPath("$.identity.name").value("홍*동"))
+                .andExpect(jsonPath("$.identity.name").value("홍길동"))
                 .andExpect(jsonPath("$.unmask.unmasked").value(false))
                 .andExpect(jsonPath("$.unmask.remainingSeconds").doesNotExist())
                 .andExpect(jsonPath("$.unmask.lastReason").value("INVESTIGATION_COOPERATION"));
@@ -930,7 +894,7 @@ class AdminConsumerDetailIntegrationTest extends IntegrationTestSupport {
                 Long.class, hong.getId())).isZero();
         detail(hong).andExpect(jsonPath("$.unmask.allowed").value(true))
                 .andExpect(jsonPath("$.identity.unmasked").value(false))
-                .andExpect(jsonPath("$.identity.name").value("홍*동"));
+                .andExpect(jsonPath("$.identity.name").value("홍길동"));
     }
 
     // ------------------------------------------------------------------ helpers

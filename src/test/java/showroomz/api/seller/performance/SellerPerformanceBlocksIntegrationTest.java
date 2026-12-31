@@ -85,8 +85,7 @@ class SellerPerformanceBlocksIntegrationTest extends SettlementTestSupport {
         OrderDeliveryGroup g7 = shippingGroup(nextTrackingNumber());
         jdbc.update("UPDATE order_delivery_group SET tracking_alert = 'STALLED', last_tracking_at = ?, shipped_at = ? "
                 + "WHERE delivery_group_id = ?", now.minusDays(29), now.minusDays(30), g7.getId());
-        adminPost(ADMIN_ORDERS + "/groups/" + g7.getId() + "/lost", Map.of("reason", "택배사 분실 확인"))
-                .andExpect(status().isOk());
+        legacyLost(g7.getId()); // 옛 운영자 분실 판정 데이터(68 AH-7로 API 삭제)
 
         OrderDeliveryGroup g8 = returningGroup(nextTrackingNumber());
         track(g8, new TrackSnapshot(now, null, true, true), now);
@@ -340,7 +339,7 @@ class SellerPerformanceBlocksIntegrationTest extends SettlementTestSupport {
     // ------------------------------------------------------------------ FS 값 상태 매트릭스
 
     @Test
-    @DisplayName("FS-01 · 03 · 04 값 상태 — 정산 확인 중 · 조정 협의 · 지급 예정 · 지급 완료 · 분배 실패 · 합의 반영 · 합의 없이 만료")
+    @DisplayName("FS-01 · 03 · 04 값 상태 — 정산 확인 중 · 조정 협의 · 지급 예정 · 지급 완료 · 지급 실패 · 합의 반영 · 합의 없이 만료")
     void figureStateMatrix() throws Exception {
         confirmedGroup(creamVariant, 1);
         confirmedGroup(serumVariant, 1);
@@ -391,7 +390,7 @@ class SellerPerformanceBlocksIntegrationTest extends SettlementTestSupport {
         }
         assertThat(scheduled.at("/kpi/payout/basis").asText()).doesNotContain("합의 반영");
 
-        // 지급 완료 · 분배 실패 — 금액 블록은 같고 상태는 따로 보인다(FS-02 · 2026-11-10)
+        // 지급 완료 · 지급 실패 — 금액 블록은 같고 상태는 따로 보인다(FS-02 · 2026-11-10)
         moveSettlement(s, "PAID");
         assertSettledFinal(detail(), "PAID", "SUCCESS");
         moveSettlement(s, "PAYOUT_FAILED");

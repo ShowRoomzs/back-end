@@ -2,6 +2,7 @@ package showroomz.api.admin.transaction.controller;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -18,10 +19,15 @@ import showroomz.api.admin.transaction.service.AdminRefundService;
 import showroomz.api.app.auth.entity.UserPrincipal;
 import showroomz.global.dto.PageResponse;
 import showroomz.global.dto.PagingRequest;
+import showroomz.global.privacy.PrivacyAccess;
+import showroomz.global.privacy.PrivacyTarget;
+
+import java.time.LocalDate;
 
 @RestController
 @RequestMapping("/v1/admin/refunds")
 @RequiredArgsConstructor
+@PrivacyAccess(value = PrivacyTarget.REFUND, id = "refundTaskId")
 public class AdminRefundController implements AdminRefundControllerDocs {
 
     private final AdminRefundService refundService;
@@ -29,21 +35,37 @@ public class AdminRefundController implements AdminRefundControllerDocs {
     @Override
     @GetMapping
     public ResponseEntity<PageResponse<AdminTransactionDto.RefundItem>> getRefunds(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam(value = "view", required = false) AdminTransactionDto.RefundView view,
             @RequestParam(value = "tab", required = false) AdminTransactionDto.RefundTab tab,
             @RequestParam(value = "route", required = false) AdminTransactionDto.RefundRoute route,
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "sort", required = false) AdminTransactionDto.RefundSort sort,
             @RequestParam(value = "days", required = false) Integer days,
             @RequestParam(value = "userId", required = false) Long userId,
+            @RequestParam(value = "marketId", required = false) Long marketId,
+            @RequestParam(value = "from", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(value = "to", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(value = "q", required = false) String q,
             @ModelAttribute PagingRequest pagingRequest) {
+        if (view != null || (q != null && !q.isBlank())) {
+            return ResponseEntity.ok(refundService.getRefundsByView(view == null ? AdminTransactionDto.RefundView.ALL : view,
+                    new AdminRefundService.RefundFilter(route, marketId, from, to, q), sort,
+                    AdminOrderController.operatorId(principal), pagingRequest));
+        }
         return ResponseEntity.ok(refundService.getRefunds(tab, route, keyword, sort, days, userId, pagingRequest));
     }
 
     @Override
     @GetMapping("/summary")
     public ResponseEntity<AdminTransactionDto.RefundSummary> getSummary(
-            @RequestParam(value = "days", required = false) Integer days) {
-        return ResponseEntity.ok(refundService.getSummary(days));
+            @RequestParam(value = "days", required = false) Integer days,
+            @RequestParam(value = "route", required = false) AdminTransactionDto.RefundRoute route,
+            @RequestParam(value = "marketId", required = false) Long marketId,
+            @RequestParam(value = "from", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(value = "to", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(value = "q", required = false) String q) {
+        return ResponseEntity.ok(refundService.getSummary(days, new AdminRefundService.RefundFilter(route, marketId, from, to, q)));
     }
 
     @Override
@@ -75,6 +97,14 @@ public class AdminRefundController implements AdminRefundControllerDocs {
             @Valid @RequestBody AdminTransactionDto.RefundTransferCompleteRequest request) {
         return ResponseEntity.ok(refundService.completeTransfer(AdminOrderController.operatorId(principal), refundTaskId,
                 request));
+    }
+
+    @Override
+    @PostMapping("/{refundTaskId}/account-request")
+    public ResponseEntity<AdminTransactionDto.RefundDetail> rerequestAccount(
+            @AuthenticationPrincipal UserPrincipal principal, @PathVariable Long refundTaskId,
+            @Valid @RequestBody AdminTransactionDto.RefundAccountRerequest request) {
+        return ResponseEntity.ok(refundService.rerequestAccount(AdminOrderController.operatorId(principal), refundTaskId, request));
     }
 
     @Override

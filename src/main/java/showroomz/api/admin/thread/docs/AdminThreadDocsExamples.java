@@ -102,16 +102,16 @@ final class AdminThreadDocsExamples {
 
     static final String SUMMARY = """
             {
-              "brand": {"unreadCount": 3, "pendingCardCount": 0},
-              "influencer": {"unreadCount": 2, "pendingCardCount": 1},
+              "brand": {"unreadCount": 3, "pendingCardCount": 0, "awaitingCount": 2},
+              "influencer": {"unreadCount": 2, "pendingCardCount": 1, "awaitingCount": 1},
               "issue": {"unreadCount": 0, "pendingCardCount": 0, "openCount": 1, "closedCount": 8}
             }
             """;
 
     static final String SUMMARY_EMPTY = """
             {
-              "brand": {"unreadCount": 0, "pendingCardCount": 0},
-              "influencer": {"unreadCount": 0, "pendingCardCount": 0},
+              "brand": {"unreadCount": 0, "pendingCardCount": 0, "awaitingCount": 0},
+              "influencer": {"unreadCount": 0, "pendingCardCount": 0, "awaitingCount": 0},
               "issue": {"unreadCount": 0, "pendingCardCount": 0, "openCount": 0, "closedCount": 0}
             }
             """;
@@ -278,7 +278,7 @@ final class AdminThreadDocsExamples {
                 {
                   "messageId": 9013, "messageType": "TEXT", "senderType": "ADMIN",
                   "mine": true, "senderName": null, "operatorName": "김운영", "autoNotice": true,
-                  "content": "모두싸인에서 서명 안내를 다시 보내드렸습니다. 메일함(스팸함 포함)을 확인해 주세요.",
+                  "content": "서명 안내를 다시 보냈어요. 메일함(스팸함 포함)과 문자를 확인해 주세요.",
                   "attachments": [], "card": null, "createdAt": "2026-08-14T08:55:00"
                 },
                 {
@@ -446,7 +446,7 @@ final class AdminThreadDocsExamples {
               "notice": {
                 "messageId": 9013, "messageType": "TEXT", "senderType": "ADMIN",
                 "mine": true, "senderName": null, "operatorName": "김운영", "autoNotice": true,
-                "content": "모두싸인에서 서명 안내를 다시 보내드렸습니다. 메일함(스팸함 포함)을 확인해 주세요.",
+                "content": "서명 안내를 다시 보냈어요. 메일함(스팸함 포함)과 문자를 확인해 주세요.",
                 "attachments": [], "card": null, "createdAt": "2026-08-14T08:55:00"
               }
             }
@@ -472,7 +472,7 @@ final class AdminThreadDocsExamples {
               "notice": {
                 "messageId": 9013, "messageType": "TEXT", "senderType": "ADMIN",
                 "mine": true, "senderName": null, "operatorName": "김운영", "autoNotice": true,
-                "content": "모두싸인에서 서명 안내를 다시 보내드렸습니다. 메일함(스팸함 포함)을 확인해 주세요.",
+                "content": "서명 안내를 다시 보냈어요. 메일함(스팸함 포함)과 문자를 확인해 주세요.",
                 "attachments": [], "card": null, "createdAt": "2026-08-14T08:55:00"
               }
             }

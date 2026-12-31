@@ -1,5 +1,6 @@
 package showroomz.domain.contract.service;
 
+import showroomz.domain.message.service.OperatorChannelRequests;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -24,6 +25,7 @@ public class ContractSignatureExpiryService {
     private final ContractRepository contracts;
     private final ContractHistoryRecorder history;
     private final ContractNotifier notifier;
+    private final OperatorChannelRequests channelRequests;
 
     @Transactional(readOnly = true)
     public List<Long> findIdsToExpire(LocalDateTime now, int limit) {
@@ -43,6 +45,7 @@ public class ContractSignatureExpiryService {
         c.expire(now, ContractActorType.SYSTEM);
         history.record(c, ContractEventType.EXPIRED, ContractActorType.SYSTEM, null, null,
                 "서명 기한 경과 · 불성립", now);
+        channelRequests.signingEnded(c.getId(), "계약이 만료됨", null, now);
         notifier.notifyBothParties(c, "EXPIRED");
         return true;
     }

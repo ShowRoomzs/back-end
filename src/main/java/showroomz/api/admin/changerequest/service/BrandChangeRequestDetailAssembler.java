@@ -27,7 +27,6 @@ public class BrandChangeRequestDetailAssembler implements ChangeRequestDetailAss
     /** 대조표 고정 항목(§16-2 C3) — BUSINESS_TYPE·BUSINESS_REG_NUMBER는 요청 불가라 enum에 없지만 행은 항상 노출된다. */
     private static final List<DiffFieldSpec> BUSINESS_INFO_SPECS = List.of(
             new DiffFieldSpec("BUSINESS_TYPE", "사업자 유형", false),
-            new DiffFieldSpec("MARKET_NAME", "브랜드명", false),
             new DiffFieldSpec("REPRESENTATIVE_NAME", "대표자명", false),
             new DiffFieldSpec("REPRESENTATIVE_BIRTHDATE", "대표자 생년월일", false),
             new DiffFieldSpec("COMPANY_NAME", "사업자등록증 상호", false),
@@ -54,7 +53,7 @@ public class BrandChangeRequestDetailAssembler implements ChangeRequestDetailAss
         Market market = request.getMarket();
         Seller seller = market.getSeller();
         return new ChangeRequestDetailParts(market.getMarketName(), market.getId(), request.getRequesterName(),
-                diff(request, seller, market), request.changedFieldLabels(), evidence(request),
+                diff(request, seller, market), request.changedFieldLabels(), evidences(request),
                 referenceItems(request.getType(), seller), holderCheck(request, seller), null, null);
     }
 
@@ -69,6 +68,10 @@ public class BrandChangeRequestDetailAssembler implements ChangeRequestDetailAss
                 .collect(Collectors.toMap(item -> item.getFieldKey().name(), item -> item));
 
         List<AdminChangeRequestDto.DiffRow> rows = new ArrayList<>();
+        // 브랜드명은 더는 요청으로 받지 않는다(1226 AF-7) — 예전에 들어온 요청에만 그 줄을 보인다.
+        if (itemsByKey.containsKey("MARKET_NAME")) {
+            specs = java.util.stream.Stream.concat(java.util.stream.Stream.of(new DiffFieldSpec("MARKET_NAME", "브랜드명", false)), specs.stream()).toList();
+        }
         for (DiffFieldSpec spec : specs) {
             ChangeRequestItem item = itemsByKey.get(spec.fieldKey());
             String currentValue;
@@ -100,6 +103,22 @@ public class BrandChangeRequestDetailAssembler implements ChangeRequestDetailAss
             case "BUSINESS_REG_NUMBER" -> seller.getBusinessRegistrationNumber();
             default -> ChangeRequestFieldResolver.currentValue(ChangeRequestField.valueOf(fieldKey), seller, market);
         };
+    }
+
+    private static List<AdminChangeRequestDto.Evidence> evidences(ChangeRequest request) {
+        List<AdminChangeRequestDto.Evidence> files = new ArrayList<>();
+        files.add(evidence(request));
+        if (request.getExtraEvidenceFileUrl() != null) {
+            files.add(AdminChangeRequestDto.Evidence.builder()
+                    .documentLabel("통신판매업 신고증")
+                    .fileName(request.getExtraEvidenceFileName())
+                    .fileSizeBytes(request.getExtraEvidenceFileSize())
+                    .extension(extension(request.getExtraEvidenceFileName()))
+                    .fileUrl(request.getExtraEvidenceFileUrl())
+                    .uploadedAt(request.getRequestedAt())
+                    .build());
+        }
+        return files;
     }
 
     private static AdminChangeRequestDto.Evidence evidence(ChangeRequest request) {

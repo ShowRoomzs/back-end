@@ -180,7 +180,7 @@ public final class CreatorSettlementDto {
             @Schema(example = "소연 쇼룸") String name,
             @Schema(description = "내 행만 — 브랜드 몫 · 결제 수수료(브랜드 · 플랫폼 행)는 null", nullable = true) Long amount,
             @Schema(nullable = true) String note,
-            @Schema(description = "분배 실패는 누구 행이든 FAILED(「지급 실패 · 재지급 예정」)") PayoutStatus status,
+            @Schema(description = "지급 실패는 누구 행이든 FAILED(「지급 실패 · 재지급 예정」)") PayoutStatus status,
             @Schema(example = "10.12 지급 예정") String statusLabel,
             @Schema(nullable = true) LocalDate date,
             @Schema(description = "[내 행] 보류 이유", nullable = true) PayoutHoldView hold

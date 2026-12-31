@@ -45,15 +45,17 @@ class AdminSettlementEvidenceIntegrationTest extends SettlementTestSupport {
     private SettlementTaxDocumentRepository documentRepository;
 
     @Test
-    @DisplayName("ST-05 확정 — 브랜드 세금계산서 발행 대기(기한 다음 달 10일) · 사업자면 인플루언서 세금계산서 입력 대기 + 인플루언서 행 BLOCKED")
+    @DisplayName("ST-05 확정 — 수수료 세금계산서 발행 대기(기한 다음 달 10일) · 사업자면 인플루언서 세금계산서 입력 대기 + 인플루언서 행 BLOCKED")
     void confirmCreatesTaxDocuments() {
         makeCreatorBusiness();
         Settlement s = confirm(generatedSettlement());
 
         SettlementTaxDocument brand = document(s, TaxDocumentType.BRAND_TAX_INVOICE);
         assertThat(brand.getStatus()).isEqualTo(TaxDocumentStatus.PENDING_ISSUE);
-        assertThat(brand.getSupplyAmount()).isEqualTo(s.getRewardAmount());
-        assertThat(brand.getVatAmount()).isEqualTo(s.getRewardVatAmount());
+        long fee = s.getPlatformFeeAmount() + s.getPgFeeAmount();
+        assertThat(fee).isPositive();
+        assertThat(brand.getSupplyAmount()).isEqualTo(fee * 10 / 11);
+        assertThat(brand.getVatAmount()).isEqualTo(fee - fee * 10 / 11);
         assertThat(brand.getDueDate()).isEqualTo(LocalDate.of(2026, 11, 10));
         SettlementTaxDocument creatorInvoice = document(s, TaxDocumentType.CREATOR_TAX_INVOICE);
         assertThat(creatorInvoice.getStatus()).isEqualTo(TaxDocumentStatus.PENDING_INPUT);
@@ -195,31 +197,7 @@ class AdminSettlementEvidenceIntegrationTest extends SettlementTestSupport {
     }
 
     @Test
-    @DisplayName("원천세 신고 자료 — 그 달 지급된 비사업자 · 주민등록번호 복호화 · 반출 기록 1행")
-    void withholdingReport() throws Exception {
-        registerSellerAccount();
-        registerCreatorAccount();
-        registerCreatorResidentNumber();
-        Settlement s = pay(confirm(generatedSettlement()), LocalDate.of(2026, 10, 12));
-
-        byte[] xlsx = adminGet(SETTLEMENTS + "/withholding-report?month=2026-10").andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsByteArray();
-        List<List<String>> rows = readSheet(xlsx);
-        assertThat(rows.get(0)).contains("주민등록번호", "소득세", "지방소득세");
-        assertThat(rows.get(1)).contains(s.getSettlementNumber(), "김지민", RESIDENT_NUMBER);
-        assertThat(jdbc.queryForObject("SELECT row_count FROM settlement_withholding_report_log "
-                + "WHERE report_month = '2026-10'", Integer.class)).isEqualTo(1);
-
-        // 지급이 없는 달 — 헤더 + 합계(0) 행만.
-        List<List<String>> empty = readSheet(adminGet(SETTLEMENTS + "/withholding-report?month=2026-09")
-                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray());
-        assertThat(empty).hasSize(2);
-        assertThat(empty.get(1).get(0)).isEqualTo("합계");
-        adminGet(SETTLEMENTS + "/withholding-report").andExpect(status().isBadRequest());
-    }
-
-    @Test
-    @DisplayName("EV-02 합의로 리워드가 바뀐 정산 — 확인 기간 · 협의 중에는 증빙 행 없음 · 합의 확정 때 생긴 브랜드 세금계산서 공급가 = 합의 후 리워드(수정세금계산서 없음)")
+    @DisplayName("EV-02 합의로 리워드가 바뀐 정산 — 확인 기간 · 협의 중에는 증빙 행 없음 · 합의 확정 때 생긴 수수료 세금계산서 공급가 = 합의 후 리워드(수정세금계산서 없음)")
     void brandInvoiceUsesAgreedReward() throws Exception {
         confirmedGroup(creamVariant, 1);
         confirmedGroup(serumVariant, 1);
@@ -243,15 +221,16 @@ class AdminSettlementEvidenceIntegrationTest extends SettlementTestSupport {
         assertThat(documentRepository.findBySettlementIdOrderByIdAsc(s.getId())).singleElement().satisfies(d -> {
             assertThat(d.getType()).isEqualTo(TaxDocumentType.BRAND_TAX_INVOICE);
             assertThat(d.getStatus()).isEqualTo(TaxDocumentStatus.PENDING_ISSUE);
-            assertThat(d.getSupplyAmount()).isEqualTo(agreed).isNotEqualTo(confirmed.getOriginalRewardAmount());
-            assertThat(d.getVatAmount()).isEqualTo(confirmed.getRewardVatAmount()).isEqualTo(agreed / 10);
+            // 리워드 합의와 무관하게 수수료 금액이다(AI-6).
+            assertThat(d.getTotalAmount()).isEqualTo(confirmed.getPlatformFeeAmount() + confirmed.getPgFeeAmount());
+            assertThat(d.getSupplyAmount()).isEqualTo(d.getTotalAmount() * 10 / 11);
             assertThat(d.getDueDate()).isEqualTo(taxDocumentService.brandInvoiceDueDate(
                     confirmed.getConfirmedAt().toLocalDate()));
         });
     }
 
     @Test
-    @DisplayName("EV-03 브랜드 세금계산서 기한 — 확정일이 속한 달의 다음 달 N일 · 01.31 → 02.10 · 12월 → 다음 해 1월 · N 이 달 길이보다 크면 말일")
+    @DisplayName("EV-03 수수료 세금계산서 기한 — 확정일이 속한 달의 다음 달 N일 · 01.31 → 02.10 · 12월 → 다음 해 1월 · N 이 달 길이보다 크면 말일")
     void brandInvoiceDueDateRollsMonth() {
         assertThat(taxDocumentService.brandInvoiceDueDate(LocalDate.of(2027, 1, 31))).isEqualTo(LocalDate.of(2027, 2, 10));
         assertThat(taxDocumentService.brandInvoiceDueDate(LocalDate.of(2026, 10, 6))).isEqualTo(LocalDate.of(2026, 11, 10));

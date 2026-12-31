@@ -36,6 +36,7 @@ public class UserOrderStatsReader {
     private final OrderCancelRequestRepository cancelRequestRepository;
     private final UserOrderClaimLoader claimLoader;
     private final UserOrderItemAssembler itemAssembler;
+    private final showroomz.domain.order.service.OrderShipmentService shipmentService;
 
     public UserOrderStats read(Long userId) {
         List<OrderProduct> products = orderProductRepository.findInProgressByUserWithGroup(userId, COUNTED);
@@ -46,6 +47,7 @@ public class UserOrderStatsReader {
         // 취소 요청(검토 중) · 반품/교환 진행 중 오버레이 — 이 항목들은 네 단계에서 빠진다.
         UserOrderItemAssembler.Context context = UserOrderItemAssembler.Context.of(
                         cancelRequestRepository.findOpenOrRejectedByOrderIds(orderIds), Set.of(), Set.of())
+                .withShipments(shipmentService.shipmentsOf(products))
                 .withClaims(claimLoader.load(products));
 
         Map<UserOrderItemStatus, Set<Long>> ordersByStatus = new EnumMap<>(UserOrderItemStatus.class);

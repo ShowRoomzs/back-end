@@ -3,7 +3,9 @@ package showroomz.api.seller.inquiry.dto;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Builder;
 import lombok.Getter;
+import showroomz.domain.common.AdminDuePolicy;
 import showroomz.domain.inquiry.entity.ProductInquiry;
+import showroomz.domain.inquiry.service.ProductInquiryDuePolicy;
 import showroomz.domain.inquiry.entity.ProductInquiryHistory;
 import showroomz.domain.inquiry.support.AnswerElapsedFormatter;
 import showroomz.domain.inquiry.support.ProductInquiryStatusLabel;
@@ -75,6 +77,18 @@ public class ProductInquiryDetailResponse {
 
     @Schema(description = "답변 소요 — 등록→답변까지 실제 걸린 시간. 미답변이면 null", example = "1시간 43분")
     private String answerElapsedText;
+
+    @Schema(description = "답변 기한 — 목록의 `dueAt`과 같은 값", nullable = true)
+    private LocalDateTime dueAt;
+
+    @Schema(description = "답변 기한이 지났는가 — 지나도 답변할 수 있다", example = "false")
+    private boolean overdue;
+
+    @Schema(description = "기한이 다음 영업일까지인가(지난 것은 아님)", example = "true")
+    private boolean dueSoon;
+
+    @Schema(description = "기한이 지난 영업일 수 — 안 지났으면 null", nullable = true, example = "1")
+    private Integer overdueBusinessDays;
 
     @Schema(description = "답변 축", example = "ANSWERED")
     private InquiryStatus status;
@@ -152,7 +166,10 @@ public class ProductInquiryDetailResponse {
                                                   String inquiryNumber,
                                                   List<ProductInquiryHistory> histories,
                                                   Long prevInquiryId,
-                                                  Long nextInquiryId) {
+                                                  Long nextInquiryId,
+                                                  ProductInquiryDuePolicy duePolicy) {
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime dueAt = duePolicy.dueAt(inquiry);
         String writerName = NicknameMasker.mask(inquiry.getUser().getNickname());
         String brandName = inquiry.getProduct().getMarket().getMarketName();
 
@@ -175,6 +192,10 @@ public class ProductInquiryDetailResponse {
                 .answeredAt(inquiry.getAnsweredAt())
                 .answerModifiedAt(inquiry.getAnswerModifiedAt())
                 .answerElapsedText(AnswerElapsedFormatter.format(inquiry.getCreatedAt(), inquiry.getAnsweredAt()))
+                .dueAt(dueAt)
+                .overdue(AdminDuePolicy.isOverdue(dueAt, now))
+                .dueSoon(duePolicy.isDueSoon(dueAt, now))
+                .overdueBusinessDays(duePolicy.overdueBusinessDays(dueAt, now))
                 .status(inquiry.getStatus())
                 .exposureStatus(inquiry.getExposureStatus())
                 .statusLabel(ProductInquiryStatusLabel.of(inquiry.getStatus(), inquiry.getExposureStatus()))

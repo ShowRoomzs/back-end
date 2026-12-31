@@ -1,5 +1,12 @@
 package showroomz.api.admin.user.repository;
 
+import java.util.Collection;
+import java.util.HashMap;
+import showroomz.domain.order.entity.OrderClaim;
+import com.querydsl.jpa.impl.JPAQuery;
+import com.querydsl.core.types.dsl.Expressions;
+import com.querydsl.core.types.dsl.CaseBuilder;
+import com.querydsl.core.types.dsl.BooleanExpression;
 import com.querydsl.core.BooleanBuilder;
 import com.querydsl.core.Tuple;
 import com.querydsl.core.types.OrderSpecifier;
@@ -78,11 +85,14 @@ public class AdminUserQueryRepository {
 
     /** 정지 탭 요약의 "최근 30일 신규 정지" 기준 */
     private static final int NEW_SUSPENSION_WINDOW_DAYS = 30;
+    private static final int PHONE_SUFFIX_LENGTH = 4;
 
     /**
      * 목록 한 행 — 마스킹 전 원본을 담는다. 마스킹은 서비스가 DTO로 옮기면서 한 번만 한다.
      *
-     * @param orderCount 누적 주문. 취소만 남은 주문은 세지 않는다(아래 {@code orderCount()} 참고)
+     * @param orderCount      누적 주문. 취소만 남은 주문은 세지 않는다(아래 {@code orderCount()} 참고)
+     * @param claimOrderCount 반품 · 교환이 접수된 주문 수({@link #countClaimOrders}와 같은 식)
+     * @param lastOrderAt     마지막 결제 시각 — 주문이 없으면 null
      */
     public record Row(
             Long userId,
@@ -92,54 +102,110 @@ public class AdminUserQueryRepository {
             ProviderType providerType,
             LocalDateTime joinedAt,
             UserStatus status,
-            long orderCount
+            long orderCount,
+            long claimOrderCount,
+            LocalDateTime lastOrderAt
     ) {}
 
-    public Page<Row> search(AdminUserTab tab, String keyword, ProviderType providerType,
-                            AdminUserSort sort, Pageable pageable) {
+    /**
+     * @param first 맨 앞에 둘 소비자 — 「확인할 일 먼저」에서 할 일이 있는 소비자({@link #findKeys}로 이미 이 조건에 맞는 것만 추렸다). 그
+     *              뒤를 나머지가 DB 정렬로 잇는다. 다른 정렬이면 빈 목록
+     */
+    public Page<Row> search(AdminUserTab tab, String keyword, ProviderType providerType, AdminUserSort sort, List<Long> first,
+                            Pageable pageable) {
         BooleanBuilder where = createWhere(tab, keyword, providerType);
-        NumberExpression<Long> orderCount = orderCount();
+        Long total = queryFactory.select(user.count()).from(user).where(where).fetchOne();
 
-        List<Tuple> rows = queryFactory
-                .select(user.id, user.nickname, user.name, user.phoneNumber,
-                        user.providerType, user.createdAt, user.status, orderCount)
-                .from(user)
-                // 결제가 된 적 있는 주문만 — 결제 대기 30분 안의 주문·사전 등록만 되고 결제 안 된 주문은 누적 주문이 아니다
-                // (선행 수정 계획서 3-4). 결제 후 취소된 주문은 order_product.status = CANCELLED 로 아래 조건이 거른다.
-                .leftJoin(order).on(order.user.id.eq(user.id).and(order.status.in(OrderStatus.PAID_OR_LATER)))
-                .leftJoin(orderProduct).on(orderProduct.order.id.eq(order.id)
-                        .and(orderProduct.status.ne(OrderProductStatus.CANCELLED)))
-                .where(where)
-                .groupBy(user.id, user.nickname, user.name, user.phoneNumber,
-                        user.providerType, user.createdAt, user.status)
-                .orderBy(orderSpecifiers(sort, orderCount))
-                .offset(pageable.getOffset())
-                .limit(pageable.getPageSize())
-                .fetch();
-
-        List<Row> content = new ArrayList<>(rows.size());
-        for (Tuple row : rows) {
-            Long count = row.get(orderCount);
-            content.add(new Row(
-                    row.get(user.id),
-                    row.get(user.nickname),
-                    row.get(user.name),
-                    row.get(user.phoneNumber),
-                    row.get(user.providerType),
-                    row.get(user.createdAt),
-                    row.get(user.status),
-                    count != null ? count : 0L
-            ));
+        int from = (int) Math.min(pageable.getOffset(), first.size());
+        List<Long> ids = new ArrayList<>(first.subList(from, Math.min(from + pageable.getPageSize(), first.size())));
+        int rest = pageable.getPageSize() - ids.size();
+        if (rest > 0) {
+            ids.addAll(findIds(first.isEmpty() ? where : where.and(user.id.notIn(first)), sort,
+                    Math.max(0, pageable.getOffset() - first.size()), rest));
         }
+        return new PageImpl<>(findRows(ids), pageable, total != null ? total : 0L);
+    }
 
-        // 주문 조인은 LEFT라 행 수를 늘리지 않지만, 전체 건수는 조인 없이 세는 편이 싸고 오해도 없다
-        Long total = queryFactory
-                .select(user.count())
-                .from(user)
-                .where(where)
-                .fetchOne();
+    /** 이 소비자들 중 목록 조건에 맞는 회원 — [회원 id, 가입일]. 탈퇴한 소비자는 할 일이 있어도 맨 아래라 뺀다. */
+    public Map<Long, LocalDateTime> findKeys(AdminUserTab tab, String keyword, ProviderType providerType, Collection<Long> userIds) {
+        Map<Long, LocalDateTime> keys = new HashMap<>();
+        if (!userIds.isEmpty()) {
+            queryFactory.select(user.id, user.createdAt).from(user)
+                    .where(createWhere(tab, keyword, providerType).and(user.status.ne(UserStatus.WITHDRAWN)).and(user.id.in(userIds)))
+                    .fetch().forEach(row -> keys.put(row.get(user.id), row.get(user.createdAt)));
+        }
+        return keys;
+    }
 
-        return new PageImpl<>(content, pageable, total != null ? total : 0L);
+    private List<Long> findIds(BooleanBuilder where, AdminUserSort sort, long offset, int limit) {
+        JPAQuery<Long> query = queryFactory.select(user.id).from(user);
+        OrderSpecifier<?> chosen = switch (sort) {
+            case ORDER_COUNT_DESC -> {
+                joinOrders(query);
+                yield orderCount().desc();
+            }
+            case CLAIM_COUNT_DESC -> {
+                query.leftJoin(claim).on(claim.userId.eq(user.id).and(receivedClaim()));
+                yield claim.orderId.countDistinct().desc();
+            }
+            case RECENT_ORDER -> {
+                query.leftJoin(order).on(order.user.id.eq(user.id).and(order.paidAt.isNotNull()));
+                yield order.paidAt.max().desc().nullsLast();
+            }
+            case MEMBER_NO -> user.id.asc();
+            case TODO_FIRST, RECENT_JOINED -> user.createdAt.desc();
+        };
+        NumberExpression<Integer> withdrawnLast = new CaseBuilder().when(user.status.eq(UserStatus.WITHDRAWN)).then(1).otherwise(0);
+        // 동점일 때 순서가 흔들리면 페이지를 넘길 때 같은 회원이 두 번 나온다 — 최근 가입 순 · 번호 큰 순으로 고정한다
+        return query.where(where).groupBy(user.id, user.createdAt, user.status)
+                .orderBy(withdrawnLast.asc(), chosen, user.createdAt.desc(), user.id.desc())
+                .offset(offset).limit(limit).fetch();
+    }
+
+    // 결제가 된 적 있는 주문만 — 결제 대기 30분 안의 주문·사전 등록만 되고 결제 안 된 주문은 누적 주문이 아니다
+    // (선행 수정 계획서 3-4). 결제 후 취소된 주문은 order_product.status = CANCELLED 로 아래 조건이 거른다.
+    private static <T> JPAQuery<T> joinOrders(JPAQuery<T> query) {
+        return query.leftJoin(order).on(order.user.id.eq(user.id).and(order.status.in(OrderStatus.PAID_OR_LATER)))
+                .leftJoin(orderProduct).on(orderProduct.order.id.eq(order.id)
+                        .and(orderProduct.status.ne(OrderProductStatus.CANCELLED)));
+    }
+
+    /** 이 소비자들의 줄 — 받은 순서 그대로. 집계는 종류마다 쿼리 하나다. */
+    private List<Row> findRows(List<Long> ids) {
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, Long> orderCounts = new HashMap<>();
+        joinOrders(queryFactory.select(user.id, orderCount()).from(user)).where(user.id.in(ids)).groupBy(user.id).fetch()
+                .forEach(row -> orderCounts.put(row.get(user.id), row.get(orderCount())));
+        Map<Long, Long> claimCounts = new HashMap<>();
+        queryFactory.select(claim.userId, claim.orderId.countDistinct()).from(claim).where(claim.userId.in(ids), receivedClaim())
+                .groupBy(claim.userId).fetch()
+                .forEach(row -> claimCounts.put(row.get(claim.userId), row.get(claim.orderId.countDistinct())));
+        Map<Long, LocalDateTime> lastOrders = new HashMap<>();
+        queryFactory.select(order.user.id, order.paidAt.max()).from(order).where(order.user.id.in(ids), order.paidAt.isNotNull())
+                .groupBy(order.user.id).fetch()
+                .forEach(row -> lastOrders.put(row.get(order.user.id), row.get(order.paidAt.max())));
+        Map<Long, Row> rows = new HashMap<>();
+        queryFactory.select(user.id, user.nickname, user.name, user.phoneNumber, user.providerType, user.createdAt, user.status)
+                .from(user).where(user.id.in(ids)).fetch()
+                .forEach(row -> rows.put(row.get(user.id), new Row(row.get(user.id), row.get(user.nickname), row.get(user.name),
+                        row.get(user.phoneNumber), row.get(user.providerType), row.get(user.createdAt), row.get(user.status),
+                        orderCounts.getOrDefault(row.get(user.id), 0L), claimCounts.getOrDefault(row.get(user.id), 0L),
+                        lastOrders.get(row.get(user.id)))));
+        return ids.stream().map(rows::get).toList();
+    }
+
+    /** 접수된 반품 · 교환 — 재발송비 결제 대기(접수 전)와 소비자가 거둬들인 요청은 세지 않는다. */
+    private static BooleanExpression receivedClaim() {
+        return claim.status.ne(ClaimStatus.PAYMENT_PENDING).and(claim.result.isNull().or(claim.result.ne(ClaimResult.CANCELLED)));
+    }
+
+    /** 최근 반품 · 교환 — 접수일 최신순(1226 AF-51). 건수({@link #countClaimOrders})와 같은 집합이다. */
+    public List<OrderClaim> findRecentClaims(Long userId, int limit) {
+        return queryFactory.selectFrom(claim).join(claim.orderProduct, orderProduct).fetchJoin()
+                .where(claim.userId.eq(userId), receivedClaim())
+                .orderBy(claim.requestedAt.desc(), claim.id.desc()).limit(limit).fetch();
     }
 
     /**
@@ -206,24 +272,13 @@ public class AdminUserQueryRepository {
         return orderProduct.order.id.countDistinct();
     }
 
-    private OrderSpecifier<?>[] orderSpecifiers(AdminUserSort sort, NumberExpression<Long> orderCount) {
-        AdminUserSort resolved = sort != null ? sort : AdminUserSort.RECENT_JOINED;
-        return switch (resolved) {
-            // 동점일 때 순서가 흔들리면 페이지를 넘길 때 같은 회원이 두 번 나온다 — 회원번호로 고정한다
-            case ORDER_COUNT_DESC -> new OrderSpecifier<?>[]{orderCount.desc(), user.id.desc()};
-            case MEMBER_NO -> new OrderSpecifier<?>[]{user.id.asc()};
-            case RECENT_JOINED -> new OrderSpecifier<?>[]{user.createdAt.desc(), user.id.desc()};
-        };
-    }
-
     /**
-     * 검색 축 판별 (§25-1) — 회원번호 · 닉네임 · 휴대폰 뒤 4자리 3축.
+     * 검색 축(1226 AF-49) — 회원번호 · 휴대폰(전체 번호나 뒤 4자리) · 주문번호 · 이름(성까지 모두 같을 때만) · 닉네임(일부).
      *
-     * <p>세 축을 OR로 묶지 않고 <b>입력 형태로 하나를 고른다.</b> 묶으면 "1234"가 닉네임에도
-     * 걸려 무엇으로 찾은 결과인지 알 수 없고, 빈 상태 문구가 알려 주는 규칙(뒤 4자리)도 거짓이 된다.
+     * <p>회원번호와 휴대폰은 <b>입력 형태로 축 하나를 고른다.</b> 묶으면 "1234"가 닉네임에도 걸려 무엇으로 찾은 결과인지 알 수 없다.
+     * 탈퇴한 소비자는 회원번호와 주문번호로만 찾는다.
      *
-     * <p>이메일 축은 두지 않는다 — §25-4가 소셜 이메일 자체를 화면에서 뺐다(Apple 릴레이 주소는
-     * 연락 가능한 주소가 아니다).
+     * <p>이메일 축은 두지 않는다 — §25-4가 소셜 이메일 자체를 화면에서 뺐다(Apple 릴레이 주소는 연락 가능한 주소가 아니다).
      */
     private BooleanBuilder createWhere(AdminUserTab tab, String keyword, ProviderType providerType) {
         BooleanBuilder where = new BooleanBuilder();
@@ -250,18 +305,23 @@ public class AdminUserQueryRepository {
             return where;
         }
 
-        if (isPhoneSuffix(trimmed)) {
+        BooleanExpression active = user.status.ne(UserStatus.WITHDRAWN);
+        String digits = trimmed.replaceAll("[-\\s]", "");
+        if (digits.length() == PHONE_SUFFIX_LENGTH && isDigits(digits)) {
             // 저장 형태가 '01012341234'든 '010-1234-5678'이든 뒤 4자리는 문자열 끝에 그대로 있다
-            where.and(user.phoneNumber.endsWith(trimmed));
-            return where;
+            return where.and(active).and(user.phoneNumber.endsWith(digits));
         }
-
-        where.and(user.nickname.containsIgnoreCase(trimmed));
-        return where;
+        if (digits.matches("01[0-9]{8,9}")) {
+            return where.and(active).and(Expressions.stringTemplate("replace({0}, {1}, '')", user.phoneNumber,
+                    Expressions.constant("-")).eq(digits));
+        }
+        BooleanExpression ordered = JPAExpressions.selectOne().from(order)
+                .where(order.user.id.eq(user.id), order.orderNumber.equalsIgnoreCase(trimmed)).exists();
+        return where.and(ordered.or(active.and(user.name.eq(trimmed).or(user.nickname.containsIgnoreCase(trimmed)))));
     }
 
-    private boolean isPhoneSuffix(String keyword) {
-        return keyword.length() == 4 && keyword.chars().allMatch(Character::isDigit);
+    private static boolean isDigits(String keyword) {
+        return keyword.chars().allMatch(Character::isDigit);
     }
 
     // ------------------------------------------------------------------ 상세 거래 지표(55 계획서 M3-1)
@@ -346,9 +406,7 @@ public class AdminUserQueryRepository {
         Long count = queryFactory
                 .select(claim.orderId.countDistinct())
                 .from(claim)
-                .where(claim.userId.eq(userId),
-                        claim.status.ne(ClaimStatus.PAYMENT_PENDING),
-                        claim.result.isNull().or(claim.result.ne(ClaimResult.CANCELLED)))
+                .where(claim.userId.eq(userId), receivedClaim())
                 .fetchOne();
         return count != null ? count : 0L;
     }

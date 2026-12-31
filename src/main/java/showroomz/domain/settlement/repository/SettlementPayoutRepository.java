@@ -47,15 +47,25 @@ public interface SettlementPayoutRepository extends JpaRepository<SettlementPayo
 
     // ------------------------------------------------------------------ 요약(파트너 · 스튜디오 KPI)
 
-    /** 마켓의 수취자 행 집계 — [상태, 건수, 금액 합, 가장 이른 예정일]. 파트너는 브랜드 행만 본다. */
-    @Query("SELECT p.status, COUNT(p), COALESCE(SUM(p.amount), 0), MIN(p.dueDate) "
+    /**
+     * 마켓의 수취자 행 집계 — [상태, 건수, 금액 합, 가장 이른 예정일]. 파트너는 브랜드 행만 본다. 브랜드 행 금액에는 원천징수액이 실려 있으므로
+     * (AI-31) 요약 금액은 그것을 뺀 브랜드 몫이다.
+     */
+    @Query("SELECT p.status, COUNT(p), COALESCE(SUM(CASE WHEN p.payee = showroomz.domain.settlement.type.SettlementPayee.BRAND "
+            + "THEN p.amount - s.withholdingAmount ELSE p.amount END), 0), MIN(p.dueDate) "
             + "FROM SettlementPayout p, Settlement s WHERE p.settlementId = s.id "
             + "AND s.market.id = :marketId AND p.payee = :payee GROUP BY p.status")
     List<Object[]> aggregateForMarket(@Param("marketId") Long marketId, @Param("payee") SettlementPayee payee);
 
+    /** 마켓의 수취자 행 집계 — 실제로 보내는 돈(브랜드 행이면 원천징수액 포함 · AI-31). 어드민 회원 상세의 정산 카드. */
+    @Query("SELECT p.status, COUNT(p), COALESCE(SUM(p.amount), 0), MIN(p.dueDate) "
+            + "FROM SettlementPayout p, Settlement s WHERE p.settlementId = s.id "
+            + "AND s.market.id = :marketId AND p.payee = :payee GROUP BY p.status")
+    List<Object[]> aggregateDepositsForMarket(@Param("marketId") Long marketId, @Param("payee") SettlementPayee payee);
+
     /**
      * 브랜드 몫이 끝나지 않은 정산 건수 — 탈퇴 조건 ④(51 설계서 1-5 · D-1). 정산마다 브랜드 행은 1개라 행 수 = 정산 수다. 정산 상태로 세면
-     * 브랜드 몫은 이미 지급됐는데 인플루언서 몫 보류 · 분배 실패로 탈퇴가 막힌다.
+     * 브랜드 몫은 이미 지급됐는데 인플루언서 몫 보류 · 지급 실패로 탈퇴가 막힌다.
      */
     @Query("SELECT COUNT(p) FROM SettlementPayout p, Settlement s WHERE p.settlementId = s.id AND s.market.id = :marketId "
             + "AND p.payee = showroomz.domain.settlement.type.SettlementPayee.BRAND "
@@ -123,6 +133,14 @@ public interface SettlementPayoutRepository extends JpaRepository<SettlementPayo
             + "    showroomz.domain.settlement.type.PayoutStatus.REQUESTED)")
     int markPaid(@Param("payoutId") Long payoutId, @Param("pgReference") String pgReference,
                  @Param("paidAt") LocalDateTime paidAt);
+
+    /** [지급 완료 처리](68 계획 · AI-4) — 실패 행만. PG 관리자 화면 · 담당자를 통해 보낸 날 · 참조번호를 운영자가 적는다. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE SettlementPayout p SET p.status = showroomz.domain.settlement.type.PayoutStatus.PAID, "
+            + "p.pgReference = :pgReference, p.paidAt = :paidAt, p.failCode = NULL, p.failReason = NULL "
+            + "WHERE p.id = :payoutId AND p.status = showroomz.domain.settlement.type.PayoutStatus.FAILED")
+    int markPaidManually(@Param("payoutId") Long payoutId, @Param("pgReference") String pgReference,
+                         @Param("paidAt") LocalDateTime paidAt);
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE SettlementPayout p SET p.status = showroomz.domain.settlement.type.PayoutStatus.FAILED, "
@@ -232,7 +250,7 @@ public interface SettlementPayoutRepository extends JpaRepository<SettlementPayo
     long sumRequestedInGroup(@Param("groupId") Long groupId);
 
     /**
-     * 지시 선점 직후 묶음에 붙인다(같은 트랜잭션) — 지급일 · 차수 · PG 를 적고 PG 참조는 비운다(재분배 행의 지난 묶음 표시를 지운다 · PG 가
+     * 지시 선점 직후 묶음에 붙인다(같은 트랜잭션) — 지급일 · 차수 · PG 를 적고 PG 참조는 비운다(재지급 행의 지난 묶음 표시를 지운다 · PG 가
      * 이 행이 든 합계를 받으면 {@link #markConfirmedInGroup} 이 적는다).
      */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
@@ -262,7 +280,7 @@ public interface SettlementPayoutRepository extends JpaRepository<SettlementPayo
             + "WHERE p.id = :payoutId AND p.status = showroomz.domain.settlement.type.PayoutStatus.REQUESTED")
     int detachAndDefer(@Param("payoutId") Long payoutId, @Param("dueDate") LocalDate dueDate);
 
-    /** 합류가 확정 거절됐다 — 새로 붙은 행만 묶음에서 빼 분배 실패로(앞서 올라간 행은 PG 에 이전 합계로 살아 있다 · 5절). */
+    /** 합류가 확정 거절됐다 — 새로 붙은 행만 묶음에서 빼 지급 실패로(앞서 올라간 행은 PG 에 이전 합계로 살아 있다 · 5절). */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE SettlementPayout p SET p.status = showroomz.domain.settlement.type.PayoutStatus.FAILED, "
             + "p.payoutGroupId = NULL, p.failedAt = :failedAt, p.failCode = :failCode, p.failReason = :failReason "
@@ -295,8 +313,33 @@ public interface SettlementPayoutRepository extends JpaRepository<SettlementPayo
             + "AND p.payee <> showroomz.domain.settlement.type.SettlementPayee.PLATFORM")
     long sumScheduledDue(@Param("target") LocalDate target);
 
+    /** 지급 실패 정산의 실패 행(68 계획 · AI-24 처리할 일) — 정산 상태가 지급 실패일 때만 다시 보낼 수 있다. */
+    @Query("SELECT p FROM SettlementPayout p, Settlement s WHERE s.id = p.settlementId "
+            + "AND s.status = showroomz.domain.settlement.type.SettlementStatus.PAYOUT_FAILED "
+            + "AND p.status = showroomz.domain.settlement.type.PayoutStatus.FAILED ORDER BY p.failedAt ASC, p.id ASC")
+    List<SettlementPayout> findFailedOfFailedSettlements();
+
     /**
-     * 재분배(7-5 M3) — FAILED → SCHEDULED(오늘) · 횟수 + 1 · 계좌 재스냅샷(현재 회원 정보면 새 값 · 이전 계좌면 그대로).
+     * 계좌가 바뀌었다(68 계획 · AI-4 · AI-26) — 그 브랜드 몫의 실패 행은 다시 보내기 횟수와 기한을 처음부터 센다. 승인 트랜잭션이 들고 있는
+     * 엔티티가 떨어지지 않게 영속성 컨텍스트는 비우지 않는다.
+     */
+    @Modifying(flushAutomatically = true)
+    @Query("UPDATE SettlementPayout p SET p.attempt = 0, p.accountChangedAt = :now "
+            + "WHERE p.payee = showroomz.domain.settlement.type.SettlementPayee.BRAND "
+            + "AND p.status = showroomz.domain.settlement.type.PayoutStatus.FAILED "
+            + "AND p.settlementId IN (SELECT s.id FROM Settlement s WHERE s.market.id = :marketId)")
+    int restartFailedOfBrand(@Param("marketId") Long marketId, @Param("now") LocalDateTime now);
+
+    /** {@link #restartFailedOfBrand}의 인플루언서 몫. */
+    @Modifying(flushAutomatically = true)
+    @Query("UPDATE SettlementPayout p SET p.attempt = 0, p.accountChangedAt = :now "
+            + "WHERE p.payee = showroomz.domain.settlement.type.SettlementPayee.CREATOR "
+            + "AND p.status = showroomz.domain.settlement.type.PayoutStatus.FAILED "
+            + "AND p.settlementId IN (SELECT s.id FROM Settlement s WHERE s.creator.id = :creatorId)")
+    int restartFailedOfCreator(@Param("creatorId") Long creatorId, @Param("now") LocalDateTime now);
+
+    /**
+     * 재지급(7-5 M3) — FAILED → SCHEDULED(오늘) · 횟수 + 1 · 계좌 재스냅샷(현재 회원 정보면 새 값 · 이전 계좌면 그대로).
      * 금액은 손대지 않는다.
      */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
@@ -319,9 +362,22 @@ public interface SettlementPayoutRepository extends JpaRepository<SettlementPayo
                                   @Param("payee") SettlementPayee payee,
                                   @Param("amount") long amount);
 
-    // ------------------------------------------------------------------ 어드민 07a 분배 실패 툴바(7-2)
+    /** 지급 직전 원천징수 재계산(AI-29) — 아직 지시하지 않은 행(확정 전 · 보류 · 예정 · 실패)의 금액만 덮어쓴다. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE SettlementPayout p SET p.amount = :amount "
+            + "WHERE p.settlementId = :settlementId AND p.payee = :payee "
+            + "AND p.status IN (showroomz.domain.settlement.type.PayoutStatus.WAITING, "
+            + "                 showroomz.domain.settlement.type.PayoutStatus.HELD, "
+            + "                 showroomz.domain.settlement.type.PayoutStatus.BLOCKED, "
+            + "                 showroomz.domain.settlement.type.PayoutStatus.SCHEDULED, "
+            + "                 showroomz.domain.settlement.type.PayoutStatus.FAILED)")
+    int updateAmountBeforeRequest(@Param("settlementId") Long settlementId,
+                                  @Param("payee") SettlementPayee payee,
+                                  @Param("amount") long amount);
 
-    /** 분배 실패 행 집계 — [payee, count, amount, earliestFailedAt]. 「미지급 합계 · 실패 수취자 · 최장 경과」. */
+    // ------------------------------------------------------------------ 어드민 07a 지급 실패 툴바(7-2)
+
+    /** 지급 실패 행 집계 — [payee, count, amount, earliestFailedAt]. 「미지급 합계 · 실패 수취자 · 최장 경과」. */
     @Query("SELECT p.payee, COUNT(p), COALESCE(SUM(p.amount), 0), MIN(p.failedAt) FROM SettlementPayout p "
             + "WHERE p.status = showroomz.domain.settlement.type.PayoutStatus.FAILED GROUP BY p.payee")
     List<Object[]> aggregateFailed();
@@ -354,7 +410,7 @@ public interface SettlementPayoutRepository extends JpaRepository<SettlementPayo
 
     /**
      * 계좌 변경 잠금(개편정리 12-10 2-3) — 지급 예정(SCHEDULED) · 지급 처리 중(REQUESTED) 인플루언서 지급 행의 [count, amount, 가장 이른 입금 예정일].
-     * 보류(BLOCKED) · 분배 실패(FAILED)는 잠그지 않는다 — 계좌 문제로 막힌 지급을 고칠 길을 남긴다.
+     * 보류(BLOCKED) · 지급 실패(FAILED)는 잠그지 않는다 — 계좌 문제로 막힌 지급을 고칠 길을 남긴다.
      */
     @Query("SELECT COUNT(p), COALESCE(SUM(p.amount), 0), MIN(p.dueDate) FROM SettlementPayout p, Settlement s "
             + "WHERE p.settlementId = s.id AND s.creator.id = :creatorId "
@@ -389,4 +445,11 @@ public interface SettlementPayoutRepository extends JpaRepository<SettlementPayo
             + "WHERE p.payee = showroomz.domain.settlement.type.SettlementPayee.CREATOR "
             + "AND p.settlementId IN (SELECT s.id FROM Settlement s WHERE s.creator.id = :creatorId)")
     int purgeCreatorAccountSnapshots(@Param("creatorId") Long creatorId);
+
+    /** 브랜드 정산 정보 파기(탈퇴 + 5년 · AF-1) — 브랜드 몫 행의 계좌 스냅샷. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE SettlementPayout p SET p.accountNumberEnc = NULL, p.accountHolder = NULL "
+            + "WHERE p.payee = showroomz.domain.settlement.type.SettlementPayee.BRAND "
+            + "AND p.settlementId IN (SELECT s.id FROM Settlement s WHERE s.market.id = :marketId)")
+    int purgeBrandAccountSnapshots(@Param("marketId") Long marketId);
 }

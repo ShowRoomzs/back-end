@@ -82,6 +82,7 @@ public class CreatorThreadService {
     private final GroupBuyRepository groupBuyRepository;
     private final ThreadAdjustmentViews adjustmentViews;
     private final SettlementAdjustmentThreadGuard adjustmentThreadGuard;
+    private final showroomz.api.common.thread.service.ThreadRequestComposer requestComposer;
 
     /**
      * §14-3 `연결됨` 탭. 안 읽은 수는 페이지 전체를 한 쿼리로 집계한다(스레드당 카운트 금지).
@@ -190,9 +191,10 @@ public class CreatorThreadService {
         Map<Long, MessageCardReader.CardView> cards = loadCards(page);
         Long respondableProposalId = cards.isEmpty() ? null
                 : adjustmentViews.respondableProposalId(thread, SettlementParty.CREATOR);
+        Map<Long, showroomz.api.common.thread.dto.MessageRequestInfo.ReplyTo> replyTos = requestComposer.replyTos(page);
         List<MessageItem> items = page.stream()
                 .map(m -> toMessageItem(m, creator.getId(), attachmentsByMessage.getOrDefault(m.getId(), List.of()),
-                        cards.get(m.getId()), respondableProposalId))
+                        cards.get(m.getId()), respondableProposalId, replyTos.get(m.getId())))
                 .toList();
         return new MessageListResponse(items, nextCursor, hasNext);
     }
@@ -208,11 +210,14 @@ public class CreatorThreadService {
 
         MessageThreadService.SendResult result = messageThreadService.sendMessage(
                 thread, ParticipantType.CREATOR, creator.getId(),
-                request.getClientMessageId(), request.getContent(), request.getAttachmentIds());
+                request.getClientMessageId(), request.getContent(), request.getAttachmentIds(),
+                requestComposer.compose(thread, ParticipantType.CREATOR, creator.getId(), request.getRequestType(),
+                        request.getTargetType(), request.getTargetId(), request.getReplyToMessageId()));
 
         Map<Long, List<AttachmentSummary>> attachments = loadAttachments(List.of(result.message()));
         MessageItem item = toMessageItem(result.message(), creator.getId(),
-                attachments.getOrDefault(result.message().getId(), List.of()), null, null);
+                attachments.getOrDefault(result.message().getId(), List.of()), null, null,
+                requestComposer.replyTos(List.of(result.message())).get(result.message().getId()));
         return new SendMessageOutcome(item, result.created());
     }
 
@@ -306,12 +311,14 @@ public class CreatorThreadService {
      * 운영자 이름 · id · 자동 안내 표시는 이 응답에 싣지 않는다 — 상대에게 운영팀은 「SHOWROOMZ 운영팀」뿐이다(§36-4).
      */
     private MessageItem toMessageItem(Message message, Long myCreatorId, List<AttachmentSummary> attachments,
-                                      MessageCardReader.CardView card, Long respondableProposalId) {
+                                      MessageCardReader.CardView card, Long respondableProposalId,
+                                      showroomz.api.common.thread.dto.MessageRequestInfo.ReplyTo replyTo) {
         boolean mine = !message.isCard()
                 && message.getSenderType() == ParticipantType.CREATOR && message.getSenderId().equals(myCreatorId);
         return new MessageItem(message.getId(), message.getSenderType(), mine, message.getContent(), attachments,
                 message.getCreatedAt(), message.getMessageType(), 
-                MessageCardResponse.from(card, respondableProposalId, ParticipantType.CREATOR));
+                MessageCardResponse.from(card, respondableProposalId, ParticipantType.CREATOR),
+                showroomz.api.common.thread.dto.MessageRequestInfo.of(message), replyTo);
     }
 
     /** 상대 브랜드의 활동 이력(1220 Y-5). */

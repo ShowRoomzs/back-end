@@ -25,7 +25,7 @@ import java.time.LocalDate;
  * 정산 알림 — <b>훅 자리만 두고 발송은 스텁</b>이다(44 어드민 설계서 · 이슈 스레드 설계서 8-2). {@code GroupBuyNotifier}와 같다.
  *
  * <p>채널(메일 / 웹 알림센터)이 정해지지 않았다. 정산 · 조정 이벤트를 전부 이 클래스 하나에 두고 호출 지점만 박는다 — 채널이
- * 정해지면 이 클래스 안쪽만 채운다. 운영자에게 보내는 것은 조치가 필요한 사건(분배 실패 · 세금계산서 대조 대기)뿐이다.
+ * 정해지면 이 클래스 안쪽만 채운다. 운영자에게 보내는 것은 조치가 필요한 사건(지급 실패 · 세금계산서 대조 대기)뿐이다.
  */
 @Slf4j
 @Component
@@ -120,21 +120,27 @@ public class SettlementNotifier {
         stub("CREATOR", "CASH_RECEIPT_REQUESTED", settlementId);
         String due = submitDueDate.format(MD) + "까지";
         load(settlementId, s -> {
+            // 발급은 입금된 날, 5일은 파일을 올리는 기한(AK-38 · 결정 7-39).
             publisher.publish(NotificationCommand.toCreator(s.getCreatorId(), NotificationType.CASH_RECEIPT_NEEDED)
-                    .actorType(NotificationActorType.PLATFORM).title("현금영수증을 올려 주세요").body(title(s) + " · " + due)
+                    .actorType(NotificationActorType.PLATFORM).title("현금영수증을 오늘 발급해 주세요")
+                    .body(title(s) + " · 파일은 " + submitDueDate.format(MD) + "까지 올려요")
                     .targetType(NotificationTargetType.SETTLEMENT).targetId(s.getId())
                     .dedupKey("CASH_RECEIPT_NEEDED:" + documentId).build());
             threadEvent(s, ThreadEventCode.CASH_RECEIPT_REQUESTED, String.valueOf(s.getId()), groupBuyName(s), due);
         });
     }
 
-    /** 분배 실패 — 운영자(재분배 M3). 브랜드 몫이면 브랜드에게도 「정산금을 지급하지 못했어요」(1220 Y-23). */
+    /** 지급 실패 — 운영자(재지급 M3)와 그 몫의 수취자에게 「정산금을 지급하지 못했어요」(브랜드 1220 Y-23 · 인플루언서 AI-3). */
     @Transactional(readOnly = true)
     public void payoutFailed(Long settlementId, SettlementPayee payee) {
         stub("ADMIN", "PAYOUT_FAILED:" + payee.name(), settlementId);
         if (payee == SettlementPayee.BRAND) {
             load(settlementId, s -> toBrand(s, NotificationType.SETTLEMENT_PAYOUT_FAILED, "정산금을 지급하지 못했어요", null,
                     "정산 계좌를 확인해 주세요"));
+        } else if (payee == SettlementPayee.CREATOR) {
+            load(settlementId, s -> toCreator(s, NotificationType.SETTLEMENT_PAYOUT_FAILED,
+                    NotificationActorType.PLATFORM, null,
+                    title(s) + " 공구 정산금을 지급하지 못했어요 · 정산 계좌를 확인해 주세요"));
         }
     }
 
@@ -273,6 +279,18 @@ public class SettlementNotifier {
                     null, title(s) + " 공구 현금영수증이 반려됐어요 · 사유를 확인하고 다시 올려 주세요");
             threadEvent(s, ThreadEventCode.CASH_RECEIPT_REJECTED, perOccurrence(s), groupBuyName(s));
         });
+    }
+
+    /** 제출 기한이 지난 현금영수증을 운영자가 요청함(68 계획 · AI-27 ①) — 글은 메시지로 나가고, 알림은 그 정산을 연다. */
+    @Transactional(readOnly = true)
+    public void cashReceiptRequestedByOperator(Long settlementId, Long documentId, java.time.LocalDateTime requestedAt) {
+        stub("CREATOR", "CASH_RECEIPT_REQUESTED_BY_OPERATOR", settlementId);
+        load(settlementId, s -> publisher.publish(
+                NotificationCommand.toCreator(s.getCreatorId(), NotificationType.CASH_RECEIPT_NEEDED)
+                        .actorType(NotificationActorType.PLATFORM).title("현금영수증 파일을 올려 주세요")
+                        .body(title(s) + " · 제출 기한이 지났어요")
+                        .targetType(NotificationTargetType.SETTLEMENT).targetId(s.getId())
+                        .dedupKey("CASH_RECEIPT_NEEDED:" + documentId + ":" + requestedAt.toLocalDate()).build()));
     }
 
     /** 차감 발생 — 해당 측 「다음 정산에서 {amount}원이 차감됩니다」(§41-7 사전 고지). */

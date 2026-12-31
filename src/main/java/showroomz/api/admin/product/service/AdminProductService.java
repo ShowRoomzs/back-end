@@ -1,5 +1,8 @@
 package showroomz.api.admin.product.service;
 
+import showroomz.domain.message.service.MessageProductChannelGateway;
+import showroomz.domain.common.AdminDuePolicy;
+import java.time.LocalDateTime;
 import showroomz.api.common.product.service.CategoryPaths;
 import showroomz.api.common.product.service.ProductNoticeViews;
 import showroomz.domain.product.type.WithdrawalRestrictionPolicy;
@@ -23,6 +26,7 @@ import showroomz.domain.product.entity.ProductImage;
 import showroomz.domain.product.entity.ProductOption;
 import showroomz.domain.product.repository.ProductRepository;
 import showroomz.domain.product.repository.ProductVariantRepository;
+import showroomz.domain.product.service.ProductDisplayPolicy;
 import showroomz.domain.product.type.ProductDisplayStatus;
 import showroomz.domain.product.type.ProductGroupBuyStatus;
 import showroomz.domain.product.type.ProductHideReasonType;
@@ -43,10 +47,17 @@ import java.util.stream.Collectors;
 @Transactional
 public class AdminProductService {
 
+    /** 알림 본문 열 길이(notification.body). */
+    private static final int NOTIFICATION_BODY_MAX = 500;
+
     private final ProductRepository productRepository;
     private final ProductVariantRepository productVariantRepository;
     private final ProductProcessingHistoryService processingHistoryService;
+    private final ProductHiddenSnapshotService hiddenSnapshotService;
+    private final AdminDuePolicy duePolicy;
     private final NotificationPublisher notificationPublisher;
+    private final MessageProductChannelGateway channelGateway;
+    private final ProductDisplayPolicy displayPolicy;
     private final ProductNoticeViews noticeViews;
 
     /**
@@ -63,6 +74,7 @@ public class AdminProductService {
         ProductGroupBuyStatus groupBuyStatusFilter = condition != null ? condition.getGroupBuyStatus() : null;
         String keyword = (condition != null && condition.getKeyword() != null && !condition.getKeyword().trim().isEmpty())
                 ? condition.getKeyword().trim() : null;
+        Long marketId = condition != null ? condition.getMarketId() : null;
         ProductListSortType sortType = condition != null && condition.getSortType() != null
                 ? condition.getSortType()
                 : ProductListSortType.CREATED_AT;
@@ -71,6 +83,7 @@ public class AdminProductService {
                 displayStatusFilter,
                 groupBuyStatusFilter,
                 keyword,
+                marketId,
                 sortType,
                 pageable
         );
@@ -88,9 +101,9 @@ public class AdminProductService {
                 .collect(Collectors.toList());
 
         AdminProductDto.DisplayStatusCounts displayStatusCounts = buildDisplayStatusCounts(
-                groupBuyStatusFilter, keyword);
+                groupBuyStatusFilter, keyword, marketId);
         AdminProductDto.GroupBuyStatusCounts groupBuyStatusCounts = buildGroupBuyStatusCounts(
-                displayStatusFilter, keyword);
+                displayStatusFilter, keyword, marketId);
 
         return new AdminProductDto.ProductListResponse(
                 productList, productPage, displayStatusCounts, groupBuyStatusCounts);
@@ -185,6 +198,9 @@ public class AdminProductService {
                         product.isOpenedWithdrawalRestricted(), product.getNoticeType()))
                 .description(product.getDescription())
                 .createdAt(createdAtStr)
+                .reviewDueAt(reviewDueAt(product))
+                .reviewOverdue(AdminDuePolicy.isOverdue(reviewDueAt(product), LocalDateTime.now()))
+                .changes(hiddenSnapshotService.changes(product))
                 .deletedAt(product.getDeletedAt() != null ? product.getDeletedAt().toString() : null)
                 .optionGroups(optionGroups)
                 .variants(variants)
@@ -193,14 +209,15 @@ public class AdminProductService {
 
     private AdminProductDto.DisplayStatusCounts buildDisplayStatusCounts(
             ProductGroupBuyStatus groupBuyStatus,
-            String keyword
+            String keyword,
+            Long marketId
     ) {
         long display = 0L;
         long hidden = 0L;
         long pendingReview = 0L;
         long hideRequest = 0L;
 
-        List<Object[]> rows = productRepository.countAdminProductsByDisplayStatus(groupBuyStatus, keyword);
+        List<Object[]> rows = productRepository.countAdminProductsByDisplayStatus(groupBuyStatus, keyword, marketId);
         for (Object[] row : rows) {
             if (row.length < 2 || !(row[0] instanceof ProductDisplayStatus status) || !(row[1] instanceof Number countNum)) {
                 continue;
@@ -225,14 +242,15 @@ public class AdminProductService {
 
     private AdminProductDto.GroupBuyStatusCounts buildGroupBuyStatusCounts(
             ProductDisplayStatus displayStatus,
-            String keyword
+            String keyword,
+            Long marketId
     ) {
         long preparing = 0L;
         long ready = 0L;
         long inProgress = 0L;
         long notConnected = 0L;
 
-        List<Object[]> rows = productRepository.countAdminProductsByGroupBuyStatus(displayStatus, keyword);
+        List<Object[]> rows = productRepository.countAdminProductsByGroupBuyStatus(displayStatus, keyword, marketId);
         for (Object[] row : rows) {
             if (row.length < 2 || !(row[0] instanceof ProductGroupBuyStatus status) || !(row[1] instanceof Number countNum)) {
                 continue;
@@ -284,6 +302,8 @@ public class AdminProductService {
                         ? product.getGroupBuyStatus()
                         : ProductGroupBuyStatus.NOT_CONNECTED)
                 .stock(stock)
+                .reviewDueAt(reviewDueAt(product))
+                .reviewOverdue(AdminDuePolicy.isOverdue(reviewDueAt(product), LocalDateTime.now()))
                 .deletedAt(product.getDeletedAt() != null ? product.getDeletedAt().toString() : null)
                 .build();
     }
@@ -336,10 +356,12 @@ public class AdminProductService {
             throw new BusinessException(ErrorCode.PRODUCT_ALREADY_DELETED);
         }
 
-        applyDisplayStatusChange(product, request.getDisplayStatus(), request.getHideReasonType(),
+        boolean changed = applyDisplayStatusChange(product, request.getDisplayStatus(), request.getHideReasonType(),
                 request.getHideDetail(), adminSellerId);
-        productRepository.save(product);
-        notifyBrand(product);
+        if (changed) {
+            productRepository.save(product);
+            notifyBrand(product);
+        }
 
         return AdminProductDto.UpdateDisplayStatusResponse.builder()
                 .productId(product.getProductId())
@@ -349,6 +371,52 @@ public class AdminProductService {
                 .hideDetail(product.getHideDetail())
                 .message(buildMessage(request.getDisplayStatus(), 1))
                 .build();
+    }
+
+    /**
+     * 재검토 뒤 미진열 유지(1226 AG-2) — 재검토 대기에서만. 미진열로 돌아가고, 그때의 상품 정보를 새로 저장한다. 브랜드가 또 고치면 다시
+     * 재검토 대기가 된다.
+     */
+    public AdminProductDto.UpdateDisplayStatusResponse keepHidden(Long productId, AdminProductDto.KeepHiddenRequest request,
+                                                                  Long adminSellerId) {
+        Product product = productRepository.findByProductId(productId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.PRODUCT_NOT_FOUND));
+        if (product.isDeleted()) {
+            throw new BusinessException(ErrorCode.PRODUCT_ALREADY_DELETED);
+        }
+        if (product.getDisplayStatus() != ProductDisplayStatus.PENDING_REVIEW) {
+            throw new BusinessException(ErrorCode.PRODUCT_NOT_PENDING_REVIEW);
+        }
+        String detail = request.getHideDetail() == null || request.getHideDetail().isBlank() ? null : request.getHideDetail().trim();
+        if (request.getHideReasonType() == ProductHideReasonType.BRAND_REQUEST) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE, "브랜드 요청은 미진열 유지 사유로 고를 수 없습니다.");
+        }
+        if (request.getHideReasonType() == ProductHideReasonType.OTHER && detail == null) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE, "기타 사유는 상세 사유가 필요합니다.");
+        }
+
+        product.setDisplayStatus(ProductDisplayStatus.HIDDEN);
+        product.setHideReasonType(request.getHideReasonType());
+        product.setHideDetail(detail);
+        product.setBrandEditedAt(null);
+        productRepository.save(product);
+        processingHistoryService.recordHideKept(product, ProductDisplayStatus.PENDING_REVIEW, adminSellerId);
+        hiddenSnapshotService.capture(product, LocalDateTime.now());
+        notifyBrand(product, "상품 노출 중지가 이어져요");
+
+        return AdminProductDto.UpdateDisplayStatusResponse.builder()
+                .productId(product.getProductId())
+                .productNumber(product.getProductNumber())
+                .displayStatus(product.getDisplayStatus())
+                .hideReasonType(product.getHideReasonType())
+                .hideDetail(product.getHideDetail())
+                .message("상품 미진열을 유지했습니다.")
+                .build();
+    }
+
+    private LocalDateTime reviewDueAt(Product product) {
+        return product.getDisplayStatus() == ProductDisplayStatus.PENDING_REVIEW && !product.isDeleted()
+                ? duePolicy.productReviewDueAt(product.getBrandEditedAt()) : null;
     }
 
     /**
@@ -373,10 +441,12 @@ public class AdminProductService {
 
         List<Long> processed = new ArrayList<>();
         for (Product product : products) {
-            applyDisplayStatusChange(product, request.getDisplayStatus(), request.getHideReasonType(),
+            boolean changed = applyDisplayStatusChange(product, request.getDisplayStatus(), request.getHideReasonType(),
                     request.getHideDetail(), adminSellerId);
-            productRepository.save(product);
-            notifyBrand(product);
+            if (changed) {
+                productRepository.save(product);
+                notifyBrand(product);
+            }
             processed.add(product.getProductId());
         }
 
@@ -388,21 +458,33 @@ public class AdminProductService {
                 .build();
     }
 
-    /** 파트너 알림 「상품 › 직권 미진열」(16 알림 표) — 상품 수정 화면으로 간다. */
+    /** 파트너 알림 「상품 › 직권 미진열」(16 알림 표) — 상품 수정 화면으로 간다. 미진열이면 사유와 상세 사유를 싣는다(AG-5 · 약관 제11조③). */
     private void notifyBrand(Product product) {
+        notifyBrand(product, product.getDisplayStatus() != ProductDisplayStatus.DISPLAY
+                ? "상품이 노출 중지됐어요" : "상품 노출이 다시 시작됐어요");
+    }
+
+    private void notifyBrand(Product product, String title) {
         if (product.getMarket() == null) {
             return;
         }
-        boolean hidden = product.getDisplayStatus() == ProductDisplayStatus.HIDDEN;
+        boolean hidden = product.getDisplayStatus() != ProductDisplayStatus.DISPLAY;
         notificationPublisher.publish(NotificationCommand.toSeller(product.getMarket().getId(),
                         hidden ? NotificationType.PRODUCT_UNLISTED_BY_ADMIN : NotificationType.PRODUCT_RELISTED_BY_ADMIN)
                 .actorType(NotificationActorType.OPERATOR)
-                .title(hidden ? "상품이 노출 중지됐어요" : "상품 노출이 다시 시작됐어요")
-                .body(product.getName() + (hidden ? " · 사유를 확인해 주세요" : ""))
+                .title(title)
+                .body(hidden ? hiddenBody(product) : product.getName())
                 .targetType(NotificationTargetType.PRODUCT).targetId(product.getProductId()).build());
     }
 
-    private void applyDisplayStatusChange(
+    private static String hiddenBody(Product product) {
+        String body = product.getName() + " · 사유: " + product.getHideReasonType().getDescription()
+                + (product.getHideDetail() == null ? "" : " — " + product.getHideDetail());
+        return body.length() <= NOTIFICATION_BODY_MAX ? body : body.substring(0, NOTIFICATION_BODY_MAX - 1) + "…";
+    }
+
+    /** @return 상태가 실제로 바뀌었는지 — 그대로면 이력도 알림도 남기지 않는다 */
+    private boolean applyDisplayStatusChange(
             Product product,
             ProductDisplayStatus next,
             ProductHideReasonType hideReasonType,
@@ -418,25 +500,39 @@ public class AdminProductService {
 
         // 이미 동일 상태면 이력 저장 없이 성공 처리 (멱등)
         if (next == previous) {
-            return;
+            return false;
         }
 
         if (next == ProductDisplayStatus.HIDDEN) {
             if (hideReasonType == null) {
                 throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE, "미진열 처리 시 hideReasonType은 필수입니다.");
             }
-            product.setDisplayStatus(ProductDisplayStatus.HIDDEN);
+            ProductDisplayStatus hiddenStatus = displayPolicy.hiddenStatusFor(hideReasonType);
+            if (hiddenStatus == previous) {
+                return false;
+            }
+            product.setDisplayStatus(hiddenStatus);
             product.setHideReasonType(hideReasonType);
             product.setHideDetail(hideDetail != null && !hideDetail.isBlank() ? hideDetail.trim() : null);
+            product.setBrandEditedAt(null);
+            if (hiddenStatus == ProductDisplayStatus.HIDDEN) {
+                hiddenSnapshotService.capture(product, LocalDateTime.now());
+            }
             processingHistoryService.recordHidden(
                     product, previous, hideReasonType, product.getHideDetail(), adminSellerId);
-            return;
+            channelGateway.hidden(product, adminSellerId, LocalDateTime.now());
+            return true;
         }
 
+        displayPolicy.requireAdminRedisplayable(product);
         product.setDisplayStatus(ProductDisplayStatus.DISPLAY);
         product.setHideReasonType(null);
         product.setHideDetail(null);
+        product.setBrandEditedAt(null);
+        hiddenSnapshotService.discard(product.getProductId());
         processingHistoryService.recordRedisplayed(product, previous, adminSellerId);
+        channelGateway.relisted(product, adminSellerId, LocalDateTime.now());
+        return true;
     }
 
     private String buildMessage(ProductDisplayStatus status, int count) {

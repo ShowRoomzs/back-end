@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>ui-admin-03-onboarding-influencer — 어드민 회원 · 인플루언서 입점 신청 rev.14</title>
+<style>
+:root{
+  --n-50:#FAFAFB; --n-100:#F1F2F4; --n-200:#E4E5E9; --n-300:#C7C9D1;
+  --n-400:#A8ACB4; --n-500:#7B7F89; --n-600:#5B5F68; --n-700:#3A3D45; --n-900:#1A1B1F;
+  --accent-50:#EEF1FC; --accent-100:#DCE2F8; --accent-500:#3B5BDB; --accent-600:#2E48B0;
+  --info-bg:#E9EAF6; --info-text:#3B5BDB;
+  --success-bg:#E4F1EA; --success-text:#1F7A54;
+  --warning-bg:#F3E7D2; --warning-text:#8F6620;
+  --danger-bg:#FBE6E6; --danger-text:#B23434;
+  --neutral-bg:#F1F2F4; --neutral-text:#5B5F68;
+  --fs-h1:20px; --fs-h2:16px; --fs-h3:13px; --fs-body:13px; --fs-caption:12px; --fs-micro:11px;
+  --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:20px; --sp-6:24px;
+  --r-sm:6px; --r-md:8px; --r-pill:10px;
+  --shadow-popover:0 8px 24px rgba(26,27,31,0.12), 0 2px 6px rgba(26,27,31,0.08);
+  --logo-dark:#1A1B1F;
+  /* ── 어드민 셸 전용 [신규제안] — 웹 v1.1에 레이아웃 치수 정의 없음 ── */
+  --adm-sidebar-w:240px; --adm-topbar-h:56px; --adm-pad:24px;
+}
+*{box-sizing:border-box;}
+body{font-family:'Pretendard',-apple-system,BlinkMacSystemFont,'Malgun Gothic','맑은 고딕',sans-serif;
+  margin:0;padding:32px;background:var(--n-200);color:var(--n-900);font-size:var(--fs-body);line-height:1.6;}
+.doc-head{max-width:1440px;margin:0 auto 24px;}
+.doc-head h1{font-size:var(--fs-h1);font-weight:600;margin:0 0 4px;}
+.doc-head .meta{font-size:var(--fs-caption);color:var(--n-600);margin:0;}
+.rule{font-size:var(--fs-micro);color:var(--n-600);background:#fff;border:1px solid var(--n-300);
+  border-radius:var(--r-sm);padding:10px 12px;margin-top:12px;line-height:1.8;}
+.rule b{color:var(--n-900);} .rule .warn{color:var(--danger-text);font-weight:600;}
+.rule .new{color:var(--accent-600);font-weight:600;}
+.rule code{font-family:ui-monospace,monospace;background:var(--n-100);padding:1px 5px;border-radius:4px;}
+.rule table{border-collapse:collapse;margin:8px 0;width:100%;}
+.rule th,.rule td{border:1px solid var(--n-200);padding:5px 8px;text-align:left;font-size:var(--fs-micro);vertical-align:top;}
+.rule th{background:var(--n-50);font-weight:600;color:var(--n-900);white-space:nowrap;}
+.state{max-width:1440px;margin:0 auto 32px;}
+.state-bar{display:flex;align-items:center;gap:8px;padding:0 0 8px;flex-wrap:wrap;}
+.state-id{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 5px;
+  background:var(--n-900);color:#fff;border-radius:var(--r-sm);font-size:var(--fs-micro);font-weight:600;}
+.state-label{font-size:var(--fs-h3);font-weight:600;}
+.state-spec{font-size:var(--fs-micro);color:var(--n-600);} .state-spec b{color:var(--n-900);}
+.stage{position:relative;width:1440px;height:1024px;background:var(--n-50);
+  border:1px solid var(--n-300);border-radius:var(--r-md);overflow:hidden;}
+
+/* ══ 사이드바 ══ */
+.side{position:absolute;left:0;top:0;bottom:0;width:var(--adm-sidebar-w);background:var(--n-100);
+  border-right:1px solid var(--n-200);display:flex;flex-direction:column;}
+.side-brand{height:var(--adm-topbar-h);display:flex;align-items:center;gap:8px;padding:0 var(--sp-4);
+  border-bottom:1px solid var(--n-200);flex-shrink:0;}
+.side-brand .sfx{font-size:var(--fs-micro);color:var(--n-500);font-weight:500;
+  border-left:1px solid var(--n-300);padding-left:8px;margin-left:2px;}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* ══ 탑바 ══ */
+.top{position:absolute;left:var(--adm-sidebar-w);right:0;top:0;height:var(--adm-topbar-h);background:#fff;
+  border-bottom:1px solid var(--n-200);display:flex;align-items:center;justify-content:space-between;
+  padding:0 var(--adm-pad);}
+
+
+
+
+
+/* ══ 본문 ══ */
+.main{position:absolute;left:var(--adm-sidebar-w);right:0;top:var(--adm-topbar-h);bottom:0;
+  overflow-y:auto;padding:var(--adm-pad);}
+.navgrp{display:flex;align-items:center;gap:6px;}
+.nav-btn{display:inline-flex;align-items:center;gap:5px;font-size:var(--fs-caption);font-weight:500;
+  color:var(--n-700);cursor:pointer;padding:0 12px;height:32px;background:#fff;
+  border:1px solid var(--n-300);border-radius:var(--r-sm);white-space:nowrap;}
+.nav-btn:hover{background:var(--n-100);color:var(--n-900);border-color:var(--n-400);}
+.nav-btn .ic{font-size:14px;line-height:1;margin-top:-1px;}
+.nav-sep{width:1px;height:18px;background:var(--n-300);margin:0 2px;}
+.page-h{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:var(--sp-4);}
+.page-t{font-size:var(--fs-h1);font-weight:600;}
+.page-d{font-size:var(--fs-caption);color:var(--n-600);margin-top:2px;}
+
+/* ══ 필터 카드 [신규제안] ══ */
+.filter{background:#fff;border:1px solid var(--n-200);border-radius:var(--r-md);
+  padding:var(--sp-3) var(--sp-4);margin-bottom:var(--sp-4);display:flex;align-items:center;
+  justify-content:space-between;gap:var(--sp-4);}
+.tabs{display:flex;gap:0;}
+.tab{font-size:var(--fs-caption);color:var(--n-500);padding:6px 2px;margin-right:20px;cursor:pointer;
+  border-bottom:2px solid transparent;display:flex;align-items:center;gap:6px;}
+.tab.active{color:var(--accent-500);border-bottom-color:var(--accent-500);font-weight:500;}
+.tab .tn{font-size:10px;background:var(--n-100);color:var(--n-600);border-radius:8px;padding:0 5px;}
+.tab.active .tn{background:var(--accent-50);color:var(--accent-600);}
+.search{display:flex;gap:6px;}
+.inp{font-family:inherit;font-size:var(--fs-body);padding:6px 10px;border-radius:var(--r-sm);
+  border:1px solid var(--n-300);background:#fff;color:var(--n-900);height:32px;width:200px;}
+.inp::placeholder{color:var(--n-400);}
+.inp:focus{outline:none;border-color:var(--accent-500);box-shadow:0 0 0 3px var(--accent-50);}
+.btn{font-family:inherit;font-size:var(--fs-caption);font-weight:500;border-radius:var(--r-sm);
+  padding:7px 14px;cursor:pointer;transition:background .12s;height:32px;display:inline-flex;
+  align-items:center;justify-content:center;gap:6px;}
+.btn-primary{background:var(--accent-500);color:#fff;border:none;}
+.btn-primary:hover{background:var(--accent-600);}
+.btn-secondary{background:#fff;color:var(--n-900);border:1px solid var(--n-300);}
+.btn-secondary:hover{background:var(--n-100);}
+.btn-ghost{background:transparent;color:var(--n-600);border:none;}
+.btn-ghost:hover{background:var(--n-100);}
+.btn-danger{background:var(--danger-text);color:#fff;border:none;}
+.btn-danger:hover{background:#8F2828;}
+.btn-lg{height:36px;padding:0 18px;font-size:var(--fs-body);}
+.btn:disabled{background:var(--n-100);color:var(--n-400);border:1px solid var(--n-200);cursor:not-allowed;}
+
+/* ══ 테이블 카드 ══ */
+.tcard{background:#fff;border:1px solid var(--n-200);border-radius:var(--r-md);overflow:hidden;}
+.tbar{display:flex;align-items:center;justify-content:space-between;padding:10px var(--sp-4);
+  border-bottom:1px solid var(--n-200);}
+.tbar-l{font-size:var(--fs-caption);color:var(--n-600);}
+.tbar-l b{color:var(--n-900);}
+.tbar-r{display:flex;align-items:center;gap:8px;}
+.sel-sm{font-family:inherit;font-size:var(--fs-caption);height:28px;padding:0 22px 0 8px;
+  border:1px solid var(--n-300);border-radius:var(--r-sm);background:#fff;color:var(--n-700);
+  appearance:none;-webkit-appearance:none;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='9' height='5'><path d='M0 0L4.5 5L9 0Z' fill='%237B7F89'/></svg>");
+  background-repeat:no-repeat;background-position:right 8px center;}
+table{width:100%;border-collapse:collapse;table-layout:fixed;}
+thead td{background:var(--n-100);color:var(--n-600);font-size:var(--fs-micro);font-weight:500;
+  padding:10px 18px;white-space:nowrap;border-bottom:1px solid var(--n-200);}
+tbody td{padding:14px 18px;font-size:var(--fs-caption);border-top:1px solid var(--n-100);
+  vertical-align:middle;white-space:nowrap;}
+tbody tr:first-child td{border-top:none;}
+tbody tr{cursor:pointer;}
+tbody tr:hover{background:var(--accent-50);}
+tbody tr:hover .t-main{color:var(--accent-600);}
+.t-main{font-size:var(--fs-body);font-weight:500;color:var(--n-900);}
+.t-sub{color:var(--n-500);font-size:var(--fs-micro);}
+.t-tel{font-variant-numeric:tabular-nums;letter-spacing:.1px;color:var(--n-700);}
+.t-c{text-align:center;} .t-r{text-align:right;}
+.over{color:var(--warning-text);font-weight:600;}
+.link{color:var(--n-500);font-size:var(--fs-micro);white-space:nowrap;}
+
+/* ══ 배지 ══ */
+.badge{display:inline-flex;align-items:center;gap:5px;font-size:var(--fs-micro);font-weight:500;
+  padding:2px 9px;border-radius:var(--r-pill);white-space:nowrap;}
+.badge::before{content:"";width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.75;}
+.badge.nodot::before{display:none;}
+.b-info{background:var(--info-bg);color:var(--info-text);}
+.b-success{background:var(--success-bg);color:var(--success-text);}
+.b-warning{background:var(--warning-bg);color:var(--warning-text);}
+.b-danger{background:var(--danger-bg);color:var(--danger-text);}
+.b-neutral{background:var(--neutral-bg);color:var(--neutral-text);}
+
+/* ══ 페이지네이션 ══ */
+.pager{display:flex;align-items:center;justify-content:center;gap:4px;padding:12px;
+  border-top:1px solid var(--n-200);}
+.page-item{min-width:26px;height:26px;padding:0 6px;display:flex;align-items:center;justify-content:center;
+  border-radius:var(--r-sm);font-size:var(--fs-caption);color:var(--n-600);cursor:pointer;}
+.page-item:hover:not(.active){background:var(--n-100);}
+.page-item.active{background:var(--accent-500);color:#fff;font-weight:500;}
+
+/* ══ 빈 상태 [신규제안] ══ */
+.empty{padding:72px 24px;text-align:center;}
+.empty-ic{font-size:28px;color:var(--n-300);margin-bottom:10px;}
+.empty-t{font-size:var(--fs-h3);font-weight:600;color:var(--n-700);margin-bottom:4px;}
+.empty-d{font-size:var(--fs-caption);color:var(--n-500);}
+
+/* ══ 상세 ══ */
+.detail{display:grid;grid-template-columns:1fr 320px;gap:var(--sp-4);align-items:start;}
+.card{background:#fff;border:1px solid var(--n-200);border-radius:var(--r-md);margin-bottom:var(--sp-4);}
+.card:last-child{margin-bottom:0;}
+.card-h{font-size:var(--fs-h3);font-weight:600;padding:11px var(--sp-4);border-bottom:1px solid var(--n-200);
+  background:var(--n-50);border-radius:var(--r-md) var(--r-md) 0 0;display:flex;align-items:center;
+  justify-content:space-between;}
+.card-h .ch-n{font-size:var(--fs-micro);color:var(--n-500);font-weight:400;}
+.card-b{padding:var(--sp-1) var(--sp-4) var(--sp-3);}
+.frow{display:flex;align-items:baseline;gap:12px;padding:9px 0;
+  border-bottom:1px solid var(--n-100);font-size:var(--fs-caption);}
+.frow:last-child{border-bottom:none;}
+.flabel{width:140px;color:var(--n-500);flex-shrink:0;}
+.fval{color:var(--n-900);flex:1;}
+.ch-link{color:var(--accent-600);text-decoration:none;}
+.ch-link:hover{text-decoration:underline;}
+.fval .mono{font-family:ui-monospace,monospace;}
+.purged{color:var(--n-400);font-style:normal;}
+.purged::before{content:"— ";}
+.ic-l{flex-shrink:0;display:inline-flex;align-items:center;height:1.6em;}
+.prev-rej{display:flex;gap:8px;background:#fff;border:1px solid var(--n-200);border-radius:var(--r-md);padding:12px 16px;margin-bottom:var(--sp-4);
+  font-size:var(--fs-caption);color:var(--n-700);line-height:1.65;}
+.prev-rej b{color:var(--n-900);}
+.prev-rej .pr-l{display:block;color:var(--n-600);margin-top:2px;}
+.purge-note{display:flex;gap:8px;background:var(--n-100);border-radius:var(--r-sm);padding:11px 13px;
+  font-size:var(--fs-micro);color:var(--n-600);line-height:1.6;margin:var(--sp-2) 0 var(--sp-3);}
+.rej-reason{background:var(--n-100);border-radius:var(--r-sm);padding:11px 13px;margin-top:10px;}
+.rej-t{font-size:var(--fs-micro);color:var(--n-700);font-weight:600;margin-bottom:4px;}
+.rej-d{font-size:var(--fs-micro);color:var(--n-700);line-height:1.6;}
+.fnote{font-size:var(--fs-micro);color:var(--n-500);margin-left:6px;}
+
+/* 첨부 서류 */
+.files{display:flex;flex-direction:column;gap:8px;}
+.file{display:flex;align-items:center;gap:10px;border:1px solid var(--n-200);border-radius:var(--r-sm);
+  padding:9px 12px;}
+.file-ic{width:28px;height:28px;border-radius:var(--r-sm);background:var(--accent-50);color:var(--accent-600);
+  display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;flex-shrink:0;}
+.file-n{flex:1;font-size:var(--fs-caption);}
+.file-s{font-size:var(--fs-micro);color:var(--n-500);}
+.files.narrow .file{gap:8px;padding:8px 10px;}
+.files.narrow .file-n{font-size:var(--fs-micro);line-height:1.35;}
+.files.narrow .btn{padding:0 9px;height:26px;font-size:var(--fs-micro);}
+.files.narrow .file-ic{width:24px;height:24px;font-size:8px;}
+
+/* 우측 액션 */
+.side-card{position:sticky;top:0;}
+.st-now{padding:var(--sp-4);}
+.st-line{display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding-bottom:var(--sp-3);border-bottom:1px solid var(--n-100);}
+.st-meta{padding-top:var(--sp-2);}
+.mrow{display:flex;justify-content:space-between;gap:10px;padding:7px 0;font-size:var(--fs-caption);
+  border-bottom:1px solid var(--n-100);}
+.mrow:last-child{border-bottom:none;}
+.mk{color:var(--n-500);} .mv{color:var(--n-900);font-weight:500;text-align:right;}
+.st-lbl{font-size:var(--fs-caption);color:var(--n-500);flex-shrink:0;}
+.st-acts{display:flex;gap:8px;margin-top:var(--sp-4);}
+.st-acts .btn{flex:1;}
+.st-hint{font-size:var(--fs-micro);color:var(--n-500);margin-top:10px;line-height:1.55;}
+.hist{padding:var(--sp-2) var(--sp-4) var(--sp-3);}
+.hitem{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--n-100);}
+.hitem:last-child{border-bottom:none;}
+.hdot{width:7px;height:7px;border-radius:50%;background:var(--n-300);margin-top:6px;flex-shrink:0;}
+.hdot.on{background:var(--accent-500);}
+.hdot.ok{background:var(--success-text);}
+.hdot.rj{background:var(--n-500);}
+.htxt{font-size:var(--fs-caption);}
+.hmeta{font-size:var(--fs-micro);color:var(--n-500);}
+
+/* ══ 모달 ══ */
+.overlay{position:absolute;inset:0;background:rgba(26,27,31,.4);display:flex;align-items:center;
+  justify-content:center;}
+.modal{width:520px;background:#fff;border-radius:var(--r-md);box-shadow:var(--shadow-popover);overflow:hidden;}
+.modal.sm{width:400px;}
+.modal-h{font-size:var(--fs-h3);font-weight:600;padding:14px var(--sp-5);border-bottom:1px solid var(--n-200);
+  display:flex;align-items:center;justify-content:space-between;}
+.modal-x{color:var(--n-400);cursor:pointer;font-size:var(--fs-body);}
+.modal-b{padding:var(--sp-5);font-size:var(--fs-caption);color:var(--n-700);line-height:1.7;}
+.modal-f{padding:12px var(--sp-5);border-top:1px solid var(--n-200);display:flex;justify-content:flex-end;gap:8px;}
+.mlabel{display:block;font-size:var(--fs-caption);font-weight:600;color:var(--n-600);margin:var(--sp-4) 0 6px;}
+.mlabel .req{color:var(--danger-text);margin-left:2px;}
+.msel,.mta{width:100%;font-family:inherit;font-size:var(--fs-body);border:1px solid var(--n-300);
+  border-radius:var(--r-sm);background:#fff;color:var(--n-900);padding:8px 12px;}
+.msel{height:36px;appearance:none;-webkit-appearance:none;padding-right:30px;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6'><path d='M0 0L5 6L10 0Z' fill='%237B7F89'/></svg>");
+  background-repeat:no-repeat;background-position:right 12px center;}
+.mta{min-height:96px;resize:vertical;line-height:1.6;}
+.msel:focus,.mta:focus{outline:none;border-color:var(--accent-500);box-shadow:0 0 0 3px var(--accent-50);}
+.mwarn{display:flex;gap:8px;background:var(--danger-bg);border-radius:var(--r-sm);padding:10px 12px;
+  font-size:var(--fs-micro);color:var(--danger-text);line-height:1.6;margin-top:var(--sp-4);font-weight:500;}
+.mhint{font-size:var(--fs-micro);color:var(--n-500);margin-top:6px;}
+
+/* ══ 토스트 [신규제안] ══ */
+
+
+
+
+
+
+/* ══ 미리보기 모달 [신규제안] — 라이트박스 + 대조 패널 ══ */
+.modal.pv{width:1040px;}
+.pv-body{display:grid;grid-template-columns:1fr 320px;height:600px;}
+.pv-view{background:var(--n-900);display:flex;flex-direction:column;position:relative;}
+.pv-canvas{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:20px;}
+.pv-img{width:430px;height:300px;background:#fff;border-radius:2px;position:relative;
+  box-shadow:0 4px 18px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;
+  color:var(--n-400);font-size:var(--fs-caption);}
+.pv-img.rot{transform:rotate(90deg);}
+.pv-bar{height:48px;background:rgba(255,255,255,.06);border-top:1px solid rgba(255,255,255,.12);
+  display:flex;align-items:center;justify-content:space-between;padding:0 14px;}
+.pv-nav{display:flex;align-items:center;gap:6px;}
+.pv-b{height:28px;padding:0 10px;border-radius:var(--r-sm);background:rgba(255,255,255,.1);
+  color:rgba(255,255,255,.85);font-size:var(--fs-micro);font-weight:500;cursor:pointer;
+  display:inline-flex;align-items:center;gap:5px;border:none;font-family:inherit;}
+.pv-b:hover{background:rgba(255,255,255,.2);color:#fff;}
+.pv-idx{font-size:var(--fs-micro);color:rgba(255,255,255,.6);padding:0 6px;}
+.pv-thumbs{display:flex;gap:6px;}
+.pv-th{width:34px;height:24px;border-radius:3px;background:rgba(255,255,255,.15);cursor:pointer;
+  border:1.5px solid transparent;}
+.pv-th.on{border-color:#fff;background:rgba(255,255,255,.35);}
+.pv-side{background:#fff;border-left:1px solid var(--n-200);padding:var(--sp-4);overflow-y:auto;}
+.pv-t{font-size:var(--fs-h3);font-weight:600;margin-bottom:2px;}
+.pv-d{font-size:var(--fs-micro);color:var(--n-500);margin-bottom:var(--sp-4);}
+.pv-sec{font-size:var(--fs-micro);color:var(--n-500);font-weight:600;padding-bottom:6px;
+  border-bottom:1px solid var(--n-200);margin-bottom:var(--sp-2);}
+.pv-row{padding:10px 0;border-bottom:1px solid var(--n-100);}
+.pv-row:last-child{border-bottom:none;}
+.pv-k{font-size:var(--fs-micro);color:var(--n-500);margin-bottom:2px;}
+.pv-v{font-size:var(--fs-body);font-weight:500;}
+.pv-note{display:flex;gap:7px;background:var(--n-100);border-radius:var(--r-sm);padding:10px 12px;
+  font-size:var(--fs-micro);color:var(--n-600);line-height:1.55;margin-top:var(--sp-4);}
+
+.side-brand .sfx{white-space:nowrap;flex-shrink:0;}
+ 
+
+.ti0{display:flex;align-items:center;justify-content:space-between;height:32px;margin-bottom:14px;} .ti0 b{font-size:20px;font-weight:600;letter-spacing:-.01em;} .ti0 .r{display:flex;gap:8px;align-items:center;}
+.bt{font-family:inherit;height:34px;padding:0 14px;border-radius:6px;font-size:13px;font-weight:500;border:1px solid var(--n-300);background:#fff;color:var(--n-900);cursor:pointer;white-space:nowrap;} .bt:hover{background:var(--n-50);} .bt.p{background:var(--accent-500);border-color:var(--accent-500);color:#fff;} .bt.p:hover{background:var(--accent-600);} .bt.d{color:var(--danger-text);} .bt.s{height:28px;padding:0 10px;font-size:12px;} .bt.w{min-width:88px;} .bt[disabled]{background:var(--n-100);border-color:var(--n-200);color:var(--n-400);}
+.pn{background:#fff;border:1px solid var(--n-200);border-radius:8px;overflow:hidden;}
+.nt0{display:flex;gap:8px;font-size:12px;line-height:1.6;background:var(--n-100);border-radius:6px;padding:9px 12px;color:var(--n-700);} .nt0 b{color:var(--n-900);font-weight:600;}
+.kv0{margin:0;} .g h4{margin:0;font-size:13px;font-weight:600;height:32px;display:flex;align-items:center;gap:8px;} .g h4 small{font-weight:400;font-size:12px;color:var(--n-600);} .kv0{display:grid;grid-template-columns:112px minmax(0,1fr);gap:0 12px;font-size:13px;line-height:20px;} .kv0>*{padding:6px 0;border-top:1px solid var(--n-100);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;} .kv0 dt{color:var(--n-600);} .kv0 dd{margin:0;color:var(--n-900);} .kv0 dd a{color:var(--accent-600);} .kv0 dd small{font-size:12px;color:var(--n-600);margin-left:6px;}
+.lk{font-size:12px;color:var(--accent-600);font-weight:400;margin-left:auto;cursor:pointer;}
+/* 서류 그림(예시) */
+.dp{background:#fff;border:1px solid var(--n-300);position:relative;overflow:hidden;color:var(--n-700);} .dp h6{margin:0;text-align:center;font-weight:600;color:var(--n-900);} .dp i{display:block;background:var(--n-200);border-radius:1px;}
+.th0{display:block;cursor:pointer;} .th0 .dp{height:132px;padding:12px 16px;border-radius:6px;} .th0 .dp h6{font-size:11px;margin-bottom:9px;} .th0 .dp i{height:4px;margin-bottom:7px;} .th0 p{margin:7px 0 0;font-size:12px;color:var(--n-900);display:flex;justify-content:space-between;} .th0 p span{color:var(--n-600);} .th0:hover .dp{border-color:var(--accent-500);}
+/* 1안 */
+.v1{display:grid;grid-template-columns:296px minmax(0,1fr);height:838px;} .v1 .ls{border-right:1px solid var(--n-200);background:var(--n-50);} .tb0{display:flex;gap:16px;height:46px;padding:0 16px;border-bottom:1px solid var(--n-200);align-items:center;font-size:13px;color:var(--n-600);} .tb0 span{cursor:pointer;} .tb0 b{color:var(--n-900);font-weight:600;} .tb0 .on{color:var(--accent-600);font-weight:600;} .tb0 .on b{color:inherit;}
+.li0{padding:13px 16px;border-bottom:1px solid var(--n-200);cursor:pointer;} .li0:hover{background:#fff;} .li0.on{background:#fff;box-shadow:1px 0 0 #fff;} .li0 p{margin:0;display:flex;justify-content:space-between;font-size:13px;line-height:20px;gap:8px;} .li0 p b{font-weight:600;color:var(--n-900);} .li0.on p b{color:var(--accent-600);} .li0 p+p{font-size:12px;color:var(--n-600);} .li0 .w{color:var(--warning-text);font-weight:600;font-size:12px;} .li0 .n{font-size:12px;color:var(--n-600);}
+.dt{display:flex;flex-direction:column;min-width:0;} .dh{display:flex;align-items:center;justify-content:space-between;padding:16px 24px;border-bottom:1px solid var(--n-200);} .dh b{font-size:18px;font-weight:600;} .dh p{margin:2px 0 0;font-size:12px;color:var(--n-600);} .dh p em{font-style:normal;color:var(--warning-text);font-weight:600;} .dh .r{display:flex;gap:8px;} .db{padding:16px 24px;flex:1;min-height:0;overflow:hidden;} .c2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px 32px;} .c3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;} .big{display:flex;align-items:center;gap:32px;border:1px solid var(--n-200);border-radius:8px;padding:16px 20px;margin-bottom:18px;} .big div p{margin:0;font-size:12px;color:var(--n-600);} .big div b{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;} .big .bt{margin-left:auto;}
+.vw{background:var(--n-200);display:flex;flex-direction:column;}
+.vp{flex:1;display:flex;align-items:center;justify-content:center;} .vp .dp{width:470px;height:650px;padding:42px 46px;font-size:13px;line-height:1.5;} .vp .dp h6{font-size:24px;letter-spacing:.3em;margin-bottom:4px;} .vp .dp h6+p{text-align:center;margin:0 0 26px;font-size:12px;} .vp dl{display:grid;grid-template-columns:104px 1fr;gap:14px 10px;margin:0;} .vp dt{color:var(--n-600);} .vp dd{margin:0;color:var(--n-900);} .vp .ex{position:absolute;right:14px;top:12px;font-size:11px;color:var(--n-500);} .vp .ft{position:absolute;left:0;right:0;bottom:44px;text-align:center;font-size:13px;}
+
+.v1d{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 330px;} .v1d .vw{min-height:0;} .v1d .vp .dp{width:440px;height:610px;padding:38px 40px;} .v1d .rt{border-left:1px solid var(--n-200);padding:12px 20px;} .v1d .rt .kv0{grid-template-columns:96px minmax(0,1fr);} .v1d .rt .kv0 dd{white-space:normal;font-weight:500;} .vb{display:flex;align-items:center;gap:6px;height:44px;border-bottom:1px solid var(--n-200);padding:0 16px 0 12px;font-size:13px;} .vb button{font:inherit;border:0;background:none;height:30px;padding:0 10px;border-radius:6px;cursor:pointer;white-space:nowrap;} .vb button:hover{background:var(--n-100);} .vb .bk{color:var(--n-700);} .vb .vl{width:1px;height:20px;background:var(--n-200);margin:0 4px;} .vb .tl{display:flex;gap:4px;} .vb .tb{color:var(--n-600);} .vb button:focus-visible{outline:2px solid var(--accent-500);outline-offset:-2px;} .bt:focus-visible{outline:2px solid var(--accent-500);outline-offset:2px;} .vb .tb.on{color:var(--accent-600);font-weight:600;} .vb .r{margin-left:auto;display:flex;gap:6px;} .zm{position:relative;overflow:hidden;min-height:0;cursor:grab;touch-action:none;} .zm.gr{cursor:grabbing;} .zi{transform-origin:50% 50%;user-select:none;} .zb{display:flex;align-items:center;gap:6px;height:48px;padding:0 14px;background:#fff;border-top:1px solid var(--n-200);} .zp{width:46px;text-align:center;font-size:12px;font-variant-numeric:tabular-nums;color:var(--n-700);} .zg{flex:1;}
+
+.ls{display:flex;flex-direction:column;min-height:0;} .ls .sc{flex:1;min-height:0;overflow-y:auto;} .tb0{flex:none;} .li0 .o{color:var(--danger-text);font-weight:600;font-size:12px;} .dh p em.o{color:var(--danger-text);} .li0:focus-visible,.tb0 span:focus-visible{outline:2px solid var(--accent-500);outline-offset:-2px;border-radius:4px;} .li0.on:focus-visible{border-radius:0;}
+.v1 .db{overflow-y:auto;} .dt .vb,.dt .v1d{display:none;} .dt.doc .vb{display:flex;} .dt.doc .v1d{display:grid;} .dt.doc .db{display:none;} [hidden]{display:none!important;}
+button.th0{font:inherit;text-align:left;border:0;background:none;padding:0;width:100%;color:inherit;} button.th0:focus-visible{outline:2px solid var(--accent-500);outline-offset:3px;border-radius:6px;} .th0 .no{height:132px;border:1px dashed var(--n-300);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--n-600);background:var(--n-50);} .th0.off{cursor:default;}
+.hx{margin-top:16px;} .hx ul{margin:0;padding:0;list-style:none;font-size:13px;} .hx li{display:flex;gap:12px;padding:6px 0;border-top:1px solid var(--n-100);line-height:20px;} .hx li span{width:112px;flex:none;color:var(--n-600);font-variant-numeric:tabular-nums;} .hx li small{font-size:12px;color:var(--n-600);margin-left:6px;}
+.st0{display:inline-block;font-size:12px;font-weight:500;line-height:20px;padding:0 8px;border-radius:10px;margin-left:8px;vertical-align:3px;} .st0.y{background:var(--success-bg);color:var(--success-text);} .st0.x{background:var(--neutral-bg);color:var(--neutral-text);}
+.rs{border:1px solid var(--n-200);border-radius:8px;padding:14px 18px;margin:12px 0 16px;} .rs p{margin:0;font-size:12px;color:var(--n-600);} .rs b{display:block;font-size:15px;font-weight:600;margin:2px 0 6px;} .rs div{font-size:13px;line-height:1.6;color:var(--n-700);}
+.ip{border:1px solid var(--n-300);border-radius:6px;padding:0 10px;font-size:13px;display:inline-flex;align-items:center;background:#fff;}
+.em0{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--n-600);font-size:13px;} .em0 b{font-size:15px;font-weight:600;color:var(--n-900);} .ls .em0{padding-bottom:80px;}
+.th0 .h6{display:block;text-align:center;font-weight:600;color:var(--n-900);font-size:11px;margin-bottom:9px;} .th0 .cp{margin:7px 0 0;font-size:12px;color:var(--n-900);display:flex;justify-content:space-between;} .th0 .cp span{color:var(--n-600);}
+/* hover-1224 */
+.tb0 span:not(.on):hover,.fl0 span:not(.on):hover{color:var(--n-900);text-decoration:underline;text-underline-offset:5px;}
+.stage a:not(.btn):not(.bt):hover,.fx summary:hover{text-decoration:underline;text-underline-offset:3px;}
+.modal-x:hover{color:var(--n-900);} .msel:hover{border-color:var(--n-400);}
+.modal-f .btn-secondary:hover:not(:disabled){background:var(--n-50);border-color:var(--n-400);} .modal-f .btn-primary:hover:not(:disabled),.modal-f .btn-danger:hover:not(:disabled){filter:brightness(.92);}
+.bt[data-copy]{position:relative;} .bt[data-copy].ok{color:transparent;} .bt[data-copy].ok::after{content:"";position:absolute;left:50%;top:50%;width:5px;height:9px;margin:-7px 0 0 -3px;border:solid var(--accent-600);border-width:0 2px 2px 0;transform:rotate(45deg);}
+/* /hover-1224 */
+</style>
+<style id="sz-shell">
+
+/* 어드민 공통(결정 7-56) : 왼쪽 메뉴 · 운영자 메뉴 · 토스트 */
+.sznav{flex:1;overflow-y:auto;padding:6px 8px 12px;}
+.sznav h6{margin:8px 2px 0;padding:10px 8px 4px;border-top:1px solid var(--n-300);font-size:12px;line-height:18px;font-weight:600;color:var(--n-900);}
+
+.sznav a{display:flex;align-items:center;gap:10px;height:28px;padding:0 10px 0 20px;border-radius:6px;font-size:13px;line-height:28px;color:var(--n-600);cursor:pointer;text-decoration:none;}
+.sznav a:first-child{padding-left:10px;font-weight:600;color:var(--n-900);}
+.sznav a span{flex:1;}
+.sznav a i{font-style:normal;font-size:12px;font-weight:500;color:var(--n-600);}
+.sznav a i.red{min-width:18px;height:18px;line-height:18px;text-align:center;padding:0 5px;border-radius:9px;background:var(--danger-text);color:#fff;font-size:11px;font-weight:600;margin-right:-5px;}
+.sznav a:hover{background:var(--n-200);}
+.sznav a:focus-visible,.szopb:focus-visible,.szopm button:focus-visible,.sztst button:focus-visible{outline:2px solid var(--accent-500);outline-offset:-2px;}
+.sznav a.on,.sznav a.on:first-child{background:var(--accent-500);color:#fff;}
+.sznav a.on{font-weight:500;}
+.sznav a.on i{color:#fff;} .sznav a.on i.red{background:#fff;color:var(--accent-600);}
+.szopw{position:relative;margin-right:-8px;}
+.szopb{display:flex;align-items:center;gap:8px;height:36px;padding:0 8px;border:0;border-radius:6px;background:none;font:500 13px/1 inherit;font-family:inherit;color:var(--n-900);cursor:pointer;}
+.szopb:hover,.szopb[aria-expanded=true]{background:var(--n-100);}
+.szopb span{width:26px;height:26px;border-radius:50%;background:var(--n-200);color:var(--n-600);font-size:11px;font-weight:600;display:flex;align-items:center;justify-content:center;flex-shrink:0;} .szopb svg{width:12px;height:12px;color:var(--n-500);} .szopb[aria-expanded=true] svg{transform:rotate(180deg);}
+.szopm{position:absolute;right:0;top:42px;width:232px;background:#fff;border:1px solid var(--n-200);border-radius:8px;box-shadow:var(--shadow-popover);z-index:30;padding:6px;}
+.szopm[hidden]{display:none;}
+.szopm .wh{padding:10px 10px 12px;border-bottom:1px solid var(--n-200);margin-bottom:6px;font-size:12px;line-height:18px;color:var(--n-600);}
+.szopm .wh b{display:block;font-size:14px;line-height:20px;font-weight:600;color:var(--n-900);margin-bottom:2px;} .szopm .wh b small{font-size:12px;font-weight:400;color:var(--n-600);margin-left:6px;}
+.szopm button{display:block;width:100%;height:34px;padding:0 10px;border:0;border-radius:6px;background:none;text-align:left;font-family:inherit;font-size:13px;color:var(--n-900);cursor:pointer;}
+.szopm button:hover{background:var(--n-100);}
+.sztsw{position:absolute;top:72px;right:24px;width:360px;display:flex;flex-direction:column;gap:8px;z-index:20;}
+.sztst{display:flex;align-items:flex-start;gap:10px;background:#fff;border:1px solid var(--n-200);border-radius:8px;box-shadow:0 4px 16px rgba(26,27,31,.1);padding:12px 10px 12px 14px;font-size:13px;line-height:20px;color:var(--n-900);}
+.sztst>svg{width:18px;height:18px;flex-shrink:0;margin-top:1px;}
+.sztst .tx{flex:1;min-width:0;font-weight:500;word-break:keep-all;} .sztst .tx small{display:block;font-size:12px;line-height:18px;font-weight:400;color:var(--n-600);margin-top:2px;}
+.sztst .go{border:0;background:none;padding:0 4px;height:20px;font-family:inherit;font-size:13px;font-weight:500;line-height:20px;color:var(--accent-600);cursor:pointer;white-space:nowrap;border-radius:4px;} .sztst .go:hover{text-decoration:underline;text-underline-offset:2px;}
+.sztst .cx{border:0;background:none;width:20px;height:20px;padding:4px;color:var(--n-500);cursor:pointer;border-radius:4px;flex-shrink:0;} .sztst .cx:hover{background:var(--n-100);color:var(--n-900);} .sztst .cx svg{display:block;width:12px;height:12px;}
+.sztst .sp{animation:tsp .9s linear infinite;transform-origin:50% 50%;} @keyframes tsp{to{transform:rotate(360deg)}} @media (prefers-reduced-motion:reduce){.sztst .sp{animation:none}}
+.sznav a i:empty{display:none;}
+.mth .sztt{font-size:20px;font-weight:600;letter-spacing:-.01em;margin-right:18px;color:var(--n-900);white-space:nowrap;}
+</style>
+<script id="sz-shell-js">
+(function(){
+var I={"ok": "<svg viewBox=\"0 0 18 18\" aria-hidden=\"true\"><circle cx=\"9\" cy=\"9\" r=\"9\" fill=\"var(--success-text)\"/><path d=\"m5.4 9.3 2.4 2.4 4.8-5\" fill=\"none\" stroke=\"#fff\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>", "er": "<svg viewBox=\"0 0 18 18\" aria-hidden=\"true\"><circle cx=\"9\" cy=\"9\" r=\"9\" fill=\"var(--danger-text)\"/><path d=\"M9 4.8v4.9M9 12.7v.1\" fill=\"none\" stroke=\"#fff\" stroke-width=\"1.9\" stroke-linecap=\"round\"/></svg>", "in": "<svg viewBox=\"0 0 18 18\" aria-hidden=\"true\"><circle cx=\"9\" cy=\"9\" r=\"9\" fill=\"var(--n-500)\"/><path d=\"M9 8.3v4.6M9 5.3v.1\" fill=\"none\" stroke=\"#fff\" stroke-width=\"1.9\" stroke-linecap=\"round\"/></svg>", "ld": "<svg class=\"sp\" viewBox=\"0 0 18 18\" aria-hidden=\"true\"><circle cx=\"9\" cy=\"9\" r=\"7.5\" fill=\"none\" stroke=\"var(--n-200)\" stroke-width=\"2.4\"/><path d=\"M9 1.5A7.5 7.5 0 0 1 16.5 9\" fill=\"none\" stroke=\"var(--accent-500)\" stroke-width=\"2.4\" stroke-linecap=\"round\"/></svg>"},CX="<button type=\"button\" class=\"cx\" aria-label=\"닫기\"><svg viewBox=\"0 0 12 12\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"m2 2 8 8M10 2l-8 8\"/></svg></button>";
+/* 토스트: szToast(화면, 문구, 종류, 설명, 버튼 이름, 눌렀을 때). 종류 ok 완료 · in 안내 · er 실패 · ld 진행 중 */
+window.szToast=function(stage,t,k,d,b,fn,at){
+  if(!/[.?!]$/.test(t))t+='.';
+  k=k||(/먼저/.test(t)?'in':/주세요|못했습니다/.test(t)?'er':'ok');
+  var w=stage.querySelector('.sztsw');if(!w){w=document.createElement('div');w.className='sztsw';stage.appendChild(w);}
+  var o=document.createElement('div'),x;o.className='sztst';o.dataset.k=k;o.setAttribute('role',k=='er'?'alert':'status');
+  o.innerHTML=I[k]+'<div class="tx"></div>'+(b?'<button type="button" class="go"></button>':'')+(k=='ld'?'':CX);
+  x=o.querySelector('.tx');x.textContent=t;if(d){var s=document.createElement('small');s.textContent=d;x.appendChild(s);}
+  if(b){o.querySelector('.go').textContent=b;o.querySelector('.go').onclick=function(){if(fn)fn();};}
+  [].slice.call(w.children).forEach(function(y){if(y!==at&&y.dataset.k==k&&y.querySelector('.tx').textContent==x.textContent)y.remove();});
+  if(at&&at.isConnected)at.replaceWith(o);else w.insertBefore(o,w.firstChild);
+  for(var a=[].slice.call(w.children);a.length>3;a=[].slice.call(w.children)){(a.slice().reverse().filter(function(y){return y.dataset.k=='ok'||y.dataset.k=='in';})[0]||a[a.length-1]).remove();}
+  if(k=='ok'||k=='in'){var ms=b?6000:4000,go=function(){o._t=setTimeout(function(){o.remove();},ms);};go();o.onmouseenter=o.onfocusin=function(){clearTimeout(o._t);};o.onmouseleave=go;}
+  return o;};
+/* 처리한 뒤 왼쪽 메뉴 숫자를 바꾼다 */
+window.szCount=function(stage,m,n){var a=stage.querySelector('.sznav a[data-m="'+m+'"]');if(a)a.querySelector('i').textContent=n||'';};
+function shut(){[].forEach.call(document.querySelectorAll('.szopb[aria-expanded=true]'),function(b){if(!b.closest('[data-keep]')){b.setAttribute('aria-expanded','false');b.nextElementSibling.hidden=true;}});}
+function out(stage){var o=document.createElement('div');o.className='overlay';o.innerHTML='<div class="modal sm" role="dialog" aria-label="로그아웃"><div class="modal-h">로그아웃<span class="modal-x" role="button" tabindex="0" data-q>✕</span></div><div class="modal-b">쓰던 글이 저장되지 않았습니다. 로그아웃하면 사라집니다.</div><div class="modal-f"><button type="button" class="bt" data-q>닫기</button><button type="button" class="bt p" data-q>로그아웃</button></div></div>';
+  o.addEventListener('click',function(e){if(e.target.closest('[data-q]'))o.remove();});stage.appendChild(o);o.querySelector('.bt').focus();}
+document.addEventListener('click',function(e){
+  var c=e.target.closest('.sztst .cx,.sztst .go');if(c){c.closest('.sztst').remove();return;}
+  var b=e.target.closest('.szopb');if(b){var o=b.getAttribute('aria-expanded')=='true';shut();b.setAttribute('aria-expanded',o?'false':'true');b.nextElementSibling.hidden=o;return;}
+  var l=e.target.closest('[data-lo]');
+  if(l){var st=l.closest('.stage'),w=[].some.call(st.querySelectorAll('textarea'),function(x){return x.offsetParent&&x.value.trim()&&x.value!=x.defaultValue;});shut();if(w)out(st);return;}
+  if(!e.target.closest('.szopm'))shut();});
+document.addEventListener('keydown',function(e){
+  var w=e.target.closest&&e.target.closest('.szopw');if(!w)return;var b=w.querySelector('.szopb'),m=b.nextElementSibling,i=[].slice.call(m.querySelectorAll('button')),n;
+  if(e.key=='Escape'){shut();b.focus();return;}
+  if(e.key!='ArrowDown'&&e.key!='ArrowUp')return;e.preventDefault();if(m.hidden)b.click();n=i.indexOf(document.activeElement);i[(n+(e.key=='ArrowDown'?1:n<0?0:-1)+i.length)%i.length].focus();});
+})();
+</script>
+<style id="sz-uni">
+.ti0 input.ip{width:360px!important;height:34px!important;} .ti0 .r{gap:8px!important;} .pn>.qx,.pn>.nx,.pn>.fx,.pn>.gx{height:848px!important;}
+.pg:has(>span:first-child:empty):not(:has(nav>:nth-child(4))){display:none!important;} /* 한 쪽뿐이면 쪽 번호를 숨긴다 */
+
+.pn.v1{grid-template-columns:320px minmax(0,1fr)!important;height:850px!important;margin-top:0!important;box-sizing:border-box;}
+.v1 .ls{background:#fff!important;} .v1 .tb0{padding:0 12px!important;gap:4px!important;} .v1 .tb0 span{padding:0 8px;height:28px;line-height:28px;border-radius:6px;} .v1 .tb0 span:not(.on):hover{text-decoration:none!important;background:var(--n-100);} .v1 .tb0 b{margin-left:2px;}
+.li0{padding:12px 20px!important;} .li0:hover{background:var(--n-50)!important;} .li0.on{background:var(--accent-50)!important;box-shadow:none!important;} .li0.on p b{color:var(--n-900)!important;} .li0 p+p{justify-content:flex-start!important;gap:4px!important;} .li0 p+p span+span::before{content:'· ';} .fl0{padding:0 20px!important;}
+.dt.t3{display:grid;grid-template-columns:minmax(0,1fr) 360px;min-height:0;} .t3>.dm{display:flex;flex-direction:column;min-width:0;min-height:0;} .t3>.dr{border-left:1px solid var(--n-200);display:flex;flex-direction:column;min-width:0;min-height:0;}
+.t3 .dh{padding:14px 20px!important;min-height:77px;box-sizing:border-box;gap:12px;} .t3 .dh b{font-size:17px!important;line-height:24px;} .t3 .dh p{line-height:18px;word-break:keep-all;} .t3 .dh .bt{flex:none;}
+.t3 .db{padding:4px 20px 20px!important;overflow-y:auto!important;} .t3 .rc{flex:1;min-height:0;overflow-y:auto;padding:4px 20px 20px;word-break:keep-all;}
+.t3 .g,.t3 .rc section{padding:12px 0 14px!important;margin:0!important;} .t3 .g+.g,.t3 .rc section+section{border-top:1px solid var(--n-200);} .t3 .g h4,.t3 .rc h4{margin:0 0 4px!important;font-size:13px!important;font-weight:600;line-height:24px!important;height:auto!important;color:var(--n-900);border:0!important;padding:0!important;}
+[data-cmp]+.g:not([data-cmp]){border-top:0!important;}
+.t3 .kv0{grid-template-columns:104px minmax(0,1fr)!important;gap:0 12px!important;} .t3 .kv0 dt,.t3 .kv0 dd{border:0!important;padding:5px 0!important;height:auto!important;line-height:20px;white-space:normal!important;word-break:keep-all;overflow-wrap:anywhere;font-weight:400!important;} .t3 .kv0.hx0 dt{font-variant-numeric:tabular-nums;}
+.t3 .g>.tx0{margin:0;font-size:13px;line-height:20px;color:var(--n-900);} .t3 .g>.tx0.k{font-weight:600;font-size:14px;line-height:22px;margin-bottom:4px;} .t3 .g>.nt1{margin:8px 0 0;font-size:12px;line-height:18px;color:var(--n-600);}
+.t3 .ac0{flex:none;height:60px;border-top:1px solid var(--n-200);padding:0 20px;display:flex;align-items:center;justify-content:flex-end;gap:8px;} .t3 .ac0 .bt{min-width:92px;} .t3 .ac0 .bt.d{color:var(--n-900)!important;border-color:var(--n-300)!important;background:#fff!important;} .t3 .ac0 .bt.d:hover{background:var(--n-50)!important;}
+</style>
+<style id="sz-758">.modal-f .btn{height:34px!important;font-size:13px!important;padding:0 14px!important;}.modal .msel{height:32px!important;padding:0 32px 0 10px!important;font-size:13px!important;} .modal .mlabel{font-weight:500!important;} .modal .mta{padding:7px 10px 6px!important;}</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><path id="sz-wm" d="M69 200Q54 200 43 196.5Q32 193 24.5 188.0Q17 183 12.5 178.0Q8 173 6 170Q1 164 0 159.5Q-1 155 1.5 150.0Q4 145 10 140Q16 135 21 134.5Q26 134 31 137.0Q36 140 41 146Q47 154 53.5 157.0Q60 160 68 160Q77 160 83.5 158.0Q90 156 93 151.0Q96 146 96 138Q96 132 91.5 128.5Q87 125 79.5 122.0Q72 119 62.5 116.5Q53 114 44 110Q38 108 32 104.5Q26 101 20.5 97.0Q15 93 11.5 87.0Q8 81 6 73.5Q4 66 4 57Q4 40 12 27.5Q20 15 34 7.5Q48 0 67 0Q80 0 89 2.0Q98 4 104.5 7.5Q111 11 114.5 13.5Q118 16 120 18Q128 25 128.5 30.5Q129 36 123 45Q116 54 109 55.5Q102 57 93 51Q90 48 86.5 45.5Q83 43 78.5 41.5Q74 40 67 40Q62 40 58.5 41.0Q55 42 52 44.5Q49 47 47.5 50.0Q46 53 46 57Q46 63 50 67.0Q54 71 61 73.5Q68 76 77 78.0Q86 80 95 83Q103 86 111 90.0Q119 94 125 100.0Q131 106 135 115.0Q139 124 139 138Q139 154 132.5 166.0Q126 178 115.5 185.5Q105 193 92.5 196.5Q80 200 69 200ZM310 197Q300 197 295.5 194.0Q291 191 290 186.0Q289 181 289 176V24Q289 19 290 14.0Q291 9 295.5 6.0Q300 3 310 3Q320 3 324.5 6.0Q329 9 330 14.0Q331 19 331 24V176Q331 181 330 186.0Q329 191 324.5 194.0Q320 197 310 197ZM192 197Q182 197 177.5 194.0Q173 191 172 186.0Q171 181 171 176V24Q171 19 172 14.0Q173 9 177.5 6.0Q182 3 192 3Q203 3 207 6.0Q211 9 212 14.0Q213 19 213 24V176Q213 181 212 186.0Q211 191 206.5 194.0Q202 197 192 197ZM206 118V81H293V118ZM459 200Q439 200 421 192.5Q403 185 390 171.5Q377 158 369.5 140.0Q362 122 362 102Q362 81 369 62.5Q376 44 389 30.5Q402 17 419.5 9.0Q437 1 456 1Q476 1 494 8.5Q512 16 525 30.0Q538 44 545.5 62.0Q553 80 553 101Q553 121 545.5 139.0Q538 157 525 170.5Q512 184 495 192.0Q478 200 459 200ZM457 158Q468 158 478 153.5Q488 149 495.5 141.5Q503 134 507 123.5Q511 113 511 101Q511 89 506.5 78.5Q502 68 495 60.0Q488 52 478 47.5Q468 43 457 43Q446 43 436.5 47.5Q427 52 420 60.0Q413 68 408.5 78.5Q404 89 404 101Q404 113 408.5 123.0Q413 133 420 141.0Q427 149 436.5 153.5Q446 158 457 158ZM652 197Q645 197 640.5 194.0Q636 191 634.5 187.5Q633 184 632 183L580 31Q576 19 578.5 13.5Q581 8 593 4Q601 2 606 2.0Q611 2 614 5.5Q617 9 620 17L654 120L683 19Q684 16 686 12.5Q688 9 692 6.0Q696 3 704 3Q712 3 716.5 6.0Q721 9 722.5 12.5Q724 16 725 18L755 121L789 18Q791 10 794.5 6.0Q798 2 803 1.5Q808 1 816 4Q824 7 827.5 10.5Q831 14 831 18.5Q831 23 829 31L777 183Q776 184 774.5 187.5Q773 191 769 194.0Q765 197 757 197Q749 197 744.5 193.5Q740 190 738.5 186.5Q737 183 736 181L704 78L672 181Q672 183 670 186.5Q668 190 664 193.5Q660 197 652 197ZM885 197Q875 197 870.5 194.0Q866 191 865 186.0Q864 181 864 176V24Q864 19 865 14.0Q866 9 870.5 6.0Q875 3 885 3H943Q955 3 966.5 7.0Q978 11 988 20.0Q998 29 1004.5 41.5Q1011 54 1011 72Q1011 83 1007.5 94.0Q1004 105 997 114.0Q990 123 979.5 129.5Q969 136 956 139H906V176Q906 181 905 186.0Q904 191 899.5 194.0Q895 197 885 197ZM1002 192Q992 199 986 197.5Q980 196 973 187L924 117L972 111L1008 162Q1012 169 1013.5 173.5Q1015 178 1012.5 182.0Q1010 186 1002 192ZM906 98H945Q949 98 953 96.0Q957 94 960.5 91.0Q964 88 966 83.0Q968 78 968 71Q968 63 965 57.5Q962 52 956 48.5Q950 45 943 45H906ZM1136 200Q1116 200 1098.5 192.5Q1081 185 1068 171.5Q1055 158 1047 140.0Q1039 122 1039 102Q1039 81 1046.5 62.5Q1054 44 1067 30.5Q1080 17 1097 9.0Q1114 1 1134 1Q1154 1 1171.5 8.5Q1189 16 1202 30.0Q1215 44 1223 62.0Q1231 80 1231 101Q1231 121 1223.5 139.0Q1216 157 1203 170.5Q1190 184 1173 192.0Q1156 200 1136 200ZM1135 158Q1146 158 1155.5 153.5Q1165 149 1172.5 141.5Q1180 134 1184 123.5Q1188 113 1188 101Q1188 89 1184 78.5Q1180 68 1172.5 60.0Q1165 52 1155.5 47.5Q1146 43 1135 43Q1124 43 1114.5 47.5Q1105 52 1097.5 60.0Q1090 68 1085.5 78.5Q1081 89 1081 101Q1081 113 1085.5 123.0Q1090 133 1097.5 141.0Q1105 149 1114.5 153.5Q1124 158 1135 158ZM1351 200Q1331 200 1313.5 192.5Q1296 185 1283 171.5Q1270 158 1262.5 140.0Q1255 122 1255 102Q1255 81 1262 62.5Q1269 44 1282 30.5Q1295 17 1312.5 9.0Q1330 1 1349 1Q1369 1 1387 8.5Q1405 16 1418 30.0Q1431 44 1438.5 62.0Q1446 80 1446 101Q1446 121 1438.5 139.0Q1431 157 1418 170.5Q1405 184 1388 192.0Q1371 200 1351 200ZM1350 158Q1361 158 1371 153.5Q1381 149 1388 141.5Q1395 134 1399 123.5Q1403 113 1403 101Q1403 89 1399 78.5Q1395 68 1387.5 60.0Q1380 52 1370.5 47.5Q1361 43 1350 43Q1339 43 1329.5 47.5Q1320 52 1312.5 60.0Q1305 68 1301 78.5Q1297 89 1297 101Q1297 113 1301 123.0Q1305 133 1312.5 141.0Q1320 149 1329.5 153.5Q1339 158 1350 158ZM1497 197Q1487 197 1483 194.0Q1479 191 1477.5 186.0Q1476 181 1476 176V24Q1476 19 1477.5 14.0Q1479 9 1483.5 6.0Q1488 3 1498 3Q1505 3 1508.5 4.0Q1512 5 1513.5 6.5Q1515 8 1517 10L1580 94H1576L1638 10Q1641 7 1643 5.5Q1645 4 1648.5 3.5Q1652 3 1658 3Q1668 3 1672.5 6.0Q1677 9 1678.5 14.0Q1680 19 1680 24V176Q1680 182 1678.5 186.5Q1677 191 1672.5 194.0Q1668 197 1658 197Q1648 197 1643.5 194.0Q1639 191 1638 186.0Q1637 181 1637 176V77L1596 135Q1595 137 1593 139.0Q1591 141 1587.5 143.0Q1584 145 1578 145Q1572 145 1568.5 143.0Q1565 141 1563 139.0Q1561 137 1560 135L1518 77V176Q1518 182 1517 186.5Q1516 191 1512 194.0Q1508 197 1497 197ZM1731 198Q1722 198 1716 192.0Q1710 186 1710 176Q1710 173 1711 170.5Q1712 168 1713 166L1799 44H1732Q1727 44 1722 43.5Q1717 43 1713.5 38.5Q1710 34 1710 24Q1710 14 1713 9.5Q1716 5 1721 4.0Q1726 3 1731 3H1839Q1848 3 1854 9.0Q1860 15 1860 24Q1860 28 1859 31.0Q1858 34 1856 36L1771 157H1843Q1848 157 1853 158.0Q1858 159 1860.5 163.0Q1863 167 1863 177Q1863 187 1860 191.5Q1857 196 1852.5 197.0Q1848 198 1842 198Z"/></defs></svg>
+<div class="doc-head">
+<h1>⑤ 어드민 · 회원 · 인플루언서 입점 신청 <span style="color:var(--n-400);font-weight:400;">ui-admin-03-onboarding-influencer · rev.14</span></h1>
+<p class="meta">2026.12.24 · 1440×1024 · 예시 기준일 2026.09.18(금)</p>
+<p class="meta" data-757>목록 · 상세의 크기와 자리, 맨 위 글자 줄, 기한 글자는 디자인 시스템 14장 「통일 규칙」과 같다 · 대표 결정 7-57(12.28)</p> <p class="meta" data-756>왼쪽 메뉴 · 오른쪽 위 메뉴 · 토스트는 ui-admin-22-shell과 같다 · 대표 결정 7-56(12.28)</p> <div class="rule">
+<p><b class="new">[rev.7 · 2026.12.24 · 대표 결정]</b> 브랜드(02)와 같은 틀로 바꿨다. 목록과 상세가 <b>한 화면</b>이고, 처리하면 다음 신청이 열린다. 검색 결과 없음과 대기 없음은 브랜드(02)의 A2 · A3와 같다.</p>
+<b>화면 규칙</b>
+<table><tr><th>항목</th><th>규칙</th></tr><tr><td>목록 순서</td><td>처리할 일 = 심사 기한이 가까운 순 · 승인과 반려 = 처리일 최신순 · 전체 = 처리할 일을 먼저, 그다음 처리일 최신순. 20건씩 이어서 불러온다</td></tr><tr><td>심사 기한</td><td>신청일 + 3영업일(그날 23:59 · 토 · 일 · 공휴일 제외). 남으면 회색 「MM.DD까지」, 오늘이나 다음 영업일이 기한이면 노랑, 지나면 빨강 「N일 지남」(달력 날짜로 셈)</td></tr><tr><td>처리한 뒤</td><td>다음 신청을 바로 연다. 맨 아래 신청을 처리했으면 맨 위 신청, 남은 신청이 없으면 「모두 처리했습니다」</td></tr><tr><td>주소</td><td>신청을 고르면 주소에 신청 ID가 들어간다. 링크로 들어오면 그 신청이 있는 탭과 신청이 열린다. 뒤로 가기는 앞에 본 신청</td></tr><tr><td>다른 운영자가 먼저 처리</td><td>[승인]이나 [반려]를 눌렀을 때 이미 처리된 신청이면 「이미 처리된 신청입니다」를 알리고 최신 내용으로 바꾼다</td></tr><tr><td>키보드</td><td>목록 · 탭 · 서류 · 버튼 모두 Tab으로 이동하고 Enter로 누른다. 이때만 파란 테두리가 보인다</td></tr><tr><td>이름 자리</td><td>계정 아이디. 쇼룸명은 승인 뒤 온보딩에서 정하므로 아직 없다</td></tr><tr><td>제출 서류</td><td>없음. 본인 확인은 휴대폰 본인인증으로 완료된다</td></tr><tr><td>연락처</td><td>심사 중 전화로 확인할 수 있게 모두 보인다. 인플루언서 목록과 상세도 같다(12.24 대표 결정). 생년월일만 가린다</td></tr><tr><td>반려 사유</td><td>4종: 채널 실적 확인 불가 · 본인 인증 정보 불일치 · 허위 팔로워 의심 · 기타. 「허위 팔로워 의심」은 신청자에게 「채널 운영 기준 미충족」으로 통지. 「기타」는 운영자가 적은 「신청자에게 보낼 사유」를 통지하고, 반려한 신청(B3)에도 그 문구를 함께 보인다</td></tr><tr><td>반려 뒤</td><td>신청 정보는 14일 보관한 뒤 자동 파기, 계정 아이디와 채널 주소는 남김. 대기 기간 없이 바로 새 신청서로 다시 신청할 수 있다(12.24 대표 결정). 휴대폰 번호는 되돌릴 수 없는 값으로 1년</td></tr><tr><td>브랜드가 초대한 신청</td><td>승인하면 그 브랜드의 연결 요청이 요청함에 들어가고(회신 기한이 심사 중 지났으면 승인일부터 3일), 반려하면 브랜드 쪽 제안이 「기한 지남」으로 닫힌다</td></tr></table>
+<b>색</b>
+<table><tr><th>상태</th><th>색</th><th>사유</th></tr><tr><td>기한이 지남</td><td>빨강</td><td>운영자가 바로 처리해야 함</td></tr><tr><td>오늘 · 다음 영업일이 기한</td><td>노랑</td><td>곧 처리해야 함</td></tr><tr><td>승인</td><td>초록</td><td>정상으로 완료</td></tr><tr><td>반려</td><td>회색</td><td>완료된 신청이라 조치할 것이 없음. 반려 버튼도 회색 테두리</td></tr></table>
+<b>이력</b>
+<table><tr><th>판</th><th>바뀐 것</th></tr><tr><td>rev.12 · 12.28</td><td>왼쪽 목록 320 · 가운데 · 오른쪽 360 세 칸으로. 첫 이름 「대기」를 「처리할 일」로, [반려] [승인]은 오른쪽 아래로(결정 7-57)</td></tr><tr><td>rev.10 · 12.24</td><td>반려 통지 미리보기를 새 메일 문구로(대표 O)</td></tr><tr><td>rev.9 · 12.24</td><td>반려 뒤 14일 재신청 제한 삭제</td></tr><tr><td>rev.8 · 12.24</td><td>반려 사유 「기타」에 신청자에게 보낼 사유 칸 추가</td></tr><tr><td>rev.7 · 12.24</td><td>목록과 상세를 한 화면으로 · 팔로워 수와 인스타그램 확인을 맨 위로</td></tr><tr><td>rev.6 · 12.24</td><td>신청 상세의 연락처를 모두 표시</td></tr><tr><td>rev.5 · 12.22</td><td>반려한 신청은 14일 뒤 파기 · 이전 반려 이력</td></tr></table>
+</div>
+</div>
+
+<section class="state">
+<div class="state-bar"><span class="state-id">A1</span><span class="state-label">처리할 일 · 첫 신청이 열린 모습</span><span class="state-spec">브랜드(02)와 같은 틀 · 서류가 없으므로 <b>활동 채널</b>을 맨 위에 · 채널 주소를 누르면 인스타그램이 새 탭으로 열린다 · 팔로워 수는 신청자가 적은 값 · 브랜드가 초대한 신청은 「승인하면」으로 알린다 · 연락처는 가리지 않는다</span></div>
+<div class="stage">
+<div class="side"><div class="side-brand"><svg viewBox="0 0 1863.4 200" width="130" height="14" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="var(--logo-dark)"/></svg><span class="sfx">어드민</span></div>
+<nav class="sznav" aria-label="메뉴"><a tabindex="0" role="link" data-m="홈"><span>홈</span><i></i></a><h6>회원</h6><a tabindex="0" role="link" data-m="브랜드 입점 신청"><span>브랜드 입점 신청</span><i>4</i></a><a tabindex="0" role="link" data-m="인플루언서 입점 신청" class="on" aria-current="page"><span>인플루언서 입점 신청</span><i>3</i></a><a tabindex="0" role="link" data-m="정보 변경 요청"><span>정보 변경 요청</span><i>6</i></a><a tabindex="0" role="link" data-m="브랜드"><span>브랜드</span><i>2</i></a><a tabindex="0" role="link" data-m="인플루언서"><span>인플루언서</span><i>2</i></a><a tabindex="0" role="link" data-m="소비자"><span>소비자</span><i></i></a><h6>공구</h6><a tabindex="0" role="link" data-m="상품 관리"><span>상품 관리</span><i>2</i></a><a tabindex="0" role="link" data-m="계약 관리"><span>계약 관리</span><i>6</i></a><a tabindex="0" role="link" data-m="공구 관리"><span>공구 관리</span><i>6</i></a><h6>거래</h6><a tabindex="0" role="link" data-m="주문 관리"><span>주문 관리</span><i class=red>3</i></a><a tabindex="0" role="link" data-m="반품·교환"><span>반품·교환</span><i>1</i></a><a tabindex="0" role="link" data-m="환불 관리"><span>환불 관리</span><i class=red>2</i></a><a tabindex="0" role="link" data-m="정산 관리"><span>정산 관리</span><i class=red>7</i></a><h6>문의·소통</h6><a tabindex="0" role="link" data-m="1:1 문의"><span>1:1 문의</span><i class=red>2</i></a><a tabindex="0" role="link" data-m="상품 문의"><span>상품 문의</span><i>1</i></a><a tabindex="0" role="link" data-m="운영팀 채널"><span>운영팀 채널</span><i>4</i></a><a tabindex="0" role="link" data-m="이슈·스레드"><span>이슈·스레드</span><i></i></a><h6>콘텐츠</h6><a tabindex="0" role="link" data-m="게시물"><span>게시물</span><i>3</i></a><a tabindex="0" role="link" data-m="공지 관리"><span>공지 관리</span><i></i></a><a tabindex="0" role="link" data-m="FAQ 관리"><span>FAQ 관리</span><i></i></a><h6>운영</h6><a tabindex="0" role="link" data-m="운영 지표"><span>운영 지표</span><i></i></a><a tabindex="0" role="link" data-m="약관·정책 관리"><span>약관·정책 관리</span><i></i></a></nav>
+</div><div class="top"><div></div><div class="szopw"><button type="button" class="szopb" aria-haspopup="menu" aria-expanded="false"><span>김</span>김운영<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg></button><div class="szopm" role="menu" hidden><div class="wh"><b>김운영<small>최고관리자</small></b>kim.ops@showroomz.co.kr</div><button type="button" role="menuitem" data-lo>로그아웃</button></div></div></div>
+<div class="main"><div class="ti0"><b>인플루언서 입점 신청</b><div class="r"><input class="ip" aria-label="인플루언서 입점 신청 검색" autocomplete="off" placeholder="계정 아이디" value=""><button class="bt">검색</button></div></div><div class="pn v1"><div class="ls"><div class="tb0" role="tablist"><span role="tab" tabindex="0" class="on">처리할 일 <b>3</b></span><span role="tab" tabindex="0" class="">승인 <b>9</b></span><span role="tab" tabindex="0" class="">반려 <b>2</b></span><span role="tab" tabindex="0" class="">전체 <b>14</b></span></div><div class="sc"><div class="li0 on" role="button" tabindex="0"><p><b>@daon_home</b><span class="n">09.22까지</span></p><p><span>팔로워 8,400명</span><span>09.17 신청</span></p></div><div class="li0" role="button" tabindex="0"><p><b>@glow_jimin</b><span class="n">09.22까지</span></p><p><span>팔로워 18,900명</span><span>09.17 신청</span></p></div><div class="li0" role="button" tabindex="0"><p><b>@haru_table</b><span class="n">09.23까지</span></p><p><span>팔로워 31,200명</span><span>09.18 신청</span></p></div></div></div><div class="dt t3"><div class="dm"><div class="dh"><div><b>@daon_home</b><p>INF-3031 · 09.17 11:04 신청 · 09.22까지</p></div></div><div class="db"><div class="g"><h4>활동 채널</h4><dl class="kv0"><dt>플랫폼</dt><dd>인스타그램</dd><dt>팔로워 수</dt><dd>8,400명</dd><dt>채널 주소</dt><dd><a>instagram.com/daon_home ↗</a></dd><dt>가입 경로</dt><dd>브랜드 초대 · 글로우랩</dd></dl></div><div class="g"><h4>본인 정보</h4><dl class="kv0"><dt>실명</dt><dd>김다온</dd><dt>생년월일</dt><dd>1996.04.22</dd><dt>휴대폰</dt><dd>010-3307-4412</dd><dt>업무 이메일</dt><dd>daon.work@example.com</dd></dl></div><div class="g"><h4>승인하면</h4><p class="tx0">글로우랩의 연결 요청이 바로 전달됩니다. 반려하면 그 제안은 닫힙니다.</p></div></div></div><div class="dr"><div class="rc"><div class="g"><h4>약관 동의</h4><dl class="kv0"><dt>이용약관</dt><dd>동의</dd><dt>마케팅 수신</dt><dd>동의하지 않음</dd></dl></div><div class="g"><h4>처리 이력</h4><dl class="kv0 hx0"><dt>09.17 11:04</dt><dd>신청 접수</dd></dl></div></div><div class="ac0"><button class="bt d">반려</button><button class="bt p">승인</button></div></div></div></div></div></div>
+</section>
+<section class="state">
+<div class="state-bar"><span class="state-id">A1-b</span><span class="state-label">기한이 지난 신청 · 이전 반려</span><span class="state-spec">2026.09.23(수)에 본 모습 · 기한이 지나면 빨강 「N일 지남」 · 이전 반려는 같은 휴대폰 번호의 반려가 1년 안에 있을 때만, 신청을 막지 않는다</span></div>
+<div class="stage">
+<div class="side"><div class="side-brand"><svg viewBox="0 0 1863.4 200" width="130" height="14" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="var(--logo-dark)"/></svg><span class="sfx">어드민</span></div>
+<nav class="sznav" aria-label="메뉴"><a tabindex="0" role="link" data-m="홈"><span>홈</span><i></i></a><h6>회원</h6><a tabindex="0" role="link" data-m="브랜드 입점 신청"><span>브랜드 입점 신청</span><i>4</i></a><a tabindex="0" role="link" data-m="인플루언서 입점 신청" class="on" aria-current="page"><span>인플루언서 입점 신청</span><i class=red>3</i></a><a tabindex="0" role="link" data-m="정보 변경 요청"><span>정보 변경 요청</span><i>6</i></a><a tabindex="0" role="link" data-m="브랜드"><span>브랜드</span><i>2</i></a><a tabindex="0" role="link" data-m="인플루언서"><span>인플루언서</span><i>2</i></a><a tabindex="0" role="link" data-m="소비자"><span>소비자</span><i></i></a><h6>공구</h6><a tabindex="0" role="link" data-m="상품 관리"><span>상품 관리</span><i>2</i></a><a tabindex="0" role="link" data-m="계약 관리"><span>계약 관리</span><i>6</i></a><a tabindex="0" role="link" data-m="공구 관리"><span>공구 관리</span><i>6</i></a><h6>거래</h6><a tabindex="0" role="link" data-m="주문 관리"><span>주문 관리</span><i class=red>3</i></a><a tabindex="0" role="link" data-m="반품·교환"><span>반품·교환</span><i>1</i></a><a tabindex="0" role="link" data-m="환불 관리"><span>환불 관리</span><i class=red>2</i></a><a tabindex="0" role="link" data-m="정산 관리"><span>정산 관리</span><i class=red>7</i></a><h6>문의·소통</h6><a tabindex="0" role="link" data-m="1:1 문의"><span>1:1 문의</span><i class=red>2</i></a><a tabindex="0" role="link" data-m="상품 문의"><span>상품 문의</span><i>1</i></a><a tabindex="0" role="link" data-m="운영팀 채널"><span>운영팀 채널</span><i>4</i></a><a tabindex="0" role="link" data-m="이슈·스레드"><span>이슈·스레드</span><i></i></a><h6>콘텐츠</h6><a tabindex="0" role="link" data-m="게시물"><span>게시물</span><i>3</i></a><a tabindex="0" role="link" data-m="공지 관리"><span>공지 관리</span><i></i></a><a tabindex="0" role="link" data-m="FAQ 관리"><span>FAQ 관리</span><i></i></a><h6>운영</h6><a tabindex="0" role="link" data-m="운영 지표"><span>운영 지표</span><i></i></a><a tabindex="0" role="link" data-m="약관·정책 관리"><span>약관·정책 관리</span><i></i></a></nav>
+</div><div class="top"><div></div><div class="szopw"><button type="button" class="szopb" aria-haspopup="menu" aria-expanded="false"><span>김</span>김운영<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg></button><div class="szopm" role="menu" hidden><div class="wh"><b>김운영<small>최고관리자</small></b>kim.ops@showroomz.co.kr</div><button type="button" role="menuitem" data-lo>로그아웃</button></div></div></div>
+<div class="main"><div class="ti0"><b>인플루언서 입점 신청</b><div class="r"><input class="ip" aria-label="인플루언서 입점 신청 검색" autocomplete="off" placeholder="계정 아이디" value=""><button class="bt">검색</button></div></div><div class="pn v1"><div class="ls"><div class="tb0" role="tablist"><span role="tab" tabindex="0" class="on">처리할 일 <b>3</b></span><span role="tab" tabindex="0" class="">승인 <b>9</b></span><span role="tab" tabindex="0" class="">반려 <b>2</b></span><span role="tab" tabindex="0" class="">전체 <b>14</b></span></div><div class="sc"><div class="li0 on" role="button" tabindex="0"><p><b>@daon_home</b><span class="o">1일 지남</span></p><p><span>팔로워 8,400명</span><span>09.17 신청</span></p></div><div class="li0" role="button" tabindex="0"><p><b>@glow_jimin</b><span class="o">1일 지남</span></p><p><span>팔로워 18,900명</span><span>09.17 신청</span></p></div><div class="li0" role="button" tabindex="0"><p><b>@haru_table</b><span class="w">오늘까지</span></p><p><span>팔로워 31,200명</span><span>09.18 신청</span></p></div></div></div><div class="dt t3"><div class="dm"><div class="dh"><div><b>@daon_home</b><p>INF-3031 · 09.17 11:04 신청 · <em class="o">1일 지남</em> · 이전 반려 1건</p></div></div><div class="db"><div class="g"><h4>활동 채널</h4><dl class="kv0"><dt>플랫폼</dt><dd>인스타그램</dd><dt>팔로워 수</dt><dd>8,400명</dd><dt>채널 주소</dt><dd><a>instagram.com/daon_home ↗</a></dd><dt>가입 경로</dt><dd>브랜드 초대 · 글로우랩</dd></dl></div><div class="g"><h4>본인 정보</h4><dl class="kv0"><dt>실명</dt><dd>김다온</dd><dt>생년월일</dt><dd>1996.04.22</dd><dt>휴대폰</dt><dd>010-3307-4412</dd><dt>업무 이메일</dt><dd>daon.work@example.com</dd></dl></div><div class="g"><h4>승인하면</h4><p class="tx0">글로우랩의 연결 요청이 바로 전달됩니다. 반려하면 그 제안은 닫힙니다.</p></div><div class="g"><h4>이전 반려</h4><dl class="kv0"><dt>2026.07.14</dt><dd>채널 실적 확인 불가 · 비공개 계정이라 팔로워 수를 확인하지 못함</dd></dl></div></div></div><div class="dr"><div class="rc"><div class="g"><h4>약관 동의</h4><dl class="kv0"><dt>이용약관</dt><dd>동의</dd><dt>마케팅 수신</dt><dd>동의하지 않음</dd></dl></div><div class="g"><h4>처리 이력</h4><dl class="kv0 hx0"><dt>09.17 11:04</dt><dd>신청 접수</dd></dl></div></div><div class="ac0"><button class="bt d">반려</button><button class="bt p">승인</button></div></div></div></div></div></div>
+</section>
+<section class="state">
+<div class="state-bar"><span class="state-id">B2</span><span class="state-label">승인한 신청</span><span class="state-spec">버튼이 사라지고 [인플루언서 상세 ↗]만 남는다 · 탈퇴한 인플루언서는 계정 아이디도 파기됨으로 보인다</span></div>
+<div class="stage">
+<div class="side"><div class="side-brand"><svg viewBox="0 0 1863.4 200" width="130" height="14" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="var(--logo-dark)"/></svg><span class="sfx">어드민</span></div>
+<nav class="sznav" aria-label="메뉴"><a tabindex="0" role="link" data-m="홈"><span>홈</span><i></i></a><h6>회원</h6><a tabindex="0" role="link" data-m="브랜드 입점 신청"><span>브랜드 입점 신청</span><i>4</i></a><a tabindex="0" role="link" data-m="인플루언서 입점 신청" class="on" aria-current="page"><span>인플루언서 입점 신청</span><i>3</i></a><a tabindex="0" role="link" data-m="정보 변경 요청"><span>정보 변경 요청</span><i>6</i></a><a tabindex="0" role="link" data-m="브랜드"><span>브랜드</span><i>2</i></a><a tabindex="0" role="link" data-m="인플루언서"><span>인플루언서</span><i>2</i></a><a tabindex="0" role="link" data-m="소비자"><span>소비자</span><i></i></a><h6>공구</h6><a tabindex="0" role="link" data-m="상품 관리"><span>상품 관리</span><i>2</i></a><a tabindex="0" role="link" data-m="계약 관리"><span>계약 관리</span><i>6</i></a><a tabindex="0" role="link" data-m="공구 관리"><span>공구 관리</span><i>6</i></a><h6>거래</h6><a tabindex="0" role="link" data-m="주문 관리"><span>주문 관리</span><i class=red>3</i></a><a tabindex="0" role="link" data-m="반품·교환"><span>반품·교환</span><i>1</i></a><a tabindex="0" role="link" data-m="환불 관리"><span>환불 관리</span><i class=red>2</i></a><a tabindex="0" role="link" data-m="정산 관리"><span>정산 관리</span><i class=red>7</i></a><h6>문의·소통</h6><a tabindex="0" role="link" data-m="1:1 문의"><span>1:1 문의</span><i class=red>2</i></a><a tabindex="0" role="link" data-m="상품 문의"><span>상품 문의</span><i>1</i></a><a tabindex="0" role="link" data-m="운영팀 채널"><span>운영팀 채널</span><i>4</i></a><a tabindex="0" role="link" data-m="이슈·스레드"><span>이슈·스레드</span><i></i></a><h6>콘텐츠</h6><a tabindex="0" role="link" data-m="게시물"><span>게시물</span><i>3</i></a><a tabindex="0" role="link" data-m="공지 관리"><span>공지 관리</span><i></i></a><a tabindex="0" role="link" data-m="FAQ 관리"><span>FAQ 관리</span><i></i></a><h6>운영</h6><a tabindex="0" role="link" data-m="운영 지표"><span>운영 지표</span><i></i></a><a tabindex="0" role="link" data-m="약관·정책 관리"><span>약관·정책 관리</span><i></i></a></nav>
+</div><div class="top"><div></div><div class="szopw"><button type="button" class="szopb" aria-haspopup="menu" aria-expanded="false"><span>김</span>김운영<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg></button><div class="szopm" role="menu" hidden><div class="wh"><b>김운영<small>최고관리자</small></b>kim.ops@showroomz.co.kr</div><button type="button" role="menuitem" data-lo>로그아웃</button></div></div></div>
+<div class="main"><div class="ti0"><b>인플루언서 입점 신청</b><div class="r"><input class="ip" aria-label="인플루언서 입점 신청 검색" autocomplete="off" placeholder="계정 아이디" value=""><button class="bt">검색</button></div></div><div class="pn v1"><div class="ls"><div class="tb0" role="tablist"><span role="tab" tabindex="0" class="">처리할 일 <b>3</b></span><span role="tab" tabindex="0" class="on">승인 <b>9</b></span><span role="tab" tabindex="0" class="">반려 <b>2</b></span><span role="tab" tabindex="0" class="">전체 <b>14</b></span></div><div class="sc"><div class="li0" role="button" tabindex="0"><p><b>@daeun_desk</b><span class="n">07.14 승인</span></p><p><span>팔로워 52,700명</span><span>26.07.11 신청</span></p></div><div class="li0" role="button" tabindex="0"><p><b>@soyeon.daily</b><span class="n">03.15 승인</span></p><p><span>팔로워 42,300명</span><span>26.03.11 신청</span></p></div><div class="li0" role="button" tabindex="0"><p><b>@jiwoo_cosmetic</b><span class="n">03.04 승인</span></p><p><span>팔로워 27,100명</span><span>26.03.01 신청</span></p></div><div class="li0 on" role="button" tabindex="0"><p><b>@onyu_table</b><span class="n">02.19 승인</span></p><p><span>팔로워 15,800명</span><span>26.02.14 신청</span></p></div><div class="li0" role="button" tabindex="0"><p><b>@harin_beautylab</b><span class="n">01.21 승인</span></p><p><span>팔로워 38,400명</span><span>26.01.18 신청</span></p></div><div class="li0" role="button" tabindex="0"><p><b>@minjae_select</b><span class="n">01.12 승인</span></p><p><span>팔로워 21,500명</span><span>26.01.08 신청</span></p></div><div class="li0" role="button" tabindex="0"><p><b>@sua_homedeco</b><span class="n">12.09 승인</span></p><p><span>팔로워 12,900명</span><span>25.12.05 신청</span></p></div><div class="li0" role="button" tabindex="0"><p><b>파기됨</b><span class="n">11.24 승인</span></p><p><span>탈퇴한 인플루언서</span><span>25.11.20 신청</span></p></div><div class="li0" role="button" tabindex="0"><p><b>@yerin_beauty</b><span class="n">11.03 승인</span></p><p><span>팔로워 33,600명</span><span>25.10.30 신청</span></p></div></div></div><div class="dt t3"><div class="dm"><div class="dh"><div><b>@onyu_table</b><span class="st0 y">승인</span><p>INF-3021 · 02.14 10:41 신청</p></div><button type="button" class="bt">인플루언서 상세 ↗</button></div><div class="db"><div class="g"><h4>활동 채널</h4><dl class="kv0"><dt>플랫폼</dt><dd>인스타그램</dd><dt>팔로워 수</dt><dd>15,800명</dd><dt>채널 주소</dt><dd><a>instagram.com/onyu_table ↗</a></dd><dt>가입 경로</dt><dd>직접 신청</dd></dl></div><div class="g"><h4>본인 정보</h4><dl class="kv0"><dt>실명</dt><dd>박온유</dd><dt>생년월일</dt><dd>1997.05.08</dd><dt>휴대폰</dt><dd>010-6142-3018</dd><dt>업무 이메일</dt><dd>onyu.table@gmail.com</dd></dl></div></div></div><div class="dr"><div class="rc"><div class="g"><h4>약관 동의</h4><dl class="kv0"><dt>이용약관</dt><dd>동의</dd><dt>마케팅 수신</dt><dd>동의</dd></dl></div><div class="g"><h4>처리 이력</h4><dl class="kv0 hx0"><dt>02.19 13:05</dt><dd>승인 · 김운영</dd><dt>02.14 10:41</dt><dd>신청 접수</dd></dl></div></div></div></div></div></div></div>
+</section>
+<section class="state">
+<div class="state-bar"><span class="state-id">B3</span><span class="state-label">반려한 신청 · 14일 안</span><span class="state-spec">신청 정보는 반려일부터 14일 동안 그대로 보이고, 지나면 새벽에 자동으로 파기한다 · 다시 신청하는 데 대기 기간은 없다(12.24) · 통지 메일이 실패하면 처리 이력의 「사유를 이메일로 안내」 자리에 노랑 「통지 메일 실패」, 다시 보내지 않으므로 운영자가 따로 연락한다</span></div>
+<div class="stage">
+<div class="side"><div class="side-brand"><svg viewBox="0 0 1863.4 200" width="130" height="14" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="var(--logo-dark)"/></svg><span class="sfx">어드민</span></div>
+<nav class="sznav" aria-label="메뉴"><a tabindex="0" role="link" data-m="홈"><span>홈</span><i></i></a><h6>회원</h6><a tabindex="0" role="link" data-m="브랜드 입점 신청"><span>브랜드 입점 신청</span><i>4</i></a><a tabindex="0" role="link" data-m="인플루언서 입점 신청" class="on" aria-current="page"><span>인플루언서 입점 신청</span><i>3</i></a><a tabindex="0" role="link" data-m="정보 변경 요청"><span>정보 변경 요청</span><i>6</i></a><a tabindex="0" role="link" data-m="브랜드"><span>브랜드</span><i>2</i></a><a tabindex="0" role="link" data-m="인플루언서"><span>인플루언서</span><i>2</i></a><a tabindex="0" role="link" data-m="소비자"><span>소비자</span><i></i></a><h6>공구</h6><a tabindex="0" role="link" data-m="상품 관리"><span>상품 관리</span><i>2</i></a><a tabindex="0" role="link" data-m="계약 관리"><span>계약 관리</span><i>6</i></a><a tabindex="0" role="link" data-m="공구 관리"><span>공구 관리</span><i>6</i></a><h6>거래</h6><a tabindex="0" role="link" data-m="주문 관리"><span>주문 관리</span><i class=red>3</i></a><a tabindex="0" role="link" data-m="반품·교환"><span>반품·교환</span><i>1</i></a><a tabindex="0" role="link" data-m="환불 관리"><span>환불 관리</span><i class=red>2</i></a><a tabindex="0" role="link" data-m="정산 관리"><span>정산 관리</span><i class=red>7</i></a><h6>문의·소통</h6><a tabindex="0" role="link" data-m="1:1 문의"><span>1:1 문의</span><i class=red>2</i></a><a tabindex="0" role="link" data-m="상품 문의"><span>상품 문의</span><i>1</i></a><a tabindex="0" role="link" data-m="운영팀 채널"><span>운영팀 채널</span><i>4</i></a><a tabindex="0" role="link" data-m="이슈·스레드"><span>이슈·스레드</span><i></i></a><h6>콘텐츠</h6><a tabindex="0" role="link" data-m="게시물"><span>게시물</span><i>3</i></a><a tabindex="0" role="link" data-m="공지 관리"><span>공지 관리</span><i></i></a><a tabindex="0" role="link" data-m="FAQ 관리"><span>FAQ 관리</span><i></i></a><h6>운영</h6><a tabindex="0" role="link" data-m="운영 지표"><span>운영 지표</span><i></i></a><a tabindex="0" role="link" data-m="약관·정책 관리"><span>약관·정책 관리</span><i></i></a></nav>
+</div><div class="top"><div></div><div class="szopw"><button type="button" class="szopb" aria-haspopup="menu" aria-expanded="false"><span>김</span>김운영<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg></button><div class="szopm" role="menu" hidden><div class="wh"><b>김운영<small>최고관리자</small></b>kim.ops@showroomz.co.kr</div><button type="button" role="menuitem" data-lo>로그아웃</button></div></div></div>
+<div class="main"><div class="ti0"><b>인플루언서 입점 신청</b><div class="r"><input class="ip" aria-label="인플루언서 입점 신청 검색" autocomplete="off" placeholder="계정 아이디" value=""><button class="bt">검색</button></div></div><div class="pn v1"><div class="ls"><div class="tb0" role="tablist"><span role="tab" tabindex="0" class="">처리할 일 <b>3</b></span><span role="tab" tabindex="0" class="">승인 <b>9</b></span><span role="tab" tabindex="0" class="on">반려 <b>2</b></span><span role="tab" tabindex="0" class="">전체 <b>14</b></span></div><div class="sc"><div class="li0 on" role="button" tabindex="0"><p><b>@honeydew_yerin</b><span class="n">09.10 반려</span></p><p><span>팔로워 27,600명</span><span>26.09.08 신청</span></p></div><div class="li0" role="button" tabindex="0"><p><b>@sua_daily</b><span class="n">08.26 반려</span></p><p><span>정보 파기됨</span><span>26.08.24 신청</span></p></div></div></div><div class="dt t3"><div class="dm"><div class="dh"><div><b>@honeydew_yerin</b><span class="st0 x">반려</span><p>INF-3029 · 09.08 09:12 신청</p></div></div><div class="db"><div class="g"><h4>반려 사유</h4><p class="tx0 k">채널 실적 확인 불가</p><dl class="kv0"><dt>내부 기록</dt><dd>신고한 팔로워 수와 실제 채널 지표가 크게 달라 확인이 어렵습니다.</dd></dl><p class="nt1"><b>2026.09.24에 신청 정보를 파기합니다.</b> 실명 · 생년월일 · 연락처 · 팔로워 수 · 업무 이메일 · 동의 내역을 지우고 계정 아이디와 채널 주소만 남깁니다. 신청자는 그 전에도 새 신청서로 다시 신청할 수 있습니다.</p></div><div class="g"><h4>활동 채널</h4><dl class="kv0"><dt>플랫폼</dt><dd>인스타그램</dd><dt>팔로워 수</dt><dd>27,600명</dd><dt>채널 주소</dt><dd><a>instagram.com/honeydew_yerin ↗</a></dd><dt>가입 경로</dt><dd>직접 신청</dd></dl></div><div class="g"><h4>본인 정보</h4><dl class="kv0"><dt>실명</dt><dd>한예린</dd><dt>생년월일</dt><dd>1997.11.02</dd><dt>휴대폰</dt><dd>010-6630-3310</dd><dt>업무 이메일</dt><dd>yerin.work@example.com</dd></dl></div></div></div><div class="dr"><div class="rc"><div class="g"><h4>약관 동의</h4><dl class="kv0"><dt>이용약관</dt><dd>동의</dd><dt>마케팅 수신</dt><dd>동의</dd></dl></div><div class="g"><h4>처리 이력</h4><dl class="kv0 hx0"><dt>09.10 11:20</dt><dd>반려 · 김운영 <small>사유를 이메일로 안내</small></dd><dt>09.08 09:12</dt><dd>신청 접수</dd></dl></div></div></div></div></div></div></div>
+</section>
+<section class="state">
+<div class="state-bar"><span class="state-id">B3-b</span><span class="state-label">반려한 신청 · 파기한 뒤</span><span class="state-spec">남은 것만 보여 준다 · 계정 아이디와 채널 주소는 공개된 값이라 남는다</span></div>
+<div class="stage">
+<div class="side"><div class="side-brand"><svg viewBox="0 0 1863.4 200" width="130" height="14" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="var(--logo-dark)"/></svg><span class="sfx">어드민</span></div>
+<nav class="sznav" aria-label="메뉴"><a tabindex="0" role="link" data-m="홈"><span>홈</span><i></i></a><h6>회원</h6><a tabindex="0" role="link" data-m="브랜드 입점 신청"><span>브랜드 입점 신청</span><i>4</i></a><a tabindex="0" role="link" data-m="인플루언서 입점 신청" class="on" aria-current="page"><span>인플루언서 입점 신청</span><i>3</i></a><a tabindex="0" role="link" data-m="정보 변경 요청"><span>정보 변경 요청</span><i>6</i></a><a tabindex="0" role="link" data-m="브랜드"><span>브랜드</span><i>2</i></a><a tabindex="0" role="link" data-m="인플루언서"><span>인플루언서</span><i>2</i></a><a tabindex="0" role="link" data-m="소비자"><span>소비자</span><i></i></a><h6>공구</h6><a tabindex="0" role="link" data-m="상품 관리"><span>상품 관리</span><i>2</i></a><a tabindex="0" role="link" data-m="계약 관리"><span>계약 관리</span><i>6</i></a><a tabindex="0" role="link" data-m="공구 관리"><span>공구 관리</span><i>6</i></a><h6>거래</h6><a tabindex="0" role="link" data-m="주문 관리"><span>주문 관리</span><i class=red>3</i></a><a tabindex="0" role="link" data-m="반품·교환"><span>반품·교환</span><i>1</i></a><a tabindex="0" role="link" data-m="환불 관리"><span>환불 관리</span><i class=red>2</i></a><a tabindex="0" role="link" data-m="정산 관리"><span>정산 관리</span><i class=red>7</i></a><h6>문의·소통</h6><a tabindex="0" role="link" data-m="1:1 문의"><span>1:1 문의</span><i class=red>2</i></a><a tabindex="0" role="link" data-m="상품 문의"><span>상품 문의</span><i>1</i></a><a tabindex="0" role="link" data-m="운영팀 채널"><span>운영팀 채널</span><i>4</i></a><a tabindex="0" role="link" data-m="이슈·스레드"><span>이슈·스레드</span><i></i></a><h6>콘텐츠</h6><a tabindex="0" role="link" data-m="게시물"><span>게시물</span><i>3</i></a><a tabindex="0" role="link" data-m="공지 관리"><span>공지 관리</span><i></i></a><a tabindex="0" role="link" data-m="FAQ 관리"><span>FAQ 관리</span><i></i></a><h6>운영</h6><a tabindex="0" role="link" data-m="운영 지표"><span>운영 지표</span><i></i></a><a tabindex="0" role="link" data-m="약관·정책 관리"><span>약관·정책 관리</span><i></i></a></nav>
+</div><div class="top"><div></div><div class="szopw"><button type="button" class="szopb" aria-haspopup="menu" aria-expanded="false"><span>김</span>김운영<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg></button><div class="szopm" role="menu" hidden><div class="wh"><b>김운영<small>최고관리자</small></b>kim.ops@showroomz.co.kr</div><button type="button" role="menuitem" data-lo>로그아웃</button></div></div></div>
+<div class="main"><div class="ti0"><b>인플루언서 입점 신청</b><div class="r"><input class="ip" aria-label="인플루언서 입점 신청 검색" autocomplete="off" placeholder="계정 아이디" value=""><button class="bt">검색</button></div></div><div class="pn v1"><div class="ls"><div class="tb0" role="tablist"><span role="tab" tabindex="0" class="">처리할 일 <b>3</b></span><span role="tab" tabindex="0" class="">승인 <b>9</b></span><span role="tab" tabindex="0" class="on">반려 <b>2</b></span><span role="tab" tabindex="0" class="">전체 <b>14</b></span></div><div class="sc"><div class="li0" role="button" tabindex="0"><p><b>@honeydew_yerin</b><span class="n">09.10 반려</span></p><p><span>팔로워 27,600명</span><span>26.09.08 신청</span></p></div><div class="li0 on" role="button" tabindex="0"><p><b>@sua_daily</b><span class="n">08.26 반려</span></p><p><span>정보 파기됨</span><span>26.08.24 신청</span></p></div></div></div><div class="dt t3"><div class="dm"><div class="dh"><div><b>@sua_daily</b><span class="st0 x">반려</span><p>INF-3027 · 08.24 10:30 신청</p></div></div><div class="db"><div class="g"><h4>반려 사유</h4><p class="tx0 k">본인 인증 정보 불일치</p><dl class="kv0"><dt>내부 기록</dt><dd>신청자가 밝힌 이름과 본인인증 이름이 서로 다릅니다.</dd></dl><p class="nt1">반려일부터 14일이 지나 신청 정보를 파기했습니다. 휴대폰 번호는 되돌릴 수 없는 값으로만 1년 보관하고, 같은 번호로 다시 신청하면 「이전 반려」로 표시합니다.</p></div><div class="g"><h4>남은 정보</h4><dl class="kv0"><dt>채널 주소</dt><dd><a>instagram.com/sua_daily ↗</a></dd><dt>다시 신청</dt><dd>바로 가능 · 새 신청으로 접수</dd></dl></div></div></div><div class="dr"><div class="rc"><div class="g"><h4>처리 이력</h4><dl class="kv0 hx0"><dt>09.09 04:10</dt><dd>신청 정보 파기 · 자동</dd><dt>08.26 14:10</dt><dd>반려 · 김운영 <small>사유를 이메일로 안내</small></dd><dt>08.24 10:30</dt><dd>신청 접수</dd></dl></div></div></div></div></div></div></div>
+</section>
+<section class="state">
+<div class="state-bar"><span class="state-id">C1</span><span class="state-label">반려 창</span><span class="state-spec">반려 사유(4종)는 신청자에게 통지, 상세 사유는 내부 기록이고 선택 · 사유를 골라야 [반려]가 켜진다</span></div>
+<div class="stage">
+<div class="side"><div class="side-brand"><svg viewBox="0 0 1863.4 200" width="130" height="14" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="var(--logo-dark)"/></svg><span class="sfx">어드민</span></div>
+<nav class="sznav" aria-label="메뉴"><a tabindex="0" role="link" data-m="홈"><span>홈</span><i></i></a><h6>회원</h6><a tabindex="0" role="link" data-m="브랜드 입점 신청"><span>브랜드 입점 신청</span><i>4</i></a><a tabindex="0" role="link" data-m="인플루언서 입점 신청" class="on" aria-current="page"><span>인플루언서 입점 신청</span><i>3</i></a><a tabindex="0" role="link" data-m="정보 변경 요청"><span>정보 변경 요청</span><i>6</i></a><a tabindex="0" role="link" data-m="브랜드"><span>브랜드</span><i>2</i></a><a tabindex="0" role="link" data-m="인플루언서"><span>인플루언서</span><i>2</i></a><a tabindex="0" role="link" data-m="소비자"><span>소비자</span><i></i></a><h6>공구</h6><a tabindex="0" role="link" data-m="상품 관리"><span>상품 관리</span><i>2</i></a><a tabindex="0" role="link" data-m="계약 관리"><span>계약 관리</span><i>6</i></a><a tabindex="0" role="link" data-m="공구 관리"><span>공구 관리</span><i>6</i></a><h6>거래</h6><a tabindex="0" role="link" data-m="주문 관리"><span>주문 관리</span><i class=red>3</i></a><a tabindex="0" role="link" data-m="반품·교환"><span>반품·교환</span><i>1</i></a><a tabindex="0" role="link" data-m="환불 관리"><span>환불 관리</span><i class=red>2</i></a><a tabindex="0" role="link" data-m="정산 관리"><span>정산 관리</span><i class=red>7</i></a><h6>문의·소통</h6><a tabindex="0" role="link" data-m="1:1 문의"><span>1:1 문의</span><i class=red>2</i></a><a tabindex="0" role="link" data-m="상품 문의"><span>상품 문의</span><i>1</i></a><a tabindex="0" role="link" data-m="운영팀 채널"><span>운영팀 채널</span><i>4</i></a><a tabindex="0" role="link" data-m="이슈·스레드"><span>이슈·스레드</span><i></i></a><h6>콘텐츠</h6><a tabindex="0" role="link" data-m="게시물"><span>게시물</span><i>3</i></a><a tabindex="0" role="link" data-m="공지 관리"><span>공지 관리</span><i></i></a><a tabindex="0" role="link" data-m="FAQ 관리"><span>FAQ 관리</span><i></i></a><h6>운영</h6><a tabindex="0" role="link" data-m="운영 지표"><span>운영 지표</span><i></i></a><a tabindex="0" role="link" data-m="약관·정책 관리"><span>약관·정책 관리</span><i></i></a></nav>
+</div><div class="top"><div></div><div class="szopw"><button type="button" class="szopb" aria-haspopup="menu" aria-expanded="false"><span>김</span>김운영<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg></button><div class="szopm" role="menu" hidden><div class="wh"><b>김운영<small>최고관리자</small></b>kim.ops@showroomz.co.kr</div><button type="button" role="menuitem" data-lo>로그아웃</button></div></div></div>
+<div class="main"><div class="ti0"><b>인플루언서 입점 신청</b><div class="r"><input class="ip" aria-label="인플루언서 입점 신청 검색" autocomplete="off" placeholder="계정 아이디" value=""><button class="bt">검색</button></div></div><div class="pn v1"><div class="ls"><div class="tb0" role="tablist"><span role="tab" tabindex="0" class="on">처리할 일 <b>3</b></span><span role="tab" tabindex="0" class="">승인 <b>9</b></span><span role="tab" tabindex="0" class="">반려 <b>2</b></span><span role="tab" tabindex="0" class="">전체 <b>14</b></span></div><div class="sc"><div class="li0 on" role="button" tabindex="0"><p><b>@daon_home</b><span class="n">09.22까지</span></p><p><span>팔로워 8,400명</span><span>09.17 신청</span></p></div><div class="li0" role="button" tabindex="0"><p><b>@glow_jimin</b><span class="n">09.22까지</span></p><p><span>팔로워 18,900명</span><span>09.17 신청</span></p></div><div class="li0" role="button" tabindex="0"><p><b>@haru_table</b><span class="n">09.23까지</span></p><p><span>팔로워 31,200명</span><span>09.18 신청</span></p></div></div></div><div class="dt t3"><div class="dm"><div class="dh"><div><b>@daon_home</b><p>INF-3031 · 09.17 11:04 신청 · 09.22까지</p></div></div><div class="db"><div class="g"><h4>활동 채널</h4><dl class="kv0"><dt>플랫폼</dt><dd>인스타그램</dd><dt>팔로워 수</dt><dd>8,400명</dd><dt>채널 주소</dt><dd><a>instagram.com/daon_home ↗</a></dd><dt>가입 경로</dt><dd>브랜드 초대 · 글로우랩</dd></dl></div><div class="g"><h4>본인 정보</h4><dl class="kv0"><dt>실명</dt><dd>김다온</dd><dt>생년월일</dt><dd>1996.04.22</dd><dt>휴대폰</dt><dd>010-3307-4412</dd><dt>업무 이메일</dt><dd>daon.work@example.com</dd></dl></div><div class="g"><h4>승인하면</h4><p class="tx0">글로우랩의 연결 요청이 바로 전달됩니다. 반려하면 그 제안은 닫힙니다.</p></div></div></div><div class="dr"><div class="rc"><div class="g"><h4>약관 동의</h4><dl class="kv0"><dt>이용약관</dt><dd>동의</dd><dt>마케팅 수신</dt><dd>동의하지 않음</dd></dl></div><div class="g"><h4>처리 이력</h4><dl class="kv0 hx0"><dt>09.17 11:04</dt><dd>신청 접수</dd></dl></div></div><div class="ac0"><button class="bt d">반려</button><button class="bt p">승인</button></div></div></div></div></div><div class="overlay"><div class="modal">
+  <div class="modal-h">입점 신청 반려<span class="modal-x">✕</span></div>
+  <div class="modal-b">
+    <b>@daon_home</b>의 입점 신청을 반려합니다. 선택한 <b>반려 사유</b>는 신청자에게 <b>이메일로 안내</b>되고, <b>상세 사유</b>는 내부 기록으로만 남습니다.
+    <label class="mlabel">반려 사유<span class="req">*</span> <span style="font-weight:400;color:var(--n-500)">(신청자에게 통지)</span></label>
+    <select class="msel"><option>반려 사유 선택</option><option selected>채널 실적 확인 불가</option>
+      <option>본인 인증 정보 불일치</option><option>허위 팔로워 의심 (통지: 채널 운영 기준 미충족)</option><option>기타</option></select>
+    <label class="mlabel">상세 사유 <span style="font-weight:400;color:var(--n-500)">(선택 · 내부 기록용 · 신청자 미노출)</span></label>
+    <textarea class="mta" placeholder="신청자에게는 발송되지 않습니다. 내부 심사 기록·재발 방지용으로 구체적으로 남겨주세요."></textarea>
+    <div class="mhint"><b>기타</b>를 고르면 신청자에게 보낼 사유를 따로 적습니다. <b>허위 팔로워 의심</b>은 신청자에게 <b>「채널 운영 기준 미충족」</b>으로 전달하고, 내부 기록에는 원래 사유가 남습니다.</div>
+    <div style="margin-top:12px;padding:10px 12px;background:var(--n-50);border:1px solid var(--n-200);border-radius:var(--r-sm);font-size:var(--fs-caption);line-height:1.75"><div style="font-size:var(--fs-micro);color:var(--n-500);margin-bottom:4px">신청자 통지 미리보기 · 이메일</div>아쉽게도 이번 신청은 아래 사유로 승인해 드리지 못했습니다.<br>반려 사유: <b>채널 실적 확인 불가</b><br>내용을 확인하신 뒤 지금 바로 다시 신청하실 수 있습니다.</div>
+    <div class="mwarn"><span class="ic-l" aria-hidden="true"><svg viewBox="0 0 16 16" width="14" height="14" fill="none"><path d="M8 2.3 14.2 13.1H1.8z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M8 6.5v3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="11.3" r=".85" fill="currentColor"/></svg></span><span>반려하면 이번 신청은 종료됩니다. 신청 정보는 <b>14일 동안 보관한 뒤 파기</b>되고, 신청자는 <b>바로 새 신청서로</b> 다시 신청할 수 있습니다. 브랜드 제안 초대로 들어온 신청이면 그 제안은 「기한 지남」으로 닫힙니다. <b>이 처리는 되돌릴 수 없습니다.</b></span></div>
+  </div>
+  <div class="modal-f"><button class="btn btn-secondary">닫기</button>
+    <button class="btn btn-danger">반려</button></div>
+</div></div></div>
+</section>
+<section class="state">
+<div class="state-bar"><span class="state-id">C1-b</span><span class="state-label">반려 창 · 기타</span><span class="state-spec">「기타」를 고르면 <b>「신청자에게 보낼 사유」</b> 칸이 나오고 필수(100자) · 비어 있으면 [반려]가 꺼져 있다 · 적는 대로 아래 통지 미리보기가 바뀐다 · 다른 사유로 바꾸면 칸이 사라지고 적은 내용은 보내지 않는다</span></div>
+<div class="stage">
+<div class="side"><div class="side-brand"><svg viewBox="0 0 1863.4 200" width="130" height="14" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="var(--logo-dark)"/></svg><span class="sfx">어드민</span></div>
+<nav class="sznav" aria-label="메뉴"><a tabindex="0" role="link" data-m="홈"><span>홈</span><i></i></a><h6>회원</h6><a tabindex="0" role="link" data-m="브랜드 입점 신청"><span>브랜드 입점 신청</span><i>4</i></a><a tabindex="0" role="link" data-m="인플루언서 입점 신청" class="on" aria-current="page"><span>인플루언서 입점 신청</span><i>3</i></a><a tabindex="0" role="link" data-m="정보 변경 요청"><span>정보 변경 요청</span><i>6</i></a><a tabindex="0" role="link" data-m="브랜드"><span>브랜드</span><i>2</i></a><a tabindex="0" role="link" data-m="인플루언서"><span>인플루언서</span><i>2</i></a><a tabindex="0" role="link" data-m="소비자"><span>소비자</span><i></i></a><h6>공구</h6><a tabindex="0" role="link" data-m="상품 관리"><span>상품 관리</span><i>2</i></a><a tabindex="0" role="link" data-m="계약 관리"><span>계약 관리</span><i>6</i></a><a tabindex="0" role="link" data-m="공구 관리"><span>공구 관리</span><i>6</i></a><h6>거래</h6><a tabindex="0" role="link" data-m="주문 관리"><span>주문 관리</span><i class=red>3</i></a><a tabindex="0" role="link" data-m="반품·교환"><span>반품·교환</span><i>1</i></a><a tabindex="0" role="link" data-m="환불 관리"><span>환불 관리</span><i class=red>2</i></a><a tabindex="0" role="link" data-m="정산 관리"><span>정산 관리</span><i class=red>7</i></a><h6>문의·소통</h6><a tabindex="0" role="link" data-m="1:1 문의"><span>1:1 문의</span><i class=red>2</i></a><a tabindex="0" role="link" data-m="상품 문의"><span>상품 문의</span><i>1</i></a><a tabindex="0" role="link" data-m="운영팀 채널"><span>운영팀 채널</span><i>4</i></a><a tabindex="0" role="link" data-m="이슈·스레드"><span>이슈·스레드</span><i></i></a><h6>콘텐츠</h6><a tabindex="0" role="link" data-m="게시물"><span>게시물</span><i>3</i></a><a tabindex="0" role="link" data-m="공지 관리"><span>공지 관리</span><i></i></a><a tabindex="0" role="link" data-m="FAQ 관리"><span>FAQ 관리</span><i></i></a><h6>운영</h6><a tabindex="0" role="link" data-m="운영 지표"><span>운영 지표</span><i></i></a><a tabindex="0" role="link" data-m="약관·정책 관리"><span>약관·정책 관리</span><i></i></a></nav>
+</div><div class="top"><div></div><div class="szopw"><button type="button" class="szopb" aria-haspopup="menu" aria-expanded="false"><span>김</span>김운영<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg></button><div class="szopm" role="menu" hidden><div class="wh"><b>김운영<small>최고관리자</small></b>kim.ops@showroomz.co.kr</div><button type="button" role="menuitem" data-lo>로그아웃</button></div></div></div>
+<div class="main"><div class="ti0"><b>인플루언서 입점 신청</b><div class="r"><input class="ip" aria-label="인플루언서 입점 신청 검색" autocomplete="off" placeholder="계정 아이디" value=""><button class="bt">검색</button></div></div><div class="pn v1"><div class="ls"><div class="tb0" role="tablist"><span role="tab" tabindex="0" class="on">처리할 일 <b>3</b></span><span role="tab" tabindex="0" class="">승인 <b>9</b></span><span role="tab" tabindex="0" class="">반려 <b>2</b></span><span role="tab" tabindex="0" class="">전체 <b>14</b></span></div><div class="sc"><div class="li0 on" role="button" tabindex="0"><p><b>@daon_home</b><span class="n">09.22까지</span></p><p><span>팔로워 8,400명</span><span>09.17 신청</span></p></div><div class="li0" role="button" tabindex="0"><p><b>@glow_jimin</b><span class="n">09.22까지</span></p><p><span>팔로워 18,900명</span><span>09.17 신청</span></p></div><div class="li0" role="button" tabindex="0"><p><b>@haru_table</b><span class="n">09.23까지</span></p><p><span>팔로워 31,200명</span><span>09.18 신청</span></p></div></div></div><div class="dt t3"><div class="dm"><div class="dh"><div><b>@daon_home</b><p>INF-3031 · 09.17 11:04 신청 · 09.22까지</p></div></div><div class="db"><div class="g"><h4>활동 채널</h4><dl class="kv0"><dt>플랫폼</dt><dd>인스타그램</dd><dt>팔로워 수</dt><dd>8,400명</dd><dt>채널 주소</dt><dd><a>instagram.com/daon_home ↗</a></dd><dt>가입 경로</dt><dd>브랜드 초대 · 글로우랩</dd></dl></div><div class="g"><h4>본인 정보</h4><dl class="kv0"><dt>실명</dt><dd>김다온</dd><dt>생년월일</dt><dd>1996.04.22</dd><dt>휴대폰</dt><dd>010-3307-4412</dd><dt>업무 이메일</dt><dd>daon.work@example.com</dd></dl></div><div class="g"><h4>승인하면</h4><p class="tx0">글로우랩의 연결 요청이 바로 전달됩니다. 반려하면 그 제안은 닫힙니다.</p></div></div></div><div class="dr"><div class="rc"><div class="g"><h4>약관 동의</h4><dl class="kv0"><dt>이용약관</dt><dd>동의</dd><dt>마케팅 수신</dt><dd>동의하지 않음</dd></dl></div><div class="g"><h4>처리 이력</h4><dl class="kv0 hx0"><dt>09.17 11:04</dt><dd>신청 접수</dd></dl></div></div><div class="ac0"><button class="bt d">반려</button><button class="bt p">승인</button></div></div></div></div></div><div class="overlay"><div class="modal">
+  <div class="modal-h">입점 신청 반려<span class="modal-x">✕</span></div>
+  <div class="modal-b">
+    <b>@daon_home</b>의 입점 신청을 반려합니다. 선택한 <b>반려 사유</b>는 신청자에게 <b>이메일로 안내</b>되고, <b>상세 사유</b>는 내부 기록으로만 남습니다.
+    <label class="mlabel">반려 사유<span class="req">*</span> <span style="font-weight:400;color:var(--n-500)">(신청자에게 통지)</span></label>
+    <select class="msel"><option>반려 사유 선택</option><option>채널 실적 확인 불가</option>
+      <option>본인 인증 정보 불일치</option><option>허위 팔로워 의심 (통지: 채널 운영 기준 미충족)</option><option selected>기타</option></select>
+    <label class="mlabel">신청자에게 보낼 사유<span class="req">*</span></label><textarea class="mta" style="min-height:56px">활동 채널이 신청자 본인 계정인지 확인되지 않았습니다.</textarea><div class="mhint">최대 100자. 이메일과 로그인 화면에 「기타」 대신 그대로 보입니다. 심사 기준이나 내부 의견은 상세 사유에 적습니다.</div><label class="mlabel">상세 사유 <span style="font-weight:400;color:var(--n-500)">(선택 · 내부 기록용 · 신청자 미노출)</span></label>
+    <textarea class="mta" placeholder="신청자에게는 발송되지 않습니다. 내부 심사 기록·재발 방지용으로 구체적으로 남겨주세요."></textarea>
+    
+    <div style="margin-top:12px;padding:10px 12px;background:var(--n-50);border:1px solid var(--n-200);border-radius:var(--r-sm);font-size:var(--fs-caption);line-height:1.75"><div style="font-size:var(--fs-micro);color:var(--n-500);margin-bottom:4px">신청자 통지 미리보기 · 이메일</div>아쉽게도 이번 신청은 아래 사유로 승인해 드리지 못했습니다.<br>반려 사유: <b>활동 채널이 신청자 본인 계정인지 확인되지 않았습니다.</b><br>내용을 확인하신 뒤 지금 바로 다시 신청하실 수 있습니다.</div>
+    <div class="mwarn"><span class="ic-l" aria-hidden="true"><svg viewBox="0 0 16 16" width="14" height="14" fill="none"><path d="M8 2.3 14.2 13.1H1.8z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M8 6.5v3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="11.3" r=".85" fill="currentColor"/></svg></span><span>반려하면 이번 신청은 종료됩니다. 신청 정보는 <b>14일 동안 보관한 뒤 파기</b>되고, 신청자는 <b>바로 새 신청서로</b> 다시 신청할 수 있습니다. 브랜드 제안 초대로 들어온 신청이면 그 제안은 「기한 지남」으로 닫힙니다. <b>이 처리는 되돌릴 수 없습니다.</b></span></div>
+  </div>
+  <div class="modal-f"><button class="btn btn-secondary">닫기</button>
+    <button class="btn btn-danger">반려</button></div>
+</div></div></div>
+</section>
+<section class="state">
+<div class="state-bar"><span class="state-id">C2</span><span class="state-label">승인 창</span><span class="state-spec">입력할 것 없음</span></div>
+<div class="stage">
+<div class="side"><div class="side-brand"><svg viewBox="0 0 1863.4 200" width="130" height="14" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="var(--logo-dark)"/></svg><span class="sfx">어드민</span></div>
+<nav class="sznav" aria-label="메뉴"><a tabindex="0" role="link" data-m="홈"><span>홈</span><i></i></a><h6>회원</h6><a tabindex="0" role="link" data-m="브랜드 입점 신청"><span>브랜드 입점 신청</span><i>4</i></a><a tabindex="0" role="link" data-m="인플루언서 입점 신청" class="on" aria-current="page"><span>인플루언서 입점 신청</span><i>3</i></a><a tabindex="0" role="link" data-m="정보 변경 요청"><span>정보 변경 요청</span><i>6</i></a><a tabindex="0" role="link" data-m="브랜드"><span>브랜드</span><i>2</i></a><a tabindex="0" role="link" data-m="인플루언서"><span>인플루언서</span><i>2</i></a><a tabindex="0" role="link" data-m="소비자"><span>소비자</span><i></i></a><h6>공구</h6><a tabindex="0" role="link" data-m="상품 관리"><span>상품 관리</span><i>2</i></a><a tabindex="0" role="link" data-m="계약 관리"><span>계약 관리</span><i>6</i></a><a tabindex="0" role="link" data-m="공구 관리"><span>공구 관리</span><i>6</i></a><h6>거래</h6><a tabindex="0" role="link" data-m="주문 관리"><span>주문 관리</span><i class=red>3</i></a><a tabindex="0" role="link" data-m="반품·교환"><span>반품·교환</span><i>1</i></a><a tabindex="0" role="link" data-m="환불 관리"><span>환불 관리</span><i class=red>2</i></a><a tabindex="0" role="link" data-m="정산 관리"><span>정산 관리</span><i class=red>7</i></a><h6>문의·소통</h6><a tabindex="0" role="link" data-m="1:1 문의"><span>1:1 문의</span><i class=red>2</i></a><a tabindex="0" role="link" data-m="상품 문의"><span>상품 문의</span><i>1</i></a><a tabindex="0" role="link" data-m="운영팀 채널"><span>운영팀 채널</span><i>4</i></a><a tabindex="0" role="link" data-m="이슈·스레드"><span>이슈·스레드</span><i></i></a><h6>콘텐츠</h6><a tabindex="0" role="link" data-m="게시물"><span>게시물</span><i>3</i></a><a tabindex="0" role="link" data-m="공지 관리"><span>공지 관리</span><i></i></a><a tabindex="0" role="link" data-m="FAQ 관리"><span>FAQ 관리</span><i></i></a><h6>운영</h6><a tabindex="0" role="link" data-m="운영 지표"><span>운영 지표</span><i></i></a><a tabindex="0" role="link" data-m="약관·정책 관리"><span>약관·정책 관리</span><i></i></a></nav>
+</div><div class="top"><div></div><div class="szopw"><button type="button" class="szopb" aria-haspopup="menu" aria-expanded="false"><span>김</span>김운영<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg></button><div class="szopm" role="menu" hidden><div class="wh"><b>김운영<small>최고관리자</small></b>kim.ops@showroomz.co.kr</div><button type="button" role="menuitem" data-lo>로그아웃</button></div></div></div>
+<div class="main"><div class="ti0"><b>인플루언서 입점 신청</b><div class="r"><input class="ip" aria-label="인플루언서 입점 신청 검색" autocomplete="off" placeholder="계정 아이디" value=""><button class="bt">검색</button></div></div><div class="pn v1"><div class="ls"><div class="tb0" role="tablist"><span role="tab" tabindex="0" class="on">처리할 일 <b>3</b></span><span role="tab" tabindex="0" class="">승인 <b>9</b></span><span role="tab" tabindex="0" class="">반려 <b>2</b></span><span role="tab" tabindex="0" class="">전체 <b>14</b></span></div><div class="sc"><div class="li0 on" role="button" tabindex="0"><p><b>@daon_home</b><span class="n">09.22까지</span></p><p><span>팔로워 8,400명</span><span>09.17 신청</span></p></div><div class="li0" role="button" tabindex="0"><p><b>@glow_jimin</b><span class="n">09.22까지</span></p><p><span>팔로워 18,900명</span><span>09.17 신청</span></p></div><div class="li0" role="button" tabindex="0"><p><b>@haru_table</b><span class="n">09.23까지</span></p><p><span>팔로워 31,200명</span><span>09.18 신청</span></p></div></div></div><div class="dt t3"><div class="dm"><div class="dh"><div><b>@daon_home</b><p>INF-3031 · 09.17 11:04 신청 · 09.22까지</p></div></div><div class="db"><div class="g"><h4>활동 채널</h4><dl class="kv0"><dt>플랫폼</dt><dd>인스타그램</dd><dt>팔로워 수</dt><dd>8,400명</dd><dt>채널 주소</dt><dd><a>instagram.com/daon_home ↗</a></dd><dt>가입 경로</dt><dd>브랜드 초대 · 글로우랩</dd></dl></div><div class="g"><h4>본인 정보</h4><dl class="kv0"><dt>실명</dt><dd>김다온</dd><dt>생년월일</dt><dd>1996.04.22</dd><dt>휴대폰</dt><dd>010-3307-4412</dd><dt>업무 이메일</dt><dd>daon.work@example.com</dd></dl></div><div class="g"><h4>승인하면</h4><p class="tx0">글로우랩의 연결 요청이 바로 전달됩니다. 반려하면 그 제안은 닫힙니다.</p></div></div></div><div class="dr"><div class="rc"><div class="g"><h4>약관 동의</h4><dl class="kv0"><dt>이용약관</dt><dd>동의</dd><dt>마케팅 수신</dt><dd>동의하지 않음</dd></dl></div><div class="g"><h4>처리 이력</h4><dl class="kv0 hx0"><dt>09.17 11:04</dt><dd>신청 접수</dd></dl></div></div><div class="ac0"><button class="bt d">반려</button><button class="bt p">승인</button></div></div></div></div></div><div class="overlay"><div class="modal sm">
+  <div class="modal-h">입점 신청 승인<span class="modal-x">✕</span></div>
+  <div class="modal-b"><b>@daon_home</b>의 입점 신청을 승인하시겠습니까?<br><br>
+    승인 시 계정이 즉시 활성화되고 신청자에게 <b>이메일</b>로 통지됩니다. 브랜드 제안 초대로 들어온 신청이면 그 브랜드의 연결 요청이 <b>요청함</b>에 들어갑니다.
+    신청자는 로그인 후 온보딩(쇼룸명·사업자 여부·정산계좌)을 마쳐야 서비스를 쓸 수 있습니다.</div>
+  <div class="modal-f"><button class="btn btn-secondary">닫기</button>
+    <button class="btn btn-primary">승인</button></div>
+</div></div></div>
+</section>
+<section class="state">
+<div class="state-bar"><span class="state-id">T</span><span class="state-label">처리한 뒤</span><span class="state-spec">목록으로 돌아가지 않고 <b>다음 신청이 바로 열린다</b> · 처리한 신청은 「처리할 일」에서 빠진다 · 알림은 3초</span></div>
+<div class="stage">
+<div class="side"><div class="side-brand"><svg viewBox="0 0 1863.4 200" width="130" height="14" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="var(--logo-dark)"/></svg><span class="sfx">어드민</span></div>
+<nav class="sznav" aria-label="메뉴"><a tabindex="0" role="link" data-m="홈"><span>홈</span><i></i></a><h6>회원</h6><a tabindex="0" role="link" data-m="브랜드 입점 신청"><span>브랜드 입점 신청</span><i>4</i></a><a tabindex="0" role="link" data-m="인플루언서 입점 신청" class="on" aria-current="page"><span>인플루언서 입점 신청</span><i>2</i></a><a tabindex="0" role="link" data-m="정보 변경 요청"><span>정보 변경 요청</span><i>6</i></a><a tabindex="0" role="link" data-m="브랜드"><span>브랜드</span><i>2</i></a><a tabindex="0" role="link" data-m="인플루언서"><span>인플루언서</span><i>2</i></a><a tabindex="0" role="link" data-m="소비자"><span>소비자</span><i></i></a><h6>공구</h6><a tabindex="0" role="link" data-m="상품 관리"><span>상품 관리</span><i>2</i></a><a tabindex="0" role="link" data-m="계약 관리"><span>계약 관리</span><i>6</i></a><a tabindex="0" role="link" data-m="공구 관리"><span>공구 관리</span><i>6</i></a><h6>거래</h6><a tabindex="0" role="link" data-m="주문 관리"><span>주문 관리</span><i class=red>3</i></a><a tabindex="0" role="link" data-m="반품·교환"><span>반품·교환</span><i>1</i></a><a tabindex="0" role="link" data-m="환불 관리"><span>환불 관리</span><i class=red>2</i></a><a tabindex="0" role="link" data-m="정산 관리"><span>정산 관리</span><i class=red>7</i></a><h6>문의·소통</h6><a tabindex="0" role="link" data-m="1:1 문의"><span>1:1 문의</span><i class=red>2</i></a><a tabindex="0" role="link" data-m="상품 문의"><span>상품 문의</span><i>1</i></a><a tabindex="0" role="link" data-m="운영팀 채널"><span>운영팀 채널</span><i>4</i></a><a tabindex="0" role="link" data-m="이슈·스레드"><span>이슈·스레드</span><i></i></a><h6>콘텐츠</h6><a tabindex="0" role="link" data-m="게시물"><span>게시물</span><i>3</i></a><a tabindex="0" role="link" data-m="공지 관리"><span>공지 관리</span><i></i></a><a tabindex="0" role="link" data-m="FAQ 관리"><span>FAQ 관리</span><i></i></a><h6>운영</h6><a tabindex="0" role="link" data-m="운영 지표"><span>운영 지표</span><i></i></a><a tabindex="0" role="link" data-m="약관·정책 관리"><span>약관·정책 관리</span><i></i></a></nav>
+</div><div class="top"><div></div><div class="szopw"><button type="button" class="szopb" aria-haspopup="menu" aria-expanded="false"><span>김</span>김운영<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg></button><div class="szopm" role="menu" hidden><div class="wh"><b>김운영<small>최고관리자</small></b>kim.ops@showroomz.co.kr</div><button type="button" role="menuitem" data-lo>로그아웃</button></div></div></div>
+<div class="main"><div class="ti0"><b>인플루언서 입점 신청</b><div class="r"><input class="ip" aria-label="인플루언서 입점 신청 검색" autocomplete="off" placeholder="계정 아이디" value=""><button class="bt">검색</button></div></div><div class="pn v1"><div class="ls"><div class="tb0" role="tablist"><span role="tab" tabindex="0" class="on">처리할 일 <b>2</b></span><span role="tab" tabindex="0" class="">승인 <b>10</b></span><span role="tab" tabindex="0" class="">반려 <b>2</b></span><span role="tab" tabindex="0" class="">전체 <b>14</b></span></div><div class="sc"><div class="li0 on" role="button" tabindex="0"><p><b>@glow_jimin</b><span class="n">09.22까지</span></p><p><span>팔로워 18,900명</span><span>09.17 신청</span></p></div><div class="li0" role="button" tabindex="0"><p><b>@haru_table</b><span class="n">09.23까지</span></p><p><span>팔로워 31,200명</span><span>09.18 신청</span></p></div></div></div><div class="dt t3"><div class="dm"><div class="dh"><div><b>@glow_jimin</b><p>INF-3032 · 09.17 16:47 신청 · 09.22까지</p></div></div><div class="db"><div class="g"><h4>활동 채널</h4><dl class="kv0"><dt>플랫폼</dt><dd>인스타그램</dd><dt>팔로워 수</dt><dd>18,900명</dd><dt>채널 주소</dt><dd><a>instagram.com/glow_jimin ↗</a></dd><dt>가입 경로</dt><dd>직접 신청</dd></dl></div><div class="g"><h4>본인 정보</h4><dl class="kv0"><dt>실명</dt><dd>정지민</dd><dt>생년월일</dt><dd>1998.01.30</dd><dt>휴대폰</dt><dd>010-7124-9086</dd><dt>업무 이메일</dt><dd>jimin.work@example.com</dd></dl></div></div></div><div class="dr"><div class="rc"><div class="g"><h4>약관 동의</h4><dl class="kv0"><dt>이용약관</dt><dd>동의</dd><dt>마케팅 수신</dt><dd>동의</dd></dl></div><div class="g"><h4>처리 이력</h4><dl class="kv0 hx0"><dt>09.17 16:47</dt><dd>신청 접수</dd></dl></div></div><div class="ac0"><button class="bt d">반려</button><button class="bt p">승인</button></div></div></div></div></div><div class="sztsw"><div class="sztst" data-k="ok" role="status"><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="9" fill="var(--success-text)"/><path d="m5.4 9.3 2.4 2.4 4.8-5" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="tx">@daon_home 입점 신청을 승인했습니다.</div><button type="button" class="go">보기</button><button type="button" class="cx" aria-label="닫기"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="m2 2 8 8M10 2l-8 8"/></svg></button></div></div></div>
+</section>
+
+
+<script>
+document.querySelectorAll('[data-zm]').forEach(function(v){
+  var i=v.querySelector('.zi'),bar=v.nextElementSibling,p=bar.querySelector('.zp'),k=1,x=0,y=0,a=0,d=null;
+  function draw(){i.style.transform='translate('+x+'px,'+y+'px) scale('+k+') rotate('+a+'deg)';p.textContent=Math.round(k*100)+'%';}
+  function fit(){var o=i.querySelector('.dp:not([hidden])'),sd=a%180!=0;k=Math.min(1,(v.clientWidth-40)/(sd?o.offsetHeight:o.offsetWidth),(v.clientHeight-40)/(sd?o.offsetWidth:o.offsetHeight));x=y=0;draw();}
+  v.reset=function(){a=0;fit();};
+  function zoom(n,cx,cy){n=Math.min(4,Math.max(.5,n));x=cx-(cx-x)*n/k;y=cy-(cy-y)*n/k;k=n;draw();}
+  v.addEventListener('wheel',function(e){if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault();var r=v.getBoundingClientRect(),s=r.width/v.offsetWidth;
+    zoom(k*(e.deltaY<0?1.1:1/1.1),(e.clientX-r.left-r.width/2)/s,(e.clientY-r.top-r.height/2)/s);},{passive:false});
+  v.addEventListener('pointerdown',function(e){d=[e.clientX-x,e.clientY-y];v.setPointerCapture(e.pointerId);v.classList.add('gr');});
+  v.addEventListener('pointermove',function(e){if(d){x=e.clientX-d[0];y=e.clientY-d[1];draw();}});
+  ['pointerup','pointercancel'].forEach(function(t){v.addEventListener(t,function(){d=null;v.classList.remove('gr');});});
+  bar.addEventListener('click',function(e){var b=e.target.closest('[data-z]');if(!b)return;var z=b.dataset.z;
+    if(z=='+')zoom(k*1.25,0,0);else if(z=='-')zoom(k/1.25,0,0);else if(z=='r'||z=='l'){a+=z=='r'?90:-90;fit();}else fit();});
+});
+
+document.querySelectorAll('[data-rv]').forEach(function(d){
+  var t=[].slice.call(d.querySelectorAll('.vb .tb')),p=d.querySelectorAll('.zi .dp'),c=d.querySelectorAll('[data-cmp]'),z=d.querySelector('[data-zm]'),from=null;
+  function go(i,f){t.forEach(function(b,j){var o=i==j;b.classList.toggle('on',o);b.setAttribute('aria-selected',o);b.tabIndex=o?0:-1;p[j].hidden=!o;c[j].hidden=!o;});z.reset();if(f)t[i].focus();}
+  t.forEach(function(b,i){b.addEventListener('click',function(){go(i);});b.addEventListener('keydown',function(e){var n=e.key=='ArrowRight'?1:e.key=='ArrowLeft'?-1:0;if(n){e.preventDefault();go((i+n+t.length)%t.length,1);}});});
+  d.querySelectorAll('[data-open]').forEach(function(b){b.addEventListener('click',function(){from=b;d.classList.add('doc');go(+b.dataset.open,1);});});
+  d.querySelector('.bk').addEventListener('click',function(){d.classList.remove('doc');(from||d.querySelector('[data-open]')).focus();});
+});
+</script>
+</body>
+</html>

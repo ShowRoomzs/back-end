@@ -20,6 +20,7 @@ public final class ChangeRequestFieldResolver {
 
     public static String currentValue(ChangeRequestField field, Seller seller, Market market) {
         return switch (field) {
+            case BUSINESS_TYPE -> seller.getBusinessType();
             case MARKET_NAME -> market.getMarketName();
             case REPRESENTATIVE_NAME -> seller.getRepresentativeName();
             // 원문은 암호문이라 여기서 풀지 않는다 — 등록 여부만 가린 표기로. 브랜드 본인에게 보이는 값은 부르는 쪽이 복호화한다.

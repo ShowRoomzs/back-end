@@ -54,6 +54,9 @@ public class OrderCancelRequestService {
     private final BusinessDayCalculator businessDayCalculator;
     private final ShipDuePolicy shipDuePolicy;
     private final OrderProperties orderProperties;
+    private final ClaimFeePolicy feePolicy;
+    private final ClaimFeeContextReader feeContextReader;
+    private final DeliveryGroupProgress progress;
 
     // ------------------------------------------------------------------ 소비자 요청
 
@@ -101,6 +104,10 @@ public class OrderCancelRequestService {
             }
             if (product.getStatus() != OrderProductStatus.PAID) {
                 throw new BusinessException(ErrorCode.ORDER_STATE_CHANGED, "취소할 수 없는 상품이 있습니다.");
+            }
+            if (product.isShipped()) {
+                // 일부만 보낸 하위주문(68 계획 · AH-15 6번) — 보낸 상품은 받은 뒤 반품한다.
+                throw new BusinessException(ErrorCode.ORDER_STATE_CHANGED, "이미 배송중인 상품은 취소할 수 없어요.");
             }
         }
         OrderCancelRequest request = OrderCancelRequest.builder()
@@ -188,17 +195,33 @@ public class OrderCancelRequestService {
         List<OrderProduct> cancelled = fulfillmentService.cancelItemsWithRestock(targets,
                 OrderCancelType.REQUEST_APPROVED, now);
         int refundAmount = cancelled.stream().mapToInt(item -> item.getPrice() * item.getQuantity()).sum();
+        int deductedShippingFee = 0;
         // 전 항목 승인일 때만 취소 탭 — 남은 항목이 없으면 그룹도 내리고 배송비까지 전액이다(§34-8).
         if (orderProductRepository.countActiveByGroup(groupId) == 0
                 && deliveryGroupRepository.cancelByRequestApproval(groupId, now) == 1) {
-            refundAmount += group.getDeliveryFee();
+            // 앞선 일부 취소에서 뺀 배송비도 돌려준다(AH-23)
+            refundAmount += fulfillmentService.lastRefundShippingFee(group);
+        } else {
+            // 일부 취소의 최초 배송비 차감(68 계획 · AH-23) — 승인하는 순간 다시 계산한다 · 하위주문당 한 번.
+            deductedShippingFee = Math.min(refundAmount, feePolicy.partialCancelDeduction(group,
+                    feeContextReader.keptAmount(group), feeContextReader.alreadyDeducted(group)));
+            if (deductedShippingFee > 0
+                    && deliveryGroupRepository.markCancelShippingFeeDeducted(groupId, deductedShippingFee) == 1) {
+                refundAmount -= deductedShippingFee;
+            } else {
+                deductedShippingFee = 0;
+            }
         }
+        // 남은 항목을 이미 다 보냈으면 배송중 · 배송완료로 넘어간다(AH-15 3 · 5번).
+        progress.refresh(groupId, now);
         OrderDeliveryGroup reloaded = resumeShipDue(groupId, now);
         fulfillmentService.enqueueRefund(reloaded, RefundTaskSource.CANCEL_REQUEST_APPROVED, cancelRequestId,
                 refundAmount);
         fulfillmentService.appendHistory(groupId, FulfillmentEventType.CANCEL_REQUEST_APPROVED, actorType, actorId,
                 (operator ? "운영자 승인 · 응답 기한 경과 · 브랜드 확인: " + note + " · " : "") + "요청 " + cancelled.size()
-                        + "건 취소 · 환불 " + String.format("%,d", refundAmount) + "원(PG 자동)", now);
+                        + "건 취소 · 환불 " + String.format("%,d", refundAmount) + "원(PG 자동)"
+                        + (deductedShippingFee > 0 ? " · 배송비 " + String.format("%,d", deductedShippingFee) + "원 차감" : ""),
+                now);
         return groupId;
     }
 

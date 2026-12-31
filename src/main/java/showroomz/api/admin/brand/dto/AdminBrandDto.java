@@ -44,7 +44,11 @@ public final class AdminBrandDto {
             @Schema(description = "배지 톤 — SUCCESS · DANGER · WARNING · NEUTRAL", example = "WARNING") String listStatusTone,
             @Schema(description = "연결 인플루언서 — 연결중인 쌍 수(상세 운영 현황과 같은 기준)", example = "14") long connectedCreatorCount,
             LocalDateTime joinedAt,
-            LocalDateTime lastLoginAt) {
+            LocalDateTime lastLoginAt,
+            @Schema(description = "가장 급한 할 일 하나 — 없으면 null", nullable = true) showroomz.api.admin.common.AdminMemberTodo topTodo,
+            @Schema(description = "나머지 할 일의 건수 합 — 「외 N건」", example = "2") long otherTodoCount,
+            @Schema(description = "진행 중 공구 수(중단 예정 포함)", example = "1") long ongoingGroupBuyCount,
+            @Schema(description = "미정산액 = 브랜드 몫 지급 전 합(상세 operations.unsettledAmount 와 같다)", example = "1240000") long unsettledAmount) {
     }
 
     @Schema(name = "AdminBrandListResponse")
@@ -63,12 +67,19 @@ public final class AdminBrandDto {
             String memberStatusLabel,
             boolean withdrawalPending,
             @Schema(description = "탈퇴로 파기됨 — 파기 대상 필드의 null 을 「— 파기됨」으로 그린다") boolean purged,
+            showroomz.api.admin.common.AdminMemberRetention retention,
             Navigation navigation,
             BasicInfo basicInfo,
             BusinessInfo businessInfo,
             SettlementInfo settlementInfo,
             DeliveryPolicy deliveryPolicy,
             Operations operations,
+            @Schema(description = "진행 중 공구 — 끝나는 날이 가까운 순 · operations.activeGroupBuyCount 와 같은 기준")
+            List<showroomz.api.admin.common.AdminMemberRows.OngoingGroupBuy> ongoingGroupBuys,
+            @Schema(description = "체결 전 계약 — 검토 대기 · 서명 진행중 · 검토 반려")
+            List<showroomz.api.admin.common.AdminMemberRows.PreContract> preContracts,
+            @Schema(description = "미정산 목록 — amount 의 합이 operations.unsettledAmount 와 같다")
+            List<showroomz.api.admin.common.AdminMemberRows.UnpaidSettlement> unsettledSettlements,
             ConnectedCreators connectedCreators,
             OperatorThread operatorThread,
             Rail rail,
@@ -82,12 +93,15 @@ public final class AdminBrandDto {
     @Schema(name = "AdminBrandBasicInfo")
     public record BasicInfo(String managerName, String managerContact, String email,
                             @Schema(description = "외부 이동 ↗") String siteUrl,
-                            LocalDateTime joinedAt, LocalDateTime approvedAt) {
+                            LocalDateTime joinedAt, LocalDateTime approvedAt,
+                            @Schema(description = "브랜드 소개", nullable = true) String introduction) {
     }
 
     @Schema(name = "AdminBrandBusinessInfo", description = "업태 · 종목은 내리지 않는다(§52-1)")
     public record BusinessInfo(String businessType, String companyName, String representativeName,
-                               String businessRegistrationNumber, String mailOrderRegNumber, String businessAddress) {
+                               String businessRegistrationNumber, String mailOrderRegNumber, String businessAddress,
+                               @Schema(description = "대표자 생년월일 — 등록하지 않았으면 null", example = "1986.03.21", nullable = true)
+                               String representativeBirthday) {
     }
 
     @Schema(name = "AdminBrandSettlementInfo")
@@ -134,7 +148,8 @@ public final class AdminBrandDto {
     }
 
     @Schema(name = "AdminBrandContractCounts")
-    public record ContractCounts(long signing, long concluded) {
+    public record ContractCounts(long signing, long concluded,
+                                 @Schema(description = "체결 전 — preContracts 와 같은 기준") long beforeConclusion) {
     }
 
     @Schema(name = "AdminBrandProductCounts")
@@ -159,7 +174,8 @@ public final class AdminBrandDto {
 
     @Schema(name = "AdminBrandRail")
     public record Rail(CurrentStatus currentStatus,
-                       @Schema(description = "1건 이상인 칩만") List<PendingChip> pendingChips,
+                       @Schema(description = "할 일 전부 — 운영팀이 할 일(기한 이른 순) 다음에 브랜드가 할 일. 목록 줄과 같은 집계")
+                       List<showroomz.api.admin.common.AdminMemberTodo> pendingChips,
                        @Schema(description = "탈퇴 신청이 대기 중일 때만") WithdrawalReview withdrawalReview,
                        Histories histories) {
     }
@@ -191,19 +207,14 @@ public final class AdminBrandDto {
     public record Actions(boolean canSuspend, boolean canRelease, boolean canReviewWithdrawal) {
     }
 
-    @Schema(name = "AdminBrandPendingChip")
-    public record PendingChip(@Schema(example = "SHIP_OVERDUE") String key, String label, String tone, long count,
-                              @Schema(description = "이동할 화면 — ORDERS · CLAIMS · PRODUCT_INQUIRIES · THREAD · SETTLEMENTS")
-                              String target,
-                              @Schema(description = "THREAD 일 때 운영팀 채널") Long threadId) {
-    }
-
     @Schema(name = "AdminBrandWithdrawalReview")
     public record WithdrawalReview(Long requestId, LocalDateTime requestedAt, long elapsedDays, String requesterName,
                                    String reason, String reasonLabel, String message,
                                    @Schema(description = "승인 모달(M2)이 다시 보여 주는 조건 4종 건수 — 승인 직전 재검증과 같은 판정식. "
                                            + "하나라도 0 이 아니면 승인은 409 BRAND_WITHDRAWAL_CONDITION_UNMET")
-                                   WithdrawalConditions conditions) {
+                                   WithdrawalConditions conditions,
+                                   @Schema(description = "승인 기한 — 신청 + 3영업일 23:59:59") LocalDateTime dueAt,
+                                   @Schema(description = "기한이 지났는가", example = "false") boolean overdue) {
     }
 
     /** 탈퇴 조건 4종 건수(55 계획서 M6) — 인플루언서 상세 {@code withdrawalReview.conditions}와 같은 자리. */
@@ -238,9 +249,7 @@ public final class AdminBrandDto {
 
     @Schema(name = "AdminBrandMemo")
     public record Memo(Long memoId, String authorName, String content, LocalDateTime createdAt,
-                       @Schema(description = "값이 있으면 「수정됨」") LocalDateTime modifiedAt,
-                       @Schema(description = "작성자 본인 · 24시간 이내 · 탈퇴 계정 아님") boolean editable,
-                       @Schema(description = "내가 쓴 메모 — 작성자 = 요청 운영자(편집 가능 여부 `editable` 과 별개 · 58 계획 5-27)") boolean mine) {
+                       @Schema(description = "내가 쓴 메모 — 작성자 = 요청 운영자. 메모는 저장하면 아무도 고치거나 지울 수 없다(AF-59)") boolean mine) {
     }
 
     @Schema(name = "AdminBrandMemoPage")

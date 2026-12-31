@@ -18,7 +18,7 @@ import showroomz.global.error.exception.ErrorCode;
 import java.time.LocalDateTime;
 
 /**
- * 브랜드 관리자 메모(§52-2 · 52 설계서 5-1) — 누적 · 300자 · 작성자 본인 24시간 내 수정 · 삭제 · 탈퇴 계정은 조회 전용. 권한은 서버가 판정한다.
+ * 브랜드 관리자 메모(§52-2 · 52 설계서 5-1) — 누적 · 300자 · 저장하면 수정 · 삭제 불가(AF-59) · 탈퇴 계정은 조회 전용. 권한은 서버가 판정한다.
  */
 @Service
 @RequiredArgsConstructor
@@ -41,27 +41,6 @@ public class AdminBrandMemoService {
         return toMemo(memo, true);
     }
 
-    public AdminBrandDto.Memo update(Long marketId, Long memoId, String content, Long operatorId) {
-        String operatorName = operatorResolver.operatorName(operatorId);
-        requireWritable(marketId);
-        LocalDateTime now = LocalDateTime.now();
-        BrandAdminMemo memo = editableMemo(marketId, memoId, operatorId, now);
-        memo.edit(AdminMemoPolicy.normalize(content), now);
-        historyRecorder.byAdmin(marketId, BrandAdminEventType.MEMO_UPDATED, operatorId, operatorName, null,
-                BrandAdminHistoryRecorder.REF_MEMO, memo.getId(), now);
-        return toMemo(memo, true);
-    }
-
-    public void delete(Long marketId, Long memoId, Long operatorId) {
-        String operatorName = operatorResolver.operatorName(operatorId);
-        requireWritable(marketId);
-        LocalDateTime now = LocalDateTime.now();
-        BrandAdminMemo memo = editableMemo(marketId, memoId, operatorId, now);
-        memo.delete(now);
-        historyRecorder.byAdmin(marketId, BrandAdminEventType.MEMO_DELETED, operatorId, operatorName, null,
-                BrandAdminHistoryRecorder.REF_MEMO, memo.getId(), now);
-    }
-
     private void requireWritable(Long marketId) {
         Market market = queries.loadBrand(marketId);
         if (market.getStatus() == MarketStatus.WITHDRAWN) {
@@ -69,16 +48,8 @@ public class AdminBrandMemoService {
         }
     }
 
-    private BrandAdminMemo editableMemo(Long marketId, Long memoId, Long operatorId, LocalDateTime now) {
-        BrandAdminMemo memo = memoRepository.findByIdAndMarketIdAndDeletedAtIsNull(memoId, marketId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.BRAND_MEMO_NOT_FOUND));
-        AdminMemoPolicy.requireEditable(memo, operatorId, now, ErrorCode.BRAND_MEMO_NOT_AUTHOR,
-                ErrorCode.BRAND_MEMO_EDIT_WINDOW_CLOSED);
-        return memo;
-    }
-
     private static AdminBrandDto.Memo toMemo(BrandAdminMemo memo, boolean editable) {
         return new AdminBrandDto.Memo(memo.getId(), memo.getAuthorName(), memo.getContent(), memo.getCreatedAt(),
-                memo.getModifiedAt(), editable, true); // 작성 · 수정 응답 — 요청 운영자가 작성자다
+                true); // 작성 응답 — 요청 운영자가 작성자다
     }
 }

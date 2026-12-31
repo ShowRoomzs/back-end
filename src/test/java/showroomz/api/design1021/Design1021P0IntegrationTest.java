@@ -14,6 +14,7 @@ import showroomz.domain.market.type.SnsType;
 import showroomz.domain.member.user.entity.Users;
 import showroomz.domain.order.entity.OrderCancelRequest;
 import showroomz.domain.order.entity.OrderDeliveryGroup;
+import showroomz.global.service.OnboardingMail;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -21,9 +22,9 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.nullValue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -84,20 +85,20 @@ class Design1021P0IntegrationTest extends SettlementTestSupport {
         adminGet(base + "/reject-preview?reasonType=SUSPECTED_FAKE_FOLLOWERS").andExpect(status().isOk())
                 .andExpect(jsonPath("$.internalLabel").value("허위 팔로워 의심"))
                 .andExpect(jsonPath("$.noticeLabel").value("채널 운영 기준 미충족"))
-                .andExpect(jsonPath("$.reapplyAvailableOn").value(LocalDate.now().plusDays(14).toString()));
+                .andExpect(jsonPath("$.reapplyAvailableOn").doesNotExist());
+        String preview = json(adminGet(base + "/reject-preview?reasonType=SUSPECTED_FAKE_FOLLOWERS")).get("body").asText();
 
-        org.mockito.Mockito.when(mailService.sendCreatorRejectionNotice(anyString(), anyString(), anyString()))
+        org.mockito.Mockito.when(mailService.sendOnboardingResult(anyString(), any()))
                 .thenReturn(java.util.concurrent.CompletableFuture.completedFuture(null));
         adminPost(base + "/reject", Map.of("rejectReasonType", "SUSPECTED_FAKE_FOLLOWERS",
                 "rejectReasonDetail", "팔로워 급증 구간 다수 — 내부 기록")).andExpect(status().isNoContent());
         // 58 계획 5-24 — 발송 결과가 반려 상세에 남는다
         adminGet(base).andExpect(status().isOk()).andExpect(jsonPath("$.noticeSent").value(true));
 
-        ArgumentCaptor<String> body = ArgumentCaptor.forClass(String.class);
-        verify(mailService).sendCreatorRejectionNotice(eq("notice-biz@showroomz.test"), anyString(), body.capture());
-        assertThat(body.getValue()).contains("채널 운영 기준 미충족").doesNotContain("허위 팔로워").doesNotContain("내부 기록");
-        verify(mailService, never()).sendCreatorRejectionEmail(anyString(), anyString(), org.mockito.ArgumentMatchers.any(),
-                anyString(), anyString());
+        ArgumentCaptor<OnboardingMail> mail = ArgumentCaptor.forClass(OnboardingMail.class);
+        verify(mailService).sendOnboardingResult(eq("notice-biz@showroomz.test"), mail.capture());
+        assertThat(mail.getValue().plainBody()).isEqualTo(preview).contains("채널 운영 기준 미충족", "반려대상님")
+                .doesNotContain("허위 팔로워", "내부 기록");
 
         // 반려 정보는 즉시 파기하지 않는다 — 반려 + 14일 보관 뒤 배치가 파기한다(B-8 · 2026-11-10).
         CreatorApplication saved = applications.findById(applicationId).orElseThrow();
@@ -138,9 +139,10 @@ class Design1021P0IntegrationTest extends SettlementTestSupport {
         String base = "/v1/admin/creator/applications/" + applicationId;
         adminGet(base).andExpect(status().isOk()).andExpect(jsonPath("$.noticeSent").value(nullValue()));
 
-        org.mockito.Mockito.when(mailService.sendCreatorRejectionNotice(anyString(), anyString(), anyString()))
+        org.mockito.Mockito.when(mailService.sendOnboardingResult(anyString(), any()))
                 .thenReturn(java.util.concurrent.CompletableFuture.failedFuture(new IllegalStateException("smtp down")));
-        adminPost(base + "/reject", Map.of("rejectReasonType", "OTHER")).andExpect(status().isNoContent());
+        adminPost(base + "/reject", Map.of("rejectReasonType", "OTHER", "applicantNotice", "모집 분야와 맞지 않습니다."))
+                .andExpect(status().isNoContent());
 
         adminGet(base).andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("REJECTED"))

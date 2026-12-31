@@ -149,7 +149,7 @@ class AdminRefundIntegrationTest extends ClaimTestSupport {
         OrderDeliveryGroup lost = shipped(prepared(paidGroup(creamVariant, 1)), "CJ", newInvoice());
         jdbc.update("UPDATE order_delivery_group SET tracking_alert = 'STALLED', last_tracking_at = ?, shipped_at = ? "
                 + "WHERE delivery_group_id = ?", LocalDateTime.now().minusDays(29), LocalDateTime.now().minusDays(30), lost.getId());
-        adminPost(ADMIN_ORDERS + "/groups/" + lost.getId() + "/lost", Map.of("reason", "택배사 분실 확인")).andExpect(status().isOk());
+        legacyLost(lost.getId()); // 옛 운영자 분실 판정 데이터(68 AH-7로 API 삭제)
         long lostTask = taskIdOfSource("LOST_IN_TRANSIT");
         assertThat(ids(adminGet(ADMIN_REFUNDS + "?tab=DONE&route=CANCEL"))).contains(lostTask);
         for (String route : List.of("RETURN", "RETURN_SHIPMENT", "OPERATOR", "EXCHANGE")) {
@@ -447,7 +447,7 @@ class AdminRefundIntegrationTest extends ClaimTestSupport {
         // [F-C02] 소멸 건 상세는 200 — 버튼 셋 다 없음 · 이력에 철회.
         JsonNode voidDetail = json(adminGet(ADMIN_REFUNDS + "/" + taskId).andExpect(status().isOk()));
         assertThat(voidDetail.get("status").asText()).isEqualTo("VOID");
-        assertThat(voidDetail.get("statusLabel").asText()).isEqualTo("취소됨");
+        assertThat(voidDetail.get("statusLabel").asText()).isEqualTo("환불 거절");
         assertThat(voidDetail.get("executable").asBoolean()).isFalse();
         assertThat(voidDetail.get("voidable").asBoolean()).isFalse();
         assertThat(voidDetail.get("manuallyCompletable").asBoolean()).isFalse();

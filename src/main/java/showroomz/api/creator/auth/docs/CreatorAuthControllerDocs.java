@@ -30,17 +30,20 @@ public interface CreatorAuthControllerDocs {
             description = "카카오, 네이버, 구글, 애플 소셜 로그인으로 크리에이터 계정을 인증합니다.\n\n" +
                     "**유저 로그인과의 차이:**\n" +
                     "- 승인된 크리에이터(`role=CREATOR`)만 크리에이터 토큰 발급\n" +
-                    "- 신청 이력이 없는 경우(또는 반려 후 재신청 가능일이 지난 경우): **USER** access/refresh 토큰과 함께 사유(`code`, `message`) 반환\n" +
-                    "- 신청 반려 시(재신청 가능일 이전): 토큰 없이 `code`(ACCOUNT_REJECTED), `rejectReasonType`, `rejectReasonDetail`, `reapplyAvailableAt`(반려일+14일) 반환\n" +
-                    "- 승인 대기(PENDING)인 경우 로그인 불가 (403)\n\n" +
+                    "- 신청 이력이 없는 경우: **USER** access/refresh 토큰과 함께 사유(`code`, `message`) 반환\n" +
+                    "- 최근 신청이 반려된 경우: 신청 이력 없음과 **같은 USER 토큰**(신청서 작성용)과 함께 `code`(ACCOUNT_REJECTED), `rejectReasonType`, `rejectReasonLabel`(신청자에게 보이는 사유) 반환. 새 신청서를 낼 때까지 로그인할 때마다 같다\n" +
+                    "- 승인 대기(PENDING)인 경우 로그인 불가 (403)\n" +
+                    "- **회원이 아님(미가입 · 가입 미완료 · 탈퇴, AF-61)**: 오류 대신 200 + `code: USER_NOT_REGISTERED` + `registerToken`(**10분**, `role: GUEST`). `isNewMember` 는 없다. " +
+                    "이어서 소비자 앱 API 그대로 — `POST /v1/user/identity-verifications`(`origin: STUDIO` → 만 19세 미만은 `CREATOR_APPLICATION_UNDER_AGE`) · `/complete` · `POST /v1/user/auth/social/signup`(`platform: WEB`). " +
+                    "가입할 이메일이 다른 계정에 있으면 409 `DUPLICATE_EMAIL`\n\n" +
                     "**추가 정보 미입력 (`isNewMember=true`):**\n" +
-                    "- 셀러와 동일하게 `registerToken`만 반환 (access/refresh 미발급, 5분 유효)\n" +
+                    "- 셀러와 동일하게 `registerToken`만 반환 (access/refresh 미발급, 30분 유효)\n" +
                     "- 이후 `POST /v1/creator/auth/complete-registration`으로 추가 정보 입력"
     )
     @ApiResponses(value = {
             @ApiResponse(
                     responseCode = "200",
-                    description = "로그인 성공 (크리에이터 토큰 / 사유와 함께 유저 토큰 / 반려 시 사유·재신청일만)",
+                    description = "로그인 성공 (크리에이터 토큰 / 사유와 함께 유저 토큰 / 반려 시 유저 토큰과 반려 사유)",
                     content = @Content(
                             mediaType = "application/json",
                             schema = @Schema(implementation = TokenResponse.class),
@@ -64,7 +67,7 @@ public interface CreatorAuthControllerDocs {
                                                     "  \"registerToken\": \"eyJhbGciOiJIUzI1Ni...\",\n" +
                                                     "  \"role\": \"CREATOR\"\n" +
                                                     "}",
-                                            description = "관리자 승인 직후 첫 로그인 시 registerToken(5분 유효)이 반환됩니다."
+                                            description = "관리자 승인 직후 첫 로그인 시 registerToken(30분 유효)이 반환됩니다."
                                     ),
                                     @ExampleObject(
                                             name = "신청 이력 없음 (유저 토큰)",
@@ -81,12 +84,20 @@ public interface CreatorAuthControllerDocs {
                                                     "}"
                                     ),
                                     @ExampleObject(
-                                            name = "신청 반려 (반려 사유·재신청일)",
+                                            name = "신청 반려 (유저 토큰 + 반려 사유)",
                                             value = "{\n" +
+                                                    "  \"tokenType\": \"Bearer\",\n" +
+                                                    "  \"accessToken\": \"eyJhbGciOiJIUzI1NiJ9...\",\n" +
+                                                    "  \"refreshToken\": \"dGhpcyBpcyBhIHJlZnJlc2ggdG9rZW4...\",\n" +
+                                                    "  \"accessTokenExpiresIn\": 3600,\n" +
+                                                    "  \"refreshTokenExpiresIn\": 1209600,\n" +
+                                                    "  \"isNewMember\": false,\n" +
+                                                    "  \"role\": \"USER\",\n" +
                                                     "  \"code\": \"ACCOUNT_REJECTED\",\n" +
+                                                    "  \"message\": \"가입 승인이 반려된 계정입니다.\",\n" +
                                                     "  \"rejectReasonType\": \"SUSPECTED_FAKE_FOLLOWERS\",\n" +
-                                                    "  \"rejectReasonDetail\": \"제출하신 채널의 팔로워 수가 기준에 미달합니다.\",\n" +
-                                                    "  \"reapplyAvailableAt\": \"2026-08-05T15:30:00\"\n" +
+                                                    "  \"rejectReasonLabel\": \"채널 운영 기준 미충족\",\n" +
+                                                    "  \"rejectedAt\": \"2026-07-22T15:30:00\"\n" +
                                                     "}"
                                     )
                             }
@@ -264,7 +275,7 @@ public interface CreatorAuthControllerDocs {
                     "- `showroomName`: 쇼룸명 (2~20자, 한글·영문·숫자·공백만, 중복 불가, 사전 확인: `GET /v1/creator/auth/check-showroom-name`)\n" +
                     "- `businessType`: `INDIVIDUAL`(개인/비사업자, 기본값) 또는 `BUSINESS`(개인사업자 — 법인은 받지 않는다)\n" +
                     "- `residentRegistrationNumber`: **비사업자 필수** 주민등록번호 13자리(하이픈 허용). 리워드를 SHOWROOMZ 가 지급하고 " +
-                    "3.3% 원천징수를 신고하는 데 쓴다. 암호화 저장 · 어떤 응답에도 원문을 내리지 않는다(내 쇼룸은 `maskedResidentNumber`). " +
+                    "원천징수(2027-01-01 지급분부터 2.2%)를 신고하는 데 쓴다. 암호화 저장 · 어떤 응답에도 원문을 내리지 않는다(내 쇼룸은 `maskedResidentNumber`). " +
                     "형식이 틀리거나 없으면 400 `INVALID_INPUT_VALUE`. 사업자는 보내지 않는다(보내도 무시)\n" +
                     "- `bankCode`: 은행 표준 코드 (`GET /v1/common/banks` 조회)\n" +
                     "- `accountNumber`: 계좌번호 (하이픈 없이 숫자 10~16자리 · 위반 시 「계좌번호는 10~16자리 숫자로 입력해 주세요.」)\n" +
@@ -276,7 +287,7 @@ public interface CreatorAuthControllerDocs {
                     "`SIMPLIFIED_RECEIPT`(간이과세자 · 세금계산서 발급 불가). 없으면 400 `CREATOR_TAX_TYPE_REQUIRED`. 면세사업자는 받지 않습니다. " +
                     "운영팀이 홈택스로 확인하기 전에도 저장됩니다(`PENDING`). 정산 증빙이 이 값으로 정해집니다 — 발급 불가 간이과세자는 리워드 전액 + " +
                     "지출증빙용 현금영수증(입금 뒤 5일 안에 제출 · 브랜드 확인)\n\n" +
-                    "**서류 업로드:** `POST /v1/common/images?type=CREATOR_DOCUMENT` (jpg, jpeg, png, pdf / **최대 10MB**, 인증 불필요)\n\n" +
+                    "**서류 업로드:** `POST /v1/common/images?type=CREATOR_DOCUMENT` (jpg, jpeg, png, pdf / **최대 5MB**, 인증 불필요)\n\n" +
                     "**쇼룸 주소:** 계정 아이디(인스타그램 핸들) 기준으로 이 시점에 발급되며 이후 바뀌지 않는다(`registration-info`의 `showroomAddress`가 미리보기)\n\n" +
                     "**완료 후:** `isNewMember`가 `false`로 변경되며 access/refresh 토큰이 발급됩니다."
     )

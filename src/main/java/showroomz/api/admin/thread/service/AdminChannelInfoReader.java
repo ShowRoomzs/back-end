@@ -91,7 +91,7 @@ public class AdminChannelInfoReader {
 
     /**
      * 두 화면(정보 바 · 회원 상세 탈퇴 조건)의 숫자가 같아야 하므로 미정산 판정식은 이 메서드와 {@link #creatorUnsettled}에만 둔다.
-     * 브랜드는 탈퇴 조건 ④와 같은 <b>브랜드 몫 기준</b>(51 설계서 1-5 · D-1) — 브랜드 지급 행이 지급 완료가 아닌 정산(분배 실패 · 지급 보류
+     * 브랜드는 탈퇴 조건 ④와 같은 <b>브랜드 몫 기준</b>(51 설계서 1-5 · D-1) — 브랜드 지급 행이 지급 완료가 아닌 정산(지급 실패 · 지급 보류
      * 포함 · D22) + 회수 대기 차감.
      */
     private long brandUnsettled(Long marketId) {

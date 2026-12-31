@@ -15,11 +15,14 @@ import showroomz.api.app.auth.entity.UserPrincipal;
 import showroomz.global.dto.PageResponse;
 import showroomz.global.error.exception.BusinessException;
 import showroomz.global.error.exception.ErrorCode;
+import showroomz.global.privacy.PrivacyAccess;
+import showroomz.global.privacy.PrivacyTarget;
 
 
 @RestController
 @RequestMapping("/v1/admin/creators")
 @RequiredArgsConstructor
+@PrivacyAccess(value = PrivacyTarget.CREATOR, id = "creatorId")
 public class AdminCreatorController implements AdminCreatorControllerDocs {
 
     private final AdminCreatorQueryService queries;
@@ -62,9 +65,10 @@ public class AdminCreatorController implements AdminCreatorControllerDocs {
 
     @Override
     @GetMapping("/{creatorId}/contracts")
-    public PageResponse<ContractRow> contracts(@PathVariable Long creatorId, @RequestParam(defaultValue = "1") int page,
+    public PageResponse<ContractRow> contracts(@PathVariable Long creatorId, @RequestParam(defaultValue = "false") boolean unfinishedOnly,
+                                               @RequestParam(defaultValue = "1") int page,
                                                @RequestParam(defaultValue = "20") int size) {
-        return queries.contracts(creatorId, page, size);
+        return queries.contracts(creatorId, unfinishedOnly, page, size);
     }
 
     @Override
@@ -92,21 +96,6 @@ public class AdminCreatorController implements AdminCreatorControllerDocs {
     public Memo createMemo(@PathVariable Long creatorId, @Valid @RequestBody MemoRequest request,
                            @AuthenticationPrincipal UserPrincipal principal) {
         return memos.create(creatorId, operator(principal), request.content());
-    }
-
-    @Override
-    @PatchMapping("/{creatorId}/memos/{memoId}")
-    public Memo updateMemo(@PathVariable Long creatorId, @PathVariable Long memoId, @Valid @RequestBody MemoRequest request,
-                           @AuthenticationPrincipal UserPrincipal principal) {
-        return memos.update(creatorId, memoId, operator(principal), request.content());
-    }
-
-    @Override
-    @DeleteMapping("/{creatorId}/memos/{memoId}")
-    public ResponseEntity<Void> deleteMemo(@PathVariable Long creatorId, @PathVariable Long memoId,
-                                           @AuthenticationPrincipal UserPrincipal principal) {
-        memos.delete(creatorId, memoId, operator(principal));
-        return ResponseEntity.noContent().build();
     }
 
     @Override
@@ -139,15 +128,9 @@ public class AdminCreatorController implements AdminCreatorControllerDocs {
 
     @Override
     @PostMapping("/{creatorId}/tax-type/verify")
-    public Detail verifyTaxType(@PathVariable Long creatorId, @AuthenticationPrincipal UserPrincipal principal) {
-        return commands.verifyTaxType(creatorId, operator(principal));
-    }
-
-    @Override
-    @PostMapping("/{creatorId}/tax-type/reject")
-    public Detail rejectTaxType(@PathVariable Long creatorId, @Valid @RequestBody RejectTaxTypeRequest request,
+    public Detail verifyTaxType(@PathVariable Long creatorId, @Valid @RequestBody VerifyTaxTypeRequest request,
                                 @AuthenticationPrincipal UserPrincipal principal) {
-        return commands.rejectTaxType(creatorId, operator(principal), request);
+        return commands.verifyTaxType(creatorId, operator(principal), request);
     }
 
     @Override

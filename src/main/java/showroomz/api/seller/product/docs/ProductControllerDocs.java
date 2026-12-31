@@ -225,7 +225,7 @@ public interface ProductControllerDocs {
     @Operation(
             summary = "상품 개별 조회",
             description = "백스테이지에서 판매자가 특정 상품의 상세 정보를 조회합니다. 상품의 모든 정보와 처리 이력(`processingHistory`)을 포함합니다.\n\n" +
-                    "- `displayStatus=HIDDEN`인 경우 `latestHideInfo`에 가장 최근 미진열 사유·상세사유·일시·운영자명이 포함됩니다.\n" +
+                    "- `displayStatus=HIDDEN` · `HIDE_REQUEST`인 경우 `latestHideInfo`에 가장 최근 미진열 사유·상세사유·일시·운영자명이 포함됩니다.\n" +
                     "- `groupBuyStatus`: PREPARING(준비중), READY(준비완료), IN_PROGRESS(진행중), NOT_CONNECTED(연결없음, 등록 시 기본값)\n\n" +
                     "**processingHistory.historyType (상품 처리 이력):**\n" +
                     "- `PRODUCT_CREATED` → 상품 등록\n" +
@@ -1010,6 +1010,15 @@ public interface ProductControllerDocs {
                     )
             ),
             @ApiResponse(
+                    responseCode = "409",
+                    description = "`PRODUCT_DISPLAY_LOCKED` 운영팀이 미진열했거나(HIDDEN) 다시 검토 중(PENDING_REVIEW)인 상품 · "
+                            + "`BRAND_SUSPENDED` 이용 정지 중 다시 진열. 한 건이라도 걸리면 전체를 바꾸지 않는다(AG-1). 상품 수정에 진열 상태를 실어 보낼 때도 같다",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = ErrorResponse.class)
+                    )
+            ),
+            @ApiResponse(
                     responseCode = "404",
                     description = "상품을 찾을 수 없음",
                     content = @Content(
@@ -1030,13 +1039,6 @@ public interface ProductControllerDocs {
                                     value = "{\n" +
                                             "  \"productIds\": [1, 2, 3],\n" +
                                             "  \"displayStatus\": \"DISPLAY\"\n" +
-                                            "}"
-                            ),
-                            @ExampleObject(
-                                    name = "미진열 처리 요청 예시",
-                                    value = "{\n" +
-                                            "  \"productIds\": [1, 2, 3],\n" +
-                                            "  \"displayStatus\": \"HIDDEN\"\n" +
                                             "}"
                             ),
                             @ExampleObject(

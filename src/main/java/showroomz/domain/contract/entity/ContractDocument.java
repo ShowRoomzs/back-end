@@ -62,7 +62,7 @@ public class ContractDocument {
     @Column(name = "source_review_requested_at")
     private LocalDateTime sourceReviewRequestedAt;
 
-    /** 생성본을 만든 계약서 양식 버전(예: v1.5) — 업로드 문서 · 배포 전 생성본은 null(61 수정계획 2-1). */
+    /** 생성본을 만든 계약서 양식 버전(예: v1.6) — 업로드 문서 · 배포 전 생성본은 null(61 수정계획 2-1). */
     @Column(name = "template_version", length = 16)
     private String templateVersion;
 

@@ -9,6 +9,7 @@ import showroomz.api.admin.changerequest.ChangeRequestElapsedFormatter;
 import showroomz.api.admin.changerequest.dto.AdminChangeRequestDto;
 import showroomz.api.admin.changerequest.type.AdminChangeRequestStatusFilter;
 import showroomz.api.seller.auth.repository.SellerRepository;
+import showroomz.domain.common.AdminDuePolicy;
 import showroomz.domain.changerequest.entity.ChangeRequest;
 import showroomz.domain.changerequest.repository.ChangeRequestRepository;
 import showroomz.domain.changerequest.type.ChangeRequestRejectReason;
@@ -22,7 +23,6 @@ import showroomz.global.dto.PaginationInfo;
 import showroomz.global.error.exception.BusinessException;
 import showroomz.global.error.exception.ErrorCode;
 
-import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -39,40 +39,43 @@ import java.util.Map;
 @Transactional(readOnly = true)
 public class AdminChangeRequestService {
 
-    private static final long SLA_HOURS = 48;
-
     private final ChangeRequestRepository changeRequestRepository;
     private final SellerRepository sellerRepository;
+    private final AdminDuePolicy duePolicy;
     private final Map<ChangeRequesterType, ChangeRequestDetailAssembler> assemblers = new EnumMap<>(ChangeRequesterType.class);
     private final Map<ChangeRequesterType, ChangeRequestApplier> appliers = new EnumMap<>(ChangeRequesterType.class);
 
     public AdminChangeRequestService(ChangeRequestRepository changeRequestRepository, SellerRepository sellerRepository,
-                                     List<ChangeRequestDetailAssembler> assemblers, List<ChangeRequestApplier> appliers) {
+                                     AdminDuePolicy duePolicy, List<ChangeRequestDetailAssembler> assemblers, List<ChangeRequestApplier> appliers) {
         this.changeRequestRepository = changeRequestRepository;
         this.sellerRepository = sellerRepository;
+        this.duePolicy = duePolicy;
         assemblers.forEach(a -> this.assemblers.put(a.requesterType(), a));
         appliers.forEach(a -> this.appliers.put(a.requesterType(), a));
     }
 
     public AdminChangeRequestDto.ListResponse getList(AdminChangeRequestStatusFilter statusFilter, String keyword, Pageable pageable) {
-        return getList(statusFilter, keyword, null, null, pageable);
+        return getList(statusFilter, keyword, null, null, null, null, pageable);
     }
 
     /** 목록 — 요청자(브랜드 · 인플루언서) · 유형 필터(1021 기-22 · 05 목록 「요청자 · 요청 유형」 열). */
     public AdminChangeRequestDto.ListResponse getList(AdminChangeRequestStatusFilter statusFilter, String keyword,
                                                       ChangeRequesterType requesterType, ChangeRequestType type,
+                                                      Long marketId, Long creatorId,
                                                       Pageable pageable) {
         Page<ChangeRequest> page = changeRequestRepository.search(statusFilter.getStatusNames(), normalize(keyword),
-                requesterType == null ? null : requesterType.name(), type == null ? null : type.name(), pageable);
+                requesterType == null ? null : requesterType.name(), type == null ? null : type.name(), marketId, creatorId, pageable);
 
         List<AdminChangeRequestDto.ListItem> content = page.getContent().stream()
                 .map(this::toListItem)
                 .toList();
 
+        List<Object[]> counts = changeRequestRepository.countByStatusAndRequester(normalize(keyword));
         return AdminChangeRequestDto.ListResponse.builder()
                 .content(content)
                 .pageInfo(new PaginationInfo(page))
-                .statusCounts(buildStatusCounts(normalize(keyword)))
+                .statusCounts(statusCounts(counts, requesterType))
+                .requesterCounts(requesterCounts(counts, statusFilter))
                 .build();
     }
 
@@ -114,8 +117,9 @@ public class AdminChangeRequestService {
                 .brandName(parts.brandName())
                 .marketId(parts.marketId())
                 .type(request.getType())
+                .typeLabel(request.getType().label())
                 .status(request.getStatus())
-                .slaExceeded(isSlaExceeded(request))
+                .slaExceeded(isSlaExceeded(request)).dueAt(dueAt(request)).overdue(isSlaExceeded(request))
                 .requestedAt(request.getRequestedAt())
                 .processedAt(request.getProcessedAt())
                 .requesterName(parts.requesterName())
@@ -123,7 +127,9 @@ public class AdminChangeRequestService {
                 .reason(request.getReason())
                 .diff(parts.diff())
                 .changedFieldLabels(parts.changedFieldLabels())
-                .evidence(parts.evidence())
+                .evidence(parts.evidences().get(0))
+                .evidences(parts.evidences())
+                .otherPendingRequests(otherPending(request))
                 .referenceItems(parts.referenceItems())
                 .holderCheck(parts.holderCheck())
                 .compareItems(parts.compareItems())
@@ -238,7 +244,7 @@ public class AdminChangeRequestService {
                 .requestedAt(request.getRequestedAt())
                 .processedAt(request.getProcessedAt())
                 .elapsedText(elapsedText(request))
-                .slaExceeded(isSlaExceeded(request))
+                .slaExceeded(isSlaExceeded(request)).dueAt(dueAt(request)).overdue(isSlaExceeded(request))
                 .status(request.getStatus())
                 .build();
     }
@@ -272,20 +278,49 @@ public class AdminChangeRequestService {
         return sellerRepository.findById(processorId).map(Seller::getName).orElse("운영자");
     }
 
-    private AdminChangeRequestDto.StatusCounts buildStatusCounts(String keyword) {
+    private List<AdminChangeRequestDto.OtherPendingRequest> otherPending(ChangeRequest request) {
+        return changeRequestRepository.findOtherPending(request.getId(),
+                        request.getMarket() == null ? null : request.getMarket().getId(),
+                        request.getCreator() == null ? null : request.getCreator().getId()).stream()
+                .map(other -> AdminChangeRequestDto.OtherPendingRequest.builder().requestId(other.getId())
+                        .type(other.getType()).typeLabel(other.getType().label()).build())
+                .toList();
+    }
+
+    private static AdminChangeRequestDto.RequesterCounts requesterCounts(List<Object[]> counts, AdminChangeRequestStatusFilter statusFilter) {
+        long brand = 0L;
+        long creator = 0L;
+        for (Object[] row : counts) {
+            if (!statusFilter.getStatusNames().contains(((ChangeRequestStatus) row[0]).name())) {
+                continue;
+            }
+            long count = ((Number) row[2]).longValue();
+            if (row[1] == ChangeRequesterType.BRAND) {
+                brand += count;
+            } else {
+                creator += count;
+            }
+        }
+        return AdminChangeRequestDto.RequesterCounts.builder().all(brand + creator).brand(brand).creator(creator).build();
+    }
+
+    private static AdminChangeRequestDto.StatusCounts statusCounts(List<Object[]> counts, ChangeRequesterType requesterType) {
         long pending = 0L;
         long approved = 0L;
         long rejected = 0L;
         long canceled = 0L;
 
-        for (Object[] row : changeRequestRepository.countByStatusGroup(keyword)) {
+        for (Object[] row : counts) {
+            if (requesterType != null && row[1] != requesterType) {
+                continue;
+            }
             ChangeRequestStatus status = (ChangeRequestStatus) row[0];
-            long count = ((Number) row[1]).longValue();
+            long count = ((Number) row[2]).longValue();
             switch (status) {
-                case PENDING -> pending = count;
-                case APPROVED -> approved = count;
-                case REJECTED -> rejected = count;
-                case CANCELED -> canceled = count;
+                case PENDING -> pending += count;
+                case APPROVED -> approved += count;
+                case REJECTED -> rejected += count;
+                case CANCELED -> canceled += count;
             }
         }
 
@@ -302,11 +337,16 @@ public class AdminChangeRequestService {
         return ChangeRequestElapsedFormatter.format(request.getRequestedAt());
     }
 
+    /** 검토 기한 — 요청 + 3영업일 23:59:59(1226 AF-3). 처리한 요청은 null. */
+    private LocalDateTime dueAt(ChangeRequest request) {
+        return request.getStatus() == ChangeRequestStatus.PENDING ? duePolicy.reviewDueAt(request.getRequestedAt()) : null;
+    }
+
     private boolean isSlaExceeded(ChangeRequest request) {
         if (request.getStatus() != ChangeRequestStatus.PENDING) {
             return false;
         }
-        return Duration.between(request.getRequestedAt(), LocalDateTime.now()).toHours() > SLA_HOURS;
+        return AdminDuePolicy.isOverdue(dueAt(request), LocalDateTime.now());
     }
 
     private String normalize(String keyword) {

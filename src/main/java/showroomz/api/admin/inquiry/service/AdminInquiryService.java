@@ -24,11 +24,11 @@ import showroomz.domain.cs.type.CsCategory;
 import showroomz.domain.member.seller.entity.Seller;
 import showroomz.domain.member.user.entity.Users;
 import showroomz.global.dto.PaginationInfo;
-import showroomz.global.config.properties.AdminProperties;
+import showroomz.domain.common.AdminDuePolicy;
 import showroomz.global.error.exception.BusinessException;
+import showroomz.global.error.exception.DetailedBusinessException;
 import showroomz.global.error.exception.ErrorCode;
 
-import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -44,11 +44,16 @@ public class AdminInquiryService {
 
     private final showroomz.domain.inquiry.service.InquiryHandlingDeadlineService deadlineService;
     private final OneToOneInquiryRepository inquiryRepository;
-    /** 답변 기한 — 시안(어드민 00 · 21) 24시간. 홈 「기한 초과」와 같은 값이다(1017 설계서 6-0 ⑤). */
-    private final AdminProperties adminProperties;
+    /** 답변 기한 — 홈 「기한 초과」 · 운영 지표와 같은 규칙(1226 AJ-1). */
+    private final AdminDuePolicy duePolicy;
     private final NotificationPublisher notificationPublisher;
     private final AdminInquiryQueryRepository inquiryQueryRepository;
     private final SellerRepository sellerRepository;
+    private final showroomz.domain.order.repository.OrderRepository orderRepository;
+    private final showroomz.domain.order.repository.OrderProductRepository orderProductRepository;
+    private final showroomz.domain.order.repository.OrderClaimRepository claimRepository;
+    private final showroomz.domain.member.user.repository.UserSanctionRepository sanctionRepository;
+    private final showroomz.domain.order.repository.OrderRefundTaskRepository refundTaskRepository;
 
     /** @param userId 작성한 소비자로 좁힌다 — 소비자 상세에서 넘어온 진입(56 C1). 탭 건수도 같은 소비자 기준이다 */
     public AdminInquiryDto.ListResponse getList(AdminInquiryStatusFilter statusFilter, CsCategory type,
@@ -58,8 +63,14 @@ public class AdminInquiryService {
                 pageable);
 
         LocalDateTime now = LocalDateTime.now();
+        // 주문번호는 페이지 단위로 한 번에 읽는다(68 계획 · AJ-3)
+        List<Long> orderIds = page.getContent().stream().map(OneToOneInquiry::getOrderId).filter(java.util.Objects::nonNull).distinct().toList();
+        Map<Long, String> orderNumbers = new java.util.HashMap<>();
+        if (!orderIds.isEmpty()) {
+            orderRepository.findAllById(orderIds).forEach(o -> orderNumbers.put(o.getId(), o.getOrderNumber()));
+        }
         List<AdminInquiryDto.ListItem> content = page.getContent().stream()
-                .map(inquiry -> toListItem(inquiry, now))
+                .map(inquiry -> toListItem(inquiry, now, orderNumbers))
                 .toList();
 
         return AdminInquiryDto.ListResponse.builder()
@@ -71,7 +82,7 @@ public class AdminInquiryService {
 
     public AdminInquiryDto.SummaryResponse getSummary() {
         return AdminInquiryDto.SummaryResponse.builder()
-                .unansweredCount(inquiryRepository.countByStatus(InquiryStatus.WAITING))
+                .unansweredCount(inquiryRepository.countToAnswer())
                 .build();
     }
 
@@ -104,6 +115,8 @@ public class AdminInquiryService {
                 .typeName(inquiry.typeName())
                 .status(inquiry.getStatus())
                 .slaExceeded(isSlaExceeded(inquiry, now))
+                .dueAt(duePolicy.inquiryDueAt(inquiry))
+                .overdue(isSlaExceeded(inquiry, now))
                 .resultDueAt(inquiry.isSanctionAppeal() ? null : deadlineService.resultDueAt(inquiry))
                 .progressNoticedAt(inquiry.getProgressNoticedAt())
                 .userId(user.getId())
@@ -113,7 +126,10 @@ public class AdminInquiryService {
                 .sanctionAppeal(inquiry.isSanctionAppeal())
                 .sanctionId(inquiry.getSanctionId())
                 .refundTaskId(inquiry.getRefundTaskId())
+                .linked(linked(inquiry))
                 .createdAt(inquiry.getCreatedAt())
+                .contentModifiedAt(inquiry.getContentModifiedAt())
+                .versionAt(inquiry.versionAt())
                 .answeredAt(inquiry.getAnsweredAt())
                 .elapsedText(elapsedText(inquiry, now))
                 .elapsedLabel(inquiry.isAnswered() ? "응답 소요" : "미답변 경과")
@@ -129,18 +145,27 @@ public class AdminInquiryService {
     @Transactional
     public AdminInquiryDto.AnswerResponse registerAnswer(Long inquiryId, Long operatorId,
                                                          AdminInquiryDto.AnswerRequest request) {
-        OneToOneInquiry inquiry = getInquiry(inquiryId);
+        OneToOneInquiry inquiry = inquiryRepository.findByIdForUpdate(inquiryId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.INQUIRY_DELETED_BY_USER));
 
         if (inquiry.isAnswered()) {
-            throw new BusinessException(ErrorCode.INQUIRY_ALREADY_ANSWERED);
+            // 먼저 등록된 답변을 함께 돌려준다(68 계획 · AJ-29 ③).
+            throw new DetailedBusinessException(ErrorCode.INQUIRY_ALREADY_ANSWERED, Map.of(
+                    "answerContent", inquiry.getAnswerContent(), "answeredAt", inquiry.getAnsweredAt(),
+                    "operatorName", resolveOperatorName(inquiry.getAnsweredBy())));
+        }
+        // 반려 이의 문의는 판정(받아들이기 · 반려 유지)으로만 답한다(68 계획 · AJ-24 · AH-25).
+        if (inquiry.getClaimId() != null) {
+            throw new BusinessException(ErrorCode.INQUIRY_ANSWER_VIA_DISPUTE);
+        }
+        // 운영자가 읽은 뒤 소비자가 고쳤으면 등록하지 않고 고친 문의를 돌려준다(AJ-29 ①).
+        if (request.getReadVersionAt() != null
+                && !request.getReadVersionAt().truncatedTo(java.time.temporal.ChronoUnit.SECONDS).equals(inquiry.versionAt())) {
+            throw new DetailedBusinessException(ErrorCode.INQUIRY_CONTENT_CHANGED,
+                    Map.of("inquiry", getDetail(inquiryId, AdminInquiryStatusFilter.ALL, null, null, null)));
         }
 
-        inquiry.registerAnswer(request.getContent().trim(), operatorId);
-        // 소비자 알림 「문의하신 내용에 답변이 등록됐어요」(C11) — 1:1 문의 상세로 간다.
-        notificationPublisher.publish(NotificationCommand.toUser(inquiry.getUser().getId(), NotificationType.INQUIRY_ANSWERED)
-                .actorType(NotificationActorType.OPERATOR).title("문의하신 내용에 답변이 등록됐어요").emphasis("답변")
-                .imageKind(NotificationImageKind.ICON)
-                .targetType(NotificationTargetType.INQUIRY).targetId(inquiry.getId()).targetSub("ONE_TO_ONE").build());
+        saveAnswer(inquiry, operatorId, request.getContent().trim());
 
         return AdminInquiryDto.AnswerResponse.builder()
                 .inquiryId(inquiry.getId())
@@ -148,11 +173,31 @@ public class AdminInquiryService {
                 .status(inquiry.getStatus())
                 .answeredAt(inquiry.getAnsweredAt())
                 .operatorName(resolveOperatorName(operatorId))
-                .unansweredCount(inquiryRepository.countByStatus(InquiryStatus.WAITING))
+                .unansweredCount(inquiryRepository.countToAnswer())
                 .build();
     }
 
-    private AdminInquiryDto.ListItem toListItem(OneToOneInquiry inquiry, LocalDateTime now) {
+    /**
+     * 처리 결과로 답변(1226 AJ-2) — 반려 이의를 인용하거나 정지를 풀면 연결된 문의에 결과를 남기고 답변완료로 바꾼다. 운영자가 이미
+     * 답변했으면 그대로 둔다.
+     */
+    @Transactional
+    public void answerWithResult(OneToOneInquiry inquiry, Long operatorId, String content) {
+        if (!inquiry.isAnswered()) {
+            saveAnswer(inquiry, operatorId, content);
+        }
+    }
+
+    private void saveAnswer(OneToOneInquiry inquiry, Long operatorId, String content) {
+        inquiry.registerAnswer(content, operatorId);
+        // 소비자 알림 「문의하신 내용에 답변이 등록됐어요」(C11) — 1:1 문의 상세로 간다.
+        notificationPublisher.publish(NotificationCommand.toUser(inquiry.getUser().getId(), NotificationType.INQUIRY_ANSWERED)
+                .actorType(NotificationActorType.OPERATOR).title("문의하신 내용에 답변이 등록됐어요").emphasis("답변")
+                .imageKind(NotificationImageKind.ICON)
+                .targetType(NotificationTargetType.INQUIRY).targetId(inquiry.getId()).targetSub("ONE_TO_ONE").build());
+    }
+
+    private AdminInquiryDto.ListItem toListItem(OneToOneInquiry inquiry, LocalDateTime now, Map<Long, String> orderNumbers) {
         return AdminInquiryDto.ListItem.builder()
                 .inquiryId(inquiry.getId())
                 .type(inquiry.getType())
@@ -163,9 +208,14 @@ public class AdminInquiryService {
                 .answeredAt(inquiry.getAnsweredAt())
                 .elapsedText(elapsedText(inquiry, now))
                 .slaExceeded(isSlaExceeded(inquiry, now))
+                .dueAt(duePolicy.inquiryDueAt(inquiry))
+                .overdue(isSlaExceeded(inquiry, now))
                 .resultDueAt(inquiry.isSanctionAppeal() ? null : deadlineService.resultDueAt(inquiry))
                 .status(inquiry.getStatus())
                 .sanctionAppeal(inquiry.isSanctionAppeal())
+                .claimId(inquiry.getClaimId())
+                .orderNumber(inquiry.getOrderId() == null ? null : orderNumbers.get(inquiry.getOrderId()))
+                .kind(inquiry.getClaimId() != null ? "CLAIM_DISPUTE" : inquiry.isSanctionAppeal() ? "SANCTION_APPEAL" : "GENERAL")
                 .build();
     }
 
@@ -231,11 +281,7 @@ public class AdminInquiryService {
     }
 
     private boolean isSlaExceeded(OneToOneInquiry inquiry, LocalDateTime now) {
-        if (inquiry.isAnswered()) {
-            return false;
-        }
-        return Duration.between(inquiry.getCreatedAt(), now)
-                .compareTo(Duration.ofHours(adminProperties.getInquirySlaHours())) > 0;
+        return !inquiry.isAnswered() && AdminDuePolicy.isOverdue(duePolicy.inquiryDueAt(inquiry), now);
     }
 
     /** INQ-YYYYMMDD-NNN — 규칙은 {@link OneToOneInquiryNumber} 한 곳(소비자 상세 「최근 문의」와 같은 번호 · 55 계획서 M3-2) */
@@ -251,10 +297,41 @@ public class AdminInquiryService {
     }
 
     private String writerName(Users user) {
-        if (user.getName() != null && !user.getName().isBlank()) {
-            return user.getName();
+        return showroomz.api.admin.common.AdminMemberMasker.writerName(user.getName(), user.getNickname());
+    }
+
+    /** 걸린 건의 요약(68 계획 · AJ-27) — 번호마다 기존 리포지토리를 읽어 조립한다. 목록에는 넣지 않는다. */
+    private AdminInquiryDto.Linked linked(OneToOneInquiry inquiry) {
+        AdminInquiryDto.LinkedOrder order = inquiry.getOrderId() == null ? null
+                : orderRepository.findById(inquiry.getOrderId()).map(o -> new AdminInquiryDto.LinkedOrder(o.getId(),
+                        o.getOrderNumber(), o.getTotalAmount(),
+                        orderProductRepository.findByOrderIdsWithGroup(List.of(o.getId())).stream()
+                                .map(p -> new AdminInquiryDto.LinkedOrderLine(p.getId(),
+                                        p.getDeliveryGroup() == null ? null : p.getDeliveryGroup().getMarketName(),
+                                        p.getProductName(), p.getOptionName(), p.getQuantity(), p.getStatus().name(),
+                                        p.getDeliveryGroup() == null ? null : p.getDeliveryGroup().getShipDueAt()))
+                                .toList())).orElse(null);
+        showroomz.domain.order.entity.OrderClaim claim = inquiry.getClaimId() != null
+                ? claimRepository.findById(inquiry.getClaimId()).orElse(null)
+                : inquiry.getOrderId() == null ? null
+                : claimRepository.findByOrderIdsWithCollection(List.of(inquiry.getOrderId())).stream()
+                        .filter(c -> c.getStatus() != showroomz.domain.order.type.ClaimStatus.COMPLETED).findFirst().orElse(null);
+        AdminInquiryDto.LinkedClaim linkedClaim = claim == null ? null
+                : new AdminInquiryDto.LinkedClaim(claim.getId(), claim.claimNumber(), claim.getStatus().name(),
+                        claim.getStatus().getLabel(),
+                        claim.getRejectReasonCode() == null ? null : claim.getRejectReasonCode().getLabel(), claim.getRejectDetail());
+        AdminInquiryDto.LinkedSanction sanction = inquiry.getSanctionId() == null ? null
+                : sanctionRepository.findById(inquiry.getSanctionId()).map(s -> new AdminInquiryDto.LinkedSanction(s.getId(),
+                        s.getReason() == null ? null : s.getReason().getLabel(), s.getSuspendedAt(), s.getEndsOn(),
+                        s.getAppealDeadlineAt(), s.getReleasedAt())).orElse(null);
+        AdminInquiryDto.LinkedRefund refund = inquiry.getRefundTaskId() == null ? null
+                : refundTaskRepository.findById(inquiry.getRefundTaskId()).map(t -> new AdminInquiryDto.LinkedRefund(t.getId(),
+                        showroomz.api.admin.transaction.AdminRefundNumber.format(t.getId()), t.getRefundAmount(),
+                        t.getStatus().name())).orElse(null);
+        if (order == null && linkedClaim == null && sanction == null && refund == null) {
+            return null;
         }
-        return user.getNickname();
+        return new AdminInquiryDto.Linked(order, linkedClaim, sanction, refund);
     }
 
     private String normalize(String keyword) {

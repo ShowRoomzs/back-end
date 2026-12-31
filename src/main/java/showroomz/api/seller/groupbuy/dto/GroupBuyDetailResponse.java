@@ -313,6 +313,7 @@ public record GroupBuyDetailResponse(
             @Schema(description = "철회 시각", nullable = true) LocalDateTime withdrawnAt,
             @Schema(description = "철회 사유 — 운영자가 브랜드에 전달하는 글", nullable = true) String withdrawReason,
             @Schema(description = "집행 시각", nullable = true) LocalDateTime executedAt,
+            @Schema(description = "집행 사유 — 운영자가 양쪽에 전달하는 글(사전 통지 집행만)", nullable = true) String executionNote,
             @Schema(description = "제출한 소명 — 미제출이면 null", nullable = true) Appeal appeal
     ) {
     }

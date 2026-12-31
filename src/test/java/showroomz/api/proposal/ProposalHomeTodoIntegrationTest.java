@@ -26,7 +26,7 @@ class ProposalHomeTodoIntegrationTest extends ProposalTestSupport {
 
         JsonNode todo = todo("PROPOSAL_RESPOND");
         assertThat(todo).isNotNull();
-        assertThat(todo.get("title").asText()).isEqualTo("제안 답하기 · 겨울 보습 라인 공구 제안");
+        assertThat(todo.get("title").asText()).isEqualTo("제안 답하기 · " + NAME);
         assertThat(todo.get("dueLabel").asText()).startsWith("회신 기한 ");
         assertThat(todo.at("/target/type").asText()).isEqualTo("THREAD");
         assertThat(todo.at("/target/id").asLong()).isEqualTo(threadId);

@@ -78,15 +78,15 @@ public enum ChangeRequestType {
         };
     }
 
-    /** 어드민 목록 · 상세의 유형 라벨(1021 기-22 「계좌 변경 (인플루언서)」). */
+    /** 어드민 목록 · 상세의 유형 이름(1226 AF-23) — 요청자는 따로 보이므로 이름에 넣지 않는다. */
     public String label() {
         return switch (this) {
-            case BUSINESS_INFO -> "사업자 정보";
-            case SETTLEMENT_ACCOUNT -> "정산 계좌";
-            case TO_BUSINESS -> "사업자 전환 (인플루언서)";
-            case TO_INDIVIDUAL -> "비사업자 전환 (인플루언서)";
-            case CREATOR_ACCOUNT -> "계좌 변경 (인플루언서)";
-            case CREATOR_TAX_TYPE -> "과세유형 변경 (인플루언서)";
+            case BUSINESS_INFO -> "사업자 정보 변경";
+            case SETTLEMENT_ACCOUNT -> "정산 계좌 변경";
+            case TO_BUSINESS -> "개인사업자로 변경";
+            case TO_INDIVIDUAL -> "비사업자로 변경";
+            case CREATOR_ACCOUNT -> "정산 계좌 변경";
+            case CREATOR_TAX_TYPE -> "과세유형 변경";
         };
     }
 

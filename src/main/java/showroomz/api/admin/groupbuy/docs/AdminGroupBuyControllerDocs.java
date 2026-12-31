@@ -1,5 +1,6 @@
 package showroomz.api.admin.groupbuy.docs;
 
+import showroomz.domain.groupbuy.type.AdminGroupBuyQueue;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
@@ -19,6 +20,7 @@ import showroomz.api.admin.groupbuy.dto.AdminGroupBuyDetailResponse;
 import showroomz.api.admin.groupbuy.dto.AdminGroupBuyDto;
 import showroomz.api.admin.groupbuy.dto.AdminGroupBuyListItem;
 import showroomz.api.admin.groupbuy.dto.AdminGroupBuySummaryResponse;
+import showroomz.api.admin.groupbuy.dto.AdminGroupBuyTodoItem;
 import showroomz.api.app.auth.DTO.ErrorResponse;
 import showroomz.api.app.auth.entity.UserPrincipal;
 import showroomz.domain.groupbuy.type.AdminGroupBuySortType;
@@ -47,13 +49,16 @@ public interface AdminGroupBuyControllerDocs {
                     | 값 | 포함 상태 |
                     |---|---|
                     | `ALL` | 전체 |
-                    | `ACTION_REQUIRED` | 조치 큐 4종 해당 행(요약의 `actionRequiredCount`와 같은 판정식) |
+                    | `ACTION_REQUIRED` | 조치 큐 5종 해당 행(한 공구가 두 큐에 있으면 요약의 `actionRequiredCount`보다 적다) |
                     | `PREPARING` | 준비중 |
                     | `READY` | 준비완료 |
                     | `IN_PROGRESS` | 진행중 + **중단 예정** |
                     | `ENDED` | 종료 — 정산 지연 감시는 이 탭에서 본다 |
                     | `SETTLED` | 정산완료 |
-                    | `SUSPENDED` | 중단 |
+                    | `SUSPENDED` | 중단 · 해지 |
+                    | `BEFORE_OPEN` | 첫 화면 「시작 전」 — 준비중 · 준비완료 |
+                    | `SELLING` | 첫 화면 「판매 중」 — 진행중 · 중단 예정 |
+                    | `FINISHED` | 첫 화면 「종료」 — 종료 · 정산완료 · 중단 · 해지 |
 
                     파트너·스튜디오와 달리 **종료와 정산완료를 가른다.**
 
@@ -61,6 +66,7 @@ public interface AdminGroupBuyControllerDocs {
                     - `ACTION_REQUIRED_FIRST` — 조치 큐 해당 행이 먼저(「상단 고정」은 별도 목록이 아니라 정렬 키다) → 최근 등록순
                     - `CREATED_DESC` — 최근 등록순
                     - `END_AT_ASC` — 비종결을 종료 임박순으로, 종결은 최근 종결순으로 뒤에 둔다
+                    - `START_AT_ASC` 시작일 빠른 순 · `END_AT_DESC` 종료일 최근 순 · `SALES_DESC` 판매 금액 많은 순(68 계획 · AG-27)
 
                     **검색 `keyword`** — 공구명 · 공구번호 · 브랜드명 · 쇼룸명 부분 일치.
 
@@ -73,6 +79,8 @@ public interface AdminGroupBuyControllerDocs {
                     - `status`는 7종 개별 값이다 — 진행중 탭 안의 `SUSPENSION_SCHEDULED`도 그대로 내린다.
                     - `postStatus`는 게시물 8종 파생값(미작성 · 작성중 · 승인대기 · 반려 · 예약 · 노출중 · 숨김 · 종료).
                     - `actionRequired` — 경고 배경은 FE가 탭으로 끈다(조치 필요 탭에서는 그리지 않는다).
+                    - `soldQuantity` · `salesAmount` · `minQuantity` · `remainingOrders` — 판매 수량 · 금액 · 준비 물량 · 남은 주문(68 계획 · AG-27).
+                    - `beforeOpenStep` — 시작 전 공구가 못 여는 까닭 하나. 해지 요청이 걸렸으면 그것이 먼저다.
                     - **목록에 실행 액션이 없다** — `permissions`도, 무엇이 걸렸는지(`queueKind`)도 싣지 않는다. 상세가 답한다.
                     """)
     @ApiResponses({
@@ -89,7 +97,9 @@ public interface AdminGroupBuyControllerDocs {
             @Parameter(description = "탭 — 기본 ALL", example = "ACTION_REQUIRED") @RequestParam(required = false) AdminGroupBuyTab tab,
             @Parameter(description = "공구명 · 공구번호 · 브랜드명 · 쇼룸명 검색", example = "글로우랩") @RequestParam(required = false) String keyword,
             @Parameter(description = "브랜드(마켓) ID — 그 브랜드의 공구만", example = "7") @RequestParam(required = false) Long marketId,
-            @Parameter(description = "정렬 — ACTION_REQUIRED_FIRST(기본) / CREATED_DESC / END_AT_ASC", example = "ACTION_REQUIRED_FIRST")
+            @Parameter(description = "인플루언서 ID — 그 인플루언서의 공구만", example = "12") @RequestParam(required = false) Long creatorId,
+            @Parameter(description = "조치 큐 — 그 큐의 공구만(회원 할 일에서 진입)", example = "OPEN_REVIEW") @RequestParam(required = false) AdminGroupBuyQueue queue,
+            @Parameter(description = "정렬 — ACTION_REQUIRED_FIRST(기본) / CREATED_DESC / END_AT_ASC / START_AT_ASC / END_AT_DESC / SALES_DESC", example = "ACTION_REQUIRED_FIRST")
             @RequestParam(required = false) AdminGroupBuySortType sort,
             @ModelAttribute PagingRequest pagingRequest);
 
@@ -121,12 +131,12 @@ public interface AdminGroupBuyControllerDocs {
     @Operation(
             summary = "조치 큐 · 탭 카운트 · 최단 기한 · 정산 지연 감시",
             description = """
-                    GNB 배지 · 탭 배지 · 툴바 요약이 이 응답 하나를 쓴다. **파라미터를 받지 않는다** — 검색어가 걸린 카운트는 처리할 건을 가린다.
+                    GNB 배지 · 탭 배지 · 툴바 요약이 이 응답 하나를 쓴다. `keyword`는 `tabCounts`에만 걸린다(68 계획 · AG-27) — 큐 건수 · 메뉴 숫자에 걸면 처리할 건을 가린다.
                     GNB가 공구 화면 밖에서도 폴링하므로 판매 포트를 부르지 않는 가벼운 쿼리다.
 
                     **권한:** ADMIN
 
-                    **조치 큐 `queues`** = 「내가 눌러야 다음으로 가는 것」 4종. 서로 배타적이라 `actionRequiredCount` = 큐 합 = 조치 필요 탭 행 수다.
+                    **조치 큐 `queues`** = 「내가 눌러야 다음으로 가는 것」 5종(오픈 승인 · 중단 요청 · 조기 마감 요청 · 소명 검토 · 게시물 수정 확인). `actionRequiredCount` = 큐 합 = 조치 필요 탭 행 수다.
 
                     | 큐 | 조건 |
                     |---|---|
@@ -137,7 +147,7 @@ public interface AdminGroupBuyControllerDocs {
 
                     게시물 숨김(다음 차례는 인플루언서) · 소명 대기(브랜드 차례) · 이행 미합의(3자 스레드)는 넣지 않는다.
 
-                    - `tabCounts` — 목록 탭 8종과 같은 키. `ACTION_REQUIRED` = `actionRequiredCount`.
+                    - `tabCounts` — 목록 탭 8종과 같은 키. `ACTION_REQUIRED` 는 조치가 필요한 공구 수(두 큐에 함께 있으면 한 번만 센다).
                     - `nearestDeadlines` — 큐마다 가장 이른 1건. `OPEN_REVIEW`는 제출일 + SLA 3영업일 23:59:59, `APPEAL_REVIEW`는 집행 예정 일시.
                       요청 2종은 검토 SLA 미정이라 행이 없다(기한을 지어내지 않는다). `daysLeft`는 지났으면 음수.
                     - `settlementWatch` — 조치와 다른 축. 정산이 끝나지 않은 종료(ENDED) 공구를 센다. 기한(종료 +30일)을 넘겨도
@@ -154,7 +164,30 @@ public interface AdminGroupBuyControllerDocs {
             @ApiResponse(responseCode = "403", description = "관리자 권한 없음",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    ResponseEntity<AdminGroupBuySummaryResponse> getSummary();
+    ResponseEntity<AdminGroupBuySummaryResponse> getSummary(
+            @Parameter(description = "탭 숫자에만 거는 검색어 — 공구명 · 공구번호 · 브랜드명 · 쇼룸명", example = "글로우랩")
+            @RequestParam(required = false) String keyword);
+
+    @Operation(
+            summary = "처리할 일(68 계획 · AG-27)",
+            description = """
+                    공구 관리의 첫 화면. 종류 5가지(`kind`) — `OPEN_REVIEW` 오픈 승인 · `APPEAL_REVIEW` 의견 검토 · `SUSPEND_REQUEST` 중단 요청 ·
+                    `EARLY_CLOSE_REQUEST` 조기 마감 요청 · `POST_FIX_REVIEW` 게시물 수정 확인.
+
+                    **권한:** ADMIN
+
+                    - 기한(`dueAt`)이 이른 순. 오픈 승인 = 게시물 등록 + 3영업일, 요청 = 접수 + 3영업일, 수정 확인 = 고친 날 + 3영업일, 의견 검토 = 예고한 중단 시각.
+                    - 검색어가 없을 때 `pageInfo.totalResults`가 왼쪽 메뉴 숫자다. 한 공구에 일이 둘이면 두 줄이다.
+                    - `soldQuantity` · `minQuantity`로 「163 / 300 판매」, 시작 전이면 `startAt`으로 「08.20 시작」을 그린다.
+                    """)
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "조회 성공"),
+            @ApiResponse(responseCode = "403", description = "관리자 권한 없음",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    ResponseEntity<PageResponse<AdminGroupBuyTodoItem>> getTodos(
+            @Parameter(description = "공구명 · 공구번호 · 브랜드명 · 쇼룸명", example = "글로우랩") @RequestParam(required = false) String keyword,
+            @ModelAttribute PagingRequest pagingRequest);
 
     @Operation(
             summary = "공구 상세",
@@ -191,7 +224,7 @@ public interface AdminGroupBuyControllerDocs {
                     - 소명 첨부 URL은 싣지 않는다 — 첨부 다운로드 API로 클릭 시 발급한다.
                     - `afterEnd.settlement.blockers` — 「왜 아직 정산이 안 되나」를 서버가 판정한다. 사유가 둘이면 카드도 둘.
                       `UNCLOSED_ORDERS`(미종결 주문) · `FULFILLMENT_PENDING`(한쪽이라도 이행 확인 전) · `FULFILLMENT_DISPUTE`(정산 보류) · `CLOSURE_UNKNOWN`(판매 포트 없음 — 판정 불가).
-                      `stageSource = PORT`면 정산 모듈(정산 관리 07a · 07b)의 값이고(`WAITING` 정산 확인 중 · 조정 협의 / `CONFIRMED` 지급 예정 · 분배 실패 / `TRANSFERRED` 지급 완료),
+                      `stageSource = PORT`면 정산 모듈(정산 관리 07a · 07b)의 값이고(`WAITING` 정산 확인 중 · 조정 협의 / `CONFIRMED` 지급 예정 · 지급 실패 / `TRANSFERRED` 지급 완료),
                       `DERIVED`면 정산이 아직 생기지 않아 공구 상태에서 파생한 값이다 — 중간 단계를 확정값처럼 그리지 않는다. `preview.rewardAmount`는 항상 null(확정 대기).
                     - `afterEnd.fulfillment` — 방향 이름(`brandToCreator` · `creatorToBrand`). 미이행 행은 합의 후에도 `UNFULFILLED` 그대로다 —
                       「합의로 해소」는 `UNFULFILLED + agreedAt` 조합으로 FE가 만든다. `autoConfirmOnTimeout = false`면 「무응답은 이행으로 처리됩니다」를 쓰지 않는다.
@@ -226,6 +259,8 @@ public interface AdminGroupBuyControllerDocs {
             @Parameter(description = "목록 탭 — 이전·다음 계산용", example = "ACTION_REQUIRED") @RequestParam(required = false) AdminGroupBuyTab tab,
             @Parameter(description = "목록 검색어 — 이전·다음 계산용") @RequestParam(required = false) String keyword,
             @Parameter(description = "목록 브랜드 — 이전·다음 계산용", example = "7") @RequestParam(required = false) Long marketId,
+            @Parameter(description = "인플루언서 ID — 그 인플루언서의 공구만 — 이전·다음 계산용", example = "12") @RequestParam(required = false) Long creatorId,
+            @Parameter(description = "조치 큐 — 그 큐의 공구만(회원 할 일에서 진입) — 이전·다음 계산용", example = "OPEN_REVIEW") @RequestParam(required = false) AdminGroupBuyQueue queue,
             @Parameter(description = "목록 정렬 — 이전·다음 계산용", example = "ACTION_REQUIRED_FIRST") @RequestParam(required = false) AdminGroupBuySortType sort);
 
     @Operation(
@@ -486,6 +521,32 @@ public interface AdminGroupBuyControllerDocs {
             @Valid @RequestBody AdminGroupBuyDto.PostUnhideRequest request,
             @Parameter(hidden = true) UserPrincipal principal);
 
+    @Operation(
+            summary = "게시물 노출 중지 유지(B2d)",
+            description = """
+                    노출 중지한 게시물을 인플루언서가 고쳤지만 문제가 남았을 때 중지를 이어 간다. 사유 · 설명 · 시각이 새 것으로 바뀌고, 「수정 확인」 할 일에서 빠진다.
+                    인플루언서가 또 고치면 할 일에 다시 들어온다. 공구와 들어온 주문은 그대로다.
+
+                    **권한:** ADMIN · **조건:** 숨김 중 ∧ 종결 전(`permissions.canUnhidePost`)
+
+                    상세에서 받은 `post.latestRevisionNo` 를 `expectedRevisionNo` 로 돌려준다. 그사이 고쳤으면 409 `GROUP_BUY_POST_CHANGED_SINCE_VIEW`.
+                    알림은 인플루언서에게만 간다.
+                    """)
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "유지 완료",
+                    content = @Content(schema = @Schema(implementation = AdminGroupBuyDto.ActionResponse.class))),
+            @ApiResponse(responseCode = "400", description = "사유 · 설명 · 판본 누락",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "404", description = "공구 없음",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "409", description = "숨김 상태가 아님 · 확인 뒤 게시물이 수정됨",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    ResponseEntity<AdminGroupBuyDto.ActionResponse> keepPostHidden(
+            @Parameter(description = "공구 ID", example = "41") @PathVariable Long groupBuyId,
+            @Valid @RequestBody AdminGroupBuyDto.PostKeepHiddenRequest request,
+            @Parameter(hidden = true) UserPrincipal principal);
+
     // ── 직권 중단 ────────────────────────────────────────────────────────────
 
     @Operation(
@@ -509,7 +570,6 @@ public interface AdminGroupBuyControllerDocs {
                       - 소명 기한 ≥ 통지일 +3영업일 23:59:59
                       - 집행 예정일 ≥ 통지일 +3영업일 ∧ 집행 예정 > 소명 기한 ∧ 집행 예정 < 공구 종료 예정
                     - **검토 중 중단·조기 마감 요청이 있으면 409 `GROUP_BUY_REQUEST_DECIDE_FIRST`** — 요청을 먼저 판정한다
-                    - 3호 선택 시 응답 `clauseCaution: "C2_POST_ALTERATION"` — 게시물 변경을 이유로 삼으면 브랜드가 소명할 수 없는 사유라는 주의 문구를 띄운다
                     - 숨김 중에도 받는다 · 대기 중인 연장은 그대로 둔다
                     - 통지 시점의 게시물 판본(`noticeRevisionNo`)과 판매 스냅샷을 박는다. 이력 detail 예: 「제17조① 1호 법령 위반 · 집행 예정 09.11 10:00 · 소명 기한 09.10」
                     """)
@@ -517,7 +577,7 @@ public interface AdminGroupBuyControllerDocs {
             @ApiResponse(responseCode = "200", description = "통지 완료",
                     content = @Content(schema = @Schema(implementation = AdminGroupBuyDto.ActionResponse.class), examples = {
                             @ExampleObject(name = "1호 법령 위반", value = ACTION_NOTICE),
-                            @ExampleObject(name = "3호 중대 의무 불이행", summary = "clauseCaution 동반", value = ACTION_NOTICE_CLAUSE3)
+                            @ExampleObject(name = "3호 중대 의무 불이행", value = ACTION_NOTICE_CLAUSE3)
                     })),
             @ApiResponse(responseCode = "400", description = "본문 누락 · 날짜 규칙 위반 · 필수값 누락 · 2,000자 초과",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = {
@@ -550,7 +610,7 @@ public interface AdminGroupBuyControllerDocs {
                     중단 예정 → 중단(**재개 불가**). **소명 기한이 지나고 통지한 집행 예정 일시가 되어야** 열린다 — 통지 내용보다 먼저 판매를 끊지 않는다.
                     자동 집행하지 않는다. 소명이 없어도(기한 경과) 운영자가 최종 판정한다.
 
-                    **권한:** ADMIN (판매를 멈추는 판정 — 최고관리자 한정 정책 확정 시 검사 지점) · **조건:** `permissions.canExecuteSuspension`
+                    **권한:** ADMIN (판매를 멈추는 판정 — 최고관리자 = ADMIN) · **조건:** `permissions.canExecuteSuspension`
 
                     - `executionNote` 필수(1,000자) — 브랜드에 전달된다. 소명을 낸 브랜드는 그 소명이 왜 받아들여지지 않았는지를 들어야 한다
                     - 종결 부수 효과(대기 연장 만료 · 게시물 내림 · 상품 판매 차단 재계산 · 양측 통지)는 종결 경로 공용 처리로 한다

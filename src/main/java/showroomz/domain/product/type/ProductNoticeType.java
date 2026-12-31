@@ -61,13 +61,13 @@ public enum ProductNoticeType {
             optional("importNotice", "수입식품 문구", "수입 식품이면 「수입식품안전관리 특별법에 따른 수입신고를 필함」"),
             required("customerServicePhone", "소비자상담 전화번호")),
 
-    HEALTH_FOOD("건강기능식품", required("productName", "제품명"), required("foodType", "식품의 유형"),
-            required("producerAddress", "제조업소 명칭 · 소재지"), required("manufacturedExpiry", "제조연월일 · 소비기한"),
-            required("contents", "내용량 · 수량"), requiredLong("rawMaterials", "원료명 · 함량"),
-            required("nutrition", "영양정보"), required("functionality", "기능정보"),
+    HEALTH_FOOD("건강기능식품", required("productName", "제품명"), required("producerAddress", "제조업소 명칭 · 소재지"),
+            required("expiryStorage", "소비기한 · 보관방법"), required("contents", "내용량 · 수량"),
+            requiredLong("rawMaterials", "원료명 · 함량"), required("nutrition", "영양정보"), required("functionality", "기능정보"),
             requiredLong("intakeGuide", "섭취량 · 방법 · 주의사항"), required("notMedicineNotice", "의약품 아님 문구"),
             optional("geneticallyModified", "유전자변형 건강기능식품 여부", "해당하면 적어요"),
             optional("importNotice", "수입 문구", "수입 제품이면 적어요"),
+            requiredLong("safetyPrecautions", "소비자 안전 주의사항"),
             required("customerServicePhone", "소비자상담 전화번호")),
 
     KITCHENWARE("주방용품", required("modelName", "품명 · 모델명"), required("material", "재질"), required("components", "구성품"),
@@ -81,9 +81,23 @@ public enum ProductNoticeType {
             required("origin", "제조국 또는 원산지"), required("manufacturer", "제조자(수입자)"),
             required("afterService", "A/S 책임자 · 소비자상담 전화번호")),
 
-    HOUSEHOLD_CHEMICAL("생활화학제품", chemical(required("safetyApprovalNumber", "안전기준 적합확인 신고번호 또는 승인번호"))),
+    HOUSEHOLD_CHEMICAL("생활화학제품", required("chemicalItem", "품목"), required("productName", "제품명"),
+            required("purposeForm", "용도 · 제형"), requiredLong("usageMethod", "사용방법"),
+            required("manufacturedExpiry", "제조연월 · 유통기한"), required("contents", "중량 · 용량 · 매수"),
+            optional("effect", "효과 · 효능", "승인 대상 제품이면 적어요"), required("childProtection", "어린이 보호포장 여부"),
+            requiredLong("chemicalSubstances", "사용 화학물질 명칭"), required("manufacturer", "제조자(수입자)"),
+            required("origin", "제조국"), requiredLong("precautions", "사용상 주의사항"),
+            required("safetyApprovalNumber", "안전기준 적합확인 신고번호 또는 승인번호"),
+            optional("qualityAssurance", "품질보증기준", null), required("customerServicePhone", "소비자상담 전화번호")),
 
-    BIOCIDE("살생물제품", chemical(required("biocideApprovalNumber", "살생물제품 승인번호"))),
+    /** 생활화학제품과 칸이 다르다(AK-15) — 뜻이 같은 칸(어린이보호포장 · 승인번호 · 상담 전화)만 키를 같이 쓴다. */
+    BIOCIDE("살생물제품", required("productNameType", "제품명 · 살생물제품 유형"), required("expirationPeriod", "유통기한"),
+            required("contentsStandardUsage", "중량 · 용량 · 표준사용량"),
+            requiredLong("effectScope", "효과 · 효능 · 사용대상자 · 사용범위"),
+            required("manufacturerOriginImporter", "제조사 · 제조국 · 수입자"), required("childProtection", "어린이보호포장 여부"),
+            requiredLong("biocidalSubstances", "살생물물질 · 나노물질 · 그 밖의 화학물질 명칭"),
+            requiredLong("hazardLabel", "유해성 · 위해성 표시"), requiredLong("usagePrecautions", "사용방법 · 사용상 주의사항"),
+            required("biocideApprovalNumber", "승인번호"), required("customerServicePhone", "소비자상담 전화번호")),
 
     JEWELRY_WATCH("귀금속/보석/시계류", required("modelName", "품명 · 모델명"), required("material", "소재 · 순도"),
             optional("bandMaterial", "밴드 재질", "시계면 적어요"), required("weight", "중량"),
@@ -171,16 +185,6 @@ public enum ProductNoticeType {
             }
         }
         return result;
-    }
-
-    private static ProductNoticeField[] chemical(ProductNoticeField approval) {
-        return new ProductNoticeField[]{required("chemicalItem", "품목"), required("productName", "제품명"),
-                required("purposeForm", "용도 · 제형"), requiredLong("usageMethod", "사용방법"),
-                required("manufacturedExpiry", "제조연월 · 유통기한"), required("contents", "중량 · 용량 · 매수"),
-                optional("effect", "효과 · 효능", "승인 대상 제품이면 적어요"), required("childProtection", "어린이 보호포장 여부"),
-                requiredLong("chemicalSubstances", "사용 화학물질 명칭"), required("manufacturer", "제조자(수입자)"),
-                required("origin", "제조국"), requiredLong("precautions", "사용상 주의사항"), approval,
-                optional("qualityAssurance", "품질보증기준", null), required("customerServicePhone", "소비자상담 전화번호")};
     }
 
     private static ProductNoticeField[] appliance(ProductNoticeField... own) {

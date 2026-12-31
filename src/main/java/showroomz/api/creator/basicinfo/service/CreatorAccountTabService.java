@@ -1,5 +1,7 @@
 package showroomz.api.creator.basicinfo.service;
 
+import showroomz.domain.member.creator.type.CreatorAdminEventType;
+import showroomz.domain.member.creator.service.CreatorAdminHistoryRecorder;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,7 +33,9 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class CreatorAccountTabService {
 
+    private final showroomz.domain.common.AdminDuePolicy duePolicy;
     private final CreatorRepository creatorRepository;
+    private final CreatorAdminHistoryRecorder histories;
     private final CreatorWithdrawalRequestRepository withdrawalRequests;
     private final CreatorWithdrawalService withdrawalService;
     private final CreatorWithdrawalEligibility eligibility;
@@ -43,7 +47,7 @@ public class CreatorAccountTabService {
         return toResponse(creatorOf(userId));
     }
 
-    /** 업무 이메일 — 즉시 저장 · 인증 메일 없음 · 중복 검사 없음(50 설계서 Q2 · Q3). 처리 이력은 남기지 않는다. */
+    /** 업무 이메일 — 즉시 저장 · 인증 메일 없음 · 중복 검사 없음(50 설계서 Q2 · Q3). 바꾼 사실은 어드민 처리 이력에 남긴다(1226 AF-13). */
     @Transactional
     public CreatorBasicInfoDto.AccountResponse updateBusinessEmail(Long userId,
                                                                    CreatorBasicInfoDto.UpdateBusinessEmailRequest request) {
@@ -51,6 +55,7 @@ public class CreatorAccountTabService {
         requireNotWithdrawn(creator);
         if (!request.getBusinessEmail().equals(creator.getBusinessEmail())) {
             creator.changeBusinessEmail(request.getBusinessEmail());
+            histories.byCreator(creator.getId(), CreatorAdminEventType.BUSINESS_EMAIL_CHANGED, null, null, null, LocalDateTime.now());
         }
         return toResponse(creator);
     }
@@ -62,7 +67,7 @@ public class CreatorAccountTabService {
         return CreatorBasicInfoDto.WithdrawalRequestResponse.builder()
                 .requestId(saved.getId())
                 .requestedAt(saved.getRequestedAt())
-                .dueDate(saved.getDueDate())
+                .dueDate(withdrawalDueDate(saved))
                 .build();
     }
 
@@ -132,7 +137,7 @@ public class CreatorAccountTabService {
                         .requestId(r.getId())
                         .requestedAt(r.getRequestedAt())
                         .reasonText(r.getReasonText())
-                        .dueDate(r.getDueDate())
+                        .dueDate(withdrawalDueDate(r))
                         .build()).orElse(null))
                 .rejection(rejected.map(r -> CreatorBasicInfoDto.WithdrawalRejection.builder()
                         .requestId(r.getId())
@@ -181,5 +186,10 @@ public class CreatorAccountTabService {
         if (creator.isWithdrawn()) {
             throw new BusinessException(ErrorCode.CREATOR_WITHDRAWN);
         }
+    }
+
+    /** 승인 기한 — 신청 + 3영업일. 저장된 {@code due_date}(예전 5영업일)는 쓰지 않는다(1226 AF-3). */
+    private java.time.LocalDate withdrawalDueDate(showroomz.domain.member.creator.entity.CreatorWithdrawalRequest request) {
+        return showroomz.global.utils.KstDates.toKstDate(duePolicy.reviewDueAt(request.getRequestedAt()));
     }
 }

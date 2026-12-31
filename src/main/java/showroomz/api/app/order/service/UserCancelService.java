@@ -167,11 +167,12 @@ public class UserCancelService {
                 .phase(UserCancelDto.Phase.CANCELLED)
                 .phaseLabel("판매 취소")
                 .notices(List.of())
-                .decidedAt(group.getCancelledAt())
+                // 일부만 보낸 하위주문의 남은 상품 취소는 하위주문이 살아 있다 — 항목의 취소 시각(68 계획 · AH-15).
+                .decidedAt(group.getCancelledAt() != null ? group.getCancelledAt() : product.getCancelledAt())
                 .reasonLabel(group.getCancelReasonCode() != null ? group.getCancelReasonCode().getLabel() : "판매 취소")
                 .reasonDetail(group.getCancelReasonDetail())
                 .items(cancelled.stream().map(this::toItem).toList())
-                .refund(refundOf(order, task, goods + group.getDeliveryFee()))
+                .refund(refundOf(order, task, goods + (group.getCancelledAt() != null ? group.getDeliveryFee() : 0)))
                 .build();
     }
 

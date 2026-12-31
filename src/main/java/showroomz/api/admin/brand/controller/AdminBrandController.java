@@ -25,10 +25,13 @@ import showroomz.api.app.auth.entity.UserPrincipal;
 import showroomz.global.dto.PagingRequest;
 import showroomz.global.error.exception.BusinessException;
 import showroomz.global.error.exception.ErrorCode;
+import showroomz.global.privacy.PrivacyAccess;
+import showroomz.global.privacy.PrivacyTarget;
 
 @RestController
 @RequestMapping("/v1/admin/brands")
 @RequiredArgsConstructor
+@PrivacyAccess(value = PrivacyTarget.BRAND, id = "marketId")
 public class AdminBrandController implements AdminBrandControllerDocs {
 
     private final AdminBrandQueryService queries;
@@ -105,22 +108,6 @@ public class AdminBrandController implements AdminBrandControllerDocs {
     public AdminBrandDto.Memo createMemo(@PathVariable Long marketId, @Valid @RequestBody AdminBrandDto.MemoRequest request,
                                          @AuthenticationPrincipal UserPrincipal principal) {
         return memos.create(marketId, request.content(), operator(principal));
-    }
-
-    @Override
-    @PatchMapping("/{marketId}/memos/{memoId}")
-    public AdminBrandDto.Memo updateMemo(@PathVariable Long marketId, @PathVariable Long memoId,
-                                         @Valid @RequestBody AdminBrandDto.MemoRequest request,
-                                         @AuthenticationPrincipal UserPrincipal principal) {
-        return memos.update(marketId, memoId, request.content(), operator(principal));
-    }
-
-    @Override
-    @DeleteMapping("/{marketId}/memos/{memoId}")
-    public ResponseEntity<Void> deleteMemo(@PathVariable Long marketId, @PathVariable Long memoId,
-                                           @AuthenticationPrincipal UserPrincipal principal) {
-        memos.delete(marketId, memoId, operator(principal));
-        return ResponseEntity.noContent().build();
     }
 
     @Override

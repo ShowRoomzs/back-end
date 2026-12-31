@@ -89,8 +89,7 @@ public class Contract extends BaseTimeEntity {
     @Column(name = "fixed_fee_notice_agreed_at")
     private LocalDateTime fixedFeeNoticeAgreedAt;
 
-    @Column(name = "fixed_fee_paid_at")
-    private LocalDateTime fixedFeePaidAt;
+    // fixed_fee_paid_at 컬럼은 매핑하지 않는다 — 지급 기록 폐기(수정요청 J-6) · 옛 값은 DB 에만 남긴다.
 
     @Column(name = "content_feed_count")
     private Integer contentFeedCount;
@@ -135,6 +134,10 @@ public class Contract extends BaseTimeEntity {
     /** 샘플 구성(40자) — 제공 안 함이면 null. */
     @Column(name = "sample_composition", length = 40)
     private String sampleComposition;
+
+    /** 샘플 비용(원, 배송비 · 부가가치세 포함) — 0 무료 · 제공인데 null 이면 유료 금액을 아직 적지 않음. 정산에 넣지 않는다(결정 7-111). */
+    @Column(name = "sample_fee")
+    private Integer sampleFee;
 
     /** 「제안서에서 가져오기」의 근거 — 수락한 보낸 건(61 설계서 9절). 값은 사본에서 왔다. */
     @Column(name = "source_proposal_send_id")
@@ -362,13 +365,14 @@ public class Contract extends BaseTimeEntity {
 
     /**
      * 계약서 v1.4 · v1.5 새 칸(제8조③ 게시 유지 · 제12조 샘플 · 제9조 범위). 임시저장이라 비워 둘 수 있다.
-     * 샘플 「제공 안 함」이면 구성을, 2차 활용 불허면 범위를 지운다 — 계약서가 「—」로 찍는 값이라 남겨 둘 이유가 없다.
+     * 샘플 「제공 안 함」이면 구성 · 비용을, 2차 활용 불허면 범위를 지운다 — 계약서가 「—」로 찍는 값이라 남겨 둘 이유가 없다.
      */
     public void updateAgreementTerms(Integer postRetentionDays, Boolean sampleProvided, String sampleComposition,
-                                     String secondaryUseScope) {
+                                     Integer sampleFee, String secondaryUseScope) {
         this.postRetentionDays = postRetentionDays;
         this.sampleProvided = sampleProvided;
         this.sampleComposition = Boolean.FALSE.equals(sampleProvided) ? null : sampleComposition;
+        this.sampleFee = Boolean.TRUE.equals(sampleProvided) ? sampleFee : null;
         this.secondaryUseScope = Boolean.FALSE.equals(this.secondaryUseAllowed) ? null : secondaryUseScope;
     }
 
@@ -419,11 +423,6 @@ public class Contract extends BaseTimeEntity {
     /** 취소 결과 카드를 붙인 채널 — 요청자에서 서버가 유도한 값이다. 운영자가 고르지 않는다(36 설계 6절). */
     public void recordCancelRequestThread(Long threadId) {
         this.cancelRequestThreadId = threadId;
-    }
-
-    /** 고정 지급비 [지급 완료 기록](B5a) — 되돌리는 경로는 만들지 않는다(설계서 미결 #4). */
-    public void applyFixedFeePaid(LocalDateTime now) {
-        this.fixedFeePaidAt = now;
     }
 
     public boolean hasFixedFee() {

@@ -6,11 +6,11 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import showroomz.api.admin.groupbuy.service.AdminSuspensionSchedule;
 import showroomz.api.admin.metrics.service.MetricsPeriodResolver;
-import showroomz.api.admin.metrics.type.MetricsPreset;
-import showroomz.api.admin.metrics.type.MetricsUnit;
+import showroomz.api.admin.metrics.type.MetricsPeriodType;
 import showroomz.domain.member.common.service.SanctionTermPolicy;
 import showroomz.domain.notification.service.NotificationSchedule;
 import showroomz.domain.order.service.BusinessDayCalculator;
+import showroomz.global.config.properties.AdminProperties;
 import showroomz.global.config.properties.GroupBuyProperties;
 import showroomz.global.config.properties.MemberProperties;
 import showroomz.global.config.properties.NotificationProperties;
@@ -18,7 +18,6 @@ import showroomz.global.config.properties.NotificationProperties;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
-import java.util.List;
 import java.util.TimeZone;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -95,27 +94,15 @@ class KstDeadlineUtcTest {
     }
 
     @Test
-    @DisplayName("운영 지표 기간 — 「오늘」은 한국 0시부터 · 일 버킷 경계 · 라벨은 한국 날짜")
+    @DisplayName("운영 지표 기간 — 「어제」는 한국 날짜로 정한다(UTC 로는 아직 전날인 아침에도)")
     void metricsPeriod() {
-        MetricsPeriodResolver resolver = new MetricsPeriodResolver();
+        MetricsPeriodResolver resolver = new MetricsPeriodResolver(new AdminProperties());
         LocalDateTime now = utc("2026-10-27T23:00:00"); // KST 10-28 08:00
 
-        MetricsPeriodResolver.Resolved today = resolver.resolve(MetricsPreset.TODAY, null, null, now);
-        assertThat(today.from()).isEqualTo(utc("2026-10-27T15:00:00"));
-        assertThat(today.to()).isEqualTo(now);
-        assertThat(today.label()).isEqualTo("오늘 00:00 ~ 08:00");
-
-        MetricsPeriodResolver.Resolved week = resolver.resolve(MetricsPreset.D7, null, null, now);
-        assertThat(week.from()).isEqualTo(utc("2026-10-20T15:00:00"));
-        assertThat(week.to()).isEqualTo(utc("2026-10-27T15:00:00"));
-        assertThat(week.label()).isEqualTo("10.21 ~ 10.27 (7일)");
-
-        List<LocalDateTime[]> days = MetricsPeriodResolver.buckets(week.from(), week.to(), MetricsUnit.DAY);
-        assertThat(days).hasSize(7);
-        assertThat(days.get(0)[0]).isEqualTo(utc("2026-10-20T15:00:00"));
-        assertThat(days.get(0)[1]).isEqualTo(utc("2026-10-21T15:00:00"));
-        assertThat(MetricsPeriodResolver.bucketLabel(days.get(0)[0], MetricsUnit.DAY)).isEqualTo("10.21");
-        assertThat(MetricsPeriodResolver.bucketLabel(utc("2026-10-27T15:00:00"), MetricsUnit.HOUR)).isEqualTo("0시");
+        MetricsPeriodResolver.Resolved month = resolver.resolve(MetricsPeriodType.MONTH, null, null, null, now);
+        assertThat(month.yesterday()).isEqualTo(LocalDate.of(2026, 10, 27));
+        assertThat(month.current().end()).isEqualTo(LocalDate.of(2026, 10, 27));
+        assertThat(month.compare().end()).isEqualTo(LocalDate.of(2026, 9, 27));
     }
 
     @Test

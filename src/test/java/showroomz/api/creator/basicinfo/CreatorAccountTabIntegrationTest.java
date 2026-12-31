@@ -85,7 +85,7 @@ class CreatorAccountTabIntegrationTest extends SettlementTestSupport {
                 .andExpect(jsonPath("$.withdrawal.state").value("BLOCKED"))
                 .andExpect(jsonPath("$.withdrawal.satisfiedCount").value(0))
                 .andExpect(jsonPath("$.withdrawal.totalCount").value(3))
-                .andExpect(jsonPath("$.withdrawal.approvalDueBusinessDays").value(5))
+                .andExpect(jsonPath("$.withdrawal.approvalDueBusinessDays").value(3))
                 .andExpect(jsonPath("$.withdrawal.conditions[0].code").value("UNFINISHED_GROUP_BUYS"))
                 .andExpect(jsonPath("$.withdrawal.conditions[0].count").value(1))
                 .andExpect(jsonPath("$.withdrawal.conditions[0].breakdown.length()").value(1))
@@ -247,14 +247,14 @@ class CreatorAccountTabIntegrationTest extends SettlementTestSupport {
     }
 
     @Test
-    @DisplayName("[WD-01 · WD-04] 내역 키 전수 · 코드 순서 — 공구 4상태 · 계약 서명 진행중 · 체결 처리 대기 · 분배 실패 · 남의 데이터는 세지 않는다")
+    @DisplayName("[WD-01 · WD-04] 내역 키 전수 · 코드 순서 — 공구 4상태 · 계약 서명 진행중 · 체결 처리 대기 · 지급 실패 · 남의 데이터는 세지 않는다")
     void breakdownKeysInOrder() throws Exception {
         seedIn(GroupBuyStatus.PREPARING);
         seedIn(GroupBuyStatus.READY);
         seedIn(GroupBuyStatus.SUSPENSION_SCHEDULED);
         draftContractIn("SIGNING");
         draftContractIn("CONCLUSION_PENDING");
-        seedSettlement("분배 실패 공구", 1_000_000, SettlementStatus.PAYOUT_FAILED);
+        seedSettlement("지급 실패 공구", 1_000_000, SettlementStatus.PAYOUT_FAILED);
         seed(brand, createCreator("다른_쇼룸", "other"), "남의 공구",
                 LocalDateTime.now().minusDays(1), LocalDateTime.now().plusDays(5));
 
@@ -320,7 +320,7 @@ class CreatorAccountTabIntegrationTest extends SettlementTestSupport {
     }
 
     @Test
-    @DisplayName("[WD-08] 처리 기한 — 2026-10-02(금) 신청 · 10.05 · 10.09 공휴일 · 주말을 건너 +5영업일 = 10.13(화)")
+    @DisplayName("[WD-08] 처리 기한 — 2026-10-02(금) 신청 · 10.05 공휴일 · 주말을 건너 +3영업일 = 10.08(목) (1226 AF-3)")
     void dueDateSkipsHolidays() {
         moveTo(groupBuy.getId(), GroupBuyStatus.ENDED);
         fixHolidays();
@@ -328,7 +328,7 @@ class CreatorAccountTabIntegrationTest extends SettlementTestSupport {
         CreatorWithdrawalRequest saved = withdrawalService.request(creator.getId(), "활동 중단",
                 LocalDateTime.of(2026, 10, 2, 14, 0));
 
-        assertThat(saved.getDueDate()).isEqualTo(LocalDate.of(2026, 10, 13));
+        assertThat(saved.getDueDate()).isEqualTo(LocalDate.of(2026, 10, 8));
     }
 
     @Test
@@ -398,7 +398,7 @@ class CreatorAccountTabIntegrationTest extends SettlementTestSupport {
     }
 
     @Test
-    @DisplayName("[EM-03 · EM-04] 길이 초과 400 · 다른 인플루언서와 같은 주소도 저장(중복 검사 없음) · 처리 이력은 남기지 않는다")
+    @DisplayName("[EM-03 · EM-04] 길이 초과 400 · 다른 인플루언서와 같은 주소도 저장(중복 검사 없음) · 바뀌면 처리 이력 1건(1226 AF-13)")
     void businessEmailLengthAndSideEffects() throws Exception {
         String before = reloadCreator().getBusinessEmail();
         patchEmail("a".repeat(65) + "@brand.com").andExpect(status().isBadRequest());
@@ -409,7 +409,7 @@ class CreatorAccountTabIntegrationTest extends SettlementTestSupport {
         int histories = adminEvents().size();
         patchEmail(other.getBusinessEmail()).andExpect(status().isOk());
         assertThat(reloadCreator().getBusinessEmail()).isEqualTo(other.getBusinessEmail());
-        assertThat(adminEvents()).hasSize(histories);
+        assertThat(adminEvents()).hasSize(histories + 1);
     }
 
     @Test

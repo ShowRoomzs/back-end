@@ -1,11 +1,13 @@
 package showroomz.domain.proposal.service;
 
+import showroomz.domain.common.type.SampleFeeType;
 import showroomz.domain.proposal.entity.Proposal;
-import showroomz.domain.proposal.entity.ProposalItem;
+import showroomz.domain.proposal.type.ProposalReplyDeadlineType;
+import showroomz.domain.proposal.type.ProposalSampleType;
 
 import java.util.List;
 
-/** 원본 → 폼(상세 · 복제 폼). 브랜드 소개는 원본에 없다(프로필 값 · 0-8) — 폼의 brandIntro 는 늘 null. */
+/** 원본 → 폼(상세 · 복제 폼). */
 public final class ProposalForms {
 
     public static final String COPY_SUFFIX = " 사본";
@@ -14,38 +16,28 @@ public final class ProposalForms {
     }
 
     public static ProposalForm of(Proposal p) {
-        List<ProposalForm.Item> items = p.getItems().stream()
-                .map(i -> new ProposalForm.Item(i.getProductId(), i.getGroupBuyPrice(), i.getRewardRate(), features(i)))
-                .toList();
-        return new ProposalForm(p.getVersion(), p.getTitle(), p.getReplyDays(), p.getContactName(), p.getContactEmail(),
-                p.getContactPhone(), p.isContactPhoneVisible(), null, null, p.getAchievements(), items, p.isPriceNegotiable(),
-                p.getConsumerBenefit(), p.getFixedFeeAmount(), p.getPeriodType(), p.getPeriodStartDate(), p.getPeriodEndDate(),
-                p.getPeriodDays(), p.isPeriodNegotiable(), p.getSampleType(), p.getSampleComposition(),
-                p.getSchedSampleOffsetDays(), p.getSchedDraftDaysBefore(), p.getSchedContractDaysBefore(),
-                p.getContentFeedCount(), p.getContentReelsCount(), p.getContentStoryCount(), p.getPostTiming(),
-                p.getTeaserStory(), p.getPostRetentionDays(), p.getHighlights(), p.getMustInclude(), p.getAvoidExpressions(),
-                p.isPreReview(), p.getRevisionCount(), p.getPriceDisclosure(), p.isSecondaryUse(), p.getSecondaryUseMonths(),
-                p.getPreparedQuantity(), p.getNote());
+        return of(p, p.getVersion(), p.getTitle(), p.getPeriodText());
     }
 
-    /** 복제 폼(7-1) — 저장하지 않는다. 제목 「{제목} 사본」(30자에서 자름) · 공구 기간 비움 · 버전 없음. */
+    /** 복제 폼(7-1) — 저장하지 않는다. 제목 「{제목} 사본」(30자에서 자름) · 희망 공구 기간 비움 · 버전 없음. */
     public static ProposalForm duplicateOf(Proposal p) {
-        ProposalForm f = of(p);
         String title = p.getTitle() + COPY_SUFFIX;
         if (title.length() > ProposalValidator.TITLE_MAX) {
             title = title.substring(0, ProposalValidator.TITLE_MAX);
         }
-        return new ProposalForm(null, title, f.replyDays(), f.contactName(), f.contactEmail(), f.contactPhone(),
-                f.contactPhoneVisible(), null, null, f.achievements(), f.items(), f.priceNegotiable(), f.consumerBenefit(),
-                f.fixedFeeAmount(), f.periodType(), null, null, null, f.periodNegotiable(), f.sampleType(),
-                f.sampleComposition(), f.schedSampleOffsetDays(), f.schedDraftDaysBefore(), f.schedContractDaysBefore(),
-                f.contentFeedCount(), f.contentReelsCount(), f.contentStoryCount(), f.postTiming(), f.teaserStory(),
-                f.postRetentionDays(), f.highlights(), f.mustInclude(), f.avoidExpressions(), f.preReview(), f.revisionCount(),
-                f.priceDisclosure(), f.secondaryUse(), f.secondaryUseMonths(), f.preparedQuantity(), f.note());
+        return of(p, null, title, null);
     }
 
-    private static List<String> features(ProposalItem i) {
-        List<String> f = i.getFeatures();
-        return f.isEmpty() ? null : f;
+    private static ProposalForm of(Proposal p, Long version, String title, String periodText) {
+        List<ProposalForm.Item> items = p.getItems().stream()
+                .map(i -> new ProposalForm.Item(i.getProductId(), i.getGroupBuyPrice(), i.getRewardRate(), i.getIntroduction()))
+                .toList();
+        return new ProposalForm(version, title,
+                p.isReplyUntilClosed() ? ProposalReplyDeadlineType.UNTIL_LINK_CLOSED : ProposalReplyDeadlineType.DAYS,
+                p.getReplyDays(), p.getContactName(), p.getContactEmail(), p.getContactPhone(), p.isContactPhoneVisible(),
+                p.getBrandIntro(), p.getAchievements(), items, p.isPriceNegotiable(), p.getConsumerBenefit(),
+                p.getFixedFeeAmount(), periodText, p.isPeriodNegotiable(), p.getSaleMethod(), p.getSampleType(),
+                p.getSampleComposition(), p.getSampleType() == ProposalSampleType.NONE ? null : SampleFeeType.of(p.getSampleFee()),
+                p.getSampleFee(), p.getPreparedQuantity(), p.getNote());
     }
 }

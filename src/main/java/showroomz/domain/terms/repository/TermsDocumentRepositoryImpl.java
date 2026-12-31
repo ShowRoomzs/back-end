@@ -13,6 +13,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.support.PageableExecutionUtils;
 import showroomz.domain.terms.entity.TermsDocument;
+import showroomz.domain.terms.type.TermsDocumentKey;
 import showroomz.domain.terms.type.TermsType;
 import showroomz.domain.terms.type.TermsVersionStatus;
 
@@ -115,12 +116,23 @@ public class TermsDocumentRepositoryImpl implements TermsDocumentRepositoryCusto
                 .exists();
     }
 
-    /** 유형(탭 순서) → 등록 순. 목록에 정렬 컨트롤을 두지 않으므로 순서를 고정한다 (기획 §21-3) */
+    /** 고정 문서 8개의 화면 순서(68 계획 · AJ-41) → 8개 밖의 옛 문서는 유형 · 등록 순으로 끝에. */
     private OrderSpecifier<?>[] defaultOrder() {
         return new OrderSpecifier<?>[]{
+                keyOrder().asc(),
                 typeOrder().asc(),
                 termsDocument.id.asc()
         };
+    }
+
+    private NumberExpression<Integer> keyOrder() {
+        TermsDocumentKey[] keys = TermsDocumentKey.values();
+        CaseBuilder.Cases<Integer, NumberExpression<Integer>> cases =
+                new CaseBuilder().when(termsDocument.documentKey.eq(keys[0])).then(0);
+        for (int i = 1; i < keys.length; i++) {
+            cases = cases.when(termsDocument.documentKey.eq(keys[i])).then(i);
+        }
+        return cases.otherwise(keys.length);
     }
 
     /** 유형은 enum 이름으로 저장되므로 선언 순서를 SQL 정렬 값으로 환산한다 */

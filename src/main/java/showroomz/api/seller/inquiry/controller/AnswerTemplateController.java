@@ -1,6 +1,6 @@
 package showroomz.api.seller.inquiry.controller;
 
-import io.swagger.v3.oas.annotations.Hidden;
+import showroomz.api.seller.inquiry.dto.AnswerTemplateListResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -25,7 +25,6 @@ import showroomz.api.seller.inquiry.dto.AnswerTemplateRegisterResponse;
 import showroomz.api.seller.inquiry.dto.AnswerTemplateUpdateRequest;
 import showroomz.api.seller.inquiry.service.AnswerTemplateService;
 import showroomz.domain.inquiry.type.ProductInquiryType;
-import showroomz.global.dto.PageResponse;
 import showroomz.global.dto.PagingRequest;
 import showroomz.global.error.exception.BusinessException;
 import showroomz.global.error.exception.ErrorCode;
@@ -33,8 +32,6 @@ import showroomz.global.error.exception.ErrorCode;
 @RestController
 @RequestMapping("/v1/seller/answer-templates")
 @RequiredArgsConstructor
-// [기획 제외] 보류된 기능 — 신규 작업/리팩터링 대상 아님. 상세: CLAUDE.md
-@Hidden
 public class AnswerTemplateController implements AnswerTemplateControllerDocs {
 
     private final AnswerTemplateService answerTemplateService;
@@ -50,13 +47,12 @@ public class AnswerTemplateController implements AnswerTemplateControllerDocs {
 
     @Override
     @GetMapping
-    public ResponseEntity<PageResponse<AnswerTemplateDto>> getTemplates(
-            @RequestParam(value = "includeInactive", required = false, defaultValue = "false") Boolean includeInactive,
+    public ResponseEntity<AnswerTemplateListResponse> getTemplates(
             @RequestParam(value = "category", required = false) ProductInquiryType category,
             @RequestParam(value = "keyword", required = false) String keyword,
             @ModelAttribute PagingRequest pagingRequest) {
         String sellerEmail = getCurrentSellerEmail();
-        PageResponse<AnswerTemplateDto> response = answerTemplateService.getTemplates(sellerEmail, includeInactive, category, keyword, pagingRequest);
+        AnswerTemplateListResponse response = answerTemplateService.getTemplates(sellerEmail, category, keyword, pagingRequest);
         return ResponseEntity.ok(response);
     }
 

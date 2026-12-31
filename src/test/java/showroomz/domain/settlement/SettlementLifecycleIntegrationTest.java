@@ -172,7 +172,7 @@ class SettlementLifecycleIntegrationTest extends SettlementTestSupport {
 
         LocalDateTime payAt = PAYOUT_DUE.atTime(10, 0);
         payoutService.distribute(s.getId(), PAYOUT_DUE, payAt);
-        // 인플루언서 계좌가 없다 — 게이트웨이를 부르지 않고 분배 실패로.
+        // 인플루언서 계좌가 없다 — 게이트웨이를 부르지 않고 지급 실패로.
         assertThat(payout(s.getId(), SettlementPayee.CREATOR).getFailCode()).isEqualTo("ACCOUNT_MISSING");
         // 묶음 지급 — 브랜드 묶음 1건만 올라간다(플랫폼 몫은 묶지 않고 바로 지급 완료 · 60 이니시스 전환 계획서 4-1).
         assertThat(payoutGateway.groupCalls()).singleElement()
@@ -180,7 +180,7 @@ class SettlementLifecycleIntegrationTest extends SettlementTestSupport {
         assertThat(payout(s.getId(), SettlementPayee.PLATFORM).getStatus()).isEqualTo(PayoutStatus.PAID);
         assertThat(settlement(s.getId()).getStatus()).isEqualTo(SettlementStatus.PAYOUT_FAILED);
 
-        // 계좌를 등록하고 실패 행을 다시 예정으로 돌리면(재분배는 단계 6 의 어드민 API) 다음 지급에서 끝난다.
+        // 계좌를 등록하고 실패 행을 다시 예정으로 돌리면(재지급은 단계 6 의 어드민 API) 다음 지급에서 끝난다.
         registerCreatorAccount();
         Long creatorPayoutId = payout(s.getId(), SettlementPayee.CREATOR).getId();
         jdbc.update("UPDATE settlement_payout SET status = 'SCHEDULED', due_date = ? WHERE payout_id = ?",
@@ -268,7 +268,7 @@ class SettlementLifecycleIntegrationTest extends SettlementTestSupport {
         assertThat(payoutsOf(s.getId())).extracting(SettlementPayout::getPayee, SettlementPayout::getStatus,
                         SettlementPayout::getAmount)
                 .containsExactly(
-                        tuple(SettlementPayee.BRAND, PayoutStatus.SCHEDULED, after.getBrandPayoutAmount()),
+                        tuple(SettlementPayee.BRAND, PayoutStatus.SCHEDULED, after.getBrandDepositAmount()),
                         tuple(SettlementPayee.CREATOR, PayoutStatus.SCHEDULED, after.getCreatorPayoutAmount()),
                         tuple(SettlementPayee.PLATFORM, PayoutStatus.SCHEDULED, after.getPlatformShareAmount()));
         // 확정일(금) + 3영업일 = 수요일

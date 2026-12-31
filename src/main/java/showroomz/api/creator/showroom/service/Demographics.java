@@ -28,6 +28,10 @@ public final class Demographics {
 
     public static final List<String> AGE_LABELS = List.of("18–24세", "25–34세", "35–44세", "45세 이상", UNKNOWN_LABEL);
 
+    /** 쇼룸 현황만 25–34세를 둘로 나눈다(1226 AK-13). 게시물 인사이트 · 성과는 이미 쌓인 일별 집계가 있어 {@link #AGE_LABELS} 그대로다. */
+    public static final List<String> SHOWROOM_AGE_LABELS =
+            List.of("18–24세", "25–29세", "30–34세", "35–44세", "45세 이상", UNKNOWN_LABEL);
+
     public static final List<String> GENDER_LABELS = List.of("여성", "남성", UNKNOWN_LABEL);
 
     private Demographics() {
@@ -53,6 +57,15 @@ public final class Demographics {
         } catch (DateTimeParseException e) {
             return UNKNOWN_LABEL;
         }
+    }
+
+    /** 쇼룸 현황 연령대 — 25–34세만 다시 나누고 나머지는 {@link #ageGroupOf} 와 같다. */
+    public static String showroomAgeGroupOf(String birthday, LocalDate today) {
+        String label = ageGroupOf(birthday, today);
+        if (!"25–34세".equals(label)) {
+            return label;
+        }
+        return Period.between(LocalDate.parse(birthday), today).getYears() <= 29 ? "25–29세" : "30–34세";
     }
 
     public static String genderLabelOf(String gender) {

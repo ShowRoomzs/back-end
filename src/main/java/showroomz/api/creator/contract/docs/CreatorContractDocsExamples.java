@@ -57,7 +57,7 @@ final class CreatorContractDocsExamples {
                              "salePrice": 28000, "brandSupplyQuantity": 200},
                             {"variantId": 302, "variantName": "2개 세트", "regularPrice": 65000, "optionExtraPrice": 30000,
                              "salePrice": 58000, "brandSupplyQuantity": 100}]}],
-              "fixedFee": {"amount": 1200000, "trigger": "POST_REGISTERED", "triggerLabel": "공구 게시물 등록 후", "paymentState": "NOT_YET"},
+              "fixedFee": {"amount": 1200000, "trigger": "POST_REGISTERED", "triggerLabel": "공구 게시물 등록 후"},
               "settlement": {"platformFeeRate": 2, "pgFeeRate": null, "withholdingType": null, "withholdingLabel": null},
               "closure": {"closedAt": null, "actorType": null, "reasonCode": null, "reasonLabel": null, "memo": null},
               "groupBuy": {"groupBuyId": null, "awaitingBrandCreation": false},

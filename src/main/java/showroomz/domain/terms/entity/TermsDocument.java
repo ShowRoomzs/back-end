@@ -15,6 +15,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import showroomz.domain.common.BaseTimeEntity;
+import showroomz.domain.terms.type.TermsDocumentKey;
 import showroomz.domain.terms.type.TermsTarget;
 import showroomz.domain.terms.type.TermsType;
 
@@ -31,8 +32,7 @@ import showroomz.domain.terms.type.TermsType;
 @Table(
         name = "TERMS_DOCUMENT",
         uniqueConstraints = {
-                // 마케팅 동의는 대상별로 같은 이름의 문서를 따로 둔다 — 이름만으로는 중복을 가릴 수 없다 (기획 §21-2)
-                @UniqueConstraint(name = "uk_terms_document_name_target", columnNames = {"NAME", "TARGET"})
+                @UniqueConstraint(name = "uk_terms_document_key", columnNames = "document_key")
         },
         indexes = {
                 // 목록은 유형 탭 + 문서명 검색이다 (기획 §21-3)
@@ -45,6 +45,11 @@ public class TermsDocument extends BaseTimeEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "TERMS_DOCUMENT_ID")
     private Long id;
+
+    /** 고정 문서 8개의 구분값(68 계획 · AJ-41) — 8개 밖의 옛 문서는 null 이고 어드민 목록 끝에 남는다. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "document_key", length = 40, updatable = false)
+    private TermsDocumentKey documentKey;
 
     @Column(name = "NAME", nullable = false, length = 100)
     private String name;
@@ -75,6 +80,13 @@ public class TermsDocument extends BaseTimeEntity {
 
     @Column(name = "REGISTERED_BY")
     private Long registeredBy;
+
+    /** 고정 문서 — 운영에서는 V278 이 만든다. */
+    public static TermsDocument of(TermsDocumentKey key) {
+        TermsDocument document = new TermsDocument(key.getDocumentName(), key.getType(), key.getTarget(), null);
+        document.documentKey = key;
+        return document;
+    }
 
     @Builder
     public TermsDocument(String name, TermsType type, TermsTarget target, Long registeredBy) {

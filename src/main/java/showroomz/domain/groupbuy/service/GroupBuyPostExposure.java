@@ -61,7 +61,8 @@ public class GroupBuyPostExposure {
     public static boolean sync(GroupBuy groupBuy, GroupBuyPost groupBuyPost, LocalDateTime now) {
         Post post = groupBuyPost.getPost();
         PostStatus target = isPublished(groupBuy, groupBuyPost, now) ? PostStatus.PUBLISHED : PostStatus.DRAFT;
-        if (post.getStatus() == target) {
+        // 탈퇴한 인플루언서의 게시물은 비공개로 끝난다(AF-16) — 투영이 되살리지 않는다.
+        if (post.getStatus() == target || post.getStatus() == PostStatus.PRIVATE) {
             return false;
         }
         post.changeGroupBuyExposure(target, now);

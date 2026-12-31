@@ -7,7 +7,7 @@ package showroomz.api.admin.settlement.docs;
  * <ul>
  *   <li>{@code STL-2609-006}(id 26) — 데일리랩 × 소연 쇼룸(비사업자) · 자동 확정 · 지급 예정. 설계서 더미(5,480,000) 그대로</li>
  *   <li>{@code STL-2610-002}(id 29) — 데일리랩 × 민지의 뷰티룸(사업자) · 조정 협의(브랜드 요청 270,000 → 인플루언서 282,000)</li>
- *   <li>{@code STL-2609-004}(id 24) — 벨라코스 × 하늘의 화장대(비사업자) · 브랜드 행 분배 실패(예금주 불일치)</li>
+ *   <li>{@code STL-2609-004}(id 24) — 벨라코스 × 하늘의 화장대(비사업자) · 브랜드 행 지급 실패(예금주 불일치)</li>
  *   <li>{@code STL-2609-005}(id 25) — 데일리랩 × 지우 스타일(사업자) · 인플루언서 세금계산서 확인 대기 · 인플루언서 몫 지급 보류</li>
  * </ul>
  *
@@ -52,7 +52,7 @@ final class AdminSettlementDocsExamples {
                   "marketId": 25, "brandName": "벨라코스", "creatorId": 19, "showroomName": "하늘의 화장대", "creatorBusinessType": "INDIVIDUAL",
                   "periodStartAt": "2026-09-08T00:00:00", "periodEndAt": "2026-09-14T23:59:59",
                   "confirmedSalesAmount": 1280000, "brandPayoutAmount": 1100800, "creatorPayoutAmount": 123776,
-                  "status": "PAYOUT_FAILED", "statusLabel": "분배 실패", "statusTone": "DANGER",
+                  "status": "PAYOUT_FAILED", "statusLabel": "지급 실패", "statusTone": "DANGER",
                   "scheduleAt": "2026-10-07T10:00:12", "scheduleKind": "FAILED_AT"
                 },
                 {
@@ -100,7 +100,7 @@ final class AdminSettlementDocsExamples {
                   "marketId": 25, "brandName": "벨라코스", "creatorId": 19, "showroomName": "하늘의 화장대", "creatorBusinessType": "INDIVIDUAL",
                   "periodStartAt": "2026-09-08T00:00:00", "periodEndAt": "2026-09-14T23:59:59",
                   "confirmedSalesAmount": 1280000, "brandPayoutAmount": 1100800, "creatorPayoutAmount": 123776,
-                  "status": "PAYOUT_FAILED", "statusLabel": "분배 실패", "statusTone": "DANGER",
+                  "status": "PAYOUT_FAILED", "statusLabel": "지급 실패", "statusTone": "DANGER",
                   "scheduleAt": "2026-10-07T10:00:12", "scheduleKind": "FAILED_AT"
                 }
               ],
@@ -116,13 +116,13 @@ final class AdminSettlementDocsExamples {
                 {
                   "documentId": 61, "settlementId": 24, "settlementNumber": "STL-2609-004", "groupBuyTitle": "산뜻 선크림 공구",
                   "counterpartyName": "벨라코스", "creatorBusinessType": "INDIVIDUAL",
-                  "type": "BRAND_TAX_INVOICE", "typeLabel": "브랜드 세금계산서", "direction": "플랫폼 → 브랜드",
+                  "type": "BRAND_TAX_INVOICE", "typeLabel": "수수료 세금계산서", "direction": "플랫폼 → 브랜드",
                   "inputAt": null, "dueAt": "2026-11-10", "status": "PENDING_ISSUE", "statusLabel": "발행 대기", "payoutImpact": "NONE", "submitOverdue": false
                 },
                 {
                   "documentId": 64, "settlementId": 26, "settlementNumber": "STL-2609-006", "groupBuyTitle": "여름 수분 세럼 공구",
                   "counterpartyName": "데일리랩", "creatorBusinessType": "INDIVIDUAL",
-                  "type": "BRAND_TAX_INVOICE", "typeLabel": "브랜드 세금계산서", "direction": "플랫폼 → 브랜드",
+                  "type": "BRAND_TAX_INVOICE", "typeLabel": "수수료 세금계산서", "direction": "플랫폼 → 브랜드",
                   "inputAt": null, "dueAt": "2026-11-10", "status": "PENDING_ISSUE", "statusLabel": "발행 대기", "payoutImpact": "NONE"
                 },
                 {
@@ -186,6 +186,7 @@ final class AdminSettlementDocsExamples {
     static final String SUMMARY = """
             {
               "tabCounts": {"ALL": 12, "REVIEWING": 2, "ADJUSTING": 1, "PAYOUT_FAILED": 1, "EVIDENCE": 4, "CASH_RECEIPT_OVERDUE": 1, "CLAWBACK": 2},
+              "viewCounts": {"TODO": 5, "UPCOMING": 6, "PAID": 6, "CLAWBACK": 2},
               "gnbBadge": 5
             }
             """;
@@ -224,13 +225,13 @@ final class AdminSettlementDocsExamples {
                 "rows": [
                   {
                     "payoutId": 76, "payee": "BRAND", "payeeLabel": "브랜드", "payeeName": "데일리랩", "amount": 4712800,
-                    "bankName": "국민은행", "accountNumber": "123401-04-567890", "accountHolder": "주식회사 데일리랩", "accountSource": "CURRENT_PROFILE",
+                    "bankName": "국민은행", "accountNumber": "******-**-**7890", "accountHolder": "주식회사 데일리랩", "accountSource": "CURRENT_PROFILE",
                     "status": "SCHEDULED", "statusLabel": "지급 예정", "statusTone": "NEUTRAL", "dueDate": "2026-10-12",
                     "requestedAt": null, "paidAt": null, "failedAt": null, "failCode": null, "failReason": null, "pgReference": null, "attempt": 0
                   },
                   {
                     "payoutId": 77, "payee": "CREATOR", "payeeLabel": "인플루언서", "payeeName": "소연 쇼룸", "amount": 529916,
-                    "bankName": "카카오뱅크", "accountNumber": "3333-05-1234567", "accountHolder": "이소연", "accountSource": "CURRENT_PROFILE",
+                    "bankName": "카카오뱅크", "accountNumber": "****-**-***4567", "accountHolder": "이소연", "accountSource": "CURRENT_PROFILE",
                     "status": "SCHEDULED", "statusLabel": "지급 예정", "statusTone": "NEUTRAL", "dueDate": "2026-10-12",
                     "requestedAt": null, "paidAt": null, "failedAt": null, "failCode": null, "failReason": null, "pgReference": null, "attempt": 0
                   },
@@ -247,10 +248,11 @@ final class AdminSettlementDocsExamples {
             """;
 
     private static final String A_TAX_PENDING = """
+              "unmask": {"allowed": true, "unmasked": false, "operatorName": null, "unmaskedAt": null, "expiresAt": null, "remainingSeconds": null},
               "taxDocuments": [
                 {
-                  "documentId": 64, "type": "BRAND_TAX_INVOICE", "typeLabel": "브랜드 세금계산서", "direction": "플랫폼 → 브랜드",
-                  "counterpartyName": "주식회사 데일리랩", "supplyAmount": 548000, "vatAmount": 54800, "totalAmount": 602800,
+                  "documentId": 64, "type": "BRAND_TAX_INVOICE", "typeLabel": "수수료 세금계산서", "direction": "플랫폼 → 브랜드",
+                  "counterpartyName": "주식회사 데일리랩", "supplyAmount": 149454, "vatAmount": 14946, "totalAmount": 164400,
                   "status": "PENDING_ISSUE", "statusLabel": "발행 대기", "approvalNumber": null, "issuedDate": null, "dueDate": "2026-11-10",
                   "submittedAt": null, "verifiedAt": null, "rejectReason": null, "rejectReasonLabel": null, "fileName": null,
                   "actions": {"canVerify": false, "canRegister": true}
@@ -259,10 +261,11 @@ final class AdminSettlementDocsExamples {
             """;
 
     private static final String A_TAX_ISSUED = """
+              "unmask": {"allowed": true, "unmasked": false, "operatorName": null, "unmaskedAt": null, "expiresAt": null, "remainingSeconds": null},
               "taxDocuments": [
                 {
-                  "documentId": 64, "type": "BRAND_TAX_INVOICE", "typeLabel": "브랜드 세금계산서", "direction": "플랫폼 → 브랜드",
-                  "counterpartyName": "주식회사 데일리랩", "supplyAmount": 548000, "vatAmount": 54800, "totalAmount": 602800,
+                  "documentId": 64, "type": "BRAND_TAX_INVOICE", "typeLabel": "수수료 세금계산서", "direction": "플랫폼 → 브랜드",
+                  "counterpartyName": "주식회사 데일리랩", "supplyAmount": 149454, "vatAmount": 14946, "totalAmount": 164400,
                   "status": "ISSUED", "statusLabel": "발행 완료", "approvalNumber": "20261010-********-****5920",
                   "issuedDate": "2026-10-10", "dueDate": "2026-11-10",
                   "submittedAt": null, "verifiedAt": null, "rejectReason": null, "rejectReasonLabel": null,
@@ -334,13 +337,13 @@ final class AdminSettlementDocsExamples {
             """;
 
     private static final String A_HISTORY_ISSUED = """
-                {"eventType": "BRAND_INVOICE_ISSUED", "label": "브랜드 세금계산서 발행본 등록", "actorType": "ADMIN", "actorLabel": "김운영",
-                 "detail": "브랜드 세금계산서 발행본 등록 · 발행일 2026-10-10", "occurredAt": "2026-10-10T11:00:00"},
+                {"eventType": "BRAND_INVOICE_ISSUED", "label": "수수료 세금계산서 발행본 등록", "actorType": "ADMIN", "actorLabel": "김운영",
+                 "detail": "수수료 세금계산서 발행본 등록 · 발행일 2026-10-10", "occurredAt": "2026-10-10T11:00:00"},
             """;
 
     private static final String A_HISTORY = """
                 {"eventType": "TAX_INVOICE_REQUESTED", "label": "세금계산서 발행 요청", "actorType": "SYSTEM", "actorLabel": "시스템",
-                 "detail": "브랜드 세금계산서 발행 대기 · 기한 11.10", "occurredAt": "2026-10-06T00:00:00"},
+                 "detail": "수수료 세금계산서 발행 대기 · 기한 11.10", "occurredAt": "2026-10-06T00:00:00"},
                 {"eventType": "AUTO_CONFIRMED", "label": "자동 확정", "actorType": "SYSTEM", "actorLabel": "시스템",
                  "detail": "자동 확정 10.06 + 3영업일 · 10.09 한글날 제외", "occurredAt": "2026-10-06T00:00:00"},
                 {"eventType": "CREATED", "label": "정산 생성 · 금액 공개", "actorType": "SYSTEM", "actorLabel": "시스템",
@@ -428,6 +431,7 @@ final class AdminSettlementDocsExamples {
             """ + B_ADJUSTMENT + """
             ,
               "payouts": null,
+              "unmask": {"allowed": true, "unmasked": false, "operatorName": null, "unmaskedAt": null, "expiresAt": null, "remainingSeconds": null},
               "taxDocuments": [],
               "fixedFee": {"contractId": 61, "amount": null, "trigger": null, "triggerLabel": null},
               "items": {
@@ -488,12 +492,12 @@ final class AdminSettlementDocsExamples {
             }
             """;
 
-    // ── 07b 상세 — STL-2609-004 분배 실패 · 재분배 ─────────────────────────────
+    // ── 07b 상세 — STL-2609-004 지급 실패 · 재지급 ─────────────────────────────
 
     private static final String C_TOP_FAILED = """
             {
               "settlementId": 24, "settlementNumber": "STL-2609-004",
-              "status": "PAYOUT_FAILED", "statusLabel": "분배 실패", "statusTone": "DANGER",
+              "status": "PAYOUT_FAILED", "statusLabel": "지급 실패", "statusTone": "DANGER",
             """;
 
     private static final String C_TOP_RETRIED = """
@@ -532,7 +536,7 @@ final class AdminSettlementDocsExamples {
     private static final String C_PAYOUTS_OTHERS = """
                   {
                     "payoutId": 71, "payee": "CREATOR", "payeeLabel": "인플루언서", "payeeName": "하늘의 화장대", "amount": 123776,
-                    "bankName": "토스뱅크", "accountNumber": "1000-2345-6789", "accountHolder": "정하늘", "accountSource": "SNAPSHOT",
+                    "bankName": "토스뱅크", "accountNumber": "****-****-6789", "accountHolder": "정하늘", "accountSource": "SNAPSHOT",
                     "status": "PAID", "statusLabel": "지급 완료", "statusTone": "SUCCESS", "dueDate": "2026-10-07",
                     "requestedAt": "2026-10-07T10:00:05", "paidAt": "2026-10-07T10:00:12", "failedAt": null, "failCode": null, "failReason": null,
                     "pgReference": "TRF-20261007-58213", "attempt": 0
@@ -555,20 +559,20 @@ final class AdminSettlementDocsExamples {
                 "rows": [
                   {
                     "payoutId": 70, "payee": "BRAND", "payeeLabel": "브랜드", "payeeName": "벨라코스", "amount": 1100800,
-                    "bankName": "신한은행", "accountNumber": "110-482-337120", "accountHolder": "벨라코스", "accountSource": "SNAPSHOT",
-                    "status": "FAILED", "statusLabel": "분배 실패", "statusTone": "DANGER", "dueDate": "2026-10-07",
+                    "bankName": "신한은행", "accountNumber": "***-***-**7120", "accountHolder": "벨라코스", "accountSource": "SNAPSHOT",
+                    "status": "FAILED", "statusLabel": "지급 실패", "statusTone": "DANGER", "dueDate": "2026-10-07",
                     "requestedAt": "2026-10-07T10:00:05", "paidAt": null, "failedAt": "2026-10-07T10:00:12",
                     "failCode": "ACCOUNT_HOLDER_MISMATCH", "failReason": "예금주 불일치", "pgReference": null, "attempt": 0
                   },
             """ + C_PAYOUTS_OTHERS;
 
-    /** 재분배 직후 — 즉시 지시가 나가 REQUESTED · 실패 기록(failedAt · failCode)은 지우지 않는다 · 회차 1. */
+    /** 재지급 직후 — 즉시 지시가 나가 REQUESTED · 실패 기록(failedAt · failCode)은 지우지 않는다 · 회차 1. */
     private static final String C_PAYOUTS_RETRIED = """
               "payouts": {
                 "rows": [
                   {
                     "payoutId": 70, "payee": "BRAND", "payeeLabel": "브랜드", "payeeName": "벨라코스", "amount": 1100800,
-                    "bankName": "신한은행", "accountNumber": "110-482-337120", "accountHolder": "벨라코스 주식회사", "accountSource": "SNAPSHOT",
+                    "bankName": "신한은행", "accountNumber": "***-***-**7120", "accountHolder": "벨라코스 주식회사", "accountSource": "SNAPSHOT",
                     "status": "REQUESTED", "statusLabel": "지급 처리 중", "statusTone": "INFO", "dueDate": "2026-10-10",
                     "requestedAt": "2026-10-10T11:00:01", "paidAt": null, "failedAt": "2026-10-07T10:00:12",
                     "failCode": "ACCOUNT_HOLDER_MISMATCH", "failReason": "예금주 불일치", "pgReference": null, "attempt": 1
@@ -576,10 +580,11 @@ final class AdminSettlementDocsExamples {
             """ + C_PAYOUTS_OTHERS;
 
     private static final String C_MID = """
+              "unmask": {"allowed": true, "unmasked": false, "operatorName": null, "unmaskedAt": null, "expiresAt": null, "remainingSeconds": null},
               "taxDocuments": [
                 {
-                  "documentId": 61, "type": "BRAND_TAX_INVOICE", "typeLabel": "브랜드 세금계산서", "direction": "플랫폼 → 브랜드",
-                  "counterpartyName": "벨라코스 주식회사", "supplyAmount": 128000, "vatAmount": 12800, "totalAmount": 140800,
+                  "documentId": 61, "type": "BRAND_TAX_INVOICE", "typeLabel": "수수료 세금계산서", "direction": "플랫폼 → 브랜드",
+                  "counterpartyName": "벨라코스 주식회사", "supplyAmount": 34909, "vatAmount": 3491, "totalAmount": 38400,
                   "status": "PENDING_ISSUE", "statusLabel": "발행 대기", "approvalNumber": null, "issuedDate": null, "dueDate": "2026-11-10",
                   "submittedAt": null, "verifiedAt": null, "rejectReason": null, "rejectReasonLabel": null, "fileName": null,
                   "actions": {"canVerify": false, "canRegister": true}
@@ -634,7 +639,7 @@ final class AdminSettlementDocsExamples {
 
     private static final String C_RAIL_FAILED = """
               "rail": {
-                "status": "PAYOUT_FAILED", "statusLabel": "분배 실패", "statusTone": "DANGER",
+                "status": "PAYOUT_FAILED", "statusLabel": "지급 실패", "statusTone": "DANGER",
                 "confirmedSalesAmount": 1280000, "brandPayoutAmount": 1100800, "creatorPayoutAmount": 123776,
                 "reviewDueAt": "2026-10-02T23:59:59", "deadlineAt": null,
                 "confirmedAt": "2026-10-03T00:00:00", "confirmReason": "AUTO", "confirmReasonLabel": "자동 확정",
@@ -662,14 +667,14 @@ final class AdminSettlementDocsExamples {
     private static final String C_HISTORY_RETRIED = """
                 {"eventType": "PAYOUT_REQUESTED", "label": "지급 지시", "actorType": "SYSTEM", "actorLabel": "시스템",
                  "detail": "브랜드 · 1,100,800원 지급 지시", "occurredAt": "2026-10-10T11:00:01"},
-                {"eventType": "PAYOUT_RETRIED", "label": "재분배", "actorType": "ADMIN", "actorLabel": "김운영",
+                {"eventType": "PAYOUT_RETRIED", "label": "재지급", "actorType": "ADMIN", "actorLabel": "김운영",
                  "detail": "브랜드 · 1회차 · 회원 정보 현재 계좌 · 확정 금액 그대로", "occurredAt": "2026-10-10T11:00:00"},
             """;
 
     private static final String C_HISTORY = """
                 {"eventType": "WITHHOLDING_RECEIPT_GENERATED", "label": "원천징수영수증 생성", "actorType": "SYSTEM", "actorLabel": "시스템",
                  "detail": "원천징수영수증 생성", "occurredAt": "2026-10-07T10:00:20"},
-                {"eventType": "PAYOUT_FAILED", "label": "분배 실패", "actorType": "PG", "actorLabel": "PG",
+                {"eventType": "PAYOUT_FAILED", "label": "지급 실패", "actorType": "PG", "actorLabel": "PG",
                  "detail": "브랜드 · 예금주 불일치", "occurredAt": "2026-10-07T10:00:12"},
                 {"eventType": "PAYOUT_PAID", "label": "지급 완료", "actorType": "PG", "actorLabel": "PG",
                  "detail": "플랫폼 · 12,800원 · TRF-20261007-58214", "occurredAt": "2026-10-07T10:00:12"},
@@ -682,7 +687,7 @@ final class AdminSettlementDocsExamples {
                 {"eventType": "PAYOUT_REQUESTED", "label": "지급 지시", "actorType": "SYSTEM", "actorLabel": "시스템",
                  "detail": "브랜드 · 1,100,800원 지급 지시", "occurredAt": "2026-10-07T10:00:05"},
                 {"eventType": "TAX_INVOICE_REQUESTED", "label": "세금계산서 발행 요청", "actorType": "SYSTEM", "actorLabel": "시스템",
-                 "detail": "브랜드 세금계산서 발행 대기 · 기한 11.10", "occurredAt": "2026-10-03T00:00:00"},
+                 "detail": "수수료 세금계산서 발행 대기 · 기한 11.10", "occurredAt": "2026-10-03T00:00:00"},
                 {"eventType": "AUTO_CONFIRMED", "label": "자동 확정", "actorType": "SYSTEM", "actorLabel": "시스템",
                  "detail": "자동 확정 10.03 + 3영업일", "occurredAt": "2026-10-03T00:00:00"},
                 {"eventType": "CREATED", "label": "정산 생성 · 금액 공개", "actorType": "SYSTEM", "actorLabel": "시스템",
@@ -729,7 +734,7 @@ final class AdminSettlementDocsExamples {
                 "rows": [
                   {
                     "payoutId": 73, "payee": "BRAND", "payeeLabel": "브랜드", "payeeName": "데일리랩", "amount": 4712800,
-                    "bankName": "국민은행", "accountNumber": "123401-04-567890", "accountHolder": "주식회사 데일리랩", "accountSource": "SNAPSHOT",
+                    "bankName": "국민은행", "accountNumber": "******-**-**7890", "accountHolder": "주식회사 데일리랩", "accountSource": "SNAPSHOT",
                     "status": "PAID", "statusLabel": "지급 완료", "statusTone": "SUCCESS", "dueDate": "2026-10-07",
                     "requestedAt": "2026-10-07T10:00:05", "paidAt": "2026-10-07T10:00:12", "failedAt": null, "failCode": null, "failReason": null,
                     "pgReference": "TRF-20261007-58209", "attempt": 0
@@ -739,7 +744,7 @@ final class AdminSettlementDocsExamples {
     private static final String E_CREATOR_BLOCKED = """
                   {
                     "payoutId": 74, "payee": "CREATOR", "payeeLabel": "인플루언서", "payeeName": "지우 스타일", "amount": 602800,
-                    "bankName": "카카오뱅크", "accountNumber": "3333-01-2345678", "accountHolder": "김지우", "accountSource": "CURRENT_PROFILE",
+                    "bankName": "카카오뱅크", "accountNumber": "****-**-***5678", "accountHolder": "김지우", "accountSource": "CURRENT_PROFILE",
                     "status": "BLOCKED", "statusLabel": "지급 보류", "statusTone": "WARNING", "dueDate": null,
                     "requestedAt": null, "paidAt": null, "failedAt": null, "failCode": null, "failReason": null, "pgReference": null, "attempt": 0
                   },
@@ -748,7 +753,7 @@ final class AdminSettlementDocsExamples {
     private static final String E_CREATOR_RELEASED = """
                   {
                     "payoutId": 74, "payee": "CREATOR", "payeeLabel": "인플루언서", "payeeName": "지우 스타일", "amount": 602800,
-                    "bankName": "카카오뱅크", "accountNumber": "3333-01-2345678", "accountHolder": "김지우", "accountSource": "CURRENT_PROFILE",
+                    "bankName": "카카오뱅크", "accountNumber": "****-**-***5678", "accountHolder": "김지우", "accountSource": "CURRENT_PROFILE",
                     "status": "SCHEDULED", "statusLabel": "지급 예정", "statusTone": "NEUTRAL", "dueDate": "2026-10-14",
                     "requestedAt": null, "paidAt": null, "failedAt": null, "failCode": null, "failReason": null, "pgReference": null, "attempt": 0
                   },
@@ -765,10 +770,11 @@ final class AdminSettlementDocsExamples {
                 "pgFeeAmount": 164400,
                 "check": {"total": 5480000, "inflowAmount": 5480000, "confirmedSalesAmount": 5480000, "withholdingAmount": 0, "balanced": true}
               },
+              "unmask": {"allowed": true, "unmasked": false, "operatorName": null, "unmaskedAt": null, "expiresAt": null, "remainingSeconds": null},
               "taxDocuments": [
                 {
-                  "documentId": 62, "type": "BRAND_TAX_INVOICE", "typeLabel": "브랜드 세금계산서", "direction": "플랫폼 → 브랜드",
-                  "counterpartyName": "주식회사 데일리랩", "supplyAmount": 548000, "vatAmount": 54800, "totalAmount": 602800,
+                  "documentId": 62, "type": "BRAND_TAX_INVOICE", "typeLabel": "수수료 세금계산서", "direction": "플랫폼 → 브랜드",
+                  "counterpartyName": "주식회사 데일리랩", "supplyAmount": 149454, "vatAmount": 14946, "totalAmount": 164400,
                   "status": "ISSUED", "statusLabel": "발행 완료", "approvalNumber": "20261008-********-****1234",
                   "issuedDate": "2026-10-08", "dueDate": "2026-11-10", "submittedAt": null, "verifiedAt": null,
                   "rejectReason": null, "rejectReasonLabel": null, "fileName": "세금계산서_STL-2609-005.pdf",
@@ -895,14 +901,14 @@ final class AdminSettlementDocsExamples {
     private static final String E_HISTORY = """
                 {"eventType": "TAX_INVOICE_SUBMITTED", "label": "세금계산서 파일 제출", "actorType": "CREATOR", "actorLabel": "지우 스타일",
                  "detail": "승인번호 입력 · 대조 대기", "occurredAt": "2026-10-08T16:40:00"},
-                {"eventType": "BRAND_INVOICE_ISSUED", "label": "브랜드 세금계산서 발행본 등록", "actorType": "ADMIN", "actorLabel": "김운영",
-                 "detail": "브랜드 세금계산서 발행본 등록 · 발행일 2026-10-08", "occurredAt": "2026-10-08T14:10:00"},
+                {"eventType": "BRAND_INVOICE_ISSUED", "label": "수수료 세금계산서 발행본 등록", "actorType": "ADMIN", "actorLabel": "김운영",
+                 "detail": "수수료 세금계산서 발행본 등록 · 발행일 2026-10-08", "occurredAt": "2026-10-08T14:10:00"},
                 {"eventType": "PAYOUT_PAID", "label": "지급 완료", "actorType": "PG", "actorLabel": "PG",
                  "detail": "브랜드 · 4,712,800원 · TRF-20261007-58209", "occurredAt": "2026-10-07T10:00:12"},
                 {"eventType": "PAYOUT_REQUESTED", "label": "지급 지시", "actorType": "SYSTEM", "actorLabel": "시스템",
                  "detail": "브랜드 · 4,712,800원 지급 지시", "occurredAt": "2026-10-07T10:00:05"},
                 {"eventType": "TAX_INVOICE_REQUESTED", "label": "세금계산서 발행 요청", "actorType": "SYSTEM", "actorLabel": "시스템",
-                 "detail": "브랜드 세금계산서 발행 대기 · 기한 11.10 · 인플루언서 세금계산서 입력 대기", "occurredAt": "2026-10-03T00:00:00"},
+                 "detail": "수수료 세금계산서 발행 대기 · 기한 11.10 · 인플루언서 세금계산서 입력 대기", "occurredAt": "2026-10-03T00:00:00"},
                 {"eventType": "AUTO_CONFIRMED", "label": "자동 확정", "actorType": "SYSTEM", "actorLabel": "시스템",
                  "detail": "자동 확정 10.03 + 3영업일", "occurredAt": "2026-10-03T00:00:00"},
                 {"eventType": "CREATED", "label": "정산 생성 · 금액 공개", "actorType": "SYSTEM", "actorLabel": "시스템",
@@ -1008,7 +1014,7 @@ final class AdminSettlementDocsExamples {
             """;
 
     static final String ERR_PAYOUT_RETRY_EXCEEDED = """
-            {"code": "SETTLEMENT_PAYOUT_RETRY_EXCEEDED", "message": "재분배 횟수를 넘었습니다. 수동 이체 절차로 처리해 주세요."}
+            {"code": "SETTLEMENT_PAYOUT_RETRY_EXCEEDED", "message": "재지급 횟수를 넘었습니다. 수동 이체 절차로 처리해 주세요."}
             """;
 
     static final String ERR_TAX_DOCUMENT_STATE_CHANGED = """
@@ -1016,6 +1022,6 @@ final class AdminSettlementDocsExamples {
             """;
 
     static final String ERR_TAX_INVOICE_NUMBER_INVALID = """
-            {"code": "SETTLEMENT_TAX_INVOICE_NUMBER_INVALID", "message": "승인번호 24자리를 확인해 주세요 — 숫자와 하이픈(-)만 입력할 수 있어요."}
+            {"code": "SETTLEMENT_TAX_INVOICE_NUMBER_INVALID", "message": "승인번호 24자리를 확인해 주세요 — 앞 8자리는 숫자, 뒤 16자리는 숫자나 영어 소문자예요."}
             """;
 }

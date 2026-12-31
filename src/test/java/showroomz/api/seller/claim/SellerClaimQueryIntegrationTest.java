@@ -65,6 +65,8 @@ class SellerClaimQueryIntegrationTest extends SellerOrderTestSupport {
                 .andExpect(jsonPath("$.tabCounts.DONE").value(2))
                 .andExpect(jsonPath("$.kpi.collectWait").value(1))
                 .andExpect(jsonPath("$.kpi.inspection").value(2))
+                .andExpect(jsonPath("$.kpi.receiveWait").value(1))
+                .andExpect(jsonPath("$.kpi.inspectWait").value(1))
                 .andExpect(jsonPath("$.kpi.reship").value(1))
                 .andExpect(jsonPath("$.kpi.overdue").value(0))
                 .andExpect(jsonPath("$.typeCounts.RETURN").value(7))

@@ -53,7 +53,7 @@ public interface UserAdminControllerDocs {
                     ),
                     @Parameter(
                             name = "keyword",
-                            description = "회원번호(CST-) · 닉네임 · 휴대폰 뒤 4자리",
+                            description = "회원번호(CST-) · 주문번호 · 이름(성까지 모두 같을 때만) · 휴대폰(전체 번호나 뒤 4자리 · 하이픈은 없어도 된다) · 닉네임(일부). 탈퇴한 소비자는 회원번호와 주문번호로만",
                             example = "CST-88231",
                             in = ParameterIn.QUERY
                     ),
@@ -66,10 +66,10 @@ public interface UserAdminControllerDocs {
                     ),
                     @Parameter(
                             name = "sort",
-                            description = "정렬 — 기본은 최근 가입순",
-                            example = "RECENT_JOINED",
+                            description = "정렬 — 기본은 확인할 일 먼저. 탈퇴한 소비자는 항상 맨 아래",
+                            example = "TODO_FIRST",
                             in = ParameterIn.QUERY,
-                            schema = @Schema(allowableValues = {"RECENT_JOINED", "ORDER_COUNT_DESC", "MEMBER_NO"})
+                            schema = @Schema(allowableValues = {"TODO_FIRST", "ORDER_COUNT_DESC", "CLAIM_COUNT_DESC", "RECENT_ORDER", "RECENT_JOINED"})
                     )
             }
     )
@@ -160,7 +160,7 @@ public interface UserAdminControllerDocs {
             @RequestParam(value = "tab", defaultValue = "ALL") AdminUserTab tab,
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "providerType", required = false) ProviderType providerType,
-            @RequestParam(value = "sort", defaultValue = "RECENT_JOINED") AdminUserSort sort,
+            @RequestParam(value = "sort", defaultValue = "TODO_FIRST") AdminUserSort sort,
             @ParameterObject @ModelAttribute PagingRequest pagingRequest
     );
 
@@ -174,7 +174,7 @@ public interface UserAdminControllerDocs {
                     "- **마스킹 해제 사유 4종** — 정형 사유만입니다. 「기타」 · 상세 사유가 없습니다(이 4종을 벗어나는 열람은 하지 않는다).\n" +
                     "- **`suspensionTerm`** — 정지 모달 미리보기: 「이의 신청 기한 · `appealPeriodLabel`(통지 후 7일) · `appealDeadlineAt`까지」 — " +
                     "소비자는 통지받은 날부터 7일(달력일 · 소비자 약관 제32조① · 2026-11-29)이라 `appealDayUnit=CALENDAR_DAY` · `appealBusinessDays=null` 입니다. " +
-                    "「소명 검토 · 접수 후 `appealReviewBusinessDays`영업일」(미정이면 null → 「[정책값 미정]」). 저장 값은 정지 응답의 `term.appealDeadlineAt` 입니다.\n" +
+                    "저장 값은 정지 응답의 `term.appealDeadlineAt` 입니다.\n" +
                     "- **정지 종료일 필수** — 정지 요청(`POST …/suspend`)의 `endsOn` 이 비면 400 `INVALID_INPUT_VALUE`(소비자 약관 제31조).\n\n" +
                     "**권한:** ADMIN"
     )
@@ -201,7 +201,7 @@ public interface UserAdminControllerDocs {
                                     "    { \"code\": \"PAYMENT_RETURN_DISPUTE\", \"label\": \"결제·반품 분쟁\", \"detailRequired\": false, \"holdsPayout\": null },\n" +
                                     "    { \"code\": \"INVESTIGATION_COOPERATION\", \"label\": \"수사기관 협조\", \"detailRequired\": false, \"holdsPayout\": null }\n" +
                                     "  ],\n" +
-                                    "  \"suspensionTerm\": { \"appealBusinessDays\": null, \"appealDeadlineAt\": \"2026-10-22T23:59:59\", \"appealReviewBusinessDays\": null, " +
+                                    "  \"suspensionTerm\": { \"appealBusinessDays\": null, \"appealDeadlineAt\": \"2026-10-22T23:59:59\", " +
                                     "\"appealDays\": 7, \"appealDayUnit\": \"CALENDAR_DAY\", \"appealPeriodLabel\": \"통지 후 7일\" }\n" +
                                     "}"))),
             @ApiResponse(responseCode = "401", description = "인증 실패",
@@ -213,31 +213,31 @@ public interface UserAdminControllerDocs {
 
     @Operation(
             summary = "소비자 상세 조회",
-            description = "소비자 상세입니다(ui-admin-13 rev.7). 좌측은 사실 조회(계정 · 본인확인 · 최근 주문 · 최근 문의 · 활동 · 배송지 · 메모), 우측 레일은 판단과 조치(상태 · 진행 중 · 판단 메타 · 이력)입니다.\n\n" +
+            description = "소비자 상세입니다(ui-admin-13 rev.7). 좌측은 사실 조회(계정 · 본인확인 · 최근 주문 · 최근 문의 · 최근 반품·교환 · 활동 · 메모), 우측 레일은 판단과 조치(상태 · 진행 중 · 판단 메타 · 이력)입니다.\n\n" +
                     "**계정 정보** — `memberNo`(CST-) · `navigation`(회원번호 순 이전 · 다음 소비자 — 목록 필터와 무관) · `lastLoginAt` · `lastLoginDevice`(최근 로그인 이력의 User-Agent) · " +
                     "`notification`(앱 푸시 = 기기 토큰 있음 ∧ 토글 하나라도 켬 · 토글 4개 · 광고성 동의와 변경 시각).\n\n" +
                     "**본인확인(`identity`)** — **마스킹은 서버가 끝냅니다.** 이름 가운데 · 생년월일 연도만 · 휴대폰 가운데 4자리. 성별은 해제 대상이 아닙니다. " +
                     "내외국인 · 통신사는 수집하지 않아 null 입니다. 재인증하면 인증 시각을 덮어써 `firstVerifiedAt` 대신 `renewedAt`이 채워집니다. " +
                     "최상위 `birthday`는 `identity.birthday`와 같은 값(마스킹)입니다 — 원본은 내리지 않습니다. " +
-                    "**이 운영자의 유효한 열람 세션**(`POST /{userId}/privacy-unmask`)이 있으면 이름 · 생년월일(+만 나이) · 휴대폰과 배송지 상세가 실값이고, " +
+                    "**이 운영자의 유효한 열람 세션**(`POST /{userId}/privacy-unmask`)이 있으면 이름 · 생년월일(+만 나이) · 휴대폰이 실값이고, " +
                     "`unmask`에 해제됨 · 처리자 · 시각 · 남은 초 · 직전 사유가 실립니다. 다른 운영자의 세션은 적용되지 않습니다.\n\n" +
                     "**최근 주문(`recentOrders`)** — 최근 5건. 행은 어드민 주문 목록(`GET /v1/admin/orders?userId=`)과 같고, 「전체 주문 내역 보기 ›」도 그 목록입니다. " +
                     "상태 칸의 「반품완료」 · 「교환완료」는 `groups[].claim.label`(가장 최근 반품 · 교환 · 없으면 null)이고, 배송 이행 상태는 `groups[].statusLabel` 그대로입니다. " +
-                    "**최근 문의(`recentInquiries`)** — 1:1 · 상품 문의를 최신순으로 합친 3건(번호는 각 관리 화면의 INQ- · QNA- · 제목은 본문 앞 40자).\n\n" +
-                    "**배송지(`addresses`)** — 기본 배송지 먼저 · 최근 수정순. 마스킹 중에는 시 · 군 · 구까지만 · 상세주소 · 우편번호 null · 수령인 · 연락처 마스킹. " +
-                    "「최근 사용 주문일」은 주문에 배송지 id 가 없어 항상 null 입니다(보류).\n\n" +
+                    "**최근 문의(`recentInquiries`)** — 1:1 · 상품 문의를 최신순으로 합친 5건(번호는 각 관리 화면의 INQ- · QNA- · 제목은 본문 앞 40자)과 종류별 건수. " +
+                    "**최근 반품·교환(`recentClaims`)** — 최근 5건과 전체 건수.\n\n" +
+                    "**할 일(`todos`)** — 운영팀이 할 일(이의 신청 검토 · 1:1 문의 답변 · 환불 실패 재시도)을 급한 순으로. 목록의 `topTodo`와 같은 집계입니다.\n\n" +
                     "**진행 중(`pendingChips`)** — 열린 문의(WARNING) · 배송중 · 취소 요청 · 반품·교환 · 환불 실패 중 1건 이상만. " +
                     "`links[]`가 칩이 가리키는 목록(`target`) · 그 목록 API 에 그대로 붙일 쿼리(`query` — 탭 · 상태 · `userId`) · 그 목록 건수를 싣습니다. " +
                     "**칩 `count` = `links[].count` 합 = 그 목록들의 `pageInfo.totalResults` 합**입니다. 열린 문의는 1:1 문의 · 상품 문의 두 목록으로 갈릴 수 있습니다(0건인 쪽은 빠짐). " +
                     "**판단 메타(`judgement`)** — 누적 주문 · 누적 구매액 · 반품·교환 주문 수와 비율(÷ 누적 주문) · 정지 이력(user_sanction 행 수 · 직전 해제된 정지) · 가입 후 경과.\n\n" +
-                    "**탈퇴 회원** — 본인확인 · 배송지 · 알림 수신은 `destroyed = true`, 최근 로그인 null(「— 파기됨」). 주문 · 문의 기록은 보존이라 그대로이고, 판단 메타는 거래 값이 null 이며 가입 후 경과 · 정지 이력만 남습니다.\n\n" +
+                    "**탈퇴 회원** — 본인확인 · 알림 수신은 `destroyed = true`, 최근 로그인 null(「— 파기됨」). 주문 · 문의 기록은 보존이라 그대로이고, 판단 메타는 거래 값이 null 이며 가입 후 경과 · 정지 이력만 남습니다.\n\n" +
                     "**현재 상태 카드(`statusCard`)** — 정지 상태면 사유 · 처리자 · 일시 · 상세 사유 · **소명 문의**(`appealInquiries` — 해제 모달의 「소명 문의 번호」 · " +
                     "`inquiryNumber`는 1:1 문의 관리와 같은 INQ-YYYYMMDD-NNN)가 함께 내려갑니다. " +
                     "`actions.canSuspend` = 정상일 때만 · `actions.canRelease` = 정지일 때만 · 탈퇴 회원은 둘 다 false(운영자 액션 없음). " +
                     "탈퇴 회원은 `withdrawal.withdrawnAt`(탈퇴 일시 — 처리 이력 「회원 탈퇴」 행과 같은 시각)이 함께 오고, 그 밖에는 `withdrawal = null` 입니다. " +
                     "탈퇴 회원도 열린 정지가 있으면 그대로 보입니다 — 같은 계정으로 재가입하면 그 정지로 돌아옵니다.\n\n" +
-                    "**메모(`memos`)** — 최신 3건 + 전체 건수. `editable`은 요청 운영자 기준(작성자 본인 ∧ 24시간 이내 ∧ 탈퇴 아님)입니다.\n\n" +
-                    "**처리 이력(`histories`)** — 최신 5건 + 전체 건수. 저장 사건(정지 · 해제 · 메모 · 개인정보 열람)과 파생 사건(가입 · 탈퇴 · 재가입 · 정지 소명 문의 접수)을 합친 최신순입니다.\n\n" +
+                    "**메모(`memos`)** — 최신 3건 + 전체 건수. `mine` = 요청 운영자가 쓴 메모. 메모는 저장하면 고치거나 지울 수 없습니다(AF-59).\n\n" +
+                    "**처리 이력(`histories`)** — 최신 5건 + 전체 건수. 저장 사건(정지 · 해제 · 개인정보 열람)과 파생 사건(가입 · 탈퇴 · 재가입 · 정지 소명 문의 접수)을 합친 최신순입니다.\n\n" +
                     "**권한:** ADMIN\n" +
                     "**요청 헤더:** Authorization: Bearer {accessToken}"
     )
@@ -274,13 +274,13 @@ public interface UserAdminControllerDocs {
     @Operation(
             summary = "소비자 본인확인 정보 마스킹 해제",
             description = "본인확인 카드 헤더 [마스킹 해제] → 사유 모달(M2)의 실행입니다(55 계획서 M3-3). 흐름 · 규칙은 인플루언서 상세의 같은 API 와 같습니다.\n\n" +
-                    "- **대상** — 이름 · 생년월일(+만 나이) · 휴대폰과 배송지 상세(상세주소 · 우편번호 · 수령인 · 연락처 — 시안 A4 「주소는 본인확인 정보와 같은 열람 통제」). CI/DI 는 화면에 없고 해제 대상이 아닙니다.\n" +
+                    "- **대상** — 이름 · 생년월일(+만 나이) · 휴대폰. CI/DI 는 화면에 없고 해제 대상이 아닙니다.\n" +
                     "- **범위** — 이 소비자 1건 · 이 운영자 · **10분 고정 만료**(조작으로 연장되지 않음) · [지금 잠금]. 다른 운영자의 상세에는 적용되지 않습니다. " +
                     "다른 소비자로 이동 · 새로고침 때는 FE 가 `privacy-lock`을 부릅니다.\n" +
                     "- **사유** — 정형 4종만(`reason-options`의 `privacyUnmaskReasons`) · 기타 · 상세 사유 없음.\n" +
                     "- **기록** — 열람 로그 1행 + 처리 이력 「개인정보 열람」(경고색 · detail = 사유 라벨)이 즉시 남습니다. " +
                     "**유효한 세션이 있으면 새 행을 만들지 않습니다**(두 번 눌러도 로그 1건 · 사유도 바뀌지 않음).\n" +
-                    "- **권한** — 최고관리자 한정이 기획이지만 등급 모델이 없어 지금은 ADMIN 이면 통과합니다(`unmask.allowed`).\n\n" +
+                    "- **권한** — ADMIN 이면 됩니다(`unmask.allowed`).\n\n" +
                     "응답은 **해제된 상세 전체**입니다(`identity.unmasked = true` · `unmask`).\n\n" +
                     "**권한:** ADMIN"
     )
@@ -298,10 +298,7 @@ public interface UserAdminControllerDocs {
                                     "    \"gender\": \"FEMALE\", \"genderLabel\": \"여성\", \"nationality\": null, \"phone\": \"010-2841-1234\", \"carrier\": null,\n" +
                                     "    \"firstVerifiedAt\": \"2026-02-01T10:22:00\", \"renewedAt\": null },\n" +
                                     "  \"unmask\": { \"allowed\": true, \"unmasked\": true, \"operatorName\": \"김운영\", \"unmaskedAt\": \"2026-08-14T14:22:00\",\n" +
-                                    "    \"expiresAt\": \"2026-08-14T14:32:00\", \"remainingSeconds\": 600, \"lastReason\": \"CS_RESPONSE\" },\n" +
-                                    "  \"addresses\": { \"destroyed\": false, \"total\": 1, \"content\": [ { \"addressId\": 5, \"defaultAddress\": true,\n" +
-                                    "    \"address\": \"서울특별시 마포구 월드컵로 12\", \"detailAddress\": \"3층\", \"zipCode\": \"03925\", \"recipientName\": \"홍길동\",\n" +
-                                    "    \"phoneNumber\": \"010-2841-1234\", \"lastUsedOrderAt\": null } ] }\n" +
+                                    "    \"expiresAt\": \"2026-08-14T14:32:00\", \"remainingSeconds\": 600, \"lastReason\": \"CS_RESPONSE\" }\n" +
                                     "}"))),
             @ApiResponse(responseCode = "400", description = "사유 누락 · 없는 사유",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))),
@@ -494,8 +491,8 @@ public interface UserAdminControllerDocs {
 
     @Operation(
             summary = "소비자 약관 동의 내역",
-            description = "동의 대상 약관 3종(이용 약관 · 개인정보처리방침 · 마케팅 동의)의 현재 동의 상태 · 시각 · 버전입니다(58 계획 5-29).\n\n" +
-                    "- 이용 약관 · 개인정보처리방침의 시각은 가입 시각, 마케팅 동의는 마지막 동의 · 철회 시각입니다\n" +
+            description = "동의 대상 약관 4종(이용 약관 · 개인정보처리방침 · 광고성 정보 수신 동의 · 마케팅 목적의 개인정보 수집 및 이용 동의)의 현재 동의 상태 · 시각 · 버전입니다(58 계획 5-29).\n\n" +
+                    "- 이용 약관 · 개인정보처리방침의 시각은 가입 시각, 선택 동의 2종은 마지막 동의 · 철회 시각입니다\n" +
                     "- 동의 기록에는 버전이 없어 **동의 시각에 시행 중이던 버전**으로 파생합니다(소비자 문서 우선 · 없으면 전체 문서). 찾을 수 없으면 `version = null`\n" +
                     "- 「운영정책」은 열람 전용이라 포함하지 않습니다\n\n" +
                     "**권한:** ADMIN"
@@ -507,7 +504,8 @@ public interface UserAdminControllerDocs {
                                     "  \"content\": [\n" +
                                     "    { \"termsType\": \"TERMS_OF_SERVICE\", \"termsName\": \"쇼룸즈 이용약관\", \"version\": \"v1.0\", \"agreed\": true, \"agreedAt\": \"2026-02-01T10:00:00Z\" },\n" +
                                     "    { \"termsType\": \"PRIVACY_POLICY\", \"termsName\": \"개인정보처리방침\", \"version\": \"v1.1\", \"agreed\": true, \"agreedAt\": \"2026-02-01T10:00:00Z\" },\n" +
-                                    "    { \"termsType\": \"MARKETING_CONSENT\", \"termsName\": \"마케팅 동의\", \"version\": null, \"agreed\": false, \"agreedAt\": \"2026-05-03T09:12:00Z\" }\n" +
+                                    "    { \"termsType\": \"ADVERTISING_CONSENT\", \"termsName\": \"광고성 정보 수신 동의\", \"version\": \"v1.0\", \"agreed\": true, \"agreedAt\": \"2026-05-03T09:12:00Z\" },\n" +
+                                    "    { \"termsType\": \"MARKETING_CONSENT\", \"termsName\": \"마케팅 목적의 개인정보 수집 및 이용 동의\", \"version\": null, \"agreed\": false, \"agreedAt\": null }\n" +
                                     "  ]\n" +
                                     "}"))),
             @ApiResponse(responseCode = "404", description = "회원 없음 — USER_NOT_FOUND",
@@ -517,8 +515,8 @@ public interface UserAdminControllerDocs {
 
     @Operation(
             summary = "관리자 메모 목록",
-            description = "누적 메모(최신순)입니다(§25-6). `editable` = 작성자 본인 ∧ 24시간 이내 ∧ 탈퇴 아님. " +
-                    "옛 단일 메모는 「이전 단일 메모(작성자 미기록)」 한 건으로 이관돼 있고 수정 · 삭제할 수 없습니다.\n\n" +
+            description = "누적 메모(최신순)입니다(§25-6). `mine` = 요청 운영자가 쓴 메모. 메모는 저장하면 아무도 고치거나 지울 수 없습니다(AF-59). " +
+                    "옛 단일 메모는 「이전 단일 메모(작성자 미기록)」 한 건으로 이관돼 있습니다.\n\n" +
                     "**권한:** ADMIN"
     )
     @ApiResponses(value = {
@@ -528,9 +526,9 @@ public interface UserAdminControllerDocs {
                                     "  \"total\": 2,\n" +
                                     "  \"content\": [\n" +
                                     "    { \"memoId\": 3, \"authorName\": \"김운영\", \"content\": \"반품 사유 반복 — 기준 미달이라 정지하지 않음, 다음 반품 시 재검토\",\n" +
-                                    "      \"createdAt\": \"2026-10-10T14:25:00\", \"modifiedAt\": null, \"editable\": true },\n" +
+                                    "      \"createdAt\": \"2026-10-10T14:25:00\", \"mine\": true },\n" +
                                     "    { \"memoId\": 1, \"authorName\": \"이전 단일 메모(작성자 미기록)\", \"content\": \"VIP 고객 — 응대 시 유의\",\n" +
-                                    "      \"createdAt\": \"2026-03-02T09:00:00\", \"modifiedAt\": null, \"editable\": false }\n" +
+                                    "      \"createdAt\": \"2026-03-02T09:00:00\", \"mine\": false }\n" +
                                     "  ]\n" +
                                     "}"))),
             @ApiResponse(responseCode = "404", description = "회원 없음 — USER_NOT_FOUND",
@@ -560,8 +558,7 @@ public interface UserAdminControllerDocs {
                                     "  \"authorName\": \"김운영\",\n" +
                                     "  \"content\": \"반품 사유 반복 — 기준 미달이라 정지하지 않음, 다음 반품 시 재검토\",\n" +
                                     "  \"createdAt\": \"2026-10-10T14:25:00\",\n" +
-                                    "  \"modifiedAt\": null,\n" +
-                                    "  \"editable\": true\n" +
+                                    "  \"mine\": true\n" +
                                     "}"))),
             @ApiResponse(responseCode = "400", description = "빈 내용 · 300자 초과",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class),
@@ -578,64 +575,4 @@ public interface UserAdminControllerDocs {
             @Parameter(hidden = true) UserPrincipal principal
     );
 
-    @Operation(
-            summary = "관리자 메모 수정",
-            description = "작성자 본인 · 작성 후 24시간 내에만 고칠 수 있습니다. 저장하면 `modifiedAt`이 채워집니다(「수정됨」).\n\n" +
-                    "**권한:** ADMIN"
-    )
-    @io.swagger.v3.oas.annotations.parameters.RequestBody(required = true,
-            content = @Content(mediaType = "application/json",
-                    schema = @Schema(implementation = AdminUserDto.MemoRequest.class),
-                    examples = @ExampleObject(value = "{\n  \"content\": \"반품 사유 반복 — 3회째부터 정지 검토\"\n}")))
-    @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "수정 성공 — `modifiedAt` 이 채워진다",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = AdminUserDto.Memo.class),
-                            examples = @ExampleObject(value = "{\n" +
-                                    "  \"memoId\": 3,\n" +
-                                    "  \"authorName\": \"김운영\",\n" +
-                                    "  \"content\": \"반품 사유 반복 — 3회째부터 정지 검토\",\n" +
-                                    "  \"createdAt\": \"2026-10-10T14:25:00\",\n" +
-                                    "  \"modifiedAt\": \"2026-10-10T16:02:00\",\n" +
-                                    "  \"editable\": true\n" +
-                                    "}"))),
-            @ApiResponse(responseCode = "400", description = "빈 내용 · 300자 초과",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))),
-            @ApiResponse(responseCode = "403", description = "작성자 아님(`USER_MEMO_NOT_AUTHOR`) · 24시간 경과(`USER_MEMO_EDIT_WINDOW_CLOSED`)",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class),
-                            examples = {
-                                    @ExampleObject(name = "작성자 아님", value = "{\"code\": \"USER_MEMO_NOT_AUTHOR\", \"message\": \"작성자만 수정·삭제할 수 있습니다.\"}"),
-                                    @ExampleObject(name = "24시간 경과", value = "{\"code\": \"USER_MEMO_EDIT_WINDOW_CLOSED\", \"message\": \"작성 후 24시간이 지난 메모는 수정·삭제할 수 없습니다.\"}")
-                            })),
-            @ApiResponse(responseCode = "404", description = "메모 없음(`USER_MEMO_NOT_FOUND`)",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class),
-                            examples = @ExampleObject(value = "{\"code\": \"USER_MEMO_NOT_FOUND\", \"message\": \"존재하지 않는 메모입니다.\"}"))),
-            @ApiResponse(responseCode = "409", description = "탈퇴 회원(`USER_SANCTION_WITHDRAWN`)",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class)))
-    })
-    ResponseEntity<AdminUserDto.Memo> updateMemo(
-            @Parameter(description = "유저 ID", required = true, example = "1", in = ParameterIn.PATH) @PathVariable("userId") Long userId,
-            @Parameter(description = "메모 ID", required = true, example = "3", in = ParameterIn.PATH) @PathVariable("memoId") Long memoId,
-            @RequestBody AdminUserDto.MemoRequest request,
-            @Parameter(hidden = true) UserPrincipal principal
-    );
-
-    @Operation(
-            summary = "관리자 메모 삭제",
-            description = "작성자 본인 · 작성 후 24시간 내에만 지울 수 있습니다. 삭제해도 처리 이력의 기입 기록은 남습니다.\n\n" +
-                    "**권한:** ADMIN"
-    )
-    @ApiResponses(value = {
-            @ApiResponse(responseCode = "204", description = "삭제 성공 — 목록에서 빠지고 처리 이력에 「관리자 메모 삭제」가 남는다"),
-            @ApiResponse(responseCode = "403", description = "작성자 아님(`USER_MEMO_NOT_AUTHOR`) · 24시간 경과(`USER_MEMO_EDIT_WINDOW_CLOSED`)",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))),
-            @ApiResponse(responseCode = "404", description = "메모 없음(`USER_MEMO_NOT_FOUND`)",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))),
-            @ApiResponse(responseCode = "409", description = "탈퇴 회원(`USER_SANCTION_WITHDRAWN`)",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class)))
-    })
-    ResponseEntity<Void> deleteMemo(
-            @Parameter(description = "유저 ID", required = true, example = "1", in = ParameterIn.PATH) @PathVariable("userId") Long userId,
-            @Parameter(description = "메모 ID", required = true, example = "3", in = ParameterIn.PATH) @PathVariable("memoId") Long memoId,
-            @Parameter(hidden = true) UserPrincipal principal
-    );
 }

@@ -160,16 +160,23 @@ class SellerOrderShipmentIntegrationTest extends SellerOrderTestSupport {
     class Upload {
 
         @Test
-        @DisplayName("양식 xlsx — 주문번호 · 택배사 · 송장번호")
+        @DisplayName("양식 xlsx — 보낼 상품이 적힌 7칸 · 파일 이름 송장입력_YYYYMMDD(AH-16)")
         void template() throws Exception {
+            OrderDeliveryGroup ok = preparingGroup();
+            String stamp = java.time.format.DateTimeFormatter.BASIC_ISO_DATE.format(showroomz.global.utils.KstDates.today());
             byte[] file = sellerGet(SELLER_ORDERS + "/shipments/template")
                     .andExpect(status().isOk())
                     .andExpect(content().contentType(XLSX))
                     .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename*=UTF-8''"
-                            + URLEncoder.encode("송장_업로드_양식.xlsx", StandardCharsets.UTF_8).replace("+", "%20")))
+                            + URLEncoder.encode("송장입력_" + stamp + ".xlsx", StandardCharsets.UTF_8).replace("+", "%20")))
                     .andReturn().getResponse().getContentAsByteArray();
 
-            assertThat(readSheet(file)).containsExactly(List.of("주문번호", "택배사", "송장번호"));
+            List<List<String>> sheet = readSheet(file);
+            assertThat(sheet.get(0)).containsExactly("상품주문번호", "받는 사람", "상품", "옵션", "수량", "택배사", "송장번호");
+            assertThat(sheet).hasSize(2);
+            assertThat(sheet.get(1).get(0)).isEqualTo(ok.getSubOrderNumber() + "-1");
+            sellerGet(SELLER_ORDERS + "/shipments/template/count").andExpect(status().isOk())
+                    .andExpect(jsonPath("$.itemCount").value(1)).andExpect(jsonPath("$.includedCount").value(1));
         }
 
         @Test
@@ -392,7 +399,7 @@ class SellerOrderShipmentIntegrationTest extends SellerOrderTestSupport {
         }
 
         @Test
-        @DisplayName("[SH-02] 업로드 파일에 같은 하위주문이 두 번(주문번호·하위주문번호 어느 쪽이든) — 둘째부터 ORDER_DUPLICATE_IN_FILE(N8)")
+        @DisplayName("[SH-02 · 68 AH-15] 업로드 파일에 같은 하위주문이 송장번호를 달리해 여러 번 — 모두 MULTIPLE_INVOICES")
         void sameGroupTwiceInFile() throws Exception {
             OrderDeliveryGroup group = preparingGroup();
 
@@ -401,11 +408,11 @@ class SellerOrderShipmentIntegrationTest extends SellerOrderTestSupport {
                     new String[]{orderNumberOf(group), "CJ대한통운", "640010002003"},
                     new String[]{group.getSubOrderNumber(), "한진택배", "640010002004"})))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.validRows").value(1))
-                    .andExpect(rowField(2, "valid", true))
-                    .andExpect(rowError(3, "ORDER_DUPLICATE_IN_FILE"))
-                    .andExpect(rowField(3, "message", "파일 안에서 같은 주문이 두 번 입력되었습니다."))
-                    .andExpect(rowError(4, "ORDER_DUPLICATE_IN_FILE"));
+                    // 68 AH-15 요청서 10번 ② — 한 주문에 송장번호가 여럿이면 어느 상품인지 몰라 그 줄을 모두 뺀다.
+                    .andExpect(jsonPath("$.validRows").value(0))
+                    .andExpect(rowError(2, "MULTIPLE_INVOICES"))
+                    .andExpect(rowError(3, "MULTIPLE_INVOICES"))
+                    .andExpect(rowError(4, "MULTIPLE_INVOICES"));
             assertThat(reload(group).getTrackingNumber()).isNull();
         }
 

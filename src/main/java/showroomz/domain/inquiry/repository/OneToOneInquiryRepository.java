@@ -1,8 +1,12 @@
 package showroomz.domain.inquiry.repository;
 
+import org.springframework.data.repository.query.Param;
+import org.springframework.data.jpa.repository.Lock;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 import showroomz.domain.inquiry.entity.OneToOneInquiry;
 import showroomz.domain.inquiry.type.InquiryStatus;
 import showroomz.domain.member.user.entity.Users;
@@ -14,6 +18,11 @@ import java.util.Optional;
 public interface OneToOneInquiryRepository extends JpaRepository<OneToOneInquiry, Long> {
 
     long countByUser_Id(Long userId);
+
+    /** 답변 등록 · 소비자의 수정 · 삭제가 겹치지 않게 행을 잠근다(68 계획 · AJ-29). */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT i FROM OneToOneInquiry i WHERE i.id = :id")
+    Optional<OneToOneInquiry> findByIdForUpdate(@Param("id") Long id);
 
     /** 어드민 주문 상세 「문의 N건」 — 이 주문을 가리키는 1:1 문의(37 설계서 8절 #11). */
     long countByOrderId(Long orderId);
@@ -44,6 +53,15 @@ public interface OneToOneInquiryRepository extends JpaRepository<OneToOneInquiry
 
     /** GNB 배지용 미답변(접수) 건수 (§17-7) */
     long countByStatus(InquiryStatus status);
+
+    /**
+     * 답변할 1:1 문의 — 처리할 반려 이의는 뺀다(1226 AF-5 · 거래 관리 「반려 이의」에서만 센다). 이의가 다른 길로 끝났는데 답변이 없으면
+     * 여기서 센다 — 어느 쪽에서도 빠지지 않게.
+     */
+    /** 답변할 문의(68 계획 · AJ-26) — 접수이면서 반품·교환에 걸린 문의(claimId)가 아닌 것. 반려 이의는 반품·교환 화면에서 답한다. */
+    @Query("SELECT COUNT(i) FROM OneToOneInquiry i WHERE i.status = showroomz.domain.inquiry.type.InquiryStatus.WAITING "
+            + "AND i.claimId IS NULL")
+    long countToAnswer();
 
     /** 문의번호 INQ-YYYYMMDD-NNN의 일자 내 순번 (§17-3) */
     long countByCreatedAtGreaterThanEqualAndCreatedAtLessThanAndIdLessThanEqual(

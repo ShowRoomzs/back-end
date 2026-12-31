@@ -33,7 +33,7 @@ public interface ContractHistoryRepository extends JpaRepository<ContractHistory
      *       남아서 「양측 서명 완료 확인」으로 그리면 거짓이 되고, detail에 변경 내역 원문이 담긴다.
      *       스튜디오의 「양측 서명 완료 확인」은 {@code BOTH_SIGNED_CONFIRMED}다</li>
      *   <li>{@code RESEND_REQUESTED} — 브랜드가 요청한 건이 섞인다</li>
-     *   <li>{@code FIXED_FEE_PAID} — 브랜드의 기록 행위. 상세의 {@code paymentState}로만 보인다</li>
+     *   <li>{@code FIXED_FEE_PAID} — 폐기된 브랜드 지급 기록(수정요청 J-6) · 옛 행만 있다</li>
      *   <li>{@code GROUP_BUY_CREATED} · 문서 이벤트 — 브랜드·운영자 소관</li>
      * </ul>
      */

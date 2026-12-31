@@ -28,6 +28,15 @@ public class StalledPolicy {
         return basis != null && !basis.plusDays(days()).isAfter(now);
     }
 
+    /** 송장마다의 판정(68 계획 · AH-15 7번). */
+    public boolean isResolvable(showroomz.domain.order.entity.OrderShipment shipment, LocalDateTime now) {
+        if (shipment.getTrackingAlert() != TrackingAlert.STALLED || shipment.isDelivered()) {
+            return false;
+        }
+        LocalDateTime basis = shipment.getLastTrackingAt() != null ? shipment.getLastTrackingAt() : shipment.getShippedAt();
+        return basis != null && !basis.plusDays(days()).isAfter(now);
+    }
+
     public int days() {
         return orderProperties.getException().getStalledResolveDays();
     }

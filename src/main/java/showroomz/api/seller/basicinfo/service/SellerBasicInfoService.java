@@ -84,8 +84,8 @@ public class SellerBasicInfoService {
                 .taxEmail(seller.getTaxEmail())
                 .brandSiteUrl(market.getBrandSiteUrl())
                 .representativeBirthdateRegistered(seller.getRepresentativeBirthdateEnc() != null)
-                .representativeBirthdate(seller.getRepresentativeBirthdateEnc() == null ? null
-                        : RepresentativeBirthdates.display(personalDataCipher.decrypt(seller.getRepresentativeBirthdateEnc())))
+                .representativeBirthdate(RepresentativeBirthdates.display(
+                        personalDataCipher.decryptOrNull(seller.getRepresentativeBirthdateEnc())))
                 .reviewDocuments(buildReviewDocuments(seller))
                 .changeRequest(brandChangeRequestService.getBanner(sellerEmail, ChangeRequestType.BUSINESS_INFO))
                 .build();
@@ -104,7 +104,7 @@ public class SellerBasicInfoService {
         String birthdate = RepresentativeBirthdates.normalize(request.getRepresentativeBirthdate(), KstDates.today());
         if (birthdate != null && seller.getRepresentativeBirthdateEnc() != null) {
             // 등록된 값은 변경 요청으로만 바꾼다(1220 V-1 · V-4) — 같은 값이면 그대로 둔다. 비어 있던 브랜드의 첫 입력만 여기서 받는다.
-            if (!birthdate.equals(personalDataCipher.decrypt(seller.getRepresentativeBirthdateEnc()))) {
+            if (!birthdate.equals(personalDataCipher.decryptOrNull(seller.getRepresentativeBirthdateEnc()))) {
                 throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE, "대표자 생년월일은 사업자 정보 변경 요청으로 바꿀 수 있습니다.");
             }
         } else if (birthdate != null) {
@@ -128,19 +128,8 @@ public class SellerBasicInfoService {
     public SellerBasicInfoDto.BrandProfileResponse updateBrandProfile(String sellerEmail,
                                                                       SellerBasicInfoDto.UpdateBrandProfileRequest request) {
         Market market = getMyMarket(sellerEmail);
-        String name = request.getMarketName() == null ? null : request.getMarketName().strip();
-        if (!BrandNamePolicy.isValidFormat(name)) {
-            throw new BusinessException(ErrorCode.INVALID_BRAND_NAME_FORMAT);
-        }
-        if (!name.equals(market.getMarketName())) {
-            if (marketRepository.existsByMarketNameAndIdNot(name, market.getId())) {
-                throw new BusinessException(ErrorCode.DUPLICATE_MARKET_NAME, BrandNamePolicy.DUPLICATE_MESSAGE);
-            }
-            market.setMarketName(name);
-        }
-        market.setMarketImageUrl(normalizeBlank(request.getMarketImageUrl()));
-        market.setMarketDescription(normalizeBlank(request.getMarketDescription()));
-        market.setBrandSiteUrl(normalizeBlank(request.getBrandSiteUrl()));
+        BrandProfileWriter.apply(market, marketRepository, request.getMarketName(), request.getMarketImageUrl(),
+                request.getMarketDescription(), request.getBrandSiteUrl());
         return toBrandProfile(market);
     }
 

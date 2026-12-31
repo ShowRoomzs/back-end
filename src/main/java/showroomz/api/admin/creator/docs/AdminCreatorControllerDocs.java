@@ -23,9 +23,11 @@ public interface AdminCreatorControllerDocs {
 
                     - `tab`: `ALL`(기본) · `ACTIVE` · `SUSPENDED` · `WITHDRAWAL_PENDING` · `WITHDRAWN` — **건수가 서로 겹치지 않습니다**.
                       탈퇴 승인 대기 행은 활성 · 정지 탭에서 빠지고(정지 중에 신청했어도 대기 탭), 원래 상태는 `status` 에 그대로 있습니다.
-                    - **전체 탭은 탈퇴 승인 대기 행이 맨 위에 고정**되고(고정 행끼리는 아래 정렬), 그 밖은 `sort` 를 따릅니다.
-                    - `keyword`: `INF-`로 시작하면 회원번호 정확 일치(접두사 뒤가 숫자가 아니면 0건) · 그 외 **쇼룸명 또는 업무용 이메일** 부분 일치(대소문자 무시)
-                    - `sort`: `RECENT_JOINED`(기본 · 가입 최신순) · `MEMBER_NO`(회원번호순)
+                    - 순서는 쪽을 나누기 전에 전체를 정렬합니다. 탈퇴한 회원은 어떤 정렬에서도 맨 아래이고, 값이 같으면 최근 가입 순입니다.
+                    - `keyword`: 회원번호는 정확 일치(접두사 뒤가 숫자가 아니면 0건), 그 밖은 아래 파라미터 설명의 여러 축을 한꺼번에 부분 일치로 찾습니다.
+                    - `sort`: `TODO_FIRST`(기본) — 기한이 지난 운영팀 할 일 → 기한이 남은 운영팀 할 일 → 기한 없는 운영팀 할 일(지급 실패 먼저) → 인플루언서가 할 일만 → 할 일 없음.
+                    - 행의 할 일: `topTodo`(가장 급한 하나) · `otherTodoCount`(나머지 건수 합 — 「외 N건」) · 진행 중 공구 수 · `rewardInProgressAmount`(지급 전 리워드). 상세의 할 일과 같은 집계입니다.
+                      `topTodo.target` 화면의 목록 API 에 `query` 를 그대로 붙이면 그 회원의 건으로 좁혀지고, 1건이면 `targetId` 가 그 건입니다.
                     - 행: 쇼룸명 · 인스타 바로가기(`instagramUrl` · 미등록 · 탈퇴면 null) · 업무용 이메일 · 사업자 여부 · 가입일 · 연결 브랜드(연결중 쌍) · 표시 상태
                     - `summary` 는 탭 5종 건수(모두 검색어 범위)이고, 대기 탭에서만 `longestPendingDays`(「최장 대기 N일」 · 날짜 차)가 있습니다.
 
@@ -37,7 +39,7 @@ public interface AdminCreatorControllerDocs {
                             examples = @ExampleObject(value = """
                                     {
                                       "content": [
-                                        { "creatorId": 3021, "memberNo": "INF-3021", "showroomName": "하린의 뷰티랩",
+                                        { "creatorId": 3021, "memberNo": "INF-3021", "showroomName": "하린의 뷰티랩", "name": "김하린", "phone": "010-3391-8842",
                                           "instagramUrl": "https://instagram.com/harin.beautylab", "businessEmail": "harin@beautylab.kr",
                                           "businessType": "BUSINESS", "businessTypeLabel": "사업자", "joinedAt": "2026-04-02T10:00:00",
                                           "connectedBrandCount": 4, "status": "ACTIVE", "statusLabel": "활성",
@@ -62,9 +64,11 @@ public interface AdminCreatorControllerDocs {
     })
     ListResponse list(@Parameter(description = "탭 — ALL(기본) · ACTIVE · SUSPENDED · WITHDRAWAL_PENDING · WITHDRAWN", example = "ALL")
                       showroomz.api.admin.common.AdminMemberListTab tab,
-                      @Parameter(description = "`INF-3018`(회원번호 정확 일치) 또는 쇼룸명 · 업무용 이메일(부분 일치)", example = "하린")
+                      @Parameter(description = "`INF-3018`(회원번호 정확 일치) 또는 쇼룸명 · 이름 · 연락처 · 업무용 이메일 · 인스타그램 아이디(하이픈과 띄어쓰기 무시). 탈퇴한 인플루언서는 쇼룸명과 번호로만", example = "하린")
                       String keyword,
-                      @Parameter(description = "정렬 — RECENT_JOINED(기본) · MEMBER_NO", example = "RECENT_JOINED")
+                      @Parameter(description = "정렬 — TODO_FIRST(기본 · 확인할 일 먼저) · ACTIVE_GROUP_BUYS(진행 중 공구 많은 순) · UNSETTLED_AMOUNT(지급 전 리워드 많은 순) · "
+                              + "LEAST_RECENT_LOGIN(오래 미접속 순) · RECENT_JOINED(최근 가입 순) · NAME(쇼룸 이름 순). 탈퇴한 회원은 항상 맨 아래. "
+                              + "MEMBER_NO 는 옛 값", example = "TODO_FIRST")
                       showroomz.api.admin.common.AdminMemberListSort sort,
                       @org.springdoc.core.annotations.ParameterObject showroomz.global.dto.PagingRequest paging);
 
@@ -80,13 +84,13 @@ public interface AdminCreatorControllerDocs {
                 "joinedAt": "2026-06-20T10:00:00", "onboardingApprovedAt": "2026-07-01T14:00:00",
                 "lastLoginAt": "2026-10-15T21:03:00", "lastLoginDevice": "IPHONE"
               },
-              "identity": { "destroyed": false, "unmasked": false, "name": "김*연", "birthday": "1994.**.**", "age": null,
-                            "phone": "010-****-8842", "carrier": null, "firstVerifiedAt": "2026-06-20T10:02:00", "renewedAt": null },
+              "identity": { "destroyed": false, "unmasked": false, "name": "김소연", "birthday": "1994.**.**", "age": null,
+                            "phone": "010-2231-8842", "carrier": null, "firstVerifiedAt": "2026-06-20T10:02:00", "renewedAt": null },
               "unmask": { "allowed": true, "unmasked": false, "operatorName": null, "unmaskedAt": null, "expiresAt": null,
                           "remainingSeconds": null, "lastReason": "SETTLEMENT_WITHHOLDING_CHECK" },
               "business": { "destroyed": false, "businessType": "INDIVIDUAL", "businessTypeLabel": "개인 (비사업자)",
                             "businessRegistrationNumber": null, "businessLicenseImageUrl": null, "residentNumberRegistered": true,
-                            "withholdingType": "WITHHOLDING_3_3", "withholdingLabel": "원천징수 3.3%" },
+                            "withholdingType": "WITHHOLDING_3_3", "withholdingLabel": "원천징수 2.2%" },
               "settlementAccount": {
                 "destroyed": false, "bankName": "국민은행", "accountHolder": "김*연", "accountNumber": "333*-**-**8842",
                 "lastChange": { "changedAt": "2026-08-29T14:02:00", "previousBankName": "신한은행", "previousLast4": "3301" },
@@ -128,14 +132,14 @@ public interface AdminCreatorControllerDocs {
             **카드별 규칙**
             - **본인확인 정보(`identity`)** — 기본 마스킹(`김*연` · `1994.**.**` · `010-****-8842`). 요청한 운영자의 유효한 마스킹 해제 세션이 있으면
               실값 · 만 나이(`age`)까지 내려간다(`unmask` 에 처리자 · 만료 시각 · 남은 초 · 10분 고정 만료). 통신사 · 최근 갱신은 수집하지 않아 항상 null.
-            - **사업자 정보(`business`)** — 비사업자면 등록번호 · 등록증 대신 `residentNumberRegistered`(값은 내리지 않음)와 「3.3% 원천징수」.
+            - **사업자 정보(`business`)** — 비사업자면 등록번호 · 등록증 대신 `residentNumberRegistered`(값은 내리지 않음)와 「원천징수 2.2%」(오늘 지급한다면 쓸 세율).
               상호 · 대표자 · 주소는 수집하지 않는다(등록증 이미지로 확인).
             - **정산 정보(`settlementAccount`)** — 계좌는 가운데 마스킹 · **해제 경로 없음**. `lastChange` 는 최근 계좌 변경(「변경 08.29 14:02 · 이전 신한 ****3301」).
               `pendingBusinessTypeChange` 가 있으면 「변경 요청 확인 중 ↗」 → `/v1/admin/change-requests/{changeRequestId}`.
             - 수집하지 않는 값은 null 이고 FE 는 그 행을 그리지 않는다.
 
             **레일**
-            - `currentStatus.suspension` — 정지일 때만. `payoutHeld` 는 사유가 정한다(정산 정보 불일치만 true) · `payoutNote` 가 한 줄 설명.
+            - `currentStatus.suspension` — 정지일 때만. `payoutHeld` 는 사유가 정한다(정산 정보 불일치 · 허위 기재만 true) · `payoutNote` 가 한 줄 설명.
             - `operatorChannelThreadId` — 운영팀 채널(소명 · 「스레드 열기 ↗」) · 채널이 없으면 null.
             - `openAdjustments` — 열린 정산 조정 협의(합의 기한 · 스레드).
             - `withdrawalReview` — 탈퇴 신청이 대기 중일 때만. `conditions` 는 **실시간** 건수이고 승인 API 가 다시 판정한다.
@@ -214,14 +218,15 @@ public interface AdminCreatorControllerDocs {
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class)))
     })
     SettlementList settlements(@Parameter(description = "creatorId", required = true, example = "3018") Long creatorId,
-                               @Parameter(description = "건수(1~50 · 범위 밖은 보정)", example = "5") int size);
+                               @Parameter(description = "지급이 끝난 정산의 건수(1~50 · 범위 밖은 보정). 아직 지급하지 않은 정산은 지급 예정일 순으로 모두 먼저 내린다",
+                                       example = "5") int size);
 
     @Operation(summary = "계약", description = """
             인플루언서에게 도착한 계약(서명 진행중 이후) · 최신순 페이지. 고정 지급비 · 지급 시점(`fixedFeeTrigger` — `CONTRACT_SIGNED` 계약 체결 후(도래 = 계약 성립 시각) · `POST_REGISTERED` 공구 게시물 등록 후 ·
-            `GROUP_BUY_ENDED` 공구 종료 후 · `SETTLEMENT_COMPLETED` 정산 완료 후) · 지급 시점 도래 시각 · 브랜드 지급 기록(자기 신고).
+            `GROUP_BUY_ENDED` 공구 종료 후 · `SETTLEMENT_COMPLETED` 정산 완료 후) · 지급 시점 도래 시각.
 
             - `fixedFeeAmount = null` 이면 「없음」.
-            - 「기록 없음 ∧ 시점 경과」의 경고색은 FE 판단 — 플랫폼은 고정 지급비를 보관 · 보증하지 않아 배지 · 조치 버튼이 없다.
+            - 플랫폼은 고정 지급비를 보관 · 보증 · 기록하지 않아 지급 여부 · 배지 · 조치 버튼이 없다.
 
             **권한:** ADMIN
             """)
@@ -234,7 +239,7 @@ public interface AdminCreatorControllerDocs {
                                         { "contractId": 220, "contractNumber": "CT-2609-0031", "marketName": "코코브라운", "title": "가을 수분 크림 공구 계약",
                                           "status": "CONCLUDED", "statusLabel": "계약 성립", "tone": "SUCCESS",
                                           "fixedFeeAmount": 300000, "fixedFeeTrigger": "POST_REGISTERED", "fixedFeeTriggerLabel": "공구 게시물 등록 후",
-                                          "fixedFeeTriggerReachedAt": "2026-09-05T12:00:00", "fixedFeePaidAt": null }
+                                          "fixedFeeTriggerReachedAt": "2026-09-05T12:00:00" }
                                       ],
                                       "pageInfo": { "currentPage": 1, "totalPages": 1, "totalResults": 1, "limit": 20, "hasNext": false }
                                     }
@@ -243,6 +248,8 @@ public interface AdminCreatorControllerDocs {
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class)))
     })
     PageResponse<ContractRow> contracts(@Parameter(description = "creatorId", required = true, example = "3018") Long creatorId,
+                                        @Parameter(description = "true 면 체결 전이거나 정산이 끝나지 않은 계약만 — 건수(pageInfo.totalResults)도 같은 기준", example = "true")
+                                        boolean unfinishedOnly,
                                         @Parameter(description = "페이지(1부터)", example = "1") int page,
                                         @Parameter(description = "페이지 크기(1~50)", example = "20") int size);
 
@@ -308,7 +315,7 @@ public interface AdminCreatorControllerDocs {
                           @Parameter(description = "페이지 크기(1~100)", example = "20") int size);
 
     @Operation(summary = "관리자 메모 목록", description = """
-            최신순 · 인플루언서 비노출. `editable` = 요청 운영자가 작성자 본인 ∧ 작성 24시간 이내. `modifiedAt` 이 있으면 「수정됨」.
+            최신순 · 인플루언서 비노출. `mine` = 요청 운영자가 쓴 메모. 메모는 저장하면 아무도 고치거나 지울 수 없다(AF-59).
 
             **권한:** ADMIN
             """)
@@ -321,7 +328,7 @@ public interface AdminCreatorControllerDocs {
                                       "content": [
                                         { "memoId": 6, "authorName": "김운영",
                                           "content": "벨라코스 고정 지급비 미지급 문의 — 계약서상 지급 시점을 근거로 브랜드 확인 안내",
-                                          "createdAt": "2026-10-12T10:00:00", "modifiedAt": null, "editable": true }
+                                          "createdAt": "2026-10-12T10:00:00", "mine": true }
                                       ]
                                     }
                                     """))),
@@ -350,7 +357,7 @@ public interface AdminCreatorControllerDocs {
                             examples = @ExampleObject(value = """
                                     { "memoId": 6, "authorName": "김운영",
                                       "content": "벨라코스 고정 지급비 미지급 문의 — 계약서상 지급 시점을 근거로 브랜드 확인 안내",
-                                      "createdAt": "2026-10-12T10:00:00", "modifiedAt": null, "editable": true }
+                                      "createdAt": "2026-10-12T10:00:00", "mine": true }
                                     """))),
             @ApiResponse(responseCode = "400", description = "빈 내용 · 300자 초과 — INVALID_INPUT",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))),
@@ -365,57 +372,6 @@ public interface AdminCreatorControllerDocs {
     Memo createMemo(@Parameter(description = "creatorId", required = true, example = "3018") Long creatorId,
                     MemoRequest request, @Parameter(hidden = true) UserPrincipal principal);
 
-    @Operation(summary = "관리자 메모 수정", description = """
-            작성자 본인 ∧ 작성 24시간 이내만. 저장하면 `modifiedAt` 이 채워지고 처리 이력에 「관리자 메모 수정」이 남는다.
-
-            **권한:** ADMIN
-            """)
-    @io.swagger.v3.oas.annotations.parameters.RequestBody(required = true,
-            content = @Content(mediaType = "application/json", schema = @Schema(implementation = MemoRequest.class),
-                    examples = @ExampleObject(value = """
-                            { "content": "벨라코스 고정 지급비 — 브랜드 지급 기록 확인(10.14), 종결" }
-                            """)))
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "수정 성공",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = Memo.class))),
-            @ApiResponse(responseCode = "400", description = "빈 내용 · 300자 초과",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))),
-            @ApiResponse(responseCode = "403", description = "작성자 아님 · 24시간 경과",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class),
-                            examples = {
-                                    @ExampleObject(name = "작성자 아님", value = """
-                                            { "code": "CREATOR_MEMO_NOT_AUTHOR", "message": "작성자만 수정·삭제할 수 있습니다." }
-                                            """),
-                                    @ExampleObject(name = "24시간 경과", value = """
-                                            { "code": "CREATOR_MEMO_EDIT_WINDOW_CLOSED", "message": "작성 후 24시간이 지난 메모는 수정·삭제할 수 없습니다." }
-                                            """)
-                            })),
-            @ApiResponse(responseCode = "404", description = "메모 없음 · 다른 인플루언서의 메모 — CREATOR_MEMO_NOT_FOUND",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class),
-                            examples = @ExampleObject(value = """
-                                    { "code": "CREATOR_MEMO_NOT_FOUND", "message": "존재하지 않는 메모입니다." }
-                                    """)))
-    })
-    Memo updateMemo(@Parameter(description = "creatorId", required = true, example = "3018") Long creatorId,
-                    @Parameter(description = "메모 ID", required = true, example = "6") Long memoId,
-                    MemoRequest request, @Parameter(hidden = true) UserPrincipal principal);
-
-    @Operation(summary = "관리자 메모 삭제", description = """
-            수정과 같은 조건(작성자 본인 ∧ 24시간 이내) · soft delete — 목록에서 빠지고 처리 이력에 「관리자 메모 삭제」가 남는다.
-
-            **권한:** ADMIN
-            """)
-    @ApiResponses({
-            @ApiResponse(responseCode = "204", description = "삭제 성공"),
-            @ApiResponse(responseCode = "403", description = "작성자 아님(CREATOR_MEMO_NOT_AUTHOR) · 24시간 경과(CREATOR_MEMO_EDIT_WINDOW_CLOSED)",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))),
-            @ApiResponse(responseCode = "404", description = "CREATOR_MEMO_NOT_FOUND",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class)))
-    })
-    ResponseEntity<Void> deleteMemo(@Parameter(description = "creatorId", required = true, example = "3018") Long creatorId,
-                                    @Parameter(description = "메모 ID", required = true, example = "6") Long memoId,
-                                    @Parameter(hidden = true) UserPrincipal principal);
-
     @Operation(summary = "본인확인 정보 마스킹 해제(M4)", description = """
             본인확인 정보(실명 · 생년월일 · 휴대폰)를 실값으로 연다. **계좌번호는 대상이 아니다**(해제 경로 없음).
 
@@ -428,10 +384,10 @@ public interface AdminCreatorControllerDocs {
 
             - 정형 사유 4종 필수 · 상세 사유 · 기타 없음. 직전 사유가 `unmask.lastReason` 으로 프리필된다.
             - **이 인플루언서 1건 · 이 운영자 · 10분 고정 만료**(연장 없음). 다른 운영자 화면은 그대로 마스킹이다.
-            - 열람 사실은 처리 이력에 즉시 기록(「본인확인 정보 마스킹 해제」 · 사유).
+            - 열리는 값은 **생년월일 · 나이뿐**이다(AF-41 — 이름 · 휴대폰은 늘 보인다). 열람 사실은 처리 이력에 즉시 기록(「본인확인 정보 마스킹 해제」 · 사유).
             - 응답은 실값이 든 상세(`identity.unmasked=true` · `unmask.expiresAt` · `remainingSeconds`).
 
-            **권한:** ADMIN 중 최고관리자 한정(그 외 403)
+            **권한:** ADMIN
             """)
     @io.swagger.v3.oas.annotations.parameters.RequestBody(required = true,
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = UnmaskRequest.class),
@@ -453,7 +409,7 @@ public interface AdminCreatorControllerDocs {
                                     """))),
             @ApiResponse(responseCode = "400", description = "사유 누락 · 모르는 사유 — INVALID_INPUT",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))),
-            @ApiResponse(responseCode = "403", description = "최고관리자 아님 — CREATOR_PRIVACY_UNMASK_FORBIDDEN",
+            @ApiResponse(responseCode = "403", description = "운영자 아님 — CREATOR_PRIVACY_UNMASK_FORBIDDEN",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class),
                             examples = @ExampleObject(value = """
                                     { "code": "CREATOR_PRIVACY_UNMASK_FORBIDDEN", "message": "마스킹 해제 권한이 없습니다." }
@@ -498,9 +454,10 @@ public interface AdminCreatorControllerDocs {
             | `GROUP_BUY_NONPERFORMANCE` | 공구 진행 불이행 | — |
             | `CONSUMER_RESPONSE_NEGLECT` | 소비자 응대 불이행 | — |
             | `SETTLEMENT_INFO_MISMATCH` | 정산 정보 불일치 | ✅ |
+            | `FALSE_INFORMATION` | 허위 기재 | ✅ |
             | `OTHER` | 기타(직접 입력) — `reasonDetail` 필수 | — |
 
-            - **지급 정지는 사유가 정한다** — 정산 정보 불일치만 리워드 지급을 멈춘다(지급 예정 행 → 보류). 브랜드 · 플랫폼 몫은 그대로.
+            - **지급 정지는 사유가 정한다** — 정산 정보 불일치와 허위 기재만 리워드 지급을 멈춘다(지급 예정 행 → 보류). 브랜드 · 플랫폼 몫은 그대로.
             - 운영팀 채널에 「계정 이용 정지」 카드가 자동 등록된다(소명 경로). 정지 종료일 `endsOn` 은 선택 입력이고, 넣으면 종료일 다음 날 00:00 에 시스템이 `TERM_ENDED` 로 자동 해제한다(1021 기-02) — 비우면 수동 해제다.
             - 탈퇴 심사 중에도 정지할 수 있다. 응답은 갱신된 상세.
 
@@ -623,18 +580,25 @@ public interface AdminCreatorControllerDocs {
                              Long requestId,
                              @Parameter(hidden = true) UserPrincipal principal);
 
-    @Operation(summary = "과세유형 확인 (개편정리 12-10 2-1)", description = """
-            온보딩에서 사업자 인플루언서가 고른 과세유형(`business.taxType`)을 운영팀이 **홈택스로 확인**했다 — `PENDING` → `VERIFIED`.
-            국세청 사업자 상태조회 API 는 쓰지 않는다. 처리 이력 `TAX_TYPE_VERIFIED` · 인플루언서 알림.
-            변경 요청으로 들어온 과세유형은 이 API 가 아니라 변경 요청 큐(`/v1/admin/change-requests` · `type = CREATOR_TAX_TYPE`)에서 승인한다.
+    @Operation(summary = "과세유형 확인", description = """
+            온보딩에서 사업자 인플루언서가 고른 과세유형(`business.taxType`)을 운영팀이 **홈택스에서 조회한 값**(`taxType`)으로 확정한다 — `PENDING` → `VERIFIED`.
 
-            어드민 화면은 대표 기획 후 — API 만 먼저 둔다.
+            - 고른 값과 같으면 확인만 한다. 알림은 없고 처리 이력에 「과세유형 확인」이 남는다.
+            - 다르면 그 값으로 바꾸고 인플루언서에게 알린다. 처리 이력에 「과세유형 변경(전 → 후)」이 남는다.
+            - 반려(`/tax-type/reject`)는 없앴다.
+            - 할 일(`TAX_TYPE_CHECK`)은 첫 계약이 성립한 뒤부터 나오고 기한은 첫 공구가 끝나는 날이다. 그 전에도 이 API 로 확인할 수 있다.
+            - 가입 뒤에 인플루언서가 낸 과세유형 변경 요청은 변경 요청 큐(`/v1/admin/change-requests` · `type = CREATOR_TAX_TYPE`)에서 승인한다.
 
             **권한:** ADMIN
             """)
+    @io.swagger.v3.oas.annotations.parameters.RequestBody(required = true,
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = VerifyTaxTypeRequest.class),
+                    examples = @ExampleObject(value = "{ \"taxType\": \"SIMPLIFIED_RECEIPT\" }")))
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "확인 완료 — 갱신된 상세(`business.taxTypeStatus = VERIFIED`)",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = Detail.class))),
+            @ApiResponse(responseCode = "400", description = "taxType 누락 · 없는 값",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))),
             @ApiResponse(responseCode = "404", description = "CREATOR_NOT_FOUND",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))),
             @ApiResponse(responseCode = "409", description = "확인 대기 아님 — CREATOR_TAX_TYPE_NOT_PENDING · 탈퇴 — CREATOR_WITHDRAWN",
@@ -644,29 +608,7 @@ public interface AdminCreatorControllerDocs {
                                     """)))
     })
     Detail verifyTaxType(@Parameter(description = "creatorId", required = true, example = "3018") Long creatorId,
-                         @Parameter(hidden = true) UserPrincipal principal);
-
-    @Operation(summary = "과세유형 반려 (개편정리 12-10 2-1)", description = """
-            온보딩 과세유형이 홈택스와 다르다 — `PENDING` → `REJECTED`. 사유(`note` · 500자) **필수** · 인플루언서 알림에 그대로 실린다.
-            값은 지우지 않는다(정산 증빙은 계속 그 값으로 판정) — 인플루언서가 스튜디오에서 과세유형 변경 요청으로 고친다.
-
-            **권한:** ADMIN
-            """)
-    @io.swagger.v3.oas.annotations.parameters.RequestBody(required = true,
-            content = @Content(mediaType = "application/json", schema = @Schema(implementation = RejectTaxTypeRequest.class),
-                    examples = @ExampleObject(value = """
-                            { "note": "홈택스 조회 결과 간이과세자(세금계산서 발급 불가)입니다. 과세유형 변경을 요청해 주세요." }
-                            """)))
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "반려 완료 — 갱신된 상세(`business.taxTypeStatus = REJECTED`)",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = Detail.class))),
-            @ApiResponse(responseCode = "400", description = "사유 누락 · 500자 초과",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))),
-            @ApiResponse(responseCode = "409", description = "확인 대기 아님 — CREATOR_TAX_TYPE_NOT_PENDING",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class)))
-    })
-    Detail rejectTaxType(@Parameter(description = "creatorId", required = true, example = "3018") Long creatorId,
-                         RejectTaxTypeRequest request,
+                         VerifyTaxTypeRequest request,
                          @Parameter(hidden = true) UserPrincipal principal);
 
     @Operation(summary = "탈퇴 반려(M3)", description = """
@@ -676,7 +618,7 @@ public interface AdminCreatorControllerDocs {
             | --- | --- |
             | `GROUP_BUY_REMAINING` | 끝나지 않은 공구 남음 |
             | `UNFINISHED_CONTRACTS` | 끝나지 않은 계약 남음 |
-            | `SETTLEMENT_IN_PROGRESS` | 미정산 남음 |
+            | `SETTLEMENT_IN_PROGRESS` | 지급이 끝나지 않은 정산 남음 |
             | `DISPUTE_IN_PROGRESS` | 분쟁·신고 처리 중 |
             | `OTHER` | 기타(직접 입력) |
 
@@ -718,7 +660,7 @@ public interface AdminCreatorControllerDocs {
             FE 가 목록을 하드코딩하지 않는다. `detailRequired=true`(기타)를 고르면 상세 · 안내 입력이 필수가 된다. 브랜드 상세의 같은 API 와 같은 모양.
 
             `suspensionTerm` — 정지 모달 미리보기(1021 7-2): 「이의 신청 기한 · 통지 후 `appealBusinessDays`영업일 이상 · `appealDeadlineAt`까지」
-            (응답 시각 기준 · 공휴일 반영) · 「소명 검토 · 접수 후 `appealReviewBusinessDays`영업일」(미정이면 null → 「[정책값 미정]」).
+            (응답 시각 기준 · 공휴일 반영).
             저장 값은 정지 응답의 `term.appealDeadlineAt` 이다.
 
             **권한:** ADMIN
@@ -734,6 +676,7 @@ public interface AdminCreatorControllerDocs {
                                         { "code": "GROUP_BUY_NONPERFORMANCE", "label": "공구 진행 불이행", "detailRequired": false, "holdsPayout": false },
                                         { "code": "CONSUMER_RESPONSE_NEGLECT", "label": "소비자 응대 불이행", "detailRequired": false, "holdsPayout": false },
                                         { "code": "SETTLEMENT_INFO_MISMATCH", "label": "정산 정보 불일치", "detailRequired": false, "holdsPayout": true },
+                                        { "code": "FALSE_INFORMATION", "label": "허위 기재", "detailRequired": false, "holdsPayout": true },
                                         { "code": "OTHER", "label": "기타(직접 입력)", "detailRequired": true, "holdsPayout": false }
                                       ],
                                       "releaseReasons": [
@@ -743,7 +686,7 @@ public interface AdminCreatorControllerDocs {
                                       "withdrawalRejectReasons": [
                                         { "code": "GROUP_BUY_REMAINING", "label": "끝나지 않은 공구 남음", "detailRequired": false, "holdsPayout": null },
                                         { "code": "UNFINISHED_CONTRACTS", "label": "끝나지 않은 계약 남음", "detailRequired": false, "holdsPayout": null },
-                                        { "code": "SETTLEMENT_IN_PROGRESS", "label": "미정산 남음", "detailRequired": false, "holdsPayout": null },
+                                        { "code": "SETTLEMENT_IN_PROGRESS", "label": "지급이 끝나지 않은 정산 남음", "detailRequired": false, "holdsPayout": null },
                                         { "code": "DISPUTE_IN_PROGRESS", "label": "분쟁·신고 처리 중", "detailRequired": false, "holdsPayout": null },
                                         { "code": "OTHER", "label": "기타(직접 입력)", "detailRequired": true, "holdsPayout": null }
                                       ],
@@ -753,7 +696,7 @@ public interface AdminCreatorControllerDocs {
                                         { "code": "CONTRACT_DISPUTE", "label": "계약·분쟁 대응", "detailRequired": false, "holdsPayout": null },
                                         { "code": "INVESTIGATION_COOPERATION", "label": "수사기관 협조", "detailRequired": false, "holdsPayout": null }
                                       ],
-                                      "suspensionTerm": { "appealBusinessDays": 3, "appealDeadlineAt": "2026-10-22T23:59:59", "appealReviewBusinessDays": null }
+                                      "suspensionTerm": { "appealBusinessDays": 3, "appealDeadlineAt": "2026-10-22T23:59:59" }
                                     }
                                     """))),
             @ApiResponse(responseCode = "401", description = "인증 실패",

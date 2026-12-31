@@ -56,6 +56,8 @@ Showroomz 백엔드 — Spring Boot 3.5 / Java 21 / Gradle / JPA + QueryDSL / My
 - **인증 · 권한**: JWT(`api.app.auth.token.AuthTokenProvider` + `TokenAuthenticationFilter`). URL 접두사 ↔ 권한 매핑은 `global/config/SecurityConfig` 한 곳에 있다 — `/v1/admin/**`=ADMIN, `/v1/seller/**`=SELLER·CREATOR, `/v1/creator/**`=CREATOR, `/v1/user/**`=USER·CREATOR(패키지 `api.app` ↔ 경로 `/v1/user`). 새 경로는 여기 규칙에 맞춰 넣는다.
 - **예외**: `throw new BusinessException(ErrorCode.XXX)` → `GlobalExceptionHandler`. 새 오류는 `global/error/exception/ErrorCode` 에 추가한다.
 - **시간**: Jackson 은 UTC ISO-8601(`2026-01-19T12:54:03Z`)로 직렬화한다.
+- **운영자 처리 기한**: 어드민 할 일 · 목록 · 홈의 기한은 `domain.common.AdminDuePolicy` 한 곳에서 계산한다(접수일 + 3영업일 23:59:59 등). 화면별로 다시 계산하지 않는다. 회원에게 걸린 할 일 종류는 `domain.member.common.type.MemberTodoType`.
+- **개인정보 접근 기록**: 개인정보가 보이는 어드민 엔드포인트에는 `@PrivacyAccess`(`global.privacy`)를 붙인다.
 - **스케줄러**: `global/scheduler/*` 는 각각 `@ConditionalOnProperty(...-enabled)` 로 켜고 끈다. **새 스케줄러를 만들면 `@IntegrationTest` 의 `properties`(또는 `application-test.yml`)에 끄는 플래그를 추가**하고, 테스트는 서비스를 직접 부른다.
 - **외부 연동**: 포트원(결제 · 본인인증, 테스트는 `portone.enabled=false` → Fake 게이트웨이), 정산 지급대행 — KG이니시스(`settlement.payout.mode` SIMULATED|PG_TEST|PG · `dev/60_KG이니시스_지급대행_전환_계획서.md` · 토스는 2026-11 삭제). 지급은 전부 수취자 · 지급일 **지급 묶음** 경로(`SettlementPayoutGroupService`). 테스트는 `settlement.payout.mode=SIMULATED` + `FakeSettlementPayoutGateway`(기본 시뮬레이터 · `inicisMode()`), S3, FCM, 메일, 스마트택배, Playwright(계약서 PDF).
 - **설계 문서**: 코드 주석의 "44 설계서 3-1", "1021 기-17" 같은 참조는 `dev/` 의 번호 붙은 문서(완료분은 `dev/완료`)를 가리킨다. 동작의 근거를 찾을 때 먼저 본다.
@@ -91,7 +93,7 @@ grep -rn "\[기획 제외\]" src/main/java
 5. **삭제하지 않는다.** 보류 상태이지 폐기 확정이 아니다.
 6. **다른 작업이 이 코드의 수정을 요구하는 것처럼 보이면, 진행하지 말고 먼저 사용자에게 확인한다.**
 
-### 제외 대상 컨트롤러 (17개)
+### 제외 대상 컨트롤러 (16개)
 
 | 역할 | 경로 | 컨트롤러 |
 |---|---|---|
@@ -104,7 +106,6 @@ grep -rn "\[기획 제외\]" src/main/java
 | Admin | `/v1/admin/coupons` | `api/admin/coupon/controller/AdminCouponController` |
 | Seller | `/v1/seller/markets` | `api/seller/market/controller/MarketController` |
 | Seller | `/v1/seller/coupons` | `api/seller/coupon/controller/SellerCouponController` |
-| Seller | `/v1/seller/answer-templates` | `api/seller/inquiry/controller/AnswerTemplateController` |
 | Seller | `/v1/seller/product-announcements` | `api/seller/productannouncement/controller/SellerProductAnnouncementController` |
 | User | `/v1/user/coupons` | `api/app/coupon/controller/UserCouponController` |
 | User | `/v1/user/products` (쿠폰) | `api/app/coupon/controller/UserProductCouponController` |
@@ -113,9 +114,9 @@ grep -rn "\[기획 제외\]" src/main/java
 | Common | `/v1/common/filters` | `api/common/filter/controller/CommonFilterController` |
 | Common | `/v1/common/markets` | `api/common/market/controller/CommonMarketController` |
 
-기능 묶음으로 보면 **쿠폰 전체 · 필터 전체 · 마켓(어드민/셀러/공용) · 공용 리뷰 · 로그인 이력 · 소셜 정책 관리 · 답변 템플릿 · 상품 공지사항** 이다.
+기능 묶음으로 보면 **쿠폰 전체 · 필터 전체 · 마켓(어드민/셀러/공용) · 공용 리뷰 · 로그인 이력 · 소셜 정책 관리 · 상품 공지사항** 이다.
 
-### 제외 대상 엔드포인트 — 메서드 단위 (정산관리 6개 · 연결코드 3개 · 계약 2개)
+### 제외 대상 엔드포인트 — 메서드 단위 (정산관리 6개 · 연결코드 3개 · 계약 1개)
 
 컨트롤러 전체가 아니라 **메서드 하나**만 `// [기획 제외]` + `@Hidden` 이다. 서비스 첫 줄에서 항상 409 를 던지고(연간 지급명세 · 연결코드는 예외 — 숨김만), 폐기 전 판정식은 `would…` 메서드로 남겨 두었다(`can…` 은 항상 `false`). 위 작업 규칙을 그대로 적용한다.
 
@@ -131,7 +132,6 @@ grep -rn "\[기획 제외\]" src/main/java
 | Creator | `GET /v1/creator/connections/code` | `api/creator/connection/controller/CreatorConnectionController#getMyConnectionCode` | 위와 같음(스튜디오 약관 v1.2 제12조③) |
 | Creator | `POST /v1/creator/connections/code/reissue` | `api/creator/connection/controller/CreatorConnectionController#reissueConnectionCode` | 위와 같음 |
 | Seller | `DELETE /v1/seller/contracts/{id}/termination-request` | `api/seller/contract/controller/SellerContractController#withdrawTermination` | 해지 요청 철회 폐기(수정요청 Y-8 · 61 수정계획 2-4) — 보낸 뒤 취소할 수 없다. 409 `CONTRACT_TERMINATION_WITHDRAW_NOT_ALLOWED` · 옛 판정은 `SellerContractCommandService#wouldWithdrawTermination` |
-| Seller | `POST /v1/seller/contracts/{id}/fixed-fee/payment` | `api/seller/contract/controller/SellerContractController#recordFixedFeePayment` | 고정 지급비 지급 완료 기록은 만들지 않기로 했다(수정요청 J-6 · 61 수정계획 D4) — 저장된 값은 둔다. 409 `CONTRACT_STATUS_CONFLICT` · 옛 판정은 `SellerContractCommandService#wouldRecordFixedFeePayment` |
 
 ### 주의: 활성 기능이 의존하는 제외 패키지
 

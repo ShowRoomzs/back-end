@@ -65,6 +65,7 @@ class Design1021ClaimInspectionDetailIntegrationTest extends ClaimTestSupport {
     @Autowired private OrderClaimFreightAdjustmentRepository freightRepository;
     @Autowired private OrderRefundTaskRepository refundTaskRepository;
     @Autowired private NotificationRepository notificationRepository;
+    @Autowired private showroomz.domain.order.service.RefundAccountRequestService accountRequestService;
 
     @Autowired private BusinessDayCalculator businessDayCalculator;
     private String admin;
@@ -288,7 +289,7 @@ class Design1021ClaimInspectionDetailIntegrationTest extends ClaimTestSupport {
     }
 
     @Test
-    @DisplayName("무료배송 전량 반려 → 이의 인용 — 상품 환불이 잔액을 먼저 쓰고 선불 운임은 계좌 송금 대기 · 경로 「운임 환급」 · 어드민 홈 「송금 대기」")
+    @DisplayName("무료배송 전량 반려 → 이의 인용 — 상품 환불이 잔액을 먼저 쓰고 선불 운임은 계좌 송금 대기 · 경로 「운임 환급」 · 계좌 등록 전이라 어드민 홈 할 일은 아니다")
     void disputeAcceptedBeyondPaymentGoesToTransfer() throws Exception {
         freeShippingFrom(50_000);
         OrderDeliveryGroup group = deliveredGroup(creamVariant, 2);   // 54,400 · 무료배송
@@ -321,7 +322,8 @@ class Design1021ClaimInspectionDetailIntegrationTest extends ClaimTestSupport {
         assertThat(freightRoute.at("/content/0/executable").asBoolean()).isFalse();
 
         JsonNode todo = json(adminGet("/v1/admin/home").andExpect(status().isOk())).get("todo");
-        assertThat(queues(todo)).contains("REFUND_TRANSFER", "REFUND_EXECUTION");
+        // [68 AH-30] 소비자가 환불계좌를 등록하기 전의 송금은 「기다리는 중」이다 — 할 일 · 메뉴 숫자에 없다
+        assertThat(queues(todo)).contains("REFUND_EXECUTION").doesNotContain("REFUND_TRANSFER");
 
         userGet(USER_CLAIMS + "/" + claimId).andExpect(jsonPath("$.inspection.state").value("FAULT_CHANGED"))
                 .andExpect(jsonPath("$.inspection.refundSplit.bankTransfer").value(base))
@@ -370,6 +372,38 @@ class Design1021ClaimInspectionDetailIntegrationTest extends ClaimTestSupport {
         });
         inquiry("CANCEL_EXCHANGE_RETURN", transfer.getId(), null).andExpect(status().isConflict());
         adminGet(ADMIN_REFUNDS + "/summary").andExpect(jsonPath("$.transferPending").value(0));
+    }
+
+    @Test
+    @DisplayName("[68 AH-32] 환불계좌 — 재알림 3번까지(7일 간격) · 다시 요청은 사유와 함께 회차를 새로 · 계좌를 받으면 송금 기한 = 받은 날 + 3영업일")
+    void refundAccountRequestAndReminders() throws Exception {
+        freeShippingFrom(50_000);
+        OrderDeliveryGroup group = deliveredGroup(creamVariant, 2);
+        Long claimId = rejectedClaim(returnClaim(group));
+        accept(claimId).andExpect(status().isOk());
+        OrderRefundTask transfer = freightTransfer(group);
+        // DB 는 마이크로초로 반올림한다 — 「정확히 7일」 비교가 흔들리지 않게 초 단위로 자른다.
+        java.time.LocalDateTime now = java.time.LocalDateTime.now().withNano(0);
+
+        assertThat(accountRequestService.remind(transfer.getId(), now)).isTrue();          // 처음 요청
+        assertThat(accountRequestService.remind(transfer.getId(), now.plusDays(3))).isFalse(); // 7일 전
+        assertThat(accountRequestService.remind(transfer.getId(), now.plusDays(7))).isTrue();
+        assertThat(accountRequestService.remind(transfer.getId(), now.plusDays(14))).isTrue();
+        assertThat(accountRequestService.remind(transfer.getId(), now.plusDays(21))).isFalse(); // 3번 끝
+        assertThat(notificationRepository.findAll().stream()
+                .filter(n -> n.getType() == NotificationType.REFUND_ACCOUNT_REQUESTED).count()).isEqualTo(3);
+
+        adminPost(ADMIN_REFUNDS + "/" + transfer.getId() + "/account-request", Map.of("reason", "HOLDER_MISMATCH"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.transfer.accountRequest.reason").value("HOLDER_MISMATCH"))
+                .andExpect(jsonPath("$.transfer.accountRequest.noticeCount").value(1))
+                .andExpect(jsonPath("$.transfer.transferDueAt").doesNotExist());
+
+        inquiry("CANCEL_EXCHANGE_RETURN", transfer.getId(), group.getOrder().getId()).andExpect(status().isCreated());
+        adminGet(ADMIN_REFUNDS + "/" + transfer.getId())
+                .andExpect(jsonPath("$.transfer.accountRequest.accountReceivedAt").exists())
+                .andExpect(jsonPath("$.transfer.transferDueAt").exists())
+                .andExpect(jsonPath("$.dueAt").exists());
     }
 
     // ------------------------------------------------------------------ helpers

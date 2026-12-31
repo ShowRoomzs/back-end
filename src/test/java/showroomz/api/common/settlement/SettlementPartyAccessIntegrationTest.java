@@ -14,6 +14,7 @@ import showroomz.domain.settlement.entity.Settlement;
 import showroomz.domain.settlement.entity.SettlementPayout;
 import showroomz.domain.settlement.type.PayoutStatus;
 import showroomz.domain.settlement.type.SettlementStatus;
+import showroomz.global.utils.PersonalDataCipher;
 import showroomz.support.BrandFixture;
 
 import java.nio.charset.StandardCharsets;
@@ -38,6 +39,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *   <li>PA-02 다른 인플루언서 — 명세 · 명세 다운로드 · 원천징수영수증 · 세금계산서 첨부 404(상태 판정보다 먼저)</li>
  *   <li>PA-03 조정 협의 제3자 — 미리보기 · 요청 404 · 동의 · 반대 · 다른 금액 제안 403 · 고정 카드 403 · 협의 불변</li>
  *   <li>PA-04 역할 경계 — 브랜드 토큰 → 스튜디오 403 · 인플루언서 토큰 → 파트너센터 판매자 없음 404 · 토큰 없음 401</li>
+ *   <li>PA-06 다른 키로 저장된 계좌 스냅샷 — 세 화면 상세 모두 200 · 계좌번호만 null</li>
  *   <li>PA-05 세금계산서 첨부(4-4) — 첨부 없이 제출하면 404 · 반려 뒤 첨부해 재제출하면 PDF 스트림</li>
  * </ul>
  */
@@ -49,10 +51,32 @@ class SettlementPartyAccessIntegrationTest extends SettlementTestSupport {
     private static final LocalDateTime GENERATED_AT = LocalDateTime.of(2026, 9, 30, 10, 0);
     private static final byte[] PDF = "%PDF-1.4 invoice".getBytes(StandardCharsets.US_ASCII);
 
+    // ------------------------------------------------------------------ PA-06 풀 수 없는 계좌 스냅샷
+
+    @Test
+    @DisplayName("PA-06 다른 키로 저장된 계좌 스냅샷 — 스튜디오 · 파트너 · 어드민 상세 모두 200 · 계좌번호만 null · 은행 · 예금주는 그대로")
+    void unreadableAccountSnapshotDoesNotBreakDetail() throws Exception {
+        Settlement s = confirm(generated());
+        String foreign = new PersonalDataCipher("", "another-secret-used-before-key-change").encrypt("110123456789");
+        jdbc.update("UPDATE settlement_payout SET bank_name = '신한은행', account_holder = '홍길동', account_number_enc = ? "
+                + "WHERE settlement_id = ? AND payee IN ('BRAND', 'CREATOR')", foreign, s.getId());
+
+        for (ResultActions detail : List.of(creatorGet(CREATOR + "/settlements/" + s.getId()),
+                sellerGet(SELLER + "/settlements/" + s.getId()))) {
+            JsonNode payment = json(detail.andExpect(status().isOk())).at("/payment");
+            assertThat(payment.path(payment.has("accountMasked") ? "accountMasked" : "accountNumberMasked").isNull()).isTrue();
+            assertThat(payment.path("bankName").asText()).isEqualTo("신한은행");
+            assertThat(payment.path("accountHolder").asText()).isEqualTo("홍길동");
+        }
+        JsonNode rows = json(adminGet("/v1/admin/settlements/" + s.getId()).andExpect(status().isOk())).at("/payouts/rows");
+        assertThat(rows).hasSize(3);
+        rows.forEach(row -> assertThat(row.path("accountNumber").isNull()).isTrue());
+    }
+
     // ------------------------------------------------------------------ PA-01 · PA-02 남의 정산
 
     @Test
-    @DisplayName("PA-01 다른 브랜드 — 상세 · 명세 · 명세 다운로드 · 브랜드 세금계산서 다운로드 모두 404 SETTLEMENT_NOT_FOUND · 본인은 명세 다운로드 200")
+    @DisplayName("PA-01 다른 브랜드 — 상세 · 명세 · 명세 다운로드 · 수수료 세금계산서 다운로드 모두 404 SETTLEMENT_NOT_FOUND · 본인은 명세 다운로드 200")
     void otherBrandCannotReachAnySubPath() throws Exception {
         Settlement s = confirm(generated());
         Long brandInvoiceId = documentId(s, "BRAND_TAX_INVOICE");

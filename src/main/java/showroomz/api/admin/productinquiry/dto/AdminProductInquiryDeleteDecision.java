@@ -22,7 +22,7 @@ public class AdminProductInquiryDeleteDecision {
 
         @NotNull(message = "삭제 사유를 선택해주세요.")
         @Schema(description = "삭제 사유", requiredMode = Schema.RequiredMode.REQUIRED, example = "ADVERTISEMENT",
-                allowableValues = {"ADVERTISEMENT", "ABUSE", "PRIVACY_EXPOSURE", "ETC"})
+                allowableValues = {"ABUSE", "PRIVACY_EXPOSURE", "ADVERTISEMENT", "BRAND_COMPARISON", "ETC"})
         private ProductInquiryAdminDeleteReason reason;
 
         @Size(max = 500, message = "상세 사유는 최대 500자까지 입력 가능합니다.")

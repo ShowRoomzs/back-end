@@ -1,10 +1,12 @@
 package showroomz.domain.proposal.service;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.MapperFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.json.JsonMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -16,13 +18,17 @@ import showroomz.domain.proposal.entity.Proposal;
 import showroomz.domain.proposal.entity.ProposalItem;
 import showroomz.domain.proposal.entity.ProposalSnapshot;
 import showroomz.domain.proposal.repository.ProposalSnapshotRepository;
+import showroomz.domain.proposal.type.ProposalSaleMethod;
+import showroomz.domain.proposal.type.ProposalSampleType;
 import showroomz.global.utils.RewardCalculator;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HexFormat;
@@ -36,11 +42,6 @@ import java.util.Map;
 @Component
 @RequiredArgsConstructor
 public class ProposalSnapshotFactory {
-
-    /** 진행 일정 자동 간격(3-3). */
-    public static final int DEFAULT_SAMPLE_OFFSET_DAYS = 3;
-    public static final int DEFAULT_DRAFT_DAYS_BEFORE = 4;
-    public static final int DEFAULT_CONTRACT_DAYS_BEFORE = 3;
 
     static final ObjectMapper MAPPER = JsonMapper.builder()
             .addModule(new JavaTimeModule())
@@ -66,12 +67,62 @@ public class ProposalSnapshotFactory {
         return read(snapshot.getContent());
     }
 
+    /** 옛 모양(1)은 지금 모양으로 옮겨 읽는다 — 읽는 쪽은 옛 칸을 알 필요가 없다. */
     public static ProposalSnapshotContent read(String json) {
         try {
-            return MAPPER.readValue(json, ProposalSnapshotContent.class);
+            JsonNode node = MAPPER.readTree(json);
+            if (node.path("schemaVersion").asInt(1) < 2) {
+                upgradeFromV1((ObjectNode) node);
+            }
+            return MAPPER.treeToValue(node, ProposalSnapshotContent.class);
         } catch (Exception e) {
             throw new IllegalStateException("제안서 사본을 읽을 수 없습니다", e);
         }
+    }
+
+    /**
+     * 1 → 2(69 계획 3-2) — 기간은 글로, 특장점은 줄바꿈으로 이은 상품 소개로, 샘플은 무료로, 판매 방식은 쇼룸으로. 이름은 사본의 상품으로 만든다.
+     * 진행 일정 · 콘텐츠 가이드는 모르는 칸이라 읽히지 않는다. 원본을 옮기는 마이그레이션 SQL 과 같은 글을 만든다.
+     */
+    private static void upgradeFromV1(ObjectNode root) {
+        List<String> names = new ArrayList<>();
+        for (JsonNode item : root.path("items")) {
+            names.add(item.path("name").asText(null));
+            List<String> features = new ArrayList<>();
+            item.path("features").forEach(f -> {
+                if (!f.asText("").isBlank()) {
+                    features.add(f.asText());
+                }
+            });
+            if (!features.isEmpty()) {
+                ((ObjectNode) item).put("introduction", String.join("\n", features));
+            }
+        }
+        root.put("schemaVersion", ProposalSnapshotContent.CURRENT_SCHEMA);
+        root.put("name", ProposalNames.proposalName(names));
+        root.put("saleMethod", ProposalSaleMethod.SHOWROOM.name());
+        root.put("replyUntilClosed", false);
+        if (root.path("conditions").path("period") instanceof ObjectNode period) {
+            period.put("text", periodTextOf(period));
+        }
+        if (root.path("conditions").path("sample") instanceof ObjectNode sample
+                && !ProposalSampleType.NONE.name().equals(sample.path("type").asText())) {
+            sample.put("fee", 0);
+        }
+    }
+
+    /** 「1월 12일 ~ 1월 18일 (7일)」 · 「7일」. */
+    private static String periodTextOf(ObjectNode period) {
+        if ("DATES".equals(period.path("type").asText()) && period.hasNonNull("start") && period.hasNonNull("end")) {
+            LocalDate start = LocalDate.parse(period.get("start").asText());
+            LocalDate end = LocalDate.parse(period.get("end").asText());
+            return monthDay(start) + " ~ " + monthDay(end) + " (" + (ChronoUnit.DAYS.between(start, end) + 1) + "일)";
+        }
+        return period.hasNonNull("days") ? period.get("days").asInt() + "일" : null;
+    }
+
+    private static String monthDay(LocalDate d) {
+        return d.getMonthValue() + "월 " + d.getDayOfMonth() + "일";
     }
 
     public static ProposalSnapshotContent assemble(Proposal p, Market market, Map<Long, Product> products) {
@@ -91,27 +142,17 @@ public class ProposalSnapshotFactory {
         ProposalSnapshotContent.Contact contact = new ProposalSnapshotContent.Contact(p.getContactName(), p.getContactEmail(),
                 p.isContactPhoneVisible() ? p.getContactPhone() : null);
         ProposalSnapshotContent.Brand brand = new ProposalSnapshotContent.Brand(market.getId(), market.getMarketName(),
-                market.getMarketImageUrl(), market.getBrandSiteUrl(), market.getMarketDescription(), p.getAchievements());
+                market.getMarketImageUrl(), market.getBrandSiteUrl(), p.getBrandIntro(), p.getAchievements());
         ProposalSnapshotContent.Conditions conditions = new ProposalSnapshotContent.Conditions(minRate, maxRate,
-                p.getFixedFeeAmount(),
-                new ProposalSnapshotContent.Period(p.getPeriodType().name(), p.getPeriodStartDate(), p.getPeriodEndDate(),
-                        periodDays(p), p.isPeriodNegotiable()),
-                new ProposalSnapshotContent.Sample(p.getSampleType().name(), p.getSampleComposition()));
-        ProposalSnapshotContent.Schedule schedule = new ProposalSnapshotContent.Schedule(
-                or(p.getSchedSampleOffsetDays(), DEFAULT_SAMPLE_OFFSET_DAYS),
-                or(p.getSchedDraftDaysBefore(), DEFAULT_DRAFT_DAYS_BEFORE),
-                or(p.getSchedContractDaysBefore(), DEFAULT_CONTRACT_DAYS_BEFORE),
-                p.getSchedSampleOffsetDays() != null, p.getSchedDraftDaysBefore() != null, p.getSchedContractDaysBefore() != null);
-        ProposalSnapshotContent.Content content = new ProposalSnapshotContent.Content(p.getContentFeedCount(),
-                p.getContentReelsCount(), p.getContentStoryCount(), p.getPostTiming().name(), p.getTeaserStory().name(),
-                p.getPostRetentionDays(), p.getHighlights(), p.getMustInclude(), p.isPreReview(), p.getRevisionCount(),
-                p.getAvoidExpressions(), p.getPriceDisclosure().name(), p.isSecondaryUse(), p.getSecondaryUseMonths());
+                p.getFixedFeeAmount(), new ProposalSnapshotContent.Period(p.getPeriodText(), p.isPeriodNegotiable()),
+                new ProposalSnapshotContent.Sample(p.getSampleType().name(), p.getSampleComposition(), p.getSampleFee()));
         ProposalSnapshotContent.Shipping shipping = new ProposalSnapshotContent.Shipping(market.getDefaultDeliveryFee(),
                 market.getFreeShippingThreshold(), market.getJejuSurcharge(), market.getRemoteAreaSurcharge(),
                 market.getShippingLeadDays(), p.getPreparedQuantity());
-        return new ProposalSnapshotContent(ProposalSnapshotContent.CURRENT_SCHEMA, p.getId(), p.getTitle(), p.getReplyDays(),
-                contact, brand, items, p.isPriceNegotiable(), p.getConsumerBenefit(), conditions, schedule, content, shipping,
-                p.getNote());
+        return new ProposalSnapshotContent(ProposalSnapshotContent.CURRENT_SCHEMA, p.getId(), p.getTitle(),
+                ProposalNames.proposalName(items.stream().map(ProposalSnapshotContent.Item::name).toList()), p.getSaleMethod(),
+                p.getReplyDays(), p.isReplyUntilClosed(), contact, brand, items, p.isPriceNegotiable(), p.getConsumerBenefit(),
+                conditions, shipping, p.getNote());
     }
 
     private static ProposalSnapshotContent.Item itemOf(ProposalItem item, Product product, BigDecimal rate) {
@@ -131,7 +172,7 @@ public class ProposalSnapshotFactory {
         }
         return new ProposalSnapshotContent.Item(product.getProductId(), product.getName(), product.getThumbnailUrl(), regular,
                 groupBuy, discountRate(regular, groupBuy), rate, RewardCalculator.calcUnitReward(groupBuy, rate),
-                item.getFeatures().isEmpty() ? null : item.getFeatures(), options, differ);
+                item.getIntroduction(), options, differ);
     }
 
     /** 할인율 = ⌊(정가 − 공구가) ÷ 정가 × 100⌋(계약과 같은 내림). */
@@ -141,17 +182,6 @@ public class ProposalSnapshotFactory {
         }
         return BigDecimal.valueOf(regular - groupBuy).multiply(BigDecimal.valueOf(100))
                 .divide(BigDecimal.valueOf(regular), 0, RoundingMode.DOWN).intValue();
-    }
-
-    private static Integer periodDays(Proposal p) {
-        if (p.getPeriodStartDate() != null && p.getPeriodEndDate() != null) {
-            return (int) java.time.temporal.ChronoUnit.DAYS.between(p.getPeriodStartDate(), p.getPeriodEndDate()) + 1;
-        }
-        return p.getPeriodDays();
-    }
-
-    private static int or(Integer v, int fallback) {
-        return v == null ? fallback : v;
     }
 
     static String toJson(ProposalSnapshotContent content) {

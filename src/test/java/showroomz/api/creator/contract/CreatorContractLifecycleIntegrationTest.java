@@ -177,13 +177,9 @@ class CreatorContractLifecycleIntegrationTest extends CreatorContractTestSupport
     }
 
     @Test
-    @DisplayName("[지급 완료 기록]은 폐기돼 409다(수정요청 J-6) — 스튜디오에 지급 상태 · 이력이 없다")
+    @DisplayName("[지급 완료 기록]은 삭제됐다(수정요청 J-6) — 스튜디오에 지급 상태 · 이력이 없다")
     void brandPaymentRecordIsNotShownAsPaid() throws Exception {
         long contractId = concludedThroughApis();
-
-        mockMvc.perform(post(SELLER_CONTRACTS + "/" + contractId + "/fixed-fee/payment")
-                        .header(HttpHeaders.AUTHORIZATION, brandToken))
-                .andExpect(status().isConflict());
 
         detail(contractId)
                 .andExpect(jsonPath("$.fixedFee.paymentState").doesNotExist())
@@ -444,7 +440,7 @@ class CreatorContractLifecycleIntegrationTest extends CreatorContractTestSupport
                 1, 1, 3, screenEndAt().toLocalDate(),
                 true, SecondaryUsePeriodType.FIXED, 12,
                 true, "2차 활용 범위: 자사 상세페이지·인스타 광고 소재로 게시 후 12개월간 사용.",
-                60, true, "본품 1개", "자사 상세페이지 · 인스타 광고",
+                60, true, "본품 1개", null, null, "자사 상세페이지 · 인스타 광고",
                 List.of(
                         new ContractUpdateRequest.Item(null, serum.getProductId(), 28_000, new BigDecimal("15.0"), options(serum, 300)),
                         new ContractUpdateRequest.Item(null, cream.getProductId(), 22_000, new BigDecimal("12.0"), options(cream, 150))), null);

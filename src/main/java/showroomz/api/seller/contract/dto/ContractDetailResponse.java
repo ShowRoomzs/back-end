@@ -2,6 +2,7 @@ package showroomz.api.seller.contract.dto;
 
 import showroomz.api.common.sanction.SanctionHoldView;
 import io.swagger.v3.oas.annotations.media.Schema;
+import showroomz.domain.common.type.SampleFeeType;
 import showroomz.domain.contract.type.ContractActorType;
 import showroomz.domain.contract.type.ContractDocumentType;
 import showroomz.domain.contract.type.ContractEventType;
@@ -59,7 +60,7 @@ public record ContractDetailResponse(
         @Schema(description = "계약 상대 — 미선택 초안도 객체이며 내부 값이 null") Counterparty counterparty,
         @Schema(description = "공구 기간 — 미입력 값은 null") Period period,
         @Schema(description = "계약 상품. 미등록이면 빈 배열") List<Item> items,
-        @Schema(description = "고정 지급비 금액·지급 시점·확인·지급 기록") FixedFee fixedFee,
+        @Schema(description = "고정 지급비 금액·지급 시점·확인") FixedFee fixedFee,
         @Schema(description = "콘텐츠 의무와 2차 활용 조건") Content content,
         @Schema(description = "검토 요청·승인·반려 기록") Review review,
         @Schema(description = "서명 진행과 양측 서명 시각") Signature signature,
@@ -204,7 +205,6 @@ public record ContractDetailResponse(
             String triggerDescription,
             @Schema(description = "지급 시점 뒤 N영업일 안에 지급 — null 이면 [정책값 미정]", nullable = true) Integer paymentBusinessDays,
             @Schema(description = "고지 확인 체크 시각", nullable = true) LocalDateTime noticeAgreedAt,
-            @Schema(description = "지급 완료 기록 시각", nullable = true) LocalDateTime paidAt,
             @Schema(description = "지급 의무가 살아 있는지 — 종결 3종이면 false. 화면이 「지급 의무 소멸」로 바뀌는 근거")
             boolean obligationAlive
     ) {
@@ -224,7 +224,9 @@ public record ContractDetailResponse(
             @Schema(description = "2차 활용 범위 — 비어 있으면 계약서에 「따로 정하지 않음」 · 불허면 null", nullable = true) String secondaryUseScope,
             @Schema(description = "게시 유지 기간(일) — 30 · 60 · 90(계약서 제8조③). 배포 전 계약은 null", example = "30", nullable = true) Integer postRetentionDays,
             @Schema(description = "샘플 제공 여부(제12조) — 배포 전 계약은 null", example = "true", nullable = true) Boolean sampleProvided,
-            @Schema(description = "샘플 구성 — 비어 있으면 「따로 정하지 않음」 · 제공 안 함이면 null", nullable = true) String sampleComposition
+            @Schema(description = "샘플 구성 — 비어 있으면 「따로 정하지 않음」 · 제공 안 함이면 null", nullable = true) String sampleComposition,
+            @Schema(description = "샘플 비용 종류 — FREE 무료 · PAID 유료 · 제공 안 함이면 null", example = "PAID", nullable = true) SampleFeeType sampleFeeType,
+            @Schema(description = "샘플 비용(원, 배송비와 부가가치세 포함) — 무료 0 · 제공 안 함이면 null. 정산에서 빼지 않는다", example = "30000", nullable = true) Integer sampleFee
     ) {
     }
 
@@ -310,7 +312,6 @@ public record ContractDetailResponse(
             @Schema(description = "상태상 검토 요청 가능. 필수값 검증은 validate.canSubmit으로 별도 확인") boolean canRequestReview,
             @Schema(description = "검토 요청 취소 가능") boolean canCancelRequest,
             @Schema(description = "서명 안내 재발송 요청 가능") boolean canRequestResend,
-            @Schema(description = "[폐기] 고정 지급비 지급 완료 기록 — 항상 false(수정요청 J-6)") boolean canRecordPayment,
             @Schema(description = "이 조건으로 새 계약 작성 가능") boolean canDuplicate,
             @Schema(description = "[해지 요청](B5 · 1021 기-05) — 성립 뒤 · 공구 오픈 전 ∧ 처리 대기 요청 없음") boolean canRequestTermination,
             @Schema(description = "해지 요청 철회 — 처리 대기 요청이 있을 때") boolean canWithdrawTermination,

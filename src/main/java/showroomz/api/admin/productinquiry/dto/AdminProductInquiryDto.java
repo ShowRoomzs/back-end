@@ -43,6 +43,18 @@ public class AdminProductInquiryDto {
         private InquiryExposureStatus exposureStatus;
         @Schema(description = "두 축을 합친 표시 상태 — 맨 뒷열", example = "답변완료")
         private String statusLabel;
+        @Schema(description = "삭제 요청 검토 기한 — 요청 + 3영업일 23:59:59. 검토 대기가 아니면 null", example = "2026-08-12T23:59:59", nullable = true)
+        private LocalDateTime dueAt;
+        @Schema(description = "기한이 지났는가", example = "false")
+        private boolean overdue;
+        @Schema(description = "브랜드의 답변 기한(68 계획 · AJ-30) — 문의한 날(삭제 요청을 반려했으면 반려한 날) + 3영업일 23:59:59. 답변 대기가 아니거나 삭제 요청 검토 중이면 null", nullable = true)
+        private LocalDateTime answerDueAt;
+        @Schema(description = "답변 기한이 지난 영업일 수 — 안 지났으면 null. 「1영업일 지남」", nullable = true, example = "1")
+        private Integer answerOverdueBusinessDays;
+        @Schema(description = "삭제 요청의 결과(「삭제 요청」 탭) — PENDING(처리 전) · REJECTED(반려) · DELETED(삭제). 요청이 없었으면 null", nullable = true, example = "REJECTED")
+        private String deleteRequestResult;
+        @Schema(description = "삭제 요청을 처리한 시각 — 처리 전이거나 요청이 없었으면 null", nullable = true)
+        private LocalDateTime deleteProcessedAt;
     }
 
     @Getter
@@ -57,6 +69,10 @@ public class AdminProductInquiryDto {
         private long answered;
         @Schema(description = "운영자가 봐야 할 유일한 수치", example = "1")
         private long deleteRequested;
+        @Schema(description = "지금까지 들어온 삭제 요청 전부 — `DELETE_REQUEST_ALL` 탭", example = "3")
+        private long deleteRequestAll;
+        @Schema(description = "답변 기한이 지난 답변 대기 — `waiting`에도 들어 있다", example = "2")
+        private long answerOverdue;
         @Schema(example = "1")
         private long deleted;
     }
@@ -99,12 +115,18 @@ public class AdminProductInquiryDto {
         private ProductInquiryDeleteReason reason;
         @Schema(description = "요청 사유 명", example = "타 브랜드 비교·비방")
         private String reasonName;
+        @Schema(description = "삭제 창에 미리 골라 둘 사유 — 브랜드의 요청 사유와 같은 코드", example = "BRAND_COMPARISON")
+        private showroomz.domain.inquiry.type.ProductInquiryAdminDeleteReason suggestedDeleteReason;
         @Schema(description = "요청 상세 설명")
         private String detail;
         @Schema(description = "요청 브랜드명", example = "무드코스메틱")
         private String requesterBrandName;
         @Schema(example = "2026-07-15T16:02:00")
         private LocalDateTime requestedAt;
+        @Schema(description = "삭제 요청 검토 기한 — 요청 + 3영업일 23:59:59. 검토 대기가 아니면 null", example = "2026-08-12T23:59:59", nullable = true)
+        private LocalDateTime dueAt;
+        @Schema(description = "기한이 지났는가", example = "false")
+        private boolean overdue;
         @Schema(description = "운영자 검토 대기 중", example = "true")
         private boolean underReview;
         @Schema(description = "반려됨 — 문의는 게시 유지, 상태는 요청 직전으로 복귀했다", example = "false")
@@ -185,7 +207,7 @@ public class AdminProductInquiryDto {
         private String brandName;
         @Schema(description = "작성자 회원 ID — 회원 상세 링크용", example = "301")
         private Long userId;
-        @Schema(description = "작성자명 — 실명 우선, 없으면 닉네임. 마스킹하지 않는다", example = "한서준")
+        @Schema(description = "작성자 — 실명은 가운데 가림(AF-2) · 실명이 없으면 닉네임", example = "오*아")
         private String writerName;
         @Schema(description = "비밀글 여부", example = "false")
         private boolean secret;
@@ -197,6 +219,10 @@ public class AdminProductInquiryDto {
         private String content;
         @Schema(description = "첨부 사진 URL — 최대 3장")
         private List<String> imageUrls;
+        @Schema(description = "브랜드의 답변 기한 — 목록의 `answerDueAt`과 같은 값", nullable = true)
+        private LocalDateTime answerDueAt;
+        @Schema(description = "답변 기한이 지난 영업일 수 — 안 지났으면 null", nullable = true, example = "1")
+        private Integer answerOverdueBusinessDays;
         @Schema(description = "브랜드 답변 — 미답변이면 null")
         private String answerContent;
         @Schema(description = "답변일시 — 미답변이면 null")

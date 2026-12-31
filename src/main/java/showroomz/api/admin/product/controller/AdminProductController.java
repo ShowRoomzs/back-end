@@ -67,6 +67,16 @@ public class AdminProductController implements AdminProductControllerDocs {
     }
 
     @Override
+    @PostMapping("/{productId}/keep-hidden")
+    public ResponseEntity<AdminProductDto.UpdateDisplayStatusResponse> keepHidden(
+            @PathVariable Long productId,
+            @Valid @RequestBody AdminProductDto.KeepHiddenRequest request,
+            @AuthenticationPrincipal UserPrincipal principal
+    ) {
+        return ResponseEntity.ok(adminProductService.keepHidden(productId, request, requireAdminSellerId(principal)));
+    }
+
+    @Override
     @PatchMapping("/display-status")
     public ResponseEntity<AdminProductDto.BulkUpdateDisplayStatusResponse> bulkUpdateDisplayStatus(
             @Valid @RequestBody AdminProductDto.BulkUpdateDisplayStatusRequest request,

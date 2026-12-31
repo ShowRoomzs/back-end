@@ -12,6 +12,6 @@ public enum SettlementAdminSort {
     REVIEW_DUE_ASC,
     /** 조정 협의 탭 — 합의 기한 이른순. */
     AGREEMENT_DUE_ASC,
-    /** 분배 실패 탭 — 실패 경과 오래된순. */
+    /** 지급 실패 탭 — 실패 경과 오래된순. */
     FAILED_AT_ASC
 }

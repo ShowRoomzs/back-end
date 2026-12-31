@@ -43,7 +43,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 
 /**
- * 지급 묶음의 <b>유일한 진입점</b>(60_KG이니시스_지급대행_전환_계획서.md D-1 · 6절) — 배치 · 마감 전 틱 · 재분배 · 보류가 전부 이것을 부른다.
+ * 지급 묶음의 <b>유일한 진입점</b>(60_KG이니시스_지급대행_전환_계획서.md D-1 · 6절) — 배치 · 마감 전 틱 · 재지급 · 보류가 전부 이것을 부른다.
  * 합계 계산 · 잠금 · {@code intended/confirmed} 기록은 여기에만 있다(합류가 D-1 의 핵심 함정이다 — 같은 키에 이미 올라간 묶음이 있으면 반드시
  * 「기존 + 이번」 합계로 덮는다).
  *
@@ -84,6 +84,7 @@ public class SettlementPayoutGroupService {
     private final SettlementProperties properties;
     private final TransactionTemplate writeTransaction;
     private final TransactionTemplate readTransaction;
+    private final PayoutPayeeDbLock payeeDbLock;
 
     public SettlementPayoutGroupService(SettlementPayoutGroupRepository groupRepository,
                                         SettlementPayoutRepository payoutRepository, SettlementRepository settlementRepository,
@@ -91,7 +92,9 @@ public class SettlementPayoutGroupService {
                                         SettlementPayoutTransitions transitions, SettlementPartnerSyncService partnerSync,
                                         SettlementHistoryRecorder historyRecorder, SettlementNotifier notifier,
                                         SettlementTaxDocumentHook taxDocumentHook, BusinessCalendar businessCalendar,
-                                        SettlementProperties properties, PlatformTransactionManager transactionManager) {
+                                        SettlementProperties properties, PlatformTransactionManager transactionManager,
+                                        PayoutPayeeDbLock payeeDbLock) {
+        this.payeeDbLock = payeeDbLock;
         this.groupRepository = groupRepository;
         this.payoutRepository = payoutRepository;
         this.settlementRepository = settlementRepository;
@@ -145,8 +148,9 @@ public class SettlementPayoutGroupService {
      * 묶음의 현재 합계로 올린다(합계 0 이면 삭제). 확정 합계와 같으면 부르지 않는다.
      *
      * <p><b>같은 수취자의 전송은 한 번에 하나</b> — 준비(잠금 · 합계) → PG 호출(잠금 없음) → 반영 사이에 같은 묶음의 다른 전송(배치 · 보류 뒤 재전송 ·
-     * 재분배)이 끼면 PG 에 늦게 도착한 쪽이 이기는데 우리 확정 합계는 늦게 반영한 쪽을 따라 둘이 어긋난다. 같은 수취자의 다른 묶음은 서브몰 계좌
-     * 정렬(D-1 ⑤ · 미송금 판정)이 서로를 못 본다. 그래서 수취자 단위로 직렬화한다 — 배포가 단일 인스턴스라 JVM 잠금이다(스케줄러와 같은 전제).
+     * 재지급)이 끼면 PG 에 늦게 도착한 쪽이 이기는데 우리 확정 합계는 늦게 반영한 쪽을 따라 둘이 어긋난다. 같은 수취자의 다른 묶음은 서브몰 계좌
+     * 정렬(D-1 ⑤ · 미송금 판정)이 서로를 못 본다. 그래서 수취자 단위로 직렬화한다 — 같은 JVM 안은 줄무늬 잠금, 무중단 배포로 앱 두 개가 겹치는
+     * 동안은 그 안쪽의 DB 잠금({@link PayoutPayeeDbLock} · 66 매뉴얼 3-2)이 맡는다.
      * 호출자는 DB 트랜잭션 밖이다(커밋 뒤 · 스케줄러) — DB 잠금을 쥔 채 이 잠금을 기다리는 경로가 없어 교착이 없다. 그래도 기다림은 상한이 있다.
      */
     public SubmitOutcome submit(Long groupId, LocalDateTime now) {
@@ -168,7 +172,9 @@ public class SettlementPayoutGroupService {
             return SubmitOutcome.UNKNOWN;
         }
         try {
-            return submitLocked(groupId, now);
+            // 다른 앱이 같은 수취자를 보내는 중이면 보낸 것 없이 돌아간다 — 다음 수렴이 다시 올린다.
+            return payeeDbLock.call(head.getPayee(), head.getPayeeRefId(), PAYEE_LOCK_WAIT_SECONDS,
+                    () -> submitLocked(groupId, now), () -> SubmitOutcome.UNKNOWN);
         } finally {
             lock.unlock();
         }
@@ -231,7 +237,7 @@ public class SettlementPayoutGroupService {
             return Prepared.done(SubmitOutcome.SKIPPED);
         }
         if (gateway.isExternal() && group.getPgPartnerId() == null) {
-            // 서브몰 미연결 — 확정 때 보장했어야 한다(D-3). 행을 분배 실패로 돌려 재분배(M3)로.
+            // 서브몰 미연결 — 확정 때 보장했어야 한다(D-3). 행을 지급 실패로 돌려 재지급(M3)로.
             group.markFailed(PayoutBlockReason.PARTNER_NOT_READY.name(), now);
             groupRepository.saveAndFlush(group);
             failRows(rows, PayoutBlockReason.PARTNER_NOT_READY.name(), "PG 서브몰 미연결 — 확정 때 등록되지 않았다", false, now);
@@ -264,7 +270,7 @@ public class SettlementPayoutGroupService {
         if (OUTCOME_UNKNOWN.equals(group.getResultCode()) && result.outcome() != Outcome.REQUESTED
                 && result.outcome() != Outcome.PAID) {
             // 앞선 전송의 결과를 모른다 — PG 에 그 합계가 올라가 있을 수 있다. 이번 요청의 거절은 앞선 요청이 없었다는 뜻이 아니다.
-            // 여기서 행을 실패 · 연기로 돌리면 PG 가 앞선 합계로 송금하고 운영자 재분배가 한 번 더 보낸다(이중 지급). 결과 모름을 유지하고
+            // 여기서 행을 실패 · 연기로 돌리면 PG 가 앞선 합계로 송금하고 운영자 재지급이 한 번 더 보낸다(이중 지급). 결과 모름을 유지하고
             // 마감 전 틱이 다시 올린다 — 접수되면 그 합계로 확정, 끝내 안 되면 송금 결과(폴링)가 가르고 없으면 처리 지연 알림이 사람을 부른다.
             group.recordAttempt(result.requestId(), OUTCOME_UNKNOWN, now);
             groupRepository.saveAndFlush(group);
@@ -469,7 +475,7 @@ public class SettlementPayoutGroupService {
                 continue;
             }
             Integer moved = writeTransaction.execute(tx -> {
-                // 묶음을 잠그고 옮긴다 — 같은 묶음에 행을 붙이는 선점 · 재분배와 겹치지 않게(D-1 ③).
+                // 묶음을 잠그고 옮긴다 — 같은 묶음에 행을 붙이는 선점 · 재지급과 겹치지 않게(D-1 ③).
                 if (groupRepository.findForUpdate(groupId).filter(g -> g.getStatus().isOpen()).isEmpty()) {
                     return 0;
                 }
@@ -629,6 +635,35 @@ public class SettlementPayoutGroupService {
         return true;
     }
 
+    /**
+     * [지급 완료 처리](68 계획 · AI-4) — 재지급이 막혔거나 PG 관리자 화면에서 따로 보낸 실패 행을 운영자가 지급 완료로 닫는다. 보낸 날의
+     * 정오를 지급 시각으로 적고, 인플루언서 몫이면 비사업자 원천징수영수증을 만든다(자동 지급 완료와 같은 훅).
+     *
+     * @return 닫았으면 true — 이미 실패 행이 아니면 false
+     */
+    @org.springframework.transaction.annotation.Transactional
+    public boolean completeManually(Long settlementId, Long payoutId, LocalDate remittedOn, String reference, Long operatorId,
+                                    LocalDateTime now) {
+        SettlementPayout row = payoutRepository.findById(payoutId)
+                .filter(p -> p.getSettlementId().equals(settlementId)).orElse(null);
+        if (row == null) {
+            return false;
+        }
+        LocalDateTime paidAt = remittedOn.equals(KstDates.today(now)) ? now : KstDates.at(remittedOn, LocalTime.NOON);
+        if (payoutRepository.markPaidManually(payoutId, reference, paidAt) != 1) {
+            return false;
+        }
+        historyRecorder.record(settlementId, SettlementEventType.PAYOUT_PAID, SettlementActorType.ADMIN, operatorId,
+                "%s · %,d원 · 지급 완료 처리 · %s · 보낸 날 %s".formatted(row.getPayee().getLabel(), row.getAmount(), reference,
+                        remittedOn), now);
+        notifier.settlementPaid(settlementId, row.getPayee());
+        if (row.getPayee() == SettlementPayee.CREATOR) {
+            taxDocumentHook.onCreatorPaid(settlementId, paidAt, now);
+        }
+        transitions.derive(settlementId, now);
+        return true;
+    }
+
     // ================================================================== 조회
 
     /** 그 지급일의 열린 묶음 요약 — 지시 요약 알림(PG 업로드 대사는 불가 · D-8). [건수, 확정 합계]. */
@@ -677,7 +712,7 @@ public class SettlementPayoutGroupService {
                     : payoutRepository.markFailed(row.getId(), null, code, reason, now);
             if (updated == 1) {
                 historyRecorder.record(row.getSettlementId(), SettlementEventType.PAYOUT_FAILED, SettlementActorType.PG, null,
-                        "%s · %s".formatted(row.getPayee().getLabel(), reason == null ? "분배 실패 " + code : reason), now);
+                        "%s · %s".formatted(row.getPayee().getLabel(), reason == null ? "지급 실패 " + code : reason), now);
                 notifier.payoutFailed(row.getSettlementId(), row.getPayee());
                 settlements.add(row.getSettlementId());
             }

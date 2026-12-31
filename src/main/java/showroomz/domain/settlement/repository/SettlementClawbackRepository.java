@@ -17,6 +17,30 @@ import java.util.List;
  */
 public interface SettlementClawbackRepository extends JpaRepository<SettlementClawback, Long> {
 
+    /** [청구 완료 처리](68 계획 · AI-5) — 브랜드 측 「청구 전」 행만. */
+    @org.springframework.data.jpa.repository.Modifying(flushAutomatically = true, clearAutomatically = true)
+    @org.springframework.data.jpa.repository.Query("UPDATE SettlementClawback c SET "
+            + "c.status = showroomz.domain.settlement.type.ClawbackStatus.CLAIMED, c.claimedOn = :claimedOn, "
+            + "c.claimMethod = :method, c.claimedBy = :adminId, c.claimedAt = :now "
+            + "WHERE c.clawbackNumber = :number AND c.side = showroomz.domain.settlement.type.ClawbackSide.BRAND "
+            + "AND c.status = showroomz.domain.settlement.type.ClawbackStatus.UNRECOVERABLE")
+    int markClaimed(@org.springframework.data.repository.query.Param("number") String number,
+                    @org.springframework.data.repository.query.Param("claimedOn") java.time.LocalDate claimedOn,
+                    @org.springframework.data.repository.query.Param("method") String method,
+                    @org.springframework.data.repository.query.Param("adminId") Long adminId,
+                    @org.springframework.data.repository.query.Param("now") java.time.LocalDateTime now);
+
+    /** [입금 완료 처리](AI-5) — 「입금 대기」 행만. */
+    @org.springframework.data.jpa.repository.Modifying(flushAutomatically = true, clearAutomatically = true)
+    @org.springframework.data.jpa.repository.Query("UPDATE SettlementClawback c SET "
+            + "c.status = showroomz.domain.settlement.type.ClawbackStatus.RECOVERED, c.recoveredOn = :depositedOn, "
+            + "c.recoveredBy = :adminId "
+            + "WHERE c.clawbackNumber = :number AND c.side = showroomz.domain.settlement.type.ClawbackSide.BRAND "
+            + "AND c.status = showroomz.domain.settlement.type.ClawbackStatus.CLAIMED")
+    int markRecovered(@org.springframework.data.repository.query.Param("number") String number,
+                      @org.springframework.data.repository.query.Param("depositedOn") java.time.LocalDate depositedOn,
+                      @org.springframework.data.repository.query.Param("adminId") Long adminId);
+
     boolean existsByRefundTaskId(Long refundTaskId);
 
     List<SettlementClawback> findByRefundTaskIdOrderByIdAsc(Long refundTaskId);

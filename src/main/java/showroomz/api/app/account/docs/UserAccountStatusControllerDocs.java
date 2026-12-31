@@ -53,8 +53,7 @@ public interface UserAccountStatusControllerDocs {
                                                     "      \"endsOn\": \"2026-10-16\",\n" +
                                                     "      \"autoReleaseAt\": \"2026-10-17T00:00:00\",\n" +
                                                     "      \"periodDays\": 7,\n" +
-                                                    "      \"appealDeadlineAt\": \"2026-10-14T23:59:59\",\n" +
-                                                    "      \"appealReviewBusinessDays\": null\n" +
+                                                    "      \"appealDeadlineAt\": \"2026-10-14T23:59:59\"\n" +
                                                     "    }\n" +
                                                     "  },\n" +
                                                     "  \"releaseNotice\": null\n" +

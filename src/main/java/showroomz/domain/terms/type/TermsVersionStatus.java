@@ -17,7 +17,9 @@ public enum TermsVersionStatus {
     /** 현재 적용되는 버전 */
     EFFECTIVE("시행중"),
     /** 후속 버전으로 교체된 지난 버전 — 동의 기록이 참조하므로 삭제하지 않는다 */
-    PAST("과거 버전");
+    PAST("과거 버전"),
+    /** 시행일 00:00 전에 운영자가 등록을 취소한 버전(68 계획 · AJ-9) — 번호는 다시 쓰지 않고 목록에 회색으로 남는다 */
+    CANCELED("등록 취소");
 
     private final String displayName;
 

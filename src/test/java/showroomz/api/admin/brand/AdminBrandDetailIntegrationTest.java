@@ -153,7 +153,8 @@ class AdminBrandDetailIntegrationTest extends AdminBrandTestSupport {
                 .andExpect(jsonPath("$.memos.items.length()").value(1))
                 .andExpect(jsonPath("$.memos.items[0].content").value("최신 메모"))
                 .andExpect(jsonPath("$.memos.items[0].authorName").value("박운영"))
-                .andExpect(jsonPath("$.memos.items[0].editable").value(false));
+                .andExpect(jsonPath("$.memos.items[0].editable").doesNotExist())
+                .andExpect(jsonPath("$.memos.items[0].mine").value(false));
     }
 
     // ------------------------------------------------------------------ 3-2 배송 · 반품 정책
@@ -372,7 +373,7 @@ class AdminBrandDetailIntegrationTest extends AdminBrandTestSupport {
     // ------------------------------------------------------------------ 3-6 탈퇴 신청 심사 카드
 
     @Test
-    @DisplayName("DT-19 · DT-20 심사 카드 — 신청자 스냅샷 · 사유 라벨(미선택은 「선택하지 않음」) · 상태는 활성 그대로 · 레일 이력은 2건(취소하면 3건)")
+    @DisplayName("DT-19 · DT-20 심사 카드 — 신청자 스냅샷 · 사유 라벨(미선택은 「선택하지 않음」) · 상태는 활성 그대로 · 레일 이력에 메모는 없다(1226 AF-34)")
     void withdrawalReviewCard() throws Exception {
         BrandFixture.Brand owner = cleanBrand("심사카드");
         adminPost(base(owner.marketId()) + "/memos", Map.of("content", "첫 메모")).andExpect(status().isOk());
@@ -393,7 +394,7 @@ class AdminBrandDetailIntegrationTest extends AdminBrandTestSupport {
                 .andExpect(jsonPath("$.rail.withdrawalReview.conditions.unclosedOrders").value(0))
                 .andExpect(jsonPath("$.rail.withdrawalReview.conditions.unsettled").value(0))
                 .andExpect(jsonPath("$.rail.histories.items.length()").value(2))
-                .andExpect(jsonPath("$.rail.histories.total").value(4));
+                .andExpect(jsonPath("$.rail.histories.total").value(2));
 
         withdrawalService.cancel(owner.marketId(), requestId, LocalDateTime.now());
         brandDetail(owner.marketId()).andExpect(jsonPath("$.rail.withdrawalReview").doesNotExist())
@@ -441,7 +442,7 @@ class AdminBrandDetailIntegrationTest extends AdminBrandTestSupport {
     // ------------------------------------------------------------------ 3-5 진행 중 칩
 
     @Test
-    @DisplayName("CH-01 칩 8종 전수 — enum 순서 · 라벨 · 이동 화면 · 운영팀 채널 칩에만 threadId")
+    @DisplayName("CH-01 할 일 8종 — 운영팀이 할 일 먼저 · 라벨 · 이동 화면 · 목록 조건에 이 브랜드 · 운영팀 채널에만 threadId(1226 AF-33)")
     void allEightChips() throws Exception {
         LocalDateTime now = LocalDateTime.now();
         OrderDeliveryGroup overdue = paidGroup();
@@ -459,29 +460,37 @@ class AdminBrandDetailIntegrationTest extends AdminBrandTestSupport {
         brandTaxInvoice(seedSettlement("세금계산서 정산", 1_000_000, SettlementStatus.REVIEWING), TaxDocumentStatus.PENDING_ISSUE);
 
         JsonNode chips = brandDetailJson(brand.marketId()).at("/rail/pendingChips");
-        assertThat(textsAt(chips, "key")).containsExactly("SHIP_OVERDUE", "CANCEL_RESPONSE_PENDING", "INSPECTION_PENDING",
-                "RESHIP_PENDING", "PRODUCT_INQUIRY_UNANSWERED", "OPERATOR_THREAD_UNREAD", "SETTLEMENT_ADJUSTING",
-                "BRAND_TAX_INVOICE_PENDING");
-        assertThat(textsAt(chips, "target")).containsExactly("ORDERS", "ORDERS", "CLAIMS", "CLAIMS", "PRODUCT_INQUIRIES",
-                "THREAD", "SETTLEMENTS", "SETTLEMENTS");
-        assertThat(textsAt(chips, "label")).containsExactly("발송 기한 경과", "취소 요청 응답 대기", "검수 대기", "재발송 대기",
-                "상품 문의 미답변", "운영팀 스레드 미확인", "조정 협의", "세금계산서 발행 대기");
+        assertThat(textsAt(chips, "key")).containsExactly("BRAND_TAX_INVOICE_PENDING", "OPERATOR_THREAD_UNREAD",
+                "CANCEL_RESPONSE_PENDING", "SHIP_OVERDUE", "INSPECTION_PENDING", "RESHIP_PENDING", "SETTLEMENT_ADJUSTING",
+                "PRODUCT_INQUIRY_UNANSWERED");
+        assertThat(textsAt(chips, "actor")).containsExactly("OPERATOR", "OPERATOR", "MEMBER", "MEMBER", "MEMBER", "MEMBER",
+                "MEMBER", "MEMBER");
+        assertThat(textsAt(chips, "target")).containsExactly("SETTLEMENTS", "THREAD", "ORDERS", "ORDERS", "CLAIMS", "CLAIMS",
+                "SETTLEMENTS", "PRODUCT_INQUIRIES");
+        assertThat(textsAt(chips, "label")).containsExactly("수수료 세금계산서 발행", "운영팀 채널 답변", "취소 요청 응답 대기",
+                "발송 기한 경과", "검수 대기", "재발송 대기", "조정 협의", "상품 문의 미답변");
         for (JsonNode chip : chips) {
             assertThat(chip.path("count").asLong()).as(chip.path("key").asText()).isEqualTo(1);
             if ("THREAD".equals(chip.path("target").asText())) {
                 assertThat(chip.path("threadId").asLong()).isEqualTo(channel.getId());
             } else {
                 assertThat(chip.path("threadId").isNull() || chip.path("threadId").isMissingNode()).isTrue();
+                assertThat(chip.path("targetId").asLong()).isPositive();
+                assertThat(chip.at("/query/marketId").asText()).isEqualTo(String.valueOf(brand.marketId()));
             }
         }
     }
 
     @Test
-    @DisplayName("CH-02 · CH-10 재료가 없으면 빈 배열 · 탈퇴 대기는 칩이 아니다")
+    @DisplayName("CH-02 · CH-10 재료가 없으면 빈 배열 · 탈퇴 신청은 할 일이다(기한 접수 + 3영업일)")
     void noChips() throws Exception {
         BrandFixture.Brand owner = cleanBrand("칩없음");
-        withdrawalService.request(owner.marketId(), null, null, LocalDateTime.now());
         brandDetail(owner.marketId()).andExpect(jsonPath("$.rail.pendingChips.length()").value(0));
+        withdrawalService.request(owner.marketId(), null, null, LocalDateTime.now());
+        brandDetail(owner.marketId()).andExpect(jsonPath("$.rail.pendingChips.length()").value(1))
+                .andExpect(jsonPath("$.rail.pendingChips[0].key").value("WITHDRAWAL_REVIEW"))
+                .andExpect(jsonPath("$.rail.pendingChips[0].dueAt").isNotEmpty())
+                .andExpect(jsonPath("$.rail.pendingChips[0].overdue").value(false));
     }
 
     @Test
@@ -548,14 +557,14 @@ class AdminBrandDetailIntegrationTest extends AdminBrandTestSupport {
     }
 
     @Test
-    @DisplayName("CH-07 운영팀 스레드 미확인 — 브랜드 글 3건 → 칩 3 · 운영팀이 읽으면 칩이 사라진다")
+    @DisplayName("CH-07 운영팀 채널 답변 — 「답할 것」 채널이면 칩 1(글 수가 아니다) · 읽어도 남고 운영팀이 답하면 사라진다")
     void operatorThreadUnread() throws Exception {
         MessageThread channel = operatorChannel(brand);
         for (int i = 0; i < 3; i++) {
             brandSays(channel, brand.seller(), "문의 " + i);
         }
         JsonNode chip = chip(brand.marketId(), "OPERATOR_THREAD_UNREAD");
-        assertThat(chip.path("count").asLong()).isEqualTo(3);
+        assertThat(chip.path("count").asLong()).isEqualTo(1);
         assertThat(chip.path("tone").asText()).isEqualTo("WARNING");
         assertThat(chip.path("threadId").asLong()).isEqualTo(channel.getId());
 
@@ -563,11 +572,15 @@ class AdminBrandDetailIntegrationTest extends AdminBrandTestSupport {
             messageThreadService.markReadByOperatorTeam(messageThreadRepository.findById(channel.getId()).orElseThrow());
             return null;
         });
+        assertThat(chipCount(brand.marketId(), "OPERATOR_THREAD_UNREAD")).isEqualTo(1);
+        inTransaction(() -> messageThreadService.sendMessage(messageThreadRepository.findById(channel.getId()).orElseThrow(),
+                showroomz.domain.message.type.ParticipantType.ADMIN, 1L, java.util.UUID.randomUUID().toString(), "답변드립니다.",
+                List.of()));
         assertThat(chipCount(brand.marketId(), "OPERATOR_THREAD_UNREAD")).isZero();
     }
 
     @Test
-    @DisplayName("CH-08 조정 협의 · 세금계산서 발행 대기 — 조정 협의 정산 수 · 브랜드 세금계산서 발행 대기만")
+    @DisplayName("CH-08 조정 협의 · 세금계산서 발행 대기 — 조정 협의 정산 수 · 수수료 세금계산서 발행 대기만")
     void settlementChips() throws Exception {
         seedSettlement("조정1", 1_000_000, SettlementStatus.ADJUSTING);
         Settlement adjusting = seedSettlement("조정2", 1_000_000, SettlementStatus.ADJUSTING);

@@ -44,7 +44,7 @@ import java.util.Date;
 @Transactional(readOnly = true)
 public class CreatorAuthService {
 
-    private static final long REGISTER_TOKEN_EXPIRY_MSEC = 5 * 60 * 1000;
+    private static final long REGISTER_TOKEN_EXPIRY_MSEC = 30 * 60 * 1000;
 
     private final CreatorRepository creatorRepository;
     private final CreatorApplicationRepository creatorApplicationRepository;
@@ -58,9 +58,14 @@ public class CreatorAuthService {
 
     @Transactional
     public TokenResponse socialLogin(HttpServletRequest request, SocialLoginRequest socialLoginRequest) {
-        // 가입 없이 기존 계정만 조회 (계정 없으면 예외, GUEST 생성 없음)
-        SocialLoginResult result = authService.authenticateSocial(socialLoginRequest, false);
+        // 회원이 아니거나(미가입 · 가입 미완료 GUEST · 탈퇴) 오류 대신 소비자 앱과 같은 방법으로 가입용 토큰을 준다(AF-61 · 결정 7-65).
+        // 그 뒤 본인 인증 · 가입은 소비자 앱 API 를 그대로 쓴다(origin=STUDIO 면 만 19세 미만을 닫는다).
+        SocialLoginResult result = authService.authenticateSocial(socialLoginRequest, true);
         Users user = result.getUser();
+        if (result.isNewMember()) {
+            authService.saveLoginHistory(user.getId(), ClientUtils.getRemoteIP(request), ClientUtils.getUserAgent(request));
+            return createNotRegisteredResponse(user);
+        }
 
         TokenResponse ineligibleResponse = resolveIneligibleCreatorLogin(user, request);
         if (ineligibleResponse != null) {
@@ -114,6 +119,11 @@ public class CreatorAuthService {
         // 1009 기획 7-a — 비사업자 주민등록번호(원천징수 신고용). 암호문과 마스킹 값만 저장한다.
         String residentNumber = isBusiness ? null
                 : ResidentRegistrationNumber.normalize(request.getResidentRegistrationNumber());
+        // AK-42 — 본인인증 생년월일과 다르면 저장하지 않는다(생년월일이 없으면 비교하지 않는다).
+        if (residentNumber != null
+                && Boolean.FALSE.equals(ResidentRegistrationNumber.birthdayMatches(residentNumber, creator.getBirthday()))) {
+            throw new BusinessException(ErrorCode.CREATOR_RESIDENT_NUMBER_BIRTHDAY_MISMATCH);
+        }
         creator.registerResidentNumber(residentNumber == null ? null : personalDataCipher.encrypt(residentNumber),
                 residentNumber == null ? null : ResidentRegistrationNumber.mask(residentNumber));
         // §13-6 — 연결코드는 등록 완료 시 쇼룸별로 고정 발급된다(재발급은 §14-1 연결·소통 영역에서 별도 처리).
@@ -216,6 +226,20 @@ public class CreatorAuthService {
         );
     }
 
+    /** 스튜디오에서 회원이 아닌 사람 — 가입용 토큰(10분 · 본인 인증 결과의 유효 시간과 같다) + {@code USER_NOT_REGISTERED}. {@code isNewMember} 는 넣지 않는다. */
+    private TokenResponse createNotRegisteredResponse(Users user) {
+        Date now = new Date();
+        AuthToken registerToken = tokenProvider.createAuthToken(user.getUsername(),
+                new Date(now.getTime() + STUDIO_SIGNUP_TOKEN_EXPIRY_MSEC));
+        TokenResponse response = new TokenResponse(registerToken.getToken(), RoleType.GUEST.toString());
+        response.setIsNewMember(null);
+        response.setCode(ErrorCode.USER_NOT_REGISTERED.getCode());
+        response.setMessage(ErrorCode.USER_NOT_REGISTERED.getMessage());
+        return response;
+    }
+
+    private static final long STUDIO_SIGNUP_TOKEN_EXPIRY_MSEC = 10 * 60 * 1000;
+
     private TokenResponse createRegisterTokenResponse(Users user) {
         Date now = new Date();
         AuthToken registerToken = tokenProvider.createAuthToken(
@@ -227,8 +251,8 @@ public class CreatorAuthService {
 
     /**
      * 크리에이터 권한이 아닌 로그인 시도 처리.
-     * - 신청 이력 없음 / 반려 후 재신청 가능일 경과: USER access·refresh 토큰 + 사유(code/message) 반환
-     * - 반려(재신청 가능일 이전): 토큰 없이 code(ACCOUNT_REJECTED), rejectReasonType, rejectReasonDetail, reapplyAvailableAt 반환
+     * - 신청 이력 없음: USER access·refresh 토큰(신청서 작성용) + 사유(code/message) 반환
+     * - 최근 신청이 반려: 위와 같은 토큰 + code(ACCOUNT_REJECTED) · 반려 사유(통지 라벨). 새 신청서를 낼 때까지 로그인할 때마다 같다(AF-25)
      * - 승인 대기(PENDING): 기존과 동일하게 예외
      * - 승인된 크리에이터: null 반환 후 정상 크리에이터 로그인 진행
      */
@@ -242,10 +266,7 @@ public class CreatorAuthService {
                 throw new BusinessException(ErrorCode.ACCOUNT_NOT_APPROVED);
             }
             if (application.getStatus() == CreatorApplicationStatus.REJECTED) {
-                if (!LocalDateTime.now().isBefore(application.resolveReapplyAvailableAt())) {
-                    return issueNoApplicationHistoryResponse(user, request);
-                }
-                return createRejectedApplicationResponse(application);
+                return issueRejectedApplicationResponse(user, request, application);
             }
             // APPROVED
             if (user.getRoleType() != RoleType.CREATOR) {
@@ -271,17 +292,19 @@ public class CreatorAuthService {
         );
     }
 
-    private TokenResponse createRejectedApplicationResponse(CreatorApplication application) {
-        TokenResponse response = new TokenResponse();
-        response.setTokenType(null);
-        response.setCode(ErrorCode.ACCOUNT_REJECTED.getCode());
+    /** 반려된 신청자 — 대기 기간 없이 바로 새 신청서를 쓸 수 있게 신청서 작성용 토큰을 함께 내린다(AF-25). */
+    private TokenResponse issueRejectedApplicationResponse(Users user, HttpServletRequest request, CreatorApplication application) {
+        if (user.getRoleType() == RoleType.CREATOR) {
+            return null;
+        }
+        TokenResponse response = issueUserTokenWithReason(user, request, ErrorCode.ACCOUNT_REJECTED,
+                ErrorCode.ACCOUNT_REJECTED.getMessage());
         response.setRejectReasonType(application.getRejectReasonType());
-        // 상세 사유는 내부 기록 — 신청자에게 내리지 않는다(1021 기-36). 사유는 통지 라벨로만.
+        // 상세 사유는 내부 기록 — 신청자에게 내리지 않는다(1021 기-36). 「기타」면 신청자에게 보낼 사유가 라벨을 대신한다(AF-24).
         response.setRejectReasonLabel(showroomz.api.admin.creator.type.CreatorRejectionReasonType
                 .fromCode(application.getRejectReasonType())
-                .map(showroomz.api.admin.creator.type.CreatorRejectionReasonType::getNoticeLabel).orElse(null));
+                .map(reason -> reason.noticeLabel(application.getApplicantNotice())).orElse(null));
         response.setRejectedAt(application.getProcessedAt());
-        response.setReapplyAvailableAt(application.resolveReapplyAvailableAt());
         return response;
     }
 

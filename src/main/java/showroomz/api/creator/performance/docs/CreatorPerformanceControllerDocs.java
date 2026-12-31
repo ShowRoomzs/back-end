@@ -30,7 +30,7 @@ public interface CreatorPerformanceControllerDocs {
             |---|---|---|---|
             | `COLLECTING` | 집계 중 · `NEUTRAL` | 정산 전(주문 종결 대기) · 정산 확인 중 · 지급 예정 | `AFTER_SETTLEMENT`(「정산 후 확정」) |
             | `ADJUSTING` | 조정 협의 · `WARNING` | 조정 협의 | `AFTER_AGREEMENT`(「합의 후 확정」) |
-            | `SETTLED` | 정산 완료 · `SUCCESS` | 지급 완료(분배 실패 포함) | `CONFIRMED`(금액 표시) |
+            | `SETTLED` | 정산 완료 · `SUCCESS` | 지급 완료(지급 실패 포함) | `CONFIRMED`(금액 표시) |
 
             돈이 들어오기 전은 전부 「집계 중」입니다. 조정 협의만 따로 두는 이유는 판매 지표는 확정이고 리워드만 합의를 기다리기 때문입니다.
             """;

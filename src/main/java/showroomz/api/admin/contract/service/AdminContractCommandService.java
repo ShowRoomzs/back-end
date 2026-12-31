@@ -1,5 +1,6 @@
 package showroomz.api.admin.contract.service;
 
+import showroomz.domain.message.service.OperatorChannelRequests;
 import showroomz.domain.contract.service.ContractSanctionHoldService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -37,6 +38,7 @@ public class AdminContractCommandService {
     private final showroomz.domain.groupbuy.repository.GroupBuyRepository groupBuyRepository;
     private final showroomz.domain.groupbuy.service.GroupBuyTerminator groupBuyTerminator;
     private final showroomz.domain.message.service.ThreadEventPublisher threadEvents;
+    private final OperatorChannelRequests channelRequests;
 
     public ProcessResponse approve(Long id, Long operator, ApproveRequest request) {
         String name = access.operatorName(operator);
@@ -108,6 +110,7 @@ public class AdminContractCommandService {
         if (brandNewlySigned) notifier.notifyCounterparty(c, "BRAND_SIGNED");
         if (creatorNewlySigned) notifier.notifySeller(c, "CREATOR_SIGNED");
         if (bothNewlyConfirmed) {
+            channelRequests.signingEnded(c.getId(), "양측 서명이 끝남", operator, now);
             record(c, operator, name, ContractEventType.BOTH_SIGNED_CONFIRMED, null, now);
             // 계약 성립 = 양측 서명 완료(1021 기-05) — 시각은 운영자가 저장한 시각이 아니라 나중 서명 시각이다.
             history.record(c, ContractEventType.ESTABLISHED, ContractActorType.SYSTEM, null, null, null,
@@ -165,6 +168,7 @@ public class AdminContractCommandService {
         if (c.isHeldBySanction()) fail(ErrorCode.CONTRACT_EXPIRE_NOT_DUE);
         transition(c, ContractStatus.EXPIRED);
         c.expire(now);
+        channelRequests.signingEnded(c.getId(), "계약이 만료됨", operator, now);
         record(c, operator, name, ContractEventType.EXPIRED, null, now);
         notifier.notifyBothParties(c, "EXPIRED");
         return response(c);
@@ -202,6 +206,7 @@ public class AdminContractCommandService {
                 c.recordCancelRequestThread(threadId);
             }
         }
+        channelRequests.contractClosed(c.getId(), "계약을 취소함", operator, now);
         record(c, operator, name, ContractEventType.CANCELED, request.reasonCode().getLabel(), now);
         notifier.notifyBothParties(c, "CANCELED");
         return response(c);
@@ -256,6 +261,7 @@ public class AdminContractCommandService {
             groupBuyClosed = true;
         }
         channelGateway.postTerminatedCards(c, request.reasonCode().getLabel(), explanation, groupBuyClosed, operator);
+        channelRequests.contractClosed(c.getId(), "계약을 해지함", operator, now);
         notifier.notifyBothParties(c, "TERMINATED");
         return response(c);
     }
@@ -289,6 +295,7 @@ public class AdminContractCommandService {
         if (c.getStatus() != ContractStatus.SIGNING) fail(ErrorCode.CONTRACT_STATUS_CONFLICT);
         LocalDateTime now = LocalDateTime.now();
         int handled = resends.handleAll(id, operator, now);
+        channelRequests.signingEnded(id, "서명 안내를 다시 보냄", operator, now);
         notifier.notifyBothParties(c, "RESEND_HANDLED");
         record(c, operator, name, ContractEventType.RESEND_HANDLED, "서명 안내 재발송 · 요청 " + handled + "건 처리", now);
         return response(c);

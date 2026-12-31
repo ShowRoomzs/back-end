@@ -36,8 +36,8 @@ public interface CreatorHomeControllerDocs {
                     | `TAX_INVOICE_ISSUE` | 세금계산서 입력 대기 · 반려(정산 건별). 현금영수증(`extra.evidenceType = CASH_RECEIPT`)은 아직 올리지 않았으면 `dueAt` = 제출 기한 · `dueLabel` 「10.19까지」 / 「미제출」 | 허용 |
                     | `CONTRACT_SIGN` | 서명 진행중 · 내 서명 전 — 체결 보류 중이면 `dueLabel = 보류 중` | 허용 |
                     | `EXTENSION_RESPOND` | 진행 중 공구의 응답 대기 연장 요청 | 수락만 막힘 — 거절은 할 수 있어 `blocked = null` · `extra.acceptBlocked = true` · `extra.acceptBlockedMessage` |
-                    | `GROUP_BUY_POST_WRITE` | 준비중 · 게시물 미작성 · 작성중 — `dueAt` = 오픈일 | 등록 막힘 |
-                    | `GROUP_BUY_POST_RESUBMIT` | 준비중 · 게시물 반려 — `dueAt` = 오픈일 | 재등록 막힘 |
+                    | `GROUP_BUY_POST_WRITE` | 준비중 · 게시물 미작성 · 작성중 — `dueAt` = 등록 마감일 23:59(지나면 빠진다) | 등록 막힘 |
+                    | `GROUP_BUY_POST_RESUBMIT` | 준비중 · 게시물 반려 — `dueAt` = 등록 마감일 23:59(지나면 빠진다) | 재등록 막힘 |
                     | `GROUP_BUY_POST_HIDDEN_FIX` | 준비완료 · 진행중 · 운영자 숨김 게시물 | 허용 |
                     | `CONNECTION_REQUESTS` | 받은 연결 요청 ≥ 1 → 한 장(상위 2곳 이름 · `extra.count`) | 수락 막힘 |
 
@@ -107,7 +107,7 @@ public interface CreatorHomeControllerDocs {
 
                     - `groupBuys` — 내 공구 막대 · `status` = IN_PROGRESS · UPCOMING · ENDED · `hold` = 승인 보류 · 오픈 보류
                     - `deadlines` — `SIGN_DUE`(내 서명 전 계약 · 체결 보류 중이면 빠진다) · `EXTENSION_RESPOND_DUE`(응답 대기 연장 요청 → 공구 종료일)
-                    - 게시물 작성 · 재등록은 제출 마감 규칙이 없어 달력에 넣지 않는다
+                    - 게시물 작성 · 재등록은 등록 마감일에 `POST_DUE` 로 표시한다(할 일 목록과 같은 날 · 마감이 지나면 빠진다)
 
                     **권한:** CREATOR"""
     )

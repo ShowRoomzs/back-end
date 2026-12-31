@@ -30,9 +30,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * 어드민 정산 관리(07a · 07b) — 44 어드민 설계서 11-2 ST-08(2/2) · ST-11 · ST-12(2/2) · by-thread. 산식 · 생성 · 상태 전이는
- * 도메인 테스트가 소유하고 여기서는 <b>어드민 응답</b>과 M3 재분배를 본다.
+ * 도메인 테스트가 소유하고 여기서는 <b>어드민 응답</b>과 M3 재지급을 본다.
  */
-@DisplayName("어드민 정산 관리(07a · 07b) — 목록 · 요약 · 상세 · 명세 · 재분배 · 이슈 스레드 링크")
+@DisplayName("어드민 정산 관리(07a · 07b) — 목록 · 요약 · 상세 · 명세 · 재지급 · 이슈 스레드 링크")
 class AdminSettlementIntegrationTest extends SettlementTestSupport {
 
     private static final String SETTLEMENTS = "/v1/admin/settlements";
@@ -67,7 +67,7 @@ class AdminSettlementIntegrationTest extends SettlementTestSupport {
         assertThat(all.at("/content/0/scheduleKind").asText()).isEqualTo("AGREEMENT_DUE");
         assertThat(all.at("/content/5/status").asText()).isEqualTo("PAYOUT_FAILED");
         assertThat(all.at("/content/5/scheduleKind").asText()).isEqualTo("FAILED_AT");
-        // 합계 행 — 지급 예정 · 지급 완료 · 분배 실패만(확인 중 · 조정 협의 제외).
+        // 합계 행 — 지급 예정 · 지급 완료 · 지급 실패만(확인 중 · 조정 협의 제외).
         assertThat(all.at("/footer/count").asLong()).isEqualTo(3);
         assertThat(all.at("/footer/confirmedSalesAmount").asLong()).isEqualTo(15_000_000);
 
@@ -94,7 +94,7 @@ class AdminSettlementIntegrationTest extends SettlementTestSupport {
         assertThat(ids(json(adminGet(SETTLEMENTS + "?keyword=토너")))).containsExactly(failed.getId());
         assertThat(json(adminGet(SETTLEMENTS + "?keyword=글로우랩")).at("/pageInfo/totalResults").asLong()).isEqualTo(6);
 
-        // 증빙 탭 — 지급 예정 정산의 브랜드 세금계산서(발행 대기). 주민번호 미등록은 보류 사유가 아니라 가상 행이 없다(1021 기-12).
+        // 증빙 탭 — 지급 예정 정산의 수수료 세금계산서(발행 대기). 주민번호 미등록은 보류 사유가 아니라 가상 행이 없다(1021 기-12).
         adminGet(SETTLEMENTS + "?tab=EVIDENCE").andExpect(status().isOk())
                 .andExpect(jsonPath("$.content.length()").value(1))
                 .andExpect(jsonPath("$.toolbar.count").value(1))
@@ -107,7 +107,7 @@ class AdminSettlementIntegrationTest extends SettlementTestSupport {
                 .andExpect(jsonPath("$.tabCounts.ADJUSTING").value(1))
                 .andExpect(jsonPath("$.tabCounts.PAYOUT_FAILED").value(1))
                 .andExpect(jsonPath("$.tabCounts.EVIDENCE").value(1))   // 주민번호 미등록 가상 행 없음(1021 기-12)
-                .andExpect(jsonPath("$.gnbBadge").value(2));   // 분배 실패 1 + 브랜드 세금계산서 발행 대기 1
+                .andExpect(jsonPath("$.gnbBadge").value(2));   // 지급 실패 1 + 수수료 세금계산서 발행 대기 1
     }
 
     // ------------------------------------------------------------------ 07b 상세 · 명세 · ST-12(2/2)
@@ -148,7 +148,7 @@ class AdminSettlementIntegrationTest extends SettlementTestSupport {
         assertThat(detail.at("/stage/adjustmentSkipped").asBoolean()).isTrue();
         assertThat(detail.at("/payouts/rows")).hasSize(3);
         assertThat(detail.at("/payouts/rows/0/payee").asText()).isEqualTo("BRAND");
-        assertThat(detail.at("/payouts/rows/0/accountNumber").asText()).isEqualTo("110123456789");
+        assertThat(detail.at("/payouts/rows/0/accountNumber").asText()).isEqualTo("********6789");
         // 브랜드 계좌는 확정 때 고정된다(「확정 회차는 기존 계좌로 지급」) — 지시 전이어도 스냅샷이다.
         assertThat(detail.at("/payouts/rows/0/accountSource").asText()).isEqualTo("SNAPSHOT");
         assertThat(detail.at("/payouts/check/balanced").asBoolean()).isTrue();
@@ -197,21 +197,21 @@ class AdminSettlementIntegrationTest extends SettlementTestSupport {
                 .andExpect(jsonPath("$.code").value("SETTLEMENT_ADJUSTMENT_NOT_FOUND"));
     }
 
-    // ------------------------------------------------------------------ ST-08(2/2) M3 재분배
+    // ------------------------------------------------------------------ ST-08(2/2) M3 재지급
 
     @Test
-    @DisplayName("ST-08(2/2) 인플루언서만 분배 실패 → 07a 탭 · 배지 1 → 재분배(지난 계좌) 200 → PAID · 공구 SETTLED · 이력 운영자")
+    @DisplayName("ST-08(2/2) 인플루언서만 지급 실패 → 07a 탭 · 배지 1 → 재지급(지난 계좌) 200 → PAID · 공구 SETTLED · 이력 운영자")
     void redistributeSucceeds() throws Exception {
         Settlement s = failedOnCreator();
         Long creatorPayoutId = payout(s.getId(), SettlementPayee.CREATOR).getId();
-        // 배지 = 분배 실패 1 + 브랜드 세금계산서 발행 대기 1(M5 전).
+        // 배지 = 지급 실패 1 + 수수료 세금계산서 발행 대기 1(M5 전).
         adminGet(SETTLEMENTS + "/summary").andExpect(jsonPath("$.gnbBadge").value(2));
         JsonNode before = json(adminGet(SETTLEMENTS + "/" + s.getId()));
         assertThat(before.at("/actions/canRedistribute").asBoolean()).isTrue();
         assertThat(before.at("/rail/failedPayout/payoutId").asLong()).isEqualTo(creatorPayoutId);
         assertThat(before.at("/rail/failedPayout/attempt").asInt()).isZero();
         assertThat(before.at("/rail/failedPayout/retryLimit").asInt()).isEqualTo(3);
-        assertThat(before.at("/payouts/rows/1/accountNumber").asText()).isEqualTo("123456789012");
+        assertThat(before.at("/payouts/rows/1/accountNumber").asText()).isEqualTo("********9012");
         assertThat(before.at("/payouts/rows/1/accountSource").asText()).isEqualTo("SNAPSHOT");
 
         payoutGateway.succeedFor(SettlementPayee.CREATOR);
@@ -240,7 +240,7 @@ class AdminSettlementIntegrationTest extends SettlementTestSupport {
     }
 
     @Test
-    @DisplayName("ST-08(2/2) 계속 실패하면 재분배 3회까지 200(분배 실패로 돌아옴) · 4회째 409 RETRY_EXCEEDED")
+    @DisplayName("ST-08(2/2) 계속 실패하면 재지급 3회까지 200(지급 실패로 돌아옴) · 4회째 409 RETRY_EXCEEDED")
     void redistributeRetryLimit() throws Exception {
         Settlement s = failedOnCreator();
         Long creatorPayoutId = payout(s.getId(), SettlementPayee.CREATOR).getId();
@@ -254,6 +254,22 @@ class AdminSettlementIntegrationTest extends SettlementTestSupport {
         redistribute(s, creatorPayoutId, "CURRENT_PROFILE").andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("SETTLEMENT_PAYOUT_RETRY_EXCEEDED"));
         assertThat(payout(s.getId(), SettlementPayee.CREATOR).getAttempt()).isEqualTo(3);
+
+        // [68 AI-4] 재지급이 막히면 [지급 완료 처리] — 보낸 날이 미래면 400 · 처리하면 PAID · 이력은 운영자 · 두 번째는 409
+        String manual = SETTLEMENTS + "/" + s.getId() + "/payouts/" + creatorPayoutId + "/manual-complete";
+        adminPost(manual, Map.of("remittedOn", java.time.LocalDate.now().plusDays(1).toString(), "reference", "INI-1"))
+                .andExpect(status().isBadRequest());
+        JsonNode done = json(adminPost(manual, Map.of("remittedOn", java.time.LocalDate.now().minusDays(1).toString(),
+                "reference", "INI-20270112-0042")).andExpect(status().isOk()));
+        assertThat(payout(s.getId(), SettlementPayee.CREATOR).getStatus().name()).isEqualTo("PAID");
+        assertThat(payout(s.getId(), SettlementPayee.CREATOR).getPgReference()).isEqualTo("INI-20270112-0042");
+        boolean recorded = false;
+        for (JsonNode h : done.get("history")) {
+            recorded |= "PAYOUT_PAID".equals(h.get("eventType").asText()) && "ADMIN".equals(h.get("actorType").asText());
+        }
+        assertThat(recorded).isTrue();
+        adminPost(manual, Map.of("remittedOn", java.time.LocalDate.now().toString(), "reference", "INI-2"))
+                .andExpect(status().isConflict());
     }
 
     @Test

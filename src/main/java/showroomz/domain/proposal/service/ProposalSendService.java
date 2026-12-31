@@ -79,6 +79,8 @@ public class ProposalSendService implements ConnectionRequestListener {
     private final ProposalInviteLinkRepository inviteLinkRepository;
     private final ProposalService proposalService;
     private final ProposalSnapshotFactory snapshotFactory;
+    private final ProposalPublicLinks publicLinks;
+    private final ProposalContactEraser contactEraser;
     private final ConnectionRepository connectionRepository;
     private final ConnectionRequestRepository connectionRequestRepository;
     private final ConnectionRequestService connectionRequestService;
@@ -112,11 +114,12 @@ public class ProposalSendService implements ConnectionRequestListener {
         ProposalSend[] holder = new ProposalSend[1];
         ConnectionRequest request = connectionRequestService.request(market, target, message, attachmentIds,
                 ConnectionRequestOrigin.BRAND, r -> {
-                    Proposal proposal = lockProposal(market, proposalId);
+                    Proposal proposal = proposalService.lockMine(market, proposalId);
                     String key = ProposalSend.creatorKey(target.getId());
                     requireNotPending(proposal.getId(), key);
                     ProposalSnapshot snapshot = snapshotFactory.obtain(proposal, market, products, now);
-                    LocalDateTime deadline = ProposalSendabilityPolicy.replyDeadline(proposal.getReplyDays(), now);
+                    keepLinkOpen(proposal, snapshot, now);
+                    LocalDateTime deadline = ProposalSendabilityPolicy.replyDeadline(proposal, now);
                     ProposalSend send = sendRepository.save(ProposalSend.toCreator(proposal, snapshot.getId(), target.getId(),
                             ProposalSendChannel.CONNECTION_REQUEST, deadline, now));
                     send.linkToRequest(r.getId());
@@ -145,7 +148,7 @@ public class ProposalSendService implements ConnectionRequestListener {
             return new ThreadSendResult(existing.get().getRefId(), thread.getId(), existing.get().getId(), false);
         }
 
-        Proposal proposal = lockProposal(market, proposalId);
+        Proposal proposal = proposalService.lockMine(market, proposalId);
         Map<Long, Product> products = proposalService.productsOf(proposal);
         ProposalSendabilityPolicy.require(proposal, products, now);
         requireNotPending(proposal.getId(), ProposalSend.creatorKey(creatorId));
@@ -156,7 +159,8 @@ public class ProposalSendService implements ConnectionRequestListener {
                     message == null || message.isBlank() ? null : message.strip(), attachmentIds);
         }
         ProposalSnapshot snapshot = snapshotFactory.obtain(proposal, market, products, now);
-        LocalDateTime deadline = ProposalSendabilityPolicy.replyDeadline(proposal.getReplyDays(), now);
+        keepLinkOpen(proposal, snapshot, now);
+        LocalDateTime deadline = ProposalSendabilityPolicy.replyDeadline(proposal, now);
         ProposalSend send = sendRepository.save(ProposalSend.toCreator(proposal, snapshot.getId(), creatorId,
                 ProposalSendChannel.THREAD, deadline, now));
         ProposalSnapshotContent content = ProposalSnapshotFactory.read(snapshot);
@@ -169,7 +173,7 @@ public class ProposalSendService implements ConnectionRequestListener {
         notificationPublisher.publish(NotificationCommand.toCreator(creatorId, NotificationType.PROPOSAL_RECEIVED)
                 .actorType(NotificationActorType.BRAND).actorName(brand)
                 .title(KoreanJosa.iGa(brand) + " 제안서를 보냈어요")
-                .body(content.title() + " · " + deadlineText(deadline) + "까지 답해 주세요").emphasis(brand)
+                .body(content.name() + " · " + answerBy(deadline)).emphasis(brand)
                 .targetType(NotificationTargetType.THREAD).targetId(thread.getId()).targetSub("proposalSend:" + send.getId())
                 .todoDueAt(deadline).dedupKey("proposal-received:" + send.getId()).build());
         return new ThreadSendResult(send.getId(), thread.getId(), card.message().getId(), true);
@@ -182,10 +186,15 @@ public class ProposalSendService implements ConnectionRequestListener {
     public ProposalSend accept(Creator creator, Long sendId, LocalDateTime now) {
         ProposalSend send = lockForCreator(creator, sendId, now);
         creatorSanctionGuard.requireNotSuspended(creator, CreatorBlockedAction.PROPOSAL_ACCEPT);
+        acceptInThread(send, creator, now);
+        return send;
+    }
+
+    /** 스레드에 카드가 있는 건을 수락한다 — 잠금과 판정은 부른 쪽이 마쳤다. */
+    public void acceptInThread(ProposalSend send, Creator creator, LocalDateTime now) {
         send.accept(now);
         postAnswerCard(send, MessageCardType.PROPOSAL_ACCEPTED, creator.getShowroomName(), now);
         notifyAnswered(send, creator, true);
-        return send;
     }
 
     /** 대화방 제안 거절(5-2) — 정지 중에도 거절은 된다(6-6). 이유는 받지 않는다. */
@@ -227,12 +236,14 @@ public class ProposalSendService implements ConnectionRequestListener {
     public int deleteProposal(Market market, Long proposalId, LocalDateTime now) {
         Proposal pre = proposalService.getMine(market, proposalId);
         int canceled = cancelWaitingOf(pre.getId(), market.getMarketName(), now);
-        Proposal proposal = lockProposal(market, proposalId);
+        Proposal proposal = proposalService.lockMine(market, proposalId);
         proposal.delete(now);
         canceled += cancelWaitingOf(proposal.getId(), market.getMarketName(), now);
         for (ProposalInviteLink link : inviteLinkRepository.findByProposalIdAndStatus(proposal.getId(), InviteLinkStatus.OPEN)) {
             link.close(InviteLinkClosedReason.PROPOSAL_DELETED, now);
         }
+        // 더 볼 사람이 없는 연락처는 보관 기한을 기다리지 않고 바로 지운다(69 계획 Q6).
+        contactEraser.eraseOfProposal(proposal.getId());
         return canceled;
     }
 
@@ -296,6 +307,30 @@ public class ProposalSendService implements ConnectionRequestListener {
             proposal.delete(now);
             proposal.purgeContact();
         }
+        contactEraser.eraseOfMarket(marketId);
+    }
+
+    /**
+     * 공용 링크를 닫음(69 계획 3-7) — 「링크를 닫을 때까지」로 보내고 기다리던 건을 붙은 연결 요청째 마감한다. 날짜 기한으로 보낸 건은 그대로다.
+     *
+     * @return 이번에 마감한 건 수
+     */
+    @Transactional
+    public int expireUntilClosed(Long proposalId, LocalDateTime now) {
+        int count = 0;
+        for (ProposalSend pre : sendRepository.findByProposalIdAndReplyUntilClosedTrueAndStatusInOrderByCreatorIdAsc(proposalId,
+                ProposalSendStatus.WAITING)) {
+            if (pre.getConnectionRequestId() != null && connectionRequestService.expireNow(pre.getConnectionRequestId(), now)) {
+                count++;
+                continue;
+            }
+            ProposalSend send = lockSend(pre.getId());
+            if (send.isWaiting()) {
+                expireLocked(send, ProposalExpireReason.PUBLIC_LINK_CLOSED, now);
+                count++;
+            }
+        }
+        return count;
     }
 
     /** 인플루언서 탈퇴 승인(6-7) — 받은 기다리는 건 전부 기한 지남(COUNTERPARTY_WITHDRAWN). 연결 요청 정리보다 먼저 부른다. */
@@ -374,16 +409,18 @@ public class ProposalSendService implements ConnectionRequestListener {
 
     @Override
     public void onExpired(ConnectionRequest request, LocalDateTime now) {
+        // 「링크를 닫을 때까지」 건은 날짜로 마감되지 않는다 — 상대 탈퇴가 아니면 링크를 닫은 것이다.
         withAttached(request, send -> expireLocked(send, request.getCreator().isWithdrawn()
-                ? ProposalExpireReason.COUNTERPARTY_WITHDRAWN : ProposalExpireReason.DEADLINE, now));
+                ? ProposalExpireReason.COUNTERPARTY_WITHDRAWN
+                : send.isReplyUntilClosed() ? ProposalExpireReason.PUBLIC_LINK_CLOSED : ProposalExpireReason.DEADLINE, now));
     }
 
     @Override
     public void decorateRequestedNotification(ConnectionRequest request, NotificationCommand.NotificationCommandBuilder command) {
-        if (request.getProposalSendId() == null || request.getReplyDeadlineAt() == null) {
+        if (request.getProposalSendId() == null) {
             return;
         }
-        command.body("제안서가 함께 왔어요 · " + deadlineText(request.getReplyDeadlineAt()) + "까지 답해 주세요")
+        command.body("제안서가 함께 왔어요 · " + answerBy(request.getReplyDeadlineAt()))
                 .todoDueAt(request.getReplyDeadlineAt());
     }
 
@@ -405,12 +442,6 @@ public class ProposalSendService implements ConnectionRequestListener {
         if (send.isWaiting()) {
             action.accept(send);
         }
-    }
-
-    private Proposal lockProposal(Market market, Long proposalId) {
-        return proposalRepository.findByIdForUpdate(proposalId)
-                .filter(p -> !p.isDeleted() && Objects.equals(p.getMarketId(), market.getId()))
-                .orElseThrow(() -> new BusinessException(ErrorCode.PROPOSAL_NOT_FOUND));
     }
 
     private void requireNotPending(Long proposalId, String recipientKey) {
@@ -474,6 +505,7 @@ public class ProposalSendService implements ConnectionRequestListener {
         closeDedicatedLinks(send, now);
     }
 
+    /** 옛 전용 링크는 묶여 있던 건이 끝나면 닫는다. */
     private void closeDedicatedLinks(ProposalSend send, LocalDateTime now) {
         for (ProposalInviteLink link : inviteLinkRepository.findBySendIdAndStatus(send.getId(), InviteLinkStatus.OPEN)) {
             link.close(InviteLinkClosedReason.SEND_ENDED, now);
@@ -492,7 +524,7 @@ public class ProposalSendService implements ConnectionRequestListener {
         ProposalSnapshotContent content = snapshotRepository.findById(send.getSnapshotId())
                 .map(ProposalSnapshotFactory::read).orElse(null);
         MessageCardPayload.ProposalSendCard card = content == null
-                ? new MessageCardPayload.ProposalSendCard(send.getId(), send.getProposalId(), null, null, null,
+                ? new MessageCardPayload.ProposalSendCard(send.getId(), send.getProposalId(), null, null, null, null,
                 send.getReplyDeadlineAt(), responderName, null)
                 : ProposalCards.card(send, content, responderName);
         boolean byCreator = type != MessageCardType.PROPOSAL_CANCELED;
@@ -504,13 +536,14 @@ public class ProposalSendService implements ConnectionRequestListener {
 
     private void notifyAnswered(ProposalSend send, Creator creator, boolean accepted) {
         String showroom = creator.getShowroomName();
-        String title = snapshotRepository.findById(send.getSnapshotId()).map(ProposalSnapshotFactory::read)
-                .map(ProposalSnapshotContent::title).orElse("제안서");
+        ProposalSnapshotContent content = snapshotRepository.findById(send.getSnapshotId()).map(ProposalSnapshotFactory::read)
+                .orElseThrow(() -> new IllegalStateException("사본이 없습니다 - sendId=" + send.getId()));
+        String next = content.soldByExternalLink() ? " · 스레드에서 이야기해 보세요" : " · 계약을 작성해 보세요";
         NotificationCommand.NotificationCommandBuilder command = NotificationCommand
                 .toSeller(send.getMarketId(), accepted ? NotificationType.PROPOSAL_ACCEPTED : NotificationType.PROPOSAL_REJECTED)
                 .actorType(NotificationActorType.CREATOR).actorName(showroom).emphasis(showroom)
                 .title(KoreanJosa.iGa(showroom) + (accepted ? " 제안을 수락했어요" : " 제안을 거절했어요"))
-                .body(accepted ? title + " · 계약을 작성해 보세요" : title)
+                .body(accepted ? content.name() + next : content.name())
                 .dedupKey("proposal-answered:" + send.getId());
         if (send.getThreadId() != null) {
             command.targetType(NotificationTargetType.THREAD).targetId(send.getThreadId()).targetSub("proposalSend:" + send.getId());
@@ -520,8 +553,17 @@ public class ProposalSendService implements ConnectionRequestListener {
         notificationPublisher.publish(command.build());
     }
 
-    static String deadlineText(LocalDateTime deadline) {
-        return showroomz.global.utils.KstDates.toKstDate(deadline).format(MD);
+    /** 「12.29까지 답해 주세요」 · 「링크를 닫을 때까지」면 「마감 전까지 답해 주세요」. */
+    static String answerBy(LocalDateTime deadline) {
+        String when = deadline == null ? "마감 전" : showroomz.global.utils.KstDates.toKstDate(deadline).format(MD);
+        return when + "까지 답해 주세요";
+    }
+
+    /** 「링크를 닫을 때까지」로 보내면 닫을 링크가 있어야 한다 — 없으면 만들고, 닫은 제안서면 409. */
+    private void keepLinkOpen(Proposal proposal, ProposalSnapshot snapshot, LocalDateTime now) {
+        if (proposal.isReplyUntilClosed()) {
+            publicLinks.keepOpen(proposal, snapshot.getId());
+        }
     }
 
     /** 부른 쪽(목록 · 상세)이 쓰는 묶음 조회. */

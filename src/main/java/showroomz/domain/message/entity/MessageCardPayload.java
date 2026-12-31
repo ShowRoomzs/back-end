@@ -1,5 +1,6 @@
 package showroomz.domain.message.entity;
 
+import showroomz.domain.proposal.type.ProposalSaleMethod;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -33,7 +34,27 @@ public record MessageCardPayload(
         Notice notice,
         ThreadEvent event,
         ConnectionRequestCard connectionRequest,
-        ProposalSendCard proposalSend) {
+        ProposalSendCard proposalSend,
+        ProductCard product) {
+
+    /** 상품이 없는 카드. */
+    public MessageCardPayload(Long contractId, String contractNumber, String groupBuyTitle, String requesterType, String requesterName,
+                              LocalDateTime requestedAt, String reasonLabel, LocalDateTime processedAt, Long operatorId,
+                              Adjustment adjustment, Sanction sanction, Notice notice, ThreadEvent event,
+                              ConnectionRequestCard connectionRequest, ProposalSendCard proposalSend) {
+        this(contractId, contractNumber, groupBuyTitle, requesterType, requesterName, requestedAt, reasonLabel, processedAt,
+                operatorId, adjustment, sanction, notice, event, connectionRequest, proposalSend, null);
+    }
+
+    /** 상품 처리 결과 카드(68 계획 AJ-58) — 처리할 때의 상품명 · 상품번호. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record ProductCard(Long productId, String name, String number) {
+    }
+
+    public static MessageCardPayload product(ProductCard product, LocalDateTime processedAt, Long operatorId) {
+        return new MessageCardPayload(null, null, null, null, null, null, null, processedAt, operatorId, null, null, null, null, null,
+                null, product);
+    }
 
     /**
      * 연결 요청 수락 첫 카드(61 설계서 5-6)의 스냅샷 — 요청 메시지 · 첨부 · 보낸 때 · 수락 때 · 양쪽 이름. 첨부 파일은 id 로
@@ -52,11 +73,14 @@ public record MessageCardPayload(
     /**
      * 제안서 카드 · 회색 한 줄(61 설계서 5-6)의 스냅샷 — 보낸 때 사본 요약. <b>상태는 넣지 않는다</b> — 읽을 때 보낸 건 행에서 붙인다.
      *
-     * @param periodText   「01.12 ~ 01.18」 · 「7일」
+     * @param name         담은 상품으로 만든 이름 — 1230 이전 카드는 비어 있다(읽을 때 사본에서 채운다 · 옛 {@code title} 은 브랜드의 메모라 읽지 않는다)
+     * @param periodText   희망 공구 기간 글 — 옛 카드는 「01.12 ~ 01.18」
+     * @param saleMethod   판매 방식 — 옛 카드는 비어 있다(쇼룸에서 판매)
      * @param responderName 회색 한 줄의 주어(수락 · 거절 = 쇼룸명 · 취소 = 브랜드명)
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record ProposalSendCard(Long sendId, Long proposalId, String title, Integer productCount, String periodText,
+    public record ProposalSendCard(Long sendId, Long proposalId, String name, Integer productCount, String periodText,
+                                   ProposalSaleMethod saleMethod,
                                    LocalDateTime replyDeadlineAt, String responderName, String brandName) {
     }
 
@@ -78,6 +102,9 @@ public record MessageCardPayload(
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record ThreadEvent(String eventCode, String eventNumber, boolean actionable, String text,
                               String linkType, Long linkId, String linkNumber, String todoFor, String sellerText) {
+
+        /** 변경 요청 안내의 {@code linkType} — 어드민 응답에만 나간다. 1226 이전 안내에는 없다. */
+        public static final String CHANGE_REQUEST = "CHANGE_REQUEST";
 
         /** 보는 쪽의 문장 — 브랜드 쪽 문장이 따로 있으면 그것. */
         public String textFor(showroomz.domain.message.type.ParticipantType viewer) {

@@ -18,19 +18,22 @@ public interface AnswerTemplateRepository extends JpaRepository<AnswerTemplate, 
 
     List<AnswerTemplate> findAllByIdInAndSellerId(Collection<Long> ids, Long sellerId);
 
+    long countBySellerId(Long sellerId);
+
+    boolean existsBySellerIdAndTitle(Long sellerId, String title);
+
+    boolean existsBySellerIdAndTitleAndIdNot(Long sellerId, String title, Long id);
+
     @Query(value = "SELECT at FROM AnswerTemplate at " +
                    "WHERE at.seller.id = :sellerId " +
-                   "AND (:isActive IS NULL OR at.isActive = :isActive) " +
                    "AND (:category IS NULL OR at.category = :category) " +
                    "AND (:keyword IS NULL OR :keyword = '' OR at.title LIKE %:keyword%)",
            countQuery = "SELECT COUNT(at) FROM AnswerTemplate at " +
                         "WHERE at.seller.id = :sellerId " +
-                        "AND (:isActive IS NULL OR at.isActive = :isActive) " +
-                        "AND (:category IS NULL OR at.category = :category) " +
+                             "AND (:category IS NULL OR at.category = :category) " +
                         "AND (:keyword IS NULL OR :keyword = '' OR at.title LIKE %:keyword%)")
     Page<AnswerTemplate> findTemplates(
             @Param("sellerId") Long sellerId,
-            @Param("isActive") Boolean isActive,
             @Param("category") ProductInquiryType category,
             @Param("keyword") String keyword,
             Pageable pageable

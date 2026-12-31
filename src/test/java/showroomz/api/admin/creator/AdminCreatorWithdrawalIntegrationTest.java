@@ -51,7 +51,7 @@ class AdminCreatorWithdrawalIntegrationTest extends AdminCreatorTestSupport {
     // ------------------------------------------------------------------ 12-2. 승인
 
     @Test
-    @DisplayName("[WA-02 ~ WA-07] 승인 — 즉시 파기 집합 NULL · 세무 보존(주민번호 · 등록번호) · 업무 이메일 보존 · 연결 · 1:1 스레드 종료 · 스튜디오 자격만 해지 · 응답에 원값 없음")
+    @DisplayName("[WA-02 ~ WA-07] 승인 — 즉시 파기 집합 NULL · 세무 보존(주민번호 · 등록번호) · 업무 이메일 · 프로필 파기 · 정산 정보 분리 보관(AF-1) · 연결 · 1:1 스레드 종료 · 스튜디오 자격만 해지 · 응답에 원값 없음")
     void approvalPurgesAndPreserves() throws Exception {
         registerCreatorResidentNumber();
         LocalDateTime issued = LocalDateTime.now().minusDays(30).withNano(0);
@@ -84,7 +84,9 @@ class AdminCreatorWithdrawalIntegrationTest extends AdminCreatorTestSupport {
                 .andExpect(jsonPath("$.basic.showroomUrl").value(nullValue()))
                 .andExpect(jsonPath("$.basic.showroomPublic").value(false))
                 .andExpect(jsonPath("$.basic.instagramUrl").value(nullValue()))
-                .andExpect(jsonPath("$.basic.businessEmail").value("jimin-biz@showroomz.test"))
+                .andExpect(jsonPath("$.basic.businessEmail").value(nullValue()))
+                .andExpect(jsonPath("$.retention.archived").value(true))
+                .andExpect(jsonPath("$.retention.keepUntil").value(java.time.LocalDate.now().plusYears(5).toString()))
                 .andExpect(jsonPath("$.rail.currentStatus.withdrawal.withdrawnAt").isNotEmpty())
                 .andExpect(jsonPath("$.rail.currentStatus.withdrawal.requestedAt").isNotEmpty())
                 .andExpect(jsonPath("$.rail.currentStatus.withdrawal.operatorName").value("김운영"))
@@ -110,7 +112,7 @@ class AdminCreatorWithdrawalIntegrationTest extends AdminCreatorTestSupport {
         Map<String, Object> row = jdbc.queryForMap("SELECT * FROM creator WHERE creator_id = ?", creator.getId());
         for (String purged : List.of("real_name", "birthday", "phone_number", "bank_name", "account_number",
                 "bankbook_image_url", "business_license_image_url", "instagram_url", "connection_code",
-                "connection_code_issued_at")) {
+                "connection_code_issued_at", "business_email", "profile_image_url", "introduction")) {
             assertThat(row.get(purged)).as(purged).isNull();
         }
         assertThat(row.get("channel_url")).isEqualTo("");
@@ -118,7 +120,6 @@ class AdminCreatorWithdrawalIntegrationTest extends AdminCreatorTestSupport {
         assertThat(((Number) row.get("withdrawn_by")).longValue()).isEqualTo(operator.getId());
         assertThat(row.get("withdrawn_at")).isNotNull();
         assertThat(row.get("privacy_purged_at")).isNotNull();
-        assertThat(row.get("business_email")).isEqualTo("jimin-biz@showroomz.test");
         assertThat(row.get("resident_registration_number_enc")).isNotNull();
         assertThat(row.get("resident_registration_number_masked")).isEqualTo("900101-1******");
         assertThat(row.get("business_registration_number")).isEqualTo(REGISTRATION_NUMBER);
@@ -171,7 +172,7 @@ class AdminCreatorWithdrawalIntegrationTest extends AdminCreatorTestSupport {
                 .andExpect(jsonPath("$.unmet.UNFINISHED_GROUP_BUYS").doesNotExist())
                 .andExpect(jsonPath("$.unmet.UNSETTLED").doesNotExist());
 
-        seedSettlement("분배 실패 공구", 1_000_000, SettlementStatus.PAYOUT_FAILED);
+        seedSettlement("지급 실패 공구", 1_000_000, SettlementStatus.PAYOUT_FAILED);
         seedIn(GroupBuyStatus.READY);
         JsonNode error = json(approve(request.getId()).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value("탈퇴 조건이 충족되지 않았습니다 — 끝나지 않은 공구 1건 · "
@@ -374,7 +375,7 @@ class AdminCreatorWithdrawalIntegrationTest extends AdminCreatorTestSupport {
                 org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
         assertThat(jdbc.queryForList("SELECT title FROM notification WHERE recipient_type = 'CREATOR' AND recipient_id = ? "
                 + "AND type = 'WITHDRAWAL_REJECTED'", String.class, creator.getId()))
-                .containsExactly("탈퇴 신청이 반려됐어요 · 사유: 미정산 남음");
+                .containsExactly("탈퇴 신청이 반려됐어요 · 사유: 지급이 끝나지 않은 정산 남음");
 
         Long approved = approveWithdrawal();
         assertThat(withdrawalRequests.findById(approved).orElseThrow().getStatus()).isEqualTo(MemberWithdrawalStatus.APPROVED);

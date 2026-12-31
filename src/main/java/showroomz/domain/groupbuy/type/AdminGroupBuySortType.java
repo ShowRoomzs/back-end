@@ -7,5 +7,11 @@ public enum AdminGroupBuySortType {
     /** ① created_at DESC ② id DESC */
     CREATED_DESC,
     /** ⓪ 비종결 먼저 ① 비종결 end_at ASC · 종결 ended_at DESC ② id DESC */
-    END_AT_ASC
+    END_AT_ASC,
+    /** 시작일 빠른 순(68 계획 · AG-27) */
+    START_AT_ASC,
+    /** 종료일 최근 순 — 끝난 시각, 아직이면 예정 종료일 */
+    END_AT_DESC,
+    /** 판매 금액 많은 순 — 취소 · 반품 반영 */
+    SALES_DESC
 }

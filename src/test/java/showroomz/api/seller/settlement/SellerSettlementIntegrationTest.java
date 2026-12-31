@@ -277,7 +277,8 @@ class SellerSettlementIntegrationTest extends SettlementTestSupport {
         JsonNode document = detail.at("/taxDocuments/0");
         assertThat(document.get("type").asText()).isEqualTo("BRAND_TAX_INVOICE");
         assertThat(document.get("status").asText()).isEqualTo("PENDING_ISSUE");
-        assertThat(document.get("supplyAmount").asLong()).isEqualTo(s.getRewardAmount());
+        assertThat(document.get("totalAmount").asLong()).isEqualTo(s.getPlatformFeeAmount() + s.getPgFeeAmount());
+        assertThat(document.get("supplyAmount").asLong()).isEqualTo((s.getPlatformFeeAmount() + s.getPgFeeAmount()) * 10 / 11);
         assertThat(document.get("statusLabel").asText()).startsWith("발행 대기 · 운영팀이");
         assertThat(document.get("downloadable").asBoolean()).isFalse();
         assertThat(detail.at("/actions/canDownloadTaxInvoice").asBoolean()).isFalse();

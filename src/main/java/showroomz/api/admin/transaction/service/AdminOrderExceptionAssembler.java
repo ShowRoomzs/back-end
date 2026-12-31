@@ -46,7 +46,12 @@ public class AdminOrderExceptionAssembler {
      * @param basisAt 정렬 기준 — 처리 지연은 기한, 배송 예외는 기준 시각
      */
     record Row(ExceptionKind kind, OrderDeliveryGroup group, OrderClaim claim, LocalDateTime dueAt,
-               LocalDateTime basisAt, boolean actOnBehalf) {
+               LocalDateTime basisAt, boolean actOnBehalf, showroomz.domain.order.entity.OrderShipment shipment) {
+
+        Row(ExceptionKind kind, OrderDeliveryGroup group, OrderClaim claim, LocalDateTime dueAt, LocalDateTime basisAt,
+            boolean actOnBehalf) {
+            this(kind, group, claim, dueAt, basisAt, actOnBehalf, null);
+        }
 
         String targetNumber() {
             return kind == ExceptionKind.INSPECT_OVERDUE || kind == ExceptionKind.RESHIP_DELAYED
@@ -92,6 +97,10 @@ public class AdminOrderExceptionAssembler {
             invoice = new AdminOrderExceptionDto.Invoice(collection.getCarrier(),
                     collection.getCarrier() == null ? null : collection.getCarrier().getLabel(),
                     collection.getTrackingNumber());
+        } else if (row.shipment() != null) {
+            // 송장이 여러 장인 하위주문은 이상이 난 그 송장(68 계획 · AH-15 7번)
+            invoice = new AdminOrderExceptionDto.Invoice(row.shipment().getCarrier(),
+                    row.shipment().getCarrier().getLabel(), row.shipment().getTrackingNumber());
         } else {
             invoice = new AdminOrderExceptionDto.Invoice(group.getCarrier(),
                     group.getCarrier() == null ? null : group.getCarrier().getLabel(), group.getTrackingNumber());
@@ -122,7 +131,8 @@ public class AdminOrderExceptionAssembler {
                 elapsedLabel, true, null, null, null, row.actOnBehalf(), null, null, invoice, handlerLabel, link,
                 // 추적 정지 행 — 「선택 개방까지 N일」 · 소비자 선택(06d · 1021 기-15 · 58 계획 5-12). 06a 하위주문 상세와 같은 값
                 kind == ExceptionKind.TRACKING_STALLED
-                        ? AdminOrderDto.StallChoice.of(OrderStallChoiceService.view(group, now)) : null);
+                        ? AdminOrderDto.StallChoice.of(row.shipment() != null
+                        ? OrderStallChoiceService.view(row.shipment(), now) : OrderStallChoiceService.view(group, now)) : null);
     }
 
     /** 기한 보조 문장 — 기한의 출처(40 설계서 1-1). */

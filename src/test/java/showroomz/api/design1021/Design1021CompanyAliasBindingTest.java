@@ -41,7 +41,7 @@ class Design1021CompanyAliasBindingTest {
         assertThat(platform.getRegistrationNumber()).isEqualTo(company.getRegistrationNumber()).isEqualTo("791-12-03353");
         assertThat(platform.getAddress()).isEqualTo(company.getAddress());
         assertThat(platform.getTaxEmail()).isEqualTo(company.getTaxEmail());
-        assertThat(company.getMailOrderReportNumber()).isBlank();
+        assertThat(company.getMailOrderReportNumber()).isEqualTo("제2026-용인수지-3777호");
     }
 
     @Test

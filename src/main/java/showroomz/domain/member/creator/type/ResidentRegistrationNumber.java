@@ -31,6 +31,25 @@ public final class ResidentRegistrationNumber {
         return digits;
     }
 
+    /**
+     * 앞 6자리 + 7번째 숫자로 구한 생년월일이 본인인증 생년월일과 같은가(AK-42 · AF-60). 7번째 숫자 1 · 2 · 5 · 6 = 1900년대,
+     * 3 · 4 · 7 · 8 = 2000년대, 9 · 0 = 1800년대. 비교할 수 없으면(번호나 생년월일이 없거나 형식이 다름) null.
+     */
+    public static Boolean birthdayMatches(String residentNumber, String birthday) {
+        String birth = birthday == null ? null : birthday.replaceAll("\\D", "");
+        String rrn = residentNumber == null ? null : residentNumber.replaceAll("\\D", "");
+        if (birth == null || birth.length() != 8 || rrn == null || rrn.length() != 13) {
+            return null;
+        }
+        String century = switch (rrn.charAt(6)) {
+            case '1', '2', '5', '6' -> "19";
+            case '3', '4', '7', '8' -> "20";
+            case '9', '0' -> "18";
+            default -> null;
+        };
+        return century != null && (century + rrn.substring(0, 6)).equals(birth);
+    }
+
     private static final String MASKED_BACK = "*******";
 
     /**

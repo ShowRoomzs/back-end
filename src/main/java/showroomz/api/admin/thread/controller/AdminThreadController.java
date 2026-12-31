@@ -1,5 +1,7 @@
 package showroomz.api.admin.thread.controller;
 
+import showroomz.api.admin.thread.dto.AdminThreadDto.AwaitingState;
+import showroomz.api.admin.thread.dto.AdminThreadDto.ConfirmRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -89,6 +91,19 @@ public class AdminThreadController implements AdminThreadControllerDocs {
                                             @AuthenticationPrincipal UserPrincipal principal) {
         AdminThreadCommandService.SendOutcome outcome = commands.send(threadId, operator(principal), request);
         return ResponseEntity.status(outcome.created() ? HttpStatus.CREATED : HttpStatus.OK).body(outcome.item());
+    }
+
+    @Override
+    @PostMapping("/v1/admin/threads/{threadId}/confirm")
+    public AwaitingState confirm(@PathVariable Long threadId, @RequestBody(required = false) ConfirmRequest request,
+                                 @AuthenticationPrincipal UserPrincipal principal) {
+        return commands.confirm(threadId, operator(principal), request == null ? null : request.lastMessageId());
+    }
+
+    @Override
+    @PostMapping("/v1/admin/threads/{threadId}/confirm/cancel")
+    public AwaitingState cancelConfirm(@PathVariable Long threadId, @AuthenticationPrincipal UserPrincipal principal) {
+        return commands.cancelConfirm(threadId, operator(principal));
     }
 
     @Override
