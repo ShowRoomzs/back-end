@@ -188,7 +188,7 @@ final class AdminTransactionDocsExamples {
                   "settlement": null,
                   "actions": {
                     "canCorrectDeliveredAt": false, "canRegisterShipment": true, "canCancel": true, "canEnqueueRefund": false,
-                    "canOpenDefectClaim": false, "canMarkLost": false, "canMarkDelivered": false
+                    "canOpenDefectClaim": false
                   }
                 }
             """;
@@ -221,7 +221,7 @@ final class AdminTransactionDocsExamples {
                   "settlement": null,
                   "actions": {
                     "canCorrectDeliveredAt": false, "canRegisterShipment": false, "canCancel": false, "canEnqueueRefund": true,
-                    "canOpenDefectClaim": false, "canMarkLost": false, "canMarkDelivered": false
+                    "canOpenDefectClaim": false
                   }
                 }
             """;
@@ -254,7 +254,7 @@ final class AdminTransactionDocsExamples {
                   "settlement": null,
                   "actions": {
                     "canCorrectDeliveredAt": false, "canRegisterShipment": false, "canCancel": false, "canEnqueueRefund": true,
-                    "canOpenDefectClaim": false, "canMarkLost": true, "canMarkDelivered": true
+                    "canOpenDefectClaim": false
                   }
                 }
             """;
@@ -296,7 +296,7 @@ final class AdminTransactionDocsExamples {
                   },
                   "actions": {
                     "canCorrectDeliveredAt": false, "canRegisterShipment": false, "canCancel": false, "canEnqueueRefund": true,
-                    "canOpenDefectClaim": true, "canMarkLost": false, "canMarkDelivered": false
+                    "canOpenDefectClaim": true
                   }
                 }
             """;
@@ -337,7 +337,7 @@ final class AdminTransactionDocsExamples {
                   "settlement": null,
                   "actions": {
                     "canCorrectDeliveredAt": false, "canRegisterShipment": false, "canCancel": false, "canEnqueueRefund": false,
-                    "canOpenDefectClaim": false, "canMarkLost": false, "canMarkDelivered": false
+                    "canOpenDefectClaim": false
                   }
                 }
             """;
@@ -370,7 +370,7 @@ final class AdminTransactionDocsExamples {
                   "settlement": null,
                   "actions": {
                     "canCorrectDeliveredAt": true, "canRegisterShipment": false, "canCancel": false, "canEnqueueRefund": true,
-                    "canOpenDefectClaim": true, "canMarkLost": false, "canMarkDelivered": false
+                    "canOpenDefectClaim": true
                   }
                 }
             """;
@@ -425,7 +425,7 @@ final class AdminTransactionDocsExamples {
                   "settlement": null,
                   "actions": {
                     "canCorrectDeliveredAt": false, "canRegisterShipment": false, "canCancel": false, "canEnqueueRefund": true,
-                    "canOpenDefectClaim": false, "canMarkLost": false, "canMarkDelivered": false
+                    "canOpenDefectClaim": false
                   }
                 }
             """;
@@ -465,7 +465,7 @@ final class AdminTransactionDocsExamples {
                   "settlement": null,
                   "actions": {
                     "canCorrectDeliveredAt": false, "canRegisterShipment": false, "canCancel": false, "canEnqueueRefund": false,
-                    "canOpenDefectClaim": false, "canMarkLost": false, "canMarkDelivered": false
+                    "canOpenDefectClaim": false
                   }
                 }
             """;
@@ -487,14 +487,6 @@ final class AdminTransactionDocsExamples {
             """;
 
     // ── 06a 요청 본문 ────────────────────────────────────────────────────────
-
-    static final String REQ_MARK_LOST = """
-            {"reason": "한진택배 조회 결과 분실 확인(접수번호 HJ-7731)"}
-            """;
-
-    static final String REQ_MARK_DELIVERED = """
-            {"deliveredAt": "2026-10-08T15:00:00", "reason": "소비자 1:1 문의로 수령 확인"}
-            """;
 
     static final String REQ_CORRECT_DELIVERED_AT = """
             {"deliveredAt": "2026-10-08T15:00:00", "reason": "소비자 수령일 이의 · 택배사 확인"}

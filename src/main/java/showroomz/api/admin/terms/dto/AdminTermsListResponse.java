@@ -52,6 +52,12 @@ public class AdminTermsListResponse {
     @Schema(description = "관리 열의 `새 버전 등록` 노출 여부 — 구버전 행은 false(관리 열을 비운다)", example = "true")
     private boolean canRegisterNewVersion;
 
+    @Schema(description = "시행 예정 버전(68 계획 · AJ-10) — 시행 중 버전과 함께 보여 준다. 없으면 null", nullable = true, example = "v2.0")
+    private String scheduledVersion;
+
+    @Schema(description = "시행 예정 버전의 시행일 — 없으면 null", nullable = true, example = "2027-02-01")
+    private LocalDate scheduledEffectiveDate;
+
     public static AdminTermsListResponse of(TermsDocument document, TermsVersion displayVersion,
                                             TermsDocumentStatus status) {
         return AdminTermsListResponse.builder()
@@ -68,5 +74,14 @@ public class AdminTermsListResponse {
                 .effectiveDate(displayVersion == null ? null : displayVersion.getEffectiveDate())
                 .canRegisterNewVersion(!document.isSuperseded())
                 .build();
+    }
+
+    /** 시행 예정 버전을 함께 싣는다(68 계획 · AJ-10) — 시행 중 버전이 따로 있을 때만. */
+    public AdminTermsListResponse withScheduled(TermsVersion scheduled) {
+        if (scheduled != null) {
+            this.scheduledVersion = scheduled.getDisplayVersion();
+            this.scheduledEffectiveDate = scheduled.getEffectiveDate();
+        }
+        return this;
     }
 }

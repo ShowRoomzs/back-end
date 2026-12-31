@@ -42,7 +42,7 @@ public enum MemberTodoType {
     INQUIRY_ANSWER("1:1 문의 답변", true, "INQUIRIES", "status", "WAITING"),
     REFUND_RETRY("환불 실패 재시도", true, "REFUNDS", "tab", "FAILED"),
     PAYOUT_FAILED("지급 실패", true, "SETTLEMENTS", "tab", "PAYOUT_FAILED"),
-    OPERATOR_THREAD_UNREAD("운영팀 채널 안 읽음", true, "THREAD"),
+    OPERATOR_THREAD_UNREAD("운영팀 채널 답변", true, "THREAD"),
 
     // 브랜드가 할 일
     CANCEL_RESPONSE_PENDING("취소 요청 응답 대기", false, "ORDERS", "tab", "CANCEL", "cancelRequested", "true"),

@@ -61,6 +61,7 @@ import java.util.stream.Collectors;
 public class SellerOrderQueryService {
 
     private final SellerOrderAccessGuard accessGuard;
+    private final showroomz.domain.order.service.OrderShipmentService shipmentService;
     private final OrderDeliveryGroupRepository deliveryGroupRepository;
     private final OrderProductRepository orderProductRepository;
     private final OrderCancelRequestRepository cancelRequestRepository;
@@ -164,7 +165,8 @@ public class SellerOrderQueryService {
         return assembler.toDetail(group, groupBuyTitle, paymentMethod, items, pending,
                 historyRepository.findByDeliveryGroupId(deliveryGroupId), LocalDateTime.now(),
                 orderProperties.getPurchaseConfirmDays(),
-                claimOverlays(List.of(group)).getOrDefault(deliveryGroupId, ClaimOverlay.NONE), lastTrackingEvent);
+                claimOverlays(List.of(group)).getOrDefault(deliveryGroupId, ClaimOverlay.NONE), lastTrackingEvent)
+                .withShipments(shipmentService.summary(group).shipments());
     }
 
     // ------------------------------------------------------------------ 내부 · 공용

@@ -94,6 +94,16 @@ public interface OrderProductRepository extends JpaRepository<OrderProduct, Long
 
     // ------------------------------------------------------------------ 하위주문 이행(34 설계서)
 
+    /** 송장 배정(AH-15) — 아직 보내지 않은 항목만. 먼저 배정한 쪽만 받는다. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE OrderProduct p SET p.shipmentId = :shipmentId WHERE p.id IN :ids AND p.shipmentId IS NULL")
+    int assignShipment(@Param("ids") Collection<Long> ids, @Param("shipmentId") Long shipmentId);
+
+    /** 송장 옮기기(AH-15 · 송장 수정에서 고른 항목만 새 송장으로). */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE OrderProduct p SET p.shipmentId = :to WHERE p.id IN :ids AND p.shipmentId = :from")
+    int moveShipment(@Param("ids") Collection<Long> ids, @Param("from") Long from, @Param("to") Long to);
+
     /** 하위주문(그룹)들의 항목 — 목록 행 확장(▸)·상세 항목 표·발주서. */
     @Query("SELECT op FROM OrderProduct op WHERE op.deliveryGroup.id IN :deliveryGroupIds ORDER BY op.id ASC")
     List<OrderProduct> findByDeliveryGroupIds(@Param("deliveryGroupIds") Collection<Long> deliveryGroupIds);

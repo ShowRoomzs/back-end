@@ -87,10 +87,22 @@ public class TermsVersion extends BaseTimeEntity {
     @Column(name = "noticed_on", updatable = false)
     private LocalDate noticedOn;
 
+    /** 개정 사유(68 계획 · AJ-8) — 소비자 이용약관 · 서비스 운영정책의 두 번째 버전부터 필수(100자). 나머지 문서 · 첫 버전은 null. */
+    @Column(name = "revision_reason", length = 100, updatable = false)
+    private String revisionReason;
+
+    /** 등록을 취소한 운영자(68 계획 · AJ-9) — 사유는 받지 않는다 */
+    @Column(name = "canceled_by")
+    private Long canceledBy;
+
+    @Column(name = "canceled_at")
+    private java.time.LocalDateTime canceledAt;
+
     @Builder
     public TermsVersion(TermsDocument document, String versionNumber, LocalDate effectiveDate,
                         String content, TermsContentFormat contentFormat, Long registeredBy, boolean unfavorableChange,
-                        LocalDate noticedOn) {
+                        LocalDate noticedOn, String revisionReason) {
+        this.revisionReason = revisionReason;
         this.document = document;
         this.versionNumber = versionNumber;
         this.effectiveDate = effectiveDate;
@@ -119,6 +131,10 @@ public class TermsVersion extends BaseTimeEntity {
 
     public boolean isScheduled() {
         return this.status == TermsVersionStatus.SCHEDULED;
+    }
+
+    public boolean isCanceled() {
+        return this.status == TermsVersionStatus.CANCELED;
     }
 
     /** 화면 표기 — 접두 v는 필드 밖에 두므로 값과 붙이는 자리는 여기 하나뿐이다 (기획 §21-5) */

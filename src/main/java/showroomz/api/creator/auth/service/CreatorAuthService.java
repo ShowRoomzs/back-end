@@ -58,9 +58,14 @@ public class CreatorAuthService {
 
     @Transactional
     public TokenResponse socialLogin(HttpServletRequest request, SocialLoginRequest socialLoginRequest) {
-        // 가입 없이 기존 계정만 조회 (계정 없으면 예외, GUEST 생성 없음)
-        SocialLoginResult result = authService.authenticateSocial(socialLoginRequest, false);
+        // 회원이 아니거나(미가입 · 가입 미완료 GUEST · 탈퇴) 오류 대신 소비자 앱과 같은 방법으로 가입용 토큰을 준다(AF-61 · 결정 7-65).
+        // 그 뒤 본인 인증 · 가입은 소비자 앱 API 를 그대로 쓴다(origin=STUDIO 면 만 19세 미만을 닫는다).
+        SocialLoginResult result = authService.authenticateSocial(socialLoginRequest, true);
         Users user = result.getUser();
+        if (result.isNewMember()) {
+            authService.saveLoginHistory(user.getId(), ClientUtils.getRemoteIP(request), ClientUtils.getUserAgent(request));
+            return createNotRegisteredResponse(user);
+        }
 
         TokenResponse ineligibleResponse = resolveIneligibleCreatorLogin(user, request);
         if (ineligibleResponse != null) {
@@ -114,6 +119,11 @@ public class CreatorAuthService {
         // 1009 기획 7-a — 비사업자 주민등록번호(원천징수 신고용). 암호문과 마스킹 값만 저장한다.
         String residentNumber = isBusiness ? null
                 : ResidentRegistrationNumber.normalize(request.getResidentRegistrationNumber());
+        // AK-42 — 본인인증 생년월일과 다르면 저장하지 않는다(생년월일이 없으면 비교하지 않는다).
+        if (residentNumber != null
+                && Boolean.FALSE.equals(ResidentRegistrationNumber.birthdayMatches(residentNumber, creator.getBirthday()))) {
+            throw new BusinessException(ErrorCode.CREATOR_RESIDENT_NUMBER_BIRTHDAY_MISMATCH);
+        }
         creator.registerResidentNumber(residentNumber == null ? null : personalDataCipher.encrypt(residentNumber),
                 residentNumber == null ? null : ResidentRegistrationNumber.mask(residentNumber));
         // §13-6 — 연결코드는 등록 완료 시 쇼룸별로 고정 발급된다(재발급은 §14-1 연결·소통 영역에서 별도 처리).
@@ -215,6 +225,20 @@ public class CreatorAuthService {
                 "사용 가능한 쇼룸명입니다."
         );
     }
+
+    /** 스튜디오에서 회원이 아닌 사람 — 가입용 토큰(10분 · 본인 인증 결과의 유효 시간과 같다) + {@code USER_NOT_REGISTERED}. {@code isNewMember} 는 넣지 않는다. */
+    private TokenResponse createNotRegisteredResponse(Users user) {
+        Date now = new Date();
+        AuthToken registerToken = tokenProvider.createAuthToken(user.getUsername(),
+                new Date(now.getTime() + STUDIO_SIGNUP_TOKEN_EXPIRY_MSEC));
+        TokenResponse response = new TokenResponse(registerToken.getToken(), RoleType.GUEST.toString());
+        response.setIsNewMember(null);
+        response.setCode(ErrorCode.USER_NOT_REGISTERED.getCode());
+        response.setMessage(ErrorCode.USER_NOT_REGISTERED.getMessage());
+        return response;
+    }
+
+    private static final long STUDIO_SIGNUP_TOKEN_EXPIRY_MSEC = 10 * 60 * 1000;
 
     private TokenResponse createRegisterTokenResponse(Users user) {
         Date now = new Date();

@@ -84,12 +84,9 @@ public class AdminFaqService {
         validateOrderRange(requestedOrders, category);
         validateOrderConflictWithDatabase(category, requestedOrders, requestedFaqIds);
 
-        Map<Long, Faq> faqMap = existingFaqs.stream()
-                .collect(Collectors.toMap(Faq::getId, Function.identity()));
-
+        // 순서만 바꾸면 수정일은 그대로 둔다(68 계획 · AJ-33 ③) — 엔티티를 고치면 감사 필드가 갱신되므로 벌크 UPDATE 로.
         for (FaqReorderRequest.FaqOrderDto orderDto : reorderList) {
-            Faq faq = faqMap.get(orderDto.getFaqId());
-            faq.updateDisplayOrder(orderDto.getDisplayOrder());
+            faqRepository.updateDisplayOrderOnly(orderDto.getFaqId(), orderDto.getDisplayOrder());
         }
     }
 

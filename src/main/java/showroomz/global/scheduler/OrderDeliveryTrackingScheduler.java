@@ -60,11 +60,48 @@ public class OrderDeliveryTrackingScheduler {
         } catch (Exception e) {
             log.error("추적 정지 선택 개방 알림 실패", e);
         }
+        if (pollGroups(now)) {
+            pollSecondaryShipments(now);
+        }
+    }
+
+    /**
+     * 대표가 아닌 송장(68 계획 3-6 · AH-15) — 일부만 보낸 하위주문의 송장과 송장이 여러 장인 하위주문의 앞 송장. 대표 송장은 하위주문
+     * 추적이 본다.
+     */
+    private void pollSecondaryShipments(LocalDateTime now) {
+        long afterId = 0L;
+        while (true) {
+            var targets = fulfillmentService.findSecondaryTrackingTargets(afterId, properties.getBatchSize());
+            if (targets.isEmpty()) {
+                return;
+            }
+            for (var target : targets) {
+                try {
+                    Optional<TrackSnapshot> snapshot = tracker.track(target.getCarrier(), target.getTrackingNumber());
+                    fulfillmentService.applySecondaryTracking(target, snapshot, now, properties.getPickupAlertHours(),
+                            properties.getStallAlertDays(), !healthRegistry.isTrackingDegraded(LocalDateTime.now()));
+                } catch (DeliveryTrackerBlockedException e) {
+                    log.error("송장 추적 회차 중단 - shipmentId: {}, cause: {}", target.getId(), e.getMessage());
+                    return;
+                } catch (Exception e) {
+                    log.error("송장 추적 반영 실패 - shipmentId: {}", target.getId(), e);
+                }
+                if (!pause()) {
+                    return;
+                }
+            }
+            afterId = targets.get(targets.size() - 1).getId();
+        }
+    }
+
+    /** @return 끝까지 돌았으면 true — 차단 · 종료로 접었으면 false */
+    private boolean pollGroups(LocalDateTime now) {
         long afterId = 0L;
         while (true) {
             List<OrderDeliveryGroup> targets = fulfillmentService.findTrackingTargets(afterId, properties.getBatchSize());
             if (targets.isEmpty()) {
-                return;
+                return true;
             }
             for (OrderDeliveryGroup target : targets) {
                 try {
@@ -81,13 +118,13 @@ public class OrderDeliveryTrackingScheduler {
                     // 키 단위 차단 — 남은 건을 불러도 전부 실패한다. 다음 회차가 처음부터 다시 돈다.
                     log.error("배송 추적 회차 중단 - 배송완료 자동 전환이 멈춘 상태입니다. deliveryGroupId: {}, cause: {}",
                             target.getId(), e.getMessage());
-                    return;
+                    return false;
                 } catch (Exception e) {
                     // 한 건 실패가 나머지를 막지 않는다 — 다음 회차가 다시 시도한다.
                     log.error("배송 추적 반영 실패 - deliveryGroupId: {}", target.getId(), e);
                 }
                 if (!pause()) {
-                    return;
+                    return false;
                 }
             }
             afterId = targets.get(targets.size() - 1).getId();

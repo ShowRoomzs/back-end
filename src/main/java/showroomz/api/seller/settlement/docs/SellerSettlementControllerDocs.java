@@ -11,6 +11,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
 import showroomz.api.app.auth.DTO.ErrorResponse;
 import showroomz.api.seller.settlement.dto.SellerSettlementDto;
+import showroomz.api.seller.settlement.dto.SellerTaxReportDto;
 import showroomz.domain.settlement.type.SettlementPartySort;
 import showroomz.domain.settlement.type.SettlementStatus;
 import showroomz.global.dto.PageResponse;
@@ -115,6 +116,103 @@ public interface SellerSettlementControllerDocs {
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_FORBIDDEN)))
     })
     ResponseEntity<SellerSettlementDto.Summary> getSummary();
+
+    // ------------------------------------------------------------------ 세금 신고 자료(68 계획 3-3 · 3-4)
+
+    @Operation(summary = "원천세 신고 자료 — 원천징수한 달 목록 (파트너센터 13 W1)",
+            description = """
+                    비사업자 인플루언서에게 리워드를 **실제로 지급한 달**(인플루언서 몫 지급 완료일, 한국 날짜) 목록 — 최신 달부터(AI-32 · 결정 7-40).
+
+                    **권한:** SELLER · 원천징수의무자는 브랜드입니다(뗀 세금은 정산금과 함께 브랜드 계좌로 보냈습니다 · AI-31).
+
+                    - `peopleCount` 는 같은 인플루언서를 한 번만 셉니다. `dueDate` = 다음 달 10일, 토 · 일 · 공휴일이면 다음 영업일.
+                    - 빈 배열이면 W3 「자료 없음」.
+                    """)
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "달 목록", content = @Content(examples = @ExampleObject(value = """
+                    [{"month": "2027-01", "peopleCount": 2, "withholdingTotal": 24112, "dueDate": "2027-02-10"}]
+                    """))),
+            @ApiResponse(responseCode = "403", description = "판매자 권한 없음",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_FORBIDDEN)))
+    })
+    ResponseEntity<java.util.List<SellerTaxReportDto.WithholdingMonth>> getWithholdingMonths();
+
+    @Operation(summary = "원천세 신고 자료 — 한 달 (파트너센터 13 W1)",
+            description = """
+                    한 줄 = 정산 하나(인플루언서(쇼룸 이름) · **업종코드 940306** · 공구 · 정산번호 · 지급일 · 리워드 · 세율 · 소득세 · 지방소득세), 합계(인원 · 리워드 · 소득세 · 지방소득세), 신고 · 납부 기한.
+
+                    **권한:** SELLER · 자기 공구의 인플루언서만.
+
+                    - 세율과 금액은 실제로 뗀 값(정산에 저장된 값 · AI-29 ③)입니다. 2027-01-01 지급분부터 2.2%.
+                    - **실명 · 주민등록번호는 화면 응답에 없습니다** — 엑셀에만 있습니다.
+                    - 그 달에 지급이 없으면 `rows` 가 비어 있습니다.
+                    """)
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "한 달 자료", content = @Content(schema = @Schema(implementation = SellerTaxReportDto.WithholdingReport.class))),
+            @ApiResponse(responseCode = "400", description = "month 형식 오류(YYYY-MM)",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    ResponseEntity<SellerTaxReportDto.WithholdingReport> getWithholdingReport(
+            @Parameter(description = "지급 월 YYYY-MM", example = "2027-01", required = true) java.time.YearMonth month);
+
+    @Operation(summary = "원천세 신고 자료 엑셀 (파트너센터 13 W2 뒤)",
+            description = """
+                    **로그인 비밀번호를 다시 확인한 뒤에만** 받습니다 — `POST /v1/seller/auth/password-confirm` 의 토큰을 `X-Password-Confirm-Token` 헤더로.
+
+                    **권한:** SELLER
+
+                    - 열: 정산번호 · **실명(본인인증)** · **주민등록번호** · 업종코드 · 공구 · 지급일 · 리워드 · 세율 · 소득세 · 지방소득세. 맨 아래 합계 줄에 인원과 금액.
+                    - 받은 사람 · 시각 · IP 를 기록합니다.
+                    - 토큰이 없거나 지났으면 403 `SELLER_PASSWORD_CONFIRM_REQUIRED`.
+                    """)
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "xlsx",
+                    content = @Content(mediaType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")),
+            @ApiResponse(responseCode = "403", description = "비밀번호 확인 필요",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = """
+                            {"code": "SELLER_PASSWORD_CONFIRM_REQUIRED", "message": "비밀번호를 다시 확인해 주세요."}
+                            """)))
+    })
+    ResponseEntity<byte[]> downloadWithholdingReport(
+            @Parameter(description = "지급 월 YYYY-MM", example = "2027-01", required = true) java.time.YearMonth month,
+            @Parameter(description = "비밀번호 다시 확인 토큰", in = io.swagger.v3.oas.annotations.enums.ParameterIn.HEADER,
+                    name = "X-Password-Confirm-Token", required = true) String confirmToken,
+            @Parameter(hidden = true) jakarta.servlet.http.HttpServletRequest request);
+
+    @Operation(summary = "부가세 신고 자료 (파트너센터 13 V1)",
+            description = """
+                    기간의 매출(구매확정 기준)과 받은 세금계산서(AI-38 · 결정 7-43). 비밀번호를 다시 묻지 않습니다.
+
+                    **권한:** SELLER
+
+                    - `period` = `2027Q1`(3개월) · `2027H1`(반년) · `2027`(1년), 최근 2년까지(`availablePeriods`). 지나지 않은 기간은 어제까지(`closed=false`).
+                    - **매출** = 구매확정된 주문에서 소비자가 낸 금액(배송비 포함) − 구매확정 뒤 환불, 결제수단별. 매출은 구매확정된 날, 환불은 환불한 날의 기간. 수수료와 리워드는 빼지 않습니다. 공급가액 = 합계 ÷ 1.1 버림.
+                    - **받은 세금계산서** = 작성일자가 기간인 SHOWROOMZ 세금계산서 · 수정세금계산서(음수) · 인플루언서 세금계산서. 한 건도 없으면 빈 배열(화면은 표를 숨김).
+                    - `hasSales=false` 면 「이 기간에는 판매한 내역이 없어요」 · [엑셀 다운로드] 비활성.
+                    """)
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "부가세 자료", content = @Content(schema = @Schema(implementation = SellerTaxReportDto.VatReport.class))),
+            @ApiResponse(responseCode = "400", description = "기간 형식 오류 · 2년보다 앞 · 아직 시작하지 않은 기간",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = """
+                            {"code": "SETTLEMENT_REPORT_PERIOD_INVALID", "message": "기간을 확인해 주세요."}
+                            """)))
+    })
+    ResponseEntity<SellerTaxReportDto.VatReport> getVatReport(
+            @Parameter(description = "기간 — 2027Q1 · 2027H1 · 2027", example = "2027Q1", required = true) String period);
+
+    @Operation(summary = "부가세 신고 자료 엑셀 (파트너센터 13 V2)",
+            description = """
+                    시트 3장 — ① 월별 · 결제수단별 합계(공급가액 · 세액) ② 주문별(주문번호 · 결제한 날 · 배송 완료한 날 · 구매확정된 날 · 결제수단 · 결제 금액 · 환불한 날 · 환불 금액) ③ 받은 세금계산서(서류 · 발행한 쪽 · 승인번호 · 작성일자 · 공급가액 · 세액).
+
+                    소비자 이름과 연락처는 넣지 않습니다. 지나지 않은 기간이면 시트 맨 위에 「기간이 종료되지 않음」.
+                    """)
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "xlsx",
+                    content = @Content(mediaType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")),
+            @ApiResponse(responseCode = "400", description = "기간 오류", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    ResponseEntity<byte[]> downloadVatReport(
+            @Parameter(description = "기간 — 2027Q1 · 2027H1 · 2027", example = "2027Q1", required = true) String period);
 
     @Operation(summary = "정산 상세 (D1 ~ D5)",
             description = """
@@ -241,7 +339,11 @@ public interface SellerSettlementControllerDocs {
     })
     ResponseEntity<byte[]> downloadTaxDocument(
             @Parameter(description = "정산 id", example = "25", required = true) Long settlementId,
-            @Parameter(description = "문서 id — taxDocuments[].documentId", example = "62", required = true) Long documentId);
+            @Parameter(description = "문서 id — taxDocuments[].documentId", example = "62", required = true) Long documentId,
+            @Parameter(description = "비밀번호 다시 확인 토큰(`POST /v1/seller/auth/password-confirm`) — **원천징수영수증만 필수**(AI-35). "
+                    + "없거나 지났으면 403 `SELLER_PASSWORD_CONFIRM_REQUIRED`. 다른 문서는 보내지 않아도 된다",
+                    in = io.swagger.v3.oas.annotations.enums.ParameterIn.HEADER, name = "X-Password-Confirm-Token") String confirmToken,
+            @Parameter(hidden = true) jakarta.servlet.http.HttpServletRequest request);
 
     @Operation(summary = "인플루언서 현금영수증 파일 다운로드",
             description = """

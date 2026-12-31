@@ -6,6 +6,8 @@ public enum IdentityFailReason {
     PG_FAILED,
     /** 만 14세 미만 — 개인정보는 저장하지 않는다(0-8) */
     UNDER_MIN_AGE,
+    /** 쇼룸 스튜디오에서 온 가입의 만 19세 미만(AF-61) — 만 14세 미만과 같이 개인정보 없이 닫는다 */
+    UNDER_CREATOR_AGE,
     /** 같은 DI 의 활성 회원이 이미 있다(0-5) — 남의 정보라 저장하지 않는다 */
     DUPLICATE_IDENTITY,
     /** KCP 는 DI 를 항상 주므로 비면 설정 오류다(0-5) */

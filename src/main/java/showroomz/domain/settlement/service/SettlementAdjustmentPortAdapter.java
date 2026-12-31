@@ -111,7 +111,7 @@ public class SettlementAdjustmentPortAdapter implements SettlementAdjustmentPort
             clawbackService.carryOverAfterAgreement(settlementId, amounts.rewardClawbackCarryover(), now);
         }
         // 수취자 행 UPDATE 가 정산 엔티티의 변경을 먼저 flush 한다.
-        payoutRepository.updateAmountBeforeConfirm(settlementId, SettlementPayee.BRAND, amounts.brandPayoutAmount());
+        payoutRepository.updateAmountBeforeConfirm(settlementId, SettlementPayee.BRAND, amounts.brandDepositAmount());
         payoutRepository.updateAmountBeforeConfirm(settlementId, SettlementPayee.CREATOR, amounts.creatorPayoutAmount());
         payoutRepository.updateAmountBeforeConfirm(settlementId, SettlementPayee.PLATFORM, amounts.platformShareAmount());
         historyRecorder.recordBySystem(settlementId, SettlementEventType.ADJUSTMENT_ACCEPTED,

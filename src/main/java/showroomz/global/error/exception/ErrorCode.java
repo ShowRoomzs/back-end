@@ -38,6 +38,8 @@ public enum ErrorCode {
     ALREADY_REGISTERED(HttpStatus.BAD_REQUEST, "ALREADY_REGISTERED", "이미 회원가입이 완료된 사용자입니다."),
     UNDER_MIN_AGE(HttpStatus.FORBIDDEN, "UNDER_MIN_AGE", "만 14세 미만은 가입할 수 없습니다."),
     USER_NOT_FOUND(HttpStatus.NOT_FOUND, "USER_NOT_FOUND", "존재하지 않는 회원입니다."),
+    /** 쇼룸 스튜디오 로그인 — 회원이 아니어서 가입용 토큰을 함께 준다(200 응답의 code · AF-61). */
+    USER_NOT_REGISTERED(HttpStatus.OK, "USER_NOT_REGISTERED", "아직 SHOWROOMZ 회원이 아니에요. 회원가입부터 진행해 주세요."),
     CREATOR_NOT_FOUND(HttpStatus.NOT_FOUND, "CREATOR_NOT_FOUND", "존재하지 않는 크리에이터입니다."),
     
     // UserController 유효성 검증 에러 추가
@@ -276,6 +278,8 @@ public enum ErrorCode {
     PROPOSAL_REPLY_EXPIRED(HttpStatus.CONFLICT, "PROPOSAL_REPLY_EXPIRED", "회신 기한이 지났어요."),
     PROPOSAL_ANSWER_IN_REQUEST_INBOX(HttpStatus.CONFLICT, "PROPOSAL_ANSWER_IN_REQUEST_INBOX", "연결 요청함에서 답해 주세요."),
     PROPOSAL_INVITE_CLOSED(HttpStatus.CONFLICT, "PROPOSAL_INVITE_CLOSED", "더 이상 답할 수 없는 제안이에요."),
+    /** 공용 링크를 닫은 제안서 — [새 링크 만들기]로만 다시 연다(68 계획 · AK-52). */
+    PROPOSAL_PUBLIC_LINK_CLOSED(HttpStatus.CONFLICT, "PROPOSAL_PUBLIC_LINK_CLOSED", "공용 링크를 닫았어요. 새 링크를 만들어 주세요."),
     PROPOSAL_INVITE_CLAIMED(HttpStatus.CONFLICT, "PROPOSAL_INVITE_CLAIMED", "다른 분이 이미 쓴 링크예요."),
     PROPOSAL_PDF_GENERATION_FAILED(HttpStatus.SERVICE_UNAVAILABLE, "PROPOSAL_PDF_GENERATION_FAILED", "제안서 PDF 를 만들지 못했어요. 잠시 뒤 다시 받아 주세요."),
     PROPOSAL_IMPORT_NOT_ALLOWED(HttpStatus.CONFLICT, "PROPOSAL_IMPORT_NOT_ALLOWED", "수락한 제안만 계약으로 가져올 수 있어요."),
@@ -317,6 +321,8 @@ public enum ErrorCode {
     /** 지급 예정 정산이 있으면 계좌 변경 불가(2026-12-10 2-3) — 메시지에 건수 · 금액 · 입금 예정일을 싣는다. */
     CHANGE_REQUEST_ACCOUNT_LOCKED(HttpStatus.CONFLICT, "CHANGE_REQUEST_ACCOUNT_LOCKED", "지급 예정인 정산이 있어 지금은 계좌를 변경할 수 없습니다."),
     CREATOR_TAX_TYPE_REQUIRED(HttpStatus.BAD_REQUEST, "CREATOR_TAX_TYPE_REQUIRED", "사업자는 과세유형을 선택해 주세요."),
+    /** AK-42 — 주민등록번호 앞 6자리 + 7번째 숫자로 구한 생년월일 ≠ 본인인증 생년월일. */
+    CREATOR_RESIDENT_NUMBER_BIRTHDAY_MISMATCH(HttpStatus.BAD_REQUEST, "CREATOR_RESIDENT_NUMBER_BIRTHDAY_MISMATCH", "본인인증한 생년월일과 달라요. 주민등록번호를 다시 확인해 주세요."),
     CREATOR_TAX_TYPE_NOT_PENDING(HttpStatus.CONFLICT, "CREATOR_TAX_TYPE_NOT_PENDING", "확인 중인 과세유형이 아닙니다."),
     CHANGE_REQUEST_PG_RESYNC_PENDING(HttpStatus.CONFLICT, "CHANGE_REQUEST_PG_RESYNC_PENDING", "PG 셀러가 연결된 인플루언서의 사업자 구분 변경은 PG 재등록 절차가 준비된 뒤 승인할 수 있습니다."),
     EMAIL_CHANGE_LIMIT_EXCEEDED(HttpStatus.BAD_REQUEST, "EMAIL_CHANGE_LIMIT_EXCEEDED", "로그인 이메일은 월 1회만 변경할 수 있습니다."),
@@ -508,6 +514,13 @@ public enum ErrorCode {
     CLAIM_EXPORT_COLUMNS_REQUIRED(HttpStatus.BAD_REQUEST, "INVALID_INPUT", "컬럼을 1개 이상 선택해 주세요."),
     CLAIM_UPLOAD_HEADER_MISSING(HttpStatus.BAD_REQUEST, "CLAIM_UPLOAD_HEADER_MISSING", "파일에 접수번호 · 택배사 · 송장번호 열이 있어야 합니다."),
     CLAIM_DISPUTE_ALREADY_EXISTS(HttpStatus.CONFLICT, "CLAIM_DISPUTE_ALREADY_EXISTS", "이미 접수된 이의가 있습니다. 답변 전에는 기존 문의를 수정해 주세요."),
+    /** 판정이 끝난 이의(68 계획 · AH-34) — 반려 한 건에 이의는 한 번. 다시 내면 결제 기한이 계속 멈춘다. */
+    /** 운영자 메모의 대상(하위주문 · 반품·교환 · 환불 · 정산)이 없다(68 계획 3-10). */
+    ADMIN_RECORD_MEMO_TARGET_NOT_FOUND(HttpStatus.NOT_FOUND, "ADMIN_RECORD_MEMO_TARGET_NOT_FOUND", "메모를 남길 기록을 찾을 수 없어요."),
+    /** 반려 이의가 붙은 1:1 문의는 판정 API 로만 답한다(68 계획 · AJ-24). */
+    TERMS_VERSION_CANCEL_NOT_ALLOWED(HttpStatus.CONFLICT, "TERMS_VERSION_CANCEL_NOT_ALLOWED", "시행일 전의 시행 예정 버전만 등록을 취소할 수 있어요."),
+    INQUIRY_ANSWER_VIA_DISPUTE(HttpStatus.CONFLICT, "INQUIRY_ANSWER_VIA_DISPUTE", "반려 이의 문의는 반품·교환 화면에서 받아들이기 · 반려 유지로 답해 주세요."),
+    CLAIM_DISPUTE_CLOSED(HttpStatus.CONFLICT, "CLAIM_DISPUTE_CLOSED", "이의에 대한 답변이 끝난 요청이에요. 같은 요청에는 이의를 한 번만 낼 수 있어요."),
 
     // 정산 관리(44 어드민 정산관리 설계서 9-2 — 44 시리즈 공통 표)
     SETTLEMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "SETTLEMENT_NOT_FOUND", "존재하지 않는 정산입니다."),
@@ -520,7 +533,14 @@ public enum ErrorCode {
 
     // 정산 증빙(44 어드민 정산관리 설계서 5절 · 9-2)
     SETTLEMENT_TAX_DOCUMENT_STATE_CHANGED(HttpStatus.CONFLICT, "SETTLEMENT_TAX_DOCUMENT_STATE_CHANGED", "증빙 상태가 변경되었습니다. 새로고침 후 다시 확인해 주세요."),
-    SETTLEMENT_TAX_INVOICE_NUMBER_INVALID(HttpStatus.BAD_REQUEST, "SETTLEMENT_TAX_INVOICE_NUMBER_INVALID", "승인번호 24자리를 확인해 주세요 — 숫자와 하이픈(-)만 입력할 수 있어요."),
+    /** AI-34 — 원천징수영수증은 주민등록번호가 있어 운영자(최고관리자 포함)는 내려받을 수 없다. */
+    SETTLEMENT_WITHHOLDING_RECEIPT_ADMIN_FORBIDDEN(HttpStatus.FORBIDDEN, "SETTLEMENT_WITHHOLDING_RECEIPT_ADMIN_FORBIDDEN", "원천징수영수증은 주민등록번호가 있어 운영자는 볼 수 없어요."),
+    /** AI-32 · AI-35 — 비밀번호 다시 확인 토큰이 없거나 지났다. */
+    SELLER_PASSWORD_CONFIRM_REQUIRED(HttpStatus.FORBIDDEN, "SELLER_PASSWORD_CONFIRM_REQUIRED", "비밀번호를 다시 확인해 주세요."),
+    SELLER_PASSWORD_CONFIRM_MISMATCH(HttpStatus.BAD_REQUEST, "SELLER_PASSWORD_CONFIRM_MISMATCH", "비밀번호가 맞지 않아요."),
+    SELLER_PASSWORD_CONFIRM_LOCKED(HttpStatus.TOO_MANY_REQUESTS, "SELLER_PASSWORD_CONFIRM_LOCKED", "비밀번호를 5번 틀렸어요. 10분 뒤에 다시 시도해 주세요."),
+    SETTLEMENT_REPORT_PERIOD_INVALID(HttpStatus.BAD_REQUEST, "SETTLEMENT_REPORT_PERIOD_INVALID", "기간을 확인해 주세요."),
+    SETTLEMENT_TAX_INVOICE_NUMBER_INVALID(HttpStatus.BAD_REQUEST, "SETTLEMENT_TAX_INVOICE_NUMBER_INVALID", "승인번호 24자리를 확인해 주세요 — 앞 8자리는 숫자, 뒤 16자리는 숫자나 영어 소문자예요."),
     SETTLEMENT_TAX_INVOICE_NOT_REQUIRED(HttpStatus.CONFLICT, "SETTLEMENT_TAX_INVOICE_NOT_REQUIRED", "세금계산서 증빙 정산만 세금계산서를 제출합니다."),
     SETTLEMENT_CASH_RECEIPT_NOT_REQUIRED(HttpStatus.CONFLICT, "SETTLEMENT_CASH_RECEIPT_NOT_REQUIRED", "간이과세자(세금계산서 발급 불가) 정산만 현금영수증을 제출합니다."),
     SETTLEMENT_TAX_INVOICE_NOT_OPEN(HttpStatus.CONFLICT, "SETTLEMENT_TAX_INVOICE_NOT_OPEN", "지금은 세금계산서를 제출할 수 없습니다."),

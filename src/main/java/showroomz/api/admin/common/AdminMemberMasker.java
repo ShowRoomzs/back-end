@@ -34,9 +34,12 @@ public final class AdminMemberMasker {
         return MaskingUtils.maskNameMiddle(name);
     }
 
-    /** 주문 · 문의의 작성자 — 실명은 가운데를 가리고, 실명이 없으면 닉네임을 그대로 쓴다(닉네임은 소비자가 공개한 이름이다 · AF-2). */
-    public static String maskWriterName(String name, String nickname) {
-        return name == null || name.isBlank() ? nickname : maskName(name);
+    /**
+     * 주문 · 문의 · 신고의 소비자 이름 — <b>가리지 않는다</b>(AF-2 · 결정 7-45 · 12.28 변경). 실명이 없으면 닉네임을 쓴다. 연락처 · 주소 ·
+     * 계좌번호는 계속 가린다.
+     */
+    public static String writerName(String name, String nickname) {
+        return name == null || name.isBlank() ? nickname : name;
     }
 
     /** 01012341234 · 010-1234-1234 → 010-****-1234 · 값이 없거나 자릿수가 모자라면 null. */

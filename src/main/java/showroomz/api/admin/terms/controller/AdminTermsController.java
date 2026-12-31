@@ -92,6 +92,16 @@ public class AdminTermsController implements AdminTermsControllerDocs {
         return ResponseEntity.ok(adminTermsService.getVersion(documentId, versionId));
     }
 
+    @Override
+    @PostMapping("/{documentId}/versions/{versionId}/cancel")
+    public ResponseEntity<Void> cancelVersion(
+            @PathVariable("documentId") Long documentId,
+            @PathVariable("versionId") Long versionId,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        adminTermsService.cancelVersion(documentId, versionId, requireOperatorId(principal));
+        return ResponseEntity.noContent().build();
+    }
+
     private Long requireOperatorId(UserPrincipal principal) {
         if (principal == null || principal.getUserId() == null) {
             throw new BusinessException(ErrorCode.UNAUTHORIZED_ACCESS);

@@ -85,8 +85,7 @@ class SellerPerformanceBlocksIntegrationTest extends SettlementTestSupport {
         OrderDeliveryGroup g7 = shippingGroup(nextTrackingNumber());
         jdbc.update("UPDATE order_delivery_group SET tracking_alert = 'STALLED', last_tracking_at = ?, shipped_at = ? "
                 + "WHERE delivery_group_id = ?", now.minusDays(29), now.minusDays(30), g7.getId());
-        adminPost(ADMIN_ORDERS + "/groups/" + g7.getId() + "/lost", Map.of("reason", "택배사 분실 확인"))
-                .andExpect(status().isOk());
+        legacyLost(g7.getId()); // 옛 운영자 분실 판정 데이터(68 AH-7로 API 삭제)
 
         OrderDeliveryGroup g8 = returningGroup(nextTrackingNumber());
         track(g8, new TrackSnapshot(now, null, true, true), now);

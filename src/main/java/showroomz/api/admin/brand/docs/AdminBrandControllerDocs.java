@@ -185,7 +185,7 @@ public interface AdminBrandControllerDocs {
                                       },
                                       "memos": { "items": [
                                         { "memoId": 9, "authorName": "김운영", "content": "탈퇴 신청 — 9월 정산 지급 완료 확인 후 승인 예정",
-                                          "createdAt": "2026-10-15T10:00:00", "modifiedAt": null, "editable": true } ], "total": 2 }
+                                          "createdAt": "2026-10-15T10:00:00", "mine": true } ], "total": 2 }
                                     }
                                     """))),
             @ApiResponse(responseCode = "404", description = "MARKET_NOT_FOUND — 없거나 입점이 끝나지 않은 브랜드",
@@ -427,7 +427,7 @@ public interface AdminBrandControllerDocs {
 
     @Operation(summary = "관리자 메모 목록",
             description = """
-                    최신순 · 브랜드 비노출. `editable` = 요청 운영자가 작성자 본인 ∧ 작성 24시간 이내 ∧ 탈퇴 계정 아님. `modifiedAt` 이 있으면 「수정됨」.
+                    최신순 · 브랜드 비노출. `mine` = 요청 운영자가 쓴 메모. 메모는 저장하면 아무도 고치거나 지울 수 없다(AF-59).
 
                     **권한:** ADMIN
                     """)
@@ -438,9 +438,9 @@ public interface AdminBrandControllerDocs {
                                     {
                                       "content": [
                                         { "memoId": 9, "authorName": "김운영", "content": "탈퇴 신청 — 9월 정산 지급 완료 확인 후 승인 예정",
-                                          "createdAt": "2026-10-15T10:00:00", "modifiedAt": null, "editable": true },
+                                          "createdAt": "2026-10-15T10:00:00", "mine": true },
                                         { "memoId": 4, "authorName": "박운영", "content": "배송 지연 2회 — 다음 지연 시 정지 검토",
-                                          "createdAt": "2026-09-02T13:00:00", "modifiedAt": "2026-09-02T15:10:00", "editable": false }
+                                          "createdAt": "2026-09-02T13:00:00", "mine": false }
                                       ],
                                       "pageInfo": { "currentPage": 1, "totalPages": 1, "totalResults": 2, "limit": 20, "hasNext": false }
                                     }
@@ -470,7 +470,7 @@ public interface AdminBrandControllerDocs {
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = AdminBrandDto.Memo.class),
                             examples = @ExampleObject(value = """
                                     { "memoId": 9, "authorName": "김운영", "content": "탈퇴 신청 — 9월 정산 지급 완료 확인 후 승인 예정",
-                                      "createdAt": "2026-10-15T10:00:00", "modifiedAt": null, "editable": true }
+                                      "createdAt": "2026-10-15T10:00:00", "mine": true }
                                     """))),
             @ApiResponse(responseCode = "400", description = "빈 내용 · 300자 초과 — INVALID_INPUT",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))),
@@ -482,65 +482,6 @@ public interface AdminBrandControllerDocs {
     AdminBrandDto.Memo createMemo(@Parameter(description = "마켓 ID", required = true, example = "42") Long marketId,
                                   AdminBrandDto.MemoRequest request,
                                   @Parameter(hidden = true) UserPrincipal principal);
-
-    @Operation(summary = "관리자 메모 수정",
-            description = """
-                    작성자 본인만 · 작성 후 24시간 이내만 고칠 수 있습니다. 저장하면 `modifiedAt` 이 채워지고 처리 이력에 「관리자 메모 수정」이 남습니다.
-
-                    **권한:** ADMIN
-                    """)
-    @io.swagger.v3.oas.annotations.parameters.RequestBody(required = true,
-            content = @Content(mediaType = "application/json",
-                    schema = @Schema(implementation = AdminBrandDto.MemoRequest.class),
-                    examples = @ExampleObject(value = """
-                            { "content": "탈퇴 신청 — 9월 정산 지급 완료(10.15) 확인, 승인 진행" }
-                            """)))
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "수정 성공",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = AdminBrandDto.Memo.class))),
-            @ApiResponse(responseCode = "400", description = "빈 내용 · 300자 초과",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))),
-            @ApiResponse(responseCode = "403", description = "작성자 아님 · 24시간 경과",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class),
-                            examples = {
-                                    @ExampleObject(name = "작성자 아님", value = """
-                                            { "code": "BRAND_MEMO_NOT_AUTHOR", "message": "작성자만 수정·삭제할 수 있습니다." }
-                                            """),
-                                    @ExampleObject(name = "24시간 경과", value = """
-                                            { "code": "BRAND_MEMO_EDIT_WINDOW_CLOSED", "message": "작성 후 24시간이 지난 메모는 수정·삭제할 수 없습니다." }
-                                            """)
-                            })),
-            @ApiResponse(responseCode = "404", description = "메모 없음 · 다른 브랜드의 메모 — BRAND_MEMO_NOT_FOUND",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class),
-                            examples = @ExampleObject(value = """
-                                    { "code": "BRAND_MEMO_NOT_FOUND", "message": "존재하지 않는 메모입니다." }
-                                    """))),
-            @ApiResponse(responseCode = "409", description = "탈퇴 브랜드 — BRAND_WITHDRAWN",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class)))
-    })
-    AdminBrandDto.Memo updateMemo(@Parameter(description = "마켓 ID", required = true, example = "42") Long marketId,
-                                  @Parameter(description = "메모 ID", required = true, example = "9") Long memoId,
-                                  AdminBrandDto.MemoRequest request,
-                                  @Parameter(hidden = true) UserPrincipal principal);
-
-    @Operation(summary = "관리자 메모 삭제",
-            description = """
-                    수정과 같은 조건(작성자 본인 · 24시간 이내 · 탈퇴 계정 아님). 삭제된 메모는 목록에서 빠지고, 처리 이력에 「관리자 메모 삭제」가 남습니다.
-
-                    **권한:** ADMIN
-                    """)
-    @ApiResponses({
-            @ApiResponse(responseCode = "204", description = "삭제 성공"),
-            @ApiResponse(responseCode = "403", description = "작성자 아님(BRAND_MEMO_NOT_AUTHOR) · 24시간 경과(BRAND_MEMO_EDIT_WINDOW_CLOSED)",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))),
-            @ApiResponse(responseCode = "404", description = "BRAND_MEMO_NOT_FOUND",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))),
-            @ApiResponse(responseCode = "409", description = "탈퇴 브랜드 — BRAND_WITHDRAWN",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class)))
-    })
-    ResponseEntity<Void> deleteMemo(@Parameter(description = "마켓 ID", required = true, example = "42") Long marketId,
-                                    @Parameter(description = "메모 ID", required = true, example = "9") Long memoId,
-                                    @Parameter(hidden = true) UserPrincipal principal);
 
     @Operation(summary = "연결 인플루언서 전체",
             description = """

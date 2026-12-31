@@ -26,7 +26,8 @@ public enum GroupBuyPostStatus {
      * (「노출 중지」 · 이의 기한 뒤 삭제)와 다른 조치라 값 이름을 {@code EXPOSURE_} 로 구분한다. 이력 · 알림 · 열 이름(hidden_*)은
      * DB 저장 문자열이라 그대로 둔다.
      */
-    EXPOSURE_SUSPENDED("노출 중지", GroupBuyTone.DANGER),
+    /** 경고색 — 파트너센터 · 스튜디오와 같게(68 계획 · AG-9). */
+    EXPOSURE_SUSPENDED("노출 중지", GroupBuyTone.WARNING),
     /** 종료 — 종료·조기 마감·중단 공통. 원문은 분쟁 근거로 보관된다. */
     CLOSED("종료", GroupBuyTone.NEUTRAL);
 

@@ -47,11 +47,21 @@ public interface SettlementPayoutRepository extends JpaRepository<SettlementPayo
 
     // ------------------------------------------------------------------ 요약(파트너 · 스튜디오 KPI)
 
-    /** 마켓의 수취자 행 집계 — [상태, 건수, 금액 합, 가장 이른 예정일]. 파트너는 브랜드 행만 본다. */
-    @Query("SELECT p.status, COUNT(p), COALESCE(SUM(p.amount), 0), MIN(p.dueDate) "
+    /**
+     * 마켓의 수취자 행 집계 — [상태, 건수, 금액 합, 가장 이른 예정일]. 파트너는 브랜드 행만 본다. 브랜드 행 금액에는 원천징수액이 실려 있으므로
+     * (AI-31) 요약 금액은 그것을 뺀 브랜드 몫이다.
+     */
+    @Query("SELECT p.status, COUNT(p), COALESCE(SUM(CASE WHEN p.payee = showroomz.domain.settlement.type.SettlementPayee.BRAND "
+            + "THEN p.amount - s.withholdingAmount ELSE p.amount END), 0), MIN(p.dueDate) "
             + "FROM SettlementPayout p, Settlement s WHERE p.settlementId = s.id "
             + "AND s.market.id = :marketId AND p.payee = :payee GROUP BY p.status")
     List<Object[]> aggregateForMarket(@Param("marketId") Long marketId, @Param("payee") SettlementPayee payee);
+
+    /** 마켓의 수취자 행 집계 — 실제로 보내는 돈(브랜드 행이면 원천징수액 포함 · AI-31). 어드민 회원 상세의 정산 카드. */
+    @Query("SELECT p.status, COUNT(p), COALESCE(SUM(p.amount), 0), MIN(p.dueDate) "
+            + "FROM SettlementPayout p, Settlement s WHERE p.settlementId = s.id "
+            + "AND s.market.id = :marketId AND p.payee = :payee GROUP BY p.status")
+    List<Object[]> aggregateDepositsForMarket(@Param("marketId") Long marketId, @Param("payee") SettlementPayee payee);
 
     /**
      * 브랜드 몫이 끝나지 않은 정산 건수 — 탈퇴 조건 ④(51 설계서 1-5 · D-1). 정산마다 브랜드 행은 1개라 행 수 = 정산 수다. 정산 상태로 세면
@@ -123,6 +133,14 @@ public interface SettlementPayoutRepository extends JpaRepository<SettlementPayo
             + "    showroomz.domain.settlement.type.PayoutStatus.REQUESTED)")
     int markPaid(@Param("payoutId") Long payoutId, @Param("pgReference") String pgReference,
                  @Param("paidAt") LocalDateTime paidAt);
+
+    /** [지급 완료 처리](68 계획 · AI-4) — 실패 행만. PG 관리자 화면 · 담당자를 통해 보낸 날 · 참조번호를 운영자가 적는다. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE SettlementPayout p SET p.status = showroomz.domain.settlement.type.PayoutStatus.PAID, "
+            + "p.pgReference = :pgReference, p.paidAt = :paidAt, p.failCode = NULL, p.failReason = NULL "
+            + "WHERE p.id = :payoutId AND p.status = showroomz.domain.settlement.type.PayoutStatus.FAILED")
+    int markPaidManually(@Param("payoutId") Long payoutId, @Param("pgReference") String pgReference,
+                         @Param("paidAt") LocalDateTime paidAt);
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE SettlementPayout p SET p.status = showroomz.domain.settlement.type.PayoutStatus.FAILED, "
@@ -316,6 +334,19 @@ public interface SettlementPayoutRepository extends JpaRepository<SettlementPayo
             + "AND p.status IN (showroomz.domain.settlement.type.PayoutStatus.WAITING, "
             + "                 showroomz.domain.settlement.type.PayoutStatus.HELD)")
     int updateAmountBeforeConfirm(@Param("settlementId") Long settlementId,
+                                  @Param("payee") SettlementPayee payee,
+                                  @Param("amount") long amount);
+
+    /** 지급 직전 원천징수 재계산(AI-29) — 아직 지시하지 않은 행(확정 전 · 보류 · 예정 · 실패)의 금액만 덮어쓴다. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE SettlementPayout p SET p.amount = :amount "
+            + "WHERE p.settlementId = :settlementId AND p.payee = :payee "
+            + "AND p.status IN (showroomz.domain.settlement.type.PayoutStatus.WAITING, "
+            + "                 showroomz.domain.settlement.type.PayoutStatus.HELD, "
+            + "                 showroomz.domain.settlement.type.PayoutStatus.BLOCKED, "
+            + "                 showroomz.domain.settlement.type.PayoutStatus.SCHEDULED, "
+            + "                 showroomz.domain.settlement.type.PayoutStatus.FAILED)")
+    int updateAmountBeforeRequest(@Param("settlementId") Long settlementId,
                                   @Param("payee") SettlementPayee payee,
                                   @Param("amount") long amount);
 

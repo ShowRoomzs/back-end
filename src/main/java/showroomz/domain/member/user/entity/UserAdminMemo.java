@@ -5,11 +5,10 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-import java.time.Duration;
 import java.time.LocalDateTime;
 
 /**
- * 소비자 관리자 메모(§25-6) — 조치하지 않은 판단의 기록 · 누적 기입 · 항목당 300자 · 작성자 본인 24시간 내 수정 · 삭제 · 소비자 비노출.
+ * 소비자 관리자 메모(§25-6) — 조치하지 않은 판단의 기록 · 누적 기입 · 항목당 300자 · 저장하면 수정 · 삭제 불가(AF-59) · 소비자 비노출.
  * 삭제는 soft — 삭제 본문 보관 여부가 미정이라 하드 삭제하면 소급할 수 없다.
  *
  * <p>열 길이가 300이 아니라 500인 것은 옛 단일 메모({@code USERS.ADMIN_MEMO} · 500자)를 자르지 않고 옮기기 위해서다(V204). 신규 입력은
@@ -22,7 +21,6 @@ import java.time.LocalDateTime;
 public class UserAdminMemo {
 
     public static final int MAX_LENGTH = 300;
-    public static final Duration EDIT_WINDOW = Duration.ofHours(24);
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -63,14 +61,6 @@ public class UserAdminMemo {
 
     public boolean isAuthor(Long operatorId) {
         return authorId != null && authorId.equals(operatorId);
-    }
-
-    public boolean isWithinEditWindow(LocalDateTime now) {
-        return !createdAt.plus(EDIT_WINDOW).isBefore(now);
-    }
-
-    public boolean isEditableBy(Long operatorId, LocalDateTime now) {
-        return isAuthor(operatorId) && isWithinEditWindow(now);
     }
 
     public void edit(String content, LocalDateTime now) {

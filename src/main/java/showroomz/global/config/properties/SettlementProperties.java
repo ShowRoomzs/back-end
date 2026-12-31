@@ -5,7 +5,10 @@ import lombok.Setter;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * 정산 운영값(44 어드민 설계서 9-1 · 이슈 스레드 설계서 1-8) — 전부 {@code [근거 대기]}라 설정값이다. 네 설계서가 이 클래스
@@ -44,9 +47,31 @@ public class SettlementProperties {
      * 부가세는 리워드 안에서 나뉜다(공급가 = 리워드 ÷ (1 + 부가세율)). 생성 때 정산 행에 스냅샷한다.
      */
     private boolean rewardVatInclusive = true;
-    /** 플랫폼 종사자 세율 개정 가능성 — 문구에 고정하지 않는다. */
-    private BigDecimal withholdingIncomeRate = new BigDecimal("0.03");
-    private BigDecimal withholdingLocalRate = new BigDecimal("0.003");
+    /**
+     * 비사업자 원천징수 세율표(68 계획 3-1 · AI-29) — 적용 시작일(한국 날짜)이 늦은 순으로 고른다. 정산은 <b>지급 예정일</b>의 세율로 계산하고,
+     * 실제 지급일의 세율이 다르면 지급 직전에 다시 계산한다. 2027-01-01 지급분부터 2.2%(소득세법 개정 2026-12-22 공포).
+     */
+    private List<WithholdingRate> withholdingRates = new ArrayList<>(List.of(
+            new WithholdingRate(LocalDate.of(2000, 1, 1), new BigDecimal("0.03"), new BigDecimal("0.003")),
+            new WithholdingRate(LocalDate.of(2027, 1, 1), new BigDecimal("0.02"), new BigDecimal("0.002"))));
+
+    /** 원천징수 세율 한 줄 — {@code from} 부터 적용. 소득세와 지방소득세는 따로 원 미만 버림한다. */
+    @Getter
+    @Setter
+    public static class WithholdingRate {
+        private LocalDate from;
+        private BigDecimal income;
+        private BigDecimal local;
+
+        public WithholdingRate() {
+        }
+
+        public WithholdingRate(LocalDate from, BigDecimal income, BigDecimal local) {
+            this.from = from;
+            this.income = income;
+            this.local = local;
+        }
+    }
 
     /** 수수료 세금계산서 발행 기한 — 공급일이 속한 달의 다음 달 N일. */
     private int brandInvoiceDueDay = 10;

@@ -82,6 +82,17 @@ public class OrderDeliveryGroup extends BaseTimeEntity {
     @Column(name = "free_shipping_threshold")
     private Integer freeShippingThreshold;
 
+    /**
+     * 소비자 일부 취소로 뺀 최초 배송비(68 계획 · AH-23) — 반품의 최초 배송비 차감과 합쳐 하위주문당 한 번. 남은 상품까지 모두 취소되면
+     * 마지막 환불에 돌려주고 0으로 돌린다(누가 뺐는지는 {@link #shippingFeeDeductedBy}에 남는다).
+     */
+    @Column(name = "shipping_fee_deducted_amount", nullable = false)
+    private int shippingFeeDeductedAmount;
+
+    /** 최초 배송비를 뺀 경로 — CANCEL(일부 취소). 반품 차감은 회수 묶음에 있어 여기 적지 않는다. */
+    @Column(name = "shipping_fee_deducted_by", length = 8)
+    private String shippingFeeDeductedBy;
+
     /** 결제 시점 배송 권역(우편번호 판정) 스냅샷. */
     @Enumerated(EnumType.STRING)
     @Column(name = "delivery_region", nullable = false, length = 16)
@@ -311,6 +322,11 @@ public class OrderDeliveryGroup extends BaseTimeEntity {
     public void resumeShipDue(LocalDateTime newShipDueAt) {
         this.shipDueAt = newShipDueAt;
         this.shipDuePausedAt = null;
+    }
+
+    /** 일부 취소에서 최초 배송비를 뺐는가(AH-23). */
+    public boolean isShippingFeeDeductedByCancel() {
+        return "CANCEL".equals(shippingFeeDeductedBy);
     }
 
     public boolean isShipDuePaused() {

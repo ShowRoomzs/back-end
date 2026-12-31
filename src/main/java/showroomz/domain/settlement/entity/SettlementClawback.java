@@ -86,6 +86,26 @@ public class SettlementClawback {
     @Column(name = "unrecoverable_at")
     private LocalDateTime unrecoverableAt;
 
+    /** [청구 완료 처리](68 계획 · AI-5) — 청구한 날 · 방법 · 처리자. */
+    @Column(name = "claimed_on")
+    private java.time.LocalDate claimedOn;
+
+    @Column(name = "claim_method", length = 100)
+    private String claimMethod;
+
+    @Column(name = "claimed_by")
+    private Long claimedBy;
+
+    @Column(name = "claimed_at")
+    private LocalDateTime claimedAt;
+
+    /** [입금 완료 처리] — 입금된 날 · 처리자. */
+    @Column(name = "recovered_on")
+    private java.time.LocalDate recoveredOn;
+
+    @Column(name = "recovered_by")
+    private Long recoveredBy;
+
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 

@@ -187,10 +187,10 @@ class AdminClaimIntegrationTest extends ClaimTestSupport {
         JsonNode preview = json(adminGet(ADMIN_CLAIMS + "/" + rejected)).get("disputePreview");
         assertThat(preview.get("total").asInt())
                 .isEqualTo(preview.get("prepaidFreightRefund").asInt() + preview.get("initialFeeRestored").asInt());
+        // 68 AH-4 — 교환 반려도 인용할 수 있다
         adminGet(ADMIN_CLAIMS + "/" + exchangeRejected)
-                .andExpect(jsonPath("$.canAcceptDispute").value(false))
-                .andExpect(jsonPath("$.disputeRefundAmount").doesNotExist())
-                .andExpect(jsonPath("$.disputePreview").doesNotExist());
+                .andExpect(jsonPath("$.canAcceptDispute").value(true))
+                .andExpect(jsonPath("$.disputeRefundAmount").exists());
         JsonNode detail = json(adminGet(ADMIN_CLAIMS + "/" + receivedId));
         assertThat(detail.get("canAcceptDispute").asBoolean()).isFalse();
         assertThat(detail.get("inspectNotice").get("count").asInt()).isEqualTo(2);
@@ -443,12 +443,12 @@ class AdminClaimIntegrationTest extends ClaimTestSupport {
     }
 
     @Test
-    @DisplayName("[AC-09] 인용 가드 — 교환 반려 · 검수 대기 · 재발송 송장 등록 뒤 · 두 번째 호출은 409")
+    @DisplayName("[AC-09] 인용 가드 — 교환 반려는 이제 가능(68 AH-4) · 검수 대기 · 재발송 송장 등록 뒤 · 두 번째 호출은 409")
     void acceptGuards() throws Exception {
         Long exchangeRejected = rejectedClaim(exchangeClaim(deliveredGroup(creamVariant, 1),
                 addSamePriceVariant(creamVariant, 5)));
-        accept(exchangeRejected).andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("CLAIM_STATE_CHANGED"));
+        accept(exchangeRejected).andExpect(status().isOk()); // 68 AH-4 — 교환 반려도 인용
+        accept(exchangeRejected).andExpect(status().isConflict());
 
         Long receivedId = received(returnClaim(deliveredGroup(creamVariant, 1)));
         accept(receivedId).andExpect(status().isConflict());
@@ -464,8 +464,9 @@ class AdminClaimIntegrationTest extends ClaimTestSupport {
         Long once = rejectedClaim(returnClaim(deliveredGroup(creamVariant, 1)));
         accept(once).andExpect(status().isOk());
         accept(once).andExpect(status().isConflict());
+        // 교환 반려 인용(68 AH-4) 한 건 + 이 반품 한 건 — 두 번째 호출은 행을 만들지 않는다
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM order_refund_task WHERE source = 'OPERATOR_REASON'",
-                Integer.class)).isEqualTo(1);
+                Integer.class)).isEqualTo(2);
     }
 
     @Test

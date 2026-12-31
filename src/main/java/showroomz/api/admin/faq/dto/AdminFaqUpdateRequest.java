@@ -18,9 +18,11 @@ public class AdminFaqUpdateRequest {
 
     @Schema(description = "질문", example = "배송은 얼마나 걸리나요?")
     @NotBlank(message = "질문 내용을 입력해주세요.")
+    @jakarta.validation.constraints.Size(max = 100, message = "질문은 100자까지 쓸 수 있어요.")
     private String question;
 
     @Schema(description = "답변", example = "평균 2~3일 소요됩니다.")
     @NotBlank(message = "답변 내용을 입력해주세요.")
+    @jakarta.validation.constraints.Size(max = 1000, message = "답변은 1,000자까지 쓸 수 있어요.")
     private String answer;
 }

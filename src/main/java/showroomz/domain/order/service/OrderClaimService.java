@@ -332,9 +332,9 @@ public class OrderClaimService {
         }
         OrderDeliveryGroup group = deliveryGroupRepository.findForUpdate(deliveryGroupId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.ORDER_GROUP_NOT_FOUND));
-        if (group.getFulfillmentStatus() != FulfillmentStatus.CONFIRMED
-                && group.getFulfillmentStatus() != FulfillmentStatus.DELIVERED) {
-            throw new BusinessException(ErrorCode.CLAIM_NOT_ELIGIBLE);
+        // 구매확정 뒤에만(68 계획 · AH-22) — 배송완료 · 확정 전에는 소비자가 직접 반품 · 교환을 신청한다.
+        if (group.getFulfillmentStatus() != FulfillmentStatus.CONFIRMED) {
+            throw new BusinessException(ErrorCode.CLAIM_NOT_ELIGIBLE, "구매확정된 주문만 하자 반품을 대신 열 수 있어요.");
         }
         if (group.getDeliveredAt() == null || group.getDeliveredAt().plusMonths(DEFECT_CLAIM_MONTHS).isBefore(now)) {
             throw new BusinessException(ErrorCode.CLAIM_NOT_ELIGIBLE, "배송완료 후 3개월이 지나 열 수 없습니다.");
@@ -1486,10 +1486,11 @@ public class OrderClaimService {
 
     /**
      * 이의를 인용할 수 있는 반려인가 — 반품 ∧ 반려됨 ∧ 아직 반송 전(반려 보류 · 재발송 대기). 재발송비가 결제 · 차감되면 반려 보류가
-     * 재발송 대기로 넘어가므로 둘 다 받는다(41 보고 1번 · 2026-10-09 확정). 교환 반려는 인용의 효과가 정의되지 않아 받지 않는다.
+     * 재발송 대기로 넘어가므로 둘 다 받는다(41 보고 1번 · 2026-10-09 확정). 교환 반려도 받는다(68 계획 · AH-4) — 새 상품으로 바꾸지
+     * 않고 상품값 + 낸 교환 배송비를 환불하고 끝낸다. 원래 상품을 다시 보낸 뒤({@code RESHIPPING})는 받지 않는다.
      */
     public static boolean isDisputeAcceptable(OrderClaim claim) {
-        return claim.getType() == ClaimType.RETURN && claim.getRejectedAt() != null
+        return (claim.getType() == ClaimType.RETURN || claim.getType() == ClaimType.EXCHANGE) && claim.getRejectedAt() != null
                 && RESHIP_TARGET.contains(claim.getStatus());
     }
 
@@ -1504,13 +1505,34 @@ public class OrderClaimService {
                 && claim.getInspectNoticeCount() >= orderProperties.getActOnBehalfNoticeThreshold();
     }
 
-    /** 검수 무응답 환불액 — 단가 × 수량(차감 없음 · 브랜드가 판정하지 않았다) + 전부 반품이면 최초 결제 배송비. 열 수 없으면 null. */
+    /**
+     * 검수 무응답 환불액 — 단가 × 수량(차감 없음 · 브랜드가 판정하지 않았다) + 소비자가 낸 교환 배송비(68 계획 · AH-3) + 전부 반품이면 최초
+     * 결제 배송비. 열 수 없으면 null.
+     */
     @Transactional(readOnly = true)
     public Integer previewUnansweredRefund(Long claimId, LocalDateTime now) {
         return claimRepository.findById(claimId).filter(claim -> isInspectionUnanswered(claim, now))
                 .map(claim -> Math.toIntExact((long) claim.getOrderProduct().getPrice() * claim.getQuantity())
-                        + paidFeeRefundWith(claim))
+                        + paidFeeRefundWith(claim) + paidExchangeFee(claim).map(OrderClaimCharge::getAmount).orElse(0))
                 .orElse(null);
+    }
+
+    /**
+     * 소비자가 낸 교환 배송비(AH-3) — 박스에 이 교환 한 건뿐이고 선결제가 끝났을 때만. 여러 건이 같은 박스면 다른 건의 새 상품 배송비이기도
+     * 해서 건드리지 않는다.
+     */
+    private java.util.Optional<OrderClaimCharge> paidExchangeFee(OrderClaim claim) {
+        if (claim.getType() != ClaimType.EXCHANGE) {
+            return java.util.Optional.empty();
+        }
+        Long collectionId = claim.getCollection().getId();
+        if (claimRepository.findByCollectionId(collectionId).size() != 1) {
+            return java.util.Optional.empty();
+        }
+        return chargeRepository.findByCollectionId(collectionId).stream()
+                .filter(charge -> charge.getType() == ClaimChargeType.EXCHANGE_RESHIP
+                        && charge.getStatus() == ClaimChargeStatus.PAID && charge.getAmount() != null)
+                .findFirst();
     }
 
     /** 이 건까지 반품으로 확정하면 돌려줄 최초 결제 배송비 — 주문에 남는 상품이 있으면 0. */
@@ -1538,10 +1560,20 @@ public class OrderClaimService {
                     "검수 대기 중이고 자동 알림이 대행 조건 횟수에 닿은 건만 운영자 환불로 닫을 수 있습니다.");
         }
         int paidFeeRefund = paidFeeRefundWith(claim);
-        int amount = Math.toIntExact((long) claim.getOrderProduct().getPrice() * claim.getQuantity()) + paidFeeRefund;
+        int goods = Math.toIntExact((long) claim.getOrderProduct().getPrice() * claim.getQuantity());
         if (paidFeeRefund > 0) {
             locked.refundPaidFee(paidFeeRefund);
         }
+        // 낸 교환 배송비(AH-3) — 따로 낸 결제라 그 결제를 취소한다(포트원 취소는 커밋 뒤 호출자가 · 실패분은 정리 배치). 안내 금액에는 더한다.
+        OrderClaimCharge exchangeCharge = paidExchangeFee(claim).orElse(null);
+        int exchangeFee = 0;
+        String exchangePaymentToCancel = null;
+        if (exchangeCharge != null) {
+            exchangeCharge.refund(now);
+            exchangeFee = exchangeCharge.getAmount();
+            exchangePaymentToCancel = exchangeCharge.getPaidPaymentId();
+        }
+        int amount = goods + paidFeeRefund;
         Long orderProductId = claim.getOrderProduct().getId();
         int quantity = claim.getQuantity();
         Long exchangeVariantId = claim.getExchangeVariantId();
@@ -1556,18 +1588,24 @@ public class OrderClaimService {
         if (exchangeVariantId != null) {
             productVariantRepository.restoreStock(exchangeVariantId, quantity);
         }
+        if (exchangePaymentToCancel != null) {
+            claimPaymentRepository.requestCancel(exchangePaymentToCancel, List.of(ClaimPaymentStatus.PAID), now);
+        }
         appendHistory(claimId, ClaimEventType.INSPECTION_UNANSWERED, FulfillmentActorType.ADMIN, adminId,
-                String.format("%,d원 · 자동 알림 %d회 무응답 · %s", amount, claim.getInspectNoticeCount(), detail), now);
+                String.format("%,d원%s · 자동 알림 %d회 무응답 · %s", amount,
+                        exchangeFee > 0 ? String.format(" + 교환 배송비 결제 취소 %,d원", exchangeFee) : "",
+                        claim.getInspectNoticeCount(), detail), now);
         finalizeCollection(collectionId, now);
         fulfillmentService.resumeConfirmTimerIfIdle(group.getId(), now);
-        return new DisputeAcceptance(task.getId(), amount);
+        return new DisputeAcceptance(task.getId(), amount + exchangeFee);
     }
 
     /** 인용 환불액 미리 보기 — 어드민 상세의 수정 불가 금액. 인용할 수 없으면 null. */
     @Transactional(readOnly = true)
     public Integer previewDisputeRefund(Long claimId) {
         return claimRepository.findById(claimId).filter(OrderClaimService::isDisputeAcceptable)
-                .map(claim -> planDispute(claim).amount()).orElse(null);
+                .map(claim -> planDispute(claim).amount() + paidExchangeFee(claim).map(OrderClaimCharge::getAmount).orElse(0))
+                .orElse(null);
     }
 
     /**
@@ -1665,6 +1703,17 @@ public class OrderClaimService {
                 }
             }
         }
+        // 교환 반려 인용(AH-4) — 낸 교환 배송비 결제를 취소하고 잡아 둔 새 옵션 재고를 되돌린다.
+        Long exchangeVariantId = claim.getExchangeVariantId();
+        OrderClaimCharge exchangeCharge = paidExchangeFee(claim).orElse(null);
+        int exchangeFee = 0;
+        String exchangePaymentToCancel = null;
+        if (exchangeCharge != null) {
+            exchangeCharge.refund(now);
+            exchangeFee = exchangeCharge.getAmount();
+            exchangePaymentToCancel = exchangeCharge.getPaidPaymentId();
+            notes.add(String.format("교환 배송비 결제 취소 %,d원", exchangeFee));
+        }
         OrderRefundTask task = fulfillmentService.enqueueOperatorRefund(group, claimId, amount,
                 showroomz.domain.order.type.OperatorRefundReason.DISPUTE_ACCEPTED, detail, adminId, now);
         // 귀책이 브랜드로 — 소비자가 부담한 운임 · 차감했던 배송비를 함께 돌려준다(1021 설계서 4-4 · 기-93). 상품 환불을
@@ -1690,11 +1739,17 @@ public class OrderClaimService {
         if (paymentToCancel != null) {
             claimPaymentRepository.requestCancel(paymentToCancel, List.of(ClaimPaymentStatus.PAID), now);
         }
+        if (exchangePaymentToCancel != null) {
+            claimPaymentRepository.requestCancel(exchangePaymentToCancel, List.of(ClaimPaymentStatus.PAID), now);
+        }
+        if (exchangeVariantId != null) {
+            productVariantRepository.restoreStock(exchangeVariantId, quantity);
+        }
         StringBuilder history = new StringBuilder(String.format("%,d원 · %s", amount, detail));
         notes.forEach(note -> history.append(" · ").append(note));
         appendHistory(claimId, ClaimEventType.DISPUTE_ACCEPTED, FulfillmentActorType.ADMIN, adminId,
                 history.toString(), now);
-        return new DisputeAcceptance(task.getId(), amount);
+        return new DisputeAcceptance(task.getId(), amount + exchangeFee);
     }
 
     /**

@@ -38,4 +38,11 @@ public class TermsController implements TermsControllerDocs {
             @PathVariable("documentId") Long documentId) {
         return ResponseEntity.ok(termsService.getTermsDetail(documentId));
     }
+
+    @Override
+    @GetMapping("/{documentId}/upcoming")
+    public ResponseEntity<showroomz.api.app.terms.dto.UpcomingTermsResponse> getUpcoming(
+            @PathVariable("documentId") Long documentId) {
+        return ResponseEntity.ok(termsService.getUpcoming(documentId));
+    }
 }

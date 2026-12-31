@@ -69,6 +69,7 @@ import java.lang.annotation.Target;
                 "portone.identity.required=true",
                 "portone.webhook-secret=whsec_aW50ZWdyYXRpb24tdGVzdC13ZWJob29rLXNlY3JldA==",
                 "order.expiration-scheduler-enabled=false",
+                "order.refund-account-reminder-scheduler-enabled=false",
                 "order.reconciliation-enabled=false",
                 "order.health-check-enabled=false",
                 // 구매확정 배치(매시)도 끄고 서비스를 직접 부른다.

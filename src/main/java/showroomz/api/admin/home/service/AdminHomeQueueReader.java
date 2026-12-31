@@ -125,18 +125,14 @@ public class AdminHomeQueueReader {
         // 경과(56 E1) — 처리 지연 · 배송 예외는 예외 관리 목록 「경과」 열과 같은 기준 시각(처리 지연 = 기한 · 배송 예외 = 유형별 기준 시각).
         AdminOrderExceptionService.SummaryWithOldest exceptionSnapshot = exceptionService.getSummaryWithOldest();
         AdminOrderExceptionDto.ExceptionSummary exceptions = exceptionSnapshot.summary();
-        // 처리 지연의 지난 날은 영업일로 센다(1226 AI-13).
-        queues.add(waiting("PROCESSING_DELAY", TRANSACTIONS, "처리 지연 확인",
-                kindDetail(exceptions, AdminOrderExceptionDto.ExceptionTab.DELAY),
-                exceptions.tabCounts().getOrDefault("DELAY", 0L),
-                businessAgeText(exceptionSnapshot.oldest(AdminOrderExceptionDto.ExceptionTab.DELAY), now),
-                "/order-exceptions?tab=DELAY"));
-        // 사이드바 배지 범위(order.exception.badge-scope)가 처리 지연만이면 배송 예외는 할 일에 넣지 않는다 — 합계가 배지와 같아야 한다.
-        queues.add(waiting("DELIVERY_EXCEPTION", TRANSACTIONS, "배송 예외 확인",
-                kindDetail(exceptions, AdminOrderExceptionDto.ExceptionTab.DELIVERY),
-                "ALL".equals(exceptions.badgeScope()) ? exceptions.tabCounts().getOrDefault("DELIVERY", 0L) : 0L,
-                exceptionSnapshot.oldest(AdminOrderExceptionDto.ExceptionTab.DELIVERY), "/order-exceptions?tab=DELIVERY",
-                now));
+        // 처리 지연의 지난 날은 영업일로 센다(1226 AI-13). 예외 관리 화면은 없앴다(68 계획 · AH-18) — 처리 지연은 주문 「처리할 일」과
+        // 교환 검수 기한 지남 둘로 나누고, 운영자가 누를 것이 없는 배송 이상은 할 일 · 메뉴 숫자에서 뺀다.
+        queues.add(waiting("ORDER_PROCESSING_DELAY", TRANSACTIONS, "주문 처리 지연 확인",
+                kindDetail(exceptions, ORDER_DELAY_KINDS), exceptionSnapshot.count(ORDER_DELAY_KINDS),
+                businessAgeText(exceptionSnapshot.oldest(ORDER_DELAY_KINDS), now), "/orders?view=TODO"));
+        queues.add(waiting("EXCHANGE_INSPECTION_OVERDUE", TRANSACTIONS, "교환 검수 기한 지남 확인",
+                null, exceptionSnapshot.count(INSPECTION_DELAY_KINDS),
+                businessAgeText(exceptionSnapshot.oldest(INSPECTION_DELAY_KINDS), now), "/claims?view=TODO"));
         queues.add(disputes(now));
         queues.add(posts(now));
         queues.add(productInquiryDeletes(now));
@@ -157,9 +153,17 @@ public class AdminHomeQueueReader {
     }
 
     /** 예외 유형별 건수 — 그 탭의 0이 아닌 유형만, 많은 순(같으면 유형 순). 「추적 정지 2 · 집화 확인 필요 1 · 반송 중 1」. */
-    private static String kindDetail(AdminOrderExceptionDto.ExceptionSummary summary, AdminOrderExceptionDto.ExceptionTab tab) {
-        String detail = java.util.Arrays.stream(AdminOrderExceptionDto.ExceptionKind.values())
-                .filter(kind -> kind.tab() == tab)
+    /** 주문 「처리할 일」(AH-18) — 발송 기한 지남 · 취소 요청 미응답 · 재발송 지연. */
+    private static final java.util.Set<AdminOrderExceptionDto.ExceptionKind> ORDER_DELAY_KINDS = java.util.EnumSet.of(
+            AdminOrderExceptionDto.ExceptionKind.SHIP_OVERDUE, AdminOrderExceptionDto.ExceptionKind.CANCEL_REQUEST_OVERDUE,
+            AdminOrderExceptionDto.ExceptionKind.RESHIP_DELAYED);
+    /** 교환 검수 기한 지남(AH-18 ③) — 반품·교환 숫자로 간다. */
+    private static final java.util.Set<AdminOrderExceptionDto.ExceptionKind> INSPECTION_DELAY_KINDS = java.util.EnumSet.of(
+            AdminOrderExceptionDto.ExceptionKind.INSPECT_OVERDUE);
+
+    private static String kindDetail(AdminOrderExceptionDto.ExceptionSummary summary,
+                                     java.util.Set<AdminOrderExceptionDto.ExceptionKind> kinds) {
+        String detail = kinds.stream()
                 .filter(kind -> summary.kindCounts().getOrDefault(kind.name(), 0L) > 0)
                 .sorted(Comparator.comparingLong(
                         (AdminOrderExceptionDto.ExceptionKind kind) -> summary.kindCounts().get(kind.name())).reversed())

@@ -65,6 +65,8 @@ public class OrderFulfillmentService {
     private final OrderNotificationService orderNotifications;
     private final showroomz.domain.payment.repository.PaymentRepository paymentRepository;
     private final showroomz.global.config.properties.DeliveryTrackerProperties trackerProperties;
+    private final OrderShipmentService shipmentService;
+    private final showroomz.domain.order.repository.OrderShipmentRepository shipmentRepository;
 
     // ------------------------------------------------------------------ 이력
 
@@ -471,6 +473,7 @@ public class OrderFulfillmentService {
         }
         // 소비자 앱 배송 조회가 읽는 이력 — 화면은 택배 API 를 부르지 않는다(앱 클레임 설계서 1-6).
         trackingEventRecorder.record(carrier, trackingNumber, snapshot.events());
+        shipmentService.touchRepresentative(id, carrier, trackingNumber, snapshot.lastEventAt(), lastLocation(snapshot));
 
         if (snapshot.returnCompleted() && target.getFulfillmentStatus() == FulfillmentStatus.RETURNING) {
             if (deliveryGroupRepository.markReturnCompleted(id, carrier, trackingNumber, now) == 1) {
@@ -487,8 +490,14 @@ public class OrderFulfillmentService {
             return;
         }
         if (snapshot.deliveredAt() != null && target.getFulfillmentStatus() == FulfillmentStatus.SHIPPING) {
+            // 송장이 여러 장이면 모두 도착해야 배송완료다 — 배송완료 시각은 마지막 도착(AH-15 · 요청서 3 · 5번).
+            Optional<LocalDateTime> groupDeliveredAt = shipmentService.onRepresentativeDelivered(id, carrier, trackingNumber,
+                    snapshot.deliveredAt());
+            if (groupDeliveredAt.isEmpty()) {
+                return;
+            }
             if (deliveryGroupRepository.markDeliveredByTracker(id, carrier, trackingNumber,
-                    snapshot.deliveredAt()) == 1) {
+                    groupDeliveredAt.get()) == 1) {
                 appendHistory(id, FulfillmentEventType.DELIVERED, FulfillmentActorType.TRACKER, null,
                         "자동 확인", now);
             }
@@ -509,6 +518,78 @@ public class OrderFulfillmentService {
         }
         // 이벤트 재개 — 배지 해제(해제 이력은 두지 않는다 — 소음).
         deliveryGroupRepository.clearTrackingAlert(id, carrier, trackingNumber);
+    }
+
+    // ------------------------------------------------------------------ 대표가 아닌 송장(AH-15 · 요청서 7번)
+
+    /** 따로 추적할 송장 — 일부만 보낸 하위주문의 송장 · 대표가 아닌 송장. */
+    @Transactional(readOnly = true)
+    public List<showroomz.domain.order.entity.OrderShipment> findSecondaryTrackingTargets(long afterId, int limit) {
+        return shipmentRepository.findSecondaryTrackingTargets(afterId, PageRequest.of(0, limit));
+    }
+
+    /**
+     * 대표가 아닌 송장 1장 반영 — 송장 행의 위치 · 상태 · 도착을 남기고, 하위주문이 배송중이고 모든 송장이 도착했으면 하위주문을 배송완료로
+     * 바꾼다(배송완료 시각 = 마지막 도착). 배송 이상(수거 확인 필요 · 조회 멈춤 · 반송)은 송장마다 판단해 송장에 남긴다 — 하나라도 있으면
+     * 배송 이상 목록에 들어간다. 반송된 송장의 환불은 운영자가 그 송장의 항목 금액으로 한다(요청서 13번 · 자동 환불은 대표 송장만).
+     */
+    @Transactional
+    public void applySecondaryTracking(showroomz.domain.order.entity.OrderShipment target, Optional<TrackSnapshot> result,
+                                       LocalDateTime now, int pickupAlertHours, int stallAlertDays, boolean judgeAlerts) {
+        var shipment = shipmentRepository.findById(target.getId()).orElse(null);
+        if (shipment == null || shipment.isDelivered()
+                || !shipment.isInvoice(target.getCarrier(), target.getTrackingNumber())) {
+            return;
+        }
+        Long groupId = shipment.getDeliveryGroupId();
+        if (result.isEmpty() || result.get().lastEventAt() == null) {
+            if (judgeAlerts && shipment.getLastTrackingAt() == null && shipment.getTrackingAlert() == null
+                    && !shipment.getShippedAt().plusHours(pickupAlertHours).isAfter(now)) {
+                shipment.markAlert(TrackingAlert.PICKUP_UNCONFIRMED);
+                appendHistory(groupId, FulfillmentEventType.PICKUP_UNCONFIRMED, FulfillmentActorType.TRACKER, null,
+                        shipment.getCarrier().getLabel() + " " + shipment.getTrackingNumber(), now);
+            }
+            return;
+        }
+        TrackSnapshot snapshot = result.get();
+        trackingEventRecorder.record(shipment.getCarrier(), shipment.getTrackingNumber(), snapshot.events());
+        shipment.touch(snapshot.lastEventAt(), lastLocation(snapshot));
+        String invoice = shipment.getCarrier().getLabel() + " " + shipment.getTrackingNumber();
+        if (snapshot.returnDetected()) {
+            if (shipment.getReturnDetectedAt() == null) {
+                shipment.markReturnDetected(now);
+                appendHistory(groupId, FulfillmentEventType.RETURN_DETECTED, FulfillmentActorType.TRACKER, null, invoice, now);
+            }
+            return;
+        }
+        if (snapshot.deliveredAt() != null) {
+            shipment.markDelivered(snapshot.deliveredAt());
+            shipmentRepository.saveAndFlush(shipment);
+            appendHistory(groupId, FulfillmentEventType.DELIVERED, FulfillmentActorType.TRACKER, null,
+                    "자동 확인 · " + invoice, now);
+            OrderDeliveryGroup group = deliveryGroupRepository.findById(groupId).orElse(null);
+            if (group != null && group.getFulfillmentStatus() == FulfillmentStatus.SHIPPING
+                    && shipmentRepository.countUndelivered(groupId) == 0) {
+                LocalDateTime last = shipmentRepository.findByDeliveryGroupId(groupId).stream()
+                        .map(showroomz.domain.order.entity.OrderShipment::getDeliveredAt)
+                        .max(java.util.Comparator.naturalOrder()).orElse(snapshot.deliveredAt());
+                deliveryGroupRepository.markDeliveredByTracker(groupId, group.getCarrier(), group.getTrackingNumber(), last);
+            }
+            return;
+        }
+        if (!snapshot.lastEventAt().plusDays(stallAlertDays).isAfter(now)) {
+            if (judgeAlerts && shipment.getTrackingAlert() != TrackingAlert.STALLED) {
+                shipment.markAlert(TrackingAlert.STALLED);
+                appendHistory(groupId, FulfillmentEventType.TRACKING_STALLED, FulfillmentActorType.TRACKER, null, invoice, now);
+            }
+            return;
+        }
+        shipment.markAlert(null);
+    }
+
+    private static String lastLocation(TrackSnapshot snapshot) {
+        List<showroomz.global.delivery.tracker.DeliveryTrackerPort.TrackEvent> events = snapshot.events();
+        return events.isEmpty() ? null : events.get(events.size() - 1).location();
     }
 
     private int activeItemsAmount(Long deliveryGroupId) {

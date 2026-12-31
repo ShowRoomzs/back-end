@@ -22,7 +22,6 @@ import showroomz.api.admin.settlement.dto.AdminSettlementDto;
 import showroomz.api.admin.settlement.service.AdminSettlementCommandService;
 import showroomz.api.admin.settlement.service.AdminSettlementPrivacyService;
 import showroomz.api.admin.settlement.service.AdminSettlementQueryService;
-import showroomz.api.admin.settlement.service.AdminWithholdingReportService;
 import showroomz.api.admin.settlement.type.AdminSettlementSort;
 import showroomz.api.admin.settlement.type.AdminSettlementTab;
 import showroomz.api.app.auth.entity.UserPrincipal;
@@ -37,7 +36,6 @@ import showroomz.global.privacy.PrivacyTarget;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
-import java.time.YearMonth;
 
 @RestController
 @RequestMapping("/v1/admin/settlements")
@@ -47,7 +45,6 @@ public class AdminSettlementController implements AdminSettlementControllerDocs 
 
     private final AdminSettlementQueryService queries;
     private final AdminSettlementCommandService commands;
-    private final AdminWithholdingReportService withholdingReports;
     private final AdminSettlementPrivacyService privacy;
 
     @Override
@@ -67,16 +64,6 @@ public class AdminSettlementController implements AdminSettlementControllerDocs 
         return queries.summary();
     }
 
-    @Override
-    @GetMapping("/withholding-report")
-    @PrivacyAccess(value = PrivacyTarget.SETTLEMENT, id = "settlementId", always = true)
-    public ResponseEntity<byte[]> withholdingReport(@RequestParam(required = false) YearMonth month,
-                                                    @AuthenticationPrincipal UserPrincipal principal) {
-        if (month == null) {
-            throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE, "month(YYYY-MM)가 필요합니다.");
-        }
-        return withholdingReports.download(month, operator(principal)).toResponse();
-    }
 
     @Override
     @GetMapping("/by-thread/{threadId}")
@@ -138,6 +125,33 @@ public class AdminSettlementController implements AdminSettlementControllerDocs 
                                                   @AuthenticationPrincipal UserPrincipal principal) {
         commands.redistribute(settlementId, payoutId, request.accountSource(), operator(principal));
         return queries.detail(settlementId, operator(principal));
+    }
+
+    @Override
+    @PostMapping("/{settlementId}/payouts/{payoutId}/manual-complete")
+    public AdminSettlementDto.Detail completePayoutManually(@PathVariable Long settlementId, @PathVariable Long payoutId,
+                                                            @Valid @RequestBody AdminSettlementDto.ManualPayoutRequest request,
+                                                            @AuthenticationPrincipal UserPrincipal principal) {
+        commands.completePayoutManually(settlementId, payoutId, request, operator(principal));
+        return queries.detail(settlementId, operator(principal));
+    }
+
+    @Override
+    @PostMapping("/clawbacks/{clawbackNumber}/claim")
+    public ResponseEntity<Void> claimClawback(@PathVariable String clawbackNumber,
+                                              @Valid @RequestBody AdminSettlementDto.ClawbackClaimRequest request,
+                                              @AuthenticationPrincipal UserPrincipal principal) {
+        commands.claimClawback(clawbackNumber, request, operator(principal));
+        return ResponseEntity.noContent().build();
+    }
+
+    @Override
+    @PostMapping("/clawbacks/{clawbackNumber}/recovered")
+    public ResponseEntity<Void> recoverClawback(@PathVariable String clawbackNumber,
+                                                @Valid @RequestBody AdminSettlementDto.ClawbackRecoveredRequest request,
+                                                @AuthenticationPrincipal UserPrincipal principal) {
+        commands.recoverClawback(clawbackNumber, request, operator(principal));
+        return ResponseEntity.noContent().build();
     }
 
     @Override

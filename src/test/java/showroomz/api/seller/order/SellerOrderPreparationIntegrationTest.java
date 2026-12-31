@@ -349,12 +349,12 @@ class SellerOrderPreparationIntegrationTest extends SellerOrderTestSupport {
     class Template {
 
         @Test
-        @DisplayName("저장된 구성이 없으면 기본 8종 · 선택 가능 컬럼 16종(기본/추가 구분)")
+        @DisplayName("저장된 구성이 없으면 기본 8종 · 선택 가능 컬럼 17종(기본/추가 구분 · 상품주문번호는 추가 · AH-15)")
         void defaultsToBasicEight() throws Exception {
             sellerGet(SELLER_ORDERS + "/purchase-order/template")
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.columns", contains(BASIC_EIGHT.toArray())))
-                    .andExpect(jsonPath("$.available.length()").value(16))
+                    .andExpect(jsonPath("$.available.length()").value(17))
                     .andExpect(jsonPath("$.available[?(@.code == 'ORDER_NUMBER')].basic", contains(true)))
                     .andExpect(jsonPath("$.available[?(@.code == 'SUB_ORDER_NUMBER')].basic", contains(false)))
                     .andExpect(jsonPath("$.available[?(@.code == 'DELIVERY_MEMO')].header", contains("배송 요청사항")))

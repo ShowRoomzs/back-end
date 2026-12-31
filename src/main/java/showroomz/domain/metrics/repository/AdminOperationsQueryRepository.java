@@ -206,8 +206,14 @@ public class AdminOperationsQueryRepository {
     // ------------------------------------------------------------------ 큐의 가장 오래된 진입 시각
 
     public LocalDateTime oldestUnrecoverableClawback() {
-        return single("SELECT MIN(c.unrecoverableAt) FROM SettlementClawback c "
-                + "WHERE c.status = showroomz.domain.settlement.type.ClawbackStatus.UNRECOVERABLE");
+        // 브랜드 측 「청구 전」만 할 일이다 — 인플루언서에게는 청구하지 않는다(68 계획 · AI-5). 「입금 대기」 14일 지남은 그 청구 시각부터.
+        return em.createQuery("SELECT MIN(CASE WHEN c.status = showroomz.domain.settlement.type.ClawbackStatus.CLAIMED "
+                        + "THEN c.claimedAt ELSE c.unrecoverableAt END) FROM SettlementClawback c "
+                        + "WHERE c.side = showroomz.domain.settlement.type.ClawbackSide.BRAND AND (c.status = "
+                        + "showroomz.domain.settlement.type.ClawbackStatus.UNRECOVERABLE OR (c.status = "
+                        + "showroomz.domain.settlement.type.ClawbackStatus.CLAIMED AND c.claimedAt < :recheckBefore))",
+                        LocalDateTime.class)
+                .setParameter("recheckBefore", LocalDateTime.now().minusDays(14)).getSingleResult();
     }
 
     /**

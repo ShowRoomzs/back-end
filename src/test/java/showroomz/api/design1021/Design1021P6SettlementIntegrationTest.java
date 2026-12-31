@@ -112,7 +112,7 @@ class Design1021P6SettlementIntegrationTest extends SettlementTestSupport {
         assertThat(after.getRewardAmount()).isLessThan(before.getRewardAmount());
         assertThat(after.getOriginalRewardAmount()).isEqualTo(after.getRewardAmount());
         assertThat(after.getReviewDueAt()).isAfterOrEqualTo(before.getReviewDueAt());
-        assertThat(payout(s.getId(), SettlementPayee.BRAND).getAmount()).isEqualTo(after.getBrandPayoutAmount());
+        assertThat(payout(s.getId(), SettlementPayee.BRAND).getAmount()).isEqualTo(after.getBrandDepositAmount());
         assertThat(settlementEvents(s.getId())).contains(SettlementEventType.RECALCULATED);
 
         JsonNode tab = json(adminGet("/v1/admin/settlements?tab=CLAWBACK").andExpect(status().isOk()));

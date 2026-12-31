@@ -137,10 +137,13 @@ public class ProposalInviteService {
         ProposalSnapshotContent content = ProposalSnapshotFactory.read(snapshot);
 
         if (handle == null) {
+            // 닫은 공용 링크는 저절로 다시 열리지 않는다(68 계획 · AK-52) — [새 링크 만들기]로만 연다.
+            if (proposal.getPublicLinkClosedAt() != null) {
+                throw new BusinessException(ErrorCode.PROPOSAL_PUBLIC_LINK_CLOSED);
+            }
             ProposalInviteLink link = linkRepository.findFirstByProposalIdAndSnapshotIdAndKindAndStatus(proposal.getId(),
                     snapshot.getId(), InviteLinkKind.PUBLIC, InviteLinkStatus.OPEN)
                     .orElseGet(() -> linkRepository.save(ProposalInviteLink.publicLink(newCode(), proposal, snapshot.getId())));
-            proposal.reopenPublicLinks();
             return new InviteResult(link.getCode(), inviteUrls.of(link.getCode()), null, InviteLinkKind.PUBLIC, link, content, null);
         }
 
@@ -177,6 +180,22 @@ public class ProposalInviteService {
             link.close(InviteLinkClosedReason.PUBLIC_CLOSED, now);
         }
         proposal.closePublicLinks(now);
+    }
+
+    /**
+     * [새 링크 만들기](68 계획 · AK-52) — 남은 열린 공용 링크를 닫고 「닫음」 표시를 지운 뒤 새 코드의 공용 링크를 만든다. 예전 링크(이미 건넨
+     * PDF 의 QR)는 다시 열리지 않는다.
+     */
+    @Transactional
+    public InviteResult renewPublicLink(Market market, Long proposalId, LocalDateTime now) {
+        Proposal proposal = proposalService.getMine(market, proposalId);
+        for (ProposalInviteLink link : linkRepository.findByProposalIdAndKindAndStatus(proposal.getId(), InviteLinkKind.PUBLIC,
+                InviteLinkStatus.OPEN)) {
+            link.close(InviteLinkClosedReason.PUBLIC_CLOSED, now);
+        }
+        proposal.reopenPublicLinks();
+        linkRepository.flush();
+        return createInvite(market, proposalId, null, null, null, now);
     }
 
     /** 브랜드가 자기 링크의 PDF 를 받을 때 — 내 마켓 링크만. */

@@ -177,7 +177,13 @@ class AdminContractListIntegrationTest extends AdminContractTestSupport {
                     containsInAnyOrder("여름 수분 세럼 공구", "수분 토너 리뉴얼 공구", "수분 크림 겨울 공구")));
             list("tab", "CONCLUSION_PENDING").andExpect(jsonPath("$.content[*].title", contains("데일리 토너 공구")));
             list("tab", "CONCLUDED").andExpect(jsonPath("$.content[*].title", contains("글로우 크림 앵콜 공구")));
-            list("tab", "CLOSED").andExpect(jsonPath("$.content[*].status", containsInAnyOrder("DECLINED", "CANCELED")));
+            list("tab", "CLOSED").andExpect(jsonPath("$.content[*].status", containsInAnyOrder("DECLINED", "CANCELED")))
+                    // [68 AG-24] 끝난 이유 · 이름 — 성립 칸은 없다
+                    .andExpect(jsonPath("$.content[*].closeReason", containsInAnyOrder("DECLINED", "CANCELED")))
+                    .andExpect(jsonPath("$.content[*].closeReasonLabel", containsInAnyOrder("거절", "취소")))
+                    .andExpect(jsonPath("$.content[0].terminationRequested").value(false));
+            list("tab", "CONCLUDED").andExpect(jsonPath("$.content[0].closeReason").doesNotExist());
+            list("tab", "CLOSED", "sort", "RECENT_DESC").andExpect(status().isOk());
 
             // 탭에 없는 두 상태는 탭 값으로 받지 않는다.
             list("tab", "REVIEW_REJECTED").andExpect(status().isBadRequest());

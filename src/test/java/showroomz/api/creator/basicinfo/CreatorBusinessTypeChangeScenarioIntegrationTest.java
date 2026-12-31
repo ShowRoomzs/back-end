@@ -550,7 +550,7 @@ class CreatorBusinessTypeChangeScenarioIntegrationTest extends SettlementTestSup
                     "CREATOR_BUSINESS_REG_NUMBER|null|214-37-55120|true|false|REQUEST",
                     "LICENSE_COMPANY_REPRESENTATIVE|null|null|false|false|DOCUMENT",
                     "CREATOR_TAX_TYPE|null|일반과세자|true|false|REQUEST",
-                    "PAYOUT_METHOD|원천징수 3.3%|세금계산서 · 리워드 전액(부가세 포함)|true|false|DERIVED",
+                    "PAYOUT_METHOD|" + "원천징수 " + new showroomz.domain.settlement.service.WithholdingRateSchedule(new showroomz.global.config.properties.SettlementProperties()).labelOn(showroomz.global.utils.KstDates.today()) + "|세금계산서 · 리워드 전액(부가세 포함)|true|false|DERIVED",
                     "ACCOUNT_HOLDER|김지민|null|false|false|CHECK",
                     "SETTLEMENT_ACCOUNT|" + d.at("/diff/6/currentValue").asText() + "|null|false|false|LIVE");
             assertThat(d.at("/diff/6/currentValue").asText()).startsWith("국민은행 ");
@@ -589,8 +589,8 @@ class CreatorBusinessTypeChangeScenarioIntegrationTest extends SettlementTestSup
             assertThat(rows(d.get("diff"))).containsExactly(
                     "CREATOR_BUSINESS_TYPE|개인사업자|개인 (비사업자)|true|false|REQUEST",
                     "CREATOR_BUSINESS_REG_NUMBER|312-81-40177|폐업|true|false|DERIVED",
-                    "CREATOR_RESIDENT_NUMBER|null|950812-*******|true|false|REQUEST",
-                    "PAYOUT_METHOD|세금계산서 · 리워드 전액(부가세 포함)|원천징수 3.3%|true|false|DERIVED",
+                    "CREATOR_RESIDENT_NUMBER|null|등록됨|true|false|REQUEST",
+                    "PAYOUT_METHOD|세금계산서 · 리워드 전액(부가세 포함)|" + "원천징수 " + new showroomz.domain.settlement.service.WithholdingRateSchedule(new showroomz.global.config.properties.SettlementProperties()).labelOn(showroomz.global.utils.KstDates.today()) + "|true|false|DERIVED",
                     "ACCOUNT_HOLDER|김지민|null|false|false|CHECK",
                     "SETTLEMENT_ACCOUNT|" + d.at("/diff/5/currentValue").asText() + "|null|false|false|LIVE");
             assertThat(d.at("/holderCheck/rule").asText()).isEqualTo("REAL_NAME");
@@ -615,7 +615,12 @@ class CreatorBusinessTypeChangeScenarioIntegrationTest extends SettlementTestSup
             long born2000s = created(toIndividual(creatorToken, "010304-3234567"));
             assertThat(birthdayCheck(born2000s)).isEqualTo("MATCH");
             cancel(born2000s);
+            // AK-42 — 세기가 다른 번호는 저장하지 않는다. 대조가 MISMATCH 로 보이는 건 요청 뒤 본인인증이 바뀐 경우다.
+            toIndividual(creatorToken, "010304-1234567").andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("CREATOR_RESIDENT_NUMBER_BIRTHDAY_MISMATCH"));
+            jdbc.update("UPDATE creator SET birthday = '1901-03-04' WHERE creator_id = ?", creator.getId());
             long born1900s = created(toIndividual(creatorToken, "010304-1234567"));
+            jdbc.update("UPDATE creator SET birthday = '2001-03-04' WHERE creator_id = ?", creator.getId());
             assertThat(birthdayCheck(born1900s)).isEqualTo("MISMATCH");
 
             jdbc.update("UPDATE creator SET birthday = NULL WHERE creator_id = ?", creator.getId());
@@ -643,7 +648,7 @@ class CreatorBusinessTypeChangeScenarioIntegrationTest extends SettlementTestSup
             assertThat(d.at("/compareItems/1/value").asText()).isEqualTo("1995.**.**");
             assertThat(d.at("/compareItems/1/serverCheck").isMissingNode() || d.at("/compareItems/1/serverCheck").isNull()).isTrue();
             assertThat(d.at("/approvalImpact").isMissingNode() || d.at("/approvalImpact").isNull()).isTrue();
-            assertThat(d.at("/diff/2/requestedValue").asText()).isEqualTo("950812-*******");
+            assertThat(d.at("/diff/2/requestedValue").asText()).isEqualTo("등록됨");
             assertThat(d.at("/history").size()).isEqualTo(2);
             assertThat(d.at("/history/0/actorLabel").asText()).isEqualTo("쇼룸 스튜디오");
             assertThat(d.at("/history/1/event").asText()).isEqualTo("REJECTED");

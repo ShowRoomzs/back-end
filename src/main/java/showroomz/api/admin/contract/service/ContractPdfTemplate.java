@@ -32,15 +32,15 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * 계약서 생성본 HTML — 양식 v1.6(생성규격 v1.6 §4 치환 변수 · §5 분기 2종). 템플릿은 {@code templates/contracts/draft.html}.
+ * 계약서 생성본 HTML — 양식 v1.7(생성규격 v1.7 §4 치환 변수 · §5 분기 2종). 템플릿은 {@code templates/contracts/draft.html}.
  * 계약의 지연 로딩 값(상품 · 옵션 · 판매자 · 마켓 SNS)을 읽으므로 트랜잭션 안에서 부른다({@link ContractDraftGenerator#prepare}).
  */
 @Component
 @RequiredArgsConstructor
 public class ContractPdfTemplate {
     /** 양식 버전 — 생성본({@code contract_document.template_version})에 남고, 검토 대기 건의 옛 캐시를 무효화한다. 양식을 바꾸면 올린다. */
-    public static final String VERSION = "v1.6";
-    /** 계약서에 남으면 안 되는 작업용 글자(생성규격 v1.6 · AG-14 ④) — 하나라도 있으면 만들지 않는다. */
+    public static final String VERSION = "v1.7";
+    /** 계약서에 남으면 안 되는 작업용 글자(생성규격 v1.7 · AG-14 ④) — 하나라도 있으면 만들지 않는다. */
     private static final List<String> WORKING_MARKS = List.of("[미확정", "[미입력", "자문대기");
     private static final String SCOPE_IN_NOTE = "제28조 비고에 적은 대로";
     private static final String UNDECIDED = "따로 정하지 않음";

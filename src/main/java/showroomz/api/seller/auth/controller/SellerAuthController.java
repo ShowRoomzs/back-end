@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 import showroomz.api.app.auth.DTO.RefreshTokenRequest;
 import showroomz.api.app.auth.DTO.TokenResponse;
 import showroomz.api.seller.auth.DTO.SellerDto;
+import showroomz.api.seller.auth.DTO.SellerPasswordConfirmDto;
 import showroomz.api.seller.auth.DTO.SellerLoginRequest;
 import showroomz.api.seller.auth.DTO.SellerSignUpRequest;
 import showroomz.api.seller.auth.DTO.SellerCompleteRegistrationRequest;
@@ -31,7 +32,8 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class SellerAuthController implements SellerAuthControllerDocs {
 
-    private final SellerService sellerService; 
+    private final SellerService sellerService;
+    private final showroomz.api.seller.auth.service.SellerPasswordConfirmService passwordConfirmService;
 
     @Override
     @PostMapping("/signup")
@@ -100,5 +102,17 @@ public class SellerAuthController implements SellerAuthControllerDocs {
         // 3. SecurityContext 초기화 (로그인 상태 해제)
         SecurityContextHolder.clearContext();
         return ResponseEntity.ok(Map.of("message", "판매자 회원 탈퇴가 완료되었습니다."));
+    }
+
+    @Override
+    @PostMapping("/password-confirm")
+    public ResponseEntity<SellerPasswordConfirmDto.Response> confirmPassword(
+            @Valid @RequestBody SellerPasswordConfirmDto.Request request) {
+        Object principal = SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+        if (!(principal instanceof showroomz.api.app.auth.entity.UserPrincipal userPrincipal)) {
+            throw new showroomz.global.error.exception.BusinessException(
+                    showroomz.global.error.exception.ErrorCode.INVALID_AUTH_INFO);
+        }
+        return ResponseEntity.ok(passwordConfirmService.confirm(userPrincipal.getUsername(), request.password()));
     }
 }

@@ -1,7 +1,6 @@
 package showroomz.api.admin.settlement.docs;
 
 import java.time.LocalDate;
-import java.time.YearMonth;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -141,33 +140,6 @@ public interface AdminSettlementControllerDocs {
     })
     AdminSettlementDto.Summary summary();
 
-    @Operation(summary = "원천세 신고 자료 다운로드 (07a 툴바)",
-            description = """
-                    `month`(YYYY-MM)에 **인플루언서 몫 지급 완료**가 속한 비사업자 정산을 엑셀로 내려받습니다.
-
-                    **권한:** ADMIN
-
-                    **열** — 정산번호 · 공구 · 인플루언서 실명 · **주민등록번호(복호화)** · 지급액(차감 후 리워드) · 소득세 · 지방소득세 · 지급일 + 합계 행.
-
-                    - 주민등록번호는 이 파일에만 씁니다. 내려받을 때마다 **반출 기록**(운영자 · 월 · 행 수)을 남깁니다.
-                    - 지급이 없는 달은 헤더만 있는 파일입니다(404 가 아니다).
-                    - 사업자 정산은 들어가지 않습니다(원천징수 없음 — 세금계산서).
-                    """)
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "xlsx", content = @Content(mediaType = XLSX)),
-            @ApiResponse(responseCode = "400", description = "month 누락 · 형식 오류(YYYY-MM) (`INVALID_INPUT`)",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = {
-                            @ExampleObject(name = "누락", value = ERR_MONTH_REQUIRED),
-                            @ExampleObject(name = "형식", summary = "month=2026-9", value = ERR_INVALID_INPUT)
-                    })),
-            @ApiResponse(responseCode = "401", description = "인증 실패",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_UNAUTHORIZED))),
-            @ApiResponse(responseCode = "403", description = "관리자 권한 없음",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_FORBIDDEN)))
-    })
-    ResponseEntity<byte[]> withholdingReport(
-            @Parameter(description = "지급 월 YYYY-MM — 필수", example = "2026-09", required = true) YearMonth month,
-            @Parameter(hidden = true) UserPrincipal principal);
 
     @Operation(summary = "이슈 스레드의 정산 영향 (20b 이슈 패널)",
             description = """
@@ -348,6 +320,53 @@ public interface AdminSettlementControllerDocs {
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_STATEMENT_NOT_READY)))
     })
     ResponseEntity<byte[]> statement(@Parameter(description = "정산 id", example = "26", required = true) Long settlementId);
+
+    @Operation(summary = "지급 완료 처리(68 계획 · AI-4)", description = """
+            지급 실패 행(`FAILED`)을 운영자가 지급 완료로 닫는다 — 재지급 상한에 닿았거나 PG 관리자 화면 · 담당자를 통해 따로 보낸 경우.
+            보낸 날(오늘이나 그 전) · 참조번호(100자)를 적는다. 처리 이력에 「지급 완료 처리」로 남고, 인플루언서 몫이면 비사업자
+            원천징수영수증을 만든다(자동 지급 완료와 같다). 실패 행이 아니면 409 `SETTLEMENT_STATE_CHANGED`.
+
+            **권한:** ADMIN
+            """)
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "처리 — 정산 상세"),
+            @ApiResponse(responseCode = "400", description = "보낸 날이 미래 · 참조번호 없음"),
+            @ApiResponse(responseCode = "409", description = "SETTLEMENT_STATE_CHANGED — 실패 행이 아님")
+    })
+    AdminSettlementDto.Detail completePayoutManually(
+            @Parameter(description = "정산 id", example = "24", required = true) Long settlementId,
+            @Parameter(description = "수취자 행 id", example = "70", required = true) Long payoutId,
+            AdminSettlementDto.ManualPayoutRequest request,
+            @Parameter(hidden = true) UserPrincipal principal);
+
+    @Operation(summary = "반환 청구 — 청구 완료 처리(68 계획 · AI-5)", description = """
+            차감할 다음 정산이 없는 반환 청구(브랜드 측 `UNRECOVERABLE` 「청구 전」)에 청구한 날 · 방법을 남기면 `CLAIMED` 「입금 대기」.
+            인플루언서에게는 청구하지 않는다(인플루언서 측은 「청구 전」에 머문다). 상태가 다르면 409 `SETTLEMENT_STATE_CHANGED`.
+
+            **권한:** ADMIN
+            """)
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "처리"),
+            @ApiResponse(responseCode = "409", description = "SETTLEMENT_STATE_CHANGED")
+    })
+    ResponseEntity<Void> claimClawback(
+            @Parameter(description = "차감 번호", example = "CLW-0003", required = true) String clawbackNumber,
+            AdminSettlementDto.ClawbackClaimRequest request,
+            @Parameter(hidden = true) UserPrincipal principal);
+
+    @Operation(summary = "반환 청구 — 입금 완료 처리(68 계획 · AI-5)", description = """
+            `CLAIMED` 「입금 대기」에 입금된 날을 남기면 `RECOVERED` 「입금 완료」.
+
+            **권한:** ADMIN
+            """)
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "처리"),
+            @ApiResponse(responseCode = "409", description = "SETTLEMENT_STATE_CHANGED")
+    })
+    ResponseEntity<Void> recoverClawback(
+            @Parameter(description = "차감 번호", example = "CLW-0003", required = true) String clawbackNumber,
+            AdminSettlementDto.ClawbackRecoveredRequest request,
+            @Parameter(hidden = true) UserPrincipal principal);
 
     @Operation(summary = "재지급 (07b M3)",
             description = """

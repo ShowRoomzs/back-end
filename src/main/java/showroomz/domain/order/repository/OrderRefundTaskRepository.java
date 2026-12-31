@@ -20,6 +20,17 @@ import java.util.Optional;
  */
 public interface OrderRefundTaskRepository extends JpaRepository<OrderRefundTask, Long>, OrderRefundTaskRepositoryCustom {
 
+    /**
+     * 환불계좌 알림 대상(68 계획 · AH-32) — 송금 대기 ∧ 알림 3번 전 ∧ (아직 안 보냈거나 마지막 알림 + 7일 지남) ∧ 요청 뒤 계좌 문의가 없다.
+     */
+    @Query("SELECT t.id FROM OrderRefundTask t WHERE t.method = showroomz.domain.order.type.RefundMethod.BANK_TRANSFER "
+            + "AND t.status = showroomz.domain.order.type.RefundTaskStatus.PENDING AND t.accountNoticeCount < :maxNotices "
+            + "AND (t.accountLastNoticedAt IS NULL OR t.accountLastNoticedAt <= :cutoff) "
+            + "AND NOT EXISTS (SELECT q.id FROM OneToOneInquiry q WHERE q.refundTaskId = t.id "
+            + "    AND q.createdAt >= COALESCE(t.accountRequestedAt, t.createdAt)) ORDER BY t.id ASC")
+    List<Long> findAccountNoticeDue(@Param("cutoff") java.time.LocalDateTime cutoff, @Param("maxNotices") int maxNotices,
+                                    org.springframework.data.domain.Pageable page);
+
     /** 소비자 앱 「환불 처리 중」 판정(C10 설계서 1-2 · 2-4 #4) — 아직 돈이 나가지 않은 환불이 남은 배송 그룹. */
     @Query("SELECT DISTINCT t.deliveryGroup.id FROM OrderRefundTask t WHERE t.order.id IN :orderIds "
             + "AND t.status IN (showroomz.domain.order.type.RefundTaskStatus.PENDING, "

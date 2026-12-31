@@ -71,7 +71,7 @@ public class ClaimDisputeService {
         }
         List<OrderClaim> held = claimRepository.findByCollectionId(collectionId).stream()
                 .filter(claim -> claim.getStatus() == ClaimStatus.REJECT_HOLD).toList();
-        if (held.stream().anyMatch(claim -> claim.getDisputeInquiryId() != null)) {
+        if (held.stream().anyMatch(OrderClaim::isDisputeOpen)) {
             return;
         }
         int days = (int) Math.max(0, ChronoUnit.DAYS.between(KstDates.toKstDate(pausedAt), KstDates.toKstDate(now)));
@@ -80,6 +80,25 @@ public class ClaimDisputeService {
                 .filter(charge -> charge.isPending() && charge.getDueAt() != null && !charge.getDueAt().isBefore(pausedAt))
                 .forEach(charge -> charge.postponeDue(days));
         collection.resumeFromDispute();
+    }
+
+    /**
+     * 반려 유지 판정(68 계획 · AH-25) — 판정 전 이의만(먼저 한 판정만 받는다 · 조건부 UPDATE). 멈췄던 기한은 남은 날부터 다시 흐른다.
+     *
+     * @return 판정했으면 true — 이미 판정됐거나 이의가 없으면 false
+     */
+    @Transactional
+    public boolean keepRejection(OrderClaim claim, Long adminId, String reason, LocalDateTime now) {
+        Long collectionId = claim.getCollection().getId();
+        lock(collectionId);
+        if (claimRepository.decideDispute(claim.getId(), "REJECT_KEPT", reason, adminId, now) != 1) {
+            return false;
+        }
+        historyRepository.save(OrderClaimHistory.builder()
+                .claim(claim).eventType(ClaimEventType.DISPUTE_REJECT_KEPT).actorType(FulfillmentActorType.ADMIN)
+                .actorId(adminId).detail(reason).occurredAt(now).build());
+        resumeIfNoDispute(collectionId, now);
+        return true;
     }
 
     private OrderClaimCollection lock(Long collectionId) {

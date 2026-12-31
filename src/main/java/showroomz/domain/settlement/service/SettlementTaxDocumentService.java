@@ -46,7 +46,11 @@ import java.util.regex.Pattern;
 public class SettlementTaxDocumentService implements SettlementTaxDocumentHook {
 
     /** 국세청 승인번호 — 숫자 24자리 + 하이픈 2. */
-    private static final Pattern APPROVAL_NUMBER = Pattern.compile("^\\d{8}-\\d{8}-\\d{8}$");
+    /**
+     * 국세청 승인번호(AI-36 · 결정 7-42) — 24자리 · 앞 8자리는 작성일자 숫자, 뒤 16자리는 숫자나 영어 소문자. 하이픈은 있어도 없어도 받고,
+     * 대문자는 소문자로 바꿔 {@code XXXXXXXX-XXXXXXXX-XXXXXXXX} 로 저장한다.
+     */
+    private static final Pattern APPROVAL_NUMBER = Pattern.compile("^\\d{8}[0-9a-z]{16}$");
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("MM.dd");
 
     private final SettlementTaxDocumentRepository documentRepository;
@@ -473,11 +477,12 @@ public class SettlementTaxDocumentService implements SettlementTaxDocumentHook {
         return requireApprovalNumber(approvalNumber);
     }
 
-    private static String requireApprovalNumber(String approvalNumber) {
-        String number = approvalNumber == null ? "" : approvalNumber.trim();
-        if (!APPROVAL_NUMBER.matcher(number).matches()) {
+    static String requireApprovalNumber(String approvalNumber) {
+        String compact = approvalNumber == null ? ""
+                : approvalNumber.trim().replace("-", "").replace(" ", "").toLowerCase(java.util.Locale.ROOT);
+        if (!APPROVAL_NUMBER.matcher(compact).matches()) {
             throw new BusinessException(ErrorCode.SETTLEMENT_TAX_INVOICE_NUMBER_INVALID);
         }
-        return number;
+        return compact.substring(0, 8) + "-" + compact.substring(8, 16) + "-" + compact.substring(16);
     }
 }

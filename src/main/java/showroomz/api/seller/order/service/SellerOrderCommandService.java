@@ -78,6 +78,8 @@ public class SellerOrderCommandService {
     private static final DateTimeFormatter FILE_STAMP = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss");
 
     private final SellerOrderAccessGuard accessGuard;
+    private final showroomz.domain.order.service.OrderShipmentService shipmentService;
+    private final showroomz.domain.order.repository.OrderShipmentRepository shipmentRepository;
     private final SellerOrderQueryService queryService;
     private final OrderDeliveryGroupRepository deliveryGroupRepository;
     private final OrderProductRepository orderProductRepository;
@@ -193,7 +195,9 @@ public class SellerOrderCommandService {
             String address = (order.getAddress() == null ? "" : order.getAddress())
                     + (order.getDetailAddress() == null ? "" : " " + order.getDetailAddress());
             // 취소 항목은 발송하지 않는다 — 행에서도 상품정보 칸에서도 뺀다
-            List<OrderProduct> shipping = itemsByGroup.getOrDefault(group.getId(), List.of()).stream()
+            List<OrderProduct> allItems = itemsByGroup.getOrDefault(group.getId(), List.of()).stream()
+                    .sorted(java.util.Comparator.comparing(OrderProduct::getId)).toList();
+            List<OrderProduct> shipping = allItems.stream()
                     .filter(item -> item.getStatus() != OrderProductStatus.CANCELLED)
                     .toList();
             String productSummary = PurchaseOrderExcelWriter.productSummary(shipping.stream()
@@ -207,7 +211,9 @@ public class SellerOrderCommandService {
                         order.getAddress(), order.getDetailAddress(),
                         item.getProductName(), item.getOptionName(), item.getQuantity(), productSummary,
                         order.getDeliveryMemo(), row.groupBuyTitle(), row.paidAt(),
-                        item.getPrice() * item.getQuantity()));
+                        item.getPrice() * item.getQuantity(),
+                        showroomz.domain.order.service.OrderShipmentService.productOrderNumber(group.getSubOrderNumber(),
+                                allItems.indexOf(item) + 1)));
             }
         }
 
@@ -297,53 +303,175 @@ public class SellerOrderCommandService {
                         "송장번호 형식이 올바르지 않습니다. 다시 확인해 주세요."));
                 continue;
             }
-            if (deliveryGroupRepository.registerInvoice(row.deliveryGroupId(), scope.market().getId(), row.carrier(),
-                    trackingNumber, now) == 1) {
+            // 상품마다 다른 송장(AH-15) — 항목 번호를 비우면 보내지 않은 항목 전부. 남은 항목이 없을 때만 배송중이 된다.
+            var registration = shipmentService.register(row.deliveryGroupId(), scope.market().getId(), row.itemNos(),
+                    row.carrier(), trackingNumber, now,
+                    () -> deliveryGroupRepository.registerInvoice(row.deliveryGroupId(), scope.market().getId(),
+                            row.carrier(), trackingNumber, now));
+            if (registration.succeeded()) {
                 String detail = row.carrier().getLabel() + " " + trackingNumber
+                        + (registration.outcome() == showroomz.domain.order.service.OrderShipmentService.Outcome.PARTIAL
+                        || (row.itemNos() != null && !row.itemNos().isEmpty())
+                        ? " · 상품 " + registration.itemNos() : "")
                         + (validation == ValidationResult.UNAVAILABLE ? " · 형식 검증 생략(연동 전)" : "");
                 fulfillmentService.appendHistory(row.deliveryGroupId(), FulfillmentEventType.INVOICE_REGISTERED,
                         FulfillmentActorType.SELLER, scope.sellerId(), detail, now);
                 succeeded++;
-            } else {
+            } else if ("STATE_CHANGED".equals(registration.code())) {
                 skipped.add(skipReason(row.deliveryGroupId(), scope));
+            } else {
+                skipped.add(new BatchActionResponse.Skipped(row.deliveryGroupId(), registration.code(),
+                        registration.message()));
             }
         }
         return new BatchActionResponse(succeeded, skipped);
     }
 
-    /** 업로드 파싱·분류(E3) — <b>상태를 바꾸지 않는다.</b> 확정은 수기 입력과 같은 {@code registerShipments}다. */
+    /**
+     * 업로드 파싱·분류(E3) — <b>상태를 바꾸지 않는다.</b> 확정은 수기 입력과 같은 {@code registerShipments}다.
+     *
+     * <p>상품마다 다른 송장(68 계획 · AH-15 요청서 10번 · AH-16) — 주문번호 칸에 상품주문번호(하위주문번호-N)를 받는다. 주문번호(하위주문번호)만
+     * 있으면 보내지 않은 항목 전부다. 발주서가 항목마다 한 줄이라 택배사 파일에도 같은 주문이 여러 줄로 오므로 ① 같은 주문 · 같은 송장번호가
+     * 여러 줄이면 하나로 합치고 ② 같은 주문번호에 송장번호가 여러 개면 그 줄을 모두 빼며 ③ 상품주문번호로 적은 줄은 항목마다 받는다.
+     */
     @Transactional(readOnly = true)
     public ShipmentParseResponse parseShipments(String sellerEmail, MultipartFile file) {
         SellerScope scope = accessGuard.resolve(sellerEmail);
-        List<ShipmentExcelParser.RawRow> rawRows;
+        ShipmentExcelParser.Parsed parsed;
         try {
-            rawRows = excelParser.parse(file.getInputStream(), orderProperties.getShipmentUploadMaxRows());
+            parsed = excelParser.parseFile(file.getInputStream(), orderProperties.getShipmentUploadMaxRows());
         } catch (IOException e) {
             throw new BusinessException(ErrorCode.SHIPMENT_FILE_INVALID);
         }
+        List<ShipmentExcelParser.RawRow> rawRows = parsed.rows();
+        List<ItemTarget> targets = rawRows.stream().map(raw -> ItemTarget.of(raw.orderNumber())).toList();
+        List<ShipmentExcelParser.RawRow> lookups = new ArrayList<>();
+        for (int k = 0; k < rawRows.size(); k++) {
+            ShipmentExcelParser.RawRow raw = rawRows.get(k);
+            lookups.add(new ShipmentExcelParser.RawRow(raw.rowNumber(), targets.get(k).orderKey(), raw.carrierText(),
+                    raw.trackingNumber()));
+        }
 
-        Map<String, List<OrderDeliveryGroup>> byOrderNumber = groupByOrderNumber(scope, rawRows);
-        Map<String, OrderDeliveryGroup> bySubOrderNumber = groupBySubOrderNumber(scope, rawRows);
-        Map<String, OrderDeliveryGroup> activeInvoices = activeInvoiceOwners(rawRows);
+        Map<String, List<OrderDeliveryGroup>> byOrderNumber = groupByOrderNumber(scope, lookups);
+        Map<String, OrderDeliveryGroup> bySubOrderNumber = groupBySubOrderNumber(scope, lookups);
+        Map<String, OrderDeliveryGroup> activeInvoices = activeInvoiceOwners(lookups);
         Set<Long> pendingCancelIds = pendingCancelIds(byOrderNumber, bySubOrderNumber);
+        Set<Long> groupIds = new HashSet<>();
+        byOrderNumber.values().forEach(list -> list.forEach(g -> groupIds.add(g.getId())));
+        bySubOrderNumber.values().forEach(g -> groupIds.add(g.getId()));
+        Map<Long, List<OrderProduct>> itemsByGroup = groupIds.isEmpty() ? Map.of()
+                : orderProductRepository.findByDeliveryGroupIds(groupIds).stream()
+                .collect(Collectors.groupingBy(item -> item.getDeliveryGroup().getId()));
 
-        Set<String> seenInFile = new HashSet<>();
-        Set<Long> seenGroups = new HashSet<>();
+        // 주문번호로 적은 줄의 송장번호 — 한 주문에 둘 이상이면 그 줄을 모두 뺀다(②).
+        Map<Long, Set<String>> wholeOrderInvoices = new HashMap<>();
+        for (int k = 0; k < lookups.size(); k++) {
+            if (targets.get(k).itemNo() != null) {
+                continue;
+            }
+            OrderDeliveryGroup group = resolveGroup(lookups.get(k), byOrderNumber, bySubOrderNumber);
+            String tn = normalize(lookups.get(k).trackingNumber());
+            if (group != null && !tn.isEmpty()) {
+                wholeOrderInvoices.computeIfAbsent(group.getId(), x -> new HashSet<>()).add(tn);
+            }
+        }
+
+        UploadState state = new UploadState();
         List<ShipmentParseResponse.Row> rows = new ArrayList<>();
         int valid = 0;
-        for (ShipmentExcelParser.RawRow raw : rawRows) {
-            ShipmentParseResponse.Row parsed = classify(scope, raw, byOrderNumber, bySubOrderNumber, activeInvoices,
-                    pendingCancelIds, seenInFile, seenGroups);
-            if (parsed.valid()) {
+        int merged = 0;
+        for (int k = 0; k < lookups.size(); k++) {
+            ShipmentParseResponse.Row parsedRow = classify(scope, rawRows.get(k), lookups.get(k), targets.get(k),
+                    byOrderNumber, bySubOrderNumber, activeInvoices, pendingCancelIds, itemsByGroup, wholeOrderInvoices,
+                    state);
+            if (parsedRow == null) {
+                merged++; // ① 같은 주문 · 같은 송장 — 하나로 합쳤다
+                continue;
+            }
+            if (parsedRow.valid()) {
                 valid++;
             }
-            rows.add(parsed);
+            rows.add(parsedRow);
         }
-        return new ShipmentParseResponse(rows.size(), valid, rows);
+        return new ShipmentParseResponse(rows.size(), valid, rows, parsed.blankSkipped(), merged);
     }
 
-    public byte[] shipmentTemplate() {
-        return excelParser.template();
+    /** 주문번호 칸의 값 — 상품주문번호(하위주문번호-N)면 항목 번호를 떼어 낸다. */
+    record ItemTarget(String orderKey, Integer itemNo) {
+        static ItemTarget of(String text) {
+            if (text == null) {
+                return new ItemTarget("", null);
+            }
+            String[] parts = text.split("-");
+            // 주문번호 YYYYMMDD-NNNNNN(2) · 하위주문번호 +-NN(3) · 상품주문번호 +-N(4)
+            if (parts.length >= 4 && parts[parts.length - 1].matches("\\d{1,3}")) {
+                int cut = text.lastIndexOf('-');
+                return new ItemTarget(text.substring(0, cut), Integer.parseInt(parts[parts.length - 1]));
+            }
+            return new ItemTarget(text, null);
+        }
+    }
+
+    /** 한 파일 안에서 본 것 — 송장 → 하위주문, 항목, 주문번호 줄. */
+    private static final class UploadState {
+        final Map<String, Long> invoiceOwners = new HashMap<>();
+        final Set<String> seenItems = new HashSet<>();
+        final Set<Long> wholeOrderSeen = new HashSet<>();
+    }
+
+    private OrderDeliveryGroup resolveGroup(ShipmentExcelParser.RawRow lookup,
+                                            Map<String, List<OrderDeliveryGroup>> byOrderNumber,
+                                            Map<String, OrderDeliveryGroup> bySubOrderNumber) {
+        if (SUB_ORDER_PATTERN.matcher(lookup.orderNumber()).matches()) {
+            return bySubOrderNumber.get(lookup.orderNumber());
+        }
+        List<OrderDeliveryGroup> candidates = byOrderNumber.getOrDefault(lookup.orderNumber(), List.of());
+        return candidates.size() == 1 ? candidates.get(0) : null;
+    }
+
+    /** 양식 최대 행(AH-16). */
+    static final int SHIPMENT_TEMPLATE_MAX_ROWS = 1_000;
+
+    /** 송장 입력 양식(AH-16 ①) — 보낼 상품이 적힌 7칸 엑셀. */
+    @Transactional(readOnly = true)
+    public byte[] shipmentTemplate(String sellerEmail) {
+        SellerScope scope = accessGuard.resolve(sellerEmail);
+        List<ShipmentExcelParser.TemplateRow> rows = templateRows(scope);
+        List<String> carriers = Arrays.stream(DeliveryCarrier.values()).filter(DeliveryCarrier::isSelectable)
+                .map(DeliveryCarrier::getLabel).toList();
+        return excelParser.template(rows.subList(0, Math.min(rows.size(), SHIPMENT_TEMPLATE_MAX_ROWS)), carriers);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Integer> shipmentTemplateCount(String sellerEmail) {
+        int count = templateRows(accessGuard.resolve(sellerEmail)).size();
+        return Map.of("itemCount", count, "includedCount", Math.min(count, SHIPMENT_TEMPLATE_MAX_ROWS));
+    }
+
+    /** 상품준비중 하위주문의 보내지 않은 항목 — 취소 요청 중 제외 · 발송 기한 빠른 순. */
+    private List<ShipmentExcelParser.TemplateRow> templateRows(SellerScope scope) {
+        List<OrderDeliveryGroup> groups = deliveryGroupRepository.findShippableForTemplate(scope.market().getId());
+        if (groups.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, List<OrderProduct>> itemsByGroup = orderProductRepository.findByDeliveryGroupIds(
+                        groups.stream().map(OrderDeliveryGroup::getId).toList()).stream()
+                .collect(Collectors.groupingBy(item -> item.getDeliveryGroup().getId()));
+        List<ShipmentExcelParser.TemplateRow> rows = new ArrayList<>();
+        for (OrderDeliveryGroup group : groups) {
+            List<OrderProduct> items = itemsByGroup.getOrDefault(group.getId(), List.of()).stream()
+                    .sorted(java.util.Comparator.comparing(OrderProduct::getId)).toList();
+            for (int k = 0; k < items.size(); k++) {
+                OrderProduct item = items.get(k);
+                if (item.isCancelled() || item.isShipped()) {
+                    continue;
+                }
+                rows.add(new ShipmentExcelParser.TemplateRow(
+                        showroomz.domain.order.service.OrderShipmentService.productOrderNumber(group.getSubOrderNumber(), k + 1),
+                        group.getOrder().getRecipientName(), item.getProductName(), item.getOptionName(), item.getQuantity()));
+            }
+        }
+        return rows;
     }
 
     /** 송장 수정(§34-6) — 배송중만 · 수정 이력 기록. {@code shipped_at}은 유지된다(발송기한 판정값). */
@@ -367,13 +495,41 @@ public class SellerOrderCommandService {
         String before = (group.getCarrier() == null ? "" : group.getCarrier().getLabel() + " ")
                 + (group.getTrackingNumber() == null ? "" : group.getTrackingNumber());
         boolean stalled = group.getTrackingAlert() == showroomz.domain.order.type.TrackingAlert.STALLED;
-        if (deliveryGroupRepository.updateInvoice(deliveryGroupId, scope.market().getId(), request.carrier(),
-                trackingNumber) != 1) {
-            throw new BusinessException(ErrorCode.ORDER_STATE_CHANGED);
+        List<showroomz.domain.order.entity.OrderShipment> shipments = shipmentRepository.findByDeliveryGroupId(deliveryGroupId);
+        boolean whole = request.shipmentId() == null && (request.itemNos() == null || request.itemNos().isEmpty())
+                && shipments.size() <= 1 && group.getFulfillmentStatus() == FulfillmentStatus.SHIPPING;
+        String after = request.carrier().getLabel() + " " + trackingNumber;
+        if (whole) {
+            if (deliveryGroupRepository.updateInvoice(deliveryGroupId, scope.market().getId(), request.carrier(),
+                    trackingNumber) != 1) {
+                throw new BusinessException(ErrorCode.ORDER_STATE_CHANGED);
+            }
+            shipments.forEach(s -> {
+                s.changeInvoice(request.carrier(), trackingNumber);
+                shipmentRepository.save(s);
+            });
+        } else {
+            // 송장이 여러 장이거나 일부만 보낸 하위주문 — 그 송장(또는 고른 항목)만 고친다(AH-15 · 요청서 8번).
+            // 상품준비중은 이미 보낸 송장이 있을 때만(일부 발송) — 하나도 안 보냈으면 고칠 송장이 없다.
+            if ((group.getFulfillmentStatus() != FulfillmentStatus.SHIPPING
+                    && group.getFulfillmentStatus() != FulfillmentStatus.PREPARING)
+                    || (group.getFulfillmentStatus() == FulfillmentStatus.PREPARING && shipments.isEmpty())) {
+                throw new BusinessException(ErrorCode.ORDER_STATE_CHANGED);
+            }
+            try {
+                var change = shipmentService.change(group, request.shipmentId(), request.itemNos(), request.carrier(),
+                        trackingNumber, now);
+                before = change.before();
+                after = change.after();
+            } catch (IllegalArgumentException e) {
+                throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE, "ITEM_NOT_IN_SHIPMENT".equals(e.getMessage())
+                        ? "이 송장에 없는 상품이에요." : "고칠 송장을 골라 주세요.");
+            } catch (IllegalStateException e) {
+                throw new BusinessException(ErrorCode.ORDER_STATE_CHANGED, "이미 도착한 송장은 고칠 수 없어요.");
+            }
         }
         fulfillmentService.appendHistory(deliveryGroupId, FulfillmentEventType.INVOICE_UPDATED,
-                FulfillmentActorType.SELLER, scope.sellerId(),
-                before.trim() + " → " + request.carrier().getLabel() + " " + trackingNumber, now);
+                FulfillmentActorType.SELLER, scope.sellerId(), before.trim() + " → " + after, now);
         if (stalled) {
             // 추적 정지 건의 새 송장 — 소비자 재발송 선택의 처리다(1021 기-15). 선택은 이력으로 남긴다.
             fulfillmentService.appendHistory(deliveryGroupId, FulfillmentEventType.RESHIPPED_AFTER_STALL,
@@ -491,9 +647,19 @@ public class SellerOrderCommandService {
 
     /** 전역 송장 중복(§34-5 ③) — 종결 전 상태에서 같은 (택배사, 번호)를 쓰는 다른 하위주문. */
     private OrderDeliveryGroup findDuplicate(DeliveryCarrier carrier, String trackingNumber, Long selfId) {
-        return deliveryGroupRepository.findActiveByInvoice(carrier, trackingNumber,
+        OrderDeliveryGroup byGroup = deliveryGroupRepository.findActiveByInvoice(carrier, trackingNumber,
                         FulfillmentStatus.INVOICE_ACTIVE).stream()
                 .filter(g -> !g.getId().equals(selfId))
+                .findFirst()
+                .orElse(null);
+        if (byGroup != null) {
+            return byGroup;
+        }
+        // 일부만 보낸 하위주문의 송장(AH-15 · 요청서 9번) — 하위주문 송장 칸에는 아직 없다.
+        return shipmentRepository.findOthersByInvoice(carrier, trackingNumber, selfId).stream()
+                .filter(s -> !s.isDelivered())
+                .map(s -> deliveryGroupRepository.findById(s.getDeliveryGroupId()).orElse(null))
+                .filter(g -> g != null && g.getFulfillmentStatus() == FulfillmentStatus.PREPARING)
                 .findFirst()
                 .orElse(null);
     }
@@ -599,21 +765,24 @@ public class SellerOrderCommandService {
                 .collect(Collectors.toSet());
     }
 
+    /** @return 정상 · 오류 줄 — 앞줄과 합친 줄이면 null */
     private ShipmentParseResponse.Row classify(SellerScope scope, ShipmentExcelParser.RawRow raw,
+                                               ShipmentExcelParser.RawRow lookup, ItemTarget target,
                                                Map<String, List<OrderDeliveryGroup>> byOrderNumber,
                                                Map<String, OrderDeliveryGroup> bySubOrderNumber,
                                                Map<String, OrderDeliveryGroup> activeInvoices,
                                                Set<Long> pendingCancelIds,
-                                               Set<String> seenInFile,
-                                               Set<Long> seenGroups) {
+                                               Map<Long, List<OrderProduct>> itemsByGroup,
+                                               Map<Long, Set<String>> wholeOrderInvoices,
+                                               UploadState state) {
         String trackingNumber = normalize(raw.trackingNumber());
         DeliveryCarrier carrier = raw.carrierText().isEmpty() ? null : DeliveryCarrier.fromLabel(raw.carrierText());
 
         OrderDeliveryGroup group;
-        if (SUB_ORDER_PATTERN.matcher(raw.orderNumber()).matches()) {
-            group = bySubOrderNumber.get(raw.orderNumber());
+        if (SUB_ORDER_PATTERN.matcher(lookup.orderNumber()).matches()) {
+            group = bySubOrderNumber.get(lookup.orderNumber());
         } else {
-            List<OrderDeliveryGroup> candidates = byOrderNumber.getOrDefault(raw.orderNumber(), List.of());
+            List<OrderDeliveryGroup> candidates = byOrderNumber.getOrDefault(lookup.orderNumber(), List.of());
             if (candidates.size() > 1) {
                 return error(raw, carrier, trackingNumber, "AMBIGUOUS_ORDER",
                         "하위주문이 여러 건입니다. 하위주문번호로 입력해 주세요.");
@@ -627,7 +796,6 @@ public class SellerOrderCommandService {
             return error(raw, carrier, trackingNumber, "TRACKING_REQUIRED", "송장번호가 없습니다.");
         }
         // 택배사 칸이 비면 carrier: null 로 통과시킨다 — 「채우기」 뒤 목록 셀(택배사 일괄 적용)에서 고르고 확정한다.
-        // 미선택 차단은 확정 단계(FE ② · POST /shipments 의 @NotNull)의 몫이다.
         if (!raw.carrierText().isEmpty() && (carrier == null || !carrier.isSelectable())) {
             return error(raw, null, trackingNumber, "CARRIER_INVALID",
                     "지원하지 않는 택배사입니다. 목록의 택배사로 입력해 주세요.");
@@ -639,39 +807,67 @@ public class SellerOrderCommandService {
                         "신규(준비 대기) 주문 · 준비 시작 전이라 송장을 등록할 수 없습니다.");
             }
             case SHIPPING, RETURNING, DELIVERED, CONFIRMED -> {
-                return error(raw, carrier, trackingNumber, "ALREADY_SHIPPED", "이미 배송중인 주문입니다.");
+                return error(raw, carrier, trackingNumber, "ALREADY_SHIPPED", "이미 배송중인 상품이에요.");
             }
             case CANCELLED, PENDING -> {
-                return error(raw, carrier, trackingNumber, "STATE_INVALID", "송장을 등록할 수 없는 상태입니다.");
+                return error(raw, carrier, trackingNumber, "STATE_INVALID", "취소된 주문이에요.");
             }
             case PREPARING -> { /* 정상 */ }
         }
         if (pendingCancelIds.contains(group.getId())) {
             return error(raw, carrier, trackingNumber, "CANCEL_REQUEST_PENDING",
-                    "검토 중인 취소 요청이 있는 주문입니다.");
+                    "취소 요청 중이에요. 취소 요청 탭에서 먼저 처리해 주세요.");
         }
         String invoiceKey = (carrier == null ? "" : carrier.name()) + ":" + trackingNumber;
         OrderDeliveryGroup owner = activeInvoices.get(invoiceKey);
         if (owner != null && !owner.getOrder().getOrderNumber().equals(group.getOrder().getOrderNumber())) {
             return error(raw, carrier, trackingNumber, "INVOICE_DUPLICATE", duplicateMessage(owner, scope));
         }
-        // 같은 하위주문이 두 번 — 둘 다 정상으로 내려가면 확정에서 하나가 「상태 변경」으로 빠져 원인을 알 수 없다.
-        if (seenGroups.contains(group.getId())) {
-            return error(raw, carrier, trackingNumber, "ORDER_DUPLICATE_IN_FILE",
-                    "파일 안에서 같은 주문이 두 번 입력되었습니다.");
-        }
-        if (!seenInFile.add(invoiceKey)) {
+        Long invoiceOwner = state.invoiceOwners.get(trackingNumber);
+        if (invoiceOwner != null && !invoiceOwner.equals(group.getId())) {
             return error(raw, carrier, trackingNumber, "INVOICE_DUPLICATE", "파일 안에서 중복된 송장번호입니다.");
         }
-        seenGroups.add(group.getId());
+        List<OrderProduct> items = itemsByGroup.getOrDefault(group.getId(), List.of()).stream()
+                .sorted(java.util.Comparator.comparing(OrderProduct::getId)).toList();
+        List<Integer> itemNos = null;
+        if (target.itemNo() == null) {
+            // ② 한 주문에 송장번호가 둘 이상 — 어느 상품인지 모른다.
+            if (wholeOrderInvoices.getOrDefault(group.getId(), Set.of()).size() > 1) {
+                return error(raw, carrier, trackingNumber, "MULTIPLE_INVOICES",
+                        "한 주문에 송장번호가 2개예요. 상품주문번호로 적어 주세요.");
+            }
+            if (!state.wholeOrderSeen.add(group.getId())) {
+                return null; // ① 같은 주문 · 같은 송장 — 앞줄과 합친다
+            }
+        } else {
+            int no = target.itemNo();
+            if (no < 1 || no > items.size()) {
+                return error(raw, carrier, trackingNumber, "ITEM_NOT_IN_ORDER", "이 주문에 없는 상품이에요.");
+            }
+            OrderProduct item = items.get(no - 1);
+            if (item.isCancelled()) {
+                return error(raw, carrier, trackingNumber, "ITEM_CANCELLED", "취소된 주문이에요.");
+            }
+            if (item.isShipped()) {
+                return error(raw, carrier, trackingNumber, "ALREADY_SHIPPED", "이미 배송중인 상품이에요.");
+            }
+            if (!state.seenItems.add(group.getId() + ":" + no)) {
+                return error(raw, carrier, trackingNumber, "ORDER_DUPLICATE_IN_FILE",
+                        "파일 안에서 같은 상품이 두 번 입력되었습니다.");
+            }
+            itemNos = List.of(no);
+        }
+        state.invoiceOwners.put(trackingNumber, group.getId());
         return new ShipmentParseResponse.Row(raw.rowNumber(), group.getOrder().getOrderNumber(),
-                group.getSubOrderNumber(), group.getId(), carrier, trackingNumber, true, null, null);
+                group.getSubOrderNumber(), group.getId(), carrier, trackingNumber, true, null, null, itemNos,
+                itemNos == null ? null : showroomz.domain.order.service.OrderShipmentService.productOrderNumber(
+                        group.getSubOrderNumber(), itemNos.get(0)));
     }
 
     private ShipmentParseResponse.Row error(ShipmentExcelParser.RawRow raw, DeliveryCarrier carrier,
                                             String trackingNumber, String code, String message) {
         return new ShipmentParseResponse.Row(raw.rowNumber(), raw.orderNumber(), null, null, carrier, trackingNumber,
-                false, code, message);
+                false, code, message, null, null);
     }
 
     private String normalize(String trackingNumber) {

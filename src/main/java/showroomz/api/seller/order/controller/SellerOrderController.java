@@ -121,7 +121,15 @@ public class SellerOrderController implements SellerOrderControllerDocs {
     @Override
     @GetMapping("/shipments/template")
     public ResponseEntity<byte[]> shipmentTemplate() {
-        return excelResponse(commandService.shipmentTemplate(), "송장_업로드_양식.xlsx");
+        return excelResponse(commandService.shipmentTemplate(getCurrentSellerEmail()),
+                "송장입력_" + java.time.format.DateTimeFormatter.BASIC_ISO_DATE.format(
+                        showroomz.global.utils.KstDates.today()) + ".xlsx");
+    }
+
+    @Override
+    @GetMapping("/shipments/template/count")
+    public ResponseEntity<java.util.Map<String, Integer>> shipmentTemplateCount() {
+        return ResponseEntity.ok(commandService.shipmentTemplateCount(getCurrentSellerEmail()));
     }
 
     @Override

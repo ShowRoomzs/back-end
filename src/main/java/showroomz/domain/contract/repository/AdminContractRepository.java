@@ -43,6 +43,7 @@ public class AdminContractRepository {
                     : queue == AdminContractQueue.REVIEW ? c.reviewRequestedAt.asc()
                     : sort == AdminContractSort.CREATED_DESC ? c.createdAt.desc()
                     : sort == AdminContractSort.START_AT_ASC ? c.groupBuyStartAt.asc().nullsLast()
+                    : sort == AdminContractSort.RECENT_DESC ? c.closedAt.coalesce(c.establishedAt, c.createdAt).desc()
                     : c.reviewRequestedAt.asc();
             query.orderBy(order, c.id.asc());
         }

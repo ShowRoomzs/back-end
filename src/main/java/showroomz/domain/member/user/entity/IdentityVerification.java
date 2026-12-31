@@ -99,6 +99,10 @@ public class IdentityVerification {
     @Column(name = "expires_at", nullable = false)
     private LocalDateTime expiresAt;
 
+    /** 어디서 왔는가 — STUDIO(쇼룸 스튜디오 로그인에서 이어진 가입 · AF-61) · null = 소비자 앱. */
+    @Column(name = "origin", length = 20)
+    private String origin;
+
     private IdentityVerification(String id, Long userId, IdentityVerificationPurpose purpose, String channelKey,
                                  LocalDateTime requestedAt, LocalDateTime expiresAt) {
         this.id = id;
@@ -113,6 +117,16 @@ public class IdentityVerification {
     public static IdentityVerification ready(String id, Long userId, IdentityVerificationPurpose purpose, String channelKey,
                                              LocalDateTime requestedAt, LocalDateTime expiresAt) {
         return new IdentityVerification(id, userId, purpose, channelKey, requestedAt, expiresAt);
+    }
+
+    public static final String ORIGIN_STUDIO = "STUDIO";
+
+    public void markOrigin(String origin) {
+        this.origin = origin == null || origin.isBlank() ? null : origin.strip().toUpperCase();
+    }
+
+    public boolean fromStudio() {
+        return ORIGIN_STUDIO.equals(origin);
     }
 
     public boolean isOwnedBy(Long userId) {

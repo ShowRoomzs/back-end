@@ -54,7 +54,8 @@ public class SellerSettlementBlocks {
                 new SettlementPartyDto.AmountCount(s.getReturnDeductionFeeAmount(), s.getReturnDeductionCount()),
                 new SettlementPartyDto.AmountCount(s.getFreightAdjustmentAmount(), s.getFreightAdjustmentCount()),
                 s.getBrandPayoutBeforeClawback(), clawbacksOf(s),
-                s.getBrandClawbackAmount(), s.getBrandPayoutAmount());
+                s.getBrandClawbackAmount(), s.getBrandPayoutAmount(), s.getWithholdingAmount(),
+                s.getBrandDepositAmount());
     }
 
     /** 조정 내역(D4) — 협의가 없으면 null. */

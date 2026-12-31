@@ -41,6 +41,8 @@ public enum ClaimEventType {
     DISPUTE_WITHDRAWN("소비자 이의 취소"),
     /** 반려에 대한 소비자 이의를 운영자가 인용 — 운영자 사유 환불로 종결(어드민 06b B2 · 1009 기획 수정본 8-3). */
     DISPUTE_ACCEPTED("반려 이의 인용 · 운영자 사유 환불"),
+    /** 반려 유지 판정(68 계획 · AH-25) — 판정 사유는 1:1 문의 답변으로 나간다. */
+    DISPUTE_REJECT_KEPT("반려 이의 · 반려 유지"),
     /** 검수 지연 자동 알림 N회 무응답 — 운영자가 운영자 사유 환불로 종결(41 보고 4번 · 어드민 06b). */
     INSPECTION_UNANSWERED("검수 무응답 · 운영자 사유 환불");
 

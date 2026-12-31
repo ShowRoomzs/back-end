@@ -52,6 +52,49 @@ public class AdminSettlementCommandService {
     private final PersonalDataCipher cipher;
     private final SettlementProperties properties;
     private final SettlementTaxDocumentService taxDocumentService;
+    private final showroomz.domain.settlement.service.SettlementPayoutGroupService payoutGroupService;
+    private final showroomz.domain.settlement.repository.SettlementClawbackRepository clawbackRepository;
+
+    /** [청구 완료 처리](68 계획 · AI-5) — 브랜드 측 「청구 전」만. 인플루언서에게는 청구하지 않는다. */
+    @Transactional
+    public void claimClawback(String clawbackNumber, AdminSettlementDto.ClawbackClaimRequest request, Long operatorId) {
+        operators.operatorName(operatorId);
+        if (request.claimedOn().isAfter(KstDates.today())) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE, "청구한 날은 오늘이나 그 전이어야 해요.");
+        }
+        if (clawbackRepository.markClaimed(clawbackNumber, request.claimedOn(), request.method().trim(), operatorId,
+                LocalDateTime.now()) == 0) {
+            throw new BusinessException(ErrorCode.SETTLEMENT_STATE_CHANGED);
+        }
+    }
+
+    /** [입금 완료 처리](68 계획 · AI-5) — 「입금 대기」만. */
+    @Transactional
+    public void recoverClawback(String clawbackNumber, AdminSettlementDto.ClawbackRecoveredRequest request, Long operatorId) {
+        operators.operatorName(operatorId);
+        if (request.depositedOn().isAfter(KstDates.today())) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE, "입금된 날은 오늘이나 그 전이어야 해요.");
+        }
+        if (clawbackRepository.markRecovered(clawbackNumber, request.depositedOn(), operatorId) == 0) {
+            throw new BusinessException(ErrorCode.SETTLEMENT_STATE_CHANGED);
+        }
+    }
+
+    /** [지급 완료 처리](68 계획 · AI-4) — 실패 행만 · 보낸 날은 오늘 이전 · 참조번호 필수. */
+    @Transactional
+    public void completePayoutManually(Long settlementId, Long payoutId, AdminSettlementDto.ManualPayoutRequest request,
+                                       Long operatorId) {
+        operators.operatorName(operatorId);
+        settlementRepository.findForUpdate(settlementId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.SETTLEMENT_NOT_FOUND));
+        if (request.remittedOn().isAfter(KstDates.today())) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE, "보낸 날은 오늘이나 그 전이어야 해요.");
+        }
+        if (!payoutGroupService.completeManually(settlementId, payoutId, request.remittedOn(), request.reference().trim(),
+                operatorId, LocalDateTime.now())) {
+            throw new BusinessException(ErrorCode.SETTLEMENT_STATE_CHANGED);
+        }
+    }
 
     /**
      * M3 재지급 — FAILED 행을 오늘 예정으로 되돌리고(횟수 + 1 · 계좌 재스냅샷) 정산을 지급 예정으로 재파생한다. 지시는 커밋 뒤 바로

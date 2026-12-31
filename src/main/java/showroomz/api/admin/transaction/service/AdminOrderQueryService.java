@@ -83,6 +83,7 @@ public class AdminOrderQueryService {
     private static final DateTimeFormatter MONTH_DAY = DateTimeFormatter.ofPattern("MM.dd");
 
     private final OrderRepository orderRepository;
+    private final showroomz.domain.order.service.OrderShipmentService shipmentService;
     private final OrderDeliveryGroupRepository deliveryGroupRepository;
     private final OrderProductRepository orderProductRepository;
     private final OrderCancelRequestRepository cancelRequestRepository;
@@ -97,7 +98,6 @@ public class AdminOrderQueryService {
     private final DeliveryTrackingEventRepository trackingEventRepository;
     private final OrderProperties orderProperties;
     private final ActOnBehalfPolicy actOnBehalfPolicy;
-    private final StalledPolicy stalledPolicy;
     private final OperatorRefundLimit refundLimit;
     private final OrderSettlementReader settlementReader;
 
@@ -136,7 +136,7 @@ public class AdminOrderQueryService {
             int attention = (int) entities.stream()
                     .filter(group -> needsAttention(group, pendingGroupIds.contains(group.getId()), now)).count();
             return new AdminOrderDto.ListItem(order.getId(), order.getOrderNumber(), order.getPaidAt(),
-                    AdminMemberMasker.maskName(order.getRecipientName()), order.getTotalAmount(), groups, attention);
+                    order.getRecipientName(), order.getTotalAmount(), groups, attention);
         }).toList();
         return PageResponse.of(new PageImpl<>(rows, pageable, ids.getTotalElements()));
     }
@@ -203,8 +203,8 @@ public class AdminOrderQueryService {
         return new AdminOrderDto.DetailResponse(
                 order.getId(), order.getOrderNumber(), order.getStatus().name(), order.getPaidAt(),
                 new AdminOrderDto.Consumer(user == null ? null : user.getId(),
-                        user == null ? null : AdminMemberMasker.maskWriterName(user.getName(), user.getNickname())),
-                new AdminOrderDto.Recipient(AdminMemberMasker.maskName(order.getRecipientName()),
+                        user == null ? null : AdminMemberMasker.writerName(user.getName(), user.getNickname())),
+                new AdminOrderDto.Recipient(order.getRecipientName(),
                         AdminMemberMasker.maskPhone(order.getRecipientPhone()),
                         AdminMemberMasker.maskAddressToDistrict(order.getAddress()), order.getDeliveryMemo()),
                 payment,
@@ -258,7 +258,7 @@ public class AdminOrderQueryService {
         FulfillmentStatus status = group.getFulfillmentStatus();
         Issue issue = issue(group, now);
         return new AdminOrderDto.GroupSummary(group.getId(), group.getSubOrderNumber(), group.getMarketName(), status,
-                status.getLabel(), status.getTone(), group.getTrackingAlert(),
+                status.getAdminLabel(), status.getAdminTone(), group.getTrackingAlert(),
                 group.getTrackingAlert() == null ? null : group.getTrackingAlert().getLabel(), group.getShipDueAt(),
                 ActOnBehalfPolicy.isShipOverdue(group, now), cancelRequested,
                 itemSummary(items), items.stream().mapToInt(OrderProduct::getQuantity).sum(),
@@ -301,6 +301,7 @@ public class AdminOrderQueryService {
         String lastTrackingLabel = group.getCarrier() == null || group.getTrackingNumber() == null ? null
                 : trackingEventRepository.findFirstByCarrierAndTrackingNumberOrderBySeqDesc(group.getCarrier(),
                 group.getTrackingNumber()).map(DeliveryTrackingEvent::getDescription).orElse(null);
+        var shipping = shipmentService.summary(group);
         return new AdminOrderDto.GroupDetail(
                 group.getId(), group.getSubOrderNumber(), group.getMarketId(), group.getMarketName(),
                 group.getGroupBuyNumber(),
@@ -308,7 +309,7 @@ public class AdminOrderQueryService {
                 groupBuy == null ? null : groupBuy.getContract().getTitle(),
                 groupBuy == null ? null : groupBuy.getCreator().getId(),
                 groupBuy == null ? null : groupBuy.getCreator().getShowroomName(),
-                status, status.getLabel(), status.getTone(),
+                status, status.getAdminLabel(), status.getAdminTone(),
                 new AdminOrderDto.Shipping(group.getShipDueAt(), group.getShipDueBusinessDays(), group.isShipDuePaused(),
                         ActOnBehalfPolicy.isShipOverdue(group, now), group.getOverdueNoticeCount(),
                         group.getLastOverdueNoticeAt(), group.getPrepareStartedAt(),
@@ -349,7 +350,8 @@ public class AdminOrderQueryService {
                                 h.getActorType().name(), h.getDetail(), h.getOccurredAt())).toList(),
                 settlementReader.readByDeliveryGroup(group.getId()).map(AdminOrderQueryService::settlement).orElse(null),
                 actions(group, pendingRequest, refundable, now),
-                AdminOrderDto.StallChoice.of(showroomz.domain.order.service.OrderStallChoiceService.view(group, now)));
+                AdminOrderDto.StallChoice.of(showroomz.domain.order.service.OrderStallChoiceService.view(group, now)),
+                shipping.itemCount(), shipping.shippedItemCount(), shipping.shipments());
     }
 
     private static AdminOrderDto.Settlement settlement(OrderSettlementReader.GroupSettlement s) {
@@ -400,6 +402,21 @@ public class AdminOrderQueryService {
         }
         return first.getOptionName() == null || first.getOptionName().isBlank() ? first.getProductName()
                 : first.getProductName() + " " + first.getOptionName();
+    }
+
+    /**
+     * 공구별 발송 현황(68 계획 · AH-19) — 발송 기한이 남았고 보내지 않은 주문이 있는 공구만, 기한 가까운 순.
+     */
+    @Transactional(readOnly = true)
+    public List<AdminOrderDto.GroupBuyShippingProgress> groupBuyShipping() {
+        LocalDateTime now = LocalDateTime.now();
+        return deliveryGroupRepository.groupBuyShippingProgress().stream()
+                .map(row -> new AdminOrderDto.GroupBuyShippingProgress((Long) row[0], (String) row[1], (String) row[2],
+                        (LocalDateTime) row[3], ((Number) row[4]).longValue(), ((Number) row[5]).longValue()))
+                .filter(row -> row.shipDueAt() != null && row.shipDueAt().isAfter(now))
+                .sorted(java.util.Comparator.comparing(AdminOrderDto.GroupBuyShippingProgress::shipDueAt)
+                        .thenComparing(AdminOrderDto.GroupBuyShippingProgress::groupBuyId))
+                .toList();
     }
 
     /** 배송 이상 경과(46 수정계획 4-2) — 기준 시각과 문구. 추적 정지는 마지막 추적이 없으면 발송 시각부터 센다({@link StalledPolicy}와 같다). */
@@ -461,10 +478,7 @@ public class AdminOrderQueryService {
                 // 남은 잔액이 없으면 숨긴다 — 편입 API 의 409 와 같은 식(46 수정계획 1절).
                 (status == FulfillmentStatus.SHIPPING || status == FulfillmentStatus.DELIVERED
                         || status == FulfillmentStatus.CONFIRMED) && (refundable == null || refundable > 0),
-                (status == FulfillmentStatus.CONFIRMED || status == FulfillmentStatus.DELIVERED)
-                        && deliveredWithin3Months,
-                stalledPolicy.isResolvable(group, now),
-                stalledPolicy.isResolvable(group, now),
+                status == FulfillmentStatus.CONFIRMED && deliveredWithin3Months, // 구매확정만(AH-22)
                 cancelRequested && FulfillmentStatus.WORKABLE.contains(status)
                         && OrderCancelRequestService.isRespondOverdue(pendingRequest, now));
     }

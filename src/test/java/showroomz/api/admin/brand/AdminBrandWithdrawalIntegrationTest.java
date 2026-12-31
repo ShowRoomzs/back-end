@@ -584,23 +584,20 @@ class AdminBrandWithdrawalIntegrationTest extends AdminBrandTestSupport {
         BrandFixture.Brand owner = cleanBrand("탈퇴뒤");
         Creator partner = createCreator("탈퇴뒤쇼룸", "afterwd");
         connect(owner, partner);
-        Long memoId = json(adminPost(base(owner.marketId()) + "/memos", Map.of("content", "탈퇴 전 메모"))
-                .andExpect(status().isOk())).path("memoId").asLong();
+        json(adminPost(base(owner.marketId()) + "/memos", Map.of("content", "탈퇴 전 메모"))
+                .andExpect(status().isOk()));
         approve(owner.marketId(), withdrawalService.request(owner.marketId(), null, null, LocalDateTime.now()).getId())
                 .andExpect(status().isOk());
 
         brandDetail(owner.marketId()).andExpect(jsonPath("$.connectedCreators.total").value(0))
                 .andExpect(jsonPath("$.connectedCreators.items.length()").value(1))
                 .andExpect(jsonPath("$.connectedCreators.items[0].status").value("DISCONNECTED"))
-                .andExpect(jsonPath("$.memos.items[0].editable").value(false));
+                .andExpect(jsonPath("$.memos.items[0].mine").value(true));
         for (String sub : List.of("/histories", "/memos", "/connected-creators")) {
             adminGet(base(owner.marketId()) + sub).andExpect(status().isOk());
         }
-        String memo = base(owner.marketId()) + "/memos/" + memoId;
-        adminPost(base(owner.marketId()) + "/memos", Map.of("content", "새 메모")).andExpect(status().isConflict());
-        patchAs(adminToken, memo, Map.of("content", "수정")).andExpect(status().isConflict())
+        adminPost(base(owner.marketId()) + "/memos", Map.of("content", "새 메모")).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("BRAND_WITHDRAWN"));
-        deleteAs(adminToken, memo).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("BRAND_WITHDRAWN"));
     }
 
     // ------------------------------------------------------------------ 보조

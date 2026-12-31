@@ -201,7 +201,7 @@ public final class AdminOrderDto {
     }
 
     @Schema(name = "AdminOrderRecipient", description = "받는 사람 — 가린 값(AF-2). 우편번호 · 상세 주소는 내리지 않는다")
-    public record Recipient(@Schema(example = "김*지") String name, @Schema(example = "010-****-8842") String phone,
+    public record Recipient(@Schema(description = "받는 사람 — 가리지 않는다(AF-2)", example = "김민지") String name, @Schema(example = "010-****-8842") String phone,
                             @Schema(description = "시 · 군 · 구까지", example = "서울특별시 마포구") String address,
                             @Schema(nullable = true) String memo) {
     }
@@ -255,7 +255,11 @@ public final class AdminOrderDto {
             Settlement settlement,
             Actions actions,
             @Schema(description = "추적 정지 · 소비자 선택(06a · 06d · 1021 기-15) — 「선택 개방까지 N일」 · 소비자 선택. 없으면 null", nullable = true)
-            StallChoice stallChoice
+            StallChoice stallChoice,
+            @Schema(description = "전체 항목 수 — 취소된 항목은 뺀다(AH-15)", example = "3") int itemCount,
+            @Schema(description = "보낸 항목 수(AH-15)", example = "2") int shippedItemCount,
+            @Schema(description = "송장 목록 — 등록 순(AH-15 · 요청서 11번)")
+            List<showroomz.domain.order.service.OrderShipmentService.ShipmentLine> shipments
     ) {
     }
 
@@ -387,23 +391,8 @@ public final class AdminOrderDto {
             @Schema(description = "B4 · B5 대행 직권 취소 — 신규 · 상품준비중 ∧ (대행 조건 충족 ∨ 위해성 리콜)") boolean canCancel,
             @Schema(description = "B5 운영자 사유 환불 편입 — 배송중 · 배송완료 · 구매확정(반송 중은 자동 환불이라 제외)") boolean canEnqueueRefund,
             @Schema(description = "B6 구매확정 후 하자 반품 대신 열기 — 구매확정(또는 배송완료) ∧ 배송완료 3개월 안") boolean canOpenDefectClaim,
-            @Schema(description = "분실 처리 — 배송중 ∧ 추적 정지 ∧ 마지막 추적 + N일(기본 28) 경과(41 보고 3번)") boolean canMarkLost,
-            @Schema(description = "배송완료 처리 — 분실 처리와 같은 조건 · 운영자가 둘 중 하나를 고른다") boolean canMarkDelivered,
             @Schema(description = "취소 요청 운영자 승인 — 검토 중 취소 요청 ∧ 브랜드 응답 마감(요청 + 2영업일) 경과. 브랜드 확인 후 승인한다")
             boolean canApproveCancelRequest
-    ) {
-    }
-
-    @Schema(name = "AdminMarkLostRequest", description = "추적 정지 종결 — 분실 판정(하위주문 취소 · 재고 원복 없음 · PG 자동 환불)")
-    public record MarkLostRequest(
-            @NotBlank @Size(max = 300) @Schema(description = "판정 근거 — 택배사 조회 결과 등 · 이력에 남는다") String reason
-    ) {
-    }
-
-    @Schema(name = "AdminMarkDeliveredRequest", description = "추적 정지 종결 — 배송완료 판정(구매확정 타이머 시작)")
-    public record MarkDeliveredRequest(
-            @NotNull @Schema(description = "수령 시각 — 발송 이후 · 지금 이전", example = "2026-09-18T15:00:00") LocalDateTime deliveredAt,
-            @NotBlank @Size(max = 300) @Schema(description = "판정 근거 — 소비자 확인 등 · 이력에 남는다") String reason
     ) {
     }
 
@@ -420,8 +409,12 @@ public final class AdminOrderDto {
     public record ShipmentRequest(
             @NotNull DeliveryCarrier carrier,
             @NotBlank @Schema(example = "640012345678") String trackingNumber,
-            @NotBlank @Size(max = 300) @Schema(description = "대행 사유(필수) — 이력에 남는다", example = "자동 알림 3회 무응답 · 소비자 문의") String note
+            @NotBlank @Size(max = 300) @Schema(description = "대행 사유(필수) — 이력에 남는다", example = "자동 알림 3회 무응답 · 소비자 문의") String note,
+            @Schema(description = "보낼 상품의 항목 번호 — 비우면 아직 보내지 않은 항목 전부(AH-15)", example = "[1]") List<Integer> itemNos
     ) {
+        public ShipmentRequest(DeliveryCarrier carrier, String trackingNumber, String note) {
+            this(carrier, trackingNumber, note, null);
+        }
     }
 
     @Schema(name = "AdminCancelRequest", description = "B4 · B5 — 운영자 대행 직권 취소(미발송분)")
@@ -438,12 +431,26 @@ public final class AdminOrderDto {
     ) {
     }
 
+    @Schema(name = "AdminGroupBuyShippingProgress", description = "공구별 발송 현황 한 줄(68 계획 · AH-19)")
+    public record GroupBuyShippingProgress(
+            @Schema(example = "88") Long groupBuyId,
+            @Schema(description = "공구명(계약 제목)", example = "데일리 선크림 공구") String groupBuyTitle,
+            @Schema(example = "글로우코스") String brandName,
+            @Schema(description = "발송 기한 — 남은 하위주문 가운데 가장 이른 것", example = "2027-01-06T14:59:59Z") LocalDateTime shipDueAt,
+            @Schema(description = "보낸 주문 — 배송중 · 반송중 · 배송완료 · 구매확정 하위주문 수", example = "40") long shippedCount,
+            @Schema(description = "남은 주문 — 신규 · 상품준비중 하위주문 수(취소 제외)", example = "12") long remainingCount
+    ) {
+    }
+
     @Schema(name = "AdminOperatorRefundRequest", description = "B5 — 운영자 사유 환불 편입(집행은 환불 관리에서)")
     public record OperatorRefundRequest(
-            @NotNull @Schema(description = "RECALL · POST_CONFIRM_DEFECT 만 — 반려 이의 인용 · 검수 무응답은 06b", example = "RECALL")
+            @NotNull @Schema(description = "RECALL · POST_CONFIRM_DEFECT · NOT_RECEIVED(상품 미수령 · AH-6) — 반려 이의 인용 · 검수 무응답은 06b",
+                    example = "RECALL")
             OperatorRefundReason reason,
             @NotNull @Min(1) @Schema(example = "24900") Integer amount,
-            @NotBlank @Size(max = 500) @Schema(description = "근거 — 이력 · 환불 관리에 남는다") String detail
+            @NotBlank @Size(max = 500) @Schema(description = "근거 — 이력 · 환불 관리에 남는다. 상품 미수령은 택배사 조회 결과를 적는다") String detail,
+            @Size(max = 500) @Schema(description = "택배사 조회 결과(AH-6) — 상품 미수령이면 필수", example = "CJ대한통운 고객센터 12.20 통화 — 간선 하차 뒤 분실 확인",
+                    nullable = true) String carrierCheckResult
     ) {
     }
 

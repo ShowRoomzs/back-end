@@ -95,6 +95,13 @@ public class OrderProduct extends BaseTimeEntity {
     @Column(name = "cancel_type", length = 30)
     private showroomz.domain.order.type.OrderCancelType cancelType;
 
+    /**
+     * 이 항목을 보낸 송장(68 계획 3-6 · AH-15) — 보내기 전 null. 상품주문번호의 번호(주문번호-N)는 저장하지 않고 하위주문 안의
+     * {@code order_product_id} 순서로 매긴다 — 항목은 결제 때 한 번 만들어지고 지워지지 않으므로 한 번 정한 번호가 바뀌지 않는다.
+     */
+    @Column(name = "shipment_id")
+    private Long shipmentId;
+
     @OneToOne(mappedBy = "orderProduct", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     private Review review;
 
@@ -115,6 +122,18 @@ public class OrderProduct extends BaseTimeEntity {
         this.orderDate = orderDate;
         this.status = status != null ? status : OrderProductStatus.PENDING;
         this.cartId = cartId;
+    }
+
+    public boolean isShipped() {
+        return shipmentId != null;
+    }
+
+    public boolean isCancelled() {
+        return status == OrderProductStatus.CANCELLED;
+    }
+
+    public void assignShipment(Long shipmentId) {
+        this.shipmentId = shipmentId;
     }
 
     public boolean isPurchaseConfirmed() {

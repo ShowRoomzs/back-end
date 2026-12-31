@@ -132,6 +132,19 @@ public interface SettlementRepository extends JpaRepository<Settlement, Long>, S
             + "AND p.paidAt >= :from AND p.paidAt < :to ORDER BY p.paidAt ASC, s.id ASC")
     List<Object[]> findWithholdingTargets(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 
+    /**
+     * 한 브랜드의 원천세 신고 대상(68 계획 3-3 · AI-32) — 인플루언서 몫 지급이 끝난 비사업자 정산 가운데 원천징수액이 있는 것 · [정산, 지급 시각].
+     * 달은 인플루언서에게 <b>실제로 지급된 날</b>이다.
+     */
+    @Query("SELECT s, p.paidAt FROM Settlement s JOIN FETCH s.creator JOIN FETCH s.contract, SettlementPayout p "
+            + "WHERE p.settlementId = s.id AND s.market.id = :marketId "
+            + "AND p.payee = showroomz.domain.settlement.type.SettlementPayee.CREATOR "
+            + "AND p.status = showroomz.domain.settlement.type.PayoutStatus.PAID "
+            + "AND s.withholdingAmount > 0 "
+            + "AND p.paidAt >= :from AND p.paidAt < :to ORDER BY p.paidAt ASC, s.id ASC")
+    List<Object[]> findWithholdingTargetsForMarket(@Param("marketId") Long marketId, @Param("from") LocalDateTime from,
+                                                   @Param("to") LocalDateTime to);
+
     /** 내 몫 지급 완료가 기간에 속한 정산 — [정산, 지급 시각]. 스튜디오 연간 지급 내역. */
     @Query("SELECT s, p.paidAt FROM Settlement s, SettlementPayout p WHERE p.settlementId = s.id "
             + "AND p.payee = showroomz.domain.settlement.type.SettlementPayee.CREATOR "

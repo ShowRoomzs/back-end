@@ -184,10 +184,19 @@ public interface OrderClaimRepository extends JpaRepository<OrderClaim, Long>, O
     @Query("UPDATE OrderClaim c SET c.status = " + COMPLETED + ", "
             + "c.result = showroomz.domain.order.type.ClaimResult.REFUNDED, c.refundedAmount = :amount, "
             + "c.faultChangedToSeller = true, c.completedAt = :now, c.stageEnteredAt = :now "
-            + "WHERE c.id = :id AND c.type = showroomz.domain.order.type.ClaimType.RETURN AND c.rejectedAt IS NOT NULL "
+            + "WHERE c.id = :id AND c.type IN (showroomz.domain.order.type.ClaimType.RETURN, "
+            + "showroomz.domain.order.type.ClaimType.EXCHANGE) AND c.rejectedAt IS NOT NULL "
             + "AND c.status IN (showroomz.domain.order.type.ClaimStatus.REJECT_HOLD, "
             + "showroomz.domain.order.type.ClaimStatus.RESHIP_READY)")
     int closeRejectedByDispute(@Param("id") Long id, @Param("amount") int amount, @Param("now") LocalDateTime now);
+
+    /** 이의 판정(68 계획 · AH-25) — 판정 전 이의에만 · 먼저 한 판정만 받는다(동시 판정은 0). */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE OrderClaim c SET c.disputeDecision = :decision, c.disputeDecisionReason = :reason, "
+            + "c.disputeDecidedAt = :now, c.disputeDecidedBy = :adminId "
+            + "WHERE c.id = :id AND c.disputeInquiryId IS NOT NULL AND c.disputeDecidedAt IS NULL")
+    int decideDispute(@Param("id") Long id, @Param("decision") String decision, @Param("reason") String reason,
+                      @Param("adminId") Long adminId, @Param("now") LocalDateTime now);
 
     /**
      * 검수 무응답 운영자 환불(어드민 06b · 41 보고 4번) — 입고 · 검수 대기인 건을 환불로 닫는다. 귀책은 바꾸지 않는다(브랜드가 판정하지

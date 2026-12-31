@@ -11,6 +11,7 @@ import showroomz.api.app.auth.DTO.ErrorResponse;
 import showroomz.api.app.auth.DTO.RefreshTokenRequest;
 import showroomz.api.app.auth.DTO.TokenResponse;
 import showroomz.api.seller.auth.DTO.SellerDto;
+import showroomz.api.seller.auth.DTO.SellerPasswordConfirmDto;
 import showroomz.api.seller.auth.DTO.SellerLoginRequest;
 import showroomz.api.seller.auth.DTO.SellerSignUpRequest;
 import showroomz.api.seller.auth.DTO.SellerCompleteRegistrationRequest;
@@ -930,5 +931,30 @@ public interface SellerAuthControllerDocs {
             )
             HttpServletRequest request
     );
+
+    @Operation(summary = "비밀번호 다시 확인 (파트너센터 13 W2)",
+            description = """
+                    주민등록번호가 든 파일 — **원천세 신고 자료 엑셀**(AI-32)과 **원천징수영수증**(AI-35) — 을 받기 전에 로그인 비밀번호를 다시 확인합니다.
+
+                    **권한:** SELLER
+
+                    - 맞으면 5분짜리 `token` 을 줍니다. 파일을 받을 때 `X-Password-Confirm-Token` 헤더로 보냅니다. 5분 안에는 여러 번 쓸 수 있고, 다시 확인하면 앞의 토큰은 못 씁니다.
+                    - 틀리면 400 `SELLER_PASSWORD_CONFIRM_MISMATCH`(「비밀번호가 맞지 않아요」). **5번 연속** 틀리면 10분 동안 429 `SELLER_PASSWORD_CONFIRM_LOCKED`.
+                    """)
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "확인됨",
+                    content = @Content(schema = @Schema(implementation = SellerPasswordConfirmDto.Response.class), examples = @ExampleObject(value = """
+                            {"token": "q8t1m0Yb3e7Yd0i1QJ3Xv7bJf2r4l9a8cN6w5sKpXyE", "expiresAt": "2027-01-04T01:05:00Z"}
+                            """))),
+            @ApiResponse(responseCode = "400", description = "비밀번호가 맞지 않음",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = """
+                            {"code": "SELLER_PASSWORD_CONFIRM_MISMATCH", "message": "비밀번호가 맞지 않아요."}
+                            """))),
+            @ApiResponse(responseCode = "429", description = "5번 연속 틀림 — 10분 뒤 다시",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = """
+                            {"code": "SELLER_PASSWORD_CONFIRM_LOCKED", "message": "비밀번호를 5번 틀렸어요. 10분 뒤에 다시 시도해 주세요."}
+                            """)))
+    })
+    ResponseEntity<SellerPasswordConfirmDto.Response> confirmPassword(SellerPasswordConfirmDto.Request request);
 }
 

@@ -13,6 +13,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import showroomz.global.privacy.PrivacyAccess;
+import showroomz.global.privacy.PrivacyTarget;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import showroomz.api.admin.post.docs.AdminPostControllerDocs;
@@ -72,6 +74,7 @@ public class AdminPostController implements AdminPostControllerDocs {
     }
 
     @Override
+    @PrivacyAccess(value = PrivacyTarget.POST, id = "postId")
     @GetMapping("/posts/{postId}")
     public ResponseEntity<AdminPostMonitoringDto.DetailResponse> getPost(
             @PathVariable("postId") Long postId,
@@ -147,6 +150,7 @@ public class AdminPostController implements AdminPostControllerDocs {
     // ------------------------------------------------------------------ 신고 대기열 · 이의 신청
 
     @Override
+    @PrivacyAccess(value = PrivacyTarget.POST_REPORT, id = "reportId")
     @GetMapping("/post-reports")
     public ResponseEntity<PageResponse<AdminPostReportDto.ReportItem>> getReports(
             @RequestParam(value = "postId", required = false) Long postId,
@@ -156,6 +160,7 @@ public class AdminPostController implements AdminPostControllerDocs {
     }
 
     @Override
+    @PrivacyAccess(value = PrivacyTarget.POST_REPORT, id = "reportId")
     @PostMapping("/post-reports/{reportId}/dismiss")
     public ResponseEntity<Void> dismissReport(
             @AuthenticationPrincipal UserPrincipal principal,

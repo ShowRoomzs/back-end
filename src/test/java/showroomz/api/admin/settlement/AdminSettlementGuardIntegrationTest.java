@@ -70,8 +70,6 @@ class AdminSettlementGuardIntegrationTest extends SettlementTestSupport {
                     .andExpect(status().isForbidden());
             mockMvc.perform(get(base + "/items").header(HttpHeaders.AUTHORIZATION, token))
                     .andExpect(status().isForbidden());
-            mockMvc.perform(get(SETTLEMENTS + "/withholding-report").param("month", "2026-10")
-                    .header(HttpHeaders.AUTHORIZATION, token)).andExpect(status().isForbidden());
             mockMvc.perform(post(base + "/payouts/" + payoutId + "/redistribute")
                     .header(HttpHeaders.AUTHORIZATION, token).contentType(MediaType.APPLICATION_JSON)
                     .content(toJson(Map.of("accountSource", "PREVIOUS")))).andExpect(status().isForbidden());
@@ -81,8 +79,6 @@ class AdminSettlementGuardIntegrationTest extends SettlementTestSupport {
         }
         mockMvc.perform(get(SETTLEMENTS)).andExpect(status().isUnauthorized());
         mockMvc.perform(get(base)).andExpect(status().isUnauthorized());
-        mockMvc.perform(get(SETTLEMENTS + "/withholding-report").param("month", "2026-10"))
-                .andExpect(status().isUnauthorized());
 
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM settlement_withholding_report_log", Long.class)).isZero();
         assertThat(settlementEvents(s.getId())).doesNotContain(SettlementEventType.PAYOUT_RETRIED);

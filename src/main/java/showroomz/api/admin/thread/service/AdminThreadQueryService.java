@@ -59,6 +59,7 @@ public class AdminThreadQueryService {
     private final AdminChannelInfoReader infoReader;
     private final AdminIssueThreadQueryService issueQueries;
     private final AdminIssuePanelAssembler issuePanels;
+    private final showroomz.domain.message.repository.ThreadParticipantRepository participantRepository;
 
     /**
      * 채널 목록 — 「소명 미확인」 채널이 맨 위(55 계획서 A8), 그 밖은 최근 메시지순, 메시지 0건 채널은 맨 아래다(정렬은 쿼리가 소유한다).
@@ -163,7 +164,8 @@ public class AdminThreadQueryService {
         boolean hasNext = fetched.size() > size;
         List<Message> page = hasNext ? fetched.subList(0, size) : fetched;
         Long nextCursor = hasNext ? page.get(page.size() - 1).getId() : null;
-        return new MessageList(messageAssembler.assemble(thread, page), nextCursor, hasNext);
+        return new MessageList(messageAssembler.assemble(thread, page), nextCursor, hasNext,
+                participantRepository.findCounterpartLastRead(thread));
     }
 
     private ChannelListItem toListItem(MessageThread thread, long unread, boolean appealUnconfirmed) {

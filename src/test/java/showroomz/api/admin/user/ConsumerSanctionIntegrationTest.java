@@ -531,45 +531,32 @@ class ConsumerSanctionIntegrationTest extends IntegrationTestSupport {
     // ------------------------------------------------------------------ 메모 · 처리 이력
 
     @Test
-    @DisplayName("메모는 누적 · 300자 · 작성자 본인 24시간 내에만 고치고, 옛 단일 메모는 누구도 고치지 못한다")
+    @DisplayName("메모는 누적 · 300자 · 저장하면 아무도 고치거나 지울 수 없다(AF-59) — 옛 단일 메모도 그대로")
     void memoRules() throws Exception {
         JsonNode memo = objectMapper.readTree(memo(post(ADMIN + "/" + mia.getId() + "/memos"), adminToken, "반품 사유 반복 — 기준 미달이라 넘어감")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.authorName").value("김운영"))
-                .andExpect(jsonPath("$.editable").value(true))
+                .andExpect(jsonPath("$.mine").value(true))
+                .andExpect(jsonPath("$.editable").doesNotExist())
                 .andReturn().getResponse().getContentAsString());
         long memoId = memo.get("memoId").asLong();
 
         memo(post(ADMIN + "/" + mia.getId() + "/memos"), adminToken, "가".repeat(301))
                 .andExpect(status().isBadRequest());
-        memo(patch(ADMIN + "/" + mia.getId() + "/memos/" + memoId), otherAdminToken, "남의 메모 수정")
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("USER_MEMO_NOT_AUTHOR"));
         memo(patch(ADMIN + "/" + mia.getId() + "/memos/" + memoId), adminToken, "오타 정정")
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.modifiedAt").exists());
-
-        UserAdminMemo old = memoRepository.save(UserAdminMemo.write(mia.getId(), admin.getId(), "김운영", "어제 메모",
-                LocalDateTime.now().minusHours(25)));
-        memo(patch(ADMIN + "/" + mia.getId() + "/memos/" + old.getId()), adminToken, "늦은 수정")
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("USER_MEMO_EDIT_WINDOW_CLOSED"));
+                .andExpect(result -> assertThat(result.getResponse().getStatus()).isIn(404, 405));
+        mockMvc.perform(delete(ADMIN + "/" + mia.getId() + "/memos/" + memoId).header(HttpHeaders.AUTHORIZATION, adminToken))
+                .andExpect(result -> assertThat(result.getResponse().getStatus()).isIn(404, 405));
 
         UserAdminMemo legacy = memoRepository.save(UserAdminMemo.write(mia.getId(), null, "이전 단일 메모(작성자 미기록)",
-                "블랙리스트 의심 — 지속 모니터링", LocalDateTime.now()));
-        memo(patch(ADMIN + "/" + mia.getId() + "/memos/" + legacy.getId()), adminToken, "이관 메모 수정")
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("USER_MEMO_NOT_AUTHOR"));
-
+                "블랙리스트 의심 — 지속 모니터링", LocalDateTime.now().plusSeconds(1)));
         mockMvc.perform(get(ADMIN + "/" + mia.getId()).header(HttpHeaders.AUTHORIZATION, adminToken))
-                .andExpect(jsonPath("$.memos.total").value(3))
+                .andExpect(jsonPath("$.memos.total").value(2))
                 .andExpect(jsonPath("$.memos.content[0].memoId").value(legacy.getId()))
-                .andExpect(jsonPath("$.memos.content[0].editable").value(false));
-
-        mockMvc.perform(delete(ADMIN + "/" + mia.getId() + "/memos/" + memoId).header(HttpHeaders.AUTHORIZATION, adminToken))
-                .andExpect(status().isNoContent());
+                .andExpect(jsonPath("$.memos.content[0].mine").value(false));
         mockMvc.perform(get(ADMIN + "/" + mia.getId() + "/memos").header(HttpHeaders.AUTHORIZATION, adminToken))
-                .andExpect(jsonPath("$.total").value(2));
+                .andExpect(jsonPath("$.total").value(2))
+                .andExpect(jsonPath("$.content[1].content").value("반품 사유 반복 — 기준 미달이라 넘어감"));
     }
 
     @Test

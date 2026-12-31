@@ -48,8 +48,9 @@ public class ClaimFeeContextReader {
         return kept;
     }
 
+    /** 최초 배송비를 이미 뺐는가 — 반품 차감 또는 일부 취소 차감(AH-23 · 하위주문당 한 번). */
     public boolean alreadyDeducted(OrderDeliveryGroup group) {
-        return collectionRepository.existsInitialFeeDeducted(group.getId());
+        return group.isShippingFeeDeductedByCancel() || collectionRepository.existsInitialFeeDeducted(group.getId());
     }
 
     /**

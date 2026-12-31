@@ -65,6 +65,7 @@ class Design1021ClaimInspectionDetailIntegrationTest extends ClaimTestSupport {
     @Autowired private OrderClaimFreightAdjustmentRepository freightRepository;
     @Autowired private OrderRefundTaskRepository refundTaskRepository;
     @Autowired private NotificationRepository notificationRepository;
+    @Autowired private showroomz.domain.order.service.RefundAccountRequestService accountRequestService;
 
     @Autowired private BusinessDayCalculator businessDayCalculator;
     private String admin;
@@ -370,6 +371,37 @@ class Design1021ClaimInspectionDetailIntegrationTest extends ClaimTestSupport {
         });
         inquiry("CANCEL_EXCHANGE_RETURN", transfer.getId(), null).andExpect(status().isConflict());
         adminGet(ADMIN_REFUNDS + "/summary").andExpect(jsonPath("$.transferPending").value(0));
+    }
+
+    @Test
+    @DisplayName("[68 AH-32] 환불계좌 — 재알림 3번까지(7일 간격) · 다시 요청은 사유와 함께 회차를 새로 · 계좌를 받으면 송금 기한 = 받은 날 + 3영업일")
+    void refundAccountRequestAndReminders() throws Exception {
+        freeShippingFrom(50_000);
+        OrderDeliveryGroup group = deliveredGroup(creamVariant, 2);
+        Long claimId = rejectedClaim(returnClaim(group));
+        accept(claimId).andExpect(status().isOk());
+        OrderRefundTask transfer = freightTransfer(group);
+        java.time.LocalDateTime now = java.time.LocalDateTime.now();
+
+        assertThat(accountRequestService.remind(transfer.getId(), now)).isTrue();          // 처음 요청
+        assertThat(accountRequestService.remind(transfer.getId(), now.plusDays(3))).isFalse(); // 7일 전
+        assertThat(accountRequestService.remind(transfer.getId(), now.plusDays(7))).isTrue();
+        assertThat(accountRequestService.remind(transfer.getId(), now.plusDays(14))).isTrue();
+        assertThat(accountRequestService.remind(transfer.getId(), now.plusDays(21))).isFalse(); // 3번 끝
+        assertThat(notificationRepository.findAll().stream()
+                .filter(n -> n.getType() == NotificationType.REFUND_ACCOUNT_REQUESTED).count()).isEqualTo(3);
+
+        adminPost(ADMIN_REFUNDS + "/" + transfer.getId() + "/account-request", Map.of("reason", "HOLDER_MISMATCH"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.transfer.accountRequest.reason").value("HOLDER_MISMATCH"))
+                .andExpect(jsonPath("$.transfer.accountRequest.noticeCount").value(1))
+                .andExpect(jsonPath("$.transfer.transferDueAt").doesNotExist());
+
+        inquiry("CANCEL_EXCHANGE_RETURN", transfer.getId(), group.getOrder().getId()).andExpect(status().isCreated());
+        adminGet(ADMIN_REFUNDS + "/" + transfer.getId())
+                .andExpect(jsonPath("$.transfer.accountRequest.accountReceivedAt").exists())
+                .andExpect(jsonPath("$.transfer.transferDueAt").exists())
+                .andExpect(jsonPath("$.dueAt").exists());
     }
 
     // ------------------------------------------------------------------ helpers

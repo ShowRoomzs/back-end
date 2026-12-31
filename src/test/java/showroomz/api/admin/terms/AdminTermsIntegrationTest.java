@@ -43,6 +43,9 @@ class AdminTermsIntegrationTest extends IntegrationTestSupport {
     @Autowired
     private TermsVersionRepository termsVersionRepository;
 
+    @Autowired
+    private org.springframework.jdbc.core.JdbcTemplate jdbc;
+
     private Seller operator;
     private String opsToken;
 
@@ -335,6 +338,72 @@ class AdminTermsIntegrationTest extends IntegrationTestSupport {
         request.put("effectiveDate", effectiveDate.toString());
         request.put("unfavorableChange", false);
         request.put("content", "제1조(목적) 개정 원문");
+        request.put("revisionReason", "공동구매 취소 기준을 바꿨어요."); // 68 AJ-8 — 소비자 이용약관은 필수
         return request;
+    }
+
+    @Test
+    @DisplayName("[68 AJ-8] 소비자 이용약관의 새 버전은 개정 사유가 필수 — 없으면 400 · 있으면 상세에 그대로")
+    void revisionReasonRequired() throws Exception {
+        Long documentId = registerDocument();
+        Map<String, Object> withoutReason = versionRequest("2.0", SECOND_EFFECTIVE_DATE);
+        withoutReason.remove("revisionReason");
+        mockMvc.perform(post("/v1/admin/terms/{documentId}/versions", documentId)
+                        .header(HttpHeaders.AUTHORIZATION, opsToken).contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(withoutReason)))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/v1/admin/terms/{documentId}/versions", documentId)
+                        .header(HttpHeaders.AUTHORIZATION, opsToken).contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(versionRequest("2.0", SECOND_EFFECTIVE_DATE))))
+                .andExpect(status().is2xxSuccessful());
+        org.assertj.core.api.Assertions.assertThat(jdbc.queryForObject(
+                "SELECT revision_reason FROM terms_version WHERE version_number = '2.0'", String.class))
+                .isEqualTo("공동구매 취소 기준을 바꿨어요.");
+    }
+
+    @Test
+    @DisplayName("[68 AJ-9] 시행 예정 버전 등록 취소 — 시행 중 버전이 있어야 · 한 번만 · 번호는 다시 못 씀 · 취소한 버전의 시행일은 막지 않음 · 소비자에게 취소 알림")
+    void cancelScheduledVersion() throws Exception {
+        Long documentId = registerDocument();
+        long first = findVersionId(documentId, "v1.0");
+        mockMvc.perform(post("/v1/admin/terms/{d}/versions/{v}/cancel", documentId, first).header(HttpHeaders.AUTHORIZATION, opsToken))
+                .andExpect(status().isConflict());   // 시행 중 버전이 없다 — 첫 버전은 취소하지 않는다
+        jdbc.update("UPDATE terms_version SET status = 'EFFECTIVE' WHERE terms_version_id = ?", first);
+
+        mockMvc.perform(post("/v1/admin/terms/{documentId}/versions", documentId)
+                        .header(HttpHeaders.AUTHORIZATION, opsToken).contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(versionRequest("2.0", SECOND_EFFECTIVE_DATE))))
+                .andExpect(status().isCreated());
+        long second = findVersionId(documentId, "v2.0");
+        mockMvc.perform(post("/v1/admin/terms/{d}/versions/{v}/cancel", documentId, second).header(HttpHeaders.AUTHORIZATION, opsToken))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(post("/v1/admin/terms/{d}/versions/{v}/cancel", documentId, second).header(HttpHeaders.AUTHORIZATION, opsToken))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("TERMS_VERSION_CANCEL_NOT_ALLOWED"));
+        mockMvc.perform(get("/v1/admin/terms/{d}/versions/{v}", documentId, second).header(HttpHeaders.AUTHORIZATION, opsToken))
+                .andExpect(jsonPath("$.status").value("CANCELED"))
+                .andExpect(jsonPath("$.statusName").value("등록 취소"))
+                .andExpect(jsonPath("$.canceledAt").isNotEmpty());
+        mockMvc.perform(get("/v1/common/terms/{d}/upcoming", documentId)).andExpect(status().isNotFound());   // [68 AJ-10] 취소한 버전은 안 내린다
+
+        // 같은 번호는 못 쓴다 · 취소한 버전보다 이른 시행일은 막지 않는다
+        mockMvc.perform(post("/v1/admin/terms/{documentId}/versions", documentId)
+                        .header(HttpHeaders.AUTHORIZATION, opsToken).contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(versionRequest("2.0", SECOND_EFFECTIVE_DATE.plusDays(1)))))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/v1/admin/terms/{documentId}/versions", documentId)
+                        .header(HttpHeaders.AUTHORIZATION, opsToken).contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(versionRequest("2.1", SECOND_EFFECTIVE_DATE.minusDays(5)))))
+                .andExpect(status().isCreated());
+        // [68 AJ-10] 시행 예정 버전 미리 읽기 · 어드민 목록에 시행 예정 번호와 시행일
+        mockMvc.perform(get("/v1/common/terms/{d}/upcoming", documentId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.version").value("v2.1"))
+                .andExpect(jsonPath("$.currentVersion").value("v1.0"))
+                .andExpect(jsonPath("$.revisionReason").value("공동구매 취소 기준을 바꿨어요."));
+        mockMvc.perform(get("/v1/admin/terms").header(HttpHeaders.AUTHORIZATION, opsToken))
+                .andExpect(jsonPath("$.content[0].version").value("v1.0"))
+                .andExpect(jsonPath("$.content[0].scheduledVersion").value("v2.1"))
+                .andExpect(jsonPath("$.content[0].scheduledEffectiveDate").value(SECOND_EFFECTIVE_DATE.minusDays(5).toString()));
     }
 }

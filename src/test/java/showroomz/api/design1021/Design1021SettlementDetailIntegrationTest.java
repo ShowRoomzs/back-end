@@ -73,7 +73,7 @@ class Design1021SettlementDetailIntegrationTest extends SettlementTestSupport {
         assertThat(after.getConfirmedSalesAmount()).isEqualTo(SERUM_PRICE);
         assertThat(itemsOf(after).stream().mapToLong(SettlementItem::getSettledAmount).sum())
                 .isEqualTo(after.getConfirmedSalesAmount());
-        assertThat(payout(s.getId(), SettlementPayee.BRAND).getAmount()).isEqualTo(after.getBrandPayoutAmount());
+        assertThat(payout(s.getId(), SettlementPayee.BRAND).getAmount()).isEqualTo(after.getBrandDepositAmount());
         assertThat(payout(s.getId(), SettlementPayee.CREATOR).getAmount()).isEqualTo(after.getCreatorPayoutAmount());
         assertThat(payout(s.getId(), SettlementPayee.PLATFORM).getAmount()).isEqualTo(after.getPlatformShareAmount());
         assertThat(clawbackRepository.findByRefundTaskIdOrderByIdAsc(taskId)).isEmpty();

@@ -580,7 +580,7 @@ public interface AdminGroupBuyControllerDocs {
                     중단 예정 → 중단(**재개 불가**). **소명 기한이 지나고 통지한 집행 예정 일시가 되어야** 열린다 — 통지 내용보다 먼저 판매를 끊지 않는다.
                     자동 집행하지 않는다. 소명이 없어도(기한 경과) 운영자가 최종 판정한다.
 
-                    **권한:** ADMIN (판매를 멈추는 판정 — 최고관리자 한정 정책 확정 시 검사 지점) · **조건:** `permissions.canExecuteSuspension`
+                    **권한:** ADMIN (판매를 멈추는 판정 — 최고관리자 = ADMIN) · **조건:** `permissions.canExecuteSuspension`
 
                     - `executionNote` 필수(1,000자) — 브랜드에 전달된다. 소명을 낸 브랜드는 그 소명이 왜 받아들여지지 않았는지를 들어야 한다
                     - 종결 부수 효과(대기 연장 만료 · 게시물 내림 · 상품 판매 차단 재계산 · 양측 통지)는 종결 경로 공용 처리로 한다

@@ -59,8 +59,7 @@ class AdminOrderDetailIntegrationTest extends OrderFlowTestSupport {
 
         JsonNode row = rowOf(group);
         assertThat(row.get("orderNumber").asText()).isEqualTo(order.get("order_number"));
-        assertThat(row.get("recipientName").asText()).isEqualTo(
-                showroomz.api.admin.common.AdminMemberMasker.maskName((String) order.get("recipient_name")));
+        assertThat(row.get("recipientName").asText()).isEqualTo(order.get("recipient_name")); // 가리지 않는다(AF-2)
         assertThat(row.get("totalAmount").asInt()).isEqualTo(CREAM_PRICE + DELIVERY_FEE);
         assertThat(row.get("paidAt").isNull()).isFalse();
         assertThat(row.get("attentionCount").asInt()).isZero();
@@ -179,8 +178,7 @@ class AdminOrderDetailIntegrationTest extends OrderFlowTestSupport {
         assertThat(detail.at("/payment/amount").asInt()).isEqualTo(CREAM_PRICE + DELIVERY_FEE);
         assertThat(detail.at("/payment/cancelledAmount").asInt()).isZero();
         assertThat(detail.at("/consumer/userId").asLong()).isEqualTo(consumer.getId());
-        assertThat(detail.at("/recipient/name").asText()).isEqualTo(
-                showroomz.api.admin.common.AdminMemberMasker.maskName((String) order.get("recipient_name"))).contains("*");
+        assertThat(detail.at("/recipient/name").asText()).isEqualTo(order.get("recipient_name")); // 가리지 않는다(AF-2)
         assertThat(detail.at("/recipient/phone").asText()).contains("*");
         assertThat(detail.at("/recipient/address").asText()).isNotBlank();
 
@@ -262,7 +260,11 @@ class AdminOrderDetailIntegrationTest extends OrderFlowTestSupport {
         assertThat(at(g.at("/purchaseConfirm/dueAt").asText())).isEqualTo(deliveredAt.plusDays(CONFIRM_DAYS));
         assertThat(g.at("/purchaseConfirm/remainingDays").asLong()).isEqualTo(5);
         assertThat(g.at("/purchaseConfirm/confirmedAt").isNull()).isTrue();
-        assertActions(g, Map.of("canCorrectDeliveredAt", true, "canOpenDefectClaim", true, "canEnqueueRefund", true));
+        // 하자 반품은 구매확정 뒤에만(68 AH-22) — 배송완료에서는 숨기고, 확정되면 연다.
+        assertActions(g, Map.of("canCorrectDeliveredAt", true, "canEnqueueRefund", true));
+        jdbc.update("UPDATE order_delivery_group SET fulfillment_status = 'CONFIRMED', confirmed_at = ? WHERE delivery_group_id = ?",
+                LocalDateTime.now(), group.getId());
+        assertThat(detailOf(group).at("/groups/0/actions/canOpenDefectClaim").asBoolean()).isTrue();
 
         // 배송완료 3개월 + 1일 — 하자 반품 버튼이 사라진다.
         jdbc.update("UPDATE order_delivery_group SET delivered_at = ? WHERE delivery_group_id = ?",
@@ -338,28 +340,6 @@ class AdminOrderDetailIntegrationTest extends OrderFlowTestSupport {
         assertActions(approved, Map.of());
     }
 
-    @Test
-    @DisplayName("[OA-D11] 추적 정지 종결 버튼 — 배송중 ∧ 추적 정지 ∧ 마지막 추적(없으면 발송) + 28일 · 집화 확인 필요 · 배송완료는 없음")
-    void stalledResolveButtons() throws Exception {
-        OrderDeliveryGroup pickup = shippingGroup("400070011101");
-        jdbc.update("UPDATE order_delivery_group SET tracking_alert = 'PICKUP_UNCONFIRMED', shipped_at = ? WHERE delivery_group_id = ?",
-                LocalDateTime.now().minusDays(40), pickup.getId());
-        assertStalledButtons(pickup, false);
-
-        OrderDeliveryGroup neverTracked = shippingGroup("400070011102");
-        jdbc.update("UPDATE order_delivery_group SET tracking_alert = 'STALLED', last_tracking_at = NULL, shipped_at = ? "
-                + "WHERE delivery_group_id = ?", LocalDateTime.now().minusDays(28).minusMinutes(1), neverTracked.getId());
-        assertStalledButtons(neverTracked, true);
-        jdbc.update("UPDATE order_delivery_group SET shipped_at = ? WHERE delivery_group_id = ?",
-                LocalDateTime.now().minusDays(27), neverTracked.getId());
-        assertStalledButtons(neverTracked, false);
-
-        OrderDeliveryGroup delivered = deliveredGroup("400070011103", LocalDateTime.now().minusDays(30));
-        jdbc.update("UPDATE order_delivery_group SET tracking_alert = 'STALLED', last_tracking_at = ? WHERE delivery_group_id = ?",
-                LocalDateTime.now().minusDays(30), delivered.getId());
-        assertStalledButtons(delivered, false);
-    }
-
     // ------------------------------------------------------------------ 45 보완 시나리오 4-1
 
     @Test
@@ -431,20 +411,14 @@ class AdminOrderDetailIntegrationTest extends OrderFlowTestSupport {
     // ------------------------------------------------------------------ 도우미
 
     private static final List<String> ACTION_KEYS = List.of("canCorrectDeliveredAt", "canRegisterShipment", "canCancel",
-            "canEnqueueRefund", "canOpenDefectClaim", "canMarkLost", "canMarkDelivered", "canApproveCancelRequest");
+            "canEnqueueRefund", "canOpenDefectClaim", "canApproveCancelRequest");
 
-    /** 레일 버튼 7개 — 주어진 것만 참이고 나머지는 전부 거짓이다(숨김). */
+    /** 레일 버튼 6개(68 AH-7 — 분실 · 배송완료 판정 삭제) — 주어진 것만 참이고 나머지는 전부 거짓이다(숨김). */
     private static void assertActions(JsonNode group, Map<String, Boolean> expectedTrue) {
         JsonNode actions = group.get("actions");
         for (String key : ACTION_KEYS) {
             assertThat(actions.get(key).asBoolean()).as(key).isEqualTo(expectedTrue.getOrDefault(key, false));
         }
-    }
-
-    private void assertStalledButtons(OrderDeliveryGroup group, boolean expected) throws Exception {
-        JsonNode actions = detailOf(group).at("/groups/0/actions");
-        assertThat(actions.get("canMarkLost").asBoolean()).isEqualTo(expected);
-        assertThat(actions.get("canMarkDelivered").asBoolean()).isEqualTo(expected);
     }
 
     private void overdue(OrderDeliveryGroup group, int notices) {

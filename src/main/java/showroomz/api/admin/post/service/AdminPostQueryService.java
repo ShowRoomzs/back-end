@@ -51,8 +51,6 @@ import showroomz.global.dto.PageResponse;
 import showroomz.global.dto.PagingRequest;
 import showroomz.global.error.exception.BusinessException;
 import showroomz.global.error.exception.ErrorCode;
-import showroomz.global.utils.MaskingUtils;
-import showroomz.global.utils.NicknameMasker;
 import showroomz.global.utils.KstDates;
 
 import java.time.LocalDateTime;
@@ -492,13 +490,12 @@ public class AdminPostQueryService {
         }
     }
 
-    /** 가운데를 가린다(한*준). 실명(본인인증)이 없으면 닉네임을 가린다 */
+    /** 신고자 이름 — 가리지 않는다(AF-2 · 결정 7-45). 실명(본인인증)이 없으면 닉네임 */
     static String maskReporter(Users reporter) {
         if (reporter == null) {
             return null;
         }
-        String masked = MaskingUtils.maskNameMiddle(reporter.getName());
-        return masked != null ? masked : NicknameMasker.mask(reporter.getNickname());
+        return showroomz.api.admin.common.AdminMemberMasker.writerName(reporter.getName(), reporter.getNickname());
     }
 
     private static String nameOf(Map<Long, String> names, Long operatorId) {
@@ -552,7 +549,7 @@ public class AdminPostQueryService {
             addReports(reports);
             for (PostSuspension s : suspensions) {
                 add(TimelineType.SUSPENDED, s.getSuspendedAt(), TimelineActor.ADMIN, nameOf(operatorNames, s.getSuspendedBy()),
-                        "노출 중지 · " + s.getReasonCode().getLabel(), s.getPolicyRef(), "DANGER", s.getId());
+                        "노출 중지 · " + s.getReasonCode().getLabel(), s.getPolicyRef(), "WARNING", s.getId()); // 경고색(68 계획 · AG-9)
                 if (s.getResolution() == SuspensionResolution.CANCELED_BY_ADMIN) {
                     add(TimelineType.SUSPENSION_CANCELED, s.getResolvedAt(), TimelineActor.ADMIN,
                             nameOf(operatorNames, s.getResolvedBy()), "조치 취소 · 재게시", null, "SUCCESS", s.getId());

@@ -536,9 +536,13 @@ public interface SellerOrderControllerDocs {
             @RequestPart("file") MultipartFile file);
 
     @Operation(
-            summary = "송장 업로드 양식",
+            summary = "송장 입력 양식 — 보낼 상품이 적힌 엑셀(AH-16)",
             description = """
-                    주문번호 · 택배사 · 송장번호 3열 xlsx(헤더만 있는 빈 양식). 파일명 `송장_업로드_양식.xlsx`.
+                    상품준비중 하위주문의 **보내지 않은 항목 전부**를 한 줄씩 적은 7칸 xlsx — 상품주문번호 · 받는 사람 · 상품 · 옵션 · 수량 ·
+                    택배사(목록에서 고름) · 송장번호(글자 형식). 취소 요청 중인 주문은 빼고, 화면의 검색 · 기간과 상관없이 발송 기한 빠른 순으로
+                    최대 1,000행. 파일명 `송장입력_YYYYMMDD.xlsx`. 항목 수는 `GET /shipments/template/count` 로 먼저 보여 준다.
+
+                    업로드(`POST /shipments/parse`)는 칸 이름으로 읽어 이 7칸 파일과 옛 3칸 파일(주문번호 · 택배사 · 송장번호)을 모두 받는다.
 
                     **권한:** SELLER
                     """)
@@ -551,6 +555,20 @@ public interface SellerOrderControllerDocs {
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     ResponseEntity<byte[]> shipmentTemplate();
+
+    @Operation(
+            summary = "송장 입력 양식의 항목 수(AH-16)",
+            description = """
+                    양식에 들어갈 항목 수(최대 1,000으로 자르기 전 전체)와 실제로 담기는 수. 버튼 옆 「N개 상품」에 쓴다.
+
+                    **권한:** SELLER
+                    """)
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "itemCount 12 · includedCount 12"),
+            @ApiResponse(responseCode = "401", description = "인증 실패",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    ResponseEntity<java.util.Map<String, Integer>> shipmentTemplateCount();
 
     @Operation(
             summary = "송장 수정",

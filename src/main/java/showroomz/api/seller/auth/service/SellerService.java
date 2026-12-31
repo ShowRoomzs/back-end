@@ -70,6 +70,10 @@ public class SellerService {
 
     @Transactional
     public Map<String, String> registerAdmin(SellerSignUpRequest request) {
+        // 브랜드명 — 프로필과 같은 규칙(AK-53). 글자가 맞을 때만 중복을 본다.
+        if (!showroomz.global.utils.BrandNamePolicy.isValidFormat(request.getMarketName())) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE, showroomz.global.utils.BrandNamePolicy.FORMAT_MESSAGE);
+        }
         // 1. 비밀번호 일치 확인
         if (!request.getPassword().equals(request.getPasswordConfirm())) {
             throw new BusinessException(ErrorCode.PASSWORD_MISMATCH);

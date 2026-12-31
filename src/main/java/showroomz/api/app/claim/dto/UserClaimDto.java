@@ -556,6 +556,9 @@ public class UserClaimDto {
         private List<String> evidenceImageUrls;
         @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = OrderDto.TIME_PATTERN)
         private LocalDateTime rejectedAt;
+        @Schema(description = "이의를 낼 수 있다(68 계획 · AH-34) — 반려 보류 중이고 이 반려에 낸 이의가 없을 때만. 한 번 낸 뒤에는(답변 전 · 후 모두) false",
+                example = "true")
+        private boolean disputable;
     }
 
     @Getter

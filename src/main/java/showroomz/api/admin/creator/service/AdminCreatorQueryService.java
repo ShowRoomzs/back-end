@@ -55,6 +55,7 @@ import showroomz.global.error.exception.BusinessException;
 import showroomz.global.error.exception.ErrorCode;
 import showroomz.global.utils.KstDates;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
@@ -79,6 +80,8 @@ public class AdminCreatorQueryService {
 
     private final showroomz.domain.common.AdminDuePolicy duePolicy;
     private final CreatorRepository creators;
+    private final showroomz.domain.settlement.repository.SettlementTaxDocumentRepository taxDocuments;
+    private final showroomz.domain.settlement.service.WithholdingRateSchedule withholdingRates;
     private final CreatorSanctionRepository sanctions;
     private final CreatorWithdrawalRequestRepository withdrawalRequests;
     private final CreatorPrivacyAccessLogRepository privacyLogs;
@@ -231,7 +234,7 @@ public class AdminCreatorQueryService {
                 view.remainingSeconds(), lastReason);
     }
 
-    private static Business business(Creator creator, boolean purged) {
+    private Business business(Creator creator, boolean purged) {
         CreatorBusinessType type = creator.getBusinessType();
         WithholdingType withholding = WithholdingType.from(type);
         // 사업자 여부 · 등록번호는 세무 보존(53 설계서 0-10) — 탈퇴 뒤에는 내리지 않는다.
@@ -243,7 +246,7 @@ public class AdminCreatorQueryService {
                 business ? creator.getBusinessRegistrationNumber() : null,
                 business ? creator.getBusinessLicenseImageUrl() : null,
                 type == CreatorBusinessType.INDIVIDUAL ? creator.isResidentNumberRegistered() : null,
-                withholding, withholding == null ? null : withholding.getLabel(),
+                withholding, withholdingRates.typeLabel(withholding),
                 business ? creator.getTaxType() : null,
                 business && creator.getTaxType() != null ? creator.getTaxType().getDescription() : null,
                 business ? creator.getTaxTypeStatus() : null,
@@ -312,7 +315,19 @@ public class AdminCreatorQueryService {
                 result.count(CreatorWithdrawalCondition.UNFINISHED_CONTRACTS),
                 result.count(CreatorWithdrawalCondition.UNSETTLED)),
                 duePolicy.reviewDueAt(request.getRequestedAt()),
-                showroomz.domain.common.AdminDuePolicy.isOverdue(duePolicy.reviewDueAt(request.getRequestedAt()), now));
+                showroomz.domain.common.AdminDuePolicy.isOverdue(duePolicy.reviewDueAt(request.getRequestedAt()), now),
+                cashReceipts(request.getCreatorId(), now));
+    }
+
+    /** AF-58 — 내지 않은 현금영수증 건수 · 가장 이른 기한. */
+    private showroomz.api.admin.creator.dto.AdminCreatorDto.CashReceiptPending cashReceipts(Long creatorId, LocalDateTime now) {
+        List<Object[]> rows = taxDocuments.findUnsubmittedCashReceipts(creatorId);
+        if (rows.isEmpty()) {
+            return new showroomz.api.admin.creator.dto.AdminCreatorDto.CashReceiptPending(0, null, false, null);
+        }
+        LocalDate due = (LocalDate) rows.get(0)[0];
+        return new showroomz.api.admin.creator.dto.AdminCreatorDto.CashReceiptPending(rows.size(), due,
+                due != null && due.isBefore(KstDates.today(now)), (Long) rows.get(0)[1]);
     }
 
     static Suspension suspensionOf(CreatorSanction sanction,

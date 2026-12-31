@@ -120,8 +120,10 @@ public class SettlementNotifier {
         stub("CREATOR", "CASH_RECEIPT_REQUESTED", settlementId);
         String due = submitDueDate.format(MD) + "까지";
         load(settlementId, s -> {
+            // 발급은 입금된 날, 5일은 파일을 올리는 기한(AK-38 · 결정 7-39).
             publisher.publish(NotificationCommand.toCreator(s.getCreatorId(), NotificationType.CASH_RECEIPT_NEEDED)
-                    .actorType(NotificationActorType.PLATFORM).title("현금영수증을 올려 주세요").body(title(s) + " · " + due)
+                    .actorType(NotificationActorType.PLATFORM).title("현금영수증을 오늘 발급해 주세요")
+                    .body(title(s) + " · 파일은 " + submitDueDate.format(MD) + "까지 올려요")
                     .targetType(NotificationTargetType.SETTLEMENT).targetId(s.getId())
                     .dedupKey("CASH_RECEIPT_NEEDED:" + documentId).build());
             threadEvent(s, ThreadEventCode.CASH_RECEIPT_REQUESTED, String.valueOf(s.getId()), groupBuyName(s), due);

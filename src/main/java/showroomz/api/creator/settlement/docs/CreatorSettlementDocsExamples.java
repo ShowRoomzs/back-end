@@ -49,7 +49,7 @@ final class CreatorSettlementDocsExamples {
     static final String SUMMARY = """
             {
               "totalPaid": {"amount": 1184210, "count": 3},
-              "payoutScheduled": {"amount": 529916, "count": 1, "nearestDate": "2026-10-12"},
+              "payoutScheduled": {"amount": 535944, "count": 1, "nearestDate": "2026-10-12"},
               "reviewing": {"count": 1, "nearestDueAt": "2026-10-13T23:59:59"},
               "adjusting": {"count": 0},
               "statusCounts": {"REVIEWING": 1, "ADJUSTING": 0, "PAYOUT_SCHEDULED": 1, "PAID": 3},
@@ -86,7 +86,7 @@ final class CreatorSettlementDocsExamples {
                 "shownAfterConfirm": true,
                 "rows": [
                   {"payee": "CREATOR", "payeeLabel": "인플루언서", "name": "소연 쇼룸", "amount": 272694,
-                   "note": "리워드 282,000 − 원천징수 9,306(3.3%)", "status": "WAITING", "statusLabel": "확인 기간 후 지급", "date": null},
+                   "note": "리워드 282,000 − 원천징수 6,204(2.2%)", "status": "WAITING", "statusLabel": "확인 기간 후 지급", "date": null},
                   {"payee": "BRAND", "payeeLabel": "브랜드", "name": "글로우코스", "amount": null,
                    "note": null, "status": "WAITING", "statusLabel": "확인 기간 후 지급", "date": null},
                   {"payee": "PLATFORM", "payeeLabel": "플랫폼", "name": "SHOWROOMZ", "amount": null,
@@ -160,8 +160,8 @@ final class CreatorSettlementDocsExamples {
               "payouts": {
                 "shownAfterConfirm": false,
                 "rows": [
-                  {"payee": "CREATOR", "payeeLabel": "인플루언서", "name": "소연 쇼룸", "amount": 529916,
-                   "note": "리워드 548,000 − 원천징수 18,084(3.3%)", "status": "SCHEDULED", "statusLabel": "10.12 지급 예정", "date": "2026-10-12"},
+                  {"payee": "CREATOR", "payeeLabel": "인플루언서", "name": "소연 쇼룸", "amount": 535944,
+                   "note": "리워드 548,000 − 원천징수 12,056(2.2%)", "status": "SCHEDULED", "statusLabel": "10.12 지급 예정", "date": "2026-10-12"},
                   {"payee": "BRAND", "payeeLabel": "브랜드", "name": "데일리랩", "amount": null,
                    "note": null, "status": "SCHEDULED", "statusLabel": "10.12 지급 예정", "date": "2026-10-12"},
                   {"payee": "PLATFORM", "payeeLabel": "플랫폼", "name": "SHOWROOMZ", "amount": null,
@@ -588,7 +588,7 @@ final class CreatorSettlementDocsExamples {
             """;
 
     static final String ERR_TAX_INVOICE_NUMBER_INVALID = """
-            {"code": "SETTLEMENT_TAX_INVOICE_NUMBER_INVALID", "message": "승인번호 24자리를 확인해 주세요 — 숫자와 하이픈(-)만 입력할 수 있어요."}
+            {"code": "SETTLEMENT_TAX_INVOICE_NUMBER_INVALID", "message": "승인번호 24자리를 확인해 주세요 — 앞 8자리는 숫자, 뒤 16자리는 숫자나 영어 소문자예요."}
             """;
 
     static final String ERR_TAX_INVOICE_NUMBER_DUPLICATED = """

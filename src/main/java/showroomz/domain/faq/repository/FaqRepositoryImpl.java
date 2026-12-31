@@ -140,6 +140,7 @@ public class FaqRepositoryImpl implements FaqRepositoryCustom {
         if (keyword == null || keyword.trim().isEmpty()) {
             return null;
         }
-        return faq.question.containsIgnoreCase(keyword.trim());
+        // 질문과 답변에서 찾는다(68 계획 · AJ-33 — 소비자 앱 검색과 같은 식)
+        return faq.question.containsIgnoreCase(keyword.trim()).or(faq.answer.containsIgnoreCase(keyword.trim()));
     }
 }

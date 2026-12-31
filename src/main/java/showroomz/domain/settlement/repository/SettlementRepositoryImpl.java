@@ -144,7 +144,8 @@ public class SettlementRepositoryImpl implements SettlementRepositoryCustom {
                                            Long creatorId) {
         Tuple row = queryFactory.select(settlement.count(),
                         settlement.confirmedSalesAmount.sum().coalesce(0L),
-                        settlement.brandPayoutAmount.sum().coalesce(0L),
+                        // 어드민 브랜드 금액 = 브랜드 몫 + 원천징수액(AI-33)
+                        settlement.brandPayoutAmount.add(settlement.withholdingAmount).sum().coalesce(0L),
                         settlement.pgFeeAmount.sum().coalesce(0L),
                         settlement.creatorPayoutAmount.sum().coalesce(0L),
                         settlement.withholdingAmount.sum().coalesce(0L),

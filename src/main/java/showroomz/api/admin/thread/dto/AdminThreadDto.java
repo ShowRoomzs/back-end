@@ -248,7 +248,10 @@ public final class AdminThreadDto {
             List<MessageItem> content,
             @Schema(description = "다음 페이지 cursor(마지막 항목의 messageId) — hasNext=false면 null", nullable = true)
             Long nextCursor,
-            boolean hasNext) {
+            boolean hasNext,
+            @Schema(description = "상대(브랜드 · 인플루언서)가 마지막으로 읽은 메시지 번호(68 계획 · AJ-54) — 이 번호 이하의 운영팀 글 · 카드 가운데 "
+                    + "마지막 것에만 「읽음」. 읽은 적 없으면 null. 상대편 화면에는 운영팀의 읽음을 보이지 않는다", nullable = true, example = "9012")
+            Long counterpartLastReadMessageId) {
     }
 
     @Schema(description = "메시지 — 말풍선 또는 시스템 카드")

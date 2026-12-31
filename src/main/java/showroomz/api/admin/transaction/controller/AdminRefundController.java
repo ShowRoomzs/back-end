@@ -81,6 +81,14 @@ public class AdminRefundController implements AdminRefundControllerDocs {
     }
 
     @Override
+    @PostMapping("/{refundTaskId}/account-request")
+    public ResponseEntity<AdminTransactionDto.RefundDetail> rerequestAccount(
+            @AuthenticationPrincipal UserPrincipal principal, @PathVariable Long refundTaskId,
+            @Valid @RequestBody AdminTransactionDto.RefundAccountRerequest request) {
+        return ResponseEntity.ok(refundService.rerequestAccount(AdminOrderController.operatorId(principal), refundTaskId, request));
+    }
+
+    @Override
     @PostMapping("/{refundTaskId}/execute")
     public ResponseEntity<AdminTransactionDto.RefundExecuteResponse> execute(
             @AuthenticationPrincipal UserPrincipal principal, @PathVariable Long refundTaskId) {

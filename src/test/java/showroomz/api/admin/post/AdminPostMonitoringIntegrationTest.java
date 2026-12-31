@@ -163,11 +163,11 @@ class AdminPostMonitoringIntegrationTest extends IntegrationTestSupport {
                     .andExpect(jsonPath("$.monitoringStatus").value("REPORTED"))
                     .andExpect(jsonPath("$.aspectRatioLabel").value("4:5"))
                     .andExpect(jsonPath("$.reports.pendingCount").value(2))
-                    .andExpect(jsonPath("$.reports.items[0].reporterMaskedName").value("한*준"))
+                    .andExpect(jsonPath("$.reports.items[0].reporterMaskedName").value("한지준"))
                     .andExpect(jsonPath("$.reports.items[0].reporterUserId").isNumber())
                     .andExpect(jsonPath("$.images[0].fileName").value("IMG_0.jpg"))
                     .andExpect(jsonPath("$.timeline[0].label").value("신고 접수 (2건째)"))
-                    .andExpect(jsonPath("$.timeline[0].actorName").value("임*현"));
+                    .andExpect(jsonPath("$.timeline[0].actorName").value("임도현"));
 
             mockMvc.perform(post("/v1/admin/posts/" + postId + "/reports/close").header(HttpHeaders.AUTHORIZATION, admin))
                     .andExpect(status().isOk())
@@ -301,16 +301,16 @@ class AdminPostMonitoringIntegrationTest extends IntegrationTestSupport {
         }
 
         @Test
-        @DisplayName("신고 대기열은 신고자를 마스킹해 싣는다")
+        @DisplayName("신고 대기열은 신고자 이름을 가리지 않고 싣는다(AF-2)")
         void reportQueueMasksReporter() throws Exception {
             Long postId = publish(soyeon, "신고 대상", LocalDateTime.now().minusDays(1));
             report(postId, "han", "한지준", LocalDateTime.now().minusHours(1));
 
             mockMvc.perform(get("/v1/admin/post-reports").param("status", "PENDING")
                             .header(HttpHeaders.AUTHORIZATION, admin))
-                    .andExpect(jsonPath("$.content[0].reporterMaskedName").value("한*준"))
+                    .andExpect(jsonPath("$.content[0].reporterMaskedName").value("한지준"))
                     .andExpect(jsonPath("$.content[0].reporterUserId").isNumber())
-                    .andExpect(jsonPath("$.content[*].reporterMaskedName").value(not(hasItem("한지준"))));
+                    .andExpect(jsonPath("$.content[*].reporterMaskedName").value(hasItem("한지준")));
         }
     }
 

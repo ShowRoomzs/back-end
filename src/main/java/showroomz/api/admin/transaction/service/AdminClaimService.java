@@ -58,6 +58,7 @@ public class AdminClaimService {
             ClaimStatus.ARRIVED, ClaimStatus.RECEIVED);
 
     private final AdminDisputeAcceptor disputeAcceptor;
+    private final AdminWithdrawnBrandInspector withdrawnBrandInspector;
     private final SellerClaimQueryService claimQueryService;
     private final OrderClaimRepository claimRepository;
     private final OrderClaimService claimService;
@@ -235,12 +236,31 @@ public class AdminClaimService {
                 AdminRefundNumber.format(accepted.refundTaskId()), accepted.amount());
     }
 
+    /** 탈퇴 브랜드 검수 통과(68 계획 · AH-8) — 파트너센터 검수와 같은 효과 · 이력은 운영자. */
+    public void passForWithdrawnBrand(Long adminId, Long claimId, boolean faultToSeller) {
+        withdrawnBrandInspector.pass(claimId, adminId, faultToSeller);
+    }
+
+    /** 탈퇴 브랜드 검수 반려(68 계획 · AH-8) — 입력은 파트너센터 반려와 같다. */
+    public void rejectForWithdrawnBrand(Long adminId, Long claimId,
+                                        showroomz.api.seller.claim.dto.SellerClaimRejectRequest request) {
+        withdrawnBrandInspector.reject(claimId, adminId, request);
+    }
+
+    /** 반려 유지(68 계획 · AH-25) — 판정 사유를 1:1 답변으로 · 먼저 한 판정만 받는다. */
+    public AdminTransactionDto.DisputeKeepResponse keepDispute(Long adminId, Long claimId,
+                                                               AdminTransactionDto.DisputeKeepRequest request) {
+        LocalDateTime decidedAt = disputeAcceptor.keep(claimId, adminId, request.reason().trim());
+        return new AdminTransactionDto.DisputeKeepResponse(claimId, "REJECT_KEPT", decidedAt);
+    }
+
     /** 검수 무응답 운영자 환불 편입(41 보고 4번) — 06a B5 와 같은 편입 경로 · 집행은 환불 관리. */
     @Transactional
     public AdminTransactionDto.DisputeAcceptResponse refundUnanswered(Long adminId, Long claimId,
                                                                       AdminTransactionDto.ClaimRefundRequest request) {
         OrderClaimService.DisputeAcceptance accepted = claimService.refundUnansweredInspection(claimId, adminId,
                 request.detail(), LocalDateTime.now());
+        claimPaymentService.cancelRequested(); // 낸 교환 배송비 결제 취소(AH-3) — 커밋 뒤
         return new AdminTransactionDto.DisputeAcceptResponse(accepted.refundTaskId(),
                 AdminRefundNumber.format(accepted.refundTaskId()), accepted.amount());
     }

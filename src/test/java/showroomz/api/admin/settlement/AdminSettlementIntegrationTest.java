@@ -254,6 +254,22 @@ class AdminSettlementIntegrationTest extends SettlementTestSupport {
         redistribute(s, creatorPayoutId, "CURRENT_PROFILE").andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("SETTLEMENT_PAYOUT_RETRY_EXCEEDED"));
         assertThat(payout(s.getId(), SettlementPayee.CREATOR).getAttempt()).isEqualTo(3);
+
+        // [68 AI-4] 재지급이 막히면 [지급 완료 처리] — 보낸 날이 미래면 400 · 처리하면 PAID · 이력은 운영자 · 두 번째는 409
+        String manual = SETTLEMENTS + "/" + s.getId() + "/payouts/" + creatorPayoutId + "/manual-complete";
+        adminPost(manual, Map.of("remittedOn", java.time.LocalDate.now().plusDays(1).toString(), "reference", "INI-1"))
+                .andExpect(status().isBadRequest());
+        JsonNode done = json(adminPost(manual, Map.of("remittedOn", java.time.LocalDate.now().minusDays(1).toString(),
+                "reference", "INI-20270112-0042")).andExpect(status().isOk()));
+        assertThat(payout(s.getId(), SettlementPayee.CREATOR).getStatus().name()).isEqualTo("PAID");
+        assertThat(payout(s.getId(), SettlementPayee.CREATOR).getPgReference()).isEqualTo("INI-20270112-0042");
+        boolean recorded = false;
+        for (JsonNode h : done.get("history")) {
+            recorded |= "PAYOUT_PAID".equals(h.get("eventType").asText()) && "ADMIN".equals(h.get("actorType").asText());
+        }
+        assertThat(recorded).isTrue();
+        adminPost(manual, Map.of("remittedOn", java.time.LocalDate.now().toString(), "reference", "INI-2"))
+                .andExpect(status().isConflict());
     }
 
     @Test

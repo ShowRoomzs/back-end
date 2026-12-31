@@ -16,6 +16,7 @@ public enum NotificationTargetType {
     SHOWROOM,
     GROUP_BUY,
     CONTRACT,
+    /** 정산 — id 가 없고 sub = YYYY-MM 이면 정산 관리 목록에서 그 달의 원천세 신고 자료 창(AI-32 ④). */
     SETTLEMENT,
     /** 정산 조정(이슈 스레드의 요청 카드) — id = settlement_id */
     ADJUSTMENT,

@@ -127,7 +127,8 @@ public class AdminSettlementDetailAssembler {
                 s.getConsumerDeliveryFeeAmount(),
                 new SettlementPartyDto.AmountCount(s.getReturnDeductionFeeAmount(), s.getReturnDeductionCount()),
                 freightAdjustment(s),
-                s.getBrandPayoutBeforeClawback(), s.getBrandClawbackAmount(), s.getBrandPayoutAmount());
+                s.getBrandPayoutBeforeClawback(), s.getBrandClawbackAmount(), s.getBrandPayoutAmount(),
+                s.getWithholdingAmount(), s.getBrandDepositAmount());
         AdminSettlementDto.CreatorAxis creator = new AdminSettlementDto.CreatorAxis(s.getCreatorBusinessType(),
                 s.getRewardAmount(), s.getRewardClawbackAmount(),
                 s.isBusinessCreator() ? null : new AdminSettlementDto.Withholding(s.getWithholdingAmount(),
@@ -222,7 +223,11 @@ public class AdminSettlementDetailAssembler {
                 .map(payee -> payout(s, payouts.get(payee), unmasked))
                 .toList();
         long payoutTotal = payouts.values().stream().mapToLong(SettlementPayout::getAmount).sum();
-        long total = payoutTotal + s.getPgFeeAmount() + s.getWithholdingAmount();
+        // 원천징수액은 브랜드 행에 실려 나간다(AI-31). 그 전에 지시된 행은 브랜드 몫만이라 원천징수액을 따로 더한다.
+        SettlementPayout brandRow = payouts.get(SettlementPayee.BRAND);
+        boolean carried = brandRow != null && s.getWithholdingAmount() > 0
+                && brandRow.getAmount() == s.getBrandDepositAmount();
+        long total = payoutTotal + s.getPgFeeAmount() + (carried ? 0 : s.getWithholdingAmount());
         // 생성 검산(SettlementCalculator.verify)과 같은 식 — 1021 6-1 「반품 시 차감한 최초 배송비 · ± 운임 정산」도 재원이다.
         long inflow = s.getConfirmedSalesAmount() + s.getReshipFeeAmount() + s.getConsumerDeliveryFeeAmount()
                 + s.getReturnDeductionFeeAmount() + s.getFreightAdjustmentAmount();
@@ -320,7 +325,7 @@ public class AdminSettlementDetailAssembler {
                 .orElse(null);
         Suspension suspension = suspension(s, payouts);
         return new AdminSettlementDto.Rail(s.getStatus(), s.getStatus().getLabel(), s.getStatus().getTone(),
-                s.getConfirmedSalesAmount(), s.getBrandPayoutAmount(), s.getCreatorPayoutAmount(), s.getReviewDueAt(),
+                s.getConfirmedSalesAmount(), s.getBrandDepositAmount(), s.getCreatorPayoutAmount(), s.getReviewDueAt(),
                 adjustment == null ? null : adjustment.deadlineAt(), s.getConfirmedAt(), s.getConfirmReason(),
                 s.getConfirmReason() == null ? null : s.getConfirmReason().getLabel(), s.getPayoutDueDate(),
                 confirmed ? views.payoutBasis(s.getId()) : null, s.getPaidAt(), blockReasons,
@@ -391,7 +396,8 @@ public class AdminSettlementDetailAssembler {
                 d.getVatAmount(), d.getTotalAmount(), d.getStatus().name(), d.statusLabel(today),
                 maskApprovalNumber(d.getApprovalNumber()), d.getIssuedDate(), d.getDueDate(), d.getSubmittedAt(),
                 d.getVerifiedAt(), d.getRejectReason() == null ? null : d.getRejectReason().name(),
-                d.rejectReasonText(), d.getFileName(),
+                // 원천징수영수증은 발급일 · 금액만 — 파일 이름도 내리지 않아 [보기]가 생기지 않는다(AI-34 ①).
+                d.rejectReasonText(), d.getType() == TaxDocumentType.WITHHOLDING_RECEIPT ? null : d.getFileName(),
                 new AdminSettlementDto.TaxDocumentActions(canVerify(d), canRegister(d)),
                 recipientOf(s, d),
                 issueMethodOf(d.getType()), d.getVerifiedBy() == null ? null : verifiers.get(d.getVerifiedBy()),

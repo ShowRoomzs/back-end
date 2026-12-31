@@ -67,8 +67,10 @@ class ContractPdfTemplateTest {
         String html = template().render(fixture(10, fee ? 1500000 : 0, preReview, true, secondary, fixed, business));
         var doc = Jsoup.parse(html);
         assertThat(doc.select("script")).isEmpty();
-        assertThat(doc.text()).contains("CTR-20260923-001", "양식 v1.6", "전자서명 요청에 적힌 기한까지")
-                .doesNotContain("미확정", "미입력", "자문대기", "not-a-postal-address", "CTR-20260813-017", "글로우랩");
+        assertThat(doc.text()).contains("CTR-20260923-001", "양식 v1.7", "전자서명 요청에 적힌 기한까지",
+                        "관계 법령에서 정한 세율에 따라 원천징수한 세액", "연결 · 소통 스레드로 한다")
+                .doesNotContain("미확정", "미입력", "자문대기", "not-a-postal-address", "CTR-20260813-017", "글로우랩",
+                        "3.3%", "대화방");
         // 제5조 옵션 행(양식 v1.6) — 첫 상품 2행 + 나머지 9상품 1행씩. 옵션 없는 상품은 「단품」으로 적는다.
         assertThat(doc.select("tr.opt").size()).isEqualTo(11);
         assertThat(doc.select("tr.opt").get(1).text()).contains("2개 세트", "100");

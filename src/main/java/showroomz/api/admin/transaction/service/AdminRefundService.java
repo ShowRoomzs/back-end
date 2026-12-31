@@ -48,14 +48,17 @@ public class AdminRefundService {
     private final OrderRefundTaskRepository refundTaskRepository;
     private final RefundExecutor refundExecutor;
     private final AdminRefundAssembler assembler;
+    private final showroomz.domain.order.service.RefundAccountRequestService accountRequestService;
     private final OrderProperties orderProperties;
     private final TransactionTemplate readOnlyTransaction;
     private final PersonalDataCipher cipher;
 
     public AdminRefundService(OrderRefundTaskRepository refundTaskRepository, RefundExecutor refundExecutor,
                               AdminRefundAssembler assembler, OrderProperties orderProperties,
-                              PlatformTransactionManager transactionManager, PersonalDataCipher cipher) {
+                              PlatformTransactionManager transactionManager, PersonalDataCipher cipher,
+                              showroomz.domain.order.service.RefundAccountRequestService accountRequestService) {
         this.cipher = cipher;
+        this.accountRequestService = accountRequestService;
         this.refundTaskRepository = refundTaskRepository;
         this.refundExecutor = refundExecutor;
         this.assembler = assembler;
@@ -147,6 +150,13 @@ public class AdminRefundService {
     }
 
     /** 편입 철회(41 보고 2번) — 집행 전 운영자 사유 환불만. 반려 이의 인용 건은 거부한다(편입 때 재발송비 청구가 이미 정리됐다). */
+    /** 환불계좌 다시 요청(68 계획 · AH-32 ①) — 소비자에게 사유와 함께 알리고 기다리는 중으로 옮긴다(송금 기한은 새 계좌를 받은 날부터). */
+    public AdminTransactionDto.RefundDetail rerequestAccount(Long adminId, Long refundTaskId,
+                                                             AdminTransactionDto.RefundAccountRerequest request) {
+        accountRequestService.request(refundTaskId, request.reason(), LocalDateTime.now());
+        return readOnlyTransaction.execute(tx -> getRefund(refundTaskId)); // 자기 호출은 프록시를 거치지 않는다
+    }
+
     public AdminTransactionDto.RefundItem voidRefund(Long adminId, Long refundTaskId,
                                                      AdminTransactionDto.RefundVoidRequest request) {
         OrderRefundTask task = refundTaskRepository.findById(refundTaskId)

@@ -36,4 +36,9 @@ public class AdminTermsVersionRegisterRequest {
             + "태그 없는 일반 텍스트는 줄마다 <p> 로 감싼다. 등록 후 수정할 수 없으니 미리보기(POST /v1/admin/terms/content-preview)로 확인한다",
             example = "<h2>제1조(목적)</h2><p>이 약관은 ...</p>")
     private String content;
+
+    @jakarta.validation.constraints.Size(max = 100, message = "개정 사유는 100자까지 쓸 수 있어요.")
+    @Schema(description = "개정 사유(68 계획 · AJ-8) — 소비자 이용약관 · 서비스 운영정책의 새 버전이면 필수(100자). 나머지 문서 · 첫 버전은 "
+            + "보내지 않는다(보내도 저장하지 않음)", example = "공동구매 취소 기준을 바꿨어요.", nullable = true)
+    private String revisionReason;
 }

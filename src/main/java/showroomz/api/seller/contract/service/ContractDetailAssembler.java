@@ -34,6 +34,7 @@ public class ContractDetailAssembler {
     private static final int PLATFORM_FEE_RATE = 2;
 
     private final ContractHistoryRepository contractHistoryRepository;
+    private final showroomz.domain.settlement.service.WithholdingRateSchedule withholdingRates;
     private final ConnectionRepository connectionRepository;
     private final PartyContractDocuments partyContractDocuments;
     private final showroomz.api.admin.contract.service.ContractDocumentStorage contractDocumentStorage;
@@ -245,7 +246,7 @@ public class ContractDetailAssembler {
                 // 수수료가 없다는 뜻이 되어버린다 — null과 0은 다르다(설계서 4-5).
                 null,
                 withholdingType,
-                withholdingType == null ? null : withholdingType.getLabel());
+                withholdingRates.typeLabel(withholdingType));
     }
 
     private ContractDetailResponse.Closure closure(Contract contract) {

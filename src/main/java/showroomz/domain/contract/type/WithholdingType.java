@@ -11,7 +11,8 @@ import showroomz.domain.member.creator.type.CreatorBusinessType;
 @Getter
 @RequiredArgsConstructor
 public enum WithholdingType {
-    WITHHOLDING_3_3("원천징수 3.3%"),
+    /** 비사업자 원천징수 — 코드값은 옛 이름 그대로 둔다. 세율은 지급일의 세율표를 따른다(AI-29 · AI-30). */
+    WITHHOLDING_3_3("원천징수"),
     TAX_INVOICE("세금계산서 발행");
 
     private final String label;

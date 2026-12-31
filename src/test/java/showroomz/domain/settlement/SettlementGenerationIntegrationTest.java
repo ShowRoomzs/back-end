@@ -124,7 +124,7 @@ class SettlementGenerationIntegrationTest extends SettlementTestSupport {
 
         assertThat(payoutsOf(s.getId())).extracting(SettlementPayout::getPayee, SettlementPayout::getStatus,
                         SettlementPayout::getAmount)
-                .containsExactly(tuple(SettlementPayee.BRAND, PayoutStatus.WAITING, s.getBrandPayoutAmount()),
+                .containsExactly(tuple(SettlementPayee.BRAND, PayoutStatus.WAITING, s.getBrandDepositAmount()),
                         tuple(SettlementPayee.CREATOR, PayoutStatus.WAITING, s.getCreatorPayoutAmount()),
                         tuple(SettlementPayee.PLATFORM, PayoutStatus.WAITING, s.getPlatformShareAmount()));
         assertThat(settlementEvents(s.getId())).containsExactly(SettlementEventType.CREATED);
@@ -344,8 +344,7 @@ class SettlementGenerationIntegrationTest extends SettlementTestSupport {
 
         jdbc.update("UPDATE order_delivery_group SET tracking_alert = 'STALLED', last_tracking_at = ?, shipped_at = ? "
                 + "WHERE delivery_group_id = ?", LocalDateTime.now().minusDays(29), LocalDateTime.now().minusDays(30), shipping.getId());
-        adminPost(ADMIN_ORDERS + "/groups/" + shipping.getId() + "/lost", java.util.Map.of("reason", "택배사 분실 확인"))
-                .andExpect(status().isOk());
+        legacyLost(shipping.getId()); // 옛 운영자 분실 판정 데이터(68 AH-7로 API 삭제)
         Settlement s = generate(LocalDateTime.now().withNano(0));
 
         assertThat(itemsOf(s)).filteredOn(item -> item.getDeliveryGroupId().equals(shipping.getId()))

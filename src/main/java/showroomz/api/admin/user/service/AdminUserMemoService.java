@@ -21,7 +21,7 @@ import showroomz.global.error.exception.ErrorCode;
 import java.time.LocalDateTime;
 
 /**
- * 소비자 관리자 메모(§25-6 · 51-6 설계서 7-1) — 누적 · 항목당 300자(서버 검증) · 작성자 본인 24시간 내 수정 · 삭제 · 소비자 비노출.
+ * 소비자 관리자 메모(§25-6 · 51-6 설계서 7-1) — 누적 · 항목당 300자(서버 검증) · 저장하면 수정 · 삭제 불가(AF-59) · 소비자 비노출.
  * {@code editable}은 서버가 판정해 내린다. 탈퇴 회원은 조회 전용. 옛 단일 메모 이관 행은 작성자가 없어 누구도 고치지 못한다.
  */
 @Service
@@ -57,46 +57,12 @@ public class AdminUserMemoService {
         return toDto(memo, user, operatorId, now);
     }
 
-    public Memo update(Long userId, Long memoId, Long operatorId, String content) {
-        String operatorName = operators.operatorName(operatorId);
-        LocalDateTime now = LocalDateTime.now();
-        Users user = load(userId);
-        UserAdminMemo memo = editable(user, memoId, operatorId, now);
-        memo.edit(validate(content), now);
-        history.byOperator(userId, UserAdminEventType.MEMO_UPDATED, operatorId, operatorName, null,
-                UserAdminHistoryRecorder.REF_MEMO, memoId, now);
-        return toDto(memo, user, operatorId, now);
-    }
-
-    /** 삭제해도 처리 이력의 기입 기록은 남는다(§25-6). */
-    public void delete(Long userId, Long memoId, Long operatorId) {
-        String operatorName = operators.operatorName(operatorId);
-        LocalDateTime now = LocalDateTime.now();
-        UserAdminMemo memo = editable(load(userId), memoId, operatorId, now);
-        memo.delete(now);
-        history.byOperator(userId, UserAdminEventType.MEMO_DELETED, operatorId, operatorName, null,
-                UserAdminHistoryRecorder.REF_MEMO, memoId, now);
-    }
-
     private MemoPage page(Users user, Long operatorId, int page, int size) {
         LocalDateTime now = LocalDateTime.now();
         Page<UserAdminMemo> result = memos.findByUserIdAndDeletedAtIsNullOrderByCreatedAtDescIdDesc(user.getId(),
                 PageRequest.of(page - 1, size));
         return new MemoPage(result.getTotalElements(),
                 result.getContent().stream().map(m -> toDto(m, user, operatorId, now)).toList());
-    }
-
-    private UserAdminMemo editable(Users user, Long memoId, Long operatorId, LocalDateTime now) {
-        requireNotWithdrawn(user);
-        UserAdminMemo memo = memos.findByIdAndUserIdAndDeletedAtIsNull(memoId, user.getId())
-                .orElseThrow(() -> new BusinessException(ErrorCode.USER_MEMO_NOT_FOUND));
-        if (!memo.isAuthor(operatorId)) {
-            throw new BusinessException(ErrorCode.USER_MEMO_NOT_AUTHOR);
-        }
-        if (!memo.isWithinEditWindow(now)) {
-            throw new BusinessException(ErrorCode.USER_MEMO_EDIT_WINDOW_CLOSED);
-        }
-        return memo;
     }
 
     private static void requireNotWithdrawn(Users user) {
@@ -118,8 +84,7 @@ public class AdminUserMemoService {
     }
 
     private static Memo toDto(UserAdminMemo memo, Users user, Long operatorId, LocalDateTime now) {
-        boolean editable = user.getStatus() != UserStatus.WITHDRAWN && memo.isEditableBy(operatorId, now);
         return new Memo(memo.getId(), memo.getAuthorName(), memo.getContent(), memo.getCreatedAt(),
-                memo.getModifiedAt(), editable, memo.isAuthor(operatorId));
+                memo.isAuthor(operatorId));
     }
 }

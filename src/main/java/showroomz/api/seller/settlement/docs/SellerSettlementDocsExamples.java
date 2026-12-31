@@ -137,7 +137,7 @@ final class SellerSettlementDocsExamples {
               "payouts": [
                 {"payee": "BRAND", "label": "우리", "amount": 4712800, "note": null,
                  "status": "SCHEDULED", "statusLabel": "지급 예정", "dueDate": "2026-10-12", "paidAt": null},
-                {"payee": "CREATOR", "label": "소연 쇼룸", "amount": 529916, "note": "리워드 548,000 − 원천징수 18,084(3.3%)",
+                {"payee": "CREATOR", "label": "소연 쇼룸", "amount": 535944, "note": "리워드 548,000 − 원천징수 12,056(2.2%)",
                  "status": "SCHEDULED", "statusLabel": "지급 예정", "dueDate": "2026-10-12", "paidAt": null},
                 {"payee": "PLATFORM", "label": "플랫폼", "amount": 54800, "note": "리워드 부가세",
                  "status": "SCHEDULED", "statusLabel": "지급 예정", "dueDate": "2026-10-12", "paidAt": null}
@@ -154,7 +154,7 @@ final class SellerSettlementDocsExamples {
                   "dueDate": "2026-11-10", "issuedDate": null, "approvalNumber": null, "downloadable": false
                 }
               ],
-              "influencerTax": {"businessType": "INDIVIDUAL", "withholdingType": "WITHHOLDING_3_3", "label": "비사업자 · 원천징수 3.3% · 플랫폼 신고"},
+              "influencerTax": {"businessType": "INDIVIDUAL", "withholdingType": "WITHHOLDING_3_3", "label": "비사업자 · 원천징수 2.2% · 플랫폼 신고"},
               "claimShipping": {"consumer": {"amount": 6000, "count": 1}, "brand": {"amount": 0, "count": 0}},
               "items": [
             """ + A_ITEM_ROWS + """

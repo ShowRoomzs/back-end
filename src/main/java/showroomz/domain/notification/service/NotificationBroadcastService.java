@@ -43,4 +43,21 @@ public class NotificationBroadcastService {
         log.info("약관 개정 알림 - documentId: {}, 수신자: {}", documentId, inserted);
         return inserted;
     }
+
+    /** 알렸던 개정의 등록 취소(68 계획 · AJ-9) — 개정 알림과 같은 수신자에게 1건. */
+    public int termsChangeCanceled(Long documentId, String documentName) {
+        String title = documentName + " 변경이 취소됐어요";
+        int inserted = jdbcTemplate.update("""
+                INSERT INTO notification (recipient_type, recipient_id, type, category, actor_type, title, body, emphasis,
+                                          target_type, target_id, image_kind, advertising, digest_count, created_at)
+                SELECT ?, u.USER_ID, ?, ?, ?, ?, ?, ?, ?, ?, ?, FALSE, 1, ?
+                FROM users u
+                WHERE u.STATUS <> 'WITHDRAWN' AND u.ROLE_TYPE IN ('USER', 'CREATOR')""",
+                NotificationRecipientType.USER.name(), NotificationType.TERMS_CHANGE_CANCELED.name(),
+                NotificationType.TERMS_CHANGE_CANCELED.getCategory(), NotificationActorType.SYSTEM.name(), title,
+                "지금 약관이 그대로 이어져요", documentName,
+                NotificationTargetType.TERMS.name(), documentId, NotificationImageKind.ICON.name(), LocalDateTime.now());
+        log.info("약관 개정 취소 알림 - documentId: {}, 수신자: {}", documentId, inserted);
+        return inserted;
+    }
 }

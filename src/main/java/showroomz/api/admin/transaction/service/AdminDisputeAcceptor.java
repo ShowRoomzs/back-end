@@ -8,6 +8,8 @@ import showroomz.domain.inquiry.repository.OneToOneInquiryRepository;
 import showroomz.domain.order.entity.OrderClaim;
 import showroomz.domain.order.repository.OrderClaimRepository;
 import showroomz.domain.order.service.OrderClaimService;
+import showroomz.global.error.exception.BusinessException;
+import showroomz.global.error.exception.ErrorCode;
 
 import java.time.LocalDateTime;
 
@@ -19,23 +21,46 @@ import java.time.LocalDateTime;
 @RequiredArgsConstructor
 class AdminDisputeAcceptor {
 
-    static final String RESULT_ANSWER = "보내 주신 이의를 검토해 반품 반려를 취소했어요. 환불을 진행할게요. 환불 금액과 진행 상황은 주문 상세에서 확인해 주세요.";
 
     private final OrderClaimService claimService;
     private final OrderClaimRepository claimRepository;
     private final OneToOneInquiryRepository inquiryRepository;
     private final AdminInquiryService inquiryService;
+    private final showroomz.domain.order.service.ClaimDisputeService disputeService;
 
     @Transactional
     OrderClaimService.DisputeAcceptance accept(Long claimId, Long adminId, String detail) {
         // 인용하면 클레임 상태가 바뀐다 — 연결된 문의는 먼저 읽어 둔다.
         Long inquiryId = claimRepository.findById(claimId).map(OrderClaim::getDisputeInquiryId).orElse(null);
+        LocalDateTime now = LocalDateTime.now();
         OrderClaimService.DisputeAcceptance accepted =
-                claimService.acceptRejectionDispute(claimId, adminId, detail, LocalDateTime.now());
+                claimService.acceptRejectionDispute(claimId, adminId, detail, now);
         if (inquiryId != null) {
+            // 판정 기록 — 반려 유지와 동시에 눌렀으면 먼저 한 쪽만(68 계획 · AH-25 ⑤). 늦은 쪽은 되돌린다.
+            if (claimRepository.decideDispute(claimId, "ACCEPTED", detail, adminId, now) != 1) {
+                throw new BusinessException(ErrorCode.CLAIM_DISPUTE_CLOSED);
+            }
+            // 판정 사유를 그대로 1:1 문의 답변으로(AH-25 ② — 정해진 결과 글은 보내지 않는다).
             inquiryRepository.findById(inquiryId)
-                    .ifPresent(inquiry -> inquiryService.answerWithResult(inquiry, adminId, RESULT_ANSWER));
+                    .ifPresent(inquiry -> inquiryService.answerWithResult(inquiry, adminId, detail));
         }
         return accepted;
+    }
+
+    /** 반려 유지(68 계획 · AH-25) — 판정 사유를 1:1 문의 답변으로 등록 · 멈춘 기한은 다시 흐른다. */
+    @Transactional
+    LocalDateTime keep(Long claimId, Long adminId, String reason) {
+        OrderClaim claim = claimRepository.findById(claimId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.CLAIM_NOT_FOUND));
+        if (claim.getDisputeInquiryId() == null) {
+            throw new BusinessException(ErrorCode.CLAIM_STATE_CHANGED, "이의가 접수되지 않은 요청이에요.");
+        }
+        Long inquiryId = claim.getDisputeInquiryId();
+        LocalDateTime now = LocalDateTime.now();
+        if (!disputeService.keepRejection(claim, adminId, reason, now)) {
+            throw new BusinessException(ErrorCode.CLAIM_DISPUTE_CLOSED);
+        }
+        inquiryRepository.findById(inquiryId).ifPresent(inquiry -> inquiryService.answerWithResult(inquiry, adminId, reason));
+        return now;
     }
 }

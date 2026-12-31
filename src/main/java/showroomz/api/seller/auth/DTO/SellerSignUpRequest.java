@@ -44,11 +44,14 @@ public class SellerSignUpRequest {
 
     // 3. 마켓 정보
     @NotBlank(message = "브랜드명은 필수 입력값입니다.")
-    // 공백·특수문자 불가 (한글/영문/숫자 허용, 한·영 혼용 가능)
-    @Pattern(regexp = "^[가-힣a-zA-Z0-9]+$",
-             message = "브랜드명 공백·특수문자를 제외하고 입력해 주세요.")
-    @Schema(description = "브랜드명", example = "쇼룸즈")
+    // 프로필과 같은 규칙(AK-53 · BrandNamePolicy) — 한글 · 영문 · 숫자 · 공백, 2~20자. 앞뒤 공백은 지우고 검사 · 저장 · 비교한다.
+    @Schema(description = "브랜드명 — 한글 · 영문 · 숫자 · 공백, 2~20자(앞뒤 공백은 지운다)", example = "쇼룸즈")
     private String marketName;
+
+    /** 앞뒤 공백을 지운 브랜드명(AK-53). */
+    public String getMarketName() {
+        return marketName == null ? null : marketName.strip();
+    }
 
     @NotBlank(message = "고객센터 전화번호는 필수 입력값입니다.")
     @Pattern(

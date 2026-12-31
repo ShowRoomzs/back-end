@@ -506,6 +506,7 @@ public class UserClaimQueryService {
                         .faultChangedToSeller(claim.isFaultChangedToSeller())
                         .evidenceImageUrls(evidences.getOrDefault(claim.getId(), List.of()))
                         .rejectedAt(claim.getRejectedAt())
+                        .disputable(claim.getStatus() == ClaimStatus.REJECT_HOLD && claim.getDisputeInquiryId() == null)
                         .build())
                 .build();
     }

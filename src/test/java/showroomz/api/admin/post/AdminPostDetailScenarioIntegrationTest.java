@@ -11,7 +11,6 @@ import showroomz.domain.post.entity.Post;
 import showroomz.domain.post.entity.PostImage;
 import showroomz.domain.post.type.PostDeleteReason;
 import showroomz.domain.post.type.PostReportReason;
-import showroomz.global.utils.NicknameMasker;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -149,15 +148,12 @@ class AdminPostDetailScenarioIntegrationTest extends AdminPostScenarioSupport {
             assertThat(reports.get("totalCount").asInt()).isEqualTo(4);
             assertThat(at(reports.get("firstPendingAt"))).isEqualTo(base);
             assertThat(texts(reports.get("items"), "reporterMaskedName"))
-                    .containsExactly("한*준", NicknameMasker.mask("r-nick-only"), "박**이", "한*");
+                    .containsExactly("한지준", "r-nick-only", "박다은이", "한결"); // 가리지 않는다(AF-2)
             assertThat(reports.get("items").get(0).get("reporterUserId").asLong()).isEqualTo(three.getId());
             assertThat(texts(reports.get("countsByReason"), "reasonCode"))
                     .containsExactly("MISLEADING_INFO", "SPAM", "OTHER");
             assertThat(reports.get("countsByReason").get(0).get("count").asInt()).isEqualTo(2);
             assertThat(reports.get("countsByReason").get(0).get("reasonLabel").asText()).isEqualTo("허위 · 과장 정보");
-            for (String realName : List.of("박다은이", "한결", "한지준")) {
-                assertThat(raw).doesNotContain(realName);
-            }
         }
 
         @Test
@@ -747,7 +743,7 @@ class AdminPostDetailScenarioIntegrationTest extends AdminPostScenarioSupport {
             assertThat(first.get("label").asText()).isEqualTo("신고 접수 (1건째)");
             assertThat(first.get("refId").asLong()).isEqualTo(earlier);
             assertThat(first.get("actorType").asText()).isEqualTo("USER");
-            assertThat(first.get("actorName").asText()).isEqualTo("한*준");
+            assertThat(first.get("actorName").asText()).isEqualTo("한지준");
             assertThat(first.get("detail").asText()).isEqualTo("스팸 · 반복 게시");
             assertThat(first.get("tone").asText()).isEqualTo("WARNING");
             assertThat(second.get("label").asText()).isEqualTo("신고 접수 (2건째)");
@@ -768,7 +764,7 @@ class AdminPostDetailScenarioIntegrationTest extends AdminPostScenarioSupport {
             assertThat(suspended.get("label").asText()).isEqualTo("노출 중지 · 허위 · 과장 정보");
             assertThat(suspended.get("detail").asText()).isEqualTo("서비스 운영정책 — 커뮤니티 장 3조 2항 — 효과 · 가격 오인 표현");
             assertThat(suspended.get("actorName").asText()).isEqualTo("김운영");
-            assertThat(suspended.get("tone").asText()).isEqualTo("DANGER");
+            assertThat(suspended.get("tone").asText()).isEqualTo("WARNING"); // 68 AG-9
             JsonNode canceled = item(timeline, "SUSPENSION_CANCELED", 0);
             assertThat(canceled.get("label").asText()).isEqualTo("조치 취소 · 재게시");
             assertThat(canceled.get("actorType").asText()).isEqualTo("ADMIN");

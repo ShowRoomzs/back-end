@@ -180,13 +180,18 @@ class CreatorBusinessTypeChangeIntegrationTest extends SettlementTestSupport {
                 .andExpect(jsonPath("$.diff[1].requestedValue").value("폐업"))
                 .andExpect(jsonPath("$.diff[1].source").value("DERIVED"))
                 .andExpect(jsonPath("$.diff[2].fieldKey").value("CREATOR_RESIDENT_NUMBER"))
-                .andExpect(jsonPath("$.diff[2].requestedValue").value("950812-*******"))
+                .andExpect(jsonPath("$.diff[2].requestedValue").value("등록됨"))
                 .andExpect(jsonPath("$.compareItems[1].key").value("BIRTHDAY"))
                 .andExpect(jsonPath("$.compareItems[1].serverCheck").value("MATCH"))
-                .andExpect(jsonPath("$.referenceItems[0].value").value("950812-*******"));
+                .andExpect(jsonPath("$.referenceItems[0].value").value("등록됨"));
 
         studioPost(STUDIO + "/business-type-change-requests/" + matching + "/cancel").andExpect(status().isNoContent());
-        long other = idOf(toIndividual("950813-2345678").andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
+        // AK-42 — 본인인증 생년월일과 다른 번호는 저장하지 않는다.
+        toIndividual("950813-2345678").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("CREATOR_RESIDENT_NUMBER_BIRTHDAY_MISMATCH"));
+        // 요청 뒤 본인인증이 바뀌면 어드민 대조가 MISMATCH 로 보인다.
+        long other = idOf(toIndividual(RESIDENT).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
+        jdbc.update("UPDATE creator SET birthday = '1995-08-13' WHERE creator_id = ?", creator.getId());
         adminGet(QUEUE + "/" + other).andExpect(jsonPath("$.compareItems[1].serverCheck").value("MISMATCH"));
     }
 

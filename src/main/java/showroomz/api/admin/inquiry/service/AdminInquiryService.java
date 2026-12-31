@@ -135,6 +135,10 @@ public class AdminInquiryService {
         if (inquiry.isAnswered()) {
             throw new BusinessException(ErrorCode.INQUIRY_ALREADY_ANSWERED);
         }
+        // 반려 이의 문의는 판정(받아들이기 · 반려 유지)으로만 답한다(68 계획 · AJ-24 · AH-25).
+        if (inquiry.getClaimId() != null) {
+            throw new BusinessException(ErrorCode.INQUIRY_ANSWER_VIA_DISPUTE);
+        }
 
         saveAnswer(inquiry, operatorId, request.getContent().trim());
 
@@ -265,7 +269,7 @@ public class AdminInquiryService {
     }
 
     private String writerName(Users user) {
-        return showroomz.api.admin.common.AdminMemberMasker.maskWriterName(user.getName(), user.getNickname());
+        return showroomz.api.admin.common.AdminMemberMasker.writerName(user.getName(), user.getNickname());
     }
 
     private String normalize(String keyword) {

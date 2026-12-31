@@ -128,8 +128,8 @@ class Delivery1222CashReceiptDeadlineIntegrationTest extends SettlementTestSuppo
         Settlement s = paidOn(PAID_ON);
         String groupBuyName = title(s);
         assertThat(needed()).singleElement().satisfies(n -> {
-            assertThat(n.get("title")).isEqualTo("현금영수증을 올려 주세요");
-            assertThat(n.get("body")).isEqualTo(groupBuyName + " · 10.19까지");
+            assertThat(n.get("title")).isEqualTo("현금영수증을 오늘 발급해 주세요");
+            assertThat(n.get("body")).isEqualTo(groupBuyName + " · 파일은 10.19까지 올려요");
             assertThat(n.get("target_type")).isEqualTo("SETTLEMENT");
             assertThat(((Number) n.get("target_id")).longValue()).isEqualTo(s.getId());
         });
@@ -140,9 +140,9 @@ class Delivery1222CashReceiptDeadlineIntegrationTest extends SettlementTestSuppo
         }
 
         List<Map<String, Object>> all = needed();
-        assertThat(all).extracting(n -> n.get("title")).containsExactly("현금영수증을 올려 주세요",
+        assertThat(all).extracting(n -> n.get("title")).containsExactly("현금영수증을 오늘 발급해 주세요",
                 "현금영수증 제출이 2일 남았어요", "오늘까지 현금영수증을 올려 주세요");
-        assertThat(all).extracting(n -> n.get("body")).containsExactly(groupBuyName + " · 10.19까지",
+        assertThat(all).extracting(n -> n.get("body")).containsExactly(groupBuyName + " · 파일은 10.19까지 올려요",
                 groupBuyName + " · 10.19까지", groupBuyName);
         assertThat(all).allSatisfy(n -> assertThat(n.get("recipient_type")).isEqualTo("CREATOR"));
         // 3일째 · 5일째가 정확히 그날 나간다

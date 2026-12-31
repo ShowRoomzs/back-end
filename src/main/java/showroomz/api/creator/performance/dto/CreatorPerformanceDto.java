@@ -411,11 +411,11 @@ public final class CreatorPerformanceDto {
     @Schema(name = "CreatorPerformancePayout", description = "판매 리워드 실지급 — 정산 행의 인플루언서 실지급액 그대로(계산하지 않는다)")
     public record Payout(
             @Schema(description = "사업자 구분 — 정산 행 스냅샷 · 정산 전이면 현재 값", example = "INDIVIDUAL") CreatorBusinessType businessType,
-            @Schema(description = "실지급액(원) — 비사업자는 3.3% 원천징수 후 · 사업자는 부가세 포함. CONFIRMED 에서만", example = "583682",
+            @Schema(description = "실지급액(원) — 비사업자는 원천징수(정산에 저장된 세율) 후 · 사업자는 부가세 포함. CONFIRMED 에서만", example = "583682",
                     nullable = true)
             Long amount,
-            @Schema(description = "보조줄 — 「비사업자 · 3.3% 원천징수는 SHOWROOMZ가 신고」 | 「사업자 · 부가세 포함 금액」",
-                    example = "비사업자 · 3.3% 원천징수는 SHOWROOMZ가 신고")
+            @Schema(description = "보조줄 — 「비사업자 · 원천징수 2.2% · 신고는 브랜드」 | 「사업자 · 부가세 포함 금액」",
+                    example = "비사업자 · 원천징수 2.2% · 신고는 브랜드")
             String note,
             @Schema(description = "리워드 지급 완료 시각 — 내 몫이 지급 완료일 때만(정산 관리의 지급일과 같은 값 · 1226 AK-13)", nullable = true)
             LocalDateTime paidAt) {

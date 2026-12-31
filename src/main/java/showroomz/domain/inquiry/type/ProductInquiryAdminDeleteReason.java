@@ -11,9 +11,11 @@ import lombok.Getter;
 @AllArgsConstructor
 public enum ProductInquiryAdminDeleteReason {
 
-    ADVERTISEMENT("광고·홍보성 게시물"),
     ABUSE("비방·욕설"),
     PRIVACY_EXPOSURE("개인정보 노출"),
+    ADVERTISEMENT("광고·홍보"),
+    /** 브랜드 요청 사유와 같은 5가지로(68 계획 · AJ-31). */
+    BRAND_COMPARISON("타 브랜드 비교·비방"),
     ETC("기타(직접 입력)");
 
     private final String description;

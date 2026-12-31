@@ -153,7 +153,8 @@ class AdminBrandDetailIntegrationTest extends AdminBrandTestSupport {
                 .andExpect(jsonPath("$.memos.items.length()").value(1))
                 .andExpect(jsonPath("$.memos.items[0].content").value("최신 메모"))
                 .andExpect(jsonPath("$.memos.items[0].authorName").value("박운영"))
-                .andExpect(jsonPath("$.memos.items[0].editable").value(false));
+                .andExpect(jsonPath("$.memos.items[0].editable").doesNotExist())
+                .andExpect(jsonPath("$.memos.items[0].mine").value(false));
     }
 
     // ------------------------------------------------------------------ 3-2 배송 · 반품 정책
@@ -466,7 +467,7 @@ class AdminBrandDetailIntegrationTest extends AdminBrandTestSupport {
                 "MEMBER", "MEMBER");
         assertThat(textsAt(chips, "target")).containsExactly("SETTLEMENTS", "THREAD", "ORDERS", "ORDERS", "CLAIMS", "CLAIMS",
                 "SETTLEMENTS", "PRODUCT_INQUIRIES");
-        assertThat(textsAt(chips, "label")).containsExactly("수수료 세금계산서 발행", "운영팀 채널 안 읽음", "취소 요청 응답 대기",
+        assertThat(textsAt(chips, "label")).containsExactly("수수료 세금계산서 발행", "운영팀 채널 답변", "취소 요청 응답 대기",
                 "발송 기한 경과", "검수 대기", "재발송 대기", "조정 협의", "상품 문의 미답변");
         for (JsonNode chip : chips) {
             assertThat(chip.path("count").asLong()).as(chip.path("key").asText()).isEqualTo(1);

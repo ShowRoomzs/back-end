@@ -181,6 +181,8 @@ class AdminClaimFeRequestIntegrationTest extends ClaimTestSupport {
         if (noticedOn != null) {
             body.put("defectNoticedOn", noticedOn);
         }
+        jdbc.update("UPDATE order_delivery_group SET fulfillment_status = 'CONFIRMED', confirmed_at = ? WHERE delivery_group_id = ? "
+                + "AND fulfillment_status = 'DELIVERED'", java.time.LocalDateTime.now(), group.getId()); // 68 AH-22 — 구매확정 뒤에만
         return adminPost(ADMIN_ORDERS + "/groups/" + group.getId() + "/defect-claims", body);
     }
 

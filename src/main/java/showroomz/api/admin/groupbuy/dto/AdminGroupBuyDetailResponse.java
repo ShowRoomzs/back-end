@@ -55,8 +55,25 @@ public record AdminGroupBuyDetailResponse(
         Navigation navigation,
 
         @Schema(description = "정지 보류 보조 배지 — 내 정지(MINE · 경고) · 상대 사정(COUNTERPARTY · 중립). 없으면 null(1017 설계서 8-4 · 8-5)", nullable = true)
-        SanctionHoldView sanctionHold
+        SanctionHoldView sanctionHold,
+
+        @Schema(description = "계약 해지 요청(68 계획 · AG-12) — 처리 대기(준비완료 공구) 또는 처리됨(해지된 공구)의 마지막 요청. 없으면 null", nullable = true)
+        ContractTermination contractTermination
 ) {
+
+    @Schema(name = "AdminGroupBuyContractTermination", description = "계약 해지 요청 카드 — 요청일 · 사유 · 계약 링크")
+    public record ContractTermination(
+            @Schema(description = "PENDING(처리 대기) · HANDLED(해지함) · REJECTED(반려)", example = "PENDING") String status,
+            @Schema(description = "요청한 쪽 — SELLER · CREATOR", example = "SELLER") String requesterType,
+            @Schema(description = "요청한 쪽 이름", example = "글로우랩") String requesterName,
+            @Schema(description = "사유", example = "상대방 계약 위반") String reasonLabel,
+            @Schema(description = "사유 메모", nullable = true) String memo,
+            @Schema(description = "요청 시각") LocalDateTime requestedAt,
+            @Schema(description = "처리 기한 — 접수 + 3영업일과 공구 시작 중 빠른 쪽 · 처리 대기만", nullable = true) LocalDateTime dueAt,
+            @Schema(description = "상대방 동의를 확인하고 처리한 시각 — 처리된 요청만", nullable = true) LocalDateTime consentConfirmedAt,
+            @Schema(description = "처리한 운영자", nullable = true, example = "김운영") String processedByName,
+            @Schema(description = "계약 화면 링크", example = "/admin/contracts/12") String contractLink) {
+    }
 
     public record Summary(
             Long groupBuyId,

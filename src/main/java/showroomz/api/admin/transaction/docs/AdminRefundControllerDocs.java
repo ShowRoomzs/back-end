@@ -262,6 +262,26 @@ public interface AdminRefundControllerDocs {
                             examples = @ExampleObject(value = REQ_REFUND_TRANSFER)))
             AdminTransactionDto.RefundTransferCompleteRequest request);
 
+    @Operation(summary = "환불계좌 다시 요청(68 계획 · AH-32)", description = """
+            송금 대기(`BANK_TRANSFER` · `PENDING`) 건만. 사유 3종 — `HOLDER_MISMATCH`(예금주가 주문한 소비자와 다름) · `ACCOUNT_INVALID`
+            (계좌번호가 맞지 않음) · `UNRECEIVABLE`(받을 수 없는 계좌). 소비자에게 사유와 함께 `REFUND_ACCOUNT_REQUESTED` 알림을 보내고,
+            새 계좌를 받기 전까지 `transfer.transferDueAt` 은 null(기다리는 중) — 받은 날 + 3영업일이 송금 기한이다.
+            등록하지 않으면 요청 뒤 7일마다 다시 알린다(처음 것을 더해 모두 3번 · `RefundAccountReminderScheduler`).
+
+            상세 `transfer.holderMatchesBuyer` 는 저장 계좌 예금주와 주문한 소비자 실명을 견준 결과(공백 무시).
+
+            **권한:** ADMIN
+            """)
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "요청 — 환불 상세를 돌려준다"),
+            @ApiResponse(responseCode = "404", description = "REFUND_TASK_NOT_FOUND"),
+            @ApiResponse(responseCode = "409", description = "REFUND_TRANSFER_NOT_PENDING — 송금 대기가 아님")
+    })
+    ResponseEntity<AdminTransactionDto.RefundDetail> rerequestAccount(
+            @Parameter(hidden = true) UserPrincipal principal,
+            @Parameter(description = "환불 ID", example = "918", required = true) Long refundTaskId,
+            AdminTransactionDto.RefundAccountRerequest request);
+
     @Operation(summary = "환불 집행 · 재시도 (06c M1 · M2)", description = """
             운영자 사유 환불의 **[집행]**과 실패 건의 **[재시도]**가 같은 호출입니다(`/retry`는 없다). **돈이 나가는 순간은 이 호출 하나**입니다 —
             재확인 다이얼로그 1회 · 2인 승인 없음 · 일괄 없음. 요청 본문은 없습니다.

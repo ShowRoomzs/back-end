@@ -49,6 +49,7 @@ import java.util.Set;
 public class OrderAssembler {
 
     private final OrderDeliveryGroupRepository deliveryGroupRepository;
+    private final showroomz.domain.order.service.OrderShipmentService shipmentService;
     private final OrderProductRepository orderProductRepository;
     private final PaymentRepository paymentRepository;
     private final OrderCancelRequestRepository cancelRequestRepository;
@@ -101,8 +102,14 @@ public class OrderAssembler {
         }
 
         List<OrderDto.Group> groupDtos = new ArrayList<>();
+        Map<Long, showroomz.domain.order.service.OrderShipmentService.Summary> shippingByGroup = shipmentService.summaries(
+                groups.stream().map(OrderDeliveryGroup::getId).toList(),
+                groups.stream().filter(g -> g.getSubOrderNumber() != null)
+                        .collect(java.util.stream.Collectors.toMap(OrderDeliveryGroup::getId, OrderDeliveryGroup::getSubOrderNumber)));
         for (OrderDeliveryGroup group : groups) {
             List<OrderProduct> groupProducts = byGroup.getOrDefault(group.getId(), List.of());
+            var shippingSummary = shippingByGroup.getOrDefault(group.getId(),
+                    showroomz.domain.order.service.OrderShipmentService.Summary.EMPTY);
             groupDtos.add(OrderDto.Group.builder()
                     .marketId(group.getMarketId())
                     .marketName(group.getMarketName())
@@ -122,6 +129,9 @@ public class OrderAssembler {
                     .expectedShipDueDate(group.getShipDueAt() != null ? KstDates.toKstDate(group.getShipDueAt())
                             : expectedShipDueDate(group))
                     .shipDueText(ShipDuePolicy.noticeText(group.getShipDueBusinessDays()))
+                    .itemCount(shippingSummary.itemCount())
+                    .shippedItemCount(shippingSummary.shippedItemCount())
+                    .shipments(shippingSummary.shipments())
                     .build());
         }
         // 그룹이 없는 옛 행(백필 전)도 상품은 보여 준다.

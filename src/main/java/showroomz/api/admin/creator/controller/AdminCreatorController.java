@@ -99,21 +99,6 @@ public class AdminCreatorController implements AdminCreatorControllerDocs {
     }
 
     @Override
-    @PatchMapping("/{creatorId}/memos/{memoId}")
-    public Memo updateMemo(@PathVariable Long creatorId, @PathVariable Long memoId, @Valid @RequestBody MemoRequest request,
-                           @AuthenticationPrincipal UserPrincipal principal) {
-        return memos.update(creatorId, memoId, operator(principal), request.content());
-    }
-
-    @Override
-    @DeleteMapping("/{creatorId}/memos/{memoId}")
-    public ResponseEntity<Void> deleteMemo(@PathVariable Long creatorId, @PathVariable Long memoId,
-                                           @AuthenticationPrincipal UserPrincipal principal) {
-        memos.delete(creatorId, memoId, operator(principal));
-        return ResponseEntity.noContent().build();
-    }
-
-    @Override
     @PostMapping("/{creatorId}/privacy-unmask")
     public Detail unmask(@PathVariable Long creatorId, @Valid @RequestBody UnmaskRequest request,
                          @AuthenticationPrincipal UserPrincipal principal) {

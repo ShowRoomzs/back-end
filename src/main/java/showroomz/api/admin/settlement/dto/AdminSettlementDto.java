@@ -220,7 +220,10 @@ public final class AdminSettlementDto {
             @Schema(description = "± 운임 정산(1021 기-93) — 부호 있음") FreightAdjustment freightAdjustment,
             long payoutBeforeClawback,
             long clawbackAmount,
-            long payoutAmount) {
+            @Schema(description = "브랜드 몫(차감 후)") long payoutAmount,
+            @Schema(description = "원천세로 낼 돈 — 비사업자 인플루언서에게서 뗀 원천징수액. 브랜드가 신고 · 납부하므로 브랜드에게 함께 보낸다(AI-33 · 결정 7-40)")
+            long withholdingAmount,
+            @Schema(description = "브랜드에게 보낼 금액 = 브랜드 몫 + 원천세로 낼 돈 — 브랜드 지급 행 금액") long depositAmount) {
     }
 
     @Schema(name = "AdminSettlementCreatorAxis")
@@ -349,7 +352,7 @@ public final class AdminSettlementDto {
     }
 
     @Schema(name = "AdminSettlementPayoutCheck",
-            description = "tfoot 검산 — 수취자 합 + PG 수수료 + 원천징수 = 확정 거래액 + 재발송비 + 소비자 배송비 + 반품 시 차감한 최초 배송비 ± 운임 정산")
+            description = "tfoot 검산 — 수취자 합(브랜드 행에 원천징수액 포함 · AI-31) + PG 수수료 = 확정 거래액 + 재발송비 + 소비자 배송비 + 반품 시 차감한 최초 배송비 ± 운임 정산")
     public record Check(long total, long inflowAmount, long confirmedSalesAmount, long withholdingAmount,
                         boolean balanced) {
     }
@@ -559,13 +562,36 @@ public final class AdminSettlementDto {
             @Schema(description = "환불 상품 금액분") long refundAmount,
             @Schema(description = "브랜드 측 차감(이월 포함 합)") long brandAmount,
             @Schema(description = "인플루언서 측 차감(이월 포함 합)") long creatorAmount,
-            @Schema(description = "PENDING · APPLIED · UNRECOVERABLE — 이월 중이면 PENDING", nullable = true) String brandStatus,
+            @Schema(description = "PENDING · APPLIED · UNRECOVERABLE(청구 전) · CLAIMED(입금 대기) · RECOVERED(입금 완료) — 이월 중이면 PENDING",
+                    nullable = true) String brandStatus,
             @Schema(nullable = true) String brandStatusLabel,
             @Schema(nullable = true) String creatorStatus,
             @Schema(nullable = true) String creatorStatusLabel,
             @Schema(description = "반영된 정산(마지막)", nullable = true) String appliedSettlementNumber,
             @Schema(description = "미회수 사유 — 인플루언서 탈퇴 · 브랜드 탈퇴", nullable = true) String unrecoverableReasonLabel,
             LocalDateTime createdAt) {
+    }
+
+    @Schema(name = "AdminSettlementManualPayoutRequest", description = "[지급 완료 처리](68 계획 · AI-4)")
+    public record ManualPayoutRequest(
+            @jakarta.validation.constraints.NotNull @Schema(description = "보낸 날 — 오늘이나 그 전", example = "2027-01-12")
+            java.time.LocalDate remittedOn,
+            @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max = 100)
+            @Schema(description = "참조번호 — PG 관리자 화면의 송금 번호 등", example = "INI-20270112-0042") String reference) {
+    }
+
+    @Schema(name = "AdminSettlementClawbackClaimRequest", description = "[청구 완료 처리](68 계획 · AI-5)")
+    public record ClawbackClaimRequest(
+            @jakarta.validation.constraints.NotNull @Schema(description = "청구한 날 — 오늘이나 그 전", example = "2027-01-12")
+            java.time.LocalDate claimedOn,
+            @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max = 100)
+            @Schema(description = "청구한 방법", example = "운영팀 채널 · 메일로 입금 계좌 안내") String method) {
+    }
+
+    @Schema(name = "AdminSettlementClawbackRecoveredRequest", description = "[입금 완료 처리](68 계획 · AI-5)")
+    public record ClawbackRecoveredRequest(
+            @jakarta.validation.constraints.NotNull @Schema(description = "입금된 날 — 오늘이나 그 전", example = "2027-01-20")
+            java.time.LocalDate depositedOn) {
     }
 
     @Schema(name = "AdminSettlementRedistributeRequest")

@@ -158,11 +158,12 @@ class AdminCreatorIntegrationTest extends SettlementTestSupport {
     // ------------------------------------------------------------------ CR-03 메모
 
     @Test
-    @DisplayName("CR-03 메모 — 누적 · 300자 초과 400 · 다른 운영자 403 · 24시간 경과 403 · 삭제는 목록에서 빠진다")
+    @DisplayName("CR-03 메모 — 누적 · 300자 초과 400 · 저장하면 아무도 고치거나 지울 수 없다(AF-59) · mine 판정")
     void memos() throws Exception {
         long memoId = json(adminPost(base + "/memos", Map.of("content", "벨라코스 고정 지급비 미지급 문의 — 계약서 근거 안내"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.editable").value(true))
+                .andExpect(jsonPath("$.mine").value(true))
+                .andExpect(jsonPath("$.editable").doesNotExist())
                 .andExpect(jsonPath("$.authorName").value("김운영"))).get("memoId").asLong();
         adminPost(base + "/memos", Map.of("content", "두 번째 메모")).andExpect(status().isOk());
         adminPost(base + "/memos", Map.of("content", "가".repeat(301))).andExpect(status().isBadRequest());
@@ -170,25 +171,14 @@ class AdminCreatorIntegrationTest extends SettlementTestSupport {
         mockMvc.perform(get(base + "/memos").header(HttpHeaders.AUTHORIZATION, otherAdminToken))
                 .andExpect(jsonPath("$.total").value(2))
                 .andExpect(jsonPath("$.content[0].content").value("두 번째 메모"))
-                .andExpect(jsonPath("$.content[0].editable").value(false));
-        mockMvc.perform(patch(base + "/memos/" + memoId).header(HttpHeaders.AUTHORIZATION, otherAdminToken)
-                        .contentType(MediaType.APPLICATION_JSON).content(toJson(Map.of("content", "남의 메모"))))
-                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("CREATOR_MEMO_NOT_AUTHOR"));
-
+                .andExpect(jsonPath("$.content[0].mine").value(false));
         mockMvc.perform(patch(base + "/memos/" + memoId).header(HttpHeaders.AUTHORIZATION, adminToken)
                         .contentType(MediaType.APPLICATION_JSON).content(toJson(Map.of("content", "고친 메모"))))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.content").value("고친 메모"));
-
-        jdbc.update("UPDATE creator_admin_memo SET created_at = ? WHERE memo_id = ?",
-                LocalDateTime.now().minusHours(25), memoId);
+                .andExpect(result -> assertThat(result.getResponse().getStatus()).isIn(404, 405));
         mockMvc.perform(delete(base + "/memos/" + memoId).header(HttpHeaders.AUTHORIZATION, adminToken))
-                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("CREATOR_MEMO_EDIT_WINDOW_CLOSED"));
-        jdbc.update("UPDATE creator_admin_memo SET created_at = ? WHERE memo_id = ?", LocalDateTime.now(), memoId);
-        mockMvc.perform(delete(base + "/memos/" + memoId).header(HttpHeaders.AUTHORIZATION, adminToken))
-                .andExpect(status().isNoContent());
-        adminGet(base + "/memos").andExpect(jsonPath("$.total").value(1));
-        assertThat(events()).containsExactly(CreatorAdminEventType.MEMO_DELETED, CreatorAdminEventType.MEMO_UPDATED,
-                CreatorAdminEventType.MEMO_CREATED, CreatorAdminEventType.MEMO_CREATED);
+                .andExpect(result -> assertThat(result.getResponse().getStatus()).isIn(404, 405));
+        adminGet(base + "/memos").andExpect(jsonPath("$.total").value(2));
+        assertThat(events()).containsExactly(CreatorAdminEventType.MEMO_CREATED, CreatorAdminEventType.MEMO_CREATED);
     }
 
     // ------------------------------------------------------------------ CR-04 정지 · 해제

@@ -200,18 +200,18 @@ class AdminUserServiceTest {
                     LocalDateTime.now(), UserStatus.NORMAL, 4L, 1L, null);
         }
 
-        /** 목록에는 해제 경로가 없으므로 원본이 응답 페이로드에 실릴 이유가 없다 (§25-1). */
+        /** 이름은 가리지 않고 휴대폰만 가린다(68 계획 · AF-2 · 결정 7-45). */
         @Test
-        @DisplayName("이름과 휴대폰은 마스킹된 값만 내려간다")
+        @DisplayName("이름은 그대로, 휴대폰은 마스킹된 값만 내려간다")
         void nameAndPhoneAreMasked() {
             givenRows(row("김수민", "01012345678"));
 
             AdminUserDto.ListItem item = adminUserService.getUsers(
                     null, null, null, null, pageable).getContent().get(0);
 
-            assertThat(item.getMaskedName()).isNotEqualTo("김수민");
+            assertThat(item.getMaskedName()).isEqualTo("김수민");
             assertThat(item.getMaskedPhone()).isNotEqualTo("01012345678");
-            assertThat(item.getMaskedName()).contains("*");
+            assertThat(item.getMaskedName()).doesNotContain("*");
             assertThat(item.getMaskedPhone()).contains("*");
         }
 

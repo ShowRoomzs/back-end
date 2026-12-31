@@ -635,6 +635,35 @@ public class SettlementPayoutGroupService {
         return true;
     }
 
+    /**
+     * [지급 완료 처리](68 계획 · AI-4) — 재지급이 막혔거나 PG 관리자 화면에서 따로 보낸 실패 행을 운영자가 지급 완료로 닫는다. 보낸 날의
+     * 정오를 지급 시각으로 적고, 인플루언서 몫이면 비사업자 원천징수영수증을 만든다(자동 지급 완료와 같은 훅).
+     *
+     * @return 닫았으면 true — 이미 실패 행이 아니면 false
+     */
+    @org.springframework.transaction.annotation.Transactional
+    public boolean completeManually(Long settlementId, Long payoutId, LocalDate remittedOn, String reference, Long operatorId,
+                                    LocalDateTime now) {
+        SettlementPayout row = payoutRepository.findById(payoutId)
+                .filter(p -> p.getSettlementId().equals(settlementId)).orElse(null);
+        if (row == null) {
+            return false;
+        }
+        LocalDateTime paidAt = remittedOn.equals(KstDates.today(now)) ? now : KstDates.at(remittedOn, LocalTime.NOON);
+        if (payoutRepository.markPaidManually(payoutId, reference, paidAt) != 1) {
+            return false;
+        }
+        historyRecorder.record(settlementId, SettlementEventType.PAYOUT_PAID, SettlementActorType.ADMIN, operatorId,
+                "%s · %,d원 · 지급 완료 처리 · %s · 보낸 날 %s".formatted(row.getPayee().getLabel(), row.getAmount(), reference,
+                        remittedOn), now);
+        notifier.settlementPaid(settlementId, row.getPayee());
+        if (row.getPayee() == SettlementPayee.CREATOR) {
+            taxDocumentHook.onCreatorPaid(settlementId, paidAt, now);
+        }
+        transitions.derive(settlementId, now);
+        return true;
+    }
+
     // ================================================================== 조회
 
     /** 그 지급일의 열린 묶음 요약 — 지시 요약 알림(PG 업로드 대사는 불가 · D-8). [건수, 확정 합계]. */

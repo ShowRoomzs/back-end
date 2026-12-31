@@ -68,8 +68,6 @@ class AdminCreatorDetailIntegrationTest extends AdminCreatorTestSupport {
                 Map.entry(HttpMethod.GET, base + "/histories"),
                 Map.entry(HttpMethod.GET, base + "/memos"),
                 Map.entry(HttpMethod.POST, base + "/memos"),
-                Map.entry(HttpMethod.PATCH, base + "/memos/1"),
-                Map.entry(HttpMethod.DELETE, base + "/memos/1"),
                 Map.entry(HttpMethod.POST, base + "/privacy-unmask"),
                 Map.entry(HttpMethod.POST, base + "/privacy-lock"),
                 Map.entry(HttpMethod.POST, base + "/suspend"),
@@ -128,19 +126,14 @@ class AdminCreatorDetailIntegrationTest extends AdminCreatorTestSupport {
         adminGet(CREATORS + "reason-options").andExpect(status().isOk());
 
         Creator other = createCreator("다른_쇼룸", "other");
-        long memoId = json(adminPost(base + "/memos", Map.of("content", "지민 메모")).andExpect(status().isOk()))
-                .get("memoId").asLong();
         CreatorWithdrawalRequest request = savePendingRequest("본업 집중", LocalDateTime.now().minusDays(1));
         String otherBase = CREATORS + other.getId();
 
-        adminPatch(otherBase + "/memos/" + memoId, Map.of("content", "남의 메모")).andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.code").value("CREATOR_MEMO_NOT_FOUND"));
         adminPost(otherBase + "/withdrawal-requests/" + request.getId() + "/approve", Map.of())
                 .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("CREATOR_WITHDRAWAL_NOT_FOUND"));
         adminPost(otherBase + "/withdrawal-requests/" + request.getId() + "/reject", Map.of("reason", "GROUP_BUY_REMAINING"))
                 .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("CREATOR_WITHDRAWAL_NOT_FOUND"));
 
-        adminGet(base + "/memos").andExpect(jsonPath("$.content[0].content").value("지민 메모"));
         assertThat(withdrawalRequests.findById(request.getId()).orElseThrow().getStatus())
                 .isEqualTo(MemberWithdrawalStatus.PENDING);
     }
@@ -235,7 +228,7 @@ class AdminCreatorDetailIntegrationTest extends AdminCreatorTestSupport {
                 .andExpect(jsonPath("$.business.businessLicenseImageUrl").value(nullValue()))
                 .andExpect(jsonPath("$.business.residentNumberRegistered").value(false))
                 .andExpect(jsonPath("$.business.withholdingType").value("WITHHOLDING_3_3"))
-                .andExpect(jsonPath("$.business.withholdingLabel").value("원천징수 3.3%"));
+                .andExpect(jsonPath("$.business.withholdingLabel").value("원천징수 " + new showroomz.domain.settlement.service.WithholdingRateSchedule(new showroomz.global.config.properties.SettlementProperties()).labelOn(showroomz.global.utils.KstDates.today())));
 
         registerCreatorResidentNumber();
         String body = bodyOf(adminGet(base).andExpect(jsonPath("$.business.residentNumberRegistered").value(true)));
@@ -464,72 +457,40 @@ class AdminCreatorDetailIntegrationTest extends AdminCreatorTestSupport {
         adminPost(base + "/memos", Map.of("content", "가".repeat(300))).andExpect(status().isOk());
         adminPost(base + "/memos", Map.of("content", "  메모  ")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.content").value("메모"))
-                .andExpect(jsonPath("$.modifiedAt").value(nullValue()));
+                .andExpect(jsonPath("$.modifiedAt").doesNotExist());
         adminGet(base + "/memos").andExpect(jsonPath("$.total").value(2));
         assertThat(jdbc.queryForObject("SELECT content FROM creator_admin_memo WHERE creator_id = ? ORDER BY memo_id DESC "
                 + "LIMIT 1", String.class, creator.getId())).isEqualTo("메모");
     }
 
     @Test
-    @DisplayName("[MM-06 · MM-07 · MM-08] 24시간 경계(안 200 · 밖 403) · 작성자 판정이 먼저 · 수정은 modifiedAt 만 남기고 창을 늘리지 않는다")
-    void memoEditWindow() throws Exception {
+    @DisplayName("[MM-06 ~ MM-10 · MM-12] 메모는 저장하면 아무도 고치거나 지울 수 없다(AF-59) — 수정 · 삭제 API 없음 · 작성자 이름은 스냅샷")
+    void memoIsAppendOnlyAndSnapshot() throws Exception {
         long memoId = json(adminPost(base + "/memos", Map.of("content", "처음 메모")).andExpect(status().isOk()))
                 .get("memoId").asLong();
-        LocalDateTime inside = LocalDateTime.now().minusHours(24).plusMinutes(1).withNano(0);
-        jdbc.update("UPDATE creator_admin_memo SET created_at = ? WHERE memo_id = ?", inside, memoId);
-
-        adminGet(base + "/memos").andExpect(jsonPath("$.content[0].editable").value(true));
-        adminPatch(base + "/memos/" + memoId, Map.of("content", "고친 메모")).andExpect(status().isOk())
-                .andExpect(jsonPath("$.content").value("고친 메모"))
-                .andExpect(jsonPath("$.modifiedAt").isNotEmpty());
-        assertThat(jdbc.queryForObject("SELECT created_at FROM creator_admin_memo WHERE memo_id = ?", LocalDateTime.class,
-                memoId)).isEqualTo(inside);
-
-        LocalDateTime outside = LocalDateTime.now().minusHours(24).minusSeconds(1).withNano(0);
-        jdbc.update("UPDATE creator_admin_memo SET created_at = ? WHERE memo_id = ?", outside, memoId);
-        adminGet(base + "/memos").andExpect(jsonPath("$.content[0].editable").value(false));
-        adminPatch(base + "/memos/" + memoId, Map.of("content", "또 고침")).andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("CREATOR_MEMO_EDIT_WINDOW_CLOSED"));
-        mockMvc.perform(patch(base + "/memos/" + memoId).header(HttpHeaders.AUTHORIZATION, otherAdminToken)
-                        .contentType(MediaType.APPLICATION_JSON).content(toJson(Map.of("content", "남의 메모"))))
-                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("CREATOR_MEMO_NOT_AUTHOR"));
-        adminGet(base + "/memos").andExpect(jsonPath("$.content[0].content").value("고친 메모"));
-    }
-
-    @Test
-    @DisplayName("[MM-09 · MM-10 · MM-12] 삭제는 soft delete(행 남음) · 이후 수정 · 삭제 404 · 없는 메모 404 · 작성자 이름은 스냅샷")
-    void memoDeleteAndSnapshot() throws Exception {
-        long memoId = json(adminPost(base + "/memos", Map.of("content", "지울 메모")).andExpect(status().isOk()))
-                .get("memoId").asLong();
         jdbc.update("UPDATE seller SET name = ? WHERE seller_id = ?", "김운영2", operator.getId());
-        adminGet(base + "/memos").andExpect(jsonPath("$.content[0].authorName").value("김운영"));
+        adminGet(base + "/memos").andExpect(jsonPath("$.content[0].authorName").value("김운영"))
+                .andExpect(jsonPath("$.content[0].mine").value(true))
+                .andExpect(jsonPath("$.content[0].editable").doesNotExist());
 
-        adminDelete(base + "/memos/" + memoId).andExpect(status().isNoContent());
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM creator_admin_memo WHERE memo_id = ? AND deleted_at IS NOT NULL",
-                Long.class, memoId)).isEqualTo(1L);
-        adminGet(base + "/memos").andExpect(jsonPath("$.total").value(0));
-        adminPatch(base + "/memos/" + memoId, Map.of("content", "되살림")).andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.code").value("CREATOR_MEMO_NOT_FOUND"));
-        adminDelete(base + "/memos/" + memoId).andExpect(status().isNotFound());
-        adminDelete(base + "/memos/999999").andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.code").value("CREATOR_MEMO_NOT_FOUND"));
-        assertThat(events()).containsExactly(CreatorAdminEventType.MEMO_DELETED, CreatorAdminEventType.MEMO_CREATED);
+        adminPatch(base + "/memos/" + memoId, Map.of("content", "고친 메모"))
+                .andExpect(result -> assertThat(result.getResponse().getStatus()).isIn(404, 405));
+        adminDelete(base + "/memos/" + memoId)
+                .andExpect(result -> assertThat(result.getResponse().getStatus()).isIn(404, 405));
+        adminGet(base + "/memos").andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.content[0].content").value("처음 메모"));
+        assertThat(events()).containsExactly(CreatorAdminEventType.MEMO_CREATED);
     }
 
     @Test
-    @DisplayName("[MM-11] 탈퇴 회원 — 메모 조회는 그대로 · 작성 · 수정 · 삭제는 409 CREATOR_WITHDRAWN(작성자 · 시간 판정보다 먼저)")
+    @DisplayName("[MM-11] 탈퇴 회원 — 메모 조회는 그대로 · 작성은 409 CREATOR_WITHDRAWN")
     void withdrawnCreatorMemosAreReadOnly() throws Exception {
-        long memoId = json(adminPost(base + "/memos", Map.of("content", "탈퇴 전 메모")).andExpect(status().isOk()))
-                .get("memoId").asLong();
+        adminPost(base + "/memos", Map.of("content", "탈퇴 전 메모")).andExpect(status().isOk());
         approveWithdrawal();
 
         adminGet(base + "/memos").andExpect(status().isOk()).andExpect(jsonPath("$.total").value(1))
                 .andExpect(jsonPath("$.content[0].content").value("탈퇴 전 메모"));
         adminPost(base + "/memos", Map.of("content", "탈퇴 후 메모")).andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("CREATOR_WITHDRAWN"));
-        adminPatch(base + "/memos/" + memoId, Map.of("content", "고침")).andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("CREATOR_WITHDRAWN"));
-        adminDelete(base + "/memos/" + memoId).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("CREATOR_WITHDRAWN"));
     }
 

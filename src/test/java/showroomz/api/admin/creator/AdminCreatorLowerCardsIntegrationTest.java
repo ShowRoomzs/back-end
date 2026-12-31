@@ -174,19 +174,19 @@ class AdminCreatorLowerCardsIntegrationTest extends AdminCreatorTestSupport {
                     LocalDateTime.now().minusDays(10 - i), s.getId());
             seeded.add(s);
         }
-        Settlement newest = settlement(seeded.get(6).getId());
+        // 1226 AF-44 — 아직 지급하지 않은 정산은 모두(지급 예정일 · id 순), 그 아래 최근 지급한 것 size 건.
+        Settlement newest = settlement(seeded.get(0).getId());
 
         JsonNode list = json(adminGet(base + "/settlements").andExpect(status().isOk()));
         assertThat(list.get("total").asLong()).isEqualTo(7);
-        assertThat(list.get("content")).hasSize(5);
+        assertThat(list.get("content")).hasSize(7);
         List<Long> ids = new ArrayList<>();
         list.get("content").forEach(row -> ids.add(row.get("settlementId").asLong()));
-        assertThat(ids).containsExactly(seeded.get(6).getId(), seeded.get(5).getId(), seeded.get(4).getId(),
-                seeded.get(3).getId(), seeded.get(2).getId());
+        assertThat(ids).containsExactlyElementsOf(seeded.stream().map(Settlement::getId).toList());
 
         JsonNode first = list.get("content").get(0);
         assertThat(first.get("settlementNumber").asText()).isEqualTo(newest.getSettlementNumber());
-        assertThat(first.get("groupBuyTitle").asText()).isEqualTo("정산 6 공구");
+        assertThat(first.get("groupBuyTitle").asText()).isEqualTo("정산 0 공구");
         assertThat(first.get("groupBuyId").asLong()).isEqualTo(groupBuyIdOf(newest));
         assertThat(first.get("marketName").asText()).isEqualTo("글로우랩");
         assertThat(first.get("status").asText()).isEqualTo("REVIEWING");
@@ -218,10 +218,8 @@ class AdminCreatorLowerCardsIntegrationTest extends AdminCreatorTestSupport {
         assertThat(adjustingRow.get("adjustment").get("deadlineAt").asText()).isNotEmpty();
         assertThat(adjustingRow.get("adjustment").get("threadId").isNumber()).isTrue();
 
-        JsonNode plainRow = content.get(1);
-        assertThat(plainRow.get("adjustment").isNull()).isTrue();
-        assertThat(plainRow.get("creatorPayoutStatus").isNull()).isTrue();
-        assertThat(plainRow.get("creatorPayoutStatusLabel").isNull()).isTrue();
+        // 지급 행이 없는 정산은 「지급 전 · 지급 끝」 어느 쪽에도 들지 않는다(1226 AF-44) — 500 이 아니라 빠질 뿐이다.
+        assertThat(content).hasSize(1);
     }
 
     @Test
@@ -229,9 +227,11 @@ class AdminCreatorLowerCardsIntegrationTest extends AdminCreatorTestSupport {
     void settlementSizeBounds() throws Exception {
         adminGet(base + "/settlements").andExpect(jsonPath("$.total").value(0))
                 .andExpect(jsonPath("$.content.length()").value(0));
+        // size 는 지급한 정산의 수(1226 AF-44) — 지급 완료 3건으로 본다.
         for (int i = 0; i < 3; i++) {
-            seedSettlement("정산 " + i + " 공구", 1_000_000, SettlementStatus.REVIEWING);
+            seedSettlement("정산 " + i + " 공구", 1_000_000, SettlementStatus.PAID);
         }
+        jdbc.update("UPDATE settlement_payout SET status = 'PAID', paid_at = ? WHERE payee = 'CREATOR'", LocalDateTime.now());
         adminGet(base + "/settlements?size=0").andExpect(jsonPath("$.content.length()").value(1))
                 .andExpect(jsonPath("$.total").value(3));
         adminGet(base + "/settlements?size=-1").andExpect(jsonPath("$.content.length()").value(1));
@@ -380,49 +380,45 @@ class AdminCreatorLowerCardsIntegrationTest extends AdminCreatorTestSupport {
     @DisplayName("[HS-04 · HS-05] 저장 · 파생 이력이 시각 최신순으로 섞인다 · 페이지(기본 1 · 20 · 범위 밖은 빈 목록 · size 1 ~ 100)")
     void historyOrderAndPaging() throws Exception {
         application(true, operator.getEmail(), LocalDateTime.of(2026, 3, 15, 11, 2, 7));
-        for (int i = 0; i < 23; i++) {
+        // 메모는 처리 이력에 나오지 않는다(1226 AF-34).
+        for (int i = 0; i < 3; i++) {
             adminPost(base + "/memos", Map.of("content", "메모 " + i)).andExpect(status().isOk());
         }
 
         JsonNode first = json(adminGet(base + "/histories").andExpect(status().isOk()));
-        assertThat(first.get("total").asLong()).isEqualTo(25);
+        assertThat(first.get("total").asLong()).isEqualTo(2);
         assertThat(first.get("page").asInt()).isEqualTo(1);
         assertThat(first.get("size").asInt()).isEqualTo(20);
-        assertThat(first.get("content")).hasSize(20);
-        assertThat(first.get("content").get(0).get("eventType").asText()).isEqualTo("MEMO_CREATED");
-        assertThat(first.get("content").get(0).get("historyId").isNumber()).isTrue();
-
-        JsonNode second = json(adminGet(base + "/histories?page=2&size=20"));
-        assertThat(second.get("content")).hasSize(5);
-        assertThat(second.get("content").get(3).get("eventType").asText()).isEqualTo("ONBOARDING_APPROVED");
-        assertThat(second.get("content").get(4).get("eventType").asText()).isEqualTo("SIGNED_UP");
+        assertThat(first.get("content")).hasSize(2);
+        assertThat(first.get("content").get(0).get("eventType").asText()).isEqualTo("ONBOARDING_APPROVED");
+        assertThat(first.get("content").get(1).get("eventType").asText()).isEqualTo("SIGNED_UP");
 
         adminGet(base + "/histories?page=9").andExpect(jsonPath("$.content.length()").value(0))
-                .andExpect(jsonPath("$.total").value(25));
+                .andExpect(jsonPath("$.total").value(2));
         adminGet(base + "/histories?size=0").andExpect(jsonPath("$.size").value(1))
                 .andExpect(jsonPath("$.content.length()").value(1));
         adminGet(base + "/histories?size=101").andExpect(jsonPath("$.size").value(100))
-                .andExpect(jsonPath("$.content.length()").value(25));
+                .andExpect(jsonPath("$.content.length()").value(2));
     }
 
     @Test
-    @DisplayName("[HS-06] 레일 — 최신 3건 · 탈퇴 심사 카드가 붙으면 2건(B1-b) · historyTotal 은 전체")
+    @DisplayName("[HS-06] 레일 — 최신 3건 · 탈퇴 심사 카드가 붙어도 3건(67 이후) · historyTotal 은 전체")
     void railHistorySize() throws Exception {
-        for (int i = 0; i < 5; i++) {
-            adminPost(base + "/memos", Map.of("content", "메모 " + i)).andExpect(status().isOk());
-        }
+        application(true, operator.getEmail(), LocalDateTime.of(2026, 3, 15, 11, 2, 7));
+        adminPost(base + "/suspend", Map.of("reason", "GROUP_BUY_NONPERFORMANCE")).andExpect(status().isOk());
+        adminPost(base + "/release", Map.of()).andExpect(status().isOk());
         adminGet(base).andExpect(jsonPath("$.rail.recentHistories.length()").value(3))
-                .andExpect(jsonPath("$.rail.historyTotal").value(5));
+                .andExpect(jsonPath("$.rail.historyTotal").value(4));
 
         moveTo(groupBuy.getId(), GroupBuyStatus.ENDED);
         withdrawalService.request(creator.getId(), "본업 집중", LocalDateTime.now());
         adminGet(base).andExpect(jsonPath("$.rail.withdrawalReview").exists())
-                .andExpect(jsonPath("$.rail.recentHistories.length()").value(2))
+                .andExpect(jsonPath("$.rail.recentHistories.length()").value(3))
                 .andExpect(jsonPath("$.rail.recentHistories[0].eventType").value("WITHDRAWAL_REQUESTED"))
                 .andExpect(jsonPath("$.rail.recentHistories[0].tone").value("WARNING"))
                 .andExpect(jsonPath("$.rail.recentHistories[0].actorName").value("인플루언서 본인"))
                 .andExpect(jsonPath("$.rail.recentHistories[0].detail").value("본업 집중"))
-                .andExpect(jsonPath("$.rail.historyTotal").value(6));
+                .andExpect(jsonPath("$.rail.historyTotal").value(5));
     }
 
     @Test

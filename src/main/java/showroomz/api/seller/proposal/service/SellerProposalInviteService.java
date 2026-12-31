@@ -56,6 +56,14 @@ public class SellerProposalInviteService {
         return new ProposalInviteResponse(r.code(), r.url(), r.kind(), r.sendId(), guide, registered);
     }
 
+    /** [새 링크 만들기](68 계획 · AK-52) — 닫았던 공용 링크 대신 새 코드의 공용 링크. */
+    @Transactional
+    public ProposalInviteResponse renewPublicLink(String sellerEmail, Long proposalId) {
+        ProposalInviteService.InviteResult r = inviteService.renewPublicLink(sellerProposalService.getMyMarket(sellerEmail),
+                proposalId, LocalDateTime.now());
+        return new ProposalInviteResponse(r.code(), r.url(), r.kind(), r.sendId(), null, null);
+    }
+
     @Transactional
     public void closePublicLinks(String sellerEmail, Long proposalId) {
         inviteService.closePublicLinks(sellerProposalService.getMyMarket(sellerEmail), proposalId, LocalDateTime.now());

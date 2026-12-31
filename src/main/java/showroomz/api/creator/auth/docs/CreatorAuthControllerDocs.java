@@ -32,7 +32,10 @@ public interface CreatorAuthControllerDocs {
                     "- 승인된 크리에이터(`role=CREATOR`)만 크리에이터 토큰 발급\n" +
                     "- 신청 이력이 없는 경우: **USER** access/refresh 토큰과 함께 사유(`code`, `message`) 반환\n" +
                     "- 최근 신청이 반려된 경우: 신청 이력 없음과 **같은 USER 토큰**(신청서 작성용)과 함께 `code`(ACCOUNT_REJECTED), `rejectReasonType`, `rejectReasonLabel`(신청자에게 보이는 사유) 반환. 새 신청서를 낼 때까지 로그인할 때마다 같다\n" +
-                    "- 승인 대기(PENDING)인 경우 로그인 불가 (403)\n\n" +
+                    "- 승인 대기(PENDING)인 경우 로그인 불가 (403)\n" +
+                    "- **회원이 아님(미가입 · 가입 미완료 · 탈퇴, AF-61)**: 오류 대신 200 + `code: USER_NOT_REGISTERED` + `registerToken`(**10분**, `role: GUEST`). `isNewMember` 는 없다. " +
+                    "이어서 소비자 앱 API 그대로 — `POST /v1/user/identity-verifications`(`origin: STUDIO` → 만 19세 미만은 `CREATOR_APPLICATION_UNDER_AGE`) · `/complete` · `POST /v1/user/auth/social/signup`(`platform: WEB`). " +
+                    "가입할 이메일이 다른 계정에 있으면 409 `DUPLICATE_EMAIL`\n\n" +
                     "**추가 정보 미입력 (`isNewMember=true`):**\n" +
                     "- 셀러와 동일하게 `registerToken`만 반환 (access/refresh 미발급, 30분 유효)\n" +
                     "- 이후 `POST /v1/creator/auth/complete-registration`으로 추가 정보 입력"
@@ -272,7 +275,7 @@ public interface CreatorAuthControllerDocs {
                     "- `showroomName`: 쇼룸명 (2~20자, 한글·영문·숫자·공백만, 중복 불가, 사전 확인: `GET /v1/creator/auth/check-showroom-name`)\n" +
                     "- `businessType`: `INDIVIDUAL`(개인/비사업자, 기본값) 또는 `BUSINESS`(개인사업자 — 법인은 받지 않는다)\n" +
                     "- `residentRegistrationNumber`: **비사업자 필수** 주민등록번호 13자리(하이픈 허용). 리워드를 SHOWROOMZ 가 지급하고 " +
-                    "3.3% 원천징수를 신고하는 데 쓴다. 암호화 저장 · 어떤 응답에도 원문을 내리지 않는다(내 쇼룸은 `maskedResidentNumber`). " +
+                    "원천징수(2027-01-01 지급분부터 2.2%)를 신고하는 데 쓴다. 암호화 저장 · 어떤 응답에도 원문을 내리지 않는다(내 쇼룸은 `maskedResidentNumber`). " +
                     "형식이 틀리거나 없으면 400 `INVALID_INPUT_VALUE`. 사업자는 보내지 않는다(보내도 무시)\n" +
                     "- `bankCode`: 은행 표준 코드 (`GET /v1/common/banks` 조회)\n" +
                     "- `accountNumber`: 계좌번호 (하이픈 없이 숫자 10~16자리 · 위반 시 「계좌번호는 10~16자리 숫자로 입력해 주세요.」)\n" +

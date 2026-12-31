@@ -79,6 +79,8 @@ public class SellerSettlementQueryService {
     private final SettlementTaxDocumentService taxDocumentService;
     private final SettlementAdjustmentRepository adjustmentRepository;
     private final PayoutHoldViews holdViews;
+    private final showroomz.api.seller.auth.service.SellerPasswordConfirmService passwordConfirm;
+    private final showroomz.domain.settlement.repository.TaxDocumentDownloadLogRepository downloadLogs;
 
     // ------------------------------------------------------------------ 목록(2-2)
 
@@ -232,7 +234,10 @@ public class SellerSettlementQueryService {
                         case PLATFORM -> "플랫폼";
                     };
                     String note = switch (payee) {
-                        case BRAND -> null;
+                        // 원천세를 함께 보내는 정산이면 입금 금액을 나눠 적는다(AI-31 · 파트너센터 13 D1).
+                        case BRAND -> s.getWithholdingAmount() > 0
+                                ? "브랜드 몫 %,d + 원천세로 낼 돈 %,d".formatted(s.getBrandPayoutAmount(), s.getWithholdingAmount())
+                                : null;
                         case CREATOR -> s.requiresCashReceipt() ? "리워드 전액 · 사업자라 원천징수 없음"
                                 : s.isBusinessCreator() && s.isRewardVatInclusive()
                                 ? "리워드 %,d(부가세 %,d 포함)".formatted(s.getRewardAfterClawback(), s.getCreatorVatAmount())
@@ -282,7 +287,7 @@ public class SellerSettlementQueryService {
         String label = switch (s.getEvidenceTypeOrDefault()) {
             case TAX_INVOICE -> "사업자 · 세금계산서 발행 · 플랫폼 처리";
             case CASH_RECEIPT -> "사업자(간이과세 · 세금계산서 발급 불가) · 리워드 전액 지급 · 지급 뒤 지출증빙용 현금영수증 · 브랜드 확인";
-            case WITHHOLDING -> "비사업자 · 원천징수 %s(소득세 %s · 지방소득세 %s) · 원천징수의무자 브랜드 · SHOWROOMZ 위임 처리".formatted(
+            case WITHHOLDING -> "비사업자 · 원천징수 %s(소득세 %s · 지방소득세 %s) · 신고와 납부는 브랜드".formatted(
                     SettlementPartyViews.percent(s.getWithholdingIncomeRate().add(s.getWithholdingLocalRate()).movePointRight(2)),
                     SettlementPartyViews.percent(s.getWithholdingIncomeRate().movePointRight(2)),
                     SettlementPartyViews.percent(s.getWithholdingLocalRate().movePointRight(2)));
@@ -323,18 +328,28 @@ public class SellerSettlementQueryService {
         return new PageResponse<>(page.getContent().stream().map(SellerSettlementQueryService::item).toList(), page);
     }
 
-    /** SHOWROOMZ 발행 세금계산서 스트림(2-6) — 발행 완료 · 파일이 있을 때만(409) · 다른 정산의 문서는 404. */
-    public SettlementFile downloadTaxDocument(String sellerEmail, Long settlementId, Long documentId) {
-        Settlement s = accessGuard.loadOwned(settlementId, accessGuard.resolveMarket(sellerEmail));
+    /**
+     * SHOWROOMZ 발행 세금계산서 스트림(2-6) — 발행 완료 · 파일이 있을 때만(409) · 다른 정산의 문서는 404. 원천징수영수증은 주민등록번호가
+     * 있어 <b>비밀번호를 다시 확인한 토큰</b>이 있어야 하고 받을 때마다 기록한다(AI-35 · 결정 7-41). 다른 문서는 토큰 없이.
+     */
+    @Transactional
+    public SettlementFile downloadTaxDocument(String sellerEmail, Long settlementId, Long documentId,
+                                              String confirmToken, String ipAddress) {
+        Market market = accessGuard.resolveMarket(sellerEmail);
+        Settlement s = accessGuard.loadOwned(settlementId, market);
         SettlementTaxDocument document = taxDocumentRepository.findById(documentId)
                 .filter(d -> d.getSettlementId().equals(s.getId())
                         && (d.getType().isBrandInvoice() || d.getType() == TaxDocumentType.WITHHOLDING_RECEIPT))
                 .orElseThrow(() -> new BusinessException(ErrorCode.SETTLEMENT_NOT_FOUND));
         // 원천징수영수증(R-2) — 인플루언서가 받는 파일과 같은 것. 생성 완료 전이면 인플루언서 쪽과 같은 409.
         if (document.getType() == TaxDocumentType.WITHHOLDING_RECEIPT) {
+            showroomz.domain.member.seller.entity.Seller seller = passwordConfirm.requireConfirmed(sellerEmail, confirmToken);
             if (document.getStatus() != TaxDocumentStatus.GENERATED || !document.hasFile()) {
                 throw new BusinessException(ErrorCode.SETTLEMENT_RECEIPT_NOT_READY);
             }
+            downloadLogs.save(showroomz.domain.settlement.entity.TaxDocumentDownloadLog.of(market.getId(), seller.getId(),
+                    showroomz.domain.settlement.type.TaxDocumentDownloadKind.WITHHOLDING_RECEIPT, String.valueOf(s.getId()),
+                    ipAddress, java.time.LocalDateTime.now()));
             return new SettlementFile(document.getFileName(), SettlementFile.PDF, taxDocumentService.readFile(document));
         }
         if (document.getStatus() != TaxDocumentStatus.ISSUED || !document.hasFile()) {

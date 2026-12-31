@@ -263,7 +263,7 @@ class AdminConsumerDetailIntegrationTest extends IntegrationTestSupport {
         String body = detail(hong)
                 .andExpect(jsonPath("$.identity.destroyed").value(false))
                 .andExpect(jsonPath("$.identity.unmasked").value(false))
-                .andExpect(jsonPath("$.identity.name").value("홍*동"))
+                .andExpect(jsonPath("$.identity.name").value("홍길동"))
                 .andExpect(jsonPath("$.identity.birthday").value("1990.**.**"))
                 .andExpect(jsonPath("$.identity.age").doesNotExist())
                 .andExpect(jsonPath("$.identity.phone").value("010-****-1234"))
@@ -275,7 +275,7 @@ class AdminConsumerDetailIntegrationTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.identity.renewedAt").doesNotExist())
                 .andExpect(jsonPath("$.birthday").value("1990.**.**"))
                 .andReturn().getResponse().getContentAsString();
-        assertThat(body).doesNotContain("홍길동").doesNotContain("1990-03-17").doesNotContain("1111");
+        assertThat(body).doesNotContain("1990-03-17").doesNotContain("1111");
 
         consentHistoryRepository.save(UserConsentHistory.builder().user(hong)
                 .consentType(ConsentType.IDENTITY_VERIFICATION).agreed(true).build());
@@ -803,7 +803,7 @@ class AdminConsumerDetailIntegrationTest extends IntegrationTestSupport {
         // 다른 운영자 · 다른 소비자에는 실값이 새지 않는다
         mockMvc.perform(get(PATH + hong.getId()).header(HttpHeaders.AUTHORIZATION, otherToken))
                 .andExpect(jsonPath("$.identity.unmasked").value(false))
-                .andExpect(jsonPath("$.identity.name").value("홍*동"));
+                .andExpect(jsonPath("$.identity.name").value("홍길동"));
         Users other = createConsumer("other", UserStatus.NORMAL);
         detail(other).andExpect(jsonPath("$.identity.unmasked").value(false));
 
@@ -812,7 +812,7 @@ class AdminConsumerDetailIntegrationTest extends IntegrationTestSupport {
         assertThat(privacyLogRepository.findByUserId(hong.getId())).hasSize(2);
         lock(hong, adminToken).andExpect(status().isNoContent());
         detail(hong).andExpect(jsonPath("$.identity.unmasked").value(false))
-                .andExpect(jsonPath("$.identity.name").value("홍*동"))
+                .andExpect(jsonPath("$.identity.name").value("홍길동"))
                 .andExpect(jsonPath("$.unmask.lastReason").value("PAYMENT_RETURN_DISPUTE"));
         mockMvc.perform(get(PATH + hong.getId()).header(HttpHeaders.AUTHORIZATION, otherToken))
                 .andExpect(jsonPath("$.identity.unmasked").value(true))
@@ -829,7 +829,7 @@ class AdminConsumerDetailIntegrationTest extends IntegrationTestSupport {
                 LocalDateTime.now().minusSeconds(1), hong.getId());
 
         detail(hong).andExpect(jsonPath("$.identity.unmasked").value(false))
-                .andExpect(jsonPath("$.identity.name").value("홍*동"))
+                .andExpect(jsonPath("$.identity.name").value("홍길동"))
                 .andExpect(jsonPath("$.unmask.unmasked").value(false))
                 .andExpect(jsonPath("$.unmask.remainingSeconds").doesNotExist())
                 .andExpect(jsonPath("$.unmask.lastReason").value("INVESTIGATION_COOPERATION"));
@@ -894,7 +894,7 @@ class AdminConsumerDetailIntegrationTest extends IntegrationTestSupport {
                 Long.class, hong.getId())).isZero();
         detail(hong).andExpect(jsonPath("$.unmask.allowed").value(true))
                 .andExpect(jsonPath("$.identity.unmasked").value(false))
-                .andExpect(jsonPath("$.identity.name").value("홍*동"));
+                .andExpect(jsonPath("$.identity.name").value("홍길동"));
     }
 
     // ------------------------------------------------------------------ helpers

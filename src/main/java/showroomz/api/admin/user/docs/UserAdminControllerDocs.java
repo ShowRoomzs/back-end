@@ -236,7 +236,7 @@ public interface UserAdminControllerDocs {
                     "`actions.canSuspend` = 정상일 때만 · `actions.canRelease` = 정지일 때만 · 탈퇴 회원은 둘 다 false(운영자 액션 없음). " +
                     "탈퇴 회원은 `withdrawal.withdrawnAt`(탈퇴 일시 — 처리 이력 「회원 탈퇴」 행과 같은 시각)이 함께 오고, 그 밖에는 `withdrawal = null` 입니다. " +
                     "탈퇴 회원도 열린 정지가 있으면 그대로 보입니다 — 같은 계정으로 재가입하면 그 정지로 돌아옵니다.\n\n" +
-                    "**메모(`memos`)** — 최신 3건 + 전체 건수. `editable`은 요청 운영자 기준(작성자 본인 ∧ 24시간 이내 ∧ 탈퇴 아님)입니다.\n\n" +
+                    "**메모(`memos`)** — 최신 3건 + 전체 건수. `mine` = 요청 운영자가 쓴 메모. 메모는 저장하면 고치거나 지울 수 없습니다(AF-59).\n\n" +
                     "**처리 이력(`histories`)** — 최신 5건 + 전체 건수. 저장 사건(정지 · 해제 · 개인정보 열람)과 파생 사건(가입 · 탈퇴 · 재가입 · 정지 소명 문의 접수)을 합친 최신순입니다.\n\n" +
                     "**권한:** ADMIN\n" +
                     "**요청 헤더:** Authorization: Bearer {accessToken}"
@@ -515,8 +515,8 @@ public interface UserAdminControllerDocs {
 
     @Operation(
             summary = "관리자 메모 목록",
-            description = "누적 메모(최신순)입니다(§25-6). `editable` = 작성자 본인 ∧ 24시간 이내 ∧ 탈퇴 아님. " +
-                    "옛 단일 메모는 「이전 단일 메모(작성자 미기록)」 한 건으로 이관돼 있고 수정 · 삭제할 수 없습니다.\n\n" +
+            description = "누적 메모(최신순)입니다(§25-6). `mine` = 요청 운영자가 쓴 메모. 메모는 저장하면 아무도 고치거나 지울 수 없습니다(AF-59). " +
+                    "옛 단일 메모는 「이전 단일 메모(작성자 미기록)」 한 건으로 이관돼 있습니다.\n\n" +
                     "**권한:** ADMIN"
     )
     @ApiResponses(value = {
@@ -526,9 +526,9 @@ public interface UserAdminControllerDocs {
                                     "  \"total\": 2,\n" +
                                     "  \"content\": [\n" +
                                     "    { \"memoId\": 3, \"authorName\": \"김운영\", \"content\": \"반품 사유 반복 — 기준 미달이라 정지하지 않음, 다음 반품 시 재검토\",\n" +
-                                    "      \"createdAt\": \"2026-10-10T14:25:00\", \"modifiedAt\": null, \"editable\": true },\n" +
+                                    "      \"createdAt\": \"2026-10-10T14:25:00\", \"mine\": true },\n" +
                                     "    { \"memoId\": 1, \"authorName\": \"이전 단일 메모(작성자 미기록)\", \"content\": \"VIP 고객 — 응대 시 유의\",\n" +
-                                    "      \"createdAt\": \"2026-03-02T09:00:00\", \"modifiedAt\": null, \"editable\": false }\n" +
+                                    "      \"createdAt\": \"2026-03-02T09:00:00\", \"mine\": false }\n" +
                                     "  ]\n" +
                                     "}"))),
             @ApiResponse(responseCode = "404", description = "회원 없음 — USER_NOT_FOUND",
@@ -558,8 +558,7 @@ public interface UserAdminControllerDocs {
                                     "  \"authorName\": \"김운영\",\n" +
                                     "  \"content\": \"반품 사유 반복 — 기준 미달이라 정지하지 않음, 다음 반품 시 재검토\",\n" +
                                     "  \"createdAt\": \"2026-10-10T14:25:00\",\n" +
-                                    "  \"modifiedAt\": null,\n" +
-                                    "  \"editable\": true\n" +
+                                    "  \"mine\": true\n" +
                                     "}"))),
             @ApiResponse(responseCode = "400", description = "빈 내용 · 300자 초과",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class),
@@ -576,64 +575,4 @@ public interface UserAdminControllerDocs {
             @Parameter(hidden = true) UserPrincipal principal
     );
 
-    @Operation(
-            summary = "관리자 메모 수정",
-            description = "작성자 본인 · 작성 후 24시간 내에만 고칠 수 있습니다. 저장하면 `modifiedAt`이 채워집니다(「수정됨」).\n\n" +
-                    "**권한:** ADMIN"
-    )
-    @io.swagger.v3.oas.annotations.parameters.RequestBody(required = true,
-            content = @Content(mediaType = "application/json",
-                    schema = @Schema(implementation = AdminUserDto.MemoRequest.class),
-                    examples = @ExampleObject(value = "{\n  \"content\": \"반품 사유 반복 — 3회째부터 정지 검토\"\n}")))
-    @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "수정 성공 — `modifiedAt` 이 채워진다",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = AdminUserDto.Memo.class),
-                            examples = @ExampleObject(value = "{\n" +
-                                    "  \"memoId\": 3,\n" +
-                                    "  \"authorName\": \"김운영\",\n" +
-                                    "  \"content\": \"반품 사유 반복 — 3회째부터 정지 검토\",\n" +
-                                    "  \"createdAt\": \"2026-10-10T14:25:00\",\n" +
-                                    "  \"modifiedAt\": \"2026-10-10T16:02:00\",\n" +
-                                    "  \"editable\": true\n" +
-                                    "}"))),
-            @ApiResponse(responseCode = "400", description = "빈 내용 · 300자 초과",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))),
-            @ApiResponse(responseCode = "403", description = "작성자 아님(`USER_MEMO_NOT_AUTHOR`) · 24시간 경과(`USER_MEMO_EDIT_WINDOW_CLOSED`)",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class),
-                            examples = {
-                                    @ExampleObject(name = "작성자 아님", value = "{\"code\": \"USER_MEMO_NOT_AUTHOR\", \"message\": \"작성자만 수정·삭제할 수 있습니다.\"}"),
-                                    @ExampleObject(name = "24시간 경과", value = "{\"code\": \"USER_MEMO_EDIT_WINDOW_CLOSED\", \"message\": \"작성 후 24시간이 지난 메모는 수정·삭제할 수 없습니다.\"}")
-                            })),
-            @ApiResponse(responseCode = "404", description = "메모 없음(`USER_MEMO_NOT_FOUND`)",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class),
-                            examples = @ExampleObject(value = "{\"code\": \"USER_MEMO_NOT_FOUND\", \"message\": \"존재하지 않는 메모입니다.\"}"))),
-            @ApiResponse(responseCode = "409", description = "탈퇴 회원(`USER_SANCTION_WITHDRAWN`)",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class)))
-    })
-    ResponseEntity<AdminUserDto.Memo> updateMemo(
-            @Parameter(description = "유저 ID", required = true, example = "1", in = ParameterIn.PATH) @PathVariable("userId") Long userId,
-            @Parameter(description = "메모 ID", required = true, example = "3", in = ParameterIn.PATH) @PathVariable("memoId") Long memoId,
-            @RequestBody AdminUserDto.MemoRequest request,
-            @Parameter(hidden = true) UserPrincipal principal
-    );
-
-    @Operation(
-            summary = "관리자 메모 삭제",
-            description = "작성자 본인 · 작성 후 24시간 내에만 지울 수 있습니다. 삭제해도 처리 이력의 기입 기록은 남습니다.\n\n" +
-                    "**권한:** ADMIN"
-    )
-    @ApiResponses(value = {
-            @ApiResponse(responseCode = "204", description = "삭제 성공 — 목록에서 빠지고 처리 이력에 「관리자 메모 삭제」가 남는다"),
-            @ApiResponse(responseCode = "403", description = "작성자 아님(`USER_MEMO_NOT_AUTHOR`) · 24시간 경과(`USER_MEMO_EDIT_WINDOW_CLOSED`)",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))),
-            @ApiResponse(responseCode = "404", description = "메모 없음(`USER_MEMO_NOT_FOUND`)",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))),
-            @ApiResponse(responseCode = "409", description = "탈퇴 회원(`USER_SANCTION_WITHDRAWN`)",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class)))
-    })
-    ResponseEntity<Void> deleteMemo(
-            @Parameter(description = "유저 ID", required = true, example = "1", in = ParameterIn.PATH) @PathVariable("userId") Long userId,
-            @Parameter(description = "메모 ID", required = true, example = "3", in = ParameterIn.PATH) @PathVariable("memoId") Long memoId,
-            @Parameter(hidden = true) UserPrincipal principal
-    );
 }

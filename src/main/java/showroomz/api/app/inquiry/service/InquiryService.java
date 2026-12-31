@@ -251,11 +251,12 @@ public class InquiryService {
             throw new BusinessException(ErrorCode.CLAIM_STATE_CHANGED, "반려 보류 중인 요청에만 이의를 제기할 수 있습니다.");
         }
         requireDisputeShape(type, orderId, claim.getOrderId());
-        boolean waitingDispute = claim.getDisputeInquiryId() != null && inquiryRepository.findById(claim.getDisputeInquiryId())
-                .filter(previous -> !previous.isAnswered())
-                .isPresent();
-        if (waitingDispute) {
-            throw new BusinessException(ErrorCode.CLAIM_DISPUTE_ALREADY_EXISTS);
+        // 반려 한 건에 이의는 한 번(68 계획 · AH-34) — 답변(판정)이 끝난 뒤 다시 내면 결제 기한이 계속 멈춘다.
+        var previous = claim.getDisputeInquiryId() == null ? java.util.Optional.<OneToOneInquiry>empty()
+                : inquiryRepository.findById(claim.getDisputeInquiryId());
+        if (previous.isPresent()) {
+            throw new BusinessException(previous.get().isAnswered()
+                    ? ErrorCode.CLAIM_DISPUTE_CLOSED : ErrorCode.CLAIM_DISPUTE_ALREADY_EXISTS);
         }
         return claim;
     }

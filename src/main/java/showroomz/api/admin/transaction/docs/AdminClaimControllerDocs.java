@@ -256,4 +256,57 @@ public interface AdminClaimControllerDocs {
                     content = @Content(schema = @Schema(implementation = AdminTransactionDto.DisputeAcceptRequest.class),
                             examples = @ExampleObject(value = REQ_DISPUTE_ACCEPT)))
             AdminTransactionDto.DisputeAcceptRequest request);
+
+    @Operation(summary = "탈퇴 브랜드 검수 통과(68 계획 · AH-8)", description = """
+            **탈퇴한 브랜드의 건만** 운영자가 검수를 통과시킨다. 효과는 파트너센터 「검수 통과」와 같다(반품 환불 · 교환 새 상품 대기).
+            `faultToSeller=true` 면 브랜드 귀책 인정(운임 환급). 이력은 운영자 이름으로 남는다. 정산 뒤 환불은 브랜드 반환 청구로 잡힌다.
+
+            **권한:** ADMIN
+            """)
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "판정 — 상세를 돌려준다"),
+            @ApiResponse(responseCode = "409", description = "CLAIM_STATE_CHANGED — 탈퇴 브랜드가 아니거나 검수 대기가 아님")
+    })
+    ResponseEntity<AdminTransactionDto.ClaimDetail> passForWithdrawnBrand(
+            @Parameter(hidden = true) UserPrincipal principal,
+            @Parameter(description = "클레임 ID", example = "3008", required = true) Long claimId,
+            @Parameter(description = "브랜드 귀책 인정", example = "false") boolean faultToSeller);
+
+    @Operation(summary = "탈퇴 브랜드 검수 반려(68 계획 · AH-8)", description = """
+            **탈퇴한 브랜드의 건만.** 본문은 파트너센터 `POST /v1/seller/claims/{id}/inspection/reject` 와 같다(사유 · 설명 · 반려 수량 ·
+            소비자 안내 · 증빙 사진). 이력은 운영자 이름으로 남는다.
+
+            **권한:** ADMIN
+            """)
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "판정 — 상세를 돌려준다"),
+            @ApiResponse(responseCode = "400", description = "입력 오류 — 파트너센터 반려와 같다"),
+            @ApiResponse(responseCode = "409", description = "CLAIM_STATE_CHANGED — 탈퇴 브랜드가 아니거나 검수 대기가 아님")
+    })
+    ResponseEntity<AdminTransactionDto.ClaimDetail> rejectForWithdrawnBrand(
+            @Parameter(hidden = true) UserPrincipal principal,
+            @Parameter(description = "클레임 ID", example = "3008", required = true) Long claimId,
+            showroomz.api.seller.claim.dto.SellerClaimRejectRequest request);
+
+    @Operation(
+            summary = "반려 이의 — 반려 유지(68 계획 · AH-25)",
+            description = """
+                    판정 전 이의에 「반려 유지」 판정. 판정 사유(500자)를 연결된 1:1 문의의 **답변으로 그대로 등록**하고 답변 완료로 바꾼다 —
+                    소비자에게는 답변 등록 알림이 간다. 이의로 멈췄던 결제 · 고지 · 보관 기한은 남은 날부터 다시 흐른다.
+
+                    받아들이기(`dispute-acceptance`)도 이제 `detail` 을 그대로 답변으로 등록한다(정해진 결과 글을 보내지 않는다).
+                    두 사람이 동시에 판정하면 먼저 한 것만 받고 나머지는 409 `CLAIM_DISPUTE_CLOSED`.
+                    이의가 붙은 1:1 문의는 일반 답변 API 로 답할 수 없다(409 `INQUIRY_ANSWER_VIA_DISPUTE` · AJ-24).
+
+                    **권한:** ADMIN
+                    """)
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "판정"),
+            @ApiResponse(responseCode = "404", description = "CLAIM_NOT_FOUND"),
+            @ApiResponse(responseCode = "409", description = "CLAIM_STATE_CHANGED — 이의 없음 · CLAIM_DISPUTE_CLOSED — 이미 판정됨")
+    })
+    ResponseEntity<AdminTransactionDto.DisputeKeepResponse> keepDispute(
+            @Parameter(hidden = true) UserPrincipal principal,
+            @Parameter(description = "클레임 ID", example = "3008", required = true) Long claimId,
+            AdminTransactionDto.DisputeKeepRequest request);
 }

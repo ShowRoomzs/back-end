@@ -70,6 +70,21 @@ public class ClaimFeePolicy {
     }
 
     /**
+     * 일부 취소의 최초 배송비 차감(68 계획 · AH-23) — 반품과 같은 규칙: 무료배송으로 결제했고 취소 뒤 남는 상품액이 결제 시점 기준보다 작아지면
+     * 결제 시점 기본 배송비를 뺀다. 하위주문당 한 번(반품 차감과 합쳐서). 남는 상품이 없으면(전부 취소) 0 — 배송비까지 돌려준다.
+     */
+    public int partialCancelDeduction(OrderDeliveryGroup group, long keptAmountAfter, boolean alreadyDeducted) {
+        if (!group.isFreeShippingApplied() || alreadyDeducted || keptAmountAfter <= 0) {
+            return 0;
+        }
+        Integer threshold = group.getFreeShippingThreshold();
+        if (threshold == null || keptAmountAfter >= threshold) {
+            return 0; // 기준을 모르는 옛 주문은 빼지 않는다 — 취소는 반품과 달리 이 규칙이 새로 생겼다
+        }
+        return group.getBaseDeliveryFee() == null ? 0 : group.getBaseDeliveryFee();
+    }
+
+    /**
      * 신청 화면 미리보기 — 전량 반품 기준의 최대 차감액(선택 수량에 따라 0이 될 수 있다는 판단은 {@link ReturnContext}로 한다).
      */
     public int returnDeductionForFullReturn(ClaimType type, ClaimFeeBearer feeBearer, OrderDeliveryGroup group,

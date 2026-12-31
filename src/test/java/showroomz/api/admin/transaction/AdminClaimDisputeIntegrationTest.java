@@ -110,7 +110,7 @@ class AdminClaimDisputeIntegrationTest extends ClaimTestSupport {
     }
 
     @Test
-    @DisplayName("[DP-04] 답변 전 이의가 있으면 409 — 답변(기각) 뒤에는 다시 걸 수 있고 요약에서 빠졌다가 다시 들어온다")
+    @DisplayName("[DP-04 · 68 AH-34] 답변 전 이의가 있으면 409 — 답변(기각) 뒤에도 다시 걸 수 없다(CLAIM_DISPUTE_CLOSED)")
     void oneWaitingDisputeAtATime() throws Exception {
         Long claimId = rejectedClaim(returnClaim(deliveredGroup(creamVariant, 1)));
         long first = json(dispute(claimId, null).andExpect(status().isCreated())).get("inquiryId").asLong();
@@ -118,8 +118,15 @@ class AdminClaimDisputeIntegrationTest extends ClaimTestSupport {
         dispute(claimId, null).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("CLAIM_DISPUTE_ALREADY_EXISTS"));
 
-        adminPost("/v1/admin/inquiries/" + first + "/answer", Map.of("content", "검수 사진상 사용 흔적이 확인되어 반려가 유지됩니다."))
-                .andExpect(status().isOk());
+        // [68 AJ-24] 이의 문의는 일반 답변으로 답할 수 없다 — 반려 유지 판정으로만.
+        adminPost("/v1/admin/inquiries/" + first + "/answer", Map.of("content", "일반 답변"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("INQUIRY_ANSWER_VIA_DISPUTE"));
+        adminPost(ADMIN_CLAIMS + "/" + claimId + "/dispute-rejection", Map.of("reason", "검수 사진상 사용 흔적이 확인되어 반려가 유지됩니다."))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.decision").value("REJECT_KEPT"));
+        adminPost(ADMIN_CLAIMS + "/" + claimId + "/dispute-rejection", Map.of("reason", "두 번째 판정"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CLAIM_DISPUTE_CLOSED"));
+        adminPost(ADMIN_CLAIMS + "/" + claimId + "/dispute-acceptance", Map.of("detail", "늦은 인용"))
+                .andExpect(status().isConflict());
         adminGet(ADMIN_CLAIMS + "/summary").andExpect(jsonPath("$.disputeCount").value(0));
         adminGet(ADMIN_CLAIMS + "/" + claimId).andExpect(jsonPath("$.dispute.answered").value(true));
 
@@ -133,15 +140,15 @@ class AdminClaimDisputeIntegrationTest extends ClaimTestSupport {
         assertThat(answered.get("answeredAt").isNull()).isFalse();
         assertThat(answered.get("imageUrls")).extracting(JsonNode::asText).containsExactly("https://img.test/d1.jpg");
 
-        long second = json(dispute(claimId, null).andExpect(status().isCreated())).get("inquiryId").asLong();
-        assertThat(((Number) claimRow(claimId).get("dispute_inquiry_id")).longValue()).isEqualTo(second);
-        adminGet(ADMIN_CLAIMS + "/summary").andExpect(jsonPath("$.disputeCount").value(1));
-        adminGet(ADMIN_CLAIMS + "/" + claimId).andExpect(jsonPath("$.dispute.answered").value(false))
-                .andExpect(jsonPath("$.dispute.answeredAt").doesNotExist());
+        // [68 AH-34] 판정(답변)이 끝난 반려에는 이의를 다시 받지 않는다 — 결제 기한이 계속 멈추지 않게.
+        dispute(claimId, null).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CLAIM_DISPUTE_CLOSED"));
+        assertThat(((Number) claimRow(claimId).get("dispute_inquiry_id")).longValue()).isEqualTo(first);
+        adminGet(ADMIN_CLAIMS + "/summary").andExpect(jsonPath("$.disputeCount").value(0));
     }
 
     @Test
-    @DisplayName("[1226 AJ-2] 인용하면 연결된 1:1 문의도 결과 안내로 답변 완료가 된다")
+    @DisplayName("[1226 AJ-2 · 68 AH-25] 인용하면 연결된 1:1 문의가 판정 사유로 답변 완료가 된다")
     void acceptAnswersInquiry() throws Exception {
         Long claimId = rejectedClaim(returnClaim(deliveredGroup(creamVariant, 1)));
         long inquiryId = json(dispute(claimId, null).andExpect(status().isCreated())).get("inquiryId").asLong();
@@ -151,7 +158,7 @@ class AdminClaimDisputeIntegrationTest extends ClaimTestSupport {
 
         userGet(INQUIRIES + "/" + inquiryId).andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("ANSWERED"))
-                .andExpect(jsonPath("$.answerContent", org.hamcrest.Matchers.containsString("반품 반려를 취소했어요")));
+                .andExpect(jsonPath("$.answerContent").value("배송 중 오염으로 판단")); // 판정 사유 그대로(68 AH-25)
         adminGet(ADMIN_CLAIMS + "/summary").andExpect(jsonPath("$.disputeCount").value(0));
     }
 
@@ -228,7 +235,7 @@ class AdminClaimDisputeIntegrationTest extends ClaimTestSupport {
     }
 
     @Test
-    @DisplayName("[DP-07] 교환 반려도 이의를 받는다 — 요약에 세지만 인용은 409")
+    @DisplayName("[DP-07 · 68 AH-4] 교환 반려도 이의를 받는다 — 요약에 세고 인용할 수 있다")
     void exchangeDisputeRecordedButNotAcceptable() throws Exception {
         Long claimId = rejectedClaim(exchangeClaim(deliveredGroup(creamVariant, 1),
                 addSamePriceVariant(creamVariant, 10)));
@@ -236,11 +243,36 @@ class AdminClaimDisputeIntegrationTest extends ClaimTestSupport {
         dispute(claimId, null).andExpect(status().isCreated());
 
         adminGet(ADMIN_CLAIMS + "/summary").andExpect(jsonPath("$.disputeCount").value(1));
-        adminGet(ADMIN_CLAIMS + "/" + claimId).andExpect(jsonPath("$.canAcceptDispute").value(false))
+        adminGet(ADMIN_CLAIMS + "/" + claimId).andExpect(jsonPath("$.canAcceptDispute").value(true))
                 .andExpect(jsonPath("$.dispute.answered").value(false));
     }
 
     // ------------------------------------------------------------------ 도우미
+
+    @Test
+    @DisplayName("[68 AH-4] 교환 반려도 이의를 받아들일 수 있다 — 새 상품 없이 환불로 끝 · 판정 ACCEPTED")
+    void exchangeRejectionAccepted() throws Exception {
+        ProductVariant to = addSamePriceVariant(creamVariant, 5);
+        Long claimId = rejectedClaim(exchangeClaim(deliveredGroup(creamVariant, 1), to));
+        dispute(claimId, null).andExpect(status().isCreated());
+
+        adminPost(ADMIN_CLAIMS + "/" + claimId + "/dispute-acceptance", Map.of("detail", "검수 사진상 하자가 맞습니다"))
+                .andExpect(status().isOk());
+        assertThat(claimRow(claimId)).containsEntry("status", "COMPLETED").containsEntry("result", "REFUNDED")
+                .containsEntry("dispute_decision", "ACCEPTED");
+    }
+
+    @Test
+    @DisplayName("[68 AH-8] 탈퇴한 브랜드의 건만 운영자가 검수 판정 — 아니면 409 · 이력은 운영자")
+    void operatorInspectsWithdrawnBrand() throws Exception {
+        Long claimId = received(returnClaim(deliveredGroup(creamVariant, 1)));
+        adminPost(ADMIN_CLAIMS + "/" + claimId + "/inspection/pass", Map.of()).andExpect(status().isConflict());
+
+        jdbc.update("UPDATE market SET status = 'WITHDRAWN' WHERE market_id = ?", brand.marketId());
+        adminPost(ADMIN_CLAIMS + "/" + claimId + "/inspection/pass", Map.of()).andExpect(status().isOk());
+        assertThat(jdbc.queryForObject("SELECT actor_type FROM order_claim_history WHERE claim_id = ? "
+                + "AND event_type = 'INSPECTION_PASSED'", String.class, claimId)).isEqualTo("ADMIN");
+    }
 
     private ResultActions dispute(Long claimId, Long orderId) throws Exception {
         return userPost(INQUIRIES, disputeBody(claimId, orderId));

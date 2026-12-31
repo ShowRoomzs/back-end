@@ -91,6 +91,8 @@ public class AdminRefundAssembler {
     private final PersonalDataCipher cipher;
     private final showroomz.domain.order.repository.OrderClaimFreightAdjustmentRepository freightAdjustmentRepository;
     private final showroomz.domain.order.repository.OrderRefundTaskRepository refundTaskRepository;
+    private final showroomz.domain.common.AdminDuePolicy duePolicy;
+    private final showroomz.domain.order.service.RefundAccountRequestService accountRequestService;
 
     /** 한 페이지의 연관 — 행마다 쿼리하지 않는다. */
     private record Context(Map<String, Payment> payments, Map<Long, OrderCancelRequest> cancelRequests,
@@ -177,7 +179,20 @@ public class AdminRefundAssembler {
                 task.getStatus(), statusLabel(task), task.getAttempt(),
                 orderProperties.getRefundAutoMaxAttempts(), autoRetry(task, groupHistory), failure, execution,
                 executable(task), task.isVoidable(), manuallyCompletable(task), history, task.getMethod(),
-                transfer(task, names), freightAdjustment(collectionId), pairedTaskId(task));
+                transfer(task, names), freightAdjustment(collectionId), pairedTaskId(task),
+                refundDue(task), task.getStatus() != RefundTaskStatus.DONE
+                        && showroomz.domain.common.AdminDuePolicy.isOverdue(refundDue(task), java.time.LocalDateTime.now()),
+                showroomz.domain.common.AdminDuePolicy.delayCompensation(task.getRefundAmount() == null ? 0 : task.getRefundAmount(), refundDue(task),
+                        task.getStatus() == RefundTaskStatus.DONE && task.getExecutedAt() != null
+                                ? task.getExecutedAt() : java.time.LocalDateTime.now()));
+    }
+
+    /** 환불 기한(AH-31) — 환불 대기로 만든 시각 + 3영업일. 계좌 송금은 계좌를 받은 시각(송금 행이 그때 생긴다). */
+    private java.time.LocalDateTime refundDue(OrderRefundTask task) {
+        if (task.isBankTransfer()) {
+            return accountRequestService.transferDueAt(task); // 계좌를 받은 날 + 3영업일(AH-5) — 못 받았으면 null
+        }
+        return duePolicy.refundDueAt(task.getCreatedAt());
     }
 
     /** M1 운임 정산 요약(58 계획 5-14) — 박스의 마지막 운임 정산 행. 금액은 운임 환급 큐와 같은 식이다. */
@@ -230,7 +245,16 @@ public class AdminRefundAssembler {
                 bankRepository.findById(task.getTransferBankCode()).map(Bank::getName).orElse(null),
                 maskAccount(cipher.decryptOrNull(task.getTransferAccountEnc())), task.getTransferHolderName(),
                 task.getTransferredAt(), task.getTransferredBy(), names.get(task.getTransferredBy()));
-        return new AdminTransactionDto.RefundTransfer(task.isTransferable(), suggested, inquiryId, record);
+        String buyer = task.getOrder().getUser().getName();
+        Boolean holderMatches = suggested == null || suggested.holderName() == null || buyer == null || buyer.isBlank() ? null
+                : suggested.holderName().replaceAll("\\s", "").equals(buyer.replaceAll("\\s", ""));
+        LocalDateTime received = accountRequestService.accountReceivedAt(task);
+        AdminTransactionDto.RefundAccountRequestInfo request = new AdminTransactionDto.RefundAccountRequestInfo(
+                task.getAccountRequestedAt(), task.getAccountRequestReason() == null ? null : task.getAccountRequestReason().name(),
+                task.getAccountRequestReason() == null ? null : task.getAccountRequestReason().getLabel(),
+                task.getAccountNoticeCount(), received);
+        return new AdminTransactionDto.RefundTransfer(task.isTransferable(), suggested, inquiryId, record, holderMatches,
+                request, received == null ? null : duePolicy.refundDueAt(received));
     }
 
     /** 계좌번호 뒤 4자리만 — 숫자만 센다. */

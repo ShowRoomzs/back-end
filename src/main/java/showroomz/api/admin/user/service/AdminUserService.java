@@ -116,7 +116,7 @@ public class AdminUserService {
                 .userId(row.userId())
                 .memberNo(AdminMemberNumber.format(row.userId()))
                 .nickname(row.nickname())
-                .maskedName(AdminMemberMasker.maskName(row.name()))
+                .maskedName(row.name()) // 이름은 가리지 않는다(AF-2) — 필드 이름은 호환을 위해 둔다
                 .maskedPhone(AdminMemberMasker.maskPhone(row.phoneNumber()))
                 .providerType(row.providerType())
                 .joinedAt(row.joinedAt())

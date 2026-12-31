@@ -45,7 +45,8 @@ public class PurchaseOrderExcelWriter {
             String deliveryMemo,
             String groupBuyName,
             LocalDateTime orderedAt,
-            int amount
+            int amount,
+            String productOrderNumber
     ) {
     }
 
@@ -101,6 +102,7 @@ public class PurchaseOrderExcelWriter {
         switch (column) {
             case ORDER_NUMBER -> cell.setCellValue(nullSafe(line.orderNumber()));
             case SUB_ORDER_NUMBER -> cell.setCellValue(nullSafe(line.subOrderNumber()));
+            case PRODUCT_ORDER_NUMBER -> cell.setCellValue(nullSafe(line.productOrderNumber()));
             case RECIPIENT -> cell.setCellValue(nullSafe(line.recipient()));
             case PHONE -> cell.setCellValue(nullSafe(line.phone()));
             case ZIP_CODE -> cell.setCellValue(nullSafe(line.zipCode()));

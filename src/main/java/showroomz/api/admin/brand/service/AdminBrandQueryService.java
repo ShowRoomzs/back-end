@@ -331,7 +331,7 @@ public class AdminBrandQueryService {
         }
         long settled = 0;
         long unsettled = 0;
-        for (Object[] row : payoutRepository.aggregateForMarket(marketId, SettlementPayee.BRAND)) {
+        for (Object[] row : payoutRepository.aggregateDepositsForMarket(marketId, SettlementPayee.BRAND)) {
             PayoutStatus payoutStatus = (PayoutStatus) row[0];
             long amount = ((Number) row[2]).longValue();
             if (payoutStatus == PayoutStatus.PAID) {
@@ -455,8 +455,7 @@ public class AdminBrandQueryService {
     }
 
     private static AdminBrandDto.Memo toMemo(BrandAdminMemo memo, Long operatorId, boolean purged, LocalDateTime now) {
-        boolean editable = !purged && memo.isEditableBy(operatorId, now);
         return new AdminBrandDto.Memo(memo.getId(), memo.getAuthorName(), memo.getContent(), memo.getCreatedAt(),
-                memo.getModifiedAt(), editable, memo.isAuthor(operatorId));
+                memo.isAuthor(operatorId));
     }
 }

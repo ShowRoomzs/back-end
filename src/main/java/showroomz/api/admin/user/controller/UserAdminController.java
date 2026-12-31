@@ -146,26 +146,6 @@ public class UserAdminController implements UserAdminControllerDocs {
         return ResponseEntity.ok(memoService.create(userId, operator(principal), request.content()));
     }
 
-    @Override
-    @PatchMapping("/{userId}/memos/{memoId}")
-    public ResponseEntity<AdminUserDto.Memo> updateMemo(
-            @PathVariable("userId") Long userId,
-            @PathVariable("memoId") Long memoId,
-            @Valid @RequestBody AdminUserDto.MemoRequest request,
-            @AuthenticationPrincipal UserPrincipal principal) {
-        return ResponseEntity.ok(memoService.update(userId, memoId, operator(principal), request.content()));
-    }
-
-    @Override
-    @DeleteMapping("/{userId}/memos/{memoId}")
-    public ResponseEntity<Void> deleteMemo(
-            @PathVariable("userId") Long userId,
-            @PathVariable("memoId") Long memoId,
-            @AuthenticationPrincipal UserPrincipal principal) {
-        memoService.delete(userId, memoId, operator(principal));
-        return ResponseEntity.noContent().build();
-    }
-
     private static Long operator(UserPrincipal principal) {
         if (principal == null || principal.getUserId() == null) {
             throw new BusinessException(ErrorCode.UNAUTHORIZED_ACCESS);

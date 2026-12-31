@@ -244,8 +244,9 @@ class AdminHomeDetailIntegrationTest extends SettlementTestSupport {
         seedChangeRequest("CR-CREATOR-1", "CREATOR", "CREATOR_ACCOUNT", null, creator.getId());
 
         JsonNode todo = json(adminGet(HOME).andExpect(status().isOk())).get("todo");
-        assertThat(rowsOf(todo, "DELIVERY_EXCEPTION").get(0).get("detail").asText()).isEqualTo("추적 정지 1");
-        assertThat(rowsOf(todo, "PROCESSING_DELAY").get(0).get("detail").asText()).isEqualTo("발송 기한 경과 1");
+        // 68 AH-18 — 배송 이상은 할 일에서 빠지고, 처리 지연은 「주문 처리 지연 확인」으로
+        assertThat(rowsOf(todo, "DELIVERY_EXCEPTION")).isEmpty();
+        assertThat(rowsOf(todo, "ORDER_PROCESSING_DELAY").get(0).get("detail").asText()).isEqualTo("발송 기한 경과 1");
         JsonNode changeRequest = rowsOf(todo, "CHANGE_REQUEST").get(0);
         assertThat(changeRequest.get("count").asLong()).isEqualTo(3);
         assertThat(changeRequest.get("detail").asText()).isEqualTo("브랜드 2 · 인플루언서 1");
@@ -277,6 +278,19 @@ class AdminHomeDetailIntegrationTest extends SettlementTestSupport {
         JsonNode row = rowsOf(json(adminGet(HOME).andExpect(status().isOk())).get("todo"), "CLAWBACK_UNRECOVERABLE").get(0);
         assertThat(row.get("count").asLong()).isEqualTo(1);
         assertThat(row.get("detail").asText()).isEqualTo("CLW-0001 · " + String.format("%,d원", unrecoverable));
+
+        // 68 AI-5 — 청구 완료 처리하면 「입금 대기」로 할 일에서 빠지고, 입금 완료 처리하면 「입금 완료」
+        adminPost("/v1/admin/settlements/clawbacks/CLW-0001/claim",
+                Map.of("claimedOn", java.time.LocalDate.now().toString(), "method", "운영팀 채널로 입금 계좌 안내"))
+                .andExpect(status().isNoContent());
+        assertThat(rowsOf(json(adminGet(HOME)).get("todo"), "CLAWBACK_UNRECOVERABLE"))
+                .allSatisfy(r -> assertThat(r.get("count").asLong()).isZero());   // 0건이면 행이 빠진다
+        adminPost("/v1/admin/settlements/clawbacks/CLW-0001/claim",
+                Map.of("claimedOn", java.time.LocalDate.now().toString(), "method", "두 번째")).andExpect(status().isConflict());
+        adminPost("/v1/admin/settlements/clawbacks/CLW-0001/recovered",
+                Map.of("depositedOn", java.time.LocalDate.now().toString())).andExpect(status().isNoContent());
+        assertThat(jdbc.queryForList("SELECT status FROM settlement_clawback WHERE clawback_number = 'CLW-0001' "
+                + "AND side = 'BRAND'", String.class)).contains("RECOVERED");
     }
 
     @Test
@@ -390,8 +404,7 @@ class AdminHomeDetailIntegrationTest extends SettlementTestSupport {
                 + "WHERE admin_suspension_id = ?", now.minusDays(7), now.minusDays(6), "표현을 수정했습니다.", notice.getId());
 
         JsonNode todo = json(adminGet(HOME).andExpect(status().isOk())).get("todo");
-        assertThat(rowsOf(todo, "PROCESSING_DELAY").get(0).get("ageText").asText()).isEqualTo(delayAge(now.minusDays(2)));
-        assertThat(rowsOf(todo, "DELIVERY_EXCEPTION").get(0).get("ageText").asText()).isEqualTo("8일 경과");
+        assertThat(rowsOf(todo, "ORDER_PROCESSING_DELAY").get(0).get("ageText").asText()).isEqualTo(delayAge(now.minusDays(2)));
         assertThat(rowsOf(todo, "POST_REPORT").get(0).get("ageText").asText()).isEqualTo("3일 경과");
         // 상품 문의 삭제 요청은 다시 할 일이다(1226 AF-5 — 58 계획 5-33 을 뒤집는다)
         assertThat(rowsOf(todo, "PRODUCT_INQUIRY_DELETE").get(0).get("ageText").asText()).isEqualTo("4일 경과");
@@ -451,14 +464,14 @@ class AdminHomeDetailIntegrationTest extends SettlementTestSupport {
         assertThat(delays.get(0).get("deliveryGroupId").asLong()).isEqualTo(lateOld.getId());
         assertThat(oldestElapsed(delays)).isEqualTo("2일 경과");
         // 처리 지연만 지난 날을 영업일로 적는다(1226 AI-13)
-        assertThat(rowsOf(todo, "PROCESSING_DELAY").get(0).get("ageText").asText())
+        assertThat(rowsOf(todo, "ORDER_PROCESSING_DELAY").get(0).get("ageText").asText())
                 .isEqualTo(delayAge(now.minusDays(2).minusHours(5)));
 
         JsonNode deliveries = json(adminGet("/v1/admin/order-exceptions?tab=DELIVERY").andExpect(status().isOk()))
                 .at("/page/content");
         assertThat(deliveries.get(0).get("deliveryGroupId").asLong()).isEqualTo(pickup.getId());
-        assertThat(rowsOf(todo, "DELIVERY_EXCEPTION").get(0).get("ageText").asText())
-                .isEqualTo(oldestElapsed(deliveries)).isEqualTo("6일 경과");
+        assertThat(oldestElapsed(deliveries)).isEqualTo("6일 경과");
+        assertThat(rowsOf(todo, "DELIVERY_EXCEPTION")).isEmpty(); // 68 AH-18
 
         JsonNode posts = json(adminGet("/v1/admin/posts?sort=ACTION_FIRST").andExpect(status().isOk())).get("content");
         assertThat(posts.get(0).get("postId").asLong()).isEqualTo(appealed.getId());

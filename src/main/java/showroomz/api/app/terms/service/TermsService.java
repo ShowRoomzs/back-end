@@ -56,6 +56,20 @@ public class TermsService {
         return TermsDocumentDetailResponse.from(version);
     }
 
+    /**
+     * 시행 예정 버전(68 계획 · AJ-10) — 개정 알림을 누르면 바뀔 본문을 읽는다. 등록 취소한 버전은 내리지 않는다. 없으면 404.
+     * 「바뀐 곳」(AJ-42 비교)은 아직 없다.
+     */
+    public showroomz.api.app.terms.dto.UpcomingTermsResponse getUpcoming(Long documentId) {
+        TermsVersion upcoming = termsVersionRepository
+                .findFirstByDocumentIdAndStatusOrderByEffectiveDateAscIdAsc(documentId, TermsVersionStatus.SCHEDULED)
+                .filter(v -> !v.getDocument().isSuperseded())
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND_DATA, "시행 예정인 버전이 없습니다."));
+        TermsVersion current = termsVersionRepository
+                .findAllByDocumentIdAndStatus(documentId, TermsVersionStatus.EFFECTIVE).stream().findFirst().orElse(null);
+        return showroomz.api.app.terms.dto.UpcomingTermsResponse.of(upcoming, current);
+    }
+
     private boolean matchesTarget(TermsVersion version, TermsTarget target) {
         if (target == null) {
             return true;

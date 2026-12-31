@@ -151,6 +151,15 @@ public interface AdminOrderControllerDocs {
             @Parameter(description = "결제일 시작(포함)", example = "2026-10-01") LocalDate from,
             @Parameter(description = "결제일 끝(포함)", example = "2026-10-10") LocalDate to);
 
+    @Operation(summary = "공구별 발송 현황(68 계획 · AH-19)", description = """
+            발송 기한이 남았고 보내지 않은 주문이 있는 공구만, 기한 가까운 순. 보낸 주문 = 배송중 · 반송중 · 배송완료 · 구매확정 하위주문,
+            남은 주문 = 신규 · 상품준비중(취소는 세지 않는다). 발송 기한은 남은 하위주문 가운데 가장 이른 것.
+
+            **권한:** ADMIN
+            """)
+    @ApiResponse(responseCode = "200", description = "조회 성공 — 없으면 빈 배열")
+    ResponseEntity<java.util.List<AdminOrderDto.GroupBuyShippingProgress>> groupBuyShipping();
+
     @Operation(summary = "주문 상세 (06a B1 ~ B8)", description = """
             주문 모달 전체입니다. 주문 · 결제 · 소비자 · 수취인 머리에 **하위주문(브랜드)별 블록 `groups[]`**가 붙습니다.
 
@@ -191,15 +200,14 @@ public interface AdminOrderControllerDocs {
             | `canCancel` | B4 · B5 대행 직권 취소 | 신규 · 상품준비중 ∧ 검토 중 취소 요청 없음. **사유가 `DEFECT`가 아니면 대행 조건을 서버가 다시 본다**(미충족 409) |
             | `canApproveCancelRequest` | 취소 요청 운영자 승인 | 신규 · 상품준비중 ∧ 검토 중 취소 요청 ∧ 브랜드 응답 마감 경과(`POST /cancel-requests/{id}/approve`) |
             | `canEnqueueRefund` | B5 운영자 사유 환불 편입 | 배송중 · 배송완료 · 구매확정(반송 중 제외) ∧ `payment.operatorRefundableAmount` > 0(결제가 없는 주문은 상한 없음) |
-            | `canOpenDefectClaim` | B6 하자 반품 대신 열기 | 구매확정(또는 배송완료) ∧ 배송완료 3개월 안 |
-            | `canMarkLost` · `canMarkDelivered` | 추적 정지 종결 — 분실 / 배송완료 | 배송중 ∧ 추적 정지 ∧ 마지막 추적(없으면 발송) + 28일 경과 |
+            | `canOpenDefectClaim` | B6 하자 반품 대신 열기 | 구매확정(AH-22) ∧ 배송완료 3개월 안 |
             """)
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "주문 상세",
                     content = @Content(schema = @Schema(implementation = AdminOrderDto.DetailResponse.class), examples = {
                             @ExampleObject(name = "발송 기한 경과 · 대행 가능", summary = "-01 상품준비중 · 알림 3회 → canRegisterShipment · canCancel / -02 정상 배송중",
                                     value = ORDER_DETAIL_OVERDUE),
-                            @ExampleObject(name = "추적 정지 28일 경과", summary = "canMarkLost · canMarkDelivered", value = ORDER_DETAIL_STALLED),
+                            @ExampleObject(name = "추적 정지 28일 경과", summary = "추적 정지 — 운영자 분실 · 배송완료 판정은 없앴다(68 AH-7)", value = ORDER_DETAIL_STALLED),
                             @ExampleObject(name = "구매확정 · 정산 반영", summary = "settlement 블록 · 운영자 사유 환불 편입(PENDING)", value = ORDER_DETAIL_CONFIRMED)
                     })),
             @ApiResponse(responseCode = "401", description = "인증 실패", content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
@@ -212,81 +220,6 @@ public interface AdminOrderControllerDocs {
             @Parameter(description = "주문 ID", example = "5012", required = true) Long orderId);
 
     // ── 추적 정지 종결 ───────────────────────────────────────────────────────
-
-    @Operation(summary = "추적 정지 종결 — 분실 처리", description = """
-            배송중 하위주문의 추적이 오래 끊긴 건을 운영자가 **분실로 판정**합니다. 자동 처리는 없습니다 — 플랫폼이 단정하지 않습니다.
-
-            **권한:** ADMIN
-
-            **조건** — 상세 `actions.canMarkLost = true`: 배송중 ∧ 추적 정지(`STALLED`) ∧ 마지막 추적(없으면 발송) + **28일**
-            (`order.exception.stalled-resolve-days`) 경과. 아니면 409.
-
-            **효과**(한 트랜잭션)
-            - 하위주문 → 취소(`cancel.cancelTypeLabel` 「배송 분실 · 운영자 처리」) · 결제완료 항목 전부 취소
-            - **재고는 돌아오지 않습니다**(상품이 없다)
-            - 환불 = 항목 금액 + 배송비 **전액**, **PG 자동**(`source = LOST_IN_TRANSIT` · 06c 경로 「취소」). 운영자 집행이 필요 없습니다
-            - 이력 「배송 분실 처리 · PG 자동 환불」에 `reason`이 남습니다
-            - 분실 보상은 택배사와 브랜드 사이의 일이라 여기 없습니다. 법무 확정 전이라 근거(`reason`)는 운영 지침에 따라 적습니다
-            """)
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "처리 후 주문 상세",
-                    content = @Content(schema = @Schema(implementation = AdminOrderDto.DetailResponse.class),
-                            examples = @ExampleObject(name = "분실 처리 후", summary = "취소(LOST) · PG 자동 환불 완료(RFD-921)", value = ORDER_AFTER_LOST))),
-            @ApiResponse(responseCode = "400", description = "`reason` 누락 · 공백 · 300자 초과 (`INVALID_INPUT`)",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_NOT_BLANK))),
-            @ApiResponse(responseCode = "401", description = "인증 실패", content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
-            @ApiResponse(responseCode = "403", description = "관리자 권한 없음", content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
-            @ApiResponse(responseCode = "404", description = "없는 하위주문 (`ORDER_GROUP_NOT_FOUND`)",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_ORDER_GROUP_NOT_FOUND))),
-            @ApiResponse(responseCode = "409", description = "조건 미충족 · 그 사이 상태 변경 (`ORDER_STATE_CHANGED`)",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = {
-                            @ExampleObject(name = "조건 미충족", value = ERR_STALLED_NOT_RESOLVABLE_LOST),
-                            @ExampleObject(name = "동시 변경", value = ERR_ORDER_STATE_CHANGED)
-                    }))
-    })
-    ResponseEntity<AdminOrderDto.DetailResponse> markLost(
-            @Parameter(hidden = true) UserPrincipal principal,
-            @Parameter(description = "하위주문 ID", example = "1024", required = true) Long deliveryGroupId,
-            @io.swagger.v3.oas.annotations.parameters.RequestBody(required = true, description = "판정 근거",
-                    content = @Content(schema = @Schema(implementation = AdminOrderDto.MarkLostRequest.class), examples = @ExampleObject(value = REQ_MARK_LOST)))
-            AdminOrderDto.MarkLostRequest request);
-
-    @Operation(summary = "추적 정지 종결 — 배송완료 처리", description = """
-            분실 처리와 **같은 조건**에서 운영자가 **배송완료로 판정**합니다(소비자가 받았다고 확인한 경우). 둘 중 하나를 고릅니다.
-
-            **권한:** ADMIN
-
-            - 조건 — 상세 `actions.canMarkDelivered = true`(배송중 ∧ 추적 정지 ∧ 마지막 추적 + 28일 경과). 아니면 409
-            - `deliveredAt` — 실제 수령 시각. **발송 이후 · 지금 이전**이어야 합니다(아니면 400)
-            - 출처는 「운영자 처리 · 추적 정지」로 남고, **수령 시각부터 구매확정 타이머**가 갑니다
-            - 추적이 끊긴 송장에만 열리는 유일한 직권 배송완료입니다(그 밖의 「직권 배송완료」는 없다 — 수령일 이의는 B3 정정)
-            """)
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "처리 후 주문 상세",
-                    content = @Content(schema = @Schema(implementation = AdminOrderDto.DetailResponse.class),
-                            examples = @ExampleObject(name = "배송완료 처리 후", summary = "deliveredSourceLabel 「운영자 처리 · 추적 정지」 · 구매확정 D-5",
-                                    value = ORDER_AFTER_MARK_DELIVERED))),
-            @ApiResponse(responseCode = "400", description = "수령 시각이 발송 전 · 미래 · 필드 누락 (`INVALID_INPUT`)",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = {
-                            @ExampleObject(name = "수령 시각 범위", value = ERR_DELIVERED_AT_RANGE),
-                            @ExampleObject(name = "필드 누락", value = ERR_NOT_BLANK)
-                    })),
-            @ApiResponse(responseCode = "401", description = "인증 실패", content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
-            @ApiResponse(responseCode = "403", description = "관리자 권한 없음", content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
-            @ApiResponse(responseCode = "404", description = "없는 하위주문 (`ORDER_GROUP_NOT_FOUND`)",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_ORDER_GROUP_NOT_FOUND))),
-            @ApiResponse(responseCode = "409", description = "조건 미충족 · 그 사이 상태 변경 (`ORDER_STATE_CHANGED`)",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = {
-                            @ExampleObject(name = "조건 미충족", value = ERR_STALLED_NOT_RESOLVABLE_DELIVERED),
-                            @ExampleObject(name = "동시 변경", value = ERR_ORDER_STATE_CHANGED)
-                    }))
-    })
-    ResponseEntity<AdminOrderDto.DetailResponse> markDelivered(
-            @Parameter(hidden = true) UserPrincipal principal,
-            @Parameter(description = "하위주문 ID", example = "1024", required = true) Long deliveryGroupId,
-            @io.swagger.v3.oas.annotations.parameters.RequestBody(required = true, description = "수령 시각 · 판정 근거",
-                    content = @Content(schema = @Schema(implementation = AdminOrderDto.MarkDeliveredRequest.class), examples = @ExampleObject(value = REQ_MARK_DELIVERED)))
-            AdminOrderDto.MarkDeliveredRequest request);
 
     // ── B3 ~ B6 조치 ─────────────────────────────────────────────────────────
 
@@ -504,7 +437,7 @@ public interface AdminOrderControllerDocs {
             **권한:** ADMIN
 
             **조건**
-            - 하위주문이 구매확정(또는 배송완료) ∧ **배송완료 3개월 안**(상세 `actions.canOpenDefectClaim`). 「안 날부터 30일」은 운영자가 문의로 판단합니다
+            - 하위주문이 구매확정(AH-22) ∧ **배송완료 3개월 안**(상세 `actions.canOpenDefectClaim`). 「안 날부터 30일」은 운영자가 문의로 판단합니다
             - 항목은 구매확정 상태여야 하고, 수량은 1 이상 · 남은 수량 이하. 같은 `orderProductId`를 두 번 넣으면 400
             - `reasonCode` — **브랜드 귀책만**: `DAMAGED_OR_DEFECTIVE`(파손 · 불량) · `WRONG_OR_LATE_DELIVERY`(오배송). 단순 변심 등은 400
             - `detail`(하자 내용 · 최대 1000자)과 `evidenceImageUrls`(증빙 1장 이상 — 문의에 첨부된 사진 URL) **필수**

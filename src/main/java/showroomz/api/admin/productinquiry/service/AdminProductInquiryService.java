@@ -354,7 +354,7 @@ public class AdminProductInquiryService {
     }
 
     private String writerName(Users user) {
-        return showroomz.api.admin.common.AdminMemberMasker.maskWriterName(user.getName(), user.getNickname());
+        return showroomz.api.admin.common.AdminMemberMasker.writerName(user.getName(), user.getNickname());
     }
 
     private String normalize(String text) {

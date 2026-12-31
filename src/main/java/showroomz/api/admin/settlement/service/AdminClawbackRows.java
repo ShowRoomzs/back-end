@@ -31,6 +31,9 @@ import java.util.stream.Collectors;
 @Transactional(readOnly = true)
 public class AdminClawbackRows {
 
+    /** 청구한 뒤 입금이 없으면 다시 할 일로 내는 날수(68 계획 · AI-27 ②). */
+    static final int CLAIM_RECHECK_DAYS = 14;
+
     private final SettlementClawbackRepository clawbackRepository;
     private final SettlementRepository settlementRepository;
     private final SettlementClawbackViews clawbackViews;
@@ -59,8 +62,13 @@ public class AdminClawbackRows {
                     .min(Comparator.comparing(row -> row.clawback().getId())).orElseThrow();
             SettlementClawback brand = latest(group, ClawbackSide.BRAND);
             SettlementClawback creator = latest(group, ClawbackSide.CREATOR);
+            // 할 일 = 브랜드 측 「청구 전」 + 「입금 대기」 14일 지남(68 계획 · AI-5 · AI-27 ②). 인플루언서에게는 청구하지 않는다.
+            java.time.LocalDateTime recheckBefore = java.time.LocalDateTime.now().minusDays(CLAIM_RECHECK_DAYS);
             long unrecoverable = group.stream().map(SettlementClawbackViews.Row::clawback)
-                    .filter(c -> c.getStatus() == ClawbackStatus.UNRECOVERABLE).mapToLong(SettlementClawback::getAmount).sum();
+                    .filter(c -> c.getSide() == ClawbackSide.BRAND && (c.getStatus() == ClawbackStatus.UNRECOVERABLE
+                            || (c.getStatus() == ClawbackStatus.CLAIMED && c.getClaimedAt() != null
+                            && c.getClaimedAt().isBefore(recheckBefore))))
+                    .mapToLong(SettlementClawback::getAmount).sum();
             if (unrecoverable > 0) {
                 unrecoverableCount++;
                 unrecoverableAmount += unrecoverable;

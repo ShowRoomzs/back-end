@@ -117,4 +117,22 @@ public interface TermsControllerDocs {
             @Parameter(description = "문서 ID", required = true, example = "1", in = ParameterIn.PATH)
             @PathVariable("documentId") Long documentId
     );
+
+    @Operation(
+            summary = "시행 예정 버전 미리 읽기",
+            description = "개정 알림(`TERMS_CHANGED`)을 누르면 바뀔 본문을 읽는 API입니다(68 계획 · AJ-10). 본문 · 시행일 · 개정 사유(있을 때만)와 "
+                    + "지금 시행 중인 버전 번호를 내려 줍니다. 등록 취소한 버전은 내리지 않고, 시행 예정 버전이 없으면 404입니다. "
+                    + "동의 기록은 여전히 시행 중인 버전 기준입니다. 「바뀐 곳」 비교(AJ-42)는 아직 없습니다."
+    )
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "시행 예정 버전",
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = showroomz.api.app.terms.dto.UpcomingTermsResponse.class))),
+            @ApiResponse(responseCode = "404", description = "NOT_FOUND_DATA — 시행 예정인 버전이 없음",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    ResponseEntity<showroomz.api.app.terms.dto.UpcomingTermsResponse> getUpcoming(
+            @Parameter(description = "문서 ID", required = true, example = "1", in = ParameterIn.PATH)
+            @PathVariable("documentId") Long documentId
+    );
 }

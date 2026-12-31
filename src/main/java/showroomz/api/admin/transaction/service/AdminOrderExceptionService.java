@@ -110,7 +110,13 @@ public class AdminOrderExceptionService {
         Map<ExceptionTab, LocalDateTime> oldest = new EnumMap<>(ExceptionTab.class);
         oldestBasisAt(delays).ifPresent(at -> oldest.put(ExceptionTab.DELAY, at));
         oldestBasisAt(deliveries).ifPresent(at -> oldest.put(ExceptionTab.DELIVERY, at));
-        return new SummaryWithOldest(summarize(now, delays, deliveries), oldest);
+        Map<ExceptionKind, LocalDateTime> oldestByKind = new EnumMap<>(ExceptionKind.class);
+        delays.forEach(row -> {
+            if (row.basisAt() != null) {
+                oldestByKind.merge(row.kind(), row.basisAt(), (a, b) -> a.isBefore(b) ? a : b);
+            }
+        });
+        return new SummaryWithOldest(summarize(now, delays, deliveries), oldest, oldestByKind);
     }
 
     private AdminOrderExceptionDto.ExceptionSummary summarize(LocalDateTime now, List<Row> delays, List<Row> deliveries) {
@@ -135,10 +141,20 @@ public class AdminOrderExceptionService {
 
     /** @param oldestBasisAt 탭별 가장 오래된 경과 기준 시각 — 그 탭이 비었거나 기준 시각이 모두 없으면 키가 없다 */
     public record SummaryWithOldest(AdminOrderExceptionDto.ExceptionSummary summary,
-                                    Map<ExceptionTab, LocalDateTime> oldestBasisAt) {
+                                    Map<ExceptionTab, LocalDateTime> oldestBasisAt,
+                                    Map<ExceptionKind, LocalDateTime> oldestByKind) {
 
         public LocalDateTime oldest(ExceptionTab tab) {
             return oldestBasisAt.get(tab);
+        }
+
+        /** 유형 묶음의 가장 오래된 기준 시각(68 계획 · AH-18 홈 처리 지연 둘로). */
+        public LocalDateTime oldest(java.util.Collection<ExceptionKind> kinds) {
+            return kinds.stream().map(oldestByKind::get).filter(Objects::nonNull).min(Comparator.naturalOrder()).orElse(null);
+        }
+
+        public long count(java.util.Collection<ExceptionKind> kinds) {
+            return kinds.stream().mapToLong(kind -> summary.kindCounts().getOrDefault(kind.name(), 0L)).sum();
         }
     }
 

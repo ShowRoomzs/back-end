@@ -132,7 +132,7 @@ public final class AdminCreatorDto {
             @Schema(description = "직전 해제 사유(M4 프리필)") CreatorPrivacyAccessReason lastReason) {
     }
 
-    @Schema(description = "사업자 정보 카드 — 비사업자면 「비사업자 + 3.3% 원천징수」로 대체")
+    @Schema(description = "사업자 정보 카드 — 비사업자면 「비사업자 + 원천징수(지급일 세율 · 2027-01-01부터 2.2%)」로 대체")
     public record Business(
             boolean destroyed,
             CreatorBusinessType businessType,
@@ -227,7 +227,16 @@ public final class AdminCreatorDto {
             String reasonText,
             Conditions conditions,
             @Schema(description = "승인 기한 — 신청 + 3영업일 23:59:59") LocalDateTime dueAt,
-            @Schema(description = "기한이 지났는가", example = "false") boolean overdue) {
+            @Schema(description = "기한이 지났는가", example = "false") boolean overdue,
+            @Schema(description = "내지 않은 현금영수증(AF-58) — 0건이면 화면에 나오지 않는다. 승인은 막지 않는다") CashReceiptPending cashReceipts) {
+    }
+
+    @Schema(name = "AdminCreatorWithdrawalCashReceipts", description = "내지 않은 현금영수증 — 입력 대기 · 반려")
+    public record CashReceiptPending(
+            @Schema(description = "건수", example = "1") long count,
+            @Schema(description = "가장 이른 제출 기한(한국 날짜)", example = "2027-08-16", nullable = true) LocalDate earliestDueDate,
+            @Schema(description = "가장 이른 기한이 지났는가 — 빨간 글자는 이때만", example = "false") boolean overdue,
+            @Schema(description = "그 정산 — 「현금영수증 미제출 N건 ↗」 링크", example = "25", nullable = true) Long settlementId) {
     }
 
     public record Conditions(long unfinishedGroupBuys, long unfinishedContracts, long unsettled) {
@@ -329,8 +338,7 @@ public final class AdminCreatorDto {
     }
 
     public record Memo(Long memoId, String authorName, String content, LocalDateTime createdAt,
-                       LocalDateTime modifiedAt, @Schema(description = "작성자 본인 ∧ 24시간 이내") boolean editable,
-                       @Schema(description = "내가 쓴 메모 — 작성자 = 요청 운영자(편집 가능 여부 `editable` 과 별개 · 58 계획 5-27)") boolean mine) {
+                       @Schema(description = "내가 쓴 메모 — 작성자 = 요청 운영자. 메모는 저장하면 아무도 고치거나 지울 수 없다(AF-59)") boolean mine) {
     }
 
     public record MemoPage(long total, List<Memo> content) {

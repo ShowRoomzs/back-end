@@ -84,7 +84,12 @@ public record SellerClaimListItem(
             @Schema(description = "인용 시각", nullable = true) LocalDateTime acceptedAt,
             @Schema(description = "재발송비 결제 기한 · 미결제 고지 · 보관 기한이 멈췄다. 박스 단위라 **같은 박스의 다른 건에 걸린 이의로도 멈춘다**(그때 "
                     + "`filed`는 false). 멈춘 동안 `reshipFee.dueAt` · `storage.storageDueAt`은 멈추기 전 값이고, 이의가 끝나면 멈췄던 날수만큼 늘어난다",
-                    example = "true") boolean deadlinePaused
+                    example = "true") boolean deadlinePaused,
+            @Schema(description = "운영팀 판정(68 계획 · AH-25) — ACCEPTED(받아들임) · REJECT_KEPT(반려 유지). 판정 전 null", nullable = true,
+                    example = "REJECT_KEPT") String decision,
+            @Schema(description = "판정 사유 — 소비자에게 간 1:1 답변과 같은 글", nullable = true) String decisionReason,
+            @Schema(description = "판정 시각", nullable = true) LocalDateTime decidedAt,
+            @Schema(description = "판정한 쪽 — 운영자 이름은 내리지 않고 「운영팀」", nullable = true, example = "운영팀") String decidedByLabel
     ) {
     }
 

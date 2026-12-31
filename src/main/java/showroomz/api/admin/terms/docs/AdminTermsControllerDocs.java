@@ -338,4 +338,24 @@ public interface AdminTermsControllerDocs {
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class)))
     })
     ResponseEntity<AdminTermsContentPreviewResponse> previewContent(@Valid @RequestBody AdminTermsContentPreviewRequest request);
+
+    @Operation(
+            summary = "시행 예정 버전 등록 취소",
+            description = "시행일 00:00(KST) 전까지 시행 예정 버전의 등록을 취소합니다(68 계획 · AJ-9). 사유는 받지 않고, 취소한 운영자와 시각을 남깁니다.\n\n"
+                    + "- 취소한 버전은 `status=CANCELED`(「등록 취소」 · 회색)로 버전 목록에 남고, 그 번호는 다시 쓸 수 없습니다.\n"
+                    + "- 지금 시행 중인 버전이 있어야 합니다(첫 버전은 취소하지 않음).\n"
+                    + "- 개정 알림을 보냈던 문서(소비자 대상)면 같은 곳에 「… 변경이 취소됐어요 / 지금 약관이 그대로 이어져요」(`TERMS_CHANGE_CANCELED`)를 보냅니다.\n\n"
+                    + "**권한:** ADMIN"
+    )
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "204", description = "취소함"),
+            @ApiResponse(responseCode = "404", description = "NOT_FOUND_DATA — 문서 · 버전 없음",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "409", description = "TERMS_VERSION_CANCEL_NOT_ALLOWED — 시행 예정이 아니거나 시행일이 됐거나 시행 중인 버전이 없음",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    ResponseEntity<Void> cancelVersion(
+            @Parameter(description = "문서 ID", required = true) @PathVariable("documentId") Long documentId,
+            @Parameter(description = "버전 ID", required = true) @PathVariable("versionId") Long versionId,
+            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal);
 }

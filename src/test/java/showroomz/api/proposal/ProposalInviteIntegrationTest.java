@@ -118,6 +118,15 @@ class ProposalInviteIntegrationTest extends ProposalTestSupport {
 
         postJson(PROPOSALS + "/" + proposalId + "/public-link/close", brandToken, Map.of()).andExpect(status().isNoContent());
         mockMvc.perform(get(INVITES + publicCode)).andExpect(jsonPath("$.state").value("CLOSED"));
+        // [68 AK-52] 닫은 공용 링크는 저절로 열리지 않는다 — 새 링크 만들기로만 · 예전 코드는 닫힌 채
+        invite(proposalId, Map.of("channel", "LINK")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("PROPOSAL_PUBLIC_LINK_CLOSED"));
+        String renewed = textAt(postJson(PROPOSALS + "/" + proposalId + "/public-link/renew", brandToken, Map.of())
+                .andExpect(status().isOk()).andExpect(jsonPath("$.kind").value("PUBLIC")), "code");
+        assertThat(renewed).isNotEqualTo(publicCode);
+        mockMvc.perform(get(INVITES + publicCode)).andExpect(jsonPath("$.state").value("CLOSED"));
+        mockMvc.perform(get(INVITES + renewed)).andExpect(jsonPath("$.state").value("OPEN"));
+        assertThat(textAt(invite(proposalId, Map.of("channel", "PDF")), "code")).isEqualTo(renewed);
 
         getAs(PROPOSALS + "/" + proposalId + "/guide-text", brandToken).andExpect(status().isOk())
                 .andExpect(jsonPath("$.text").value(org.hamcrest.Matchers.containsString("(제안 링크)")))

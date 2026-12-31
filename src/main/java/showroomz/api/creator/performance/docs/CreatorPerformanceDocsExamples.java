@@ -154,7 +154,7 @@ final class CreatorPerformanceDocsExamples {
                 "stage": "CONFIRMED", "confirmedSalesAmount": 5480000, "originalRewardAmount": 603600,
                 "myRequest": null, "counterProposal": null, "adjustment": null,
                 "finalRewardAmount": 603600, "fixedFeeAmount": 400000, "totalRewardAmount": 1003600,
-                "payout": {"businessType": "INDIVIDUAL", "amount": 583682, "note": "비사업자 · 3.3% 원천징수는 SHOWROOMZ가 신고"},
+                "payout": {"businessType": "INDIVIDUAL", "amount": 583682, "note": "비사업자 · 원천징수 2.2% · 신고는 브랜드"},
                 "settlementId": 26, "settlementStatusLabel": "지급 완료",
                 "adjustmentThreadId": null, "adjustmentDeadlineAt": null
               },
@@ -191,7 +191,7 @@ final class CreatorPerformanceDocsExamples {
                 "stage": "AFTER_SETTLEMENT", "confirmedSalesAmount": 6120000, "originalRewardAmount": 677400,
                 "myRequest": null, "counterProposal": null, "adjustment": null,
                 "finalRewardAmount": null, "fixedFeeAmount": 300000, "totalRewardAmount": null,
-                "payout": {"businessType": "INDIVIDUAL", "amount": null, "note": "비사업자 · 3.3% 원천징수는 SHOWROOMZ가 신고"},
+                "payout": {"businessType": "INDIVIDUAL", "amount": null, "note": "비사업자 · 원천징수 2.2% · 신고는 브랜드"},
                 "settlementId": null, "settlementStatusLabel": null,
                 "adjustmentThreadId": null, "adjustmentDeadlineAt": null
               }
@@ -219,7 +219,7 @@ final class CreatorPerformanceDocsExamples {
                 "counterProposal": {"amount": 1591512, "at": "2026-09-05T15:02:00"},
                 "adjustment": null,
                 "finalRewardAmount": null, "fixedFeeAmount": 0, "totalRewardAmount": null,
-                "payout": {"businessType": "INDIVIDUAL", "amount": null, "note": "비사업자 · 3.3% 원천징수는 SHOWROOMZ가 신고"},
+                "payout": {"businessType": "INDIVIDUAL", "amount": null, "note": "비사업자 · 원천징수 2.2% · 신고는 브랜드"},
                 "settlementId": 31, "settlementStatusLabel": "조정 협의",
                 "adjustmentThreadId": 140, "adjustmentDeadlineAt": "2026-09-10T23:59:59"
               }
@@ -246,7 +246,7 @@ final class CreatorPerformanceDocsExamples {
                 "myRequest": null, "counterProposal": null,
                 "adjustment": {"delta": 14472, "agreedAt": "2026-09-08T16:40:00", "agreedProposalLabel": "브랜드 제안"},
                 "finalRewardAmount": 1591512, "fixedFeeAmount": 0, "totalRewardAmount": 1591512,
-                "payout": {"businessType": "INDIVIDUAL", "amount": 1538993, "note": "비사업자 · 3.3% 원천징수는 SHOWROOMZ가 신고"},
+                "payout": {"businessType": "INDIVIDUAL", "amount": 1538993, "note": "비사업자 · 원천징수 2.2% · 신고는 브랜드"},
                 "settlementId": 31, "settlementStatusLabel": "지급 완료",
                 "adjustmentThreadId": 140, "adjustmentDeadlineAt": null
               }

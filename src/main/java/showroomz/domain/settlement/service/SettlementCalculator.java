@@ -210,7 +210,8 @@ public class SettlementCalculator {
         return amount <= 0 ? 0 : amount * 10 / 11;
     }
 
-    private static long apply(long amount, BigDecimal rate) {
+    /** 금액 × 요율, 원 미만 버림 — 원천징수 미리보기(계약 상세)도 같은 계산을 쓴다. */
+    public static long apply(long amount, BigDecimal rate) {
         if (amount == 0 || rate == null || rate.signum() == 0) {
             return 0;
         }

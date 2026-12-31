@@ -32,11 +32,13 @@ import java.util.List;
 @RequiredArgsConstructor
 public class CreatorChangeRequestDetailAssembler implements ChangeRequestDetailAssembler {
 
-    private static final String PAYOUT_INDIVIDUAL = "원천징수 3.3%";
+    private static final String PAYOUT_INDIVIDUAL = "원천징수";
     private static final String PAYOUT_BUSINESS = "세금계산서 · 리워드 전액(부가세 포함)";
 
     private final SettlementRepository settlementRepository;
+    private final showroomz.domain.settlement.service.WithholdingRateSchedule withholdingRates;
     private final PersonalDataCipher cipher;
+    private final showroomz.domain.member.creator.service.ResidentNumberDecryptor residentNumbers;
 
     @Override
     public ChangeRequesterType requesterType() {
@@ -78,8 +80,9 @@ public class CreatorChangeRequestDetailAssembler implements ChangeRequestDetailA
             // 폐업일은 서버가 모른다 — 「폐업」까지만(16 설계서 3-4).
             diff.add(row("CREATOR_BUSINESS_REG_NUMBER", "사업자등록번호", creator.getBusinessRegistrationNumber(), "폐업", true, "DERIVED"));
             ChangeRequestItem rrn = item(request, ChangeRequestField.CREATOR_RESIDENT_NUMBER);
-            diff.add(row("CREATOR_RESIDENT_NUMBER", "주민등록번호", rrn == null ? null : rrn.getCurrentValue(),
-                    rrn == null ? null : rrn.getRequestedValue(), true, "REQUEST"));
+            // 주민등록번호는 앞자리도 내리지 않는다 — 「등록됨」만(AF-60 · 결정 7-41).
+            diff.add(row("CREATOR_RESIDENT_NUMBER", "주민등록번호", registered(rrn == null ? null : rrn.getCurrentValue()),
+                    registered(rrn == null ? null : rrn.getRequestedValue()), true, "REQUEST"));
         }
         diff.add(row("PAYOUT_METHOD", "지급 방식", payoutLabel(request.getType().sourceBusinessType()),
                 payoutLabel(request.getType().targetBusinessType()), true, "DERIVED"));
@@ -103,7 +106,7 @@ public class CreatorChangeRequestDetailAssembler implements ChangeRequestDetailA
         List<AdminChangeRequestDto.ReferenceItem> references = new ArrayList<>();
         if (!toBusiness) {
             ChangeRequestItem rrn = item(request, ChangeRequestField.CREATOR_RESIDENT_NUMBER);
-            references.add(reference("주민등록번호", rrn == null ? null : rrn.getRequestedValue()));
+            references.add(reference("주민등록번호", registered(rrn == null ? null : rrn.getRequestedValue())));
         }
         references.add(reference("정산 계좌 예금주", holder));
 
@@ -124,7 +127,7 @@ public class CreatorChangeRequestDetailAssembler implements ChangeRequestDetailA
         } else {
             compare.add(compare("REPRESENTATIVE_NAME", "대표자 성명", holder, null));
             compare.add(compare("BIRTHDAY", "생년월일", birthday,
-                    pending ? birthdayCheck(request.getResidentNumberEnc(), creator.getBirthday()) : null));
+                    pending ? residentNumbers.birthdayCheck(request.getResidentNumberEnc(), creator.getBirthday()) : null));
             compare.add(compare("BUSINESS_REG_NUMBER", "사업자등록번호", creator.getBusinessRegistrationNumber(), null));
             compare.add(AdminChangeRequestDto.CompareItem.builder().key("CLOSURE_DATE").label("폐업일")
                     .mustBeBefore(request.getRequestedAt()).build());
@@ -271,33 +274,9 @@ public class CreatorChangeRequestDetailAssembler implements ChangeRequestDetailA
                 compare, null);
     }
 
-    /**
-     * 요청 주민번호 앞 6자리 + 세기(7번째 자리) ↔ 본인확인 생년월일. 서버가 확인한 값에만 「일치」를 붙인다 — 값이 없으면 null.
-     */
-    private String birthdayCheck(String residentNumberEnc, String birthday) {
-        String birth = digits(birthday);
-        if (residentNumberEnc == null || birth == null || birth.length() != 8) {
-            return null;
-        }
-        try {
-            String rrn = digits(cipher.decrypt(residentNumberEnc));
-            if (rrn == null || rrn.length() != 13) {
-                return null;
-            }
-            String century = switch (rrn.charAt(6)) {
-                case '1', '2', '5', '6' -> "19";
-                case '3', '4', '7', '8' -> "20";
-                case '9', '0' -> "18";
-                default -> null;
-            };
-            if (century == null) {
-                return "MISMATCH";
-            }
-            return (century + rrn.substring(0, 6)).equals(birth) ? "MATCH" : "MISMATCH";
-        } catch (RuntimeException e) {
-            log.warn("주민등록번호 생년월일 대조 실패 — 대조 없이 내린다", e);
-            return null;
-        }
+    /** 주민등록번호 표기 — 값이 있으면 「등록됨」, 없으면 null(AF-60). */
+    private static String registered(String maskedValue) {
+        return maskedValue == null || maskedValue.isBlank() ? null : "등록됨";
     }
 
     private static String account(Creator creator) {
@@ -319,8 +298,10 @@ public class CreatorChangeRequestDetailAssembler implements ChangeRequestDetailA
         }
     }
 
-    private static String payoutLabel(CreatorBusinessType type) {
-        return type == CreatorBusinessType.BUSINESS ? PAYOUT_BUSINESS : PAYOUT_INDIVIDUAL;
+    /** 「원천징수 2.2%」 — 세율은 오늘 지급한다면 쓸 값(AI-30 · 글자로 박지 않는다). */
+    private String payoutLabel(CreatorBusinessType type) {
+        return type == CreatorBusinessType.BUSINESS ? PAYOUT_BUSINESS
+                : PAYOUT_INDIVIDUAL + " " + withholdingRates.labelOn(showroomz.global.utils.KstDates.today());
     }
 
     private static AdminChangeRequestDto.DiffRow row(String key, String label, String current, String requested,

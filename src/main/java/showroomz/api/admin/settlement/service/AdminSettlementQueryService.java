@@ -87,6 +87,10 @@ public class AdminSettlementQueryService {
         showroomz.domain.settlement.entity.SettlementTaxDocument document = taxDocumentRepository.findById(documentId)
                 .filter(d -> d.getSettlementId().equals(s.getId()))
                 .orElseThrow(() -> new BusinessException(ErrorCode.SETTLEMENT_NOT_FOUND));
+        // 원천징수영수증은 주민등록번호가 있어 운영자는 최고관리자도 받을 수 없다(AI-34 ① · 결정 7-41).
+        if (document.getType() == showroomz.domain.settlement.type.TaxDocumentType.WITHHOLDING_RECEIPT) {
+            throw new BusinessException(ErrorCode.SETTLEMENT_WITHHOLDING_RECEIPT_ADMIN_FORBIDDEN);
+        }
         if (!document.hasFile()) {
             throw new BusinessException(ErrorCode.SETTLEMENT_TAX_INVOICE_NOT_ISSUED, "등록된 증빙 파일이 없습니다.");
         }
@@ -228,7 +232,7 @@ public class AdminSettlementQueryService {
         return new AdminSettlementDto.ListItem(s.getId(), s.getSettlementNumber(), s.getGroupBuyId(),
                 s.getContract().getTitle(), s.getMarketId(), s.getMarket().getMarketName(), s.getCreatorId(),
                 s.getCreator().getShowroomName(), s.getCreatorBusinessType(), s.getPeriodStartAt(), s.getPeriodEndAt(),
-                s.getConfirmedSalesAmount(), s.getBrandPayoutAmount(), s.getCreatorPayoutAmount(), s.getStatus(),
+                s.getConfirmedSalesAmount(), s.getBrandDepositAmount(), s.getCreatorPayoutAmount(), s.getStatus(),
                 s.getStatus().getLabel(), s.getStatus().getTone(), scheduleAt, scheduleKind);
     }
 

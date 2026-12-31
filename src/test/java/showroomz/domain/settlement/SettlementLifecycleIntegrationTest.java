@@ -268,7 +268,7 @@ class SettlementLifecycleIntegrationTest extends SettlementTestSupport {
         assertThat(payoutsOf(s.getId())).extracting(SettlementPayout::getPayee, SettlementPayout::getStatus,
                         SettlementPayout::getAmount)
                 .containsExactly(
-                        tuple(SettlementPayee.BRAND, PayoutStatus.SCHEDULED, after.getBrandPayoutAmount()),
+                        tuple(SettlementPayee.BRAND, PayoutStatus.SCHEDULED, after.getBrandDepositAmount()),
                         tuple(SettlementPayee.CREATOR, PayoutStatus.SCHEDULED, after.getCreatorPayoutAmount()),
                         tuple(SettlementPayee.PLATFORM, PayoutStatus.SCHEDULED, after.getPlatformShareAmount()));
         // 확정일(금) + 3영업일 = 수요일

@@ -85,4 +85,30 @@ public class AdminClaimController implements AdminClaimControllerDocs {
             @Valid @RequestBody AdminTransactionDto.DisputeAcceptRequest request) {
         return ResponseEntity.ok(claimService.acceptDispute(AdminOrderController.operatorId(principal), claimId, request));
     }
+
+    @Override
+    @PostMapping("/{claimId}/inspection/pass")
+    public ResponseEntity<AdminTransactionDto.ClaimDetail> passForWithdrawnBrand(
+            @AuthenticationPrincipal UserPrincipal principal, @PathVariable Long claimId,
+            @RequestParam(value = "faultToSeller", defaultValue = "false") boolean faultToSeller) {
+        claimService.passForWithdrawnBrand(AdminOrderController.operatorId(principal), claimId, faultToSeller);
+        return ResponseEntity.ok(claimService.getClaim(claimId));
+    }
+
+    @Override
+    @PostMapping("/{claimId}/inspection/reject")
+    public ResponseEntity<AdminTransactionDto.ClaimDetail> rejectForWithdrawnBrand(
+            @AuthenticationPrincipal UserPrincipal principal, @PathVariable Long claimId,
+            @RequestBody showroomz.api.seller.claim.dto.SellerClaimRejectRequest request) {
+        claimService.rejectForWithdrawnBrand(AdminOrderController.operatorId(principal), claimId, request);
+        return ResponseEntity.ok(claimService.getClaim(claimId));
+    }
+
+    @Override
+    @PostMapping("/{claimId}/dispute-rejection")
+    public ResponseEntity<AdminTransactionDto.DisputeKeepResponse> keepDispute(
+            @AuthenticationPrincipal UserPrincipal principal, @PathVariable Long claimId,
+            @Valid @RequestBody AdminTransactionDto.DisputeKeepRequest request) {
+        return ResponseEntity.ok(claimService.keepDispute(AdminOrderController.operatorId(principal), claimId, request));
+    }
 }

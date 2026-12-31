@@ -115,6 +115,12 @@ public class SellerProposalController implements SellerProposalControllerDocs {
     }
 
     @Override
+    @PostMapping("/{proposalId}/public-link/renew")
+    public ResponseEntity<ProposalInviteResponse> renewPublicLink(@PathVariable("proposalId") Long proposalId) {
+        return ResponseEntity.ok(inviteService.renewPublicLink(CurrentSeller.email(), proposalId));
+    }
+
+    @Override
     @GetMapping("/{proposalId}/guide-text")
     public ResponseEntity<ProposalGuideTextView> guideText(@PathVariable("proposalId") Long proposalId) {
         return ResponseEntity.ok(inviteService.guideTextPreview(CurrentSeller.email(), proposalId));

@@ -90,7 +90,7 @@ public interface AdminCreatorControllerDocs {
                           "remainingSeconds": null, "lastReason": "SETTLEMENT_WITHHOLDING_CHECK" },
               "business": { "destroyed": false, "businessType": "INDIVIDUAL", "businessTypeLabel": "개인 (비사업자)",
                             "businessRegistrationNumber": null, "businessLicenseImageUrl": null, "residentNumberRegistered": true,
-                            "withholdingType": "WITHHOLDING_3_3", "withholdingLabel": "원천징수 3.3%" },
+                            "withholdingType": "WITHHOLDING_3_3", "withholdingLabel": "원천징수 2.2%" },
               "settlementAccount": {
                 "destroyed": false, "bankName": "국민은행", "accountHolder": "김*연", "accountNumber": "333*-**-**8842",
                 "lastChange": { "changedAt": "2026-08-29T14:02:00", "previousBankName": "신한은행", "previousLast4": "3301" },
@@ -132,7 +132,7 @@ public interface AdminCreatorControllerDocs {
             **카드별 규칙**
             - **본인확인 정보(`identity`)** — 기본 마스킹(`김*연` · `1994.**.**` · `010-****-8842`). 요청한 운영자의 유효한 마스킹 해제 세션이 있으면
               실값 · 만 나이(`age`)까지 내려간다(`unmask` 에 처리자 · 만료 시각 · 남은 초 · 10분 고정 만료). 통신사 · 최근 갱신은 수집하지 않아 항상 null.
-            - **사업자 정보(`business`)** — 비사업자면 등록번호 · 등록증 대신 `residentNumberRegistered`(값은 내리지 않음)와 「3.3% 원천징수」.
+            - **사업자 정보(`business`)** — 비사업자면 등록번호 · 등록증 대신 `residentNumberRegistered`(값은 내리지 않음)와 「원천징수 2.2%」(오늘 지급한다면 쓸 세율).
               상호 · 대표자 · 주소는 수집하지 않는다(등록증 이미지로 확인).
             - **정산 정보(`settlementAccount`)** — 계좌는 가운데 마스킹 · **해제 경로 없음**. `lastChange` 는 최근 계좌 변경(「변경 08.29 14:02 · 이전 신한 ****3301」).
               `pendingBusinessTypeChange` 가 있으면 「변경 요청 확인 중 ↗」 → `/v1/admin/change-requests/{changeRequestId}`.
@@ -315,7 +315,7 @@ public interface AdminCreatorControllerDocs {
                           @Parameter(description = "페이지 크기(1~100)", example = "20") int size);
 
     @Operation(summary = "관리자 메모 목록", description = """
-            최신순 · 인플루언서 비노출. `editable` = 요청 운영자가 작성자 본인 ∧ 작성 24시간 이내. `modifiedAt` 이 있으면 「수정됨」.
+            최신순 · 인플루언서 비노출. `mine` = 요청 운영자가 쓴 메모. 메모는 저장하면 아무도 고치거나 지울 수 없다(AF-59).
 
             **권한:** ADMIN
             """)
@@ -328,7 +328,7 @@ public interface AdminCreatorControllerDocs {
                                       "content": [
                                         { "memoId": 6, "authorName": "김운영",
                                           "content": "벨라코스 고정 지급비 미지급 문의 — 계약서상 지급 시점을 근거로 브랜드 확인 안내",
-                                          "createdAt": "2026-10-12T10:00:00", "modifiedAt": null, "editable": true }
+                                          "createdAt": "2026-10-12T10:00:00", "mine": true }
                                       ]
                                     }
                                     """))),
@@ -357,7 +357,7 @@ public interface AdminCreatorControllerDocs {
                             examples = @ExampleObject(value = """
                                     { "memoId": 6, "authorName": "김운영",
                                       "content": "벨라코스 고정 지급비 미지급 문의 — 계약서상 지급 시점을 근거로 브랜드 확인 안내",
-                                      "createdAt": "2026-10-12T10:00:00", "modifiedAt": null, "editable": true }
+                                      "createdAt": "2026-10-12T10:00:00", "mine": true }
                                     """))),
             @ApiResponse(responseCode = "400", description = "빈 내용 · 300자 초과 — INVALID_INPUT",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))),
@@ -371,57 +371,6 @@ public interface AdminCreatorControllerDocs {
     })
     Memo createMemo(@Parameter(description = "creatorId", required = true, example = "3018") Long creatorId,
                     MemoRequest request, @Parameter(hidden = true) UserPrincipal principal);
-
-    @Operation(summary = "관리자 메모 수정", description = """
-            작성자 본인 ∧ 작성 24시간 이내만. 저장하면 `modifiedAt` 이 채워지고 처리 이력에 「관리자 메모 수정」이 남는다.
-
-            **권한:** ADMIN
-            """)
-    @io.swagger.v3.oas.annotations.parameters.RequestBody(required = true,
-            content = @Content(mediaType = "application/json", schema = @Schema(implementation = MemoRequest.class),
-                    examples = @ExampleObject(value = """
-                            { "content": "벨라코스 고정 지급비 — 브랜드 지급 기록 확인(10.14), 종결" }
-                            """)))
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "수정 성공",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = Memo.class))),
-            @ApiResponse(responseCode = "400", description = "빈 내용 · 300자 초과",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))),
-            @ApiResponse(responseCode = "403", description = "작성자 아님 · 24시간 경과",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class),
-                            examples = {
-                                    @ExampleObject(name = "작성자 아님", value = """
-                                            { "code": "CREATOR_MEMO_NOT_AUTHOR", "message": "작성자만 수정·삭제할 수 있습니다." }
-                                            """),
-                                    @ExampleObject(name = "24시간 경과", value = """
-                                            { "code": "CREATOR_MEMO_EDIT_WINDOW_CLOSED", "message": "작성 후 24시간이 지난 메모는 수정·삭제할 수 없습니다." }
-                                            """)
-                            })),
-            @ApiResponse(responseCode = "404", description = "메모 없음 · 다른 인플루언서의 메모 — CREATOR_MEMO_NOT_FOUND",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class),
-                            examples = @ExampleObject(value = """
-                                    { "code": "CREATOR_MEMO_NOT_FOUND", "message": "존재하지 않는 메모입니다." }
-                                    """)))
-    })
-    Memo updateMemo(@Parameter(description = "creatorId", required = true, example = "3018") Long creatorId,
-                    @Parameter(description = "메모 ID", required = true, example = "6") Long memoId,
-                    MemoRequest request, @Parameter(hidden = true) UserPrincipal principal);
-
-    @Operation(summary = "관리자 메모 삭제", description = """
-            수정과 같은 조건(작성자 본인 ∧ 24시간 이내) · soft delete — 목록에서 빠지고 처리 이력에 「관리자 메모 삭제」가 남는다.
-
-            **권한:** ADMIN
-            """)
-    @ApiResponses({
-            @ApiResponse(responseCode = "204", description = "삭제 성공"),
-            @ApiResponse(responseCode = "403", description = "작성자 아님(CREATOR_MEMO_NOT_AUTHOR) · 24시간 경과(CREATOR_MEMO_EDIT_WINDOW_CLOSED)",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))),
-            @ApiResponse(responseCode = "404", description = "CREATOR_MEMO_NOT_FOUND",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class)))
-    })
-    ResponseEntity<Void> deleteMemo(@Parameter(description = "creatorId", required = true, example = "3018") Long creatorId,
-                                    @Parameter(description = "메모 ID", required = true, example = "6") Long memoId,
-                                    @Parameter(hidden = true) UserPrincipal principal);
 
     @Operation(summary = "본인확인 정보 마스킹 해제(M4)", description = """
             본인확인 정보(실명 · 생년월일 · 휴대폰)를 실값으로 연다. **계좌번호는 대상이 아니다**(해제 경로 없음).

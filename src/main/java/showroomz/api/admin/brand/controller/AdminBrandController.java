@@ -111,22 +111,6 @@ public class AdminBrandController implements AdminBrandControllerDocs {
     }
 
     @Override
-    @PatchMapping("/{marketId}/memos/{memoId}")
-    public AdminBrandDto.Memo updateMemo(@PathVariable Long marketId, @PathVariable Long memoId,
-                                         @Valid @RequestBody AdminBrandDto.MemoRequest request,
-                                         @AuthenticationPrincipal UserPrincipal principal) {
-        return memos.update(marketId, memoId, request.content(), operator(principal));
-    }
-
-    @Override
-    @DeleteMapping("/{marketId}/memos/{memoId}")
-    public ResponseEntity<Void> deleteMemo(@PathVariable Long marketId, @PathVariable Long memoId,
-                                           @AuthenticationPrincipal UserPrincipal principal) {
-        memos.delete(marketId, memoId, operator(principal));
-        return ResponseEntity.noContent().build();
-    }
-
-    @Override
     @GetMapping("/{marketId}/connected-creators")
     public AdminBrandDto.ConnectedCreatorPage connectedCreators(@PathVariable Long marketId,
                                                                 @ModelAttribute PagingRequest paging) {

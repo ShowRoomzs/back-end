@@ -49,7 +49,9 @@ public interface AdminContractControllerDocs {
             @Parameter(description = "계약명·번호·브랜드명·쇼룸명 부분 검색", example = "글로우랩") String keyword,
             @Parameter(description = "브랜드(마켓) ID — 그 브랜드의 계약만", example = "7") Long marketId,
             @Parameter(description = "인플루언서 ID — 그 인플루언서의 계약만", example = "12") Long creatorId,
-            @Parameter(description = "일반 목록 정렬. 기본 REVIEW_REQUESTED_ASC", example = "REVIEW_REQUESTED_ASC") AdminContractSort sort,
+            @Parameter(description = "일반 목록 정렬 — REVIEW_REQUESTED_ASC · CREATED_DESC · START_AT_ASC(공구 시작 빠른 순) · "
+                    + "RECENT_DESC(성립 · 종료 시각 늦은 순 · 68 AG-24). 기본: CONCLUDED · CLOSED 탭은 RECENT_DESC, 나머지는 REVIEW_REQUESTED_ASC",
+                    example = "RECENT_DESC") AdminContractSort sort,
             PagingRequest paging);
 
     @Operation(summary = "조치 큐·상태 탭 건수", description = "검색어와 무관한 전체 계약 기준입니다. `actionRequiredCount`는 조치 큐의 건수를 합한 값이며(재발송 요청 `RESEND` 는 소통 스레드에서 끝나 뺀다 · rev.8 ②), 같은 계약이 여러 큐에 속하면 각각 셉니다. 사이드바 「계약 관리」 배지(`GET /v1/admin/badges`의 `contracts`)와 같은 값입니다. 작성중·삭제된 계약은 제외합니다.")

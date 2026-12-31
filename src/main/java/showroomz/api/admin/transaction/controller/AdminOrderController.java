@@ -87,28 +87,18 @@ public class AdminOrderController implements AdminOrderControllerDocs {
     }
 
     @Override
+    @GetMapping("/group-buy-shipping")
+    public ResponseEntity<java.util.List<AdminOrderDto.GroupBuyShippingProgress>> groupBuyShipping() {
+        return ResponseEntity.ok(queryService.groupBuyShipping());
+    }
+
+    @Override
     @GetMapping("/{orderId}")
     public ResponseEntity<AdminOrderDto.DetailResponse> getOrder(@AuthenticationPrincipal UserPrincipal principal,
                                                                  @PathVariable Long orderId) {
         // 개인정보 열람 기록(41 보고 9번 · 권고) — 수취인 · 연락처 · 배송지를 전체 노출하는 대신 누가 언제 열었는지 남긴다.
         log.info("어드민 주문 상세 열람 - operatorId: {}, orderId: {}", operatorId(principal), orderId);
         return ResponseEntity.ok(queryService.getOrder(orderId));
-    }
-
-    @Override
-    @PostMapping("/groups/{deliveryGroupId}/lost")
-    public ResponseEntity<AdminOrderDto.DetailResponse> markLost(@AuthenticationPrincipal UserPrincipal principal,
-                                                                 @PathVariable Long deliveryGroupId,
-                                                                 @Valid @RequestBody AdminOrderDto.MarkLostRequest request) {
-        return ResponseEntity.ok(commandService.markLost(operatorId(principal), deliveryGroupId, request));
-    }
-
-    @Override
-    @PostMapping("/groups/{deliveryGroupId}/delivered")
-    public ResponseEntity<AdminOrderDto.DetailResponse> markDelivered(@AuthenticationPrincipal UserPrincipal principal,
-                                                                      @PathVariable Long deliveryGroupId,
-                                                                      @Valid @RequestBody AdminOrderDto.MarkDeliveredRequest request) {
-        return ResponseEntity.ok(commandService.markDelivered(operatorId(principal), deliveryGroupId, request));
     }
 
     @Override

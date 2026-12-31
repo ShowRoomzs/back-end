@@ -129,8 +129,10 @@ public class AdminTermsService {
         LocalDate noticedOn = LocalDate.now(KST);
         validateNoticePeriod(request.getEffectiveDate(), noticedOn, unfavorable);
         String content = sanitizeContent(request.getContent());
+        String revisionReason = revisionReasonOf(document, versions, request.getRevisionReason());
 
         TermsVersion version = termsVersionRepository.save(TermsVersion.builder()
+                .revisionReason(revisionReason)
                 .document(document)
                 .versionNumber(versionNumber)
                 .effectiveDate(request.getEffectiveDate())
@@ -152,11 +154,52 @@ public class AdminTermsService {
     }
 
     /**
+     * 시행 예정 버전의 등록 취소(68 계획 · AJ-9) — 시행일 00:00 전까지 · 사유는 받지 않는다. 지금 시행 중인 버전이 있어야 한다(「지금 약관이
+     * 그대로 이어져요」). 개정 알림을 보냈던 문서면 같은 곳에 취소 알림을 보낸다. 취소한 번호는 다시 쓰지 않는다.
+     */
+    @Transactional
+    public void cancelVersion(Long documentId, Long versionId, Long operatorId) {
+        TermsDocument document = findDocument(documentId);
+        List<TermsVersion> versions = termsVersionRepository.findAllByDocumentId(documentId);
+        TermsVersion target = versions.stream().filter(v -> v.getId().equals(versionId)).findFirst()
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND_DATA, "존재하지 않는 버전입니다."));
+        if (versions.stream().noneMatch(TermsVersion::isEffective)) {
+            throw new BusinessException(ErrorCode.TERMS_VERSION_CANCEL_NOT_ALLOWED, "시행 중인 버전이 없어 등록을 취소할 수 없습니다.");
+        }
+        LocalDate today = LocalDate.now(KST);
+        if (termsVersionRepository.cancelScheduled(target.getId(), operatorId,
+                java.time.LocalDateTime.now(KST), today) == 0) {
+            throw new BusinessException(ErrorCode.TERMS_VERSION_CANCEL_NOT_ALLOWED);
+        }
+        if (document.getTarget() == TermsTarget.ALL || document.getTarget() == TermsTarget.USER) {
+            Long docId = document.getId();
+            String name = document.getName();
+            AfterCommit.run(() -> notificationBroadcast.termsChangeCanceled(docId, name));
+        }
+    }
+
+    /**
      * 본문 미리보기(12-03 수정요청 D-3) — 등록할 때와 같은 정리를 거친 HTML 을 돌려준다. 등록 후에는 고칠 수 없으므로 화면은 이 결과를
      * 그대로 그려 확인받는다. 저장하지 않는다.
      */
     public AdminTermsContentPreviewResponse previewContent(AdminTermsContentPreviewRequest request) {
         return new AdminTermsContentPreviewResponse(sanitizeContent(request.content()), TermsContentFormat.HTML);
+    }
+
+    /**
+     * 개정 사유(68 계획 · AJ-8) — 소비자 이용약관(이용 약관 · 소비자 대상) · 서비스 운영정책의 새 버전만 필수다. 나머지 문서와 첫 버전은 칸이
+     * 없으니 받아도 저장하지 않는다.
+     */
+    static String revisionReasonOf(TermsDocument document, List<TermsVersion> existing, String raw) {
+        boolean required = !existing.isEmpty() && (document.getType() == TermsType.OPERATION_POLICY
+                || (document.getType() == TermsType.TERMS_OF_SERVICE && document.getTarget() == TermsTarget.USER));
+        if (!required) {
+            return null;
+        }
+        if (raw == null || raw.isBlank()) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE, "개정 사유를 입력해 주세요.");
+        }
+        return raw.trim();
     }
 
     /** 허용 태그만 남긴다(12-03 수정요청 D-1). 정리 뒤 보이는 글자가 없으면 등록하지 않는다. */
@@ -183,8 +226,11 @@ public class AdminTermsService {
                 .map(document -> {
                     List<TermsVersion> versions = versionsByDocument.getOrDefault(document.getId(), List.of());
                     TermsVersion displayVersion = pickDisplayVersion(versions);
+                    TermsVersion scheduled = displayVersion != null && displayVersion.isEffective()
+                            ? versions.stream().filter(TermsVersion::isScheduled).sorted(ASCENDING).findFirst().orElse(null)
+                            : null;
                     return AdminTermsListResponse.of(document, displayVersion,
-                            resolveDocumentStatus(document, displayVersion));
+                            resolveDocumentStatus(document, displayVersion)).withScheduled(scheduled);
                 })
                 .toList();
 
@@ -247,7 +293,8 @@ public class AdminTermsService {
         TermsVersion previous = index > 0 ? versions.get(index - 1) : null;
         TermsVersion next = index < versions.size() - 1 ? versions.get(index + 1) : null;
 
-        Map<Long, String> registrants = resolveRegistrantNames(List.of(version.getRegisteredBy()));
+        Map<Long, String> registrants = resolveRegistrantNames(version.getCanceledBy() == null
+                ? List.of(version.getRegisteredBy()) : List.of(version.getRegisteredBy(), version.getCanceledBy()));
 
         return AdminTermsVersionDetailResponse.builder()
                 .documentId(document.getId())
@@ -275,6 +322,9 @@ public class AdminTermsService {
                 .nextVersionId(next == null ? null : next.getId())
                 .unfavorableChange(version.isUnfavorableChange())
                 .noticedOn(version.getNoticedOn())
+                .revisionReason(version.getRevisionReason())
+                .canceledAt(version.getCanceledAt())
+                .canceledByName(version.getCanceledBy() == null ? null : registrants.get(version.getCanceledBy()))
                 .build();
     }
 
@@ -287,7 +337,10 @@ public class AdminTermsService {
             return null;
         }
 
-        List<TermsVersion> ascending = versions.stream().sorted(ASCENDING).toList();
+        List<TermsVersion> ascending = versions.stream().filter(v -> !v.isCanceled()).sorted(ASCENDING).toList();
+        if (ascending.isEmpty()) {
+            return versions.get(0);
+        }
 
         return ascending.stream().filter(TermsVersion::isEffective).findFirst()
                 .or(() -> ascending.stream().filter(TermsVersion::isScheduled).findFirst())
@@ -305,6 +358,7 @@ public class AdminTermsService {
             case EFFECTIVE -> TermsDocumentStatus.EFFECTIVE;
             case SCHEDULED -> TermsDocumentStatus.SCHEDULED;
             case PAST -> TermsDocumentStatus.SUPERSEDED;
+            case CANCELED -> TermsDocumentStatus.SCHEDULED;
         };
     }
 
@@ -399,6 +453,9 @@ public class AdminTermsService {
     /** 같은 날 두 버전이 시행되면 어느 쪽이 시행중인지 정할 수 없다 */
     private void validateEffectiveDateOrder(LocalDate effectiveDate, List<TermsVersion> versions) {
         for (TermsVersion existing : versions) {
+            if (existing.isCanceled()) {
+                continue;   // 등록 취소한 버전의 시행일은 막지 않는다(68 AJ-9)
+            }
             if (!effectiveDate.isAfter(existing.getEffectiveDate())) {
                 throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE,
                         String.format("시행일은 기존 버전의 시행일(%s) 이후여야 합니다.", existing.getEffectiveDate()));

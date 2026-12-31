@@ -65,6 +65,7 @@ public class SettlementPayoutTransitions {
     private final SettlementPartnerGateway partnerGateway;
     private final SettlementProperties properties;
     private final PayoutGroupPlanner groupPlanner;
+    private final WithholdingRateRefresher withholdingRefresher;
 
     /** 지급 계좌 — 스냅샷의 원천(회원 정보 · 브랜드는 확정 시점 · 그 밖은 지시 시점). 플랫폼은 내부 계정이다. */
     public record Account(String bankName, String accountNumber, String holder) {
@@ -92,6 +93,13 @@ public class SettlementPayoutTransitions {
         if (settlement == null || (settlement.getStatus() != SettlementStatus.PAYOUT_SCHEDULED
                 && settlement.getStatus() != SettlementStatus.PAYOUT_FAILED)) {
             return null;
+        }
+        // 실제 지급일의 원천징수 세율이 저장된 것과 다르면 지시 전에 다시 계산한다(AI-29 ②).
+        if (withholdingRefresher.refreshBeforePayout(settlement, payDate, now)) {
+            settlement = settlementRepository.findForUpdate(settlementId).orElse(null);
+            if (settlement == null) {
+                return null;
+            }
         }
         // 회원 정보는 행 UPDATE(영속성 컨텍스트 비움) 전에 읽는다.
         Seller seller = settlement.getMarket().getSeller();

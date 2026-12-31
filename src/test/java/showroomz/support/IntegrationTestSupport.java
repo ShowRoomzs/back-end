@@ -87,6 +87,34 @@ public abstract class IntegrationTestSupport {
     private DatabaseCleaner databaseCleaner;
     protected ChangeRequestSteps changeRequests;
 
+    @Autowired
+    private showroomz.domain.order.repository.OrderDeliveryGroupRepository legacyGroupRepository;
+    @Autowired
+    private showroomz.domain.order.repository.OrderProductRepository legacyProductRepository;
+    @Autowired
+    private showroomz.domain.order.service.OrderFulfillmentService legacyFulfillmentService;
+
+    /**
+     * 옛 「운영자 분실 판정」으로 닫힌 하위주문(68 계획 · AH-7 이전 데이터) — API 는 없앴지만 그때 만든 취소 · 분실 환불 행은 운영 DB 에 남아 있어
+     * 환불 · 정산 · 성과 화면이 계속 읽는다. 그 행을 그대로 만든다(배송중 → 취소 · 재고 그대로 · PG 자동 환불).
+     */
+    protected void legacyLost(Long deliveryGroupId) {
+        transactionTemplate.executeWithoutResult(status -> {
+            java.time.LocalDateTime now = java.time.LocalDateTime.now();
+            var group = legacyGroupRepository.findById(deliveryGroupId).orElseThrow();
+            int itemAmount = legacyProductRepository.findByDeliveryGroupIds(java.util.List.of(deliveryGroupId)).stream()
+                    .filter(item -> item.getStatus() == showroomz.domain.order.type.OrderProductStatus.PAID)
+                    .mapToInt(item -> item.getPrice() * item.getQuantity()).sum();
+            if (legacyGroupRepository.markLostByAdmin(deliveryGroupId, "택배사 분실 확인", now) != 1) {
+                throw new IllegalStateException("분실 처리할 수 없는 상태 — " + deliveryGroupId);
+            }
+            legacyProductRepository.cancelItemsByGroup(deliveryGroupId, showroomz.domain.order.type.OrderCancelType.LOST, now);
+            var reloaded = legacyGroupRepository.findById(deliveryGroupId).orElseThrow();
+            legacyFulfillmentService.enqueueRefund(reloaded, showroomz.domain.order.type.RefundTaskSource.LOST_IN_TRANSIT,
+                    null, itemAmount + reloaded.getDeliveryFee());
+        });
+    }
+
     @BeforeEach
     void setUpSupport() {
         doThrow(new BusinessException(ErrorCode.CONTRACT_PDF_GENERATION_FAILED))

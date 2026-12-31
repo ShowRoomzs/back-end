@@ -170,7 +170,14 @@ public final class AdminContractDto {
                            @Schema(description = "상태 배지 색", example = "INFO") ContractStatusTone statusTone,
             @Schema(description = "정지 보류 — 당사자 정지면 운영자가 검토 · 체결을 진행하지 않는다(1017 설계서 8-4)", nullable = true) SanctionHoldView sanctionHold,
             @Schema(description = "할 일의 기한 — 해지 요청 · 검토 대기 · 서명 진행 중만. 나머지는 null", nullable = true) LocalDateTime dueAt,
-            @Schema(description = "기한이 지났는가", example = "false") boolean overdue) {}
+            @Schema(description = "기한이 지났는가", example = "false") boolean overdue,
+            @Schema(description = "공구 상태(68 계획 · AG-24) — 공구가 만들어진 계약만", nullable = true, example = "ONGOING") String groupBuyStatus,
+            @Schema(description = "공구 상태 이름", nullable = true, example = "진행 중") String groupBuyStatusLabel,
+            @Schema(description = "계약 성립 시각 — 양측 서명이 모두 끝난 때", nullable = true) LocalDateTime establishedAt,
+            @Schema(description = "끝난 이유 — 해지 · 취소 · 만료 · 거절 가운데 하나(종료된 계약만)", nullable = true, example = "TERMINATED") ContractStatus closeReason,
+            @Schema(description = "끝난 이유 이름", nullable = true, example = "해지") String closeReasonLabel,
+            @Schema(description = "끝난 시각 — 종료된 계약만", nullable = true) LocalDateTime closedAt,
+            @Schema(description = "해지 요청이 처리 대기 중인가(68 계획 · AG-19)", example = "false") boolean terminationRequested) {}
     @Schema(description = "검색 조건과 무관한 관리자 계약 현황")
     public record Summary(
             @Schema(description = "조치 큐별 건수: REVIEW·SIGNATURE·CONCLUSION·RESEND·TERMINATION") Map<AdminContractQueue, Long> queues,
@@ -261,7 +268,13 @@ public final class AdminContractDto {
                          @Schema(description = "발생 시각·ID 오름차순의 전체 이력") List<History> history,
                          @Schema(description = "서명 갱신 시 전달할 현재 버전", example = "2") Long version,
                          @Schema(description = "계약 상품의 지금 고시 — 공구 전 검토에서 양식 직접 변경 · 인증번호 · 「상세페이지 참조」를 확인한다")
-                         List<ProductNotice> productNotices) {}
+                         List<ProductNotice> productNotices,
+                         @Schema(description = "검토 요청 때 브랜드가 확인하고 넘긴 주의 항목(68 계획 · AG-17) — W1 · W2 · W3 · W4 · W6(옛 계약은 W5 도). "
+                                 + "없으면 빈 배열")
+                         List<Warning> warnings) {}
+
+    @Schema(name = "AdminContractWarning", description = "주의 항목 — 막지 않고 기록한 것")
+    public record Warning(@Schema(example = "W1") String code, @Schema(example = "할인율이 70%를 넘습니다.") String message) {}
 
     @Schema(name = "AdminContractProductNotice", description = "계약 상품의 고시(수정요청 AE) — 상품에 지금 적힌 값이다")
     public record ProductNotice(

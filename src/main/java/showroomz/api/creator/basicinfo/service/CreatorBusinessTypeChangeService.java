@@ -73,6 +73,10 @@ public class CreatorBusinessTypeChangeService {
             if (residentNumber == null) {
                 throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE, "주민등록번호를 정확히 입력해 주세요.");
             }
+            // AK-42 — 본인인증 생년월일과 비교(다르면 400). 생년월일이 없으면 비교하지 않는다.
+            if (Boolean.FALSE.equals(ResidentRegistrationNumber.birthdayMatches(residentNumber, creator.getBirthday()))) {
+                throw new BusinessException(ErrorCode.CREATOR_RESIDENT_NUMBER_BIRTHDAY_MISMATCH);
+            }
         }
         validateEvidence(body.getEvidenceFileUrl(), body.getEvidenceFileName(), body.getEvidenceFileSize());
         rejectIfProfilePending(creator.getId());

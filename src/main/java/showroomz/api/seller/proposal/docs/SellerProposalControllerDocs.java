@@ -97,7 +97,8 @@ public interface SellerProposalControllerDocs {
     @Operation(summary = "미가입 초대 링크(P3e · 미리보기 버튼)",
             description = "`handle` 이 있으면 그 사람 전용 링크 — 같은 제안서 · 같은 아이디의 기다리는 건이 있으면 그 건을 다시 쓰고(보낸 사람 목록에 한 줄), "
                     + "같은 사본의 열린 링크도 다시 쓴다. 제안서를 고친 뒤면 새 코드가 나오지만 예전 코드도 같은 건으로 이어진다.\n\n"
-                    + "`handle` 이 없으면 공용 링크(보낸 건을 만들지 않음 · 신청이 들어오면 그때 생김) — 닫았던 공용 링크도 다시 열린다.\n\n"
+                    + "`handle` 이 없으면 공용 링크(보낸 건을 만들지 않음 · 신청이 들어오면 그때 생김). 공용 링크를 닫았으면 409 "
+                    + "`PROPOSAL_PUBLIC_LINK_CLOSED` — [새 링크 만들기](`POST .../public-link/renew`)로만 다시 연다(68 계획 · AK-52).\n\n"
                     + "`channel=GUIDE_TEXT` 면 `guideText` 를 함께 준다. `PDF` 면 이어서 `GET /v1/seller/proposals/invites/{code}/pdf`.\n\n"
                     + "넣은 아이디가 이미 입점한 인플루언서면 막지 않고 `registeredCreator` 를 싣는다.\n\n"
                     + "보내기 판정(기간 지남 · 상품 변동)에 걸리면 409 `PROPOSAL_PERIOD_NOT_SENDABLE` / `PROPOSAL_ITEMS_INVALID`. 정지 브랜드는 403.\n\n**권한:** SELLER")
@@ -109,8 +110,18 @@ public interface SellerProposalControllerDocs {
     ResponseEntity<ProposalInviteResponse> createInvite(@Parameter(description = "제안서 ID") Long proposalId, ProposalInviteRequest request);
 
     @Operation(summary = "공용 링크 닫기(P4)",
-            description = "이 제안서의 열린 공용 링크를 모두 닫는다. 이미 들어온 신청 건은 그대로다. 다시 초대 API 를 `handle` 없이 부르면 열린다.\n\n**권한:** SELLER")
+            description = "이 제안서의 열린 공용 링크를 모두 닫는다. 이미 들어온 신청 건은 그대로다. 닫은 뒤에는 저절로 열리지 않는다 — "
+                    + "[새 링크 만들기]로만(68 계획 · AK-52).\n\n**권한:** SELLER")
     ResponseEntity<Void> closePublicLinks(@Parameter(description = "제안서 ID") Long proposalId);
+
+    @Operation(summary = "공용 링크 새로 만들기(68 계획 · AK-52)",
+            description = "남은 공용 링크를 닫고 새 코드의 공용 링크를 만든다. 예전 링크(이미 건넨 PDF 의 QR)는 다시 열리지 않는다. "
+                    + "보내기 판정은 초대 만들기와 같다.\n\n**권한:** SELLER")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "새 링크 — kind=PUBLIC"),
+            @ApiResponse(responseCode = "409", description = "보낼 수 없는 제안서")
+    })
+    ResponseEntity<ProposalInviteResponse> renewPublicLink(@Parameter(description = "제안서 ID") Long proposalId);
 
     @Operation(summary = "안내문 미리보기(P3c)",
             description = "지금 원본으로 만든 안내문 — 받는 사람 · 메시지 없음 · 링크 자리는 `(제안 링크)`. 실제 보낼 글은 초대 API(`channel=GUIDE_TEXT`) 응답을 쓴다. "

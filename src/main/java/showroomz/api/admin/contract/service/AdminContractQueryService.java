@@ -50,13 +50,23 @@ public class AdminContractQueryService {
                 .forEach(row -> itemCounts.put((Long) row[0], ((Long) row[1]).intValue()));
         LocalDateTime now = LocalDateTime.now();
         var terminations = terminationRequests.findPendingByContractIds(result.map(Contract::getId).getContent());
-        return PageResponse.of(result.map(c ->
-                new ListItem(c.getId(), c.getContractNumber(), c.getTitle(), c.getMarket().getMarketName(),
-                        c.getCreator() == null ? null : c.getCreator().getShowroomName(), itemCounts.getOrDefault(c.getId(), 0),
-                        c.getGroupBuyStartAt(), c.getGroupBuyEndAt(), c.getReviewRequestedAt(), c.getStatus(),
-                        c.getStatus().getLabel(), c.getStatus().getTone(),
-                        SanctionHoldView.forAdmin(c), dueAt(c, terminations.get(c.getId())),
-                        AdminDuePolicy.isOverdue(dueAt(c, terminations.get(c.getId())), now))));
+        // 공구 상태는 페이지 단위로 한 번에 읽는다(68 계획 · AG-24)
+        List<Long> groupBuyIds = result.getContent().stream().map(Contract::getGroupBuyId).filter(java.util.Objects::nonNull).toList();
+        Map<Long, showroomz.domain.groupbuy.type.GroupBuyStatus> groupBuyStatuses = new HashMap<>();
+        if (!groupBuyIds.isEmpty()) groupBuys.findAllById(groupBuyIds).forEach(g -> groupBuyStatuses.put(g.getId(), g.getStatus()));
+        return PageResponse.of(result.map(c -> {
+            var groupBuyStatus = c.getGroupBuyId() == null ? null : groupBuyStatuses.get(c.getGroupBuyId());
+            boolean closed = c.getStatus().isClosed() && c.getStatus() != ContractStatus.CONCLUDED;
+            LocalDateTime due = dueAt(c, terminations.get(c.getId()));
+            return new ListItem(c.getId(), c.getContractNumber(), c.getTitle(), c.getMarket().getMarketName(),
+                    c.getCreator() == null ? null : c.getCreator().getShowroomName(), itemCounts.getOrDefault(c.getId(), 0),
+                    c.getGroupBuyStartAt(), c.getGroupBuyEndAt(), c.getReviewRequestedAt(), c.getStatus(),
+                    c.getStatus().getLabel(), c.getStatus().getTone(),
+                    SanctionHoldView.forAdmin(c), due, AdminDuePolicy.isOverdue(due, now),
+                    groupBuyStatus == null ? null : groupBuyStatus.name(), groupBuyStatus == null ? null : groupBuyStatus.getLabel(),
+                    c.getEstablishedAt(), closed ? c.getStatus() : null, closed ? c.getStatus().getLabel() : null,
+                    closed ? c.getClosedAt() : null, terminations.containsKey(c.getId()));
+        }));
     }
 
     /**
@@ -190,7 +200,19 @@ public class AdminContractQueryService {
                         ContractTerminationPolicy.isTerminable(c, c.getGroupBuyId() == null ? null
                                 : groupBuys.findById(c.getGroupBuyId()).orElse(null))),
                 history.stream().map(h -> new History(h.getEventType(), h.getActorType(), h.getActorId(), h.getActorDisplayName(), h.getDetail(), h.getOccurredAt())).toList(), c.getVersion(),
-                productNotices(id));
+                productNotices(id), warnings(c.getWarningFlags()));
+    }
+
+    /** 저장된 주의 항목(쉼표로 이은 코드)을 읽는다 — 모르는 코드는 건너뛴다(68 계획 · AG-17). */
+    static List<Warning> warnings(String flags) {
+        if (flags == null || flags.isBlank()) {
+            return List.of();
+        }
+        return java.util.Arrays.stream(flags.split("[,\\s]+")).filter(code -> !code.isBlank())
+                .flatMap(code -> java.util.Arrays.stream(showroomz.domain.contract.type.ContractWarningCode.values())
+                        .filter(w -> w.getCode().equalsIgnoreCase(code.trim())).limit(1))
+                .map(w -> new Warning(w.getCode(), w.getMessage()))
+                .toList();
     }
 
     private List<ProductNotice> productNotices(Long contractId) {

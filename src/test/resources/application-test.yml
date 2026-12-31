@@ -11,6 +11,7 @@ settlement:
   receipt-retry-scheduler-enabled: false
   clawback-scheduler-enabled: false
   cash-receipt-auto-confirm-scheduler-enabled: false
+  withholding-report-notice-scheduler-enabled: false
   payout:
     mode: SIMULATED
   adjustment:

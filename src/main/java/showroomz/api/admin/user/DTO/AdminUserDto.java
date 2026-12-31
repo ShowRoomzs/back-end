@@ -255,9 +255,7 @@ public class AdminUserDto {
     // ------------------------------------------------------------------ 메모 · 처리 이력(51-6 설계서 7절)
 
     public record Memo(Long memoId, String authorName, String content, LocalDateTime createdAt,
-                       LocalDateTime modifiedAt,
-                       @Schema(description = "작성자 본인 ∧ 24시간 이내 ∧ 탈퇴 아님") boolean editable,
-                       @Schema(description = "내가 쓴 메모 — 작성자 = 요청 운영자(편집 가능 여부 `editable` 과 별개 · 58 계획 5-27)") boolean mine) {
+                       @Schema(description = "내가 쓴 메모 — 작성자 = 요청 운영자. 메모는 저장하면 아무도 고치거나 지울 수 없다(AF-59)") boolean mine) {
     }
 
     public record MemoPage(long total, List<Memo> content) {
@@ -319,8 +317,8 @@ public class AdminUserDto {
         private String nickname;
 
         @Schema(
-                description = "이름 — 가운데 1자 마스킹. 목록에는 해제 경로가 없어 원본을 내려보내지 않는다",
-                example = "홍*동"
+                description = "이름 — 가리지 않는다(AF-2 · 결정 7-45). 필드 이름은 호환을 위해 그대로 둔다",
+                example = "홍길동"
         )
         private String maskedName;
 

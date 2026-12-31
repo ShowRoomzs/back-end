@@ -135,7 +135,9 @@ public class SellerClaimAssembler {
         boolean paused = claim.isDeadlinePaused();
         return !filed && !accepted && !paused ? null
                 : new SellerClaimListItem.Dispute(filed, claim.getDisputedAt(), accepted,
-                accepted ? claim.getCompletedAt() : null, paused);
+                accepted ? claim.getCompletedAt() : null, paused, claim.getDisputeDecision(),
+                claim.getDisputeDecisionReason(), claim.getDisputeDecidedAt(),
+                claim.getDisputeDecision() == null ? null : "운영팀");
     }
 
     /** 추적이 꺼져 있는 동안에는 도착 감지가 없다 — 설정이 켜져 있으면 회수 중에서도 입고 확인을 받는다(35 설계서 0-7). */

@@ -231,6 +231,34 @@ public interface OrderDeliveryGroupRepository extends JpaRepository<OrderDeliver
     int startPreparation(@Param("id") Long id, @Param("marketId") Long marketId, @Param("sellerId") Long sellerId,
                          @Param("now") LocalDateTime now);
 
+    /**
+     * 일부 항목만 보낼 수 있는가(68 계획 3-6 · AH-15) — 송장 등록과 같은 조건(상품준비중 · 취소 요청 · 결제 취소 요청 없음).
+     * {@code marketId} 가 null 이면 운영자 대행이다.
+     */
+    @Query("SELECT COUNT(g) FROM OrderDeliveryGroup g WHERE g.id = :id AND (:marketId IS NULL OR g.market.id = :marketId) "
+            + "AND g.fulfillmentStatus = showroomz.domain.order.type.FulfillmentStatus.PREPARING "
+            + "AND NOT EXISTS (SELECT r FROM OrderCancelRequest r WHERE r.deliveryGroup = g "
+            + "    AND r.status = showroomz.domain.order.type.CancelRequestStatus.PENDING) "
+            + "AND NOT EXISTS (SELECT p FROM Payment p WHERE p.order = g.order "
+            + "    AND p.status = showroomz.domain.payment.type.PaymentStatus.CANCEL_REQUESTED)")
+    long countShippable(@Param("id") Long id, @Param("marketId") Long marketId);
+
+    /** 대표 송장 바꾸기(AH-15 · 송장 수정이 항목을 옮길 때) — 배송중만. 추적 값을 지워 새 대표 송장 기준으로 다시 판정한다. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE OrderDeliveryGroup g SET g.carrier = :carrier, g.trackingNumber = :trackingNumber, "
+            + "g.trackingAlert = NULL, g.lastTrackingAt = NULL, g.pickedUpAt = NULL "
+            + "WHERE g.id = :id AND g.fulfillmentStatus = showroomz.domain.order.type.FulfillmentStatus.SHIPPING")
+    int updateRepresentativeInvoice(@Param("id") Long id, @Param("carrier") DeliveryCarrier carrier,
+                                    @Param("trackingNumber") String trackingNumber);
+
+    /** 송장 입력 양식의 대상(AH-16 ①) — 상품준비중 · 취소 요청 없음 · 발송 기한 빠른 순. */
+    @Query("SELECT g FROM OrderDeliveryGroup g JOIN FETCH g.order WHERE g.market.id = :marketId "
+            + "AND g.fulfillmentStatus = showroomz.domain.order.type.FulfillmentStatus.PREPARING "
+            + "AND NOT EXISTS (SELECT r FROM OrderCancelRequest r WHERE r.deliveryGroup = g "
+            + "    AND r.status = showroomz.domain.order.type.CancelRequestStatus.PENDING) "
+            + "ORDER BY g.shipDueAt ASC NULLS LAST, g.id ASC")
+    List<OrderDeliveryGroup> findShippableForTemplate(@Param("marketId") Long marketId);
+
     /** #3 PREPARING → SHIPPING — 송장 등록 확정. {@code shipped_at}이 발송기한 판정값이다. */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE OrderDeliveryGroup g SET g.fulfillmentStatus = showroomz.domain.order.type.FulfillmentStatus.SHIPPING, "
@@ -288,6 +316,40 @@ public interface OrderDeliveryGroupRepository extends JpaRepository<OrderDeliver
             + "WHERE g.id = :id AND g.fulfillmentStatus IN (showroomz.domain.order.type.FulfillmentStatus.NEW, "
             + "    showroomz.domain.order.type.FulfillmentStatus.PREPARING)")
     int cancelByRequestApproval(@Param("id") Long id, @Param("now") LocalDateTime now);
+
+    /**
+     * 공구별 발송 현황(68 계획 · AH-19) — [공구 id, 공구명, 브랜드, 남은 하위주문의 가장 이른 발송 기한, 보낸 수, 남은 수]. 보낸 = 배송중 · 반송중 ·
+     * 배송완료 · 구매확정, 남은 = 신규 · 상품준비중. 취소는 세지 않는다. 남은 하위주문이 있는 공구만.
+     */
+    @Query("SELECT gb.id, c.title, MAX(g.marketName), "
+            + "MIN(CASE WHEN g.fulfillmentStatus IN (showroomz.domain.order.type.FulfillmentStatus.NEW, "
+            + "    showroomz.domain.order.type.FulfillmentStatus.PREPARING) THEN g.shipDueAt ELSE NULL END), "
+            + "SUM(CASE WHEN g.fulfillmentStatus IN (showroomz.domain.order.type.FulfillmentStatus.SHIPPING, "
+            + "    showroomz.domain.order.type.FulfillmentStatus.RETURNING, showroomz.domain.order.type.FulfillmentStatus.DELIVERED, "
+            + "    showroomz.domain.order.type.FulfillmentStatus.CONFIRMED) THEN 1 ELSE 0 END), "
+            + "SUM(CASE WHEN g.fulfillmentStatus IN (showroomz.domain.order.type.FulfillmentStatus.NEW, "
+            + "    showroomz.domain.order.type.FulfillmentStatus.PREPARING) THEN 1 ELSE 0 END) "
+            + "FROM OrderDeliveryGroup g JOIN g.groupBuy gb JOIN gb.contract c "
+            + "GROUP BY gb.id, c.title "
+            + "HAVING SUM(CASE WHEN g.fulfillmentStatus IN (showroomz.domain.order.type.FulfillmentStatus.NEW, "
+            + "    showroomz.domain.order.type.FulfillmentStatus.PREPARING) THEN 1 ELSE 0 END) > 0")
+    List<Object[]> groupBuyShippingProgress();
+
+    /** 일부 취소의 최초 배송비 차감(AH-23) — 하위주문당 한 번. 이미 뺐으면 0. */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE OrderDeliveryGroup g SET g.shippingFeeDeductedAmount = :amount, g.shippingFeeDeductedBy = 'CANCEL' "
+            + "WHERE g.id = :id AND g.shippingFeeDeductedBy IS NULL")
+    int markCancelShippingFeeDeducted(@Param("id") Long id, @Param("amount") int amount);
+
+    /** 남은 상품까지 모두 취소 — 뺐던 배송비를 돌려준다(AH-23). */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE OrderDeliveryGroup g SET g.shippingFeeDeductedAmount = 0 WHERE g.id = :id")
+    int clearCancelShippingFeeDeducted(@Param("id") Long id);
+
+    /** 정산 — 공구의 일부 취소 배송비 차감 [건수, 합계](AH-23 · 반품 차감과 같은 브랜드 가산). */
+    @Query("SELECT COUNT(g), COALESCE(SUM(g.shippingFeeDeductedAmount), 0) FROM OrderDeliveryGroup g "
+            + "WHERE g.groupBuy.id = :groupBuyId AND g.shippingFeeDeductedAmount > 0")
+    List<Object[]> sumCancelShippingFeeDeductedByGroupBuy(@Param("groupBuyId") Long groupBuyId);
 
     /** #7 소비자 전액 취소 — PG 취소 확인 뒤 주문 전이와 같은 트랜잭션에서(설계서 5-2). */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
@@ -633,4 +695,45 @@ public interface OrderDeliveryGroupRepository extends JpaRepository<OrderDeliver
             + "AND g.shipDuePausedAt IS NULL AND g.shipDueAt >= :from AND g.shipDueAt < :to")
     List<Object[]> findShipDueForMarket(@Param("marketId") Long marketId, @Param("from") LocalDateTime from,
                                         @Param("to") LocalDateTime to);
+
+    // ------------------------------------------------------------------ 부가세 신고 자료(68 계획 3-4 · AI-38)
+
+    /**
+     * 기간에 구매확정된 하위주문 — [하위주문 id, 주문번호, 결제 시각, 배송 완료 시각, 구매확정 시각, 결제수단, 배송비, 상품 금액 합(전 상품)].
+     * 자동 구매확정도 같은 {@code confirmedAt} 이다.
+     */
+    @Query("SELECT g.id, o.orderNumber, o.paidAt, g.deliveredAt, g.confirmedAt, pay.method, g.deliveryFee, "
+            + "(SELECT COALESCE(SUM(op.price * op.quantity), 0) FROM OrderProduct op WHERE op.deliveryGroup = g) "
+            + "FROM OrderDeliveryGroup g JOIN g.order o, showroomz.domain.payment.entity.Payment pay "
+            + "WHERE pay.paymentId = o.paidPaymentId AND g.market.id = :marketId "
+            + "AND g.confirmedAt >= :from AND g.confirmedAt < :to ORDER BY g.confirmedAt ASC, g.id ASC")
+    List<Object[]> findConfirmedForVat(@Param("marketId") Long marketId, @Param("from") LocalDateTime from,
+                                       @Param("to") LocalDateTime to);
+
+    /**
+     * 하위주문들의 완료된 환불 — [하위주문 id, 환불 금액, 환불 시각]. 환불 시각 = PG 취소 집행 또는 계좌 송금 시각.
+     */
+    @Query("SELECT t.deliveryGroup.id, t.refundAmount, COALESCE(t.executedAt, t.transferredAt) "
+            + "FROM OrderRefundTask t WHERE t.deliveryGroup.id IN :groupIds "
+            + "AND t.status = showroomz.domain.order.type.RefundTaskStatus.DONE")
+    List<Object[]> findDoneRefundsForGroups(@Param("groupIds") java.util.Collection<Long> groupIds);
+
+    /**
+     * 기간에 끝난 <b>구매확정 뒤</b> 환불 — [하위주문 id, 주문번호, 결제 시각, 배송 완료 시각, 구매확정 시각, 결제수단, 환불 금액, 환불 시각].
+     * 환불은 환불한 날의 기간에 넣는다(구매확정이 앞 기간이어도).
+     */
+    @Query("SELECT g.id, o.orderNumber, o.paidAt, g.deliveredAt, g.confirmedAt, pay.method, t.refundAmount, "
+            + "COALESCE(t.executedAt, t.transferredAt) "
+            + "FROM OrderRefundTask t JOIN t.deliveryGroup g JOIN g.order o, showroomz.domain.payment.entity.Payment pay "
+            + "WHERE pay.paymentId = o.paidPaymentId AND g.market.id = :marketId AND g.confirmedAt IS NOT NULL "
+            + "AND t.status = showroomz.domain.order.type.RefundTaskStatus.DONE "
+            + "AND COALESCE(t.executedAt, t.transferredAt) > g.confirmedAt "
+            + "AND COALESCE(t.executedAt, t.transferredAt) >= :from AND COALESCE(t.executedAt, t.transferredAt) < :to "
+            + "ORDER BY COALESCE(t.executedAt, t.transferredAt) ASC")
+    List<Object[]> findRefundsAfterConfirmForVat(@Param("marketId") Long marketId, @Param("from") LocalDateTime from,
+                                                 @Param("to") LocalDateTime to);
+
+    /** 판매한 내역이 하나라도 있는가 — 부가세 자료의 고를 수 있는 기간 시작. 가장 이른 구매확정 시각. */
+    @Query("SELECT MIN(g.confirmedAt) FROM OrderDeliveryGroup g WHERE g.market.id = :marketId AND g.confirmedAt IS NOT NULL")
+    LocalDateTime findFirstConfirmedAt(@Param("marketId") Long marketId);
 }

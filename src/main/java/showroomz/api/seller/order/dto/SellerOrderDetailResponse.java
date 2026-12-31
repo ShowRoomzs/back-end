@@ -30,8 +30,18 @@ public record SellerOrderDetailResponse(
         Actions actions,
         @Schema(description = "처리 이력 — 최신순(발생 시각 내림차순 · 동률은 id 내림차순)") List<HistoryItem> history,
         @Schema(description = "추적 정지 · 소비자 선택(10c C7b · 1021 기-15) — 추적 정지가 아니고 선택도 없으면 null", nullable = true)
-        StallChoice stallChoice
+        StallChoice stallChoice,
+        @Schema(description = "전체 항목 수 — 취소된 항목은 뺀다(AH-15)", example = "3") int itemCount,
+        @Schema(description = "보낸 항목 수 — 「보낸 항목 수 / 전체 항목 수」(AH-15)", example = "2") int shippedItemCount,
+        @Schema(description = "송장 목록 — 등록 순. 항목 · 택배사 · 송장번호 · 상태 · 위치 · 도착 시각(AH-15 · 요청서 11번)")
+        List<showroomz.domain.order.service.OrderShipmentService.ShipmentLine> shipments
 ) {
+
+    public SellerOrderDetailResponse withShipments(List<showroomz.domain.order.service.OrderShipmentService.ShipmentLine> lines) {
+        return new SellerOrderDetailResponse(deliveryGroupId, orderNumber, subOrderNumber, orderedAt, groupBuyId,
+                groupBuyName, paymentMethod, status, statusLabel, statusTone, overlays, recipient, items, amounts, timeline,
+                cancelRequest, actions, history, stallChoice, itemCount, shippedItemCount, lines);
+    }
 
     @Schema(name = "SellerOrderStallChoice")
     public record StallChoice(
@@ -134,7 +144,10 @@ public record SellerOrderDetailResponse(
             Long hoursSincePrepareStart,
             @Schema(description = "요청 항목") List<RequestItem> items,
             @Schema(description = "요청 항목 환불 예정 합계 — 배송비 제외", example = "27000") int totalRefundAmount,
-            @Schema(description = "남은(미요청·미취소) 항목 수 — 「남은 N건 발송 대기」", example = "1") long remainingItemCount
+            @Schema(description = "남은(미요청·미취소) 항목 수 — 「남은 N건 발송 대기」", example = "1") long remainingItemCount,
+            @Schema(description = "승인하면 뺄 최초 배송비(68 계획 · AH-23) — 무료배송 결제 · 남는 상품액이 결제 시점 기준보다 작아지는 일부 취소만. "
+                    + "승인하는 순간 다시 계산한다", example = "3000") int deductedShippingFee,
+            @Schema(description = "환불 예정 금액 — 요청 항목 합계 − 뺄 배송비(전부 취소면 + 결제 배송비)", example = "24000") int expectedRefundAmount
     ) {
         @Schema(name = "SellerOrderCancelRequestItem")
         public record RequestItem(

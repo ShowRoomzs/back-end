@@ -197,30 +197,6 @@ class AdminSettlementEvidenceIntegrationTest extends SettlementTestSupport {
     }
 
     @Test
-    @DisplayName("원천세 신고 자료 — 그 달 지급된 비사업자 · 주민등록번호 복호화 · 반출 기록 1행")
-    void withholdingReport() throws Exception {
-        registerSellerAccount();
-        registerCreatorAccount();
-        registerCreatorResidentNumber();
-        Settlement s = pay(confirm(generatedSettlement()), LocalDate.of(2026, 10, 12));
-
-        byte[] xlsx = adminGet(SETTLEMENTS + "/withholding-report?month=2026-10").andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsByteArray();
-        List<List<String>> rows = readSheet(xlsx);
-        assertThat(rows.get(0)).contains("주민등록번호", "소득세", "지방소득세");
-        assertThat(rows.get(1)).contains(s.getSettlementNumber(), "김지민", RESIDENT_NUMBER);
-        assertThat(jdbc.queryForObject("SELECT row_count FROM settlement_withholding_report_log "
-                + "WHERE report_month = '2026-10'", Integer.class)).isEqualTo(1);
-
-        // 지급이 없는 달 — 헤더 + 합계(0) 행만.
-        List<List<String>> empty = readSheet(adminGet(SETTLEMENTS + "/withholding-report?month=2026-09")
-                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray());
-        assertThat(empty).hasSize(2);
-        assertThat(empty.get(1).get(0)).isEqualTo("합계");
-        adminGet(SETTLEMENTS + "/withholding-report").andExpect(status().isBadRequest());
-    }
-
-    @Test
     @DisplayName("EV-02 합의로 리워드가 바뀐 정산 — 확인 기간 · 협의 중에는 증빙 행 없음 · 합의 확정 때 생긴 수수료 세금계산서 공급가 = 합의 후 리워드(수정세금계산서 없음)")
     void brandInvoiceUsesAgreedReward() throws Exception {
         confirmedGroup(creamVariant, 1);

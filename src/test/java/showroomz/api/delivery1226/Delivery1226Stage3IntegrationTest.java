@@ -61,7 +61,8 @@ class Delivery1226Stage3IntegrationTest extends SettlementTestSupport {
                 .andReturn().getResponse().getContentAsString();
         String list = adminGet("/v1/admin/orders").andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 
-        for (String column : List.of("recipient_name", "recipient_phone", "detail_address", "zip_code")) {
+        // 받는 사람 이름은 가리지 않는다(68 계획 · AF-2 · 결정 7-45). 연락처 · 주소는 그대로 가린다.
+        for (String column : List.of("recipient_phone", "detail_address", "zip_code")) {
             String raw = String.valueOf(order.get(column));
             assertThat(detail).as(column).doesNotContain("\"" + raw + "\"");
             assertThat(list).as(column).doesNotContain("\"" + raw + "\"");
@@ -102,14 +103,6 @@ class Delivery1226Stage3IntegrationTest extends SettlementTestSupport {
         adminGet("/v1/admin/creators/99999999").andExpect(status().isNotFound());
         adminPost(url + "/memos", Map.of("content", "")).andExpect(status().isBadRequest());
         assertThat(count("admin_privacy_access_log")).isZero();
-    }
-
-    @Test
-    @DisplayName("AF-42 — 원천세 자료처럼 여러 사람의 값이 든 파일은 내려받기로 남는다")
-    void downloadLogged() throws Exception {
-        adminGet("/v1/admin/settlements/withholding-report?month=2026-10").andExpect(status().isOk());
-        assertThat(jdbc.queryForMap("SELECT action, target_type FROM admin_privacy_access_log"))
-                .containsEntry("ACTION", "DOWNLOAD").containsEntry("TARGET_TYPE", "SETTLEMENT");
     }
 
     // ------------------------------------------------------------------ 도우미

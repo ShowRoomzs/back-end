@@ -208,4 +208,31 @@ public interface SettlementTaxDocumentRepository extends JpaRepository<Settlemen
             + "    showroomz.domain.settlement.type.TaxDocumentStatus.REJECTED) "
             + "ORDER BY s.confirmedAt ASC, d.id ASC")
     List<Object[]> findCreatorInvoicesToInput(@Param("creatorId") Long creatorId);
+
+    /**
+     * 부가세 신고 자료의 받은 세금계산서(68 계획 3-4 · AI-38) — 작성일자가 기간인 SHOWROOMZ 세금계산서 · 수정세금계산서 · 인플루언서 세금계산서.
+     * 발행 완료 · 확인 완료만. 현금영수증은 넣지 않는다. [문서, 정산번호].
+     */
+    @Query("SELECT d, s.settlementNumber FROM SettlementTaxDocument d, Settlement s WHERE d.settlementId = s.id "
+            + "AND s.market.id = :marketId AND d.issuedDate >= :from AND d.issuedDate <= :to "
+            + "AND ((d.type IN (showroomz.domain.settlement.type.TaxDocumentType.BRAND_TAX_INVOICE, "
+            + "showroomz.domain.settlement.type.TaxDocumentType.BRAND_TAX_INVOICE_CREDIT) "
+            + "AND d.status = showroomz.domain.settlement.type.TaxDocumentStatus.ISSUED) "
+            + "OR (d.type = showroomz.domain.settlement.type.TaxDocumentType.CREATOR_TAX_INVOICE "
+            + "AND d.status = showroomz.domain.settlement.type.TaxDocumentStatus.VERIFIED)) "
+            + "ORDER BY d.issuedDate ASC, d.id ASC")
+    List<Object[]> findReceivedInvoicesForVat(@Param("marketId") Long marketId, @Param("from") java.time.LocalDate from,
+                                              @Param("to") java.time.LocalDate to);
+
+    /**
+     * 인플루언서가 아직 내지 않은 현금영수증(AF-58) — 입력 대기 · 반려 · [제출 기한, 정산 id] 기한이 이른 순. 탈퇴 심사에 건수와 가장 이른 기한을
+     * 보여 준다(승인은 막지 않는다).
+     */
+    @Query("SELECT d.dueDate, d.settlementId FROM SettlementTaxDocument d, Settlement s WHERE d.settlementId = s.id "
+            + "AND s.creator.id = :creatorId "
+            + "AND d.type = showroomz.domain.settlement.type.TaxDocumentType.CREATOR_CASH_RECEIPT "
+            + "AND d.status IN (showroomz.domain.settlement.type.TaxDocumentStatus.PENDING_INPUT, "
+            + "showroomz.domain.settlement.type.TaxDocumentStatus.REJECTED) "
+            + "ORDER BY d.dueDate ASC, d.id ASC")
+    List<Object[]> findUnsubmittedCashReceipts(@Param("creatorId") Long creatorId);
 }

@@ -23,7 +23,6 @@ import showroomz.domain.settlement.type.TaxDocumentStatus;
 import showroomz.domain.settlement.type.TaxDocumentType;
 import showroomz.global.config.ContractPdfAsyncConfig;
 import showroomz.global.config.properties.SettlementProperties;
-import showroomz.global.utils.PersonalDataCipher;
 import showroomz.global.utils.KstDates;
 
 import java.io.IOException;
@@ -40,7 +39,7 @@ import java.util.Map;
  * 원천징수영수증 생성(44 어드민 설계서 5-3) — 인플루언서 몫 지급 완료 뒤 비동기로 「원천징수영수증(지급명세서 간이)」을 그려 S3 private
  * 에 올리고 행을 {@code GENERATED}로 바꾼다.
  *
- * <p>주민등록번호는 {@link PersonalDataCipher#decrypt}로 <b>렌더링 입력을 만드는 순간에만</b> 복호화하고 응답 · 로그 · 이력 어디에도 쓰지
+ * <p>주민등록번호는 {@code ResidentNumberDecryptor} 로 <b>렌더링 입력을 만드는 순간에만</b> 복호화하고 응답 · 로그 · 이력 어디에도 쓰지
  * 않는다. 생성 실패는 지급 완료를 막지 않는다 — {@code PENDING_ISSUE}로 두고 재시도 배치(매시 40분)가 다시 만든다.
  */
 @Slf4j
@@ -57,7 +56,7 @@ public class WithholdingReceiptGenerator {
     private final SettlementHistoryRecorder historyRecorder;
     private final showroomz.domain.settlement.repository.SettlementHistoryRepository historyRepository;
     private final ContractPdfRenderer renderer;
-    private final PersonalDataCipher cipher;
+    private final showroomz.domain.member.creator.service.ResidentNumberDecryptor residentNumbers;
     private final SettlementProperties properties;
     private final TransactionTemplate newTransaction;
     private volatile String template;
@@ -69,7 +68,7 @@ public class WithholdingReceiptGenerator {
                                        SettlementHistoryRecorder historyRecorder,
                                        showroomz.domain.settlement.repository.SettlementHistoryRepository historyRepository,
                                        ContractPdfRenderer renderer,
-                                       PersonalDataCipher cipher,
+                                       showroomz.domain.member.creator.service.ResidentNumberDecryptor residentNumbers,
                                        SettlementProperties properties,
                                        PlatformTransactionManager transactionManager) {
         this.documentRepository = documentRepository;
@@ -79,7 +78,7 @@ public class WithholdingReceiptGenerator {
         this.historyRecorder = historyRecorder;
         this.historyRepository = historyRepository;
         this.renderer = renderer;
-        this.cipher = cipher;
+        this.residentNumbers = residentNumbers;
         this.properties = properties;
         // 커밋 직후(동기 실행기면 같은 스레드) 불리므로 끝난 트랜잭션에 합류하지 않게 새 트랜잭션을 연다.
         this.newTransaction = new TransactionTemplate(transactionManager);
@@ -168,7 +167,7 @@ public class WithholdingReceiptGenerator {
         values.put("issuerRegistrationNumber", platform.getRegistrationNumber());
         values.put("issuerAddress", platform.getAddress());
         values.put("recipientName", creator.getRealName() == null ? creator.getShowroomName() : creator.getRealName());
-        values.put("residentNumber", cipher.decrypt(creator.getResidentRegistrationNumberEnc()));
+        values.put("residentNumber", residentNumbers.forWithholdingReceipt(creator.getResidentRegistrationNumberEnc()));
         values.put("paidDate", DATE.format(paidDate));
         values.put("groupBuyTitle", s.getContract().getTitle());
         values.put("grossAmount", "%,d".formatted(gross));

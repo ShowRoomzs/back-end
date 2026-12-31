@@ -85,4 +85,14 @@ public class AdminTermsVersionDetailResponse {
 
     @io.swagger.v3.oas.annotations.media.Schema(description = "고지일(등록일 · KST) — 2026-11-10 이전 등록 버전은 null", nullable = true)
     private LocalDate noticedOn;
+
+    @io.swagger.v3.oas.annotations.media.Schema(description = "개정 사유(68 계획 · AJ-8) — 소비자 이용약관 · 서비스 운영정책의 두 번째 버전부터. "
+            + "그 밖에는 null", nullable = true, example = "공동구매 취소 기준을 바꿨어요.")
+    private String revisionReason;
+
+    @io.swagger.v3.oas.annotations.media.Schema(description = "등록을 취소한 시각(68 계획 · AJ-9) — `CANCELED` 만", nullable = true)
+    private java.time.LocalDateTime canceledAt;
+
+    @io.swagger.v3.oas.annotations.media.Schema(description = "등록을 취소한 운영자 이름 — `CANCELED` 만", nullable = true, example = "김운영")
+    private String canceledByName;
 }

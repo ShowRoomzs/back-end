@@ -1021,6 +1021,6 @@ final class AdminSettlementDocsExamples {
             """;
 
     static final String ERR_TAX_INVOICE_NUMBER_INVALID = """
-            {"code": "SETTLEMENT_TAX_INVOICE_NUMBER_INVALID", "message": "승인번호 24자리를 확인해 주세요 — 숫자와 하이픈(-)만 입력할 수 있어요."}
+            {"code": "SETTLEMENT_TAX_INVOICE_NUMBER_INVALID", "message": "승인번호 24자리를 확인해 주세요 — 앞 8자리는 숫자, 뒤 16자리는 숫자나 영어 소문자예요."}
             """;
 }

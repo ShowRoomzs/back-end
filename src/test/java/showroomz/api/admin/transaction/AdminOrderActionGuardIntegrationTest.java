@@ -292,44 +292,10 @@ class AdminOrderActionGuardIntegrationTest extends OrderFlowTestSupport {
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CLAIM_QUANTITY_EXCEEDED"));
     }
 
-    // ------------------------------------------------------------------ 추적 정지 종결
-
-    @Test
-    @DisplayName("[OA-A14 · A15] 추적 정지 종결 — 집화 확인 필요 · 배송완료는 409 · 사유 공백 · 수령 시각이 발송 전 · 미래면 400 · 배송완료 처리는 출처 · 타이머 · 이력")
-    void stalledResolveMatrix() throws Exception {
-        OrderDeliveryGroup pickup = shippingGroup("400080008001");
-        jdbc.update("UPDATE order_delivery_group SET tracking_alert = 'PICKUP_UNCONFIRMED', shipped_at = ? WHERE delivery_group_id = ?",
-                LocalDateTime.now().minusDays(40), pickup.getId());
-        lost(pickup, "분실").andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ORDER_STATE_CHANGED"));
-        OrderDeliveryGroup delivered = deliveredGroup("400080008002", LocalDateTime.now().minusDays(30));
-        stalled(delivered, 30);
-        lost(delivered, "분실").andExpect(status().isConflict());
-
-        OrderDeliveryGroup group = shippingGroup("400080008003");
-        stalled(group, 29);
-        LocalDateTime shippedAt = ((Timestamp) groupRow(group).get("shipped_at")).toLocalDateTime();
-        lost(group, " ").andExpect(status().isBadRequest());
-        markDelivered(group, LocalDateTime.now().minusDays(1), " ").andExpect(status().isBadRequest());
-        markDelivered(group, shippedAt.minusHours(1), "소비자 수령 확인").andExpect(status().isBadRequest());
-        markDelivered(group, LocalDateTime.now().plusHours(1), "소비자 수령 확인").andExpect(status().isBadRequest());
-        assertThat(groupRow(group)).containsEntry("fulfillment_status", "SHIPPING");
-
-        LocalDateTime receivedAt = LocalDateTime.now().minusDays(2).withNano(0);
-        JsonNode resolved = json(markDelivered(group, receivedAt, "소비자 수령 확인").andExpect(status().isOk())
-                .andExpect(jsonPath("$.groups[0].status").value("DELIVERED"))
-                .andExpect(jsonPath("$.groups[0].shipping.deliveredSourceLabel").value("운영자 처리 · 추적 정지"))
-                .andExpect(jsonPath("$.groups[0].actions.canMarkLost").value(false)));
-        assertThat(at(resolved.at("/groups/0/purchaseConfirm/dueAt").asText())).isEqualTo(receivedAt.plusDays(7));
-        assertThat(groupRow(group)).containsEntry("delivered_source", "ADMIN_STALLED").containsEntry("delivered_by", operator.getId());
-        assertThat(events(group, "DELIVERED")).last().asString().contains("추적 정지 28일 경과").contains("소비자 수령 확인");
-        assertThat(refundTasks(group)).isEmpty();
-        lost(group, "분실").andExpect(status().isConflict());
-    }
-
     // ------------------------------------------------------------------ 없는 하위주문
 
     @Test
-    @DisplayName("[OA-A16] 조치 7종 — 없는 하위주문은 404 ORDER_GROUP_NOT_FOUND")
+    @DisplayName("[OA-A16] 조치 5종(68 AH-7 — 분실 · 배송완료 판정 삭제) — 없는 하위주문은 404 ORDER_GROUP_NOT_FOUND")
     void missingGroup() throws Exception {
         String base = ADMIN_ORDERS + "/groups/999999";
         String now = LocalDateTime.now().minusHours(1).withNano(0).toString();
@@ -342,9 +308,7 @@ class AdminOrderActionGuardIntegrationTest extends OrderFlowTestSupport {
                 Map.entry("/refund-tasks", Map.of("reason", "RECALL", "amount", 1_000, "detail", "근거")),
                 Map.entry("/defect-claims", Map.of("items", List.of(Map.of("orderProductId", 1, "quantity", 1)),
                         "reasonCode", "DAMAGED_OR_DEFECTIVE", "detail", "내용", "evidenceImageUrls", List.of(EVIDENCE),
-                        "defectNoticedOn", java.time.LocalDate.now().toString())),
-                Map.entry("/lost", Map.of("reason", "분실")),
-                Map.entry("/delivered", Map.of("deliveredAt", now, "reason", "수령")));
+                        "defectNoticedOn", java.time.LocalDate.now().toString())));
         for (Map.Entry<String, Map<String, Object>> action : posts) {
             adminPost(base + action.getKey(), action.getValue()).andExpect(status().isNotFound())
                     .andExpect(jsonPath("$.code").value("ORDER_GROUP_NOT_FOUND"));
@@ -455,7 +419,7 @@ class AdminOrderActionGuardIntegrationTest extends OrderFlowTestSupport {
 
     private String enqueueByService(OrderDeliveryGroup group, int amount) {
         commandService.enqueueRefund(operator.getId(), group.getId(), new AdminOrderDto.OperatorRefundRequest(
-                showroomz.domain.order.type.OperatorRefundReason.RECALL, amount, "위해성 리콜"));
+                showroomz.domain.order.type.OperatorRefundReason.RECALL, amount, "위해성 리콜", null));
         return "ENQUEUED";
     }
 
@@ -524,18 +488,12 @@ class AdminOrderActionGuardIntegrationTest extends OrderFlowTestSupport {
 
     private ResultActions defect(OrderDeliveryGroup group, List<Map<String, Object>> items, String reasonCode, String detail)
             throws Exception {
+        // 하자 반품은 구매확정 뒤에만(68 AH-22) — 배송완료 픽스처는 구매확정으로 올려 둔다.
+        jdbc.update("UPDATE order_delivery_group SET fulfillment_status = 'CONFIRMED', confirmed_at = ? "
+                + "WHERE delivery_group_id = ? AND fulfillment_status = 'DELIVERED'", LocalDateTime.now(), group.getId());
         return adminPost(ADMIN_ORDERS + "/groups/" + group.getId() + "/defect-claims", Map.of("items", items,
                 "reasonCode", reasonCode, "detail", detail, "evidenceImageUrls", List.of(EVIDENCE),
                 "defectNoticedOn", java.time.LocalDate.now().toString()));
-    }
-
-    private ResultActions lost(OrderDeliveryGroup group, String reason) throws Exception {
-        return adminPost(ADMIN_ORDERS + "/groups/" + group.getId() + "/lost", Map.of("reason", reason));
-    }
-
-    private ResultActions markDelivered(OrderDeliveryGroup group, LocalDateTime deliveredAt, String reason) throws Exception {
-        return adminPost(ADMIN_ORDERS + "/groups/" + group.getId() + "/delivered",
-                Map.of("deliveredAt", deliveredAt.toString(), "reason", reason));
     }
 
     private ResultActions adminGet(String url) throws Exception {

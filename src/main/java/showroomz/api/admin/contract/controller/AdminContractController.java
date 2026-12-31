@@ -27,8 +27,12 @@ public class AdminContractController implements AdminContractControllerDocs {
     public PageResponse<ListItem> list(@RequestParam(defaultValue = "ALL") AdminContractTab tab,
             @RequestParam(required = false) AdminContractQueue queue, @RequestParam(required = false) String keyword,
             @RequestParam(required = false) Long marketId, @RequestParam(required = false) Long creatorId,
-            @RequestParam(defaultValue = "REVIEW_REQUESTED_ASC") AdminContractSort sort, @ModelAttribute PagingRequest paging) {
+            @RequestParam(required = false) AdminContractSort sort, @ModelAttribute PagingRequest paging) {
         if (paging.getSize() != 20 && paging.getSize() != 50) throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE);
+        if (sort == null) {   // 계약 성립 · 종료 탭은 최근 순이 기본(68 계획 · AG-24)
+            sort = tab == AdminContractTab.CONCLUDED || tab == AdminContractTab.CLOSED
+                    ? AdminContractSort.RECENT_DESC : AdminContractSort.REVIEW_REQUESTED_ASC;
+        }
         return queries.list(tab, queue, keyword, marketId, creatorId, sort, paging.toPageable(Sort.unsorted()));
     }
     @GetMapping("/summary")

@@ -249,6 +249,12 @@ public class OrderDto {
         @Schema(description = "발송 예정 고지 문구 — C9 「발송 예정일 09.29 · 공구 마감 후 3영업일 이내 발송 (주말·공휴일 제외)」의 뒷부분",
                 example = "공구 마감 후 3영업일 이내 발송 (주말·공휴일 제외)")
         private String shipDueText;
+        @Schema(description = "전체 항목 수 — 취소된 항목은 뺀다(AH-15). 주문서는 null", nullable = true, example = "3")
+        private Integer itemCount;
+        @Schema(description = "보낸 항목 수(AH-15). 주문서는 null", nullable = true, example = "2")
+        private Integer shippedItemCount;
+        @Schema(description = "송장 목록 — 상품마다 다른 송장(AH-15 · 요청서 11번). 주문서는 null", nullable = true)
+        private List<showroomz.domain.order.service.OrderShipmentService.ShipmentLine> shipments;
     }
 
     @Getter

@@ -149,7 +149,7 @@ class AdminRefundIntegrationTest extends ClaimTestSupport {
         OrderDeliveryGroup lost = shipped(prepared(paidGroup(creamVariant, 1)), "CJ", newInvoice());
         jdbc.update("UPDATE order_delivery_group SET tracking_alert = 'STALLED', last_tracking_at = ?, shipped_at = ? "
                 + "WHERE delivery_group_id = ?", LocalDateTime.now().minusDays(29), LocalDateTime.now().minusDays(30), lost.getId());
-        adminPost(ADMIN_ORDERS + "/groups/" + lost.getId() + "/lost", Map.of("reason", "택배사 분실 확인")).andExpect(status().isOk());
+        legacyLost(lost.getId()); // 옛 운영자 분실 판정 데이터(68 AH-7로 API 삭제)
         long lostTask = taskIdOfSource("LOST_IN_TRANSIT");
         assertThat(ids(adminGet(ADMIN_REFUNDS + "?tab=DONE&route=CANCEL"))).contains(lostTask);
         for (String route : List.of("RETURN", "RETURN_SHIPMENT", "OPERATOR", "EXCHANGE")) {

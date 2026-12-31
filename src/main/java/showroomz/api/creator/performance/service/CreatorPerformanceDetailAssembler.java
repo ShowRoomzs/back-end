@@ -55,6 +55,7 @@ public class CreatorPerformanceDetailAssembler {
     private final SettlementAdjustmentReader adjustmentReader;
     private final GroupBuyThreadGateway threadGateway;
     private final SettlementPayoutRepository payoutRepository;
+    private final showroomz.domain.settlement.service.WithholdingRateSchedule withholdingRates;
 
     public CreatorPerformanceDto.Detail assemble(GroupBuy groupBuy, Creator creator, PerformanceDetailFacts d) {
         PerformanceFacts f = d.facts();
@@ -224,7 +225,7 @@ public class CreatorPerformanceDetailAssembler {
                 Percent.oneDecimal(followerVisitors, t.visitorCount()), estimated);
     }
 
-    private static CreatorPerformanceDto.Reward reward(PerformanceFacts f, RewardStage stage,
+    private CreatorPerformanceDto.Reward reward(PerformanceFacts f, RewardStage stage,
                                                       CreatorPerformanceStatus status, Settlement s,
                                                       AdjustmentSummary adjustment, boolean agreed, long originalReward,
                                                       Long finalReward, Long totalReward, Creator creator,
@@ -244,7 +245,10 @@ public class CreatorPerformanceDetailAssembler {
         CreatorBusinessType type = s != null ? s.getCreatorBusinessType()
                 : creator.getBusinessType() != null ? creator.getBusinessType() : CreatorBusinessType.INDIVIDUAL;
         String note = type == CreatorBusinessType.BUSINESS ? "사업자 · 부가세 포함 금액"
-                : "비사업자 · 3.3% 원천징수는 SHOWROOMZ가 신고";
+                : "비사업자 · 원천징수 %s · 신고는 브랜드".formatted(s != null
+                        ? showroomz.domain.settlement.service.WithholdingRateSchedule.label(
+                                s.getWithholdingIncomeRate().add(s.getWithholdingLocalRate()))
+                        : withholdingRates.labelOn(showroomz.global.utils.KstDates.today()));
         CreatorPerformanceDto.Payout payout = new CreatorPerformanceDto.Payout(type,
                 stage == RewardStage.CONFIRMED ? s.getCreatorPayoutAmount() : null, note, paidAt);
 

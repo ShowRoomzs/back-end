@@ -104,6 +104,8 @@ public class AdminGroupBuyDetailAssembler {
     private final showroomz.domain.connection.service.OperatorChannelService operatorChannelService;
     private final showroomz.domain.message.repository.MessageRepository messageRepository;
     private final showroomz.domain.settlement.repository.SettlementRepository settlementRepository;
+    private final showroomz.domain.contract.repository.ContractTerminationRequestRepository terminationRequests;
+    private final showroomz.api.admin.common.AdminOperatorResolver operatorResolver;
 
     public AdminGroupBuyDetailResponse assemble(GroupBuy groupBuy, Navigation navigation) {
         LocalDateTime now = LocalDateTime.now();
@@ -138,7 +140,25 @@ public class AdminGroupBuyDetailAssembler {
                 permissionPolicy.evaluate(facts, now),
                 history(groupBuy, history, revisions),
                 navigation,
-                SanctionHoldView.forAdmin(groupBuy));
+                SanctionHoldView.forAdmin(groupBuy),
+                contractTermination(contract));
+    }
+
+    /** 계약 해지 요청 카드(68 계획 · AG-12) — 마지막 요청 하나. */
+    private AdminGroupBuyDetailResponse.ContractTermination contractTermination(Contract contract) {
+        return terminationRequests.findFirstByContract_IdOrderByRequestedAtDescIdDesc(contract.getId()).map(r -> {
+            boolean pending = r.isPending();
+            boolean handled = r.getStatus() == showroomz.domain.contract.type.ContractTerminationRequestStatus.HANDLED;
+            String requesterName = r.getRequesterType() == showroomz.domain.contract.type.ContractActorType.SELLER
+                    ? contract.getMarket().getMarketName()
+                    : contract.getCreator() == null ? null : contract.getCreator().getShowroomName();
+            return new AdminGroupBuyDetailResponse.ContractTermination(r.getStatus().name(), r.getRequesterType().name(),
+                    requesterName, r.getReasonCode().getLabel(), r.getMemo(), r.getRequestedAt(),
+                    pending ? duePolicy.terminationDueAt(r.getRequestedAt(), contract.getGroupBuyStartAt()) : null,
+                    handled ? r.getClosedAt() : null,
+                    r.getClosedBy() == null ? null : operatorResolver.namesOf(List.of(r.getClosedBy())).get(r.getClosedBy()),
+                    "/admin/contracts/" + contract.getId());
+        }).orElse(null);
     }
 
     private Summary summary(GroupBuy groupBuy, Contract contract) {

@@ -59,6 +59,30 @@ public class AdminDuePolicy {
                 LocalDateTime.ofInstant(brandEditedAt, ZoneId.systemDefault()), PRODUCT_REVIEW_DAYS);
     }
 
+    /**
+     * 환불 기한(68 계획 · AH-31 · AH-5) — 환불 대기로 만든 날 + 3영업일. 교환을 환불로 바꾼 건은 바꾼 날, 결제액을 넘는 계좌 송금은 환불계좌를
+     * 등록한 날이 기산점이다(호출자가 넘긴다).
+     */
+    public LocalDateTime refundDueAt(LocalDateTime basis) {
+        return reviewDueAt(basis);
+    }
+
+    /** 지연배상 연 이율(전자상거래법 시행령 제21조의3 — 연 15%). */
+    public static final java.math.BigDecimal DELAY_COMPENSATION_RATE = new java.math.BigDecimal("0.15");
+
+    /**
+     * 지연배상금(AH-5) — 환불액 × 연 15% × 늦은 날수 ÷ 365, 원 미만 올림. 늦은 날수 = 기한 다음 날부터 환불한 날(아직이면 오늘)까지.
+     * 기한 안이면 0.
+     */
+    public static long delayCompensation(long amount, LocalDateTime dueAt, LocalDateTime refundedAtOrNow) {
+        if (amount <= 0 || dueAt == null || refundedAtOrNow == null || !refundedAtOrNow.isAfter(dueAt)) {
+            return 0;
+        }
+        long days = Math.max(1, java.time.temporal.ChronoUnit.DAYS.between(dueAt.toLocalDate(), refundedAtOrNow.toLocalDate()));
+        return java.math.BigDecimal.valueOf(amount).multiply(DELAY_COMPENSATION_RATE).multiply(java.math.BigDecimal.valueOf(days))
+                .divide(java.math.BigDecimal.valueOf(365), 0, java.math.RoundingMode.CEILING).longValue();
+    }
+
     /** 기한이 지났는가 — 기한이 없으면 false. */
     public static boolean isOverdue(LocalDateTime dueAt, LocalDateTime now) {
         return dueAt != null && dueAt.isBefore(now);

@@ -155,7 +155,7 @@ public class AdminUserDetailAssembler {
                     AdminMemberMasker.age(user.getBirthday(), KstDates.today(now)), gender, genderLabel(gender), null,
                     AdminMemberMasker.formatPhone(user.getPhoneNumber()), null, firstVerifiedAt, renewedAt);
         }
-        return new AdminUserDto.Identity(false, false, AdminMemberMasker.maskName(user.getName()),
+        return new AdminUserDto.Identity(false, false, user.getName(), // 이름은 가리지 않는다(AF-2)
                 AdminMemberMasker.maskBirthdayYearOnly(user.getBirthday()), null, gender, genderLabel(gender), null,
                 AdminMemberMasker.maskPhone(user.getPhoneNumber()), null, firstVerifiedAt, renewedAt);
     }

@@ -63,6 +63,13 @@ public class IdentityVerificationService {
 
     @Transactional
     public IdentityVerificationStartResponse start(String username, IdentityVerificationPurpose purpose, LocalDateTime now) {
+        return start(username, purpose, null, now);
+    }
+
+    /** {@code origin} = STUDIO 면 완료할 때 만 19세 미만을 닫는다(AF-61). */
+    @Transactional
+    public IdentityVerificationStartResponse start(String username, IdentityVerificationPurpose purpose, String origin,
+                                                   LocalDateTime now) {
         Users user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
         if (purpose == IdentityVerificationPurpose.SIGNUP && user.getRoleType() != RoleType.GUEST) {
@@ -82,6 +89,7 @@ public class IdentityVerificationService {
                 .orElseGet(() -> verificationRepository.save(IdentityVerification.ready(
                         IdentityVerificationIdGenerator.next(), user.getId(), purpose, gateway.channelKey(),
                         now, now.plusMinutes(properties.getIdentity().getTtlMinutes()))));
+        row.markOrigin(origin);
         if (gateway instanceof FakeIdentityGateway fake) {
             fake.bind(row.getId(), username);
         }
@@ -137,6 +145,11 @@ public class IdentityVerificationService {
             row.failed(IdentityFailReason.UNDER_MIN_AGE, null, null, result.pgTxId());
             throw new BusinessException(ErrorCode.UNDER_MIN_AGE);
         }
+        // 쇼룸 스튜디오에서 온 가입은 만 19세 미만도 같은 방법으로 닫는다(AF-61 · 결정 7-65)
+        if (row.fromStudio() && isUnderAge(c.birthDate(), KstDates.today(now), CREATOR_MIN_AGE)) {
+            row.failed(IdentityFailReason.UNDER_CREATOR_AGE, null, null, result.pgTxId());
+            throw new BusinessException(ErrorCode.CREATOR_APPLICATION_UNDER_AGE);
+        }
         // ⑥ DI — KCP 는 항상 준다. 비면 설정 오류(0-5)
         if (c.di() == null || c.di().isBlank()) {
             log.error("본인인증 응답에 DI 가 없습니다 — KCP 채널 설정을 확인하세요. id: {}", identityVerificationId);
@@ -187,6 +200,7 @@ public class IdentityVerificationService {
         }
         return switch (reason) {
             case UNDER_MIN_AGE -> ErrorCode.UNDER_MIN_AGE;
+            case UNDER_CREATOR_AGE -> ErrorCode.CREATOR_APPLICATION_UNDER_AGE;
             case DUPLICATE_IDENTITY -> ErrorCode.IDENTITY_ALREADY_REGISTERED;
             case NOT_COMPLETED -> ErrorCode.IDENTITY_VERIFICATION_EXPIRED;
             case PG_FAILED, DI_MISSING -> ErrorCode.IDENTITY_VERIFICATION_FAILED;
@@ -242,11 +256,18 @@ public class IdentityVerificationService {
      * (인증 단계에서 이미 걸러진 값이므로).
      */
     public static boolean isUnderMinAge(String birthDate, LocalDate today) {
+        return isUnderAge(birthDate, today, MIN_AGE);
+    }
+
+    /** 크리에이터 신청 최소 연령(만 19세 · AF-61). */
+    static final int CREATOR_MIN_AGE = 19;
+
+    static boolean isUnderAge(String birthDate, LocalDate today, int minAge) {
         if (birthDate == null || birthDate.isEmpty()) {
             return false;
         }
         try {
-            return Period.between(LocalDate.parse(birthDate), today).getYears() < MIN_AGE;
+            return Period.between(LocalDate.parse(birthDate), today).getYears() < minAge;
         } catch (DateTimeParseException e) {
             return false;
         }

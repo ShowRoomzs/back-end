@@ -59,7 +59,7 @@ class SellerContractScreenSpecIntegrationTest extends SellerContractTestSupport 
         saveOk(contractId, validForm(0L));
         detail(contractId)
                 .andExpect(jsonPath("$.settlement.withholdingType").value("WITHHOLDING_3_3"))
-                .andExpect(jsonPath("$.settlement.withholdingLabel").value("원천징수 3.3%"));
+                .andExpect(jsonPath("$.settlement.withholdingLabel").value("원천징수 " + new showroomz.domain.settlement.service.WithholdingRateSchedule(new showroomz.global.config.properties.SettlementProperties()).labelOn(showroomz.global.utils.KstDates.today())));
 
         // 사업자 상대면 원천징수가 아니라 세금계산서 발행으로 바뀐다(§25-5-6).
         Creator business = createConnectedCreator("코스메_하늘", "haneul", CreatorBusinessType.BUSINESS);

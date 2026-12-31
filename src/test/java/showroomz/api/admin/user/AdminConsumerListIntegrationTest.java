@@ -105,7 +105,7 @@ class AdminConsumerListIntegrationTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.content.length()").value(1))
                 .andExpect(jsonPath("$.content[0].memberNo").value("CST-" + hong.getId()))
                 .andExpect(jsonPath("$.content[0].nickname").value("홍길동"))
-                .andExpect(jsonPath("$.content[0].maskedName").value("홍*동"))
+                .andExpect(jsonPath("$.content[0].maskedName").value("홍길동"))
                 .andExpect(jsonPath("$.content[0].maskedPhone").value("010-****-1234"))
                 // 원본 필드는 응답 스키마에 아예 없다
                 .andExpect(jsonPath("$.content[0].name").doesNotExist())

@@ -27,8 +27,13 @@ class SettlementPropertiesBindingTest {
         assertThat(properties.getPgFeeRate()).isEqualByComparingTo("0.03");
         assertThat(properties.getPlatformFeeRate()).isEqualByComparingTo("0");
         assertThat(properties.getRewardVatRate()).isEqualByComparingTo("0.10");
-        assertThat(properties.getWithholdingIncomeRate()).isEqualByComparingTo("0.03");
-        assertThat(properties.getWithholdingLocalRate()).isEqualByComparingTo("0.003");
+        // 원천징수 세율표(AI-29) — 2027-01-01 지급분부터 2.2%
+        assertThat(properties.getWithholdingRates()).hasSize(2);
+        assertThat(properties.getWithholdingRates().get(0).getIncome()).isEqualByComparingTo("0.03");
+        assertThat(properties.getWithholdingRates().get(0).getLocal()).isEqualByComparingTo("0.003");
+        assertThat(properties.getWithholdingRates().get(1).getFrom()).isEqualTo(java.time.LocalDate.of(2027, 1, 1));
+        assertThat(properties.getWithholdingRates().get(1).getIncome()).isEqualByComparingTo("0.02");
+        assertThat(properties.getWithholdingRates().get(1).getLocal()).isEqualByComparingTo("0.002");
         assertThat(properties.getPayout().getMode()).isEqualTo(SettlementProperties.PayoutMode.SIMULATED);
         assertThat(properties.getAdjustment().getDeadlineBusinessDays()).isEqualTo(10);
         assertThat(properties.getAdjustment().getDeadlineTime()).isEqualTo(LocalTime.of(23, 59, 59));
