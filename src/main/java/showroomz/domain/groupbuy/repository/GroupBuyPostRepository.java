@@ -34,6 +34,11 @@ public interface GroupBuyPostRepository extends JpaRepository<GroupBuyPost, Long
     @Query("SELECT gp FROM GroupBuyPost gp JOIN FETCH gp.groupBuy g JOIN FETCH g.market WHERE gp.postId IN :postIds")
     List<GroupBuyPost> findCardsByPostIds(@Param("postIds") Collection<Long> postIds);
 
+    /** 어드민 게시물 모니터링(68 계획 · AJ-38) — 공구명(계약 제목) · 브랜드까지 한 번에 읽는다. */
+    @Query("SELECT gp FROM GroupBuyPost gp JOIN FETCH gp.groupBuy g JOIN FETCH g.market JOIN FETCH g.contract "
+            + "WHERE gp.postId IN :postIds")
+    List<GroupBuyPost> findMonitoringByPostIds(@Param("postIds") Collection<Long> postIds);
+
     /** 목록의 게시물 상태 열 — 페이지 단위로 한 번에 모은다(설계서 4-2 N+1 주의). */
     @Query("SELECT gp FROM GroupBuyPost gp WHERE gp.groupBuy.id IN :groupBuyIds")
     List<GroupBuyPost> findByGroupBuyIds(@Param("groupBuyIds") Collection<Long> groupBuyIds);

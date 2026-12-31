@@ -313,6 +313,31 @@ public interface SettlementPayoutRepository extends JpaRepository<SettlementPayo
             + "AND p.payee <> showroomz.domain.settlement.type.SettlementPayee.PLATFORM")
     long sumScheduledDue(@Param("target") LocalDate target);
 
+    /** 지급 실패 정산의 실패 행(68 계획 · AI-24 처리할 일) — 정산 상태가 지급 실패일 때만 다시 보낼 수 있다. */
+    @Query("SELECT p FROM SettlementPayout p, Settlement s WHERE s.id = p.settlementId "
+            + "AND s.status = showroomz.domain.settlement.type.SettlementStatus.PAYOUT_FAILED "
+            + "AND p.status = showroomz.domain.settlement.type.PayoutStatus.FAILED ORDER BY p.failedAt ASC, p.id ASC")
+    List<SettlementPayout> findFailedOfFailedSettlements();
+
+    /**
+     * 계좌가 바뀌었다(68 계획 · AI-4 · AI-26) — 그 브랜드 몫의 실패 행은 다시 보내기 횟수와 기한을 처음부터 센다. 승인 트랜잭션이 들고 있는
+     * 엔티티가 떨어지지 않게 영속성 컨텍스트는 비우지 않는다.
+     */
+    @Modifying(flushAutomatically = true)
+    @Query("UPDATE SettlementPayout p SET p.attempt = 0, p.accountChangedAt = :now "
+            + "WHERE p.payee = showroomz.domain.settlement.type.SettlementPayee.BRAND "
+            + "AND p.status = showroomz.domain.settlement.type.PayoutStatus.FAILED "
+            + "AND p.settlementId IN (SELECT s.id FROM Settlement s WHERE s.market.id = :marketId)")
+    int restartFailedOfBrand(@Param("marketId") Long marketId, @Param("now") LocalDateTime now);
+
+    /** {@link #restartFailedOfBrand}의 인플루언서 몫. */
+    @Modifying(flushAutomatically = true)
+    @Query("UPDATE SettlementPayout p SET p.attempt = 0, p.accountChangedAt = :now "
+            + "WHERE p.payee = showroomz.domain.settlement.type.SettlementPayee.CREATOR "
+            + "AND p.status = showroomz.domain.settlement.type.PayoutStatus.FAILED "
+            + "AND p.settlementId IN (SELECT s.id FROM Settlement s WHERE s.creator.id = :creatorId)")
+    int restartFailedOfCreator(@Param("creatorId") Long creatorId, @Param("now") LocalDateTime now);
+
     /**
      * 재지급(7-5 M3) — FAILED → SCHEDULED(오늘) · 횟수 + 1 · 계좌 재스냅샷(현재 회원 정보면 새 값 · 이전 계좌면 그대로).
      * 금액은 손대지 않는다.

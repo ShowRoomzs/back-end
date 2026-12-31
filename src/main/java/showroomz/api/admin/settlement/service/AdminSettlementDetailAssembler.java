@@ -55,6 +55,7 @@ public class AdminSettlementDetailAssembler {
             java.util.EnumSet.of(showroomz.domain.order.type.ClaimChargeStatus.PAID,
                     showroomz.domain.order.type.ClaimChargeStatus.DEDUCTED);
 
+    private final showroomz.domain.settlement.repository.SettlementClawbackRepository clawbackRepository;
     private final SettlementItemRepository itemRepository;
     private final SettlementHistoryRepository historyRepository;
     private final SettlementPartyViews views;
@@ -398,10 +399,22 @@ public class AdminSettlementDetailAssembler {
                 d.getVerifiedAt(), d.getRejectReason() == null ? null : d.getRejectReason().name(),
                 // 원천징수영수증은 발급일 · 금액만 — 파일 이름도 내리지 않아 [보기]가 생기지 않는다(AI-34 ①).
                 d.rejectReasonText(), d.getType() == TaxDocumentType.WITHHOLDING_RECEIPT ? null : d.getFileName(),
-                new AdminSettlementDto.TaxDocumentActions(canVerify(d), canRegister(d)),
+                new AdminSettlementDto.TaxDocumentActions(canVerify(d), canRegister(d), d.isSubmitOverdue(today)),
                 recipientOf(s, d),
                 issueMethodOf(d.getType()), d.getVerifiedBy() == null ? null : verifiers.get(d.getVerifiedBy()),
-                d.isSubmitOverdue(today))).toList();
+                d.isSubmitOverdue(today), d.getReceiptRequestedAt(), creditBasis(d, documents))).toList();
+    }
+
+    /** 수정세금계산서의 근거(68 계획 · AI-25) — 처음 세금계산서의 승인번호 · 작성일과 환불. 다른 서류면 null. */
+    private AdminSettlementDto.CreditBasis creditBasis(SettlementTaxDocument d, List<SettlementTaxDocument> documents) {
+        if (d.getType() != TaxDocumentType.BRAND_TAX_INVOICE_CREDIT || d.getClawbackId() == null) {
+            return null;
+        }
+        SettlementTaxDocument original = documents.stream().filter(o -> o.getType() == TaxDocumentType.BRAND_TAX_INVOICE)
+                .findFirst().orElse(null);
+        return clawbackRepository.findById(d.getClawbackId()).map(c -> new AdminSettlementDto.CreditBasis(
+                original == null ? null : original.getApprovalNumber(), original == null ? null : original.getIssuedDate(),
+                c.getClawbackNumber(), showroomz.global.utils.KstDates.toKstDate(c.getCreatedAt()), c.getRefundAmount())).orElse(null);
     }
 
     /** 발행 방식(통합 요청 C10) — 원천징수영수증만 시스템이 만든다. 세금계산서는 사람이 발행하고 승인번호를 등록한다. */

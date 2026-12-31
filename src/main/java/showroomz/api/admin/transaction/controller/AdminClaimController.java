@@ -40,6 +40,7 @@ public class AdminClaimController implements AdminClaimControllerDocs {
     @Override
     @GetMapping
     public ResponseEntity<PageResponse<AdminTransactionDto.ClaimListItem>> getClaims(
+            @AuthenticationPrincipal UserPrincipal principal,
             @RequestParam(value = "marketId", required = false) Long marketId,
             @RequestParam(value = "tab", defaultValue = "ALL") ClaimTab tab,
             @RequestParam(value = "types", required = false) Set<ClaimType> types,
@@ -52,16 +53,30 @@ public class AdminClaimController implements AdminClaimControllerDocs {
             @RequestParam(value = "sort", required = false) ClaimSort sort,
             @RequestParam(value = "userId", required = false) Long userId,
             @RequestParam(value = "openOnly", defaultValue = "false") boolean openOnly,
+            @RequestParam(value = "q", required = false) String q,
             @ModelAttribute PagingRequest pagingRequest) {
         return ResponseEntity.ok(claimService.getClaims(marketId, tab, types, reason, from, to, keyword, marketName,
-                consumerName, sort, userId, openOnly, pagingRequest));
+                consumerName, sort, userId, openOnly, q, AdminOrderController.operatorId(principal), pagingRequest));
     }
 
     @Override
     @GetMapping("/summary")
     public ResponseEntity<AdminTransactionDto.ClaimSummary> getSummary(
-            @RequestParam(value = "marketId", required = false) Long marketId) {
-        return ResponseEntity.ok(claimService.getSummary(marketId));
+            @RequestParam(value = "marketId", required = false) Long marketId,
+            @RequestParam(value = "types", required = false) Set<ClaimType> types,
+            @RequestParam(value = "reason", required = false) ClaimReason reason,
+            @RequestParam(value = "from", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(value = "to", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return ResponseEntity.ok(claimService.getSummary(marketId, types, reason, from, to));
+    }
+
+    @Override
+    @GetMapping("/todo")
+    public ResponseEntity<PageResponse<AdminTransactionDto.ClaimTodo>> getTodos(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam(value = "sort", required = false) ClaimSort sort,
+            @ModelAttribute PagingRequest pagingRequest) {
+        return ResponseEntity.ok(claimService.getTodos(sort, AdminOrderController.operatorId(principal), pagingRequest));
     }
 
     @Override

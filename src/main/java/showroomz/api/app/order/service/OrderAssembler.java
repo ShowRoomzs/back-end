@@ -185,12 +185,14 @@ public class OrderAssembler {
     private List<UserOrderDto.ItemRow> toItemRows(Order order, List<OrderProduct> products, boolean cancellable) {
         List<Long> orderIds = List.of(order.getId());
         boolean paid = order.getPaidAt() != null;
+        List<showroomz.domain.order.entity.OrderShipment> shipments = shipmentService.shipmentsOf(products);
         UserOrderItemAssembler.Context context = UserOrderItemAssembler.Context.of(
                 paid ? cancelRequestRepository.findOpenOrRejectedByOrderIds(orderIds) : List.of(),
                 paid ? new HashSet<>(refundTaskRepository.findPendingGroupIdsByOrderIds(orderIds)) : Set.of(),
                 cancellable ? Set.of(order.getId()) : Set.of())
+                .withShipments(shipments)
                 .withClaims(paid ? claimLoader.load(products) : UserOrderClaimContext.EMPTY)
-                .withExchangeUnavailable(exchangeUnavailable(products));
+                .withExchangeUnavailable(exchangeUnavailable(products, shipments));
         return products.stream()
                 .map(product -> itemAssembler.toRow(product, context, UserOrderItemAssembler.View.DETAIL))
                 .toList();
@@ -201,14 +203,19 @@ public class OrderAssembler {
      * 없다. 신청 API 의 재고 판정과 같은 곳({@link ClaimExchangeOptionReader})을 읽는다. 상세에서만 본다 — 목록은
      * [반품 · 교환] 하나라 필요 없다. 버튼이 꺼져 있는 동안에는 조회하지 않는다.
      */
-    private Set<Long> exchangeUnavailable(List<OrderProduct> products) {
+    private Set<Long> exchangeUnavailable(List<OrderProduct> products,
+                                          List<showroomz.domain.order.entity.OrderShipment> shipments) {
         if (!itemAssembler.isEnabled(UserOrderAction.EXCHANGE_REQUEST)) {
             return Set.of();
         }
+        // 먼저 도착한 상품도 교환을 신청할 수 있다(68 계획 · AH-15 14번).
+        Set<Long> arrivedShipmentIds = shipments.stream().filter(showroomz.domain.order.entity.OrderShipment::isDelivered)
+                .map(showroomz.domain.order.entity.OrderShipment::getId).collect(java.util.stream.Collectors.toSet());
         Set<Long> unavailable = new HashSet<>();
         for (OrderProduct product : products) {
             if (product.getStatus() == OrderProductStatus.PAID && product.getDeliveryGroup() != null
-                    && product.getDeliveryGroup().getFulfillmentStatus() == FulfillmentStatus.DELIVERED
+                    && (product.getDeliveryGroup().getFulfillmentStatus() == FulfillmentStatus.DELIVERED
+                    || product.getShipmentId() != null && arrivedShipmentIds.contains(product.getShipmentId()))
                     && !exchangeOptionReader.hasAvailableOption(product)) {
                 unavailable.add(product.getId());
             }

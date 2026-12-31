@@ -122,7 +122,7 @@ class AdminHomeDetailIntegrationTest extends SettlementTestSupport {
         JsonNode todo = json(adminGet(HOME).andExpect(status().isOk())).get("todo");
         List<JsonNode> rows = rowsOf(todo, "TAX_INVOICE_ISSUE");
         assertThat(rows).extracting(r -> r.get("urgency").asText()).containsExactly("OVERDUE", "DUE_SOON", "WAITING");
-        assertThat(rows.get(0).get("title").asText()).startsWith("수수료 세금계산서 발행 · STL-");
+        assertThat(rows.get(0).get("title").asText()).startsWith("수수료 세금계산서 등록 · STL-");
         assertThat(rows.get(1).get("dueText").asText()).isEqualTo("마감 " + businessCalendar.addBusinessDays(today, 2).format(MD));
         assertThat(rows.get(2).get("count").asLong()).isEqualTo(1);
         // 55 계획서 A3 — 대기 행이 대표하는 문서(여유 공구 1건)의 브랜드 수 · 가장 빠른 마감
@@ -237,7 +237,8 @@ class AdminHomeDetailIntegrationTest extends SettlementTestSupport {
         jdbc.update("UPDATE order_delivery_group SET tracking_alert = 'STALLED', last_tracking_at = ? "
                 + "WHERE delivery_group_id = ?", LocalDateTime.now().minusDays(8), stalled.getId());
         OrderDeliveryGroup late = purchase(creamVariant, 1).group();
-        jdbc.update("UPDATE order_delivery_group SET ship_due_at = ? WHERE delivery_group_id = ?",
+        // 자동 알림 3회 뒤부터 할 일이다(68 AH-18 ②)
+        jdbc.update("UPDATE order_delivery_group SET ship_due_at = ?, overdue_notice_count = 3 WHERE delivery_group_id = ?",
                 LocalDateTime.now().minusDays(2), late.getId());
         seedChangeRequest("CR-BRAND-1", "BRAND", "BUSINESS_INFO", brand.marketId(), null);
         seedChangeRequest("CR-BRAND-2", "BRAND", "SETTLEMENT_ACCOUNT", brand.marketId(), null);
@@ -246,7 +247,7 @@ class AdminHomeDetailIntegrationTest extends SettlementTestSupport {
         JsonNode todo = json(adminGet(HOME).andExpect(status().isOk())).get("todo");
         // 68 AH-18 — 배송 이상은 할 일에서 빠지고, 처리 지연은 「주문 처리 지연 확인」으로
         assertThat(rowsOf(todo, "DELIVERY_EXCEPTION")).isEmpty();
-        assertThat(rowsOf(todo, "ORDER_PROCESSING_DELAY").get(0).get("detail").asText()).isEqualTo("발송 기한 경과 1");
+        assertThat(rowsOf(todo, "ORDER_PROCESSING_DELAY").get(0).get("detail").asText()).isEqualTo("발송 기한 지남 1");
         JsonNode changeRequest = rowsOf(todo, "CHANGE_REQUEST").get(0);
         assertThat(changeRequest.get("count").asLong()).isEqualTo(3);
         assertThat(changeRequest.get("detail").asText()).isEqualTo("브랜드 2 · 인플루언서 1");
@@ -373,7 +374,7 @@ class AdminHomeDetailIntegrationTest extends SettlementTestSupport {
         // 처리 지연 — 발송 기한이 2일 · 1시간 전에 지난 2건 → 오래된 쪽
         OrderDeliveryGroup lateOld = purchase(creamVariant, 1).group();
         OrderDeliveryGroup lateNew = purchase(creamVariant, 1).group();
-        jdbc.update("UPDATE order_delivery_group SET ship_due_at = ? WHERE delivery_group_id = ?", now.minusDays(2),
+        jdbc.update("UPDATE order_delivery_group SET ship_due_at = ?, overdue_notice_count = 3 WHERE delivery_group_id = ?", now.minusDays(2),
                 lateOld.getId());
         jdbc.update("UPDATE order_delivery_group SET ship_due_at = ? WHERE delivery_group_id = ?", now.minusHours(1),
                 lateNew.getId());
@@ -428,7 +429,7 @@ class AdminHomeDetailIntegrationTest extends SettlementTestSupport {
         // 처리 지연 — 발송 기한 2일 5시간 전 · 1시간 전
         OrderDeliveryGroup lateOld = purchase(creamVariant, 1).group();
         OrderDeliveryGroup lateNew = purchase(creamVariant, 1).group();
-        jdbc.update("UPDATE order_delivery_group SET ship_due_at = ? WHERE delivery_group_id = ?",
+        jdbc.update("UPDATE order_delivery_group SET ship_due_at = ?, overdue_notice_count = 3 WHERE delivery_group_id = ?",
                 now.minusDays(2).minusHours(5), lateOld.getId());
         jdbc.update("UPDATE order_delivery_group SET ship_due_at = ? WHERE delivery_group_id = ?", now.minusHours(1),
                 lateNew.getId());
@@ -516,7 +517,7 @@ class AdminHomeDetailIntegrationTest extends SettlementTestSupport {
         failPayout(failed, "CREATOR", now.minusDays(4), "예금주 불일치");
 
         JsonNode row = rowsOf(json(adminGet(HOME).andExpect(status().isOk())).get("todo"), "PAYOUT_FAILED").get(0);
-        assertThat(row.get("title").asText()).isEqualTo("재지급 · " + failed.getSettlementNumber());
+        assertThat(row.get("title").asText()).isEqualTo("지급 실패 · " + failed.getSettlementNumber());
         assertThat(row.get("detail").asText())
                 .isEqualTo("인플루언서 몫 " + String.format("%,d원", creatorShare) + " 반환 · 예금주 불일치");
         assertThat(row.get("ageText").asText()).isEqualTo("4일 경과");

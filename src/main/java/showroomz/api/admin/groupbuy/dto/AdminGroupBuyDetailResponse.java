@@ -64,11 +64,11 @@ public record AdminGroupBuyDetailResponse(
     @Schema(name = "AdminGroupBuyContractTermination", description = "계약 해지 요청 카드 — 요청일 · 사유 · 계약 링크")
     public record ContractTermination(
             @Schema(description = "PENDING(처리 대기) · HANDLED(해지함) · REJECTED(반려)", example = "PENDING") String status,
-            @Schema(description = "요청한 쪽 — SELLER · CREATOR", example = "SELLER") String requesterType,
-            @Schema(description = "요청한 쪽 이름", example = "글로우랩") String requesterName,
+            @Schema(description = "요청한 쪽 — SELLER · CREATOR. 요청 없이 운영팀이 해지했으면 null", nullable = true, example = "SELLER") String requesterType,
+            @Schema(description = "요청한 쪽 이름", nullable = true, example = "글로우랩") String requesterName,
             @Schema(description = "사유", example = "상대방 계약 위반") String reasonLabel,
             @Schema(description = "사유 메모", nullable = true) String memo,
-            @Schema(description = "요청 시각") LocalDateTime requestedAt,
+            @Schema(description = "요청 시각", nullable = true) LocalDateTime requestedAt,
             @Schema(description = "처리 기한 — 접수 + 3영업일과 공구 시작 중 빠른 쪽 · 처리 대기만", nullable = true) LocalDateTime dueAt,
             @Schema(description = "상대방 동의를 확인하고 처리한 시각 — 처리된 요청만", nullable = true) LocalDateTime consentConfirmedAt,
             @Schema(description = "처리한 운영자", nullable = true, example = "김운영") String processedByName,
@@ -241,12 +241,38 @@ public record AdminGroupBuyDetailResponse(
             int orderCount,
             long amount,
             long rewardAmount,
-            List<ItemQuantity> itemQuantities
+            List<ItemQuantity> itemQuantities,
+            @Schema(description = "판매 수량 합(68 계획 · AG-28)", example = "163") int quantity,
+            @Schema(description = "오늘 주문 수(한국 시각) — 판매 중만", nullable = true, example = "8") Long todayOrderCount,
+            @Schema(description = "날짜별 주문 수 — 판매 시작일부터 오늘 또는 끝난 날까지, 주문이 없는 날은 0") List<DailyOrders> dailyOrders,
+            @Schema(description = "상품별 판매 — 계약 상품 순서") List<ProductSales> products
     ) {
     }
 
+    @Schema(name = "AdminGroupBuyDailyOrders")
+    public record DailyOrders(java.time.LocalDate date, @Schema(example = "31") long orderCount) {
+    }
+
+    @Schema(name = "AdminGroupBuyProductSales")
+    public record ProductSales(
+            Long productId,
+            @Schema(example = "비타민 C 세럼 20ml") String productName,
+            @Schema(example = "25600") Integer groupBuyPrice,
+            @Schema(description = "판매 수량 — 취소 · 반품 반영", example = "163") int quantity,
+            @Schema(description = "계약의 최소 준비 물량", nullable = true, example = "300") Integer minQuantity,
+            @Schema(description = "판매 금액 — 주문 단가(옵션가 포함) × 수량", example = "4172800") long amount,
+            @Schema(description = "남은 재고 — 계약 옵션의 지금 재고 합(같은 상품의 다른 공구와 공유)", example = "137") int remainingStock,
+            @Schema(description = "모두 팔림 — 남은 재고가 0", example = "false") boolean soldOut) {
+    }
+
     public enum SalesBasis {
-        LIVE, SETTLED
+        /** 판매 중 · 중단 예정 */
+        LIVE,
+        /** 종료(정산 전) — 남은 주문의 취소 · 반품으로 바뀔 수 있다 */
+        ENDED,
+        /** 중단 */
+        SUSPENDED,
+        SETTLED
     }
 
     public record ItemQuantity(Long productId, int quantity) {
@@ -286,8 +312,21 @@ public record AdminGroupBuyDetailResponse(
             @Schema(description = "EARLY_CLOSE · 소진율(%)", nullable = true) Integer sellThroughRate,
             @Schema(description = "EARLY_CLOSE · 요청 후 재입고 문의", nullable = true) Long soldOutInquiriesSinceRequest,
             @Schema(description = "EARLY_CLOSE · 현재 종료 예정", nullable = true) LocalDateTime originalEndAt,
-            @Schema(description = "EARLY_CLOSE · 승인하면 누르는 시각이 종료 시각이다", nullable = true) Boolean endsImmediatelyIfApproved
+            @Schema(description = "EARLY_CLOSE · 승인하면 누르는 시각이 종료 시각이다", nullable = true) Boolean endsImmediatelyIfApproved,
+            @Schema(description = "SUSPEND · 요청 뒤 들어온 상품 문의만(68 계획 · AG-28) — `inquiries.total`은 1:1 문의를 더한 값이다", nullable = true)
+            ProductInquiries productInquiries
     ) {
+    }
+
+    @Schema(name = "AdminGroupBuyProductInquiries")
+    public record ProductInquiries(
+            @Schema(example = "9") long count,
+            @Schema(description = "최근 3건") List<ProductInquiryPreview> latest) {
+    }
+
+    @Schema(name = "AdminGroupBuyProductInquiryPreview")
+    public record ProductInquiryPreview(Long inquiryId, LocalDateTime createdAt,
+                                        @Schema(example = "세럼이 두 층으로 나뉘어 있는데 원래 이런가요?") String content) {
     }
 
     public record Inquiries(

@@ -72,14 +72,14 @@ public class OrderDeliveryTrackingScheduler {
     private void pollSecondaryShipments(LocalDateTime now) {
         long afterId = 0L;
         while (true) {
-            var targets = fulfillmentService.findSecondaryTrackingTargets(afterId, properties.getBatchSize());
+            var targets = fulfillmentService.findShipmentTrackingTargets(afterId, properties.getBatchSize());
             if (targets.isEmpty()) {
                 return;
             }
             for (var target : targets) {
                 try {
                     Optional<TrackSnapshot> snapshot = tracker.track(target.getCarrier(), target.getTrackingNumber());
-                    fulfillmentService.applySecondaryTracking(target, snapshot, now, properties.getPickupAlertHours(),
+                    fulfillmentService.applyShipmentTracking(target, snapshot, now, properties.getPickupAlertHours(),
                             properties.getStallAlertDays(), !healthRegistry.isTrackingDegraded(LocalDateTime.now()));
                 } catch (DeliveryTrackerBlockedException e) {
                     log.error("송장 추적 회차 중단 - shipmentId: {}, cause: {}", target.getId(), e.getMessage());

@@ -9,9 +9,14 @@ import lombok.NoArgsConstructor;
 import showroomz.domain.common.BaseTimeEntity;
 import showroomz.domain.message.type.MessageCardType;
 import showroomz.domain.message.type.MessageRefType;
+import showroomz.domain.message.type.MessageRequestCompletion;
+import showroomz.domain.message.type.MessageRequestType;
+import showroomz.domain.message.type.MessageTargetType;
 import showroomz.domain.message.type.MessageType;
 import showroomz.domain.message.type.ParticipantType;
 import showroomz.domain.message.type.ThreadEventCode;
+
+import java.time.LocalDateTime;
 
 /**
  * §13-10 재전송 멱등 — CLIENT_MESSAGE_ID는 FE가 발급한 UUID다. 서버는
@@ -88,6 +93,45 @@ public class Message extends BaseTimeEntity {
     @Column(name = "auto_notice", nullable = false)
     private boolean autoNotice = false;
 
+    /** 무엇에 대한 글인가(68 계획 3-17 · AJ-51) — 요청이 아니면 전부 null. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "request_type", length = 40)
+    private MessageRequestType requestType;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "target_type", length = 32)
+    private MessageTargetType targetType;
+
+    @Column(name = "target_id")
+    private Long targetId;
+
+    @Column(name = "target_name", length = 255)
+    private String targetName;
+
+    @Column(name = "target_number", length = 64)
+    private String targetNumber;
+
+    /** 이 글이 답한 요청 · 카드. */
+    @Column(name = "reply_to_message_id")
+    private Long replyToMessageId;
+
+    @Column(name = "request_completed_at")
+    private LocalDateTime requestCompletedAt;
+
+    @Column(name = "request_completed_by")
+    private Long requestCompletedBy;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "request_completion", length = 16)
+    private MessageRequestCompletion requestCompletion;
+
+    /** 관리 화면에서 처리한 결과 — 「계약을 취소함」. */
+    @Column(name = "request_result", length = 100)
+    private String requestResult;
+
+    @Column(name = "request_answer_message_id")
+    private Long requestAnswerMessageId;
+
     @Column(name = "content", columnDefinition = "TEXT")
     private String content;
 
@@ -157,6 +201,48 @@ public class Message extends BaseTimeEntity {
                 .cardPayload(cardPayload)
                 .content(text)
                 .build();
+    }
+
+    /** 요청 이름 · 대상 · 답한 글을 붙인다 — 저장하기 전에 부른다. */
+    public Message with(MessageContext context) {
+        this.requestType = context.requestType();
+        this.targetType = context.targetType();
+        this.targetId = context.targetId();
+        this.targetName = context.targetName() == null || context.targetName().length() <= 255 ? context.targetName()
+                : context.targetName().substring(0, 255);
+        this.targetNumber = context.targetNumber();
+        this.replyToMessageId = context.replyToMessageId();
+        return this;
+    }
+
+    public boolean isRequest() {
+        return this.requestType != null;
+    }
+
+    public boolean isOpenRequest() {
+        return isRequest() && this.requestCompletedAt == null;
+    }
+
+    /** 운영자가 이 요청에 답했다 — 이미 처리 · 확인으로 완료된 요청이면 답변만 잇는다. */
+    public void answerRequest(Long answerMessageId, Long operatorId, LocalDateTime now) {
+        this.requestAnswerMessageId = answerMessageId;
+        completeRequest(MessageRequestCompletion.REPLIED, operatorId, null, now);
+    }
+
+    /** 요청 완료 — 이미 완료된 요청은 그대로 둔다. */
+    public void completeRequest(MessageRequestCompletion completion, Long operatorId, String result, LocalDateTime now) {
+        if (!isOpenRequest()) {
+            return;
+        }
+        this.requestCompletion = completion;
+        this.requestCompletedAt = now;
+        this.requestCompletedBy = operatorId;
+        this.requestResult = result;
+    }
+
+    /** 할 일이 없어진 카드 — 안 읽음 수에서 뺀다. */
+    public void markNotActionable() {
+        this.actionable = false;
     }
 
     public boolean isCard() {

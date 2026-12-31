@@ -1,5 +1,7 @@
 package showroomz.api.admin.thread.docs;
 
+import showroomz.api.admin.thread.dto.AdminThreadDto.AwaitingState;
+import showroomz.api.admin.thread.dto.AdminThreadDto.ConfirmRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
@@ -45,7 +47,7 @@ public interface AdminThreadControllerDocs {
             **권한:** ADMIN
 
             모든 브랜드 · 인플루언서는 가입 시점에 운영팀 채널이 하나씩 미리 만들어집니다. 그래서 「새 대화」 버튼이 없고,
-            **메시지가 한 건도 없는 채널도 목록에 나옵니다**(맨 아래, `lastMessageAt = null`). 상대를 찾는 방법은 검색입니다.
+            대화가 없던 상대를 찾는 방법은 검색입니다(`lastMessageAt = null`).
 
             **탭 `tab`** — 필수. 없거나 아래 외의 값이면 400입니다.
 
@@ -70,13 +72,14 @@ public interface AdminThreadControllerDocs {
             - **회원번호 검색:** 그 탭의 접두사(`BRD-` · `INF-`, 대소문자 무시)로 시작하면 이름 검색을 하지 않고 회원번호로만 찾습니다.
               접두사 뒤가 숫자가 아니면(`BRD-abc`) **전체 목록이 아니라 0건**입니다. 다른 탭의 접두사(`BRAND` 탭에 `INF-3021`)는 이름 검색으로 처리됩니다.
 
-            **정렬** — **「소명 미확인」 채널이 맨 위에 고정**되고(`appealUnconfirmed = true`), 그 안팎은 최근 메시지 시각 내림차순입니다.
-            메시지가 없는 채널은 맨 뒤입니다. 「소명 미확인」은 아래를 모두 만족하는 채널입니다(55 계획서 A8).
-            - 회원에게 열린 정지가 있다(회원 상세에서 정지하면 이 채널에 「계정 정지」 카드가 붙는다)
-            - 그 정지 카드 **뒤에** 회원이 보낸 **말풍선**이 있다 — 회원 쪽 시스템 카드(재발송 요청 등)는 세지 않는다
-            - 그 말풍선을 운영팀이 아직 읽지 않았다(운영팀 공용 읽음 위치 — 누가 읽든 함께 풀린다)
+            **「답할 것」(68 계획 AJ-50)** — `awaiting = true`인 채널입니다. 답하지 않은 요청이 있거나, 사람이 쓴 마지막 글이 상대 글이면 들어갑니다.
+            자동 카드 · 자동 안내는 보지 않습니다.
+            - `awaitingSince` = 기다리기 시작한 시각 · `awaitingRequest` = 가장 오래 기다린 요청(있으면 미리보기를 「{label} · {targetName}」으로)
+            - 요청은 **답변(`replyToMessageId`) · 관리 화면에서 처리 · [확인 완료]** 로만 빠집니다. 운영자가 그냥 보낸 글로는 빠지지 않습니다.
 
-            채널을 읽거나(`POST /read`) 정지를 해제하면 고정이 풀립니다. 정지 카드보다 먼저 온 메시지는 소명이 아니라 고정하지 않습니다.
+            **정렬** — 「답할 것」(오래 기다린 순) → 최근 메시지순. **메시지가 하나도 없는 채널은 검색할 때만 나옵니다.**
+
+            `appealUnconfirmed`(「소명 미확인」 · 정지 카드 뒤에 온 회원의 말풍선을 아직 읽지 않음)는 표시용입니다 — 정렬에는 쓰지 않습니다.
 
             **페이징** — `page`(1부터, 기본 1) · `size`(기본 20).
 
@@ -89,14 +92,14 @@ public interface AdminThreadControllerDocs {
             - `unreadCount`: **운영팀 공용** 안 읽은 수입니다. 어느 운영자가 읽든 모두에게서 함께 줄어듭니다.
             - `memberStatus`: `ACTIVE` · `DORMANT` · `SUSPENDED` · `WITHDRAWN`. 인플루언서의 `NORMAL`은 `ACTIVE`로 맞춰 내립니다.
             - `writable = false`(탈퇴 회원)면 열람만 됩니다. 입력창 · 첨부 버튼을 닫습니다. **정지 회원은 쓸 수 있습니다** — 정지 사유를 이 채널에서 설명해야 하기 때문입니다.
-            - `appealUnconfirmed = true`면 보조 줄에 「소명 미확인」 경고 배지를 붙입니다(정렬 참고). 이슈 탭은 항상 false입니다.
+            - `appealUnconfirmed = true`면 보조 줄에 「소명 미확인」 경고 배지를 붙입니다. 이슈 탭은 항상 false입니다.
 
             **갱신** — 실시간 푸시가 없습니다. 탭 전환 · 검색 · 메시지 전송 후 다시 조회합니다.
             """)
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "채널 목록과 페이지 정보",
                     content = @Content(schema = @Schema(implementation = PageResponse.class), examples = {
-                            @ExampleObject(name = "브랜드 탭", summary = "소명 미확인(맨 위 고정) · 안 읽음 2 · 정지 회원(쓰기 가능) · 메시지 없는 채널(맨 아래)", value = LIST_BRAND),
+                            @ExampleObject(name = "브랜드 탭", summary = "안 읽음 2 · 정지 회원(쓰기 가능) · 메시지 없는 채널(검색 결과)", value = LIST_BRAND),
                             @ExampleObject(name = "인플루언서 탭", summary = "마지막이 재발송 요청 카드 · 탈퇴 회원(writable=false)", value = LIST_INFLUENCER),
                             @ExampleObject(name = "이슈 탭", summary = "tab=ISSUE&state=OPEN — 정산 조정 협의 진행 중", value = LIST_ISSUE),
                             @ExampleObject(name = "결과 없음", summary = "keyword=BRD-abc 처럼 접두사 뒤가 숫자가 아닌 경우 포함", value = LIST_EMPTY)
@@ -118,14 +121,14 @@ public interface AdminThreadControllerDocs {
             **권한:** ADMIN
 
             **폴링 대상입니다.** 실시간 푸시가 없으므로 어드민 화면에 있는 동안 30~60초 간격으로 호출합니다.
-            채널 수와 관계없이 쿼리 3회로 끝나는 가벼운 API입니다.
+            채널 수와 관계없이 쿼리 몇 번으로 끝나는 가벼운 API입니다.
 
             | 필드 | 뜻 |
             |---|---|
+            | `awaitingCount` | **탭 숫자** — 「답할 것」 채널 수. 두 탭을 더하면 메뉴 숫자(`GET /v1/admin/home/badges`의 `posts.threads`)입니다 |
             | `unreadCount` | 그 탭 전체 채널의 **운영팀 기준** 안 읽은 메시지 수 합 |
             | `pendingCardCount` | 운영팀 확인을 기다리는 재발송 요청 카드 수 — 알림 전 ∧ 계약이 아직 서명 진행중(`SIGNING`)인 것만 센다 |
 
-            - 탭 숫자로 무엇을 보여줄지 확정되기 전이라 두 값을 함께 내립니다. FE가 고르거나 합쳐 씁니다.
             - `pendingCardCount`는 요청자 기준으로 나뉩니다 — 브랜드가 요청하면 `brand`, 인플루언서가 요청하면 `influencer`.
             - 계약이 서명 단계를 벗어나 닫힌 카드(`CLOSED`)는 세지 않습니다. 계약 관리의 재발송 큐와 같은 정의입니다.
             - `issue`(이슈 탭) — `openCount`(진행 중) · `closedCount`(종결)가 seg 숫자입니다. 운영팀은 참가자가 아니라
@@ -320,6 +323,9 @@ public interface AdminThreadControllerDocs {
             - `content` · `attachmentIds` — **둘 중 하나는 있어야 합니다.** 첨부만 보내도 됩니다.
             - `attachmentIds` — 이 스레드에서 **내가** presign → S3 PUT → complete(`UPLOADED`)까지 마친 첨부만 붙일 수 있습니다.
               배열 순서가 표시 순서(`sortOrder`)입니다. 최대 20개 · 합계 500MB.
+            - `replyToMessageId` — [답변 쓰기]로 답하는 요청의 메시지 id. 보내면 그 요청이 완료되고, 말풍선 위에 요청 이름이 붙습니다(`replyTo`).
+              생략하면 보통 글이고 **요청은 그대로 남습니다**.
+              다른 운영자가 먼저 답했으면 저장하지 않고 409 `MESSAGE_REQUEST_ALREADY_ANSWERED`와 그 답변(`answer`)을 돌려줍니다.
 
             **멱등 재전송** — 응답을 못 받아 다시 보낼 때는 **같은 `clientMessageId`** 로 보냅니다.
             이미 저장된 메시지가 있으면 새로 저장하지 않고 그 메시지를 **200**으로 돌려줍니다(본문 · 첨부는 다시 검사하지 않습니다).
@@ -327,8 +333,9 @@ public interface AdminThreadControllerDocs {
 
             **부수 효과**
             - 채널의 최근 메시지 · 미리보기가 갱신됩니다 — 목록에서 맨 위로 오고 미리보기에 「운영팀: 」이 붙습니다.
+            - 상대에게 알림 「운영팀이 답변했어요」가 갑니다(브랜드 · 인플루언서 모두).
             - 상대의 안 읽은 수가 늘어납니다. **운영팀의 읽음 위치는 움직이지 않습니다** — 필요하면 `POST /read`를 호출합니다.
-            - 시스템 카드는 이 API로 만들 수 없습니다 — 계약 관리의 조치에서만 생깁니다.
+            - 시스템 카드는 이 API로 만들 수 없습니다 — 계약 · 공구 · 상품 · 회원 관리의 조치에서만 생깁니다.
 
             탈퇴 회원의 채널은 409입니다. 정지 · 휴면 회원에게는 보낼 수 있습니다.
             """)
@@ -340,6 +347,7 @@ public interface AdminThreadControllerDocs {
             @ApiResponse(responseCode = "400", description = """
                     - `clientMessageId` 누락 · 공백 · 64자 초과 (`INVALID_INPUT`)
                     - 본문 · 첨부 모두 없음 (`MESSAGE_EMPTY`)
+                    - `replyToMessageId`가 이 스레드의 요청이 아님 (`MESSAGE_REPLY_TARGET_INVALID`)
                     - 첨부 20개 초과 (`ATTACHMENT_COUNT_EXCEEDED`) · 합계 500MB 초과 (`ATTACHMENT_SIZE_EXCEEDED`)
                     - complete 전 · REJECTED 첨부 (`ATTACHMENT_NOT_UPLOADED`)""",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = {
@@ -364,6 +372,7 @@ public interface AdminThreadControllerDocs {
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_THREAD_NOT_FOUND))),
             @ApiResponse(responseCode = "409", description = """
                     - 탈퇴한 회원의 채널 (`THREAD_READ_ONLY`)
+                    - 다른 운영자가 이미 답한 요청 (`MESSAGE_REQUEST_ALREADY_ANSWERED`) — 응답의 `answer`가 그 답변 메시지
                     - 이미 다른 메시지에 붙은 첨부 (`ATTACHMENT_ALREADY_ATTACHED`) — 새 clientMessageId로 같은 첨부를 다시 보낸 경우""",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = {
                             @ExampleObject(name = "탈퇴 회원", value = ERR_THREAD_READ_ONLY),
@@ -379,6 +388,26 @@ public interface AdminThreadControllerDocs {
                             @ExampleObject(name = "첨부만", value = REQ_SEND_ATTACHMENTS_ONLY)
                     })) SendRequest request,
             @Parameter(hidden = true) UserPrincipal principal);
+
+    @Operation(summary = "확인 완료(68 계획 AJ-50)", description = """
+            **권한:** ADMIN
+
+            「네, 감사합니다!」처럼 답하지 않아도 되는 글을 「답할 것」에서 뺍니다. 남은 요청도 함께 완료됩니다(`completion.type = CONFIRMED`).
+            누가 언제 했는지 저장하고, **그 뒤에 상대가 글을 쓰면 다시 「답할 것」에 들어갑니다.**
+            `lastMessageId`(화면에 보인 마지막 메시지)를 보내면 누르는 사이에 온 글은 덮지 않습니다. 탈퇴 회원의 채널도 됩니다.
+            메시지가 없는 채널은 409 `THREAD_NOTHING_TO_CONFIRM`, 운영팀 채널이 아니면 403 `THREAD_ACCESS_DENIED`입니다.
+            """)
+    AwaitingState confirm(@Parameter(description = "스레드 ID", example = "55") Long threadId, ConfirmRequest request,
+                          @Parameter(hidden = true) UserPrincipal principal);
+
+    @Operation(summary = "확인 취소(68 계획 AJ-50)", description = """
+            **권한:** ADMIN
+
+            확인 완료를 되돌립니다. 그때 확인으로 완료한 요청도 다시 열립니다. 그 뒤에 누가 글을 썼으면 되돌릴 확인이 없어
+            409 `THREAD_CONFIRM_NOT_FOUND`입니다(`awaiting.confirmed = false`).
+            """)
+    AwaitingState cancelConfirm(@Parameter(description = "스레드 ID", example = "55") Long threadId,
+                                @Parameter(hidden = true) UserPrincipal principal);
 
     @Operation(summary = "읽음 처리", description = """
             운영팀의 읽음 위치를 이 스레드의 최신 메시지로 옮깁니다.

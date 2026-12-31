@@ -135,6 +135,8 @@ public class UserOrderDto {
     @Schema(description = "C10-2 1d 추적 정지 · 소비자 선택(1021 결정 노트 기-15 【잠정】)")
     public static class StallChoiceResponse {
         private Long deliveryGroupId;
+        @Schema(description = "송장 id — 상품이 여러 송장으로 나뉘면 선택도 송장마다다. 선택 요청에 그대로 보낸다", nullable = true, example = "88")
+        private Long shipmentId;
         @Schema(description = "NONE(추적 정지 아님) · WAITING(선택 개방 전 — 「N일 뒤 선택할 수 있어요」) · OPEN(재발송 · 환불 선택 가능) · "
                 + "CHOSEN(선택함 — 브랜드 처리 대기 또는 처리됨)", example = "OPEN")
         private String state;
@@ -155,11 +157,18 @@ public class UserOrderDto {
 
         public static StallChoiceResponse of(Long deliveryGroupId,
                                              showroomz.domain.order.service.OrderStallChoiceService.View view) {
+            return of(deliveryGroupId, null, view);
+        }
+
+        public static StallChoiceResponse of(Long deliveryGroupId, Long shipmentId,
+                                             showroomz.domain.order.service.OrderStallChoiceService.View view) {
             if (view == null) {
-                return StallChoiceResponse.builder().deliveryGroupId(deliveryGroupId).state("NONE").build();
+                return StallChoiceResponse.builder().deliveryGroupId(deliveryGroupId).shipmentId(shipmentId)
+                        .state("NONE").build();
             }
             return StallChoiceResponse.builder()
                     .deliveryGroupId(deliveryGroupId)
+                    .shipmentId(shipmentId)
                     .state(view.state().name())
                     .opensAt(view.opensAt())
                     .daysUntilOpen(view.daysUntilOpen())
@@ -179,6 +188,12 @@ public class UserOrderDto {
         @jakarta.validation.constraints.NotNull(message = "재발송 또는 환불을 선택해 주세요.")
         @Schema(description = "RESHIP(재발송) · REFUND(환불)", example = "REFUND")
         private showroomz.domain.order.type.StallChoice choice;
+        @Schema(description = "송장 id — 배송 조회 `stall.shipmentId`. 송장이 하나면 비워도 된다", nullable = true, example = "88")
+        private Long shipmentId;
+
+        public StallChoiceRequest(showroomz.domain.order.type.StallChoice choice) {
+            this(choice, null);
+        }
     }
 
     public enum NoticeType {

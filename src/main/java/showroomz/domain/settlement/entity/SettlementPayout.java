@@ -79,6 +79,10 @@ public class SettlementPayout {
     @Column(name = "attempt", nullable = false)
     private int attempt;
 
+    /** 지급 실패 뒤 수취자 계좌가 바뀐 시각(V275) — 기한과 다시 보내기 횟수를 이때부터 다시 센다. */
+    @Column(name = "account_changed_at")
+    private LocalDateTime accountChangedAt;
+
     /**
      * PG 지급 참조 — 토스: {@code refPayoutId}(우리 발급 · 지시 때 · 결과 조회 · 멱등 키의 원본). 묶음 지급(이니시스 · 시뮬레이터): 묶음 키 표시값
      * {@code {idMall}:{dtPay}:{차수}}(시뮬레이터 {@code G{묶음 id}}) — <b>PG 가 이 행이 든 합계를 받았을 때</b> 적는다(합류 거절 때 새로 붙은 행을

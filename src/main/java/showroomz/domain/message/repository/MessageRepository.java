@@ -28,6 +28,37 @@ public interface MessageRepository extends JpaRepository<Message, Long> {
 
     Optional<Message> findTopByThreadOrderByIdDesc(MessageThread thread);
 
+    @Query("SELECT m FROM Message m JOIN FETCH m.thread WHERE m.targetType = :targetType AND m.targetId = :targetId "
+            + "AND m.requestType IN :types AND m.requestCompletedAt IS NULL")
+    List<Message> findOpenRequestsByTarget(@Param("targetType") showroomz.domain.message.type.MessageTargetType targetType,
+                                           @Param("targetId") Long targetId,
+                                           @Param("types") Collection<showroomz.domain.message.type.MessageRequestType> types);
+
+    @Query("SELECT m FROM Message m JOIN FETCH m.thread WHERE m.thread.id IN :threadIds AND m.requestType IS NOT NULL "
+            + "AND m.requestCompletedAt IS NULL ORDER BY m.id ASC")
+    List<Message> findOpenRequests(@Param("threadIds") Collection<Long> threadIds);
+
+    default List<Message> findOpenRequestsInThread(Long threadId) {
+        return findOpenRequests(List.of(threadId));
+    }
+
+    /** 답하려는 요청 · 카드를 잠근다 — 운영자 둘이 같은 요청에 동시에 답하지 못한다. */
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT m FROM Message m WHERE m.id = :messageId AND m.thread.id = :threadId")
+    Optional<Message> findInThreadForUpdate(@Param("messageId") Long messageId, @Param("threadId") Long threadId);
+
+    /** 사람이 쓴 글이 그 뒤에 있는가 — 자동 카드 · 자동 안내는 보지 않는다. */
+    @Query("SELECT COUNT(m) > 0 FROM Message m WHERE m.thread.id = :threadId AND m.id > :messageId AND m.autoNotice = false "
+            + "AND m.messageType = showroomz.domain.message.type.MessageType.TEXT")
+    boolean existsHumanMessageAfter(@Param("threadId") Long threadId, @Param("messageId") Long messageId);
+
+    /** [확인 취소] — 그때 확인으로 완료한 요청만 다시 연다. */
+    @org.springframework.data.jpa.repository.Modifying(flushAutomatically = true)
+    @Query("UPDATE Message m SET m.requestCompletedAt = NULL, m.requestCompletedBy = NULL, m.requestCompletion = NULL "
+            + "WHERE m.thread.id = :threadId AND m.requestCompletedAt = :confirmedAt "
+            + "AND m.requestCompletion = showroomz.domain.message.type.MessageRequestCompletion.CONFIRMED")
+    int reopenConfirmedRequests(@Param("threadId") Long threadId, @Param("confirmedAt") java.time.LocalDateTime confirmedAt);
+
     /** 참조 객체의 카드 — 직권 중단 통지 카드 등(1021 설계서 2-3). */
     Optional<Message> findFirstByThread_IdAndRefTypeAndRefIdOrderByIdAsc(Long threadId,
             showroomz.domain.message.type.MessageRefType refType, Long refId);

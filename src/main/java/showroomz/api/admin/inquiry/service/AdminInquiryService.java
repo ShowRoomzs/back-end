@@ -26,6 +26,7 @@ import showroomz.domain.member.user.entity.Users;
 import showroomz.global.dto.PaginationInfo;
 import showroomz.domain.common.AdminDuePolicy;
 import showroomz.global.error.exception.BusinessException;
+import showroomz.global.error.exception.DetailedBusinessException;
 import showroomz.global.error.exception.ErrorCode;
 
 import java.time.LocalDateTime;
@@ -127,6 +128,8 @@ public class AdminInquiryService {
                 .refundTaskId(inquiry.getRefundTaskId())
                 .linked(linked(inquiry))
                 .createdAt(inquiry.getCreatedAt())
+                .contentModifiedAt(inquiry.getContentModifiedAt())
+                .versionAt(inquiry.versionAt())
                 .answeredAt(inquiry.getAnsweredAt())
                 .elapsedText(elapsedText(inquiry, now))
                 .elapsedLabel(inquiry.isAnswered() ? "응답 소요" : "미답변 경과")
@@ -142,14 +145,24 @@ public class AdminInquiryService {
     @Transactional
     public AdminInquiryDto.AnswerResponse registerAnswer(Long inquiryId, Long operatorId,
                                                          AdminInquiryDto.AnswerRequest request) {
-        OneToOneInquiry inquiry = getInquiry(inquiryId);
+        OneToOneInquiry inquiry = inquiryRepository.findByIdForUpdate(inquiryId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.INQUIRY_DELETED_BY_USER));
 
         if (inquiry.isAnswered()) {
-            throw new BusinessException(ErrorCode.INQUIRY_ALREADY_ANSWERED);
+            // 먼저 등록된 답변을 함께 돌려준다(68 계획 · AJ-29 ③).
+            throw new DetailedBusinessException(ErrorCode.INQUIRY_ALREADY_ANSWERED, Map.of(
+                    "answerContent", inquiry.getAnswerContent(), "answeredAt", inquiry.getAnsweredAt(),
+                    "operatorName", resolveOperatorName(inquiry.getAnsweredBy())));
         }
         // 반려 이의 문의는 판정(받아들이기 · 반려 유지)으로만 답한다(68 계획 · AJ-24 · AH-25).
         if (inquiry.getClaimId() != null) {
             throw new BusinessException(ErrorCode.INQUIRY_ANSWER_VIA_DISPUTE);
+        }
+        // 운영자가 읽은 뒤 소비자가 고쳤으면 등록하지 않고 고친 문의를 돌려준다(AJ-29 ①).
+        if (request.getReadVersionAt() != null
+                && !request.getReadVersionAt().truncatedTo(java.time.temporal.ChronoUnit.SECONDS).equals(inquiry.versionAt())) {
+            throw new DetailedBusinessException(ErrorCode.INQUIRY_CONTENT_CHANGED,
+                    Map.of("inquiry", getDetail(inquiryId, AdminInquiryStatusFilter.ALL, null, null, null)));
         }
 
         saveAnswer(inquiry, operatorId, request.getContent().trim());

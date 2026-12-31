@@ -12,6 +12,7 @@ import showroomz.domain.groupbuy.type.GroupBuyStatus;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -67,6 +68,12 @@ public interface GroupBuyRepositoryCustom {
 
     /** 큐 1종의 건수 — 요약·GNB 배지. 검색어와 무관하다(28 설계 0-5). */
     long countAdminQueue(AdminGroupBuyQueue queue, LocalDateTime now);
+
+    /** 검색어에 맞는 공구의 상태별 수(68 계획 · AG-27) — 목록과 같은 검색 조건. */
+    Map<GroupBuyStatus, Long> countByStatusForAdmin(String pattern);
+
+    /** 검색어에 맞고 어느 큐에든 해당하는 공구 수. */
+    long countAdminActionRequired(String pattern, LocalDateTime now);
 
     /** 어느 큐에든 해당하는 공구 수 — 조치 필요 탭의 행 수(한 공구가 두 큐에 있을 수 있어 큐 합과 다를 수 있다). */
     long countAdminActionRequired(LocalDateTime now);

@@ -141,8 +141,17 @@ public class SellerOrderController implements SellerOrderControllerDocs {
 
     @Override
     @PostMapping("/{deliveryGroupId}/stall-refund")
-    public ResponseEntity<SellerOrderDetailResponse> refundStallChoice(@PathVariable Long deliveryGroupId) {
-        return ResponseEntity.ok(commandService.refundStallChoice(getCurrentSellerEmail(), deliveryGroupId));
+    public ResponseEntity<SellerOrderDetailResponse> refundStallChoice(
+            @PathVariable Long deliveryGroupId, @RequestParam(required = false) Long shipmentId) {
+        return ResponseEntity.ok(commandService.refundStallChoice(getCurrentSellerEmail(), deliveryGroupId, shipmentId));
+    }
+
+    @Override
+    @DeleteMapping("/{deliveryGroupId}/shipments/{shipmentId}/items")
+    public ResponseEntity<SellerOrderDetailResponse> unshipItems(
+            @PathVariable Long deliveryGroupId, @PathVariable Long shipmentId,
+            @RequestParam java.util.List<Integer> itemNos) {
+        return ResponseEntity.ok(commandService.unshipItems(getCurrentSellerEmail(), deliveryGroupId, shipmentId, itemNos));
     }
 
     // ── 취소 ────────────────────────────────────────────────────────────────

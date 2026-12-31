@@ -70,7 +70,7 @@ public class SellerConnectionRequestService {
         Market market = getMyMarket(sellerEmail);
         Page<ConnectionRequest> page = requestRepository.findSentByMarket(market.getId(),
                 (box == null ? ConnectionRequestBox.PENDING : box).getStatuses(), blankToNull(keyword), paging.toPageable());
-        java.util.Map<Long, String> titles = proposalPort.proposalTitles(page.getContent());
+        java.util.Map<Long, String> titles = proposalPort.proposalNames(page.getContent());
         return PageResponse.of(page.map(r -> new SentConnectionRequestItem(r.getId(), r.getStatus(), creatorOf(r.getCreator()),
                 titles.get(r.getId()), r.getRequestedAt(), r.getReplyDeadlineAt(), r.getClosedAt())));
     }

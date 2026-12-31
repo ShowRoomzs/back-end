@@ -3,6 +3,7 @@ package showroomz.api.app.notice.dto;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Getter;
 import showroomz.domain.notice.entity.Notice;
+import showroomz.domain.notice.service.NoticeContentSanitizer;
 
 import java.time.LocalDateTime;
 
@@ -15,7 +16,7 @@ public class NoticeDetailResponse {
     @Schema(description = "제목", example = "서비스 점검 안내")
     private final String title;
 
-    @Schema(description = "본문 (어드민에서 작성한 리치 에디터 HTML이 그대로 실린다)",
+    @Schema(description = "본문 HTML — 문단 · 제목 1 ~ 3 · 굵게 · 기울임 · 밑줄 · 취소선 · 목록 · 링크 · 사진 · 표 · 구분선만 있다",
             example = "<p>2026년 7월 20일 02:00~04:00 점검 예정입니다.</p>")
     private final String content;
 
@@ -28,7 +29,8 @@ public class NoticeDetailResponse {
     public NoticeDetailResponse(Notice notice) {
         this.id = notice.getId();
         this.title = notice.getTitle();
-        this.content = notice.getContent();
+        // 허용 태그만 — 예전에 거르지 않고 저장한 글도 여기서 거른다(68 계획 · AJ-35).
+        this.content = NoticeContentSanitizer.sanitize(notice.getContent());
         this.pinned = notice.isPinned();
         this.createdDate = notice.getCreatedAt();
     }

@@ -87,7 +87,7 @@ public class AdminCreatorTodoReader {
         return todos.collect();
     }
 
-    /** 일반 게시물 — 처리 대상 판정은 게시물 모니터링 하나뿐이라 그 결과를 인플루언서로 나눈다. */
+    /** 게시물(일반 · 공구) — 처리 대상 판정은 게시물 모니터링 하나뿐이라 그 결과를 인플루언서로 나눈다. */
     private void generalPosts(AdminMemberTodos.Collector todos, Collection<Long> creatorIds) {
         List<AdminPostQueryService.ActionItem> items = posts.actionRequiredItems();
         if (items.isEmpty()) {

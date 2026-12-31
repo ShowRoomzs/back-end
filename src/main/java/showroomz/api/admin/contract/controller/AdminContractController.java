@@ -7,18 +7,22 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import showroomz.api.admin.contract.docs.AdminContractControllerDocs;
+import showroomz.api.admin.contract.dto.AdminContractBoardDto.Board;
 import showroomz.api.admin.contract.dto.AdminContractDto.*;
 import showroomz.api.admin.contract.service.*;
 import showroomz.api.app.auth.entity.UserPrincipal;
 import showroomz.domain.contract.type.*;
 import showroomz.global.dto.*;
 import showroomz.global.error.exception.*;
+import showroomz.global.privacy.PrivacyAccess;
+import showroomz.global.privacy.PrivacyTarget;
 
 @RestController
 @RequestMapping("/v1/admin/contracts")
 @RequiredArgsConstructor
 public class AdminContractController implements AdminContractControllerDocs {
     private final AdminContractQueryService queries;
+    private final AdminContractBoardService boards;
     private final AdminContractCommandService commands;
     private final AdminContractDocumentService documents;
     private final ContractDraftService drafts;
@@ -37,6 +41,12 @@ public class AdminContractController implements AdminContractControllerDocs {
     }
     @GetMapping("/summary")
     public Summary summary() { return queries.summary(); }
+    @GetMapping("/board")
+    public Board board(@RequestParam(required = false) AdminContractBoardGroup group, @RequestParam(required = false) String keyword,
+            @RequestParam(defaultValue = "RECENT_DESC") AdminContractSort sort, @ModelAttribute PagingRequest paging) {
+        if (paging.getSize() != 20 && paging.getSize() != 50 && paging.getSize() != 100) throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE);
+        return boards.board(group, keyword, sort, paging.toPageable(Sort.unsorted()));
+    }
     @GetMapping("/{id}")
     public Detail detail(@PathVariable Long id) { return queries.detail(id); }
     @PostMapping("/{id}/review/approve")
@@ -94,7 +104,11 @@ public class AdminContractController implements AdminContractControllerDocs {
     }
     @GetMapping("/{id}/documents/{type}")
     public DownloadResponse download(@PathVariable Long id, @PathVariable ContractDocumentType type) { return documents.download(id, type); }
+    @GetMapping("/{id}/document-html")
+    @PrivacyAccess(value = PrivacyTarget.CONTRACT, id = "id")
+    public DocumentHtml documentHtml(@PathVariable Long id) { return drafts.html(id); }
     @GetMapping("/{id}/document-draft")
+    @PrivacyAccess(value = PrivacyTarget.CONTRACT, id = "id")
     public DownloadResponse draft(@PathVariable Long id, @AuthenticationPrincipal UserPrincipal principal) { return drafts.download(id, operator(principal)); }
     private Long operator(UserPrincipal principal) {
         if (principal == null || principal.getUserId() == null) throw new BusinessException(ErrorCode.UNAUTHORIZED_ACCESS);

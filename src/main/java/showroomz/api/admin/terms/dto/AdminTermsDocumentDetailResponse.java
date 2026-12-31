@@ -18,6 +18,11 @@ public class AdminTermsDocumentDetailResponse {
     @Schema(description = "문서 ID", example = "1")
     private Long documentId;
 
+    @Schema(description = "고정 문서 구분값(68 계획 · AJ-41) — CONSUMER_TERMS · CONSUMER_MARKETING_CONSENT · CONSUMER_ADVERTISING_CONSENT · PARTNER_TERMS · "
+            + "STUDIO_TERMS · INFLUENCER_MARKETING_CONSENT · PRIVACY_POLICY · OPERATION_POLICY. 8개 밖의 옛 문서는 null", nullable = true,
+            example = "CONSUMER_TERMS")
+    private showroomz.domain.terms.type.TermsDocumentKey documentKey;
+
     @Schema(description = "문서명", example = "소비자 이용약관")
     private String name;
 
@@ -33,7 +38,7 @@ public class AdminTermsDocumentDetailResponse {
     @Schema(description = "대상 표시명", example = "소비자")
     private String targetName;
 
-    @Schema(description = "문서 상태 — 시행중 / 시행 예정 / 구버전", example = "EFFECTIVE")
+    @Schema(description = "문서 상태 — 시행중 / 시행 예정 / 구버전 / 등록된 버전 없음(NO_VERSION)", example = "EFFECTIVE")
     private TermsDocumentStatus status;
 
     @Schema(description = "상태 표시명", example = "시행중")

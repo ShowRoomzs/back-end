@@ -93,6 +93,8 @@ public class UserClaimQueryService {
     private final OrderClaimPaymentRepository claimPaymentRepository;
     private final ClaimExchangeOptionReader exchangeOptionReader;
     private final ClaimFeePolicy feePolicy;
+    private final showroomz.domain.order.service.OrderShipmentService shipmentService;
+    private final showroomz.domain.order.service.ClaimDisputeService disputeService;
     private final showroomz.domain.order.service.ClaimFeeContextReader feeContextReader;
     private final ClaimStoragePolicy storagePolicy;
     private final OrderProperties orderProperties;
@@ -178,18 +180,26 @@ public class UserClaimQueryService {
 
     /**
      * 그 하위주문의 항목별 신청 가능 수량 — 주문 수량 − 환불된 수량 − 진행 중 수량 − 거절된 수량(앱 클레임 설계서 1-3).
-     * 하위주문이 배송완료가 아니면 전부 0 이다. 신청 API 가 잠금 아래에서 같은 식으로 다시 본다.
+     * 그 항목의 송장이 도착하지 않았으면 0 이다. 신청 API 가 잠금 아래에서 같은 식으로 다시 본다.
      */
     Map<Long, Integer> claimableQuantities(OrderDeliveryGroup group) {
-        if (group.getFulfillmentStatus() != FulfillmentStatus.DELIVERED) {
+        boolean partly = group.getFulfillmentStatus() == FulfillmentStatus.PREPARING
+                || group.getFulfillmentStatus() == FulfillmentStatus.SHIPPING;
+        if (group.getFulfillmentStatus() != FulfillmentStatus.DELIVERED && !partly) {
             return Map.of();
         }
+        List<OrderProduct> products = orderProductRepository.findByDeliveryGroupIds(List.of(group.getId()));
+        // 먼저 도착한 항목은 하위주문이 배송중이어도 신청할 수 있다(68 계획 · AH-15 14번).
+        java.util.Set<Long> arrived = partly ? shipmentService.arrivedAt(group, products).keySet() : null;
         Map<Long, Long> occupied = new HashMap<>();
         for (Object[] row : claimRepository.sumOccupiedQuantityByDeliveryGroup(group.getId())) {
             occupied.put((Long) row[0], ((Number) row[1]).longValue());
         }
         Map<Long, Integer> claimable = new HashMap<>();
-        for (OrderProduct product : orderProductRepository.findByDeliveryGroupIds(List.of(group.getId()))) {
+        for (OrderProduct product : products) {
+            if (arrived != null && !arrived.contains(product.getId())) {
+                continue;
+            }
             if (product.getStatus() != OrderProductStatus.PAID) {
                 continue; // 취소·전량 반품된 항목
             }
@@ -205,14 +215,15 @@ public class UserClaimQueryService {
      *
      * @param claimable 하위주문이 배송완료가 아니면 비어 있다
      */
-    public record CreatePlan(int fee, Map<Long, Integer> claimable) {
+    public record CreatePlan(int fee, Map<Long, Integer> claimable, boolean partlyArrived) {
     }
 
     public CreatePlan planCreate(Long userId, Long deliveryGroupId, ClaimType type, ClaimFeeBearer feeBearer) {
         OrderDeliveryGroup group = deliveryGroupRepository.findById(deliveryGroupId)
                 .filter(found -> found.getOrder().isOwnedBy(userId))
                 .orElseThrow(() -> new BusinessException(ErrorCode.ORDER_GROUP_NOT_FOUND));
-        return new CreatePlan(consumerFee(type, feeBearer, group), claimableQuantities(group));
+        return new CreatePlan(consumerFee(type, feeBearer, group), claimableQuantities(group),
+                group.getFulfillmentStatus() != FulfillmentStatus.DELIVERED);
     }
 
     /** 내 배송지의 값을 재발송 수취지로 — 남의 배송지는 있는지도 알리지 않는다. */
@@ -361,7 +372,7 @@ public class UserClaimQueryService {
                 .exchangePayment(collection.getType() == ClaimType.EXCHANGE ? exchangePayment(charges) : null)
                 .reshipFee(reshipFee(collection, shown, rejectCharge, today))
                 .purchaseConfirm(purchaseConfirm(focused.getDeliveryGroup(), collection.getType(), shown))
-                .inspection(inspection(collection, rejectCharge, evidences, today))
+                .inspection(inspection(collection, rejectCharge, evidences, today, shown))
                 .build();
     }
 
@@ -370,13 +381,16 @@ public class UserClaimQueryService {
      * 환불 수단은 운임 환급 큐 행에서 PG 취소분과 계좌 송금분을 나눠 보인다.
      */
     private UserClaimDto.Inspection inspection(OrderClaimCollection collection, OrderClaimCharge charge,
-                                               Map<Long, List<String>> evidences, LocalDate today) {
+                                               Map<Long, List<String>> evidences, LocalDate today,
+                                               List<OrderClaim> shown) {
         List<showroomz.domain.order.entity.OrderClaimFreightAdjustment> rows =
                 freightAdjustmentRepository.findByClaimCollectionIdOrderByIdAsc(collection.getId()).stream()
                         .filter(row -> row.getTrigger() != showroomz.domain.order.type.FreightAdjustmentTrigger.REJECT_WITH_COLLECT)
                         .toList();
+        // 이의가 받아들여져 귀책이 브랜드로 돌아왔으면 번복 안내가 아니라 귀책 변경 안내다(68 계획 · AH-4).
         boolean overturned = collection.getInspectionResult()
-                == showroomz.domain.order.type.ClaimInspectionResult.REASON_OVERTURNED;
+                == showroomz.domain.order.type.ClaimInspectionResult.REASON_OVERTURNED
+                && collection.getFeeBearer() == ClaimFeeBearer.CONSUMER;
         if (rows.isEmpty() && !overturned) {
             return null;
         }
@@ -450,6 +464,10 @@ public class UserClaimQueryService {
                 .freight(new UserClaimDto.Freight(collectFreight, prepaid, restored, returnFeeRestored))
                 .payment(payment)
                 .refundSplit(split)
+                .disputableClaimId(!overturned ? null : shown.stream()
+                        .filter(claim -> claim.getDisputeInquiryId() == null && disputeService.targetOf(claim)
+                                == showroomz.domain.order.service.ClaimDisputeService.DisputeTarget.OVERTURN)
+                        .map(OrderClaim::getId).findFirst().orElse(null))
                 .build();
     }
 
@@ -506,7 +524,8 @@ public class UserClaimQueryService {
                         .faultChangedToSeller(claim.isFaultChangedToSeller())
                         .evidenceImageUrls(evidences.getOrDefault(claim.getId(), List.of()))
                         .rejectedAt(claim.getRejectedAt())
-                        .disputable(claim.getStatus() == ClaimStatus.REJECT_HOLD && claim.getDisputeInquiryId() == null)
+                        .disputable(claim.getDisputeInquiryId() == null
+                                && (claim.getStatus() == ClaimStatus.REJECT_HOLD || claim.getStatus() == ClaimStatus.RESHIP_READY))
                         .build())
                 .build();
     }

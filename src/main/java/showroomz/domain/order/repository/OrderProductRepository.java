@@ -104,6 +104,11 @@ public interface OrderProductRepository extends JpaRepository<OrderProduct, Long
     @Query("UPDATE OrderProduct p SET p.shipmentId = :to WHERE p.id IN :ids AND p.shipmentId = :from")
     int moveShipment(@Param("ids") Collection<Long> ids, @Param("from") Long from, @Param("to") Long to);
 
+    /** 송장 지우기(AH-15 8번) — 고른 항목을 다시 「보내지 않음」으로. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE OrderProduct p SET p.shipmentId = NULL WHERE p.id IN :ids AND p.shipmentId = :from")
+    int clearShipment(@Param("ids") Collection<Long> ids, @Param("from") Long from);
+
     /** 하위주문(그룹)들의 항목 — 목록 행 확장(▸)·상세 항목 표·발주서. */
     @Query("SELECT op FROM OrderProduct op WHERE op.deliveryGroup.id IN :deliveryGroupIds ORDER BY op.id ASC")
     List<OrderProduct> findByDeliveryGroupIds(@Param("deliveryGroupIds") Collection<Long> deliveryGroupIds);
@@ -180,6 +185,24 @@ public interface OrderProductRepository extends JpaRepository<OrderProduct, Long
             + "AND op.status NOT IN (showroomz.domain.order.type.OrderProductStatus.CANCELLED, "
             + "showroomz.domain.order.type.OrderProductStatus.RETURNED)")
     List<Object[]> sumSalesByGroupBuy(@Param("groupBuyId") Long groupBuyId,
+                                      @Param("orderStatuses") Collection<showroomz.domain.order.type.OrderStatus> orderStatuses);
+
+    /** 공구별 판매 합계 — [공구 id, 수량, 금액]. {@link #sumSalesByGroupBuy}와 같은 식(68 계획 · AG-27). */
+    @Query("SELECT op.groupBuy.id, COALESCE(SUM(op.quantity - op.returnedQuantity), 0), "
+            + "COALESCE(SUM(op.price * (op.quantity - op.returnedQuantity)), 0) "
+            + "FROM OrderProduct op JOIN op.order o "
+            + "WHERE op.groupBuy.id IN :groupBuyIds AND o.status IN :orderStatuses "
+            + "AND op.status NOT IN (showroomz.domain.order.type.OrderProductStatus.CANCELLED, "
+            + "showroomz.domain.order.type.OrderProductStatus.RETURNED) GROUP BY op.groupBuy.id")
+    List<Object[]> sumTotalsByGroupBuys(@Param("groupBuyIds") Collection<Long> groupBuyIds,
+                                        @Param("orderStatuses") Collection<showroomz.domain.order.type.OrderStatus> orderStatuses);
+
+    /** 판매 실적에 든 주문의 결제 시각 — [주문 id, 결제 시각]. 날짜별 주문 수(68 계획 · AG-28). */
+    @Query("SELECT DISTINCT o.id, o.paidAt FROM OrderProduct op JOIN op.order o "
+            + "WHERE op.groupBuy.id = :groupBuyId AND o.status IN :orderStatuses AND o.paidAt IS NOT NULL "
+            + "AND op.status NOT IN (showroomz.domain.order.type.OrderProductStatus.CANCELLED, "
+            + "showroomz.domain.order.type.OrderProductStatus.RETURNED)")
+    List<Object[]> findOrderPaidTimes(@Param("groupBuyId") Long groupBuyId,
                                       @Param("orderStatuses") Collection<showroomz.domain.order.type.OrderStatus> orderStatuses);
 
     /** 상품별 판매 수량 — [productId, quantity]. 유효 수량 기준. */

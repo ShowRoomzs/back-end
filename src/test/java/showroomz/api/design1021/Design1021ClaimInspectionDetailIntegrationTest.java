@@ -289,7 +289,7 @@ class Design1021ClaimInspectionDetailIntegrationTest extends ClaimTestSupport {
     }
 
     @Test
-    @DisplayName("무료배송 전량 반려 → 이의 인용 — 상품 환불이 잔액을 먼저 쓰고 선불 운임은 계좌 송금 대기 · 경로 「운임 환급」 · 어드민 홈 「송금 대기」")
+    @DisplayName("무료배송 전량 반려 → 이의 인용 — 상품 환불이 잔액을 먼저 쓰고 선불 운임은 계좌 송금 대기 · 경로 「운임 환급」 · 계좌 등록 전이라 어드민 홈 할 일은 아니다")
     void disputeAcceptedBeyondPaymentGoesToTransfer() throws Exception {
         freeShippingFrom(50_000);
         OrderDeliveryGroup group = deliveredGroup(creamVariant, 2);   // 54,400 · 무료배송
@@ -322,7 +322,8 @@ class Design1021ClaimInspectionDetailIntegrationTest extends ClaimTestSupport {
         assertThat(freightRoute.at("/content/0/executable").asBoolean()).isFalse();
 
         JsonNode todo = json(adminGet("/v1/admin/home").andExpect(status().isOk())).get("todo");
-        assertThat(queues(todo)).contains("REFUND_TRANSFER", "REFUND_EXECUTION");
+        // [68 AH-30] 소비자가 환불계좌를 등록하기 전의 송금은 「기다리는 중」이다 — 할 일 · 메뉴 숫자에 없다
+        assertThat(queues(todo)).contains("REFUND_EXECUTION").doesNotContain("REFUND_TRANSFER");
 
         userGet(USER_CLAIMS + "/" + claimId).andExpect(jsonPath("$.inspection.state").value("FAULT_CHANGED"))
                 .andExpect(jsonPath("$.inspection.refundSplit.bankTransfer").value(base))
@@ -381,7 +382,8 @@ class Design1021ClaimInspectionDetailIntegrationTest extends ClaimTestSupport {
         Long claimId = rejectedClaim(returnClaim(group));
         accept(claimId).andExpect(status().isOk());
         OrderRefundTask transfer = freightTransfer(group);
-        java.time.LocalDateTime now = java.time.LocalDateTime.now();
+        // DB 는 마이크로초로 반올림한다 — 「정확히 7일」 비교가 흔들리지 않게 초 단위로 자른다.
+        java.time.LocalDateTime now = java.time.LocalDateTime.now().withNano(0);
 
         assertThat(accountRequestService.remind(transfer.getId(), now)).isTrue();          // 처음 요청
         assertThat(accountRequestService.remind(transfer.getId(), now.plusDays(3))).isFalse(); // 7일 전

@@ -423,7 +423,7 @@ class SellerContractIntegrationTest extends IntegrationTestSupport {
                 startAt, startAt.plusDays(9),
                 0, FixedFeeTrigger.POST_REGISTERED, false,
                 1, 1, 0, startAt.plusDays(12).toLocalDate(),
-                true, SecondaryUsePeriodType.FIXED, 12, false, null, 30, false, null, null,
+                true, SecondaryUsePeriodType.FIXED, 12, false, null, 30, false, null, null, null, null,
                 List.of(), null));
     }
 
@@ -447,7 +447,7 @@ class SellerContractIntegrationTest extends IntegrationTestSupport {
                     r.fixedFeeAmount(), r.fixedFeeTrigger(), r.fixedFeeNoticeAgreed(),
                     r.contentFeedCount(), r.contentReelsCount(), r.contentStoryCount(), r.contentDueDate(),
                     r.secondaryUseAllowed(), r.secondaryUsePeriodType(), r.secondaryUseMonths(),
-                    r.brandPreReview(), r.note(), r.postRetentionDays(), r.sampleProvided(), r.sampleComposition(),
+                    r.brandPreReview(), r.note(), r.postRetentionDays(), r.sampleProvided(), r.sampleComposition(), r.sampleFeeType(), r.sampleFee(),
                     r.secondaryUseScope(), items, r.proposalSendId()));
         }
     }

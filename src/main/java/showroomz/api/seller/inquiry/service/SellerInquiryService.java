@@ -24,6 +24,7 @@ import showroomz.domain.inquiry.entity.ProductInquiry;
 import showroomz.domain.inquiry.entity.ProductInquiryHistory;
 import showroomz.domain.inquiry.repository.ProductInquiryHistoryRepository;
 import showroomz.domain.inquiry.repository.ProductInquiryRepository;
+import showroomz.domain.inquiry.service.ProductInquiryDuePolicy;
 import showroomz.domain.inquiry.support.ProductInquiryNumber;
 import showroomz.domain.inquiry.type.ProductInquiryDeleteReason;
 import showroomz.domain.inquiry.type.ProductInquiryHistoryType;
@@ -35,6 +36,7 @@ import showroomz.global.dto.PagingRequest;
 import showroomz.global.error.exception.BusinessException;
 import showroomz.global.error.exception.ErrorCode;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
@@ -54,6 +56,7 @@ public class SellerInquiryService {
     private final SellerRepository sellerRepository;
     private final MarketRepository marketRepository;
     private final SellerInquiryQueryRepository sellerInquiryQueryRepository;
+    private final ProductInquiryDuePolicy duePolicy;
 
     /** 답변 대기(노출 정상) — 목록의 {@code waitingCount}와 같은 수. 파트너 홈 · GNB 배지(1017 설계서 4-1 · 4-7). */
     @Transactional(readOnly = true)
@@ -68,6 +71,7 @@ public class SellerInquiryService {
             PagingRequest pagingRequest) {
         Long marketId = getMyMarketId(sellerEmail);
         Pageable pageable = pagingRequest.toPageable();
+        LocalDateTime now = LocalDateTime.now();
 
         Page<ProductInquiry> page = sellerInquiryQueryRepository.search(marketId, condition, pageable);
 
@@ -78,7 +82,8 @@ public class SellerInquiryService {
         return SellerInquiryListResponse.builder()
                 .totalCount(page.getTotalElements())
                 .waitingCount(statusCounts.get(SellerInquiryStatusFilter.WAITING))
-                .content(page.getContent().stream().map(SellerInquiryDto::from).toList())
+                .content(page.getContent().stream()
+                        .map(inquiry -> SellerInquiryDto.from(inquiry, duePolicy, now)).toList())
                 .pageInfo(new PaginationInfo(page))
                 .statusCounts(SellerInquiryListResponse.StatusCounts.builder()
                         .all(statusCounts.get(SellerInquiryStatusFilter.ALL))
@@ -118,7 +123,7 @@ public class SellerInquiryService {
         List<ProductInquiryHistory> histories =
                 productInquiryHistoryRepository.findByInquiry_IdOrderByCreatedAtDescIdDesc(inquiryId);
 
-        return ProductInquiryDetailResponse.of(inquiry, inquiryNumber(inquiry), histories, prevId, nextId);
+        return ProductInquiryDetailResponse.of(inquiry, inquiryNumber(inquiry), histories, prevId, nextId, duePolicy);
     }
 
     /** 답변 등록 (§23-4) — 등록 즉시 공개 콘텐츠로 전환된다. */

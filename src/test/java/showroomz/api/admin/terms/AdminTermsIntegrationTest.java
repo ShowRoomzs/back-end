@@ -13,6 +13,7 @@ import showroomz.domain.terms.entity.TermsVersion;
 import showroomz.domain.terms.repository.TermsDocumentRepository;
 import showroomz.domain.terms.repository.TermsVersionRepository;
 import showroomz.domain.terms.service.TermsEffectuationService;
+import showroomz.domain.terms.type.TermsDocumentKey;
 import showroomz.domain.terms.type.TermsTarget;
 import showroomz.domain.terms.type.TermsType;
 import showroomz.support.IntegrationTestSupport;
@@ -234,8 +235,8 @@ class AdminTermsIntegrationTest extends IntegrationTestSupport {
                         .content(toJson(Map.of("content", scriptOnly))))
                 .andExpect(status().isBadRequest());
 
-        Map<String, Object> request = documentRequest(scriptOnly);
-        mockMvc.perform(post("/v1/admin/terms")
+        Map<String, Object> request = firstVersionRequest(scriptOnly);
+        mockMvc.perform(post("/v1/admin/terms/{documentId}/versions", emptyDocument())
                         .header(HttpHeaders.AUTHORIZATION, opsToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(toJson(request)))
@@ -309,27 +310,26 @@ class AdminTermsIntegrationTest extends IntegrationTestSupport {
         return registerDocument("제1조(목적) 최초 원문");
     }
 
-    private Map<String, Object> documentRequest(String content) {
+    /** 고정 문서(68 AJ-41)는 마이그레이션이 넣는다 — H2 에는 없으므로 테스트가 넣는다. */
+    private Long emptyDocument() {
+        return termsDocumentRepository.save(TermsDocument.of(TermsDocumentKey.CONSUMER_TERMS)).getId();
+    }
+
+    private Map<String, Object> firstVersionRequest(String content) {
         Map<String, Object> request = new LinkedHashMap<>();
-        request.put("name", "소비자 이용약관");
-        request.put("type", "TERMS_OF_SERVICE");
-        request.put("target", "USER");
         request.put("effectiveDate", FIRST_EFFECTIVE_DATE.toString());
         request.put("content", content);
         return request;
     }
 
     private Long registerDocument(String content) throws Exception {
-        Map<String, Object> request = documentRequest(content);
-
-        String location = mockMvc.perform(post("/v1/admin/terms")
+        Long documentId = emptyDocument();
+        mockMvc.perform(post("/v1/admin/terms/{documentId}/versions", documentId)
                         .header(HttpHeaders.AUTHORIZATION, opsToken)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(toJson(request)))
-                .andExpect(status().isCreated())
-                .andReturn().getResponse().getHeader(HttpHeaders.LOCATION);
-
-        return Long.valueOf(location.substring(location.lastIndexOf('/') + 1));
+                        .content(toJson(firstVersionRequest(content))))
+                .andExpect(status().isCreated());
+        return documentId;
     }
 
     private Map<String, Object> versionRequest(String versionNumber, LocalDate effectiveDate) {
@@ -362,12 +362,10 @@ class AdminTermsIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("[68 AJ-9] 시행 예정 버전 등록 취소 — 시행 중 버전이 있어야 · 한 번만 · 번호는 다시 못 씀 · 취소한 버전의 시행일은 막지 않음 · 소비자에게 취소 알림")
+    @DisplayName("[68 AJ-9] 시행 예정 버전 등록 취소 — 한 번만 · 번호는 다시 못 씀 · 취소한 버전의 시행일은 막지 않음 · 소비자에게 취소 알림")
     void cancelScheduledVersion() throws Exception {
         Long documentId = registerDocument();
         long first = findVersionId(documentId, "v1.0");
-        mockMvc.perform(post("/v1/admin/terms/{d}/versions/{v}/cancel", documentId, first).header(HttpHeaders.AUTHORIZATION, opsToken))
-                .andExpect(status().isConflict());   // 시행 중 버전이 없다 — 첫 버전은 취소하지 않는다
         jdbc.update("UPDATE terms_version SET status = 'EFFECTIVE' WHERE terms_version_id = ?", first);
 
         mockMvc.perform(post("/v1/admin/terms/{documentId}/versions", documentId)

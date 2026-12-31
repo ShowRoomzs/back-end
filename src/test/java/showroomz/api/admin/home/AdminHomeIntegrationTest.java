@@ -217,7 +217,7 @@ class AdminHomeIntegrationTest extends SettlementTestSupport {
     }
 
     @Test
-    @DisplayName("A-07 소통 스레드 배지(55 계획서 A12 · D24) — 운영팀 채널에 회원 답글이 오면 threads +1(메시지 수) · posts.total · 할 일 합계는 그대로 · 읽으면 빠진다")
+    @DisplayName("A-07 소통 스레드 배지(55 계획서 A12 · D24) — 운영팀 채널에 회원 글이 오면 threads +1(「답할 것」 채널 수) · posts.total · 할 일 합계는 그대로 · 읽어도 남고 [확인 완료]하면 빠진다")
     void operatorThreadBadge() throws Exception {
         MessageThread channel = inTransaction(() -> operatorChannels.requireMarketChannel(brand.market()));
         JsonNode before = json(adminGet(BADGES).andExpect(status().isOk()));
@@ -230,15 +230,17 @@ class AdminHomeIntegrationTest extends SettlementTestSupport {
         }
 
         JsonNode after = json(adminGet(BADGES).andExpect(status().isOk()));
-        assertThat(after.at("/posts/threads").asLong()).isEqualTo(before.at("/posts/threads").asLong() + 2);
+        assertThat(after.at("/posts/threads").asLong()).isEqualTo(before.at("/posts/threads").asLong() + 1);
         assertThat(after.at("/posts/total").asLong()).isEqualTo(before.at("/posts/total").asLong());
         assertThat(json(adminGet(HOME)).at("/todo/total").asLong()).isEqualTo(totalBefore);
         JsonNode tabs = json(adminGet("/v1/admin/connections/summary").andExpect(status().isOk()));
         assertThat(after.at("/posts/threads").asLong())
-                .isEqualTo(tabs.at("/brand/unreadCount").asLong() + tabs.at("/influencer/unreadCount").asLong());
+                .isEqualTo(tabs.at("/brand/awaitingCount").asLong() + tabs.at("/influencer/awaitingCount").asLong());
 
         mockMvc.perform(post("/v1/admin/threads/" + channel.getId() + "/read").header(HttpHeaders.AUTHORIZATION, adminToken))
                 .andExpect(status().isNoContent());
+        assertThat(json(adminGet(BADGES)).at("/posts/threads").asLong()).isEqualTo(before.at("/posts/threads").asLong() + 1);
+        adminPost("/v1/admin/threads/" + channel.getId() + "/confirm", Map.of()).andExpect(status().isOk());
         assertThat(json(adminGet(BADGES)).at("/posts/threads").asLong()).isEqualTo(before.at("/posts/threads").asLong());
     }
 

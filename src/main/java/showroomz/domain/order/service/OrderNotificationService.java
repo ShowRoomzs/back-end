@@ -57,6 +57,17 @@ public class OrderNotificationService {
 
     /** 하위주문 이력 한 줄 — 호출자 트랜잭션 안. 알림은 커밋 뒤에 쓰인다. */
     public void onFulfillment(Long deliveryGroupId, FulfillmentEventType eventType, FulfillmentActorType actorType) {
+        notify(deliveryGroupId, null, eventType, actorType);
+    }
+
+    /** 송장 한 장의 사건(68 계획 · AH-15 15번) — 배송 시작 · 배송완료는 송장마다 한 번 · 그 송장의 상품 이름으로. */
+    public void onShipment(Long deliveryGroupId, Long shipmentId, FulfillmentEventType eventType,
+                           FulfillmentActorType actorType) {
+        notify(deliveryGroupId, shipmentId, eventType, actorType);
+    }
+
+    private void notify(Long deliveryGroupId, Long shipmentId, FulfillmentEventType eventType,
+                        FulfillmentActorType actorType) {
         switch (eventType) {
             case INVOICE_REGISTERED, DELIVERED, CANCEL_REQUEST_APPROVED, CANCEL_REQUEST_REJECTED, REFUND_EXECUTED,
                  REFUND_ENQUEUED_BY_OPERATOR, RETURN_DETECTED, TRACKING_STALLED, STALL_CHOICE_MADE -> {
@@ -71,7 +82,11 @@ public class OrderNotificationService {
         }
         Long userId = group.getOrder().getUser().getId();
         Long marketId = group.getMarketId();
-        OrderLine line = lines.firstLine(deliveryGroupId);
+        OrderLine line = shipmentId == null ? null : lines.shipmentLine(shipmentId);
+        if (line == null) {
+            line = lines.firstLine(deliveryGroupId);
+        }
+        String once = shipmentId == null ? String.valueOf(deliveryGroupId) : "S" + shipmentId;
         String product = line == null ? "주문 상품" : line.label();
         String image = line == null ? null : line.imageUrl();
         String oneOrder = joinLine(groupBuyName(group), "주문 1건");
@@ -79,7 +94,7 @@ public class OrderNotificationService {
         switch (eventType) {
             case INVOICE_REGISTERED -> {
                 toUser(userId, NotificationType.ORDER_SHIPPED, "주문하신 " + product + "이 발송되었어요", product,
-                        deliveryGroupId, image, "SHIPPED:" + deliveryGroupId);
+                        deliveryGroupId, image, "SHIPPED:" + once);
                 if (actorType == FulfillmentActorType.ADMIN) {
                     toSeller(marketId, NotificationType.ORDER_INVOICE_BY_ADMIN, NotificationActorType.OPERATOR,
                             "운영팀이 송장을 등록했어요", oneOrder, deliveryGroupId);
@@ -87,7 +102,7 @@ public class OrderNotificationService {
             }
             case DELIVERED -> {
                 toUser(userId, NotificationType.ORDER_DELIVERED, product + " 배송이 완료되었어요", product,
-                        deliveryGroupId, image, "DELIVERED:" + deliveryGroupId);
+                        deliveryGroupId, image, "DELIVERED:" + once);
                 if (actorType == FulfillmentActorType.ADMIN) {
                     toSeller(marketId, NotificationType.ORDER_DELIVERED_BY_ADMIN, NotificationActorType.OPERATOR,
                             "운영팀이 배송완료로 처리했어요", oneOrder, deliveryGroupId);
@@ -116,21 +131,24 @@ public class OrderNotificationService {
                     "반송된 주문이 있어요", oneOrder, deliveryGroupId);
             case TRACKING_STALLED -> toSeller(marketId, NotificationType.TRACKING_STALLED, NotificationActorType.SYSTEM,
                     "배송 추적이 멈춘 주문이 있어요", oneOrder, deliveryGroupId);
-            case STALL_CHOICE_MADE -> stallChoiceMade(group);
+            case STALL_CHOICE_MADE -> stallChoiceMade(group, shipmentId);
             default -> {
             }
         }
     }
 
     /** 추적 정지 소비자 선택(1220 Y-20) — 고른 것에 따라 브랜드가 할 일이 다르다. 환불은 고른 날 + 3영업일까지다. */
-    private void stallChoiceMade(OrderDeliveryGroup group) {
-        if (group.getStallChoice() == null) {
+    private void stallChoiceMade(OrderDeliveryGroup group, Long shipmentId) {
+        var shipment = shipmentId == null ? null
+                : entityManager.find(showroomz.domain.order.entity.OrderShipment.class, shipmentId);
+        StallChoice choice = shipment != null ? shipment.getStallChoice() : group.getStallChoice();
+        if (choice == null) {
             return;
         }
         String name = groupBuyName(group);
-        if (group.getStallChoice() == StallChoice.REFUND) {
-            java.time.LocalDateTime chosenAt = group.getStallChoiceAt() == null ? java.time.LocalDateTime.now()
-                    : group.getStallChoiceAt();
+        if (choice == StallChoice.REFUND) {
+            java.time.LocalDateTime madeAt = shipment != null ? shipment.getStallChoiceAt() : group.getStallChoiceAt();
+            java.time.LocalDateTime chosenAt = madeAt == null ? java.time.LocalDateTime.now() : madeAt;
             String due = businessCalendar.addBusinessDays(KstDates.toKstDate(chosenAt), STALL_REFUND_BUSINESS_DAYS)
                     .format(MD_DAY);
             toSeller(group.getMarketId(), NotificationType.ORDER_STALL_CHOICE_MADE, NotificationActorType.SYSTEM,
@@ -158,12 +176,14 @@ public class OrderNotificationService {
      * 추적 정지 소비자 선택 개방(통합 요청 C5) — 재발송 · 환불을 고를 수 있게 된 하위주문에 할 일 알림. 같은 개방 시각에는 한 번만
      * (dedupKey) — 추적이 재개됐다 다시 멈추면 개방 시각이 바뀌어 새로 간다. 호출자 트랜잭션 안.
      *
+     * @param shipmentId  송장마다 고르는 하위주문이면 그 송장 — 아니면 null
+     * @param openAt      선택이 열린 시각
      * @param choiceDueAt 선택 기한 — 이때까지 고르지 않으면 배송완료 미확인 자동 구매확정 대상이 된다. 모르면 null.
      */
-    public void onStallChoiceOpened(OrderDeliveryGroup group, java.time.LocalDateTime choiceDueAt) {
-        OrderLine line = lines.firstLine(group.getId());
+    public void onStallChoiceOpened(OrderDeliveryGroup group, Long shipmentId, java.time.LocalDateTime openAt,
+                                    java.time.LocalDateTime choiceDueAt) {
+        OrderLine line = shipmentId == null ? lines.firstLine(group.getId()) : lines.shipmentLine(shipmentId);
         String product = line == null ? "주문 상품" : line.label();
-        java.time.LocalDateTime openAt = group.getStallChoiceOpenAt();
         publisher.publish(NotificationCommand.toUser(group.getOrder().getUser().getId(), NotificationType.ORDER_STALL_CHOICE_OPENED)
                 .actorType(NotificationActorType.SYSTEM)
                 .title(product + " 배송 추적이 멈췄어요 · 재발송 또는 환불을 선택해 주세요")
@@ -173,7 +193,7 @@ public class OrderNotificationService {
                 .targetType(NotificationTargetType.ORDER_GROUP).targetId(group.getId())
                 .imageKind(NotificationImageKind.THUMB).imageRef(line == null ? null : line.imageUrl())
                 .todoDueAt(choiceDueAt)
-                .dedupKey("STALL_CHOICE:" + group.getId() + ":" + (openAt == null ? "" : openAt.toString()))
+                .dedupKey("STALL_CHOICE:" + (shipmentId == null ? group.getId() : "S" + shipmentId) + ":" + (openAt == null ? "" : openAt.toString()))
                 .build());
     }
 

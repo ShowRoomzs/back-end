@@ -295,6 +295,14 @@ public class OrderClaim {
         return disputeInquiryId != null && disputeDecidedAt == null;
     }
 
+    /**
+     * 이의를 확인하는 동안 원래 상품을 보낼 수 없는가(68 계획 · AH-26) — 반려한 원래 상품의 재발송 대기만. 검수를 통과한 교환 재발송은 막지
+     * 않는다.
+     */
+    public boolean isReshipHeldByDispute() {
+        return rejectedAt != null && status == ClaimStatus.RESHIP_READY && isDisputeOpen();
+    }
+
     /** 이의로 멈췄던 날수를 고지 간격 · 보관 기한에 더한다. */
     public void extendByDispute(int days) {
         this.disputePausedDays += days;

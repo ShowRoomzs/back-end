@@ -106,6 +106,7 @@ public class OrderClaimService {
     private final OrderProductRepository orderProductRepository;
     private final DeliveryTrackingEventRepository trackingEventRepository;
     private final OrderFulfillmentService fulfillmentService;
+    private final OrderShipmentService shipmentService;
     private final BusinessDayCalculator businessDayCalculator;
     private final ClaimFeePolicy feePolicy;
     private final showroomz.domain.order.repository.OrderClaimFreightAdjustmentRepository freightAdjustmentRepository;
@@ -190,7 +191,10 @@ public class OrderClaimService {
         if (!order.isOwnedBy(command.userId())) {
             throw new BusinessException(ErrorCode.ORDER_GROUP_NOT_FOUND); // 남의 주문은 있는지도 알리지 않는다
         }
-        if (group.getFulfillmentStatus() != FulfillmentStatus.DELIVERED) {
+        // 항목의 송장이 도착했으면 하위주문이 아직 배송중 · 상품준비중이어도 신청할 수 있다(68 계획 · AH-15 14번).
+        boolean partly = group.getFulfillmentStatus() == FulfillmentStatus.PREPARING
+                || group.getFulfillmentStatus() == FulfillmentStatus.SHIPPING;
+        if (group.getFulfillmentStatus() != FulfillmentStatus.DELIVERED && !partly) {
             throw new BusinessException(ErrorCode.CLAIM_NOT_ELIGIBLE);
         }
 
@@ -202,6 +206,9 @@ public class OrderClaimService {
         Invoice invoice = normalize(command.invoice());
 
         Map<Long, OrderProduct> products = lockProducts(command.items(), group);
+        if (partly && !shipmentService.arrivedAt(group, products.values()).keySet().containsAll(products.keySet())) {
+            throw new BusinessException(ErrorCode.CLAIM_NOT_ELIGIBLE);
+        }
         for (Item item : command.items()) {
             OrderProduct product = products.get(item.orderProductId());
             long remaining = product.getQuantity() - product.getReturnedQuantity()
@@ -336,14 +343,6 @@ public class OrderClaimService {
         if (group.getFulfillmentStatus() != FulfillmentStatus.CONFIRMED) {
             throw new BusinessException(ErrorCode.CLAIM_NOT_ELIGIBLE, "구매확정된 주문만 하자 반품을 대신 열 수 있어요.");
         }
-        if (group.getDeliveredAt() == null || group.getDeliveredAt().plusMonths(DEFECT_CLAIM_MONTHS).isBefore(now)) {
-            throw new BusinessException(ErrorCode.CLAIM_NOT_ELIGIBLE, "배송완료 후 3개월이 지나 열 수 없습니다.");
-        }
-        // 하자 인지일(46 수정계획 3-2) — 표시용 기산점이다. 30일 기한으로 개설을 막지 않는다(법무 판단 대기).
-        if (defectNoticedOn != null && (defectNoticedOn.isBefore(KstDates.toKstDate(group.getDeliveredAt()))
-                || defectNoticedOn.isAfter(KstDates.today(now)))) {
-            throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE, "하자 인지일은 배송완료일 이후 · 오늘 이전이어야 합니다.");
-        }
         Set<Long> ids = new HashSet<>();
         for (Item item : items) {
             if (item.orderProductId() == null || !ids.add(item.orderProductId())) {
@@ -352,11 +351,22 @@ public class OrderClaimService {
         }
         Map<Long, OrderProduct> products = orderProductRepository.findAllByIdForUpdate(ids).stream()
                 .collect(Collectors.toMap(OrderProduct::getId, Function.identity()));
+        Map<Long, LocalDateTime> arrivedAt = shipmentService.arrivedAt(group, products.values());
         for (Item item : items) {
             OrderProduct product = products.get(item.orderProductId());
             if (product == null || product.getDeliveryGroup() == null
                     || !product.getDeliveryGroup().getId().equals(deliveryGroupId)) {
                 throw new BusinessException(ErrorCode.ORDER_PRODUCT_NOT_FOUND);
+            }
+            // 3개월은 그 상품의 도착일부터 센다(AH-15 14번).
+            LocalDateTime arrived = arrivedAt.get(product.getId());
+            if (arrived == null || arrived.plusMonths(DEFECT_CLAIM_MONTHS).isBefore(now)) {
+                throw new BusinessException(ErrorCode.CLAIM_NOT_ELIGIBLE, "배송완료 후 3개월이 지나 열 수 없습니다.");
+            }
+            // 하자 인지일(46 수정계획 3-2) — 표시용 기산점이다. 30일 기한으로 개설을 막지 않는다(법무 판단 대기).
+            if (defectNoticedOn != null && (defectNoticedOn.isBefore(KstDates.toKstDate(arrived))
+                    || defectNoticedOn.isAfter(KstDates.today(now)))) {
+                throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE, "하자 인지일은 배송완료일 이후 · 오늘 이전이어야 합니다.");
             }
             if (product.getStatus() != OrderProductStatus.PURCHASE_CONFIRMED
                     && product.getStatus() != OrderProductStatus.PAID) {
@@ -1242,6 +1252,11 @@ public class OrderClaimService {
                 || tracker.validateInvoice(carrier, trackingNumber) == ValidationResult.INVALID) {
             return ReshipResult.fail(ErrorCode.INVOICE_FORMAT_INVALID);
         }
+        // 이의를 확인하는 동안 원래 상품은 보낼 수 없다(68 계획 · AH-26 ②) — 판정하면 바로 풀린다.
+        if (claimRepository.findById(claimId).filter(claim -> claim.getMarketId().equals(marketId))
+                .filter(OrderClaim::isReshipHeldByDispute).isPresent()) {
+            return ReshipResult.fail(ErrorCode.CLAIM_RESHIP_HELD_BY_DISPUTE);
+        }
         String duplicate = duplicateInvoiceMessage(carrier, trackingNumber, claimId, marketId);
         if (duplicate != null) {
             return new ReshipResult(ErrorCode.INVOICE_DUPLICATE, duplicate);
@@ -1298,6 +1313,9 @@ public class OrderClaimService {
             return marketId.equals(group.getMarketId())
                     ? group.getOrder().getOrderNumber() + "에 이미 등록된 번호입니다."
                     : "다른 주문에 이미 등록된 번호입니다.";
+        }
+        if (shipmentService.findOtherGroupUsing(carrier, trackingNumber, null) != null) {
+            return "다른 주문에 이미 등록된 번호입니다.";
         }
         List<OrderClaim> reshipping = claimRepository.findReshippingByInvoice(carrier, trackingNumber);
         Long selfCollectionId = reshipping.isEmpty() || selfClaimId == null ? null
@@ -1670,6 +1688,9 @@ public class OrderClaimService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.CLAIM_NOT_FOUND));
         OrderClaim claim = claimRepository.findById(claimId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.CLAIM_NOT_FOUND));
+        if (disputeService.targetOf(claim) == ClaimDisputeService.DisputeTarget.OVERTURN) {
+            return acceptOverturnDispute(claim, collectionId, adminId, detail, now);
+        }
         if (!isDisputeAcceptable(claim)) {
             throw new BusinessException(ErrorCode.CLAIM_STATE_CHANGED,
                     "반려 보류 · 재발송 대기 중인 반품만 이의를 인용할 수 있습니다.");
@@ -1750,6 +1771,94 @@ public class OrderClaimService {
         appendHistory(claimId, ClaimEventType.DISPUTE_ACCEPTED, FulfillmentActorType.ADMIN, adminId,
                 history.toString(), now);
         return new DisputeAcceptance(task.getId(), amount + exchangeFee);
+    }
+
+    /** 사유 번복 이의를 받아들일 수 있는가 — 이의가 걸려 있고 판정 전일 때만(반려와 달리 이의 없이 되돌리지 않는다). */
+    @Transactional(readOnly = true)
+    public boolean isOverturnDisputeAcceptable(OrderClaim claim) {
+        return claim.isDisputeOpen() && disputeService.targetOf(claim) == ClaimDisputeService.DisputeTarget.OVERTURN;
+    }
+
+    /** 사유 번복 이의를 받아들이면 돌려줄 금액 — 반품은 뺀 배송비, 교환은 낸 교환 배송비(결제 전이면 0). */
+    @Transactional(readOnly = true)
+    public int previewOverturnRefund(OrderClaim claim) {
+        if (claim.getType() == ClaimType.EXCHANGE) {
+            OrderClaimCharge charge = overturnChargeOnlyFor(claim);
+            return charge != null && charge.getStatus() == ClaimChargeStatus.PAID ? charge.getAmount() : 0;
+        }
+        return claim.getCollection().totalDeduction() + freightDeductionLeft(claim.getCollection().getId());
+    }
+
+    /**
+     * 사유 번복 이의 인용(68 계획 · AH-4 · 소비자 약관 제22조⑤) — 책임을 브랜드로 돌리고 <b>배송비만</b> 돌려준다. 상품의 길은 그대로다
+     * (반품은 이미 환불, 교환은 새 상품을 보낸다). 교환이면 결제 요청을 취소하고, 이미 냈으면 결제를 취소한다.
+     */
+    private DisputeAcceptance acceptOverturnDispute(OrderClaim claim, Long collectionId, Long adminId, String detail,
+                                                    LocalDateTime now) {
+        if (!claim.isDisputeOpen()) {
+            throw new BusinessException(ErrorCode.CLAIM_STATE_CHANGED, "이의가 접수되지 않은 요청이에요.");
+        }
+        Long claimId = claim.getId();
+        int amount = previewOverturnRefund(claim);
+        String note;
+        Long refundTaskId = null;
+        if (claim.getType() == ClaimType.EXCHANGE) {
+            OrderClaimCharge charge = overturnChargeOnlyFor(claim);
+            String paymentToCancel = null;
+            if (charge == null) {
+                note = "같은 상자의 반려 상품을 돌려보내는 배송비가 남아 있어 결제는 그대로";
+            } else if (charge.getStatus() == ClaimChargeStatus.PAID) {
+                charge.refund(now);
+                paymentToCancel = charge.getPaidPaymentId();
+                note = "교환 배송비 결제 취소";
+            } else {
+                if (charge.isPending()) {
+                    charge.settle(ClaimChargeStatus.VOID, null, now);
+                }
+                note = "교환 배송비 결제 요청 취소";
+            }
+            claim.getCollection().acceptSellerFault();
+            claimRepository.acceptSellerFault(collectionId);
+            claimRepository.releaseOverturnHold(claimId, now);
+            if (paymentToCancel != null) {
+                claimPaymentRepository.requestCancel(paymentToCancel, List.of(ClaimPaymentStatus.PAID), now);
+            }
+        } else {
+            OrderClaimCollection collection = claim.getCollection();
+            // 행을 먼저 만든다 — 아래 조건부 UPDATE 가 영속성 컨텍스트를 비운다.
+            freightAdjustmentRepository.save(freightRow(collection, claim, FreightAdjustmentTrigger.DISPUTE_ACCEPTED,
+                    FreightAdjustmentDirection.REFUND_CONSUMER, 0, freightDeductionLeft(collectionId),
+                    collection.getReturnDeduction(), collection.getReturnFeeDeduction(), FreightSettledVia.REFUND_ADDITION, now));
+            collection.acceptSellerFault();
+            claimRepository.acceptSellerFault(collectionId);
+            enqueueFreightRefunds(collectionRepository.findById(collectionId).orElseThrow(), now);
+            refundTaskId = freightAdjustmentRepository.findByClaimCollectionIdOrderByIdAsc(collectionId).stream()
+                    .filter(row -> row.getTrigger() == FreightAdjustmentTrigger.DISPUTE_ACCEPTED)
+                    .map(OrderClaimFreightAdjustment::getRefundTaskId).filter(java.util.Objects::nonNull)
+                    .reduce((first, second) -> second).orElse(null);
+            note = "뺀 배송비 환불";
+        }
+        appendHistory(claimId, ClaimEventType.DISPUTE_ACCEPTED, FulfillmentActorType.ADMIN, adminId,
+                String.format("%,d원 · %s · %s", amount, detail, note), now);
+        return new DisputeAcceptance(refundTaskId, amount);
+    }
+
+    /** 이 교환의 사유 번복 결제 요청 — 같은 상자에 돌려보낼 반려 상품이 남아 있으면 그 배송비이기도 해서 null(건드리지 않는다). */
+    private OrderClaimCharge overturnChargeOnlyFor(OrderClaim claim) {
+        Long collectionId = claim.getCollection().getId();
+        boolean othersToReship = claimRepository.findByCollectionId(collectionId).stream()
+                .anyMatch(other -> !other.getId().equals(claim.getId()) && other.getRejectedAt() != null
+                        && RESHIP_TARGET.contains(other.getStatus()));
+        return othersToReship ? null : chargeRepository.findByCollectionId(collectionId).stream()
+                .filter(charge -> charge.getType() == ClaimChargeType.OVERTURN_RESHIP)
+                .reduce((first, second) -> second).orElse(null);
+    }
+
+    /** 환불액에서 뺐고 아직 돌려주지 않은 착불 운임. */
+    private int freightDeductionLeft(Long collectionId) {
+        int returned = freightAdjustmentRepository.findByClaimCollectionIdOrderByIdAsc(collectionId).stream()
+                .mapToInt(OrderClaimFreightAdjustment::getPrepaidFreight).sum();
+        return Math.max(0, freightDeductionOf(collectionId) - returned);
     }
 
     /**

@@ -10,10 +10,8 @@ import org.springframework.stereotype.Repository;
 import showroomz.domain.groupbuy.entity.GroupBuy;
 import showroomz.domain.groupbuy.entity.GroupBuyAdminSuspension;
 import showroomz.domain.inquiry.entity.OneToOneInquiry;
-import showroomz.domain.order.entity.OrderRefundTask;
 import showroomz.domain.settlement.adjustment.entity.SettlementAdjustment;
 import showroomz.domain.settlement.entity.Settlement;
-import showroomz.domain.settlement.entity.SettlementPayout;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -32,48 +30,6 @@ public class AdminOperationsQueryRepository {
     private EntityManager em;
 
     // ------------------------------------------------------------------ 건별 행
-
-    /** 환불 실패 — 실패가 오래된 순(실패 시각이 없던 이전 행은 수정 시각). */
-    public List<OrderRefundTask> findFailedRefunds(int limit) {
-        return em.createQuery("SELECT t FROM OrderRefundTask t JOIN FETCH t.order "
-                        + "WHERE t.status = showroomz.domain.order.type.RefundTaskStatus.FAILED "
-                        + "ORDER BY COALESCE(t.failedAt, t.modifiedAt) ASC, t.id ASC", OrderRefundTask.class)
-                .setMaxResults(limit).getResultList();
-    }
-
-    /** 사유 환불 집행 대기 — 운영자 편입 · 집행 전(어드민 환불 탭 PENDING 과 같은 조건). */
-    public List<OrderRefundTask> findOperatorPendingRefunds(showroomz.domain.order.type.RefundMethod method, int limit) {
-        // 수단으로 나눈다 — 계좌 송금(1021 설계서 4-5)은 집행이 아니라 「송금 대기」 큐다.
-        return em.createQuery("SELECT t FROM OrderRefundTask t JOIN FETCH t.order "
-                        + "WHERE t.origin = showroomz.domain.order.type.RefundTaskOrigin.OPERATOR "
-                        + "AND t.method = :method "
-                        + "AND t.status IN (showroomz.domain.order.type.RefundTaskStatus.PENDING, "
-                        + "    showroomz.domain.order.type.RefundTaskStatus.EXECUTING) "
-                        + "ORDER BY t.createdAt ASC, t.id ASC", OrderRefundTask.class)
-                .setParameter("method", method)
-                .setMaxResults(limit).getResultList();
-    }
-
-    /** 지급 실패 정산 — 실패가 오래된 순. [정산, 가장 이른 실패 시각]. */
-    public List<Object[]> findPayoutFailedSettlements(int limit) {
-        return em.createQuery("SELECT s, (SELECT MIN(p.failedAt) FROM SettlementPayout p WHERE p.settlementId = s.id "
-                        + "    AND p.status = showroomz.domain.settlement.type.PayoutStatus.FAILED) "
-                        + "FROM Settlement s JOIN FETCH s.contract "
-                        + "WHERE s.status = showroomz.domain.settlement.type.SettlementStatus.PAYOUT_FAILED "
-                        + "ORDER BY s.id ASC", Object[].class)
-                .setMaxResults(limit).getResultList();
-    }
-
-    /** 지급 실패 행 보조줄(56 E2) — 정산들의 실패 지급 행 · 실패가 오래된 순. */
-    public List<SettlementPayout> findFailedPayouts(Collection<Long> settlementIds) {
-        if (settlementIds.isEmpty()) {
-            return List.of();
-        }
-        return em.createQuery("SELECT p FROM SettlementPayout p WHERE p.settlementId IN :ids "
-                        + "AND p.status = showroomz.domain.settlement.type.PayoutStatus.FAILED "
-                        + "ORDER BY p.failedAt ASC, p.id ASC", SettlementPayout.class)
-                .setParameter("ids", settlementIds).getResultList();
-    }
 
     /** 답변할 1:1 문의(claimId 없는 접수 · {@code OneToOneInquiryRepository.countToAnswer}와 같은 조건 · 68 AJ-26) — 접수순. */
     public List<OneToOneInquiry> findWaitingInquiries() {
@@ -109,10 +65,10 @@ public class AdminOperationsQueryRepository {
                 .getResultList();
     }
 
-    /** 반려 이의 — 연결 문의가 답변 대기인 반려 보류 클레임({@code OrderClaimRepository.countOpenDisputes}와 같은 조건). */
+    /** 이의 — 연결 문의가 답변 대기이고 판정 전인 클레임({@code OrderClaimRepository.countOpenDisputes}와 같은 조건). */
     public List<OrderClaim> findOpenDisputes() {
         return em.createQuery("SELECT c FROM OrderClaim c, OneToOneInquiry i WHERE i.id = c.disputeInquiryId "
-                        + "AND c.status = showroomz.domain.order.type.ClaimStatus.REJECT_HOLD "
+                        + "AND c.disputeDecidedAt IS NULL "
                         + "AND i.status = showroomz.domain.inquiry.type.InquiryStatus.WAITING "
                         + "ORDER BY c.disputedAt ASC, c.id ASC", OrderClaim.class)
                 .getResultList();
@@ -181,6 +137,16 @@ public class AdminOperationsQueryRepository {
                 .getResultList();
     }
 
+    /** 의견(소명) 검토({@code AdminGroupBuyQueuePredicate.appealReview}와 같은 조건) — [공구 id, 공구명, 예고한 중단 시각, 브랜드명, 쇼룸명]. */
+    public List<Object[]> findAppealReviews(LocalDateTime now) {
+        return em.createQuery("SELECT g.id, c.title, s.executeScheduledAt, m.marketName, cr.showroomName "
+                        + "FROM GroupBuyAdminSuspension s JOIN s.groupBuy g JOIN g.contract c JOIN g.market m JOIN g.creator cr "
+                        + "WHERE s.status = showroomz.domain.groupbuy.type.AdminSuspensionStatus.NOTICED "
+                        + "AND (s.appealSubmittedAt IS NOT NULL OR s.appealDeadlineAt < :now) "
+                        + "ORDER BY s.executeScheduledAt ASC, g.id ASC", Object[].class)
+                .setParameter("now", now).getResultList();
+    }
+
     /**
      * 브랜드 입점 신청 대기 — [신청 id, 브랜드명, 신청 시각, 사업자등록증 · 통신판매업 신고증 · 통장 사본 URL]. 어드민 입점 심사 목록과 같은
      * 범위(판매자 역할).
@@ -203,17 +169,6 @@ public class AdminOperationsQueryRepository {
     }
 
     // ------------------------------------------------------------------ 큐의 가장 오래된 진입 시각
-
-    public LocalDateTime oldestUnrecoverableClawback() {
-        // 브랜드 측 「청구 전」만 할 일이다 — 인플루언서에게는 청구하지 않는다(68 계획 · AI-5). 「입금 대기」 14일 지남은 그 청구 시각부터.
-        return em.createQuery("SELECT MIN(CASE WHEN c.status = showroomz.domain.settlement.type.ClawbackStatus.CLAIMED "
-                        + "THEN c.claimedAt ELSE c.unrecoverableAt END) FROM SettlementClawback c "
-                        + "WHERE c.side = showroomz.domain.settlement.type.ClawbackSide.BRAND AND (c.status = "
-                        + "showroomz.domain.settlement.type.ClawbackStatus.UNRECOVERABLE OR (c.status = "
-                        + "showroomz.domain.settlement.type.ClawbackStatus.CLAIMED AND c.claimedAt < :recheckBefore))",
-                        LocalDateTime.class)
-                .setParameter("recheckBefore", LocalDateTime.now().minusDays(14)).getSingleResult();
-    }
 
     /**
      * 공구 소명 검토(56 E1) — 소명을 냈으면 제출 시각, 안 냈으면 소명 기한(지난 순간 큐에 든다). 조건은

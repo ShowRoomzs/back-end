@@ -1,7 +1,5 @@
 package showroomz.domain.faq.repository;
 
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import showroomz.domain.cs.type.CsCategory;
 import showroomz.domain.faq.entity.Faq;
 
@@ -10,9 +8,8 @@ import java.util.Map;
 
 public interface FaqRepositoryCustom {
 
-    Page<Faq> findAdminFaqList(CsCategory category, String keyword, Pageable pageable);
-
-    List<Faq> findAppFaqList(CsCategory category, String keyword);
+    /** 분류 순 · 순서대로 전부 — 어드민 목록과 소비자 앱이 같은 목록을 쓴다. */
+    List<Faq> findFaqList(CsCategory category, String keyword);
 
     /** 카테고리 탭 건수 (기획 §19-2) — 검색어가 있으면 검색 결과 기준 */
     Map<CsCategory, Long> countByCategoryGroup(String keyword);

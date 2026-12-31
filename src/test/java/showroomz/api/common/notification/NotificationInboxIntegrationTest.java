@@ -270,7 +270,7 @@ class NotificationInboxIntegrationTest extends SettlementTestSupport {
     @Test
     @DisplayName("NT-08 보관 — 파트너 30일 · 소비자 90일 지난 행 정리 / 약관 개정은 전 소비자 알림함에 한 줄")
     void retentionAndTerms() throws Exception {
-        broadcastService.termsChanged(1L, "개인정보 처리방침", LocalDate.of(2026, 11, 1));
+        broadcastService.termsChanged(1L, "개인정보 처리방침", showroomz.domain.terms.type.TermsTarget.USER, LocalDate.of(2026, 11, 1));
         consumerGet("/v1/user/notifications")
                 .andExpect(jsonPath("$.content[0].type").value("TERMS_CHANGED"))
                 .andExpect(jsonPath("$.content[0].title").value("개인정보 처리방침이 11.01부터 바뀌어요"));

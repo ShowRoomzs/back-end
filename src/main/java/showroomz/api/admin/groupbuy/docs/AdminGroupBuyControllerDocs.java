@@ -20,6 +20,7 @@ import showroomz.api.admin.groupbuy.dto.AdminGroupBuyDetailResponse;
 import showroomz.api.admin.groupbuy.dto.AdminGroupBuyDto;
 import showroomz.api.admin.groupbuy.dto.AdminGroupBuyListItem;
 import showroomz.api.admin.groupbuy.dto.AdminGroupBuySummaryResponse;
+import showroomz.api.admin.groupbuy.dto.AdminGroupBuyTodoItem;
 import showroomz.api.app.auth.DTO.ErrorResponse;
 import showroomz.api.app.auth.entity.UserPrincipal;
 import showroomz.domain.groupbuy.type.AdminGroupBuySortType;
@@ -54,7 +55,10 @@ public interface AdminGroupBuyControllerDocs {
                     | `IN_PROGRESS` | 진행중 + **중단 예정** |
                     | `ENDED` | 종료 — 정산 지연 감시는 이 탭에서 본다 |
                     | `SETTLED` | 정산완료 |
-                    | `SUSPENDED` | 중단 |
+                    | `SUSPENDED` | 중단 · 해지 |
+                    | `BEFORE_OPEN` | 첫 화면 「시작 전」 — 준비중 · 준비완료 |
+                    | `SELLING` | 첫 화면 「판매 중」 — 진행중 · 중단 예정 |
+                    | `FINISHED` | 첫 화면 「종료」 — 종료 · 정산완료 · 중단 · 해지 |
 
                     파트너·스튜디오와 달리 **종료와 정산완료를 가른다.**
 
@@ -62,6 +66,7 @@ public interface AdminGroupBuyControllerDocs {
                     - `ACTION_REQUIRED_FIRST` — 조치 큐 해당 행이 먼저(「상단 고정」은 별도 목록이 아니라 정렬 키다) → 최근 등록순
                     - `CREATED_DESC` — 최근 등록순
                     - `END_AT_ASC` — 비종결을 종료 임박순으로, 종결은 최근 종결순으로 뒤에 둔다
+                    - `START_AT_ASC` 시작일 빠른 순 · `END_AT_DESC` 종료일 최근 순 · `SALES_DESC` 판매 금액 많은 순(68 계획 · AG-27)
 
                     **검색 `keyword`** — 공구명 · 공구번호 · 브랜드명 · 쇼룸명 부분 일치.
 
@@ -74,6 +79,8 @@ public interface AdminGroupBuyControllerDocs {
                     - `status`는 7종 개별 값이다 — 진행중 탭 안의 `SUSPENSION_SCHEDULED`도 그대로 내린다.
                     - `postStatus`는 게시물 8종 파생값(미작성 · 작성중 · 승인대기 · 반려 · 예약 · 노출중 · 숨김 · 종료).
                     - `actionRequired` — 경고 배경은 FE가 탭으로 끈다(조치 필요 탭에서는 그리지 않는다).
+                    - `soldQuantity` · `salesAmount` · `minQuantity` · `remainingOrders` — 판매 수량 · 금액 · 준비 물량 · 남은 주문(68 계획 · AG-27).
+                    - `beforeOpenStep` — 시작 전 공구가 못 여는 까닭 하나. 해지 요청이 걸렸으면 그것이 먼저다.
                     - **목록에 실행 액션이 없다** — `permissions`도, 무엇이 걸렸는지(`queueKind`)도 싣지 않는다. 상세가 답한다.
                     """)
     @ApiResponses({
@@ -92,7 +99,7 @@ public interface AdminGroupBuyControllerDocs {
             @Parameter(description = "브랜드(마켓) ID — 그 브랜드의 공구만", example = "7") @RequestParam(required = false) Long marketId,
             @Parameter(description = "인플루언서 ID — 그 인플루언서의 공구만", example = "12") @RequestParam(required = false) Long creatorId,
             @Parameter(description = "조치 큐 — 그 큐의 공구만(회원 할 일에서 진입)", example = "OPEN_REVIEW") @RequestParam(required = false) AdminGroupBuyQueue queue,
-            @Parameter(description = "정렬 — ACTION_REQUIRED_FIRST(기본) / CREATED_DESC / END_AT_ASC", example = "ACTION_REQUIRED_FIRST")
+            @Parameter(description = "정렬 — ACTION_REQUIRED_FIRST(기본) / CREATED_DESC / END_AT_ASC / START_AT_ASC / END_AT_DESC / SALES_DESC", example = "ACTION_REQUIRED_FIRST")
             @RequestParam(required = false) AdminGroupBuySortType sort,
             @ModelAttribute PagingRequest pagingRequest);
 
@@ -124,7 +131,7 @@ public interface AdminGroupBuyControllerDocs {
     @Operation(
             summary = "조치 큐 · 탭 카운트 · 최단 기한 · 정산 지연 감시",
             description = """
-                    GNB 배지 · 탭 배지 · 툴바 요약이 이 응답 하나를 쓴다. **파라미터를 받지 않는다** — 검색어가 걸린 카운트는 처리할 건을 가린다.
+                    GNB 배지 · 탭 배지 · 툴바 요약이 이 응답 하나를 쓴다. `keyword`는 `tabCounts`에만 걸린다(68 계획 · AG-27) — 큐 건수 · 메뉴 숫자에 걸면 처리할 건을 가린다.
                     GNB가 공구 화면 밖에서도 폴링하므로 판매 포트를 부르지 않는 가벼운 쿼리다.
 
                     **권한:** ADMIN
@@ -157,7 +164,30 @@ public interface AdminGroupBuyControllerDocs {
             @ApiResponse(responseCode = "403", description = "관리자 권한 없음",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    ResponseEntity<AdminGroupBuySummaryResponse> getSummary();
+    ResponseEntity<AdminGroupBuySummaryResponse> getSummary(
+            @Parameter(description = "탭 숫자에만 거는 검색어 — 공구명 · 공구번호 · 브랜드명 · 쇼룸명", example = "글로우랩")
+            @RequestParam(required = false) String keyword);
+
+    @Operation(
+            summary = "처리할 일(68 계획 · AG-27)",
+            description = """
+                    공구 관리의 첫 화면. 종류 5가지(`kind`) — `OPEN_REVIEW` 오픈 승인 · `APPEAL_REVIEW` 의견 검토 · `SUSPEND_REQUEST` 중단 요청 ·
+                    `EARLY_CLOSE_REQUEST` 조기 마감 요청 · `POST_FIX_REVIEW` 게시물 수정 확인.
+
+                    **권한:** ADMIN
+
+                    - 기한(`dueAt`)이 이른 순. 오픈 승인 = 게시물 등록 + 3영업일, 요청 = 접수 + 3영업일, 수정 확인 = 고친 날 + 3영업일, 의견 검토 = 예고한 중단 시각.
+                    - 검색어가 없을 때 `pageInfo.totalResults`가 왼쪽 메뉴 숫자다. 한 공구에 일이 둘이면 두 줄이다.
+                    - `soldQuantity` · `minQuantity`로 「163 / 300 판매」, 시작 전이면 `startAt`으로 「08.20 시작」을 그린다.
+                    """)
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "조회 성공"),
+            @ApiResponse(responseCode = "403", description = "관리자 권한 없음",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    ResponseEntity<PageResponse<AdminGroupBuyTodoItem>> getTodos(
+            @Parameter(description = "공구명 · 공구번호 · 브랜드명 · 쇼룸명", example = "글로우랩") @RequestParam(required = false) String keyword,
+            @ModelAttribute PagingRequest pagingRequest);
 
     @Operation(
             summary = "공구 상세",

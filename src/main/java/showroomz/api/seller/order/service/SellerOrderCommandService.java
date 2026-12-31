@@ -314,7 +314,8 @@ public class SellerOrderCommandService {
                         || (row.itemNos() != null && !row.itemNos().isEmpty())
                         ? " · 상품 " + registration.itemNos() : "")
                         + (validation == ValidationResult.UNAVAILABLE ? " · 형식 검증 생략(연동 전)" : "");
-                fulfillmentService.appendHistory(row.deliveryGroupId(), FulfillmentEventType.INVOICE_REGISTERED,
+                fulfillmentService.appendShipmentHistory(row.deliveryGroupId(), registration.shipmentId(),
+                        FulfillmentEventType.INVOICE_REGISTERED,
                         FulfillmentActorType.SELLER, scope.sellerId(), detail, now);
                 succeeded++;
             } else if ("STATE_CHANGED".equals(registration.code())) {
@@ -496,6 +497,12 @@ public class SellerOrderCommandService {
                 + (group.getTrackingNumber() == null ? "" : group.getTrackingNumber());
         boolean stalled = group.getTrackingAlert() == showroomz.domain.order.type.TrackingAlert.STALLED;
         List<showroomz.domain.order.entity.OrderShipment> shipments = shipmentRepository.findByDeliveryGroupId(deliveryGroupId);
+        var edited = shipments.size() <= 1 ? null : shipments.stream()
+                .filter(s -> request.shipmentId() == null ? !s.isDelivered() : s.getId().equals(request.shipmentId()))
+                .findFirst().orElse(null);
+        var editedChoice = edited == null ? group.getStallChoice() : edited.getStallChoice();
+        stalled = edited == null ? stalled
+                : edited.getTrackingAlert() == showroomz.domain.order.type.TrackingAlert.STALLED;
         boolean whole = request.shipmentId() == null && (request.itemNos() == null || request.itemNos().isEmpty())
                 && shipments.size() <= 1 && group.getFulfillmentStatus() == FulfillmentStatus.SHIPPING;
         String after = request.carrier().getLabel() + " " + trackingNumber;
@@ -533,9 +540,38 @@ public class SellerOrderCommandService {
         if (stalled) {
             // 추적 정지 건의 새 송장 — 소비자 재발송 선택의 처리다(1021 기-15). 선택은 이력으로 남긴다.
             fulfillmentService.appendHistory(deliveryGroupId, FulfillmentEventType.RESHIPPED_AFTER_STALL,
-                    FulfillmentActorType.SELLER, scope.sellerId(), group.getStallChoice() == null ? "소비자 선택 전"
-                            : "소비자 선택 · " + group.getStallChoice().getLabel(), now);
+                    FulfillmentActorType.SELLER, scope.sellerId(), editedChoice == null ? "소비자 선택 전"
+                            : "소비자 선택 · " + editedChoice.getLabel(), now);
         }
+        return queryService.getOrder(sellerEmail, deliveryGroupId);
+    }
+
+    /**
+     * 송장 지우기(68 계획 · AH-15 8번) — 집화 기록이 없는 송장에서 고른 상품만 상품준비중으로 되돌린다. 하위주문에 보낸 상품이 하나는
+     * 남아야 한다(전부 잘못 보냈으면 송장을 고친다). 발송 기한은 원래대로다.
+     */
+    @Transactional
+    public SellerOrderDetailResponse unshipItems(String sellerEmail, Long deliveryGroupId, Long shipmentId,
+                                                 List<Integer> itemNos) {
+        SellerScope scope = accessGuard.resolve(sellerEmail);
+        accessGuard.loadOwned(deliveryGroupId, scope);
+        OrderDeliveryGroup group = deliveryGroupRepository.findForUpdate(deliveryGroupId).orElseThrow();
+        if (group.getFulfillmentStatus() != FulfillmentStatus.SHIPPING
+                && group.getFulfillmentStatus() != FulfillmentStatus.PREPARING) {
+            throw new BusinessException(ErrorCode.ORDER_STATE_CHANGED);
+        }
+        String detail;
+        try {
+            detail = shipmentService.unship(group, shipmentId, itemNos);
+        } catch (IllegalArgumentException e) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE, "ITEM_NOT_IN_SHIPMENT".equals(e.getMessage())
+                    ? "이 송장에 없는 상품이에요." : "고칠 송장을 골라 주세요.");
+        } catch (IllegalStateException e) {
+            throw new BusinessException(ErrorCode.ORDER_STATE_CHANGED, "NO_ITEM_LEFT".equals(e.getMessage())
+                    ? "보낸 상품이 하나는 남아야 해요. 송장번호를 고쳐 주세요." : "택배사가 이미 가져간 송장은 지울 수 없어요.");
+        }
+        fulfillmentService.appendHistory(deliveryGroupId, FulfillmentEventType.INVOICE_UPDATED,
+                FulfillmentActorType.SELLER, scope.sellerId(), detail, LocalDateTime.now());
         return queryService.getOrder(sellerEmail, deliveryGroupId);
     }
 
@@ -544,10 +580,10 @@ public class SellerOrderCommandService {
      * 배송비 PG 환불)이고 운영자 분실 판정의 「추적 정지 N일」 조건은 면제된다.
      */
     @Transactional
-    public SellerOrderDetailResponse refundStallChoice(String sellerEmail, Long deliveryGroupId) {
+    public SellerOrderDetailResponse refundStallChoice(String sellerEmail, Long deliveryGroupId, Long shipmentId) {
         SellerScope scope = accessGuard.resolve(sellerEmail);
         OrderDeliveryGroup group = accessGuard.loadOwned(deliveryGroupId, scope);
-        stallChoiceService.refundByChoice(group.getId(), scope.market().getId(), FulfillmentActorType.SELLER,
+        stallChoiceService.refundByChoice(group.getId(), shipmentId, scope.market().getId(), FulfillmentActorType.SELLER,
                 scope.sellerId(), LocalDateTime.now());
         return queryService.getOrder(sellerEmail, deliveryGroupId);
     }
@@ -577,6 +613,20 @@ public class SellerOrderCommandService {
                         "존재하지 않는 주문입니다."));
                 continue;
             }
+            // 이미 보낸 상품이 있으면 남은 상품만 취소한다(68 계획 · AH-15 6번).
+            var partial = fulfillmentService.cancelUnshipped(id, scope.market().getId(), FulfillmentActorType.SELLER,
+                    request.reasonCode(), request.consumerMessage(), now);
+            if (partial != null) {
+                if (partial.cancelledCount() == 0) {
+                    skipped.add(skipReason(id, scope));
+                    continue;
+                }
+                fulfillmentService.appendHistory(id, FulfillmentEventType.CANCELLED_BY_SELLER, FulfillmentActorType.SELLER,
+                        scope.sellerId(), "남은 상품 " + partial.cancelledCount() + "건 · " + request.reasonCode().getLabel() + " · "
+                                + request.consumerMessage(), now);
+                succeeded++;
+                continue;
+            }
             if (deliveryGroupRepository.cancelDirect(id, scope.market().getId(), request.reasonCode(),
                     request.consumerMessage(), now) != 1) {
                 skipped.add(skipReason(id, scope));
@@ -588,7 +638,7 @@ public class SellerOrderCommandService {
             List<OrderProduct> cancelled = fulfillmentService.cancelItemsWithRestock(paidItems,
                     OrderCancelType.SELLER_DIRECT, now);
             int refundAmount = cancelled.stream().mapToInt(item -> item.getPrice() * item.getQuantity()).sum()
-                    + group.getDeliveryFee(); // 전체 취소 — 전액 환불(배송비 포함 · §34-8)
+                    + fulfillmentService.lastRefundShippingFee(group); // 전체 취소 — 전액 환불(배송비 포함 · §34-8)
             fulfillmentService.enqueueRefund(group, RefundTaskSource.SELLER_DIRECT_CANCEL, null, refundAmount);
             fulfillmentService.appendHistory(id, FulfillmentEventType.CANCELLED_BY_SELLER, FulfillmentActorType.SELLER,
                     scope.sellerId(), request.reasonCode().getLabel() + " · " + request.consumerMessage(), now);
@@ -655,13 +705,8 @@ public class SellerOrderCommandService {
         if (byGroup != null) {
             return byGroup;
         }
-        // 일부만 보낸 하위주문의 송장(AH-15 · 요청서 9번) — 하위주문 송장 칸에는 아직 없다.
-        return shipmentRepository.findOthersByInvoice(carrier, trackingNumber, selfId).stream()
-                .filter(s -> !s.isDelivered())
-                .map(s -> deliveryGroupRepository.findById(s.getDeliveryGroupId()).orElse(null))
-                .filter(g -> g != null && g.getFulfillmentStatus() == FulfillmentStatus.PREPARING)
-                .findFirst()
-                .orElse(null);
+        // 대표가 아닌 송장(AH-15 · 요청서 9번) — 하위주문 송장 칸에는 없다.
+        return shipmentService.findOtherGroupUsing(carrier, trackingNumber, selfId);
     }
 
     /**

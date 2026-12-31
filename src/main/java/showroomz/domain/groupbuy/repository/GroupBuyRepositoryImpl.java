@@ -7,6 +7,8 @@ import com.querydsl.core.types.OrderSpecifier;
 import com.querydsl.core.types.dsl.BooleanExpression;
 import com.querydsl.core.types.dsl.CaseBuilder;
 import com.querydsl.core.types.dsl.Expressions;
+import com.querydsl.jpa.JPAExpressions;
+import com.querydsl.jpa.JPQLQuery;
 import com.querydsl.jpa.impl.JPAQuery;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import lombok.RequiredArgsConstructor;
@@ -24,12 +26,17 @@ import showroomz.domain.groupbuy.type.AdminSuspensionStatus;
 import showroomz.domain.groupbuy.type.CreatorGroupBuySortType;
 import showroomz.domain.groupbuy.type.GroupBuyPostReviewStatus;
 import showroomz.domain.groupbuy.type.GroupBuyStatus;
+import showroomz.domain.order.entity.QOrderProduct;
+import showroomz.domain.order.type.OrderProductStatus;
+import showroomz.domain.order.type.OrderStatus;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static showroomz.domain.contract.entity.QContract.contract;
@@ -219,6 +226,41 @@ public class GroupBuyRepositoryImpl implements GroupBuyRepositoryCustom {
     }
 
     @Override
+    public Map<GroupBuyStatus, Long> countByStatusForAdmin(String pattern) {
+        Map<GroupBuyStatus, Long> counts = new EnumMap<>(GroupBuyStatus.class);
+        queryFactory.select(groupBuy.status, groupBuy.count())
+                .from(groupBuy)
+                .join(groupBuy.contract, contract)
+                .join(groupBuy.market, market)
+                .join(groupBuy.creator, creator)
+                .where(matches(pattern))
+                .groupBy(groupBuy.status)
+                .fetch()
+                .forEach(row -> counts.put(row.get(groupBuy.status), row.get(groupBuy.count())));
+        return counts;
+    }
+
+    @Override
+    public long countAdminActionRequired(String pattern, LocalDateTime now) {
+        Long count = queryFactory.select(groupBuy.count())
+                .from(groupBuy)
+                .join(groupBuy.contract, contract)
+                .join(groupBuy.market, market)
+                .join(groupBuy.creator, creator)
+                .where(AdminGroupBuyQueuePredicate.any(groupBuy, now), matches(pattern))
+                .fetchOne();
+        return count == null ? 0L : count;
+    }
+
+    /** 어드민 검색 — 공구명 · 공구번호 · 브랜드명 · 쇼룸명. */
+    private static BooleanExpression matches(String pattern) {
+        return pattern == null ? null : contract.title.like(pattern)
+                .or(groupBuy.groupBuyNumber.like(pattern))
+                .or(market.marketName.like(pattern))
+                .or(creator.showroomName.like(pattern));
+    }
+
+    @Override
     public Set<Long> findAdminActionRequiredIds(Collection<Long> groupBuyIds, LocalDateTime now) {
         if (groupBuyIds.isEmpty()) {
             return Set.of();
@@ -296,13 +338,20 @@ public class GroupBuyRepositoryImpl implements GroupBuyRepositoryCustom {
         if (tab.isActionRequiredOnly()) {
             where.and(AdminGroupBuyQueuePredicate.any(groupBuy, now));
         }
-        if (pattern != null) {
-            where.and(contract.title.like(pattern)
-                    .or(groupBuy.groupBuyNumber.like(pattern))
-                    .or(market.marketName.like(pattern))
-                    .or(creator.showroomName.like(pattern)));
-        }
-        return where;
+        return where.and(matches(pattern));
+    }
+
+    /**
+     * 공구의 판매 금액 — 목록 열({@code GroupBuySalesReader})과 같은 식(결제 완료 주문의 취소 · 반품되지 않은 줄 · 유효 수량). 금액순 정렬은
+     * 페이지를 자르기 전에 알아야 해서 여기서 센다.
+     */
+    private static JPQLQuery<Integer> salesAmount() {
+        QOrderProduct line = new QOrderProduct("adminSalesLine");
+        return JPAExpressions
+                .select(line.price.multiply(line.quantity.subtract(line.returnedQuantity)).sum().coalesce(0))
+                .from(line)
+                .where(line.groupBuy.eq(groupBuy), line.order.status.in(OrderStatus.PAID_OR_LATER),
+                        line.status.notIn(OrderProductStatus.CANCELLED, OrderProductStatus.RETURNED));
     }
 
     /**
@@ -319,6 +368,9 @@ public class GroupBuyRepositoryImpl implements GroupBuyRepositoryCustom {
                 orders.add(groupBuy.createdAt.desc());
             }
             case CREATED_DESC -> orders.add(groupBuy.createdAt.desc());
+            case START_AT_ASC -> orders.add(groupBuy.startAt.asc());
+            case END_AT_DESC -> orders.add(groupBuy.endedAt.coalesce(groupBuy.endAt).desc());
+            case SALES_DESC -> orders.add(new OrderSpecifier<>(Order.DESC, salesAmount()));
             case END_AT_ASC -> {
                 BooleanExpression terminal = groupBuy.status.in(GroupBuyStatus.TERMINAL);
                 orders.add(new CaseBuilder().when(terminal).then(1).otherwise(0).asc());

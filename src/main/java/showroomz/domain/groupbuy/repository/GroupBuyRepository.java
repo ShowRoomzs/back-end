@@ -139,6 +139,10 @@ public interface GroupBuyRepository extends JpaRepository<GroupBuy, Long>, Group
                                        @Param("pattern") String pattern,
                                        Sort sort);
 
+    /** 당사자 · 계약까지 한 번에 — 어드민 「처리할 일」(68 계획 · AG-27). */
+    @Query("SELECT g FROM GroupBuy g JOIN FETCH g.contract JOIN FETCH g.market JOIN FETCH g.creator WHERE g.id IN :ids")
+    List<GroupBuy> findAllWithPartiesByIdIn(@Param("ids") Collection<Long> ids);
+
     /** 어드민 탭 카운트 — 가시성 필터가 없다(32 설계 2-1). GNB 폴링용이라 GROUP BY 1회다(3-3). */
     @Query("SELECT g.status, COUNT(g) FROM GroupBuy g GROUP BY g.status")
     List<Object[]> countAllByStatus();

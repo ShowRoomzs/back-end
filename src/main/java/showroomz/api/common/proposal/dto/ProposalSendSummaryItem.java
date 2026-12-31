@@ -1,5 +1,6 @@
 package showroomz.api.common.proposal.dto;
 
+import showroomz.domain.proposal.type.ProposalSaleMethod;
 import io.swagger.v3.oas.annotations.media.Schema;
 import showroomz.domain.proposal.type.ProposalSendChannel;
 import showroomz.domain.proposal.type.ProposalSendStatus;
@@ -11,11 +12,13 @@ import java.time.LocalDateTime;
 public record ProposalSendSummaryItem(
         @Schema(example = "88") Long sendId,
         @Schema(example = "12") Long proposalId,
-        @Schema(example = "겨울 보습 라인 공구 제안") String title,
+        @Schema(description = "제안서 이름 — 담은 상품으로 만든다", example = "수분 크림 60ml 외 2종 공구 제안") String name,
+        @Schema(description = "판매 방식") ProposalSaleMethod saleMethod,
         LocalDateTime sentAt,
         ProposalSendChannel channel,
         ProposalSendStatus status,
         @Schema(nullable = true) LocalDateTime replyDeadlineAt,
+        @Schema(description = "회신 기한이 「링크를 닫을 때까지」인가 — true 면 「마감 전까지」") boolean replyUntilClosed,
         @Schema(nullable = true) LocalDateTime statusAt,
         @Schema(example = "3") int productCount,
         @Schema(description = "최저 공구가", example = "22400", nullable = true) Integer minGroupBuyPrice,
@@ -23,7 +26,7 @@ public record ProposalSendSummaryItem(
         @Schema(nullable = true) BigDecimal rewardRateMin,
         @Schema(nullable = true) BigDecimal rewardRateMax,
         @Schema(description = "고정 지급비 — 없으면 null", nullable = true) Integer fixedFeeAmount,
-        @Schema(description = "「01.12 ~ 01.18」 · 「7일」", nullable = true) String periodText,
+        @Schema(description = "희망 공구 기간 — 브랜드가 적은 글", nullable = true) String periodText,
         @Schema(description = "ADVANCE · AFTER_CONFIRM · NONE", nullable = true) String sampleType,
         @Schema(description = "기본 배송비", nullable = true) Integer deliveryFee) {
 }

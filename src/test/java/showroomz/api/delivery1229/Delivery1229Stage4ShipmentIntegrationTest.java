@@ -82,12 +82,17 @@ class Delivery1229Stage4ShipmentIntegrationTest extends SellerOrderTestSupport {
 
         LocalDateTime later = batchNow().minusHours(1);
         LocalDateTime earlier = batchNow().minusHours(5);
+        // 송장이 여러 장이면 대표 송장을 포함해 송장마다 추적한다.
+        assertThat(fulfillmentService.findTrackingTargets(0L, 10)).extracting(OrderDeliveryGroup::getId)
+                .doesNotContain(group.getId());
+        assertThat(fulfillmentService.findShipmentTrackingTargets(0L, 10)).extracting(s -> s.getTrackingNumber())
+                .containsExactly("644455556666", "655566667777");
         track(shipping, new TrackSnapshot(later, later, false, false), batchNow()); // 대표 송장 먼저 도착
         assertThat(reload(group).getFulfillmentStatus()).isEqualTo(FulfillmentStatus.SHIPPING);
 
-        var secondary = fulfillmentService.findSecondaryTrackingTargets(0L, 10);
-        assertThat(secondary).extracting(s -> s.getTrackingNumber()).containsExactly("644455556666");
-        fulfillmentService.applySecondaryTracking(secondary.get(0),
+        var remaining = fulfillmentService.findShipmentTrackingTargets(0L, 10);
+        assertThat(remaining).extracting(s -> s.getTrackingNumber()).containsExactly("644455556666");
+        fulfillmentService.applyShipmentTracking(remaining.get(0),
                 java.util.Optional.of(new TrackSnapshot(earlier, earlier, false, false)), batchNow(), 24, 7, true);
         OrderDeliveryGroup delivered = reload(group);
         assertThat(delivered.getFulfillmentStatus()).isEqualTo(FulfillmentStatus.DELIVERED);

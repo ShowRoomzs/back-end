@@ -10,6 +10,9 @@ import showroomz.api.admin.settlement.dto.AdminSettlementDto;
 import showroomz.api.admin.settlement.type.AdminPayoutAccountSource;
 import showroomz.api.admin.settlement.type.AdminTaxInvoiceVerifyResult;
 import showroomz.api.common.settlement.service.SettlementPdfUploads;
+import showroomz.domain.connection.service.OperatorChannelService;
+import showroomz.domain.message.service.MessageThreadService;
+import showroomz.domain.message.type.ParticipantType;
 import showroomz.domain.settlement.entity.Settlement;
 import showroomz.domain.settlement.entity.SettlementPayout;
 import showroomz.domain.settlement.repository.SettlementPayoutRepository;
@@ -54,6 +57,8 @@ public class AdminSettlementCommandService {
     private final SettlementTaxDocumentService taxDocumentService;
     private final showroomz.domain.settlement.service.SettlementPayoutGroupService payoutGroupService;
     private final showroomz.domain.settlement.repository.SettlementClawbackRepository clawbackRepository;
+    private final OperatorChannelService operatorChannels;
+    private final MessageThreadService messageThreadService;
 
     /** [청구 완료 처리](68 계획 · AI-5) — 브랜드 측 「청구 전」만. 인플루언서에게는 청구하지 않는다. */
     @Transactional
@@ -169,6 +174,20 @@ public class AdminSettlementCommandService {
         }
         taxDocumentService.verify(settlementId, documentId, reject ? request.rejectReason() : null,
                 reject ? null : request.approvalNumber(), operatorId, LocalDateTime.now());
+    }
+
+    /**
+     * [현금영수증 요청](68 계획 · AI-27 ① · AI-7) — 운영자가 고친 글을 인플루언서의 운영팀 채널로 보내고 알린다. 요청하면 할 일에서 빠지고
+     * 14일이 지나도 없으면 다시 나온다.
+     */
+    @Transactional
+    public void requestCashReceipt(Long settlementId, Long documentId, String message, Long operatorId) {
+        operators.operatorName(operatorId);
+        LocalDateTime now = LocalDateTime.now();
+        String text = message.trim();
+        Settlement settlement = taxDocumentService.markCashReceiptRequested(settlementId, documentId, text, operatorId, now);
+        messageThreadService.sendMessage(operatorChannels.requireCreatorChannel(settlement.getCreator()), ParticipantType.ADMIN,
+                operatorId, "cash-receipt-%d-%s".formatted(documentId, java.util.UUID.randomUUID()), text, null);
     }
 
     /** M5 수수료 세금계산서 발행본 등록(7-7) — 정상 등록 뒤에는 버튼이 사라진다. */

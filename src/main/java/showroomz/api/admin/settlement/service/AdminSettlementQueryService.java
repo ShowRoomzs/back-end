@@ -73,6 +73,7 @@ public class AdminSettlementQueryService {
     private final SettlementStatementExcel statementExcel;
     private final AdminEvidenceRows evidenceRows;
     private final AdminClawbackRows clawbackRows;
+    private final AdminSettlementTodoReader todoReader;
     private final showroomz.domain.settlement.repository.SettlementTaxDocumentRepository taxDocumentRepository;
     private final showroomz.domain.settlement.service.SettlementTaxDocumentService taxDocumentService;
 
@@ -107,13 +108,13 @@ public class AdminSettlementQueryService {
         return list(tab, keyword, null, sort, paging);
     }
 
-    /** @param marketId 브랜드 상세에서 들어온 진입(58 계획 5-31) — 정산 탭 · 증빙 탭 · 현금영수증 미제출 탭에 건다(차감 탭은 전체). null 이면 전체 */
+    /** @param marketId 브랜드 상세에서 들어온 진입(58 계획 5-31) — 모든 탭에 건다(차감 탭은 68 AI-24). null 이면 전체 */
     public AdminSettlementDto.ListResponse<?> list(AdminSettlementTab tab, String keyword, Long marketId,
                                                    AdminSettlementSort sort, PagingRequest paging) {
         return list(tab, keyword, marketId, null, sort, paging);
     }
 
-    /** @param creatorId 인플루언서 상세에서 들어온 진입 — marketId 와 같은 탭에만 건다. null 이면 전체 */
+    /** @param creatorId 인플루언서 상세에서 들어온 진입 — 차감 탭에는 걸지 않는다. null 이면 전체 */
     public AdminSettlementDto.ListResponse<?> list(AdminSettlementTab tab, String keyword, Long marketId, Long creatorId,
                                                    AdminSettlementSort sort, PagingRequest paging) {
         AdminSettlementTab target = tab == null ? AdminSettlementTab.ALL : tab;
@@ -125,46 +126,64 @@ public class AdminSettlementQueryService {
             return cashReceiptsOverdue(keyword, marketId, creatorId, pageable);
         }
         if (target == AdminSettlementTab.CLAWBACK) {
-            return clawbacks(keyword, pageable);
+            return clawbacks(keyword, marketId, pageable);
         }
         SettlementAdminSort order = target.getFixedSort() != null ? target.getFixedSort()
                 : (sort == null || sort.getDomainSort() == null ? AdminSettlementSort.SCHEDULE_DESC : sort).getDomainSort();
         Page<Settlement> page = settlementRepository.searchForAdmin(target.getStatuses(), keyword, marketId, creatorId, order, pageable);
-        List<Long> ids = page.getContent().stream().map(Settlement::getId).toList();
-        Map<Long, Map<SettlementPayee, SettlementPayout>> payouts = views.payoutsOf(ids);
-        Map<Long, LocalDateTime> deadlines = ids.isEmpty() ? Map.of()
-                : adjustmentRepository.findBySettlementIdIn(ids).stream()
-                .collect(Collectors.toMap(SettlementAdjustment::getSettlementId, SettlementAdjustment::getDeadlineAt));
-        List<AdminSettlementDto.ListItem> content = page.getContent().stream()
-                .map(s -> item(s, payouts.getOrDefault(s.getId(), Map.of()), deadlines.get(s.getId())))
-                .toList();
-        return new AdminSettlementDto.ListResponse<>(content, new PaginationInfo(page),
+        return new AdminSettlementDto.ListResponse<>(items(page), new PaginationInfo(page),
                 target == AdminSettlementTab.ALL ? footer(settlementRepository.totalsForAdmin(FOOTER_STATUSES, keyword, marketId, creatorId))
                         : null,
                 toolbar(target, keyword));
     }
 
-    /** 7-3 — 탭 숫자 · GNB 배지(운영자 조치만 — 조정 협의 · 주민번호 미등록 · 현금영수증 미제출은 세지 않는다). */
-    public AdminSettlementDto.Summary summary() {
+    /** 한 칸 검색(68 계획 · AI-24 ④) — 모든 상태 · 전체 기간. 두 글자보다 짧으면 0건. */
+    public PageResponse<AdminSettlementDto.ListItem> search(String q, PagingRequest paging) {
+        Page<Settlement> page = settlementRepository.searchByKeyword(showroomz.domain.common.AdminKeywordQuery.of(q), pageable(paging));
+        return new PageResponse<>(items(page), page);
+    }
+
+    private List<AdminSettlementDto.ListItem> items(Page<Settlement> page) {
+        List<Long> ids = page.getContent().stream().map(Settlement::getId).toList();
+        Map<Long, Map<SettlementPayee, SettlementPayout>> payouts = views.payoutsOf(ids);
+        Map<Long, LocalDateTime> deadlines = ids.isEmpty() ? Map.of()
+                : adjustmentRepository.findBySettlementIdIn(ids).stream()
+                .collect(Collectors.toMap(SettlementAdjustment::getSettlementId, SettlementAdjustment::getDeadlineAt));
+        return page.getContent().stream()
+                .map(s -> item(s, payouts.getOrDefault(s.getId(), Map.of()), deadlines.get(s.getId())))
+                .toList();
+    }
+
+    /**
+     * 7-3 — 첫 화면 글자 줄의 숫자(68 계획 · AI-24) · 옛 탭 숫자 · GNB 배지. 배지는 언제나 전체 「처리할 일」 건수다(홈 할 일과 같은 집합).
+     *
+     * @param marketId 브랜드로 좁히면 viewCounts 도 함께 바뀐다 — null 이면 전체
+     */
+    public AdminSettlementDto.Summary summary(Long marketId) {
         Map<SettlementStatus, Long> counts = new EnumMap<>(SettlementStatus.class);
         for (Object[] row : settlementRepository.countAllByStatus()) {
             counts.put((SettlementStatus) row[0], ((Number) row[1]).longValue());
         }
         long all = counts.values().stream().mapToLong(Long::longValue).sum();
-        long failed = counts.getOrDefault(SettlementStatus.PAYOUT_FAILED, 0L);
         AdminEvidenceRows.Rows evidence = evidenceRows.build();
-        AdminClawbackRows.Rows clawback = clawbackRows.build(null);
+        List<AdminSettlementTodoReader.Row> todos = todoReader.read(LocalDateTime.now());
+        long clawbacks = clawbackRows.build(null, null).items().size();
         Map<String, Long> tabCounts = new LinkedHashMap<>();
         tabCounts.put(AdminSettlementTab.ALL.name(), all);
         tabCounts.put(AdminSettlementTab.REVIEWING.name(), counts.getOrDefault(SettlementStatus.REVIEWING, 0L));
         tabCounts.put(AdminSettlementTab.ADJUSTING.name(), counts.getOrDefault(SettlementStatus.ADJUSTING, 0L));
-        tabCounts.put(AdminSettlementTab.PAYOUT_FAILED.name(), failed);
+        tabCounts.put(AdminSettlementTab.PAYOUT_FAILED.name(), counts.getOrDefault(SettlementStatus.PAYOUT_FAILED, 0L));
         tabCounts.put(AdminSettlementTab.EVIDENCE.name(), (long) evidence.items().size());
         tabCounts.put(AdminSettlementTab.CASH_RECEIPT_OVERDUE.name(),
                 taxDocumentRepository.countCashReceiptsOverdue(KstDates.today()));
-        tabCounts.put(AdminSettlementTab.CLAWBACK.name(), (long) clawback.items().size());
-        return new AdminSettlementDto.Summary(tabCounts,
-                failed + evidence.operatorActionCount() + clawback.unrecoverableCount());
+        tabCounts.put(AdminSettlementTab.CLAWBACK.name(), clawbacks);
+        Map<String, Long> viewCounts = new LinkedHashMap<>();
+        viewCounts.put("TODO", todos.stream()
+                .filter(row -> marketId == null || marketId.equals(row.settlement().getMarketId())).count());
+        viewCounts.put("UPCOMING", (long) settlementRepository.findUnpaidForAdmin(marketId).size());
+        viewCounts.put("PAID", settlementRepository.totalsOfPaid(null, null, marketId, null).count());
+        viewCounts.put("CLAWBACK", marketId == null ? clawbacks : clawbackRows.build(null, marketId).items().size());
+        return new AdminSettlementDto.Summary(tabCounts, viewCounts, todos.size());
     }
 
     // ------------------------------------------------------------------ 7-4 · 7-8 · 7-9
@@ -309,9 +328,9 @@ public class AdminSettlementQueryService {
     }
 
     /** 차감 탭 — 행 = 차감 번호 1건 · 발생일 최신순 · 툴바 건수 · 미회수 건수 · 미회수 금액. */
-    private AdminSettlementDto.ListResponse<AdminSettlementDto.ClawbackItem> clawbacks(String keyword,
+    private AdminSettlementDto.ListResponse<AdminSettlementDto.ClawbackItem> clawbacks(String keyword, Long marketId,
                                                                                     Pageable pageable) {
-        AdminClawbackRows.Rows rows = clawbackRows.build(keyword);
+        AdminClawbackRows.Rows rows = clawbackRows.build(keyword, marketId);
         List<AdminSettlementDto.ClawbackItem> all = rows.items();
         int from = (int) Math.min(pageable.getOffset(), all.size());
         int to = Math.min(from + pageable.getPageSize(), all.size());
@@ -321,7 +340,7 @@ public class AdminSettlementQueryService {
                         rows.unrecoverableCount(), rows.unrecoverableAmount(), null, null, null));
     }
 
-    private static Pageable pageable(PagingRequest paging) {
+    static Pageable pageable(PagingRequest paging) {
         PagingRequest request = paging == null ? new PagingRequest() : paging;
         if (request.getSize() < 1 || request.getSize() > MAX_PAGE_SIZE) {
             throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE, "size 는 1 ~ 100 이어야 합니다.");

@@ -25,6 +25,10 @@ public class AdminUserTodoReader {
             + ORDER + "FulfillmentStatus.NEW, " + ORDER + "FulfillmentStatus.PREPARING)";
     private static final String WAITING = "i.status = showroomz.domain.inquiry.type.InquiryStatus.WAITING";
 
+    /** 이의를 확인하는 동안 브랜드가 보낼 수 없는 재발송 대기는 할 일이 아니다(68 계획 · AH-26). */
+    private static final String NOT_HELD_BY_DISPUTE = " AND NOT (c.status = " + ORDER + "ClaimStatus.RESHIP_READY "
+            + "AND c.rejectedAt IS NOT NULL AND c.disputeInquiryId IS NOT NULL AND c.disputeDecidedAt IS NULL)";
+
     private final AdminMemberTodoQueries queries;
     private final AdminDuePolicy duePolicy;
 
@@ -37,7 +41,7 @@ public class AdminUserTodoReader {
         // 반품 반려 이의가 붙은 문의는 반품·교환에서 처리한다 — 1:1 문의 답변과 겹쳐 세지 않는다.
         queries.<LocalDateTime>count(todos, MemberTodoType.INQUIRY_ANSWER, "i.user.id", "i.id", "i.createdAt",
                 "FROM OneToOneInquiry i WHERE " + WAITING + " AND i.sanctionId IS NULL AND NOT EXISTS (SELECT 1 FROM OrderClaim c "
-                        + "WHERE c.disputeInquiryId = i.id AND c.status = " + ORDER + "ClaimStatus.REJECT_HOLD)", userIds, Map.of(),
+                        + "WHERE c.disputeInquiryId = i.id AND c.disputeDecidedAt IS NULL)", userIds, Map.of(),
                 createdAt -> duePolicy.inquiryDueAt(createdAt, false));
         // 환불 작업에는 기한 컬럼이 없다 — 환불 사유가 생긴 날(작업 생성) + 3영업일로 센다(전자상거래법 제18조②).
         queries.count(todos, MemberTodoType.REFUND_RETRY, "o.user.id", "t.id", "t.createdAt",
@@ -60,7 +64,7 @@ public class AdminUserTodoReader {
 
     private void claims(AdminMemberTodos.Collector todos, MemberTodoType type, Collection<ClaimStatus> statuses,
                         Collection<Long> userIds) {
-        queries.count(todos, type, "c.userId", "c.id", null, "FROM OrderClaim c WHERE c.status IN :statuses", userIds,
+        queries.count(todos, type, "c.userId", "c.id", null, "FROM OrderClaim c WHERE c.status IN :statuses" + NOT_HELD_BY_DISPUTE, userIds,
                 Map.of("statuses", statuses), null);
     }
 }

@@ -51,7 +51,11 @@ public interface AdminClaimControllerDocs {
             - `reason` — 사유 코드 · `from` · `to` — **신청일** 기준(양 끝 포함)
             - `keyword` — 파트너 목록과 같은 검색(접수번호 · 주문번호 · 상품명 등)
             - `marketId` — 그 브랜드만 · `marketName` — 브랜드명 부분 일치 · `consumerName` — 소비자명 부분 일치 *(어드민 전용)*
-            - `sort` — `REQUESTED_DESC`(신청 최신순) · `ELAPSED_ASC`(현재 단계 경과 오래된순). 없으면 **탭 기본 정렬** *(어드민 전용)*
+            - `sort` — `DUE_ASC`(기한 가까운 순) · `REQUESTED_DESC`(신청 최신순) · `REQUESTED_ASC`(신청 오래된순) · `ELAPSED_ASC`(현재 단계 경과 오래된순).
+              없으면 진행 중인 단계는 `DUE_ASC`(기한이 지난 것이 맨 위 · 기한 없는 것이 맨 아래), 전체 · 완료는 최신순 *(어드민 전용)*
+            - **신청일은 전체 · 완료에만 걸립니다**(68 계획 · AH-28 ④). 진행 중인 단계는 `from` · `to` 를 보내도 무시하고 모두 내려갑니다
+            - `q` — 한 칸 검색: 접수번호 · 주문번호 · 소비자 이름 · 연락처 뒤 4자리 · 회수와 재발송 송장번호(숫자 4자리부터). **값이 있으면 탭 · 기간 · 다른 조건을
+              모두 무시**하고, 두 글자보다 짧으면 0건입니다 *(어드민 전용)*
             - `userId` — 주문한 소비자만(주문 목록 `userId`와 같은 축) *(어드민 전용)*. **`from` · `to`를 둘 다 비우면 기본 1개월을 걸지 않고 전체 기간**입니다
             - `openOnly` — `true`면 진행 중만(종결 `COMPLETED` 제외 · 기본 `false`) *(어드민 전용)*. 소비자 상세 「반품·교환」 칩은
               `tab=ALL&openOnly=true&userId=`로 들어오고, 그 `pageInfo.totalResults`가 칩 건수와 같습니다(`pendingChips[].links[].query` 그대로)
@@ -67,7 +71,12 @@ public interface AdminClaimControllerDocs {
             | `brandName` | 브랜드명(하위주문 스냅샷) |
             | `feeBearer` · `feeBearerLabel` | 귀책 — `SELLER` 「브랜드 귀책」 · `CONSUMER` 「소비자 귀책」. **항목 단위**라 일부 반려에서 갈린다 |
             | `faultChangedToSeller` | 검수에서 브랜드 귀책으로 인정됐다 |
-            | `disputeOpen` · `disputedAt` | 보조줄 「소비자 이의 접수」 — 반려 보류 중이고 앱 「이의 제기」 1:1 문의가 **답변 전**. `disputedAt`은 가장 최근 이의 시각(이의가 없었으면 null) |
+            | `disputeOpen` · `disputedAt` | 보조줄 「소비자 이의 접수」 — 앱 「이의 제기」 1:1 문의가 **판정 전**(반려 보류 · 재발송 대기 · 사유 번복). `disputedAt`은 가장 최근 이의 시각(이의가 없었으면 null) |
+            | `stageDueAt` · `stageOverdue` | 그 단계의 기한과 지났는지. 회수 중 · 완료 · 이의로 멈춘 건은 null |
+            | `feePaid` | 재발송비를 냈는가. 기한이 지나면 어떻게 되는지는 `claim.stage` · `claim.type` 과 이 값으로 정한다 |
+            | `lastMemo` | 마지막 운영자 메모 |
+
+            회수 송장의 마지막 기록은 `claim.collection.lastTrackingLabel` · `lastTrackingAt`, 재발송비 상태는 `claim.reshipFee` 입니다.
             """)
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "클레임 목록과 페이지 정보",
@@ -85,6 +94,7 @@ public interface AdminClaimControllerDocs {
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_FORBIDDEN)))
     })
     ResponseEntity<PageResponse<AdminTransactionDto.ClaimListItem>> getClaims(
+            @Parameter(hidden = true) UserPrincipal principal,
             @Parameter(description = "브랜드(마켓) ID — 그 브랜드만", example = "17") Long marketId,
             @Parameter(description = "탭 — ALL(기본) · COLLECT_WAIT · COLLECTING · INSPECTION · RESHIP · REJECT_HOLD · DONE", example = "ALL")
             ClaimTab tab,
@@ -98,10 +108,32 @@ public interface AdminClaimControllerDocs {
             @Parameter(description = "검색어 — 파트너 목록과 같은 검색", example = "CLM-3021") String keyword,
             @Parameter(description = "[어드민] 브랜드명 부분 일치", example = "데일리") String marketName,
             @Parameter(description = "[어드민] 소비자명 부분 일치", example = "김민지") String consumerName,
-            @Parameter(description = "[어드민] 정렬 — REQUESTED_DESC · ELAPSED_ASC. 없으면 탭 기본 정렬", example = "ELAPSED_ASC") ClaimSort sort,
+            @Parameter(description = "[어드민] 정렬 — DUE_ASC · REQUESTED_DESC · REQUESTED_ASC · ELAPSED_ASC. 없으면 탭 기본 정렬", example = "DUE_ASC") ClaimSort sort,
             @Parameter(description = "[어드민] 주문한 소비자 ID — 소비자 상세에서 넘어온 진입. from · to 를 둘 다 비우면 기간 조건 없음", example = "88231")
             Long userId,
             @Parameter(description = "[어드민] 진행 중만(종결 COMPLETED 제외) — 기본 false", example = "true") boolean openOnly,
+            @Parameter(description = "[어드민] 한 칸 검색 — 있으면 탭 · 기간 · 다른 조건을 모두 무시하고 전체에서 찾는다", example = "CLM-3021") String q,
+            PagingRequest pagingRequest);
+
+    @Operation(summary = "반품·교환 「처리할 일」(68 계획 · AH-28 ①)", description = """
+            운영자만 할 수 있는 일입니다. 기본은 **기한 가까운 순**이고 정렬과 개수만 고를 수 있습니다.
+
+            **권한:** ADMIN
+
+            | `kind` | 들어오는 때 | 기한 |
+            |---|---|---|
+            | `REJECT_DISPUTE` 반려 이의 | 소비자가 반려에 이의를 냈고 판정 전 | 이의를 낸 날 + 3영업일 |
+            | `FREIGHT_DISPUTE` 배송비 이의 | 사유 번복에 이의를 냈고 판정 전 | 이의를 낸 날 + 3영업일 |
+            | `EXCHANGE_UNANSWERED` 교환 검수 무응답 | 검수 기한이 지났고 자동 알림 3회에 답이 없다(교환만) | 검수 기한(이미 지남) |
+            | `WITHDRAWN_INSPECTION` 탈퇴 브랜드 검수 | 탈퇴한 브랜드로 상품이 돌아왔다 | 돌려받은 날 + 2영업일 |
+
+            전체 건수 = 요약의 `todoCount` = 왼쪽 메뉴 「반품·교환」 숫자 = 홈의 반품·교환 할 일 건수입니다. 한 건은 한 줄로만 나옵니다.
+            """)
+    @ApiResponse(responseCode = "200", description = "조회 성공 — 없으면 빈 목록")
+    ResponseEntity<PageResponse<AdminTransactionDto.ClaimTodo>> getTodos(
+            @Parameter(hidden = true) UserPrincipal principal,
+            @Parameter(description = "정렬 — 없으면 기한 가까운 순 · REQUESTED_DESC 최근 신청한 순 · REQUESTED_ASC 오래된 순", example = "REQUESTED_DESC")
+            ClaimSort sort,
             PagingRequest pagingRequest);
 
     @Operation(summary = "반품·교환 요약", description = """
@@ -109,7 +141,8 @@ public interface AdminClaimControllerDocs {
 
             **권한:** ADMIN
 
-            **검색 조건 · 기간과 무관한 전체 기준**입니다. 결제 대기(접수 전) 건은 어디에도 세지 않습니다.
+            `tabCounts` 는 유형 · 브랜드 · 사유 조건을 반영합니다. **진행 중인 단계는 신청일과 상관없이 모두**, 완료 · 전체는 고른 신청일(비우면 최근 1개월) 안에서
+            셉니다(68 계획 · AH-28 ④). 나머지 값은 조건 · 기간과 무관합니다. 결제 대기(접수 전) 건은 어디에도 세지 않습니다.
 
             | 필드 | 내용 |
             |---|---|
@@ -117,9 +150,10 @@ public interface AdminClaimControllerDocs {
             | `kpi.inspection` | 입고·검수 — 입고 확인 전 + 검수 대기 |
             | `kpi.reship` | 재발송 대기 |
             | `kpi.overdue` | 기한 초과 — 회수 대기 방치 + 검수 기한 경과. 0 이면 경고 톤을 뺀다 |
-            | `tabCounts` | 탭 7종 — `ALL`은 여섯 탭의 합 |
+            | `tabCounts` | 탭 7종 — `ALL` · `DONE` 은 신청일 안의 건수라 진행 중인 단계의 합보다 작을 수 있다 |
+            | `todoCount` | 처리할 일 건수 — 왼쪽 메뉴 숫자 |
             | `typeCounts` | `RETURN` · `EXCHANGE` |
-            | `disputeCount` | **반려 이의 미처리** — 반려 보류 중 ∧ 이의 문의 답변 전. 인용하면 반려 보류를 벗어나고, 기각(문의 답변)하면 빠진다. 사이드바 「반품·교환」 배지 후보 |
+            | `disputeCount` | **이의 미처리** — 판정 전 이의(단계와 상관없음 · AH-26). 인용하면 반려 보류를 벗어나고, 기각(문의 답변)하면 빠진다. 메뉴 숫자는 `todoCount` 를 쓴다 |
             """)
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "KPI · 탭 · 유형 건수 · 반려 이의 건수",
@@ -129,7 +163,11 @@ public interface AdminClaimControllerDocs {
             @ApiResponse(responseCode = "403", description = "관리자 권한 없음", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     ResponseEntity<AdminTransactionDto.ClaimSummary> getSummary(
-            @Parameter(description = "브랜드(마켓) ID — 없으면 전 브랜드", example = "17") Long marketId);
+            @Parameter(description = "브랜드(마켓) ID — 없으면 전 브랜드", example = "17") Long marketId,
+            @Parameter(description = "유형 — 목록과 같은 값", example = "RETURN") Set<ClaimType> types,
+            @Parameter(description = "사유 — 목록과 같은 값", example = "DAMAGED_OR_DEFECTIVE") ClaimReason reason,
+            @Parameter(description = "신청일 시작(포함) — 완료 · 전체 숫자에만", example = "2026-09-01") LocalDate from,
+            @Parameter(description = "신청일 끝(포함) — 완료 · 전체 숫자에만", example = "2026-10-10") LocalDate to);
 
     @Operation(summary = "반품·교환 상세 (06b B1)", description = """
             클레임 상세 모달입니다. `claim`은 파트너 상세(`SellerClaimDetailResponse`)와 같은 값이고(반려 6항목 · 구매확정 타이머 「정지 · 남은 N일」 ·
@@ -141,7 +179,7 @@ public interface AdminClaimControllerDocs {
 
             | 판단값 | 버튼 | 조건 | 금액 |
             |---|---|---|---|
-            | `canAcceptDispute` | B2 반려 이의 인용 | 반품 ∧ 반려됨 ∧ 아직 반송 전(반려 보류 · 재발송 대기) | `disputeRefundAmount` |
+            | `canAcceptDispute` | B2 이의 인용 | 반려(반품 · 교환)는 원래 상품을 보내기 전 · 사유 번복은 이의가 걸려 있을 때(배송비만 환불 · AH-4) | `disputeRefundAmount` |
             | `canRefundUnanswered` | 검수 무응답 환불 | 검수 대기 ∧ 기한 경과 ∧ 검수 기한 자동 알림 3회 | `unansweredRefundAmount` |
 
             - 금액은 **서버 계산 · 수정 불가**입니다. FE 는 비활성 입력으로 보이고, 조치 API 는 금액을 받지 않습니다. 조치를 할 수 없으면 금액은 null
@@ -213,7 +251,7 @@ public interface AdminClaimControllerDocs {
 
             **권한:** ADMIN
 
-            **조건** — 상세 `canAcceptDispute = true`: **반품** ∧ 반려됨 ∧ 아직 반송 전(반려 보류 · 재발송 대기). 재발송 송장이 나간 뒤 · 종결 뒤는 409.
+            **조건** — 상세 `canAcceptDispute = true`: 반려됨 ∧ 아직 반송 전(반려 보류 · 재발송 대기), 또는 **사유 번복** ∧ 이의가 걸림 — 뺀 배송비만 돌려주고 책임을 브랜드로 바꾼다(교환이면 결제 요청 취소 · 이미 냈으면 결제 취소라 `refundTaskId` 가 null). 재발송 송장이 나간 뒤 · 종결 뒤는 409.
             교환 반려 이의는 기획 확정 전이라 받지 않습니다. 이의 문의가 없어도(전화 등) 운영자 판단으로 인용할 수 있습니다.
 
             **효과**(한 번에)

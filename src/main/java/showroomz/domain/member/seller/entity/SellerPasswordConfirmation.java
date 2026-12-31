@@ -32,7 +32,7 @@ public class SellerPasswordConfirmation {
     @Column(name = "locked_until")
     private LocalDateTime lockedUntil;
 
-    @Column(name = "token_hash", length = 64)
+    @Column(name = "token_hash", columnDefinition = "char(64)")
     private String tokenHash;
 
     @Column(name = "token_expires_at")

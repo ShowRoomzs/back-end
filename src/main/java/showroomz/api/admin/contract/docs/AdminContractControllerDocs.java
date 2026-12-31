@@ -9,6 +9,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
+import showroomz.api.admin.contract.dto.AdminContractBoardDto.Board;
 import showroomz.api.admin.contract.dto.AdminContractDto.*;
 import showroomz.api.app.auth.DTO.ErrorResponse;
 import showroomz.api.app.auth.entity.UserPrincipal;
@@ -23,8 +24,8 @@ public interface AdminContractControllerDocs {
             작성중(DRAFT)·삭제된 계약은 제외합니다. `keyword`는 계약명·계약번호·브랜드명·쇼룸명에 부분 일치 검색합니다.
             `queue`를 선택하면 `tab`과 `sort`보다 우선하고 큐별 고정 정렬을 적용합니다.
 
-            - `REVIEW`: 검토 대기, 검토 요청이 오래된 순
-            - `CONCLUSION`: 공구 생성 대기, 서명 확인 기준 시각이 오래된 순
+            - `REVIEW`: 검토 대기(당사자 정지로 멈춘 계약 제외), 검토 요청이 오래된 순
+            - `CONCLUSION`: 공구 생성 대기(정지로 멈춘 계약 · 해지 요청이 걸린 계약 제외), 서명 확인 기준 시각이 오래된 순
             - `SIGNATURE`: 서명 확인 — 서명 기한이 24시간 안으로 남았거나 지난 서명 진행중 계약(정지로 기한이 멈춘 계약 제외), 기한이 이른 순
             - `RESEND`: 미처리 재발송 요청이 있는 서명 진행중 계약, 최초 미처리 요청이 오래된 순
             - `TERMINATION`: 처리 대기 해지 요청이 있는 계약(1021 설계서 1-4). 정렬은 `sort`를 따릅니다
@@ -54,7 +55,41 @@ public interface AdminContractControllerDocs {
                     example = "RECENT_DESC") AdminContractSort sort,
             PagingRequest paging);
 
-    @Operation(summary = "조치 큐·상태 탭 건수", description = "검색어와 무관한 전체 계약 기준입니다. `actionRequiredCount`는 조치 큐의 건수를 합한 값이며(재발송 요청 `RESEND` 는 소통 스레드에서 끝나 뺀다 · rev.8 ②), 같은 계약이 여러 큐에 속하면 각각 셉니다. 사이드바 「계약 관리」 배지(`GET /v1/admin/badges`의 `contracts`)와 같은 값입니다. 작성중·삭제된 계약은 제외합니다.")
+    @Operation(summary = "계약 첫 화면 — 글자 줄 4개와 표(68 계획 · AG-23)", description = """
+            한 계약은 네 묶음 가운데 하나에만 있습니다. 숫자 4개는 검색어를 반영하고, 검색어가 없을 때 `counts.todo`는 왼쪽 메뉴 숫자와 같습니다.
+
+            - `TODO` 처리할 일: `REVIEW` 검토 · `SIGNATURE` 서명 확인(기한 하루 전부터) · `CONCLUSION` 공구 생성 · `TERMINATION` 해지 요청. 기한이 이른 순
+            - `WAITING` 기다리는 중: `SIGNING` 서명 기한이 하루 넘게 남음 · `PAUSED` 이용 정지로 멈춤 · `REVIEW_REJECTED` 검토 반려. `waitingFor`에 기다리는 것
+            - `CONCLUDED` 계약 성립 · `CLOSED` 종료: `sort`로 `RECENT_DESC`(기본) · `START_AT_ASC`
+
+            검토 반려인데 공구 시작이 지난 계약은 `keyword`가 있을 때만 나옵니다(「공구 시작일 지남」). 상태는 바꾸지 않습니다.
+            `group`을 보내지 않고 검색하면 결과가 있는 첫 묶음을 엽니다. `size`는 20 · 50 · 100입니다.
+            """)
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "묶음별 수와 고른 묶음의 줄"),
+            @ApiResponse(responseCode = "400", description = "잘못된 묶음·정렬값 또는 size", content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "403", description = "관리자 권한 없음", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    Board board(
+            @Parameter(description = "표로 볼 묶음 — 보내지 않으면 처리할 일", example = "TODO") AdminContractBoardGroup group,
+            @Parameter(description = "공구명 · 브랜드명 · 인플루언서명 · 계약번호 부분 검색", example = "글로우랩") String keyword,
+            @Parameter(description = "계약 성립 · 종료의 순서 — RECENT_DESC · START_AT_ASC", example = "RECENT_DESC") AdminContractSort sort,
+            PagingRequest paging);
+
+    @Operation(summary = "계약서 글(HTML) — 화면에 펼치기(68 계획 · AG-25)", description = """
+            다운로드하는 PDF와 같은 글입니다. 치환한 값마다 `<span data-k="변수 이름">`으로 감싸 그 자리로 이동하거나 색을 입힐 수 있습니다.
+            변수 이름은 계약서 생성규격의 이름 그대로입니다(`공구_시작일시` · `고정지급비_금액` · `게시유지기간` …). 상품 값은 이름 뒤에 상품 순서(0부터),
+            옵션 값은 상품과 옵션 순서를 붙입니다(`리워드율0` · `공구가1` · `옵션명0_1`).
+            검토를 승인한 뒤에는 PDF를 만들 때 저장한 글을 그대로 줍니다. 저장된 글이 없는 지난 계약은 `html`이 null입니다.
+            열람은 개인정보 접근 기록에 남습니다.
+            """)
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "계약서 글", content = @Content(schema = @Schema(implementation = DocumentHtml.class))),
+            @ApiResponse(responseCode = "404", description = "계약 없음 (`CONTRACT_NOT_FOUND`)", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    DocumentHtml documentHtml(@Parameter(description = "계약 ID", example = "12") Long id);
+
+    @Operation(summary = "조치 큐·상태 탭 건수", description = "검색어와 무관한 전체 계약 기준입니다. `actionRequiredCount`는 조치 큐의 건수를 합한 값이며(재발송 요청 `RESEND` 는 소통 스레드에서 끝나 뺀다 · rev.8 ②), 한 계약은 할 일 하나입니다 — 해지 요청이 걸린 공구 생성 대기는 해지 요청으로만 세고, 당사자가 정지된 검토 · 서명 확인 · 공구 생성은 세지 않습니다(68 계획 · AG-23). 사이드바 「계약 관리」 배지(`GET /v1/admin/badges`의 `contracts`)와 같은 값입니다. 작성중·삭제된 계약은 제외합니다.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "큐·탭별 건수",
                     content = @Content(schema = @Schema(implementation = Summary.class), examples = @ExampleObject(value = """

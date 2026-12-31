@@ -17,11 +17,14 @@ public record UpcomingTermsResponse(
                 example = "공동구매 취소 기준을 바꿨어요.") String revisionReason,
         @Schema(description = "지금 시행 중인 버전 — 비교용 · 없으면 null", nullable = true, example = "v1.0") String currentVersion,
         @Schema(description = "본문") String content,
-        @Schema(description = "본문 형식", example = "HTML") TermsContentFormat contentFormat) {
+        @Schema(description = "본문 형식", example = "HTML") TermsContentFormat contentFormat,
+        @Schema(description = "지금 시행 중인 버전과 바뀐 곳(AJ-42) — 시행 중 버전이 없으면 null", nullable = true)
+        showroomz.domain.terms.vo.TermsChanges changes) {
 
-    public static UpcomingTermsResponse of(TermsVersion upcoming, TermsVersion current) {
+    public static UpcomingTermsResponse of(TermsVersion upcoming, TermsVersion current,
+                                           showroomz.domain.terms.vo.TermsChanges changes) {
         return new UpcomingTermsResponse(upcoming.getDocument().getId(), upcoming.getDocument().getName(),
                 upcoming.getDisplayVersion(), upcoming.getEffectiveDate(), upcoming.getRevisionReason(),
-                current == null ? null : current.getDisplayVersion(), upcoming.getContent(), upcoming.getContentFormat());
+                current == null ? null : current.getDisplayVersion(), upcoming.getContent(), upcoming.getContentFormat(), changes);
     }
 }

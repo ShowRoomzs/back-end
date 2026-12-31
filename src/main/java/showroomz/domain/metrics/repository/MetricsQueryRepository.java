@@ -2,7 +2,6 @@ package showroomz.domain.metrics.repository;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
-import jakarta.persistence.Query;
 import jakarta.persistence.TypedQuery;
 import org.springframework.stereotype.Repository;
 import showroomz.domain.contract.entity.ContractItem;
@@ -11,14 +10,12 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 /**
- * 어드민 운영 지표(1017 설계서 7-2) 원천 — <b>집계 전용 · 저장 없음</b>. MVP 규모(공구 수십 · 주문 수백)라 기간의 원천 행을 읽어
- * 서비스가 중앙값 · 비율을 계산한다. 쿼리는 전부 기간 [from, to) 로 자른다.
+ * 어드민 운영 지표(1017 설계서 7-2 · 68 계획 3-12) 원천 — <b>집계 전용 · 저장 없음</b>. MVP 규모(공구 수십 · 주문 수백)라 기간의 원천 행을
+ * 읽어 서비스가 막대마다 나눠 센다. 쿼리는 전부 기간 [from, to) 로 자른다.
  */
 @Repository
 public class MetricsQueryRepository {
@@ -37,58 +34,48 @@ public class MetricsQueryRepository {
         return em.createQuery(jpql, type).setHint(QUERY_TIMEOUT_HINT, QUERY_TIMEOUT_MILLIS);
     }
 
-    private Query query(String jpql) {
-        return em.createQuery(jpql).setHint(QUERY_TIMEOUT_HINT, QUERY_TIMEOUT_MILLIS);
+    private List<Object[]> between(String jpql, LocalDateTime from, LocalDateTime to) {
+        return query(jpql, Object[].class).setParameter("from", from).setParameter("to", to).getResultList();
     }
 
-    // ------------------------------------------------------------------ 거래 · 수요
+    // ------------------------------------------------------------------ 판매 · 소비자
 
     /** 공구 결제 줄 — 결제 시각 기준 · 취소 포함. */
     public List<PaidLine> paidLines(LocalDateTime from, LocalDateTime to) {
-        List<Object[]> rows = query("SELECT o.id, o.user.id, o.paidAt, g.id, g.creator.id, g.market.id, "
-                        + "op.price * op.quantity, op.quantity, op.status FROM OrderProduct op JOIN op.order o JOIN op.groupBuy g "
-                        + "WHERE o.paidAt >= :from AND o.paidAt < :to", Object[].class)
-                .setParameter("from", from).setParameter("to", to).getResultList();
-        List<PaidLine> lines = new ArrayList<>(rows.size());
-        for (Object[] r : rows) {
-            lines.add(new PaidLine((Long) r[0], (Long) r[1], (LocalDateTime) r[2], (Long) r[3], (Long) r[4], (Long) r[5],
-                    ((Number) r[6]).longValue(), ((Number) r[7]).longValue(), "CANCELLED".equals(String.valueOf(r[8]))));
-        }
-        return lines;
+        return between("SELECT o.id, o.user.id, o.paidAt, g.id, g.creator.id, g.market.id, op.price * op.quantity "
+                + "FROM OrderProduct op JOIN op.order o JOIN op.groupBuy g WHERE o.paidAt >= :from AND o.paidAt < :to", from, to)
+                .stream()
+                .map(r -> new PaidLine((Long) r[0], (Long) r[1], (LocalDateTime) r[2], (Long) r[3], (Long) r[4], (Long) r[5],
+                        ((Number) r[6]).longValue()))
+                .toList();
     }
 
-    /** 배송완료 하위주문 — 공구별 [공구 id, 건수]. 반품 · 교환율의 분모(배송완료 기준). */
-    public Map<Long, Long> deliveredByGroupBuy(LocalDateTime from, LocalDateTime to) {
-        return toLongMap(query("SELECT g.groupBuy.id, COUNT(g) FROM OrderDeliveryGroup g "
-                        + "WHERE g.deliveredAt >= :from AND g.deliveredAt < :to GROUP BY g.groupBuy.id", Object[].class)
-                .setParameter("from", from).setParameter("to", to).getResultList());
+    /** 배송완료 하위주문 — [공구, 배송완료 시각]. 반품·교환율의 분모. */
+    public List<Event> deliveries(LocalDateTime from, LocalDateTime to) {
+        return events(between("SELECT g.groupBuy.id, g.deliveredAt FROM OrderDeliveryGroup g "
+                + "WHERE g.deliveredAt >= :from AND g.deliveredAt < :to AND g.groupBuy IS NOT NULL", from, to));
     }
 
-    /** 반품 · 교환 접수(결제 대기 제외) — 브랜드 귀책 = 배송비 브랜드 부담 ∨ 귀책 변경. */
+    /** 반품·교환 신청(결제 대기 제외) — 브랜드 책임 = 배송비 브랜드 부담 ∨ 책임 변경. */
     public List<ClaimLine> claims(LocalDateTime from, LocalDateTime to) {
-        List<Object[]> rows = query("SELECT c.type, c.feeBearer, c.faultChangedToSeller, op.groupBuy.id "
-                        + "FROM OrderClaim c JOIN c.orderProduct op WHERE c.requestedAt >= :from AND c.requestedAt < :to "
-                        + "AND c.status <> showroomz.domain.order.type.ClaimStatus.PAYMENT_PENDING", Object[].class)
-                .setParameter("from", from).setParameter("to", to).getResultList();
-        List<ClaimLine> claims = new ArrayList<>(rows.size());
-        for (Object[] r : rows) {
-            boolean sellerFault = "SELLER".equals(String.valueOf(r[1])) || Boolean.TRUE.equals(r[2]);
-            claims.add(new ClaimLine(String.valueOf(r[0]), sellerFault, (Long) r[3]));
-        }
-        return claims;
+        return between("SELECT c.type, c.feeBearer, c.faultChangedToSeller, op.groupBuy.id, c.requestedAt "
+                + "FROM OrderClaim c JOIN c.orderProduct op WHERE c.requestedAt >= :from AND c.requestedAt < :to "
+                + "AND op.groupBuy IS NOT NULL "
+                + "AND c.status <> showroomz.domain.order.type.ClaimStatus.PAYMENT_PENDING", from, to).stream()
+                .map(r -> new ClaimLine("RETURN".equals(String.valueOf(r[0]))
+                        && ("SELLER".equals(String.valueOf(r[1])) || Boolean.TRUE.equals(r[2])), (Long) r[3],
+                        (LocalDateTime) r[4]))
+                .toList();
     }
 
-    /** 기간 시작 전 결제 이력이 있는 소비자 — 재구매율. */
-    public Set<Long> usersPaidBefore(Collection<Long> userIds, LocalDateTime before) {
-        if (userIds.isEmpty()) {
-            return Set.of();
-        }
-        return new HashSet<>(query("SELECT DISTINCT o.user.id FROM Order o WHERE o.user.id IN :ids "
-                        + "AND o.paidAt < :before", Long.class)
+    /** 이 소비자들의 결제 시각 전부 — [소비자, 결제 시각]. 재구매율(지금까지 두 번 이상). */
+    public List<Event> paidTimes(Collection<Long> userIds, LocalDateTime before) {
+        return userIds.isEmpty() ? List.of() : events(query("SELECT o.user.id, o.paidAt FROM Order o "
+                + "WHERE o.user.id IN :ids AND o.paidAt < :before", Object[].class)
                 .setParameter("ids", userIds).setParameter("before", before).getResultList());
     }
 
-    /** 팔로우 이벤트 — [인플루언서 id, 소비자 id] → 가장 이른 팔로우 시각. 언팔로우로 지워지는 팔로우 표 대신 이벤트 표를 쓴다. */
+    /** 팔로우 이벤트 — 「인플루언서 id:소비자 id」 → 가장 이른 팔로우 시각. 언팔로우로 지워지는 팔로우 표 대신 이벤트 표를 쓴다. */
     public Map<String, LocalDateTime> firstFollows(Collection<Long> creatorIds, Collection<Long> userIds) {
         Map<String, LocalDateTime> follows = new HashMap<>();
         if (creatorIds.isEmpty() || userIds.isEmpty()) {
@@ -103,148 +90,95 @@ public class MetricsQueryRepository {
         return follows;
     }
 
-    /** 기간 끝 시점 팔로워 수 — 인플루언서별. */
-    public Map<Long, Long> followersAt(Collection<Long> creatorIds, LocalDateTime at) {
-        if (creatorIds.isEmpty()) {
-            return Map.of();
-        }
-        return toLongMap(query("SELECT cf.creator.id, COUNT(cf) FROM CreatorFollow cf WHERE cf.creator.id IN :ids "
-                        + "AND cf.createdAt < :at GROUP BY cf.creator.id", Object[].class)
-                .setParameter("ids", creatorIds).setParameter("at", at).getResultList());
+    /** 이 시각의 팔로워 수 — 인플루언서별. */
+    public Map<Long, Long> followersAt(LocalDateTime at) {
+        return toLongMap(query("SELECT cf.creator.id, COUNT(cf) FROM CreatorFollow cf WHERE cf.createdAt < :at "
+                + "GROUP BY cf.creator.id", Object[].class).setParameter("at", at).getResultList());
     }
 
-    /** 신규 소비자 — 가입 경로별. */
-    public Map<String, Long> signupsByProvider(LocalDateTime from, LocalDateTime to) {
-        Map<String, Long> counts = new HashMap<>();
-        for (Object[] r : query("SELECT u.providerType, COUNT(u) FROM Users u "
-                        + "WHERE u.roleType = showroomz.api.app.auth.entity.RoleType.USER "
-                        + "AND u.createdAt >= :from AND u.createdAt < :to GROUP BY u.providerType", Object[].class)
-                .setParameter("from", from).setParameter("to", to).getResultList()) {
-            counts.merge(String.valueOf(r[0]), ((Number) r[1]).longValue(), Long::sum);
-        }
-        return counts;
+    /** 신규 가입 — [가입 방법, 가입 시각]. */
+    public List<Signup> signups(LocalDateTime from, LocalDateTime to) {
+        return between("SELECT u.providerType, u.createdAt FROM Users u "
+                + "WHERE u.roleType = showroomz.api.app.auth.entity.RoleType.USER "
+                + "AND u.createdAt >= :from AND u.createdAt < :to", from, to).stream()
+                .map(r -> new Signup(String.valueOf(r[0]), (LocalDateTime) r[1])).toList();
     }
 
-    /** 소비자 탈퇴 — 상태 이력(탈퇴 시각 열이 없다). */
-    public long countUserWithdrawals(LocalDateTime from, LocalDateTime to) {
-        return count("SELECT COUNT(h) FROM UserStatusHistory h "
-                + "WHERE h.newStatus = showroomz.domain.member.user.type.UserStatus.WITHDRAWN "
-                + "AND h.createdAt >= :from AND h.createdAt < :to", from, to);
-    }
+    // ------------------------------------------------------------------ 브랜드 · 인플루언서
 
-    // ------------------------------------------------------------------ 공급
-
-    /** 이 시각 전에 오픈한 공구가 있는 인플루언서 · 브랜드 — 신규(첫 공구) / 재공구 구분. */
-    public Set<Long> creatorsOpenedBefore(Collection<Long> creatorIds, LocalDateTime before) {
-        if (creatorIds.isEmpty()) {
-            return Set.of();
-        }
-        return new HashSet<>(query("SELECT DISTINCT g.creator.id FROM GroupBuy g WHERE g.creator.id IN :ids "
-                        + "AND g.openedAt < :before", Long.class)
-                .setParameter("ids", creatorIds).setParameter("before", before).getResultList());
-    }
-
-    public Set<Long> marketsOpenedBefore(Collection<Long> marketIds, LocalDateTime before) {
-        if (marketIds.isEmpty()) {
-            return Set.of();
-        }
-        return new HashSet<>(query("SELECT DISTINCT g.market.id FROM GroupBuy g WHERE g.market.id IN :ids "
-                        + "AND g.openedAt < :before", Long.class)
-                .setParameter("ids", marketIds).setParameter("before", before).getResultList());
+    /** 이 시각 전에 연 공구 전부 — [인플루언서, 오픈 시각]. 재공구율(지금까지 두 번 이상). */
+    public List<Event> openedTimes(LocalDateTime before) {
+        return events(query("SELECT g.creator.id, g.openedAt FROM GroupBuy g WHERE g.openedAt < :before", Object[].class)
+                .setParameter("before", before).getResultList());
     }
 
     /**
-     * 기간에 걸친 오픈 공구 — [공구 id, 인플루언서 id, 시작, 종료(실제), 상태, 계약 체결, 오픈]. 실제 종료가 {@code from} 이후이고 시작이
-     * {@code until} 이전인 것만 읽는다(58 계획 1-1 — 전부 읽던 것을 기간으로 좁혔다). {@code until} 은 기간 끝 + 재공구 판정 창이다 —
-     * 기간 중 끝난 공구의 다음 공구가 창 안에서 시작했는지 봐야 한다.
+     * 이 시각 전에 성립한 계약 전부 — [브랜드, 성립 시각]. 성립 = 양측 서명 완료(1021 기-05), 값이 없는 옛 계약은 공구 생성 처리 시각.
      */
-    public List<GroupBuyLine> openedGroupBuys(LocalDateTime from, LocalDateTime until) {
-        List<GroupBuyLine> lines = new ArrayList<>();
-        for (Object[] r : query("SELECT g.id, g.creator.id, g.market.id, g.startAt, COALESCE(g.endedAt, g.endAt), "
-                + "g.status, c.concludedAt, g.openedAt, c.title, m.marketName, cr.showroomName, c.fixedFeeAmount "
-                + "FROM GroupBuy g JOIN g.contract c JOIN g.market m JOIN g.creator cr WHERE g.openedAt IS NOT NULL "
-                + "AND g.startAt <= :until AND COALESCE(g.endedAt, g.endAt) >= :from", Object[].class)
-                .setParameter("from", from).setParameter("until", until)
-                .getResultList()) {
-            lines.add(new GroupBuyLine((Long) r[0], (Long) r[1], (Long) r[2], (LocalDateTime) r[3], (LocalDateTime) r[4],
-                    String.valueOf(r[5]), (LocalDateTime) r[6], (LocalDateTime) r[7], (String) r[8], (String) r[9],
-                    (String) r[10], r[11] == null ? 0L : ((Number) r[11]).longValue()));
-        }
-        return lines;
+    public List<Event> establishedContracts(LocalDateTime before) {
+        return events(query("SELECT c.market.id, COALESCE(c.establishedAt, c.concludedAt) FROM Contract c "
+                + "WHERE c.deletedAt IS NULL AND COALESCE(c.establishedAt, c.concludedAt) < :before", Object[].class)
+                .setParameter("before", before).getResultList());
     }
 
-    /** 이 시각 전에 오픈한 공구 수 — 인플루언서별(「누적 공구」). */
-    public Map<Long, Long> openedCountByCreator(Collection<Long> creatorIds, LocalDateTime before) {
-        if (creatorIds.isEmpty()) {
-            return Map.of();
-        }
-        return toLongMap(query("SELECT g.creator.id, COUNT(g) FROM GroupBuy g WHERE g.creator.id IN :ids "
-                        + "AND g.openedAt < :before GROUP BY g.creator.id", Object[].class)
-                .setParameter("ids", creatorIds).setParameter("before", before).getResultList());
-    }
-
-    /** 기간 중 체결 계약 — [브랜드 id, 체결 시각]. 재계약률 분모 · 주별 체결 차트. */
-    public List<Object[]> concludedContracts(LocalDateTime from, LocalDateTime to) {
-        return query("SELECT c.market.id, c.concludedAt FROM Contract c WHERE c.concludedAt >= :from "
-                        + "AND c.concludedAt < :to AND c.deletedAt IS NULL", Object[].class)
-                .setParameter("from", from).setParameter("to", to).getResultList();
-    }
-
-    /** 이 시각 전에 체결한 계약이 있는 브랜드 — 재계약 판정. */
-    public Set<Long> marketsConcludedBefore(Collection<Long> marketIds, LocalDateTime before) {
-        if (marketIds.isEmpty()) {
-            return Set.of();
-        }
-        return new HashSet<>(query("SELECT DISTINCT c.market.id FROM Contract c WHERE c.market.id IN :ids "
-                        + "AND c.concludedAt < :before AND c.deletedAt IS NULL", Long.class)
-                .setParameter("ids", marketIds).setParameter("before", before).getResultList());
-    }
-
-    /** 연결 → 체결 — 기간 중 요청된 연결(PAIR) 수 · 그중 그 연결로 체결된 계약이 있는 수. */
-    public long[] connectionConversion(LocalDateTime from, LocalDateTime to) {
-        long requested = count("SELECT COUNT(c) FROM Connection c WHERE c.type = showroomz.domain.connection.type.ConnectionType.PAIR "
-                + "AND c.requestedAt >= :from AND c.requestedAt < :to", from, to);
-        long concluded = count("SELECT COUNT(DISTINCT k.connection.id) FROM Contract k JOIN k.connection c "
-                + "WHERE c.type = showroomz.domain.connection.type.ConnectionType.PAIR "
-                + "AND c.requestedAt >= :from AND c.requestedAt < :to "
-                + "AND k.status = showroomz.domain.contract.type.ContractStatus.CONCLUDED", from, to);
-        return new long[]{requested, concluded};
-    }
-
-    /** 신규 입점 — [브랜드 승인, 인플루언서 승인]. */
-    public long[] approvedOnboarding(LocalDateTime from, LocalDateTime to) {
-        long brands = count("SELECT COUNT(a) FROM SellerApplication a JOIN a.seller s "
-                + "WHERE a.status = showroomz.api.seller.auth.type.SellerStatus.APPROVED "
+    /** 신규 입점 — 승인한 브랜드 · 인플루언서. */
+    public List<Onboarding> approvedOnboarding(LocalDateTime from, LocalDateTime to) {
+        List<Onboarding> rows = new ArrayList<>();
+        between("SELECT m.id, COALESCE(m.marketName, a.marketName), a.processedAt FROM SellerApplication a JOIN a.seller s "
+                + "LEFT JOIN Market m ON m.seller = s WHERE a.status = showroomz.api.seller.auth.type.SellerStatus.APPROVED "
                 + "AND s.roleType = showroomz.api.app.auth.entity.RoleType.SELLER "
-                + "AND a.processedAt >= :from AND a.processedAt < :to", from, to);
-        long creators = count("SELECT COUNT(a) FROM CreatorApplication a "
+                + "AND a.processedAt >= :from AND a.processedAt < :to", from, to)
+                .forEach(r -> rows.add(new Onboarding(true, (Long) r[0], (String) r[1], (LocalDateTime) r[2])));
+        between("SELECT c.id, COALESCE(c.showroomName, a.accountId), a.processedAt FROM CreatorApplication a "
+                + "LEFT JOIN Creator c ON c.user = a.user "
                 + "WHERE a.status = showroomz.domain.member.creator.type.CreatorApplicationStatus.APPROVED "
-                + "AND a.processedAt >= :from AND a.processedAt < :to", from, to);
-        return new long[]{brands, creators};
+                + "AND a.processedAt >= :from AND a.processedAt < :to", from, to)
+                .forEach(r -> rows.add(new Onboarding(false, (Long) r[0], (String) r[1], (LocalDateTime) r[2])));
+        return rows;
+    }
+
+    public Map<Long, String> marketNames(Collection<Long> marketIds) {
+        return names("SELECT m.id, m.marketName FROM Market m WHERE m.id IN :ids", marketIds);
+    }
+
+    public Map<Long, String> showroomNames(Collection<Long> creatorIds) {
+        return names("SELECT c.id, c.showroomName FROM Creator c WHERE c.id IN :ids", creatorIds);
     }
 
     // ------------------------------------------------------------------ 공구
 
+    /** 기간에 판매가 걸친 오픈 공구 + {@code ids}(판매가 끝난 뒤 배송완료 · 반품이 들어온 공구). */
+    public List<GroupBuyLine> groupBuys(LocalDateTime from, LocalDateTime to, Collection<Long> ids) {
+        String select = "SELECT g.id, g.creator.id, g.market.id, g.startAt, COALESCE(g.endedAt, g.endAt), g.status, g.openedAt, "
+                + "c.title, m.marketName, cr.showroomName, c.fixedFeeAmount "
+                + "FROM GroupBuy g JOIN g.contract c JOIN g.market m JOIN g.creator cr WHERE ";
+        List<Object[]> rows = new ArrayList<>(between(select + "g.openedAt IS NOT NULL AND g.startAt < :to "
+                + "AND COALESCE(g.endedAt, g.endAt) >= :from", from, to));
+        List<Object> found = rows.stream().map(r -> r[0]).toList();
+        List<Long> missing = ids.stream().filter(id -> !found.contains(id)).distinct().toList();
+        if (!missing.isEmpty()) {
+            rows.addAll(query(select + "g.id IN :ids", Object[].class).setParameter("ids", missing).getResultList());
+        }
+        return rows.stream()
+                .map(r -> new GroupBuyLine((Long) r[0], (Long) r[1], (Long) r[2], (LocalDateTime) r[3], (LocalDateTime) r[4],
+                        String.valueOf(r[5]), (LocalDateTime) r[6], (String) r[7], (String) r[8], (String) r[9],
+                        r[10] == null ? 0L : ((Number) r[10]).longValue()))
+                .toList();
+    }
+
     /** 공구별 판매 수량(취소 제외) — 최소 물량 달성 판정. 결제 시각 무관 · 공구 전체. */
     public Map<Long, Long> soldQuantityByGroupBuy(Collection<Long> groupBuyIds) {
-        if (groupBuyIds.isEmpty()) {
-            return Map.of();
-        }
-        return toLongMap(query("SELECT op.groupBuy.id, COALESCE(SUM(op.quantity), 0) FROM OrderProduct op JOIN op.order o "
-                        + "WHERE op.groupBuy.id IN :ids AND o.paidAt IS NOT NULL "
-                        + "AND op.status <> showroomz.domain.order.type.OrderProductStatus.CANCELLED "
-                        + "GROUP BY op.groupBuy.id", Object[].class)
-                .setParameter("ids", groupBuyIds).getResultList());
+        return groupBuyIds.isEmpty() ? Map.of() : toLongMap(query("SELECT op.groupBuy.id, COALESCE(SUM(op.quantity), 0) "
+                + "FROM OrderProduct op JOIN op.order o WHERE op.groupBuy.id IN :ids AND o.paidAt IS NOT NULL "
+                + "AND op.status <> showroomz.domain.order.type.OrderProductStatus.CANCELLED "
+                + "GROUP BY op.groupBuy.id", Object[].class).setParameter("ids", groupBuyIds).getResultList());
     }
 
     /** 공구별 거래액(결제 · 취소 포함) — 공구 전체. ROI 분자. */
     public Map<Long, Long> grossByGroupBuy(Collection<Long> groupBuyIds) {
-        if (groupBuyIds.isEmpty()) {
-            return Map.of();
-        }
-        return toLongMap(query("SELECT op.groupBuy.id, COALESCE(SUM(op.price * op.quantity), 0) FROM OrderProduct op "
-                        + "JOIN op.order o WHERE op.groupBuy.id IN :ids AND o.paidAt IS NOT NULL GROUP BY op.groupBuy.id",
-                        Object[].class)
+        return groupBuyIds.isEmpty() ? Map.of() : toLongMap(query("SELECT op.groupBuy.id, "
+                + "COALESCE(SUM(op.price * op.quantity), 0) FROM OrderProduct op JOIN op.order o "
+                + "WHERE op.groupBuy.id IN :ids AND o.paidAt IS NOT NULL GROUP BY op.groupBuy.id", Object[].class)
                 .setParameter("ids", groupBuyIds).getResultList());
     }
 
@@ -264,93 +198,86 @@ public class MetricsQueryRepository {
 
     /** 정산된 공구의 리워드 — [공구 id, 리워드]. */
     public Map<Long, Long> rewardByGroupBuy(Collection<Long> groupBuyIds) {
-        if (groupBuyIds.isEmpty()) {
-            return Map.of();
-        }
-        return toLongMap(query("SELECT s.groupBuy.id, s.rewardAmount FROM Settlement s WHERE s.groupBuy.id IN :ids",
-                        Object[].class)
-                .setParameter("ids", groupBuyIds).getResultList());
+        return groupBuyIds.isEmpty() ? Map.of() : toLongMap(query("SELECT s.groupBuy.id, s.rewardAmount FROM Settlement s "
+                + "WHERE s.groupBuy.id IN :ids", Object[].class).setParameter("ids", groupBuyIds).getResultList());
     }
 
-    /** 중단 — [승인된 중단 요청(신청), 집행된 직권 중단(직권)]. 지표 값은 둘의 합이다. */
-    public long[] countSuspensionsByKind(LocalDateTime from, LocalDateTime to) {
-        long requested = count("SELECT COUNT(r) FROM GroupBuyChangeRequest r "
-                + "WHERE r.requestType = showroomz.domain.groupbuy.type.ChangeRequestType.SUSPEND "
-                + "AND r.status = showroomz.domain.groupbuy.type.ChangeRequestStatus.APPROVED "
-                + "AND r.decidedAt >= :from AND r.decidedAt < :to", from, to);
-        long byAdmin = count("SELECT COUNT(s) FROM GroupBuyAdminSuspension s WHERE s.executedAt >= :from AND s.executedAt < :to",
-                from, to);
-        return new long[]{requested, byAdmin};
-    }
-
-    // ------------------------------------------------------------------ 운영
-
-    /** 처리 쌍 — [진입 시각, 처리 시각]. 큐별 평균 소요 · 기한 준수. */
-    public List<LocalDateTime[]> processedPairs(String queue, LocalDateTime from, LocalDateTime to) {
-        String jpql = switch (queue) {
-            // 셋째 값 — 반려 이의 · 정지 소명이면 접수 시각, 보통 문의면 null. 기한 규칙이 다르다(1226 AJ-1).
-            case "INQUIRY" -> "SELECT x.createdAt, x.answeredAt, CASE WHEN x.claimId IS NOT NULL OR x.sanctionId IS NOT NULL "
-                    + "THEN x.createdAt ELSE NULL END FROM OneToOneInquiry x WHERE x.answeredAt >= :from AND x.answeredAt < :to";
-            case "SELLER_APPLICATION" -> "SELECT x.createdAt, x.processedAt FROM SellerApplication x "
-                    + "WHERE x.processedAt >= :from AND x.processedAt < :to";
-            case "CREATOR_APPLICATION" -> "SELECT x.createdAt, x.processedAt FROM CreatorApplication x "
-                    + "WHERE x.processedAt >= :from AND x.processedAt < :to";
-            case "OPEN_REVIEW" -> "SELECT x.submittedAt, x.reviewedAt FROM GroupBuyPost x "
-                    + "WHERE x.reviewedAt >= :from AND x.reviewedAt < :to AND x.submittedAt IS NOT NULL";
-            case "POST_REPORT" -> "SELECT x.reportedAt, x.handledAt FROM PostReport x WHERE x.handledAt >= :from AND x.handledAt < :to";
-            case "CHANGE_REQUEST" -> "SELECT x.requestedAt, x.processedAt FROM ChangeRequest x "
-                    + "WHERE x.processedAt >= :from AND x.processedAt < :to";
-            default -> throw new IllegalArgumentException(queue);
-        };
-        List<LocalDateTime[]> pairs = new ArrayList<>();
-        for (Object[] r : query(jpql, Object[].class).setParameter("from", from).setParameter("to", to)
-                .getResultList()) {
-            pairs.add(new LocalDateTime[]{(LocalDateTime) r[0], (LocalDateTime) r[1],
-                    r.length > 2 ? (LocalDateTime) r[2] : null});
-        }
-        return pairs;
-    }
-
-    public long countAdjustmentsOpened(LocalDateTime from, LocalDateTime to) {
-        return count("SELECT COUNT(a) FROM SettlementAdjustment a WHERE a.openedAt >= :from AND a.openedAt < :to", from, to);
-    }
-
-    /** 기간 중 열린 조정 협의 중 지금 합의 대기(협의 중 · {@code OPEN})인 것 — 조회 시점 상태다. */
-    public long countAdjustmentsAwaitingAgreement(LocalDateTime from, LocalDateTime to) {
-        return count("SELECT COUNT(a) FROM SettlementAdjustment a WHERE a.openedAt >= :from AND a.openedAt < :to "
-                + "AND a.status = showroomz.domain.settlement.adjustment.type.AdjustmentStatus.OPEN", from, to);
-    }
-
-    public long countSettlementsCreated(LocalDateTime from, LocalDateTime to) {
-        return count("SELECT COUNT(s) FROM Settlement s WHERE s.createdAt >= :from AND s.createdAt < :to", from, to);
-    }
-
-    public long countPostReports(LocalDateTime from, LocalDateTime to) {
-        return count("SELECT COUNT(r) FROM PostReport r WHERE r.reportedAt >= :from AND r.reportedAt < :to", from, to);
-    }
-
-    /** 기간 끝까지 공개된 게시물 — 신고율 분모. */
-    public long countPublishedPosts(LocalDateTime before) {
-        return query("SELECT COUNT(p) FROM Post p WHERE p.status = showroomz.domain.post.type.PostStatus.PUBLISHED "
-                        + "AND p.publishedAt < :before", Long.class)
-                .setParameter("before", before).getSingleResult();
-    }
+    // ------------------------------------------------------------------ 운영 — 「기한 안에 처리」 원천(AI-40 ④)
 
     /**
-     * 환불 실패 — 기간 중 실패한 환불 건마다 마지막 실패 사유({@code last_error} · PG 거절 문구 또는 집행 전 검사 문장) 한 줄. 건수 = 크기.
-     * 재시도가 성공하면 사유가 지워지므로 그 건은 {@code null} 이다.
+     * 운영자가 처리를 끝낸 할 일 — [접수 시각, 처리 시각, 셋째 값]. 회원이 거두거나 저절로 닫힌 것은 세지 않는다. 셋째 값은
+     * {@link TaskSource} 마다 다르다(없으면 null).
      */
-    public List<String> refundFailureReasons(LocalDateTime from, LocalDateTime to) {
-        return query("SELECT t.lastError FROM OrderRefundTask t WHERE t.failedAt >= :from AND t.failedAt < :to",
-                        String.class)
-                .setParameter("from", from).setParameter("to", to).getResultList();
+    public List<Object[]> handledTasks(TaskSource source, LocalDateTime from, LocalDateTime to) {
+        return between(source.jpql, from, to);
+    }
+
+    /** 처리 시각이 남는 원천 — 할 일 하나가 원천 여럿일 수 있다(입점 심사 = 브랜드 + 인플루언서). */
+    public enum TaskSource {
+        /** 셋째 값 — 정지 소명이면 그 정지 id(기한이 3영업일). 반려 이의에 딸린 문의는 {@link #CLAIM_DISPUTE} 가 센다. */
+        INQUIRY("SELECT x.createdAt, x.answeredAt, x.sanctionId FROM OneToOneInquiry x "
+                + "WHERE x.claimId IS NULL AND x.answeredAt >= :from AND x.answeredAt < :to"),
+        /** 같은 게시물의 신고를 한 번에 닫으면 한 건이다 — 기한은 먼저 들어온 신고부터 센다. */
+        POST_REPORT("SELECT MIN(x.reportedAt), x.handledAt, x.post.id FROM PostReport x "
+                + "WHERE x.handledBy IS NOT NULL AND x.handledAt >= :from AND x.handledAt < :to GROUP BY x.post.id, x.handledAt"),
+        SELLER_APPLICATION("SELECT x.createdAt, x.processedAt, x.id FROM SellerApplication x "
+                + "WHERE x.processedAt >= :from AND x.processedAt < :to"),
+        CREATOR_APPLICATION("SELECT x.createdAt, x.processedAt, x.id FROM CreatorApplication x "
+                + "WHERE x.processedAt >= :from AND x.processedAt < :to"),
+        OPEN_REVIEW("SELECT x.submittedAt, x.reviewedAt, x.id FROM GroupBuyPost x "
+                + "WHERE x.submittedAt IS NOT NULL AND x.reviewedAt >= :from AND x.reviewedAt < :to"),
+        CHANGE_REQUEST("SELECT x.requestedAt, x.processedAt, x.id FROM ChangeRequest x "
+                + "WHERE x.status <> showroomz.domain.changerequest.type.ChangeRequestStatus.CANCELED "
+                + "AND x.processedAt >= :from AND x.processedAt < :to"),
+        /** 다시 올린 계약은 계약 표의 시각이 덮이므로 이력에서 읽는다 — 판정마다 바로 앞의 검토 요청과 짝짓는다. */
+        CONTRACT_REVIEW("SELECT (SELECT MAX(r.occurredAt) FROM ContractHistory r WHERE r.contract = h.contract "
+                + "AND r.eventType = showroomz.domain.contract.type.ContractEventType.REVIEW_REQUESTED "
+                + "AND r.occurredAt <= h.occurredAt), h.occurredAt, h.id FROM ContractHistory h "
+                + "WHERE h.eventType IN (showroomz.domain.contract.type.ContractEventType.REVIEW_APPROVED, "
+                + "showroomz.domain.contract.type.ContractEventType.REVIEW_REJECTED) "
+                + "AND h.occurredAt >= :from AND h.occurredAt < :to"),
+        PRODUCT_INQUIRY_DELETE("SELECT x.deleteRequestedAt, x.deleteReviewedAt, x.id FROM ProductInquiry x "
+                + "WHERE x.deleteRequestedAt IS NOT NULL AND x.deleteReviewedAt >= :from AND x.deleteReviewedAt < :to"),
+        GROUP_BUY_STOP("SELECT x.requestedAt, x.decidedAt, x.id FROM GroupBuyChangeRequest x "
+                + "WHERE x.status IN (showroomz.domain.groupbuy.type.ChangeRequestStatus.APPROVED, "
+                + "showroomz.domain.groupbuy.type.ChangeRequestStatus.REJECTED) "
+                + "AND x.decidedAt >= :from AND x.decidedAt < :to"),
+        /** 셋째 값 — 공구 시작 시각(해지 요청 기한은 접수 + 3영업일과 공구 시작 중 이른 쪽). */
+        CONTRACT_TERMINATION("SELECT x.requestedAt, x.closedAt, x.contract.groupBuyStartAt FROM ContractTerminationRequest x "
+                + "WHERE x.status IN (showroomz.domain.contract.type.ContractTerminationRequestStatus.HANDLED, "
+                + "showroomz.domain.contract.type.ContractTerminationRequestStatus.REJECTED) "
+                + "AND x.closedAt >= :from AND x.closedAt < :to"),
+        CLAIM_DISPUTE("SELECT x.disputedAt, x.disputeDecidedAt, x.id FROM OrderClaim x "
+                + "WHERE x.disputedAt IS NOT NULL AND x.disputeDecidedAt >= :from AND x.disputeDecidedAt < :to"),
+        POST_APPEAL("SELECT x.submittedAt, x.reviewedAt, x.id FROM PostAppeal x "
+                + "WHERE x.reviewedAt >= :from AND x.reviewedAt < :to"),
+        BRAND_WITHDRAWAL("SELECT x.requestedAt, x.processedAt, x.id FROM BrandWithdrawalRequest x "
+                + "WHERE x.status <> showroomz.domain.member.common.type.MemberWithdrawalStatus.CANCELED "
+                + "AND x.processedAt >= :from AND x.processedAt < :to"),
+        CREATOR_WITHDRAWAL("SELECT x.requestedAt, x.processedAt, x.id FROM CreatorWithdrawalRequest x "
+                + "WHERE x.status <> showroomz.domain.member.common.type.MemberWithdrawalStatus.CANCELED "
+                + "AND x.processedAt >= :from AND x.processedAt < :to");
+
+        private final String jpql;
+
+        TaskSource(String jpql) {
+            this.jpql = jpql;
+        }
     }
 
     // ------------------------------------------------------------------
 
-    private long count(String jpql, LocalDateTime from, LocalDateTime to) {
-        Object value = query(jpql).setParameter("from", from).setParameter("to", to).getSingleResult();
-        return value instanceof Number number ? number.longValue() : 0L;
+    private Map<Long, String> names(String jpql, Collection<Long> ids) {
+        Map<Long, String> names = new HashMap<>();
+        if (!ids.isEmpty()) {
+            query(jpql, Object[].class).setParameter("ids", ids).getResultList()
+                    .forEach(r -> names.put((Long) r[0], (String) r[1]));
+        }
+        return names;
+    }
+
+    private static List<Event> events(List<Object[]> rows) {
+        return rows.stream().map(r -> new Event((Long) r[0], (LocalDateTime) r[1])).toList();
     }
 
     private static Map<Long, Long> toLongMap(List<Object[]> rows) {
@@ -364,25 +291,49 @@ public class MetricsQueryRepository {
     }
 
     public record PaidLine(Long orderId, Long userId, LocalDateTime paidAt, Long groupBuyId, Long creatorId, Long marketId,
-                           long amount, long quantity, boolean cancelled) {
+                           long amount) {
     }
 
-    public record ClaimLine(String type, boolean sellerFault, Long groupBuyId) {
+    /** 무엇(공구 · 브랜드 · 인플루언서 · 소비자)에 언제 일어났는가. */
+    public record Event(Long id, LocalDateTime at) {
+    }
+
+    /** @param brandFaultReturn 브랜드 책임 반품인가 */
+    public record ClaimLine(boolean brandFaultReturn, Long groupBuyId, LocalDateTime requestedAt) {
+    }
+
+    public record Signup(String provider, LocalDateTime at) {
+    }
+
+    /** @param targetId 브랜드면 마켓 id · 인플루언서면 인플루언서 id — 아직 만들어지지 않았으면 {@code null} */
+    public record Onboarding(boolean brand, Long targetId, String name, LocalDateTime approvedAt) {
     }
 
     /**
      * @param endAt 실제 종료(조기 마감 · 중단이면 그 시각) — 없으면 예정 종료
      */
     public record GroupBuyLine(Long id, Long creatorId, Long marketId, LocalDateTime startAt, LocalDateTime endAt,
-                               String status, LocalDateTime concludedAt, LocalDateTime openedAt, String name,
-                               String brandName, String creatorName, long fixedFee) {
+                               String status, LocalDateTime openedAt, String name, String brandName, String creatorName,
+                               long fixedFee) {
+
+        public boolean suspended() {
+            return "SUSPENDED".equals(status);
+        }
 
         public boolean terminal() {
-            return "ENDED".equals(status) || "SETTLED".equals(status) || "SUSPENDED".equals(status);
+            return "ENDED".equals(status) || "SETTLED".equals(status) || suspended();
+        }
+
+        /** 기간 [from, to) 중 종료됐는가. */
+        public boolean endedDuring(LocalDateTime from, LocalDateTime to) {
+            return openedAt != null && terminal() && !endAt.isBefore(from) && endAt.isBefore(to);
         }
 
         /** 기간 [from, to) 중 판매일이 있었는가. */
         public boolean sellingDuring(LocalDateTime from, LocalDateTime to) {
+            if (openedAt == null) {
+                return false;
+            }
             LocalDateTime sellingFrom = openedAt.isAfter(startAt) ? openedAt : startAt;
             return sellingFrom.isBefore(to) && !endAt.isBefore(from);
         }

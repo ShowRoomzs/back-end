@@ -308,9 +308,11 @@ public class CreatorHomeTodoBuilder {
         String title = "연결 요청 · " + names + (count > 2 ? " 외 " + (count - 2) + "곳" : "");
         List<ConnectionRequest> withProposal = connectionRequestRepository.findByCreator_IdAndStatus(creator.getId(),
                         ConnectionRequestStatus.PENDING).stream()
-                .filter(r -> r.getProposalSendId() != null && r.getReplyDeadlineAt() != null && !r.getReplyDeadlineAt().isBefore(now))
+                .filter(r -> r.getProposalSendId() != null
+                        && (r.getReplyDeadlineAt() == null || !r.getReplyDeadlineAt().isBefore(now)))
                 .toList();
-        LocalDateTime earliest = withProposal.stream().map(ConnectionRequest::getReplyDeadlineAt).min(Comparator.naturalOrder())
+        LocalDateTime earliest = withProposal.stream().map(ConnectionRequest::getReplyDeadlineAt)
+                .filter(Objects::nonNull).min(Comparator.naturalOrder())
                 .orElse(null);
         Map<String, Object> extra = new LinkedHashMap<>();
         extra.put("count", count);
@@ -320,7 +322,8 @@ public class CreatorHomeTodoBuilder {
         }
         return new CreatorHomeDto.Todo(CONNECTION_REQUESTS, null,
                 earliest == null ? null : "회신 기한 " + KstDates.toKst(earliest).format(MONTH_DAY), title,
-                earliest == null ? "브랜드가 연결을 요청했어요 · 수락하면 계약을 받을 수 있어요"
+                withProposal.isEmpty() ? "브랜드가 연결을 요청했어요 · 수락하면 계약을 받을 수 있어요"
+                        : earliest == null ? "브랜드가 연결을 요청했어요 · 제안서가 함께 온 요청은 마감 전까지 답해 주세요"
                         : "브랜드가 연결을 요청했어요 · 제안서가 함께 온 요청은 기한 안에 답해 주세요",
                 "요청 보기",
                 new CreatorHomeDto.Target("CONNECTION_REQUESTS", null),
@@ -339,14 +342,14 @@ public class CreatorHomeTodoBuilder {
         if (sends.isEmpty()) {
             return List.of();
         }
-        Map<Long, String> titles = proposalSnapshotRepository.findAllById(sends.stream().map(ProposalSend::getSnapshotId)
+        Map<Long, String> names = proposalSnapshotRepository.findAllById(sends.stream().map(ProposalSend::getSnapshotId)
                         .filter(Objects::nonNull).distinct().toList()).stream()
-                .collect(Collectors.toMap(ProposalSnapshot::getId, ss -> ProposalSnapshotFactory.read(ss).title()));
+                .collect(Collectors.toMap(ProposalSnapshot::getId, ss -> ProposalSnapshotFactory.read(ss).name()));
         Map<Long, String> brands = marketRepository.findAllById(sends.stream().map(ProposalSend::getMarketId).distinct().toList())
                 .stream().collect(Collectors.toMap(Market::getId, Market::getMarketName));
         List<Dated> cards = new ArrayList<>();
         for (ProposalSend send : sends) {
-            String title = titles.getOrDefault(send.getSnapshotId(), "제안서");
+            String name = names.getOrDefault(send.getSnapshotId(), "제안서");
             String brandName = brands.get(send.getMarketId());
             Map<String, Object> extra = new LinkedHashMap<>();
             extra.put("proposalSendId", send.getId());
@@ -357,9 +360,11 @@ public class CreatorHomeTodoBuilder {
                 extra.put("acceptBlockedMessage", PROPOSAL_ACCEPT_BLOCKED);
             }
             cards.add(new Dated(send.getReplyDeadlineAt(), new CreatorHomeDto.Todo(PROPOSAL_RESPOND, send.getReplyDeadlineAt(),
-                    send.getReplyDeadlineAt() == null ? null : "회신 기한 " + KstDates.toKst(send.getReplyDeadlineAt()).format(MONTH_DAY),
-                    "제안 답하기 · " + title,
-                    (brandName == null ? "브랜드" : brandName + " 브랜드") + "가 공구를 제안했어요 · 기한이 지나면 자동으로 마감돼요",
+                    send.getReplyDeadlineAt() != null ? "회신 기한 " + KstDates.toKst(send.getReplyDeadlineAt()).format(MONTH_DAY)
+                            : send.isReplyUntilClosed() ? "마감 전까지" : null,
+                    "제안 답하기 · " + name,
+                    (brandName == null ? "브랜드" : brandName + " 브랜드") + "가 공구를 제안했어요 · "
+                            + (send.isReplyUntilClosed() ? "브랜드가 마감하기 전까지 답해 주세요" : "기한이 지나면 자동으로 마감돼요"),
                     "제안서 보기", new CreatorHomeDto.Target("THREAD", send.getThreadId()), null, extra)));
         }
         return cards;

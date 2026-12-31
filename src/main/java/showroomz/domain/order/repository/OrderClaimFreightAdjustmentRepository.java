@@ -14,5 +14,7 @@ public interface OrderClaimFreightAdjustmentRepository extends JpaRepository<Ord
     List<OrderClaimFreightAdjustment> findByGroupBuyIdAndAppliedSettlementIdIsNullAndSettledViaNot(Long groupBuyId,
                                                                                                    FreightSettledVia excluded);
 
+    boolean existsByClaimIdAndTrigger(Long claimId, showroomz.domain.order.type.FreightAdjustmentTrigger trigger);
+
     List<OrderClaimFreightAdjustment> findByAppliedSettlementIdOrderByIdAsc(Long settlementId);
 }

@@ -258,12 +258,14 @@ public interface OrderControllerDocs {
     })
     ResponseEntity<UserOrderDto.StallChoiceResponse> getStallChoice(
             @AuthenticationPrincipal UserPrincipal principal,
-            @Parameter(description = "하위주문 ID", example = "1024") @PathVariable("deliveryGroupId") Long deliveryGroupId);
+            @Parameter(description = "하위주문 ID", example = "1024") @PathVariable("deliveryGroupId") Long deliveryGroupId,
+            @Parameter(description = "송장 ID — 상품이 여러 송장으로 나뉜 주문. 비우면 선택이 걸린 송장", example = "88") Long shipmentId);
 
     @Operation(
             summary = "추적 정지 · 소비자 선택 (C10-2 1d · 1021 기-15)",
             description = "재발송(`RESHIP`) · 환불(`REFUND`) 중 하나를 고른다. **한 번만** — 바꿀 수 없다. 처리는 브랜드가 한다" +
                     "(재발송 = 새 송장 · 환불 = 하위주문 취소 + 항목 · 배송비 PG 환불). 브랜드에 알림이 간다.\n\n" +
+                    "상품이 여러 송장으로 나뉜 주문은 **송장마다** 고른다 — `shipmentId` 를 함께 보낸다(배송 조회 `stall.shipmentId`). 환불은 그 송장의 상품만이다.\n\n" +
                     "**권한:** USER (본인 주문만)"
     )
     @ApiResponses({

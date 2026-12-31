@@ -3,47 +3,35 @@ package showroomz.domain.proposal.service;
 import showroomz.domain.product.entity.Product;
 import showroomz.domain.proposal.entity.Proposal;
 import showroomz.domain.proposal.entity.ProposalItem;
-import showroomz.domain.proposal.type.ProposalPeriodType;
 import showroomz.global.error.exception.DetailedBusinessException;
 import showroomz.global.error.exception.ErrorCode;
 import showroomz.global.utils.KstDates;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
- * 「기간 지남」 · 보내기 검사(61 설계서 3-4). 판정 순서는 {@code PERIOD_PASSED → DEADLINE_AFTER_START → ITEMS_INVALID} — 앞의 것 하나만.
- * 오늘 · 회신 기한은 KST 달력으로 계산한다(0-13).
+ * 보내기 검사(61 설계서 3-4) — 저장한 뒤 상품이 바뀌었는지만 본다. 희망 공구 기간은 글이라 날짜로 막지 않는다(AK-70).
+ * 회신 기한은 KST 달력으로 계산한다(0-13).
  */
 public final class ProposalSendabilityPolicy {
-
-    private static final DateTimeFormatter MD = DateTimeFormatter.ofPattern("MM.dd");
 
     private ProposalSendabilityPolicy() {
     }
 
-    /** 오늘 보내면 회신 기한 = 보낸 날(KST) + N일의 23:59:59(0-5). */
-    public static LocalDateTime replyDeadline(int replyDays, LocalDateTime now) {
-        return KstDates.endOfDay(KstDates.today(now).plusDays(replyDays));
+    /** 지금 보내면 회신 기한 = 보낸 날(KST) + N일의 23:59:59(0-5). 「링크를 닫을 때까지」면 null. */
+    public static LocalDateTime replyDeadline(Proposal proposal, LocalDateTime now) {
+        return proposal.isReplyUntilClosed() || proposal.getReplyDays() == null ? null
+                : KstDates.endOfDay(KstDates.today(now).plusDays(proposal.getReplyDays()));
     }
 
     public static ProposalSendability evaluate(Proposal proposal, Map<Long, Product> products, LocalDateTime now) {
-        LocalDate today = KstDates.today(now);
-        LocalDate deadlineDate = today.plusDays(proposal.getReplyDays());
-        LocalDateTime deadline = KstDates.endOfDay(deadlineDate);
-        if (proposal.getPeriodType() == ProposalPeriodType.DATES) {
-            if (proposal.getPeriodEndDate() != null && proposal.getPeriodEndDate().isBefore(today)) {
-                return new ProposalSendability(ProposalSendability.PERIOD_PASSED, deadline, deadlineDate, null);
-            }
-            if (proposal.getPeriodStartDate() != null && deadlineDate.isAfter(proposal.getPeriodStartDate())) {
-                return new ProposalSendability(ProposalSendability.DEADLINE_AFTER_START, deadline, deadlineDate, null);
-            }
-        }
+        LocalDateTime deadline = replyDeadline(proposal, now);
+        LocalDate deadlineDate = deadline == null ? null : KstDates.toKstDate(deadline);
         List<ProposalSendability.InvalidItem> invalid = new ArrayList<>();
         for (ProposalItem item : proposal.getItems()) {
             Product product = products.get(item.getProductId());
@@ -63,7 +51,7 @@ public final class ProposalSendabilityPolicy {
         return new ProposalSendability(ProposalSendability.OK, deadline, deadlineDate, null);
     }
 
-    /** 보내기 API 공통 — OK 가 아니면 409(기간은 {@code PROPOSAL_PERIOD_NOT_SENDABLE}, 상품은 {@code PROPOSAL_ITEMS_INVALID} · 화면 목적지가 다름). */
+    /** 보내기 API 공통 — 상품이 바뀌었으면 409 {@code PROPOSAL_ITEMS_INVALID}. */
     public static void require(Proposal proposal, Map<Long, Product> products, LocalDateTime now) {
         ProposalSendability s = evaluate(proposal, products, now);
         if (s.isOk()) {
@@ -71,15 +59,8 @@ public final class ProposalSendabilityPolicy {
         }
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("sendability", s);
-        if (ProposalSendability.ITEMS_INVALID.equals(s.code())) {
-            details.put("invalidItems", s.invalidItems());
-            throw new DetailedBusinessException(ErrorCode.PROPOSAL_ITEMS_INVALID,
-                    "상품 " + s.invalidItems().size() + "개를 고쳐야 보낼 수 있어요.", details);
-        }
-        String message = ProposalSendability.PERIOD_PASSED.equals(s.code())
-                ? "공구 기간(" + proposal.getPeriodStartDate().format(MD) + " ~ " + proposal.getPeriodEndDate().format(MD) + ")이 지났어요."
-                : "오늘(" + KstDates.today(now).format(MD) + ") 보내면 회신 기한이 " + s.replyDeadlineDateIfSentToday().format(MD)
-                + "예요. 이 제안서의 공구는 " + proposal.getPeriodStartDate().format(MD) + "에 시작해요.";
-        throw new DetailedBusinessException(ErrorCode.PROPOSAL_PERIOD_NOT_SENDABLE, message, details);
+        details.put("invalidItems", s.invalidItems());
+        throw new DetailedBusinessException(ErrorCode.PROPOSAL_ITEMS_INVALID,
+                "상품 " + s.invalidItems().size() + "개를 고쳐야 보낼 수 있어요.", details);
     }
 }

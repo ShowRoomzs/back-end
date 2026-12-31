@@ -36,7 +36,7 @@ public interface AdminBrandControllerDocs {
               },
               "pendingChips": [
                 { "key": "SHIP_OVERDUE", "label": "발송 기한 경과", "tone": "WARNING", "count": 2, "target": "ORDERS", "threadId": null },
-                { "key": "OPERATOR_THREAD_UNREAD", "label": "운영팀 스레드 미확인", "tone": "WARNING", "count": 1, "target": "THREAD", "threadId": 812 }
+                { "key": "OPERATOR_THREAD_UNREAD", "label": "운영팀 채널 답변", "tone": "WARNING", "count": 1, "target": "THREAD", "threadId": 812 }
               ],
               "withdrawalReview": null,
               "histories": {

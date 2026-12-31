@@ -3,7 +3,9 @@ package showroomz.api.seller.inquiry.dto;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Builder;
 import lombok.Getter;
+import showroomz.domain.common.AdminDuePolicy;
 import showroomz.domain.inquiry.entity.ProductInquiry;
+import showroomz.domain.inquiry.service.ProductInquiryDuePolicy;
 import showroomz.domain.inquiry.support.ProductInquiryStatusLabel;
 import showroomz.domain.inquiry.type.InquiryExposureStatus;
 import showroomz.domain.inquiry.type.InquiryStatus;
@@ -53,7 +55,20 @@ public class SellerInquiryDto {
     @Schema(description = "두 축을 합친 표시 상태", example = "답변대기")
     private String statusLabel;
 
-    public static SellerInquiryDto from(ProductInquiry inquiry) {
+    @Schema(description = "답변 기한(68 계획 · AJ-30) — 문의한 날(삭제 요청이 반려됐으면 반려된 날) + 3영업일 23:59:59. 답변 대기가 아니거나 삭제 요청 검토 중이면 null", nullable = true)
+    private LocalDateTime dueAt;
+
+    @Schema(description = "답변 기한이 지났는가", example = "false")
+    private boolean overdue;
+
+    @Schema(description = "기한이 다음 영업일까지인가(지난 것은 아님) — 주황 표시", example = "true")
+    private boolean dueSoon;
+
+    @Schema(description = "기한이 지난 영업일 수 — 안 지났으면 null. 「1영업일 지남」", nullable = true, example = "1")
+    private Integer overdueBusinessDays;
+
+    public static SellerInquiryDto from(ProductInquiry inquiry, ProductInquiryDuePolicy duePolicy, LocalDateTime now) {
+        LocalDateTime dueAt = duePolicy.dueAt(inquiry);
         return SellerInquiryDto.builder()
                 .inquiryId(inquiry.getId())
                 .type(inquiry.getType())
@@ -67,6 +82,10 @@ public class SellerInquiryDto {
                 .status(inquiry.getStatus())
                 .exposureStatus(inquiry.getExposureStatus())
                 .statusLabel(ProductInquiryStatusLabel.of(inquiry.getStatus(), inquiry.getExposureStatus()))
+                .dueAt(dueAt)
+                .overdue(AdminDuePolicy.isOverdue(dueAt, now))
+                .dueSoon(duePolicy.isDueSoon(dueAt, now))
+                .overdueBusinessDays(duePolicy.overdueBusinessDays(dueAt, now))
                 .build();
     }
 }

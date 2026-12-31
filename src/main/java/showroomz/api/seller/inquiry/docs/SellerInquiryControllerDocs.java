@@ -38,7 +38,7 @@ public interface SellerInquiryControllerDocs {
                     "- `types`: 문의 유형 — 다중선택 (`OPTION`, `INGREDIENT_USAGE`, `RESTOCK`, `DELIVERY`, `ETC`)\n" +
                     "- `visibilities`: 공개여부 — 다중선택 (`PUBLIC`, `SECRET`)\n" +
                     "- `keyword`: 상품명·질문 통합 검색\n" +
-                    "- `sort`: `WAITING_FIRST`(기본 · 답변대기 우선) / `CREATED_AT`(등록일순)\n\n" +
+                    "- `sort`: `WAITING_FIRST`(기본 · 답변 기한 순 — 답변 대기 먼저, 기한이 빠른 것부터) / `CREATED_AT`(등록일순)\n\n" +
                     "**건수 필드**\n" +
                     "`statusCounts` · `typeCounts` · `visibilityCounts`는 검색어·필터와 무관하게 " +
                     "**마켓 전체 기준**으로 셉니다. 검색 결과가 없어도 카운트는 그대로 두는 화면 규칙 때문입니다. " +

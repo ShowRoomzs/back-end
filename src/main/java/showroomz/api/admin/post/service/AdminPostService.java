@@ -70,6 +70,7 @@ public class AdminPostService {
     private final PostAppealReviewDue appealReviewDue;
     private final AdminOperatorResolver adminOperatorResolver;
     private final PostReportTransitions reportTransitions;
+    private final showroomz.domain.groupbuy.repository.GroupBuyPostRepository groupBuyPostRepository;
 
     // ------------------------------------------------------------------ 코드 · 목록
 
@@ -168,13 +169,15 @@ public class AdminPostService {
      * <p>게시물 상태는 바뀌지 않는다. 「게시중으로 되돌린다」는 대기 신고가 0이 되는 것이고, 신고 이력은 남는다.
      * 이 경로가 없으면 경고 상태가 영구히 남는다.
      *
-     * <p>누구에게도 알리지 않는다 — 작성자에게는 일어난 일이 없고, 신고자에게 결과를 돌려주면 그 값이
-     * 게시물 상태를 캐는 창구가 된다(신고 1건 반려와 같은 규칙).
+     * <p>작성자에게는 알리지 않는다(일어난 일이 없다). 신고자에게는 검토를 마쳤다고만 알린다({@link PostReportTransitions}).
+     *
+     * <p>공구 게시물도 받는다(68 계획 · AJ-39). 내려갔거나 공구가 끝났어도 남은 신고는 닫을 수 있어야 할 일에서 빠진다.
      */
     @Transactional
     public AdminPostDto.AdminPostActionResponse closeReports(Long operatorId, Long postId) {
-        Post post = lockGeneralPost(postId);
-        if (post.getStatus() != PostStatus.PUBLISHED) {
+        Post post = postRepository.findByIdForUpdate(postId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
+        if (post.isGeneral() && post.getStatus() != PostStatus.PUBLISHED) {
             throw new BusinessException(ErrorCode.POST_REPORT_NOTHING_TO_CLOSE);
         }
 
@@ -186,9 +189,17 @@ public class AdminPostService {
         return AdminPostDto.AdminPostActionResponse.builder()
                 .postId(post.getId())
                 .status(post.getStatus())
-                .monitoringStatus(PostMonitoringStatus.of(post.getStatus(), 0))
+                .monitoringStatus(post.isGeneral() ? PostMonitoringStatus.of(post.getStatus(), 0) : groupBuyStatus(post))
                 .closedReportCount(dismissed)
                 .build();
+    }
+
+    /** 신고를 모두 닫은 뒤의 공구 게시물 상태 */
+    private PostMonitoringStatus groupBuyStatus(Post post) {
+        return groupBuyPostRepository.findCardsByPostIds(List.of(post.getId())).stream().findFirst()
+                .map(gp -> PostMonitoringStatus.ofGroupBuy(post.getStatus(), 0,
+                        gp.getGroupBuy().getStatus().isTerminal(), gp.isHidden()))
+                .orElseGet(() -> PostMonitoringStatus.of(post.getStatus(), 0));
     }
 
     /**

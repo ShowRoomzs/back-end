@@ -20,6 +20,7 @@ import showroomz.domain.inquiry.entity.ProductInquiry;
 import showroomz.domain.inquiry.entity.ProductInquiryHistory;
 import showroomz.domain.inquiry.repository.ProductInquiryHistoryRepository;
 import showroomz.domain.inquiry.repository.ProductInquiryRepository;
+import showroomz.domain.inquiry.service.ProductInquiryDuePolicy;
 import showroomz.domain.inquiry.support.ProductInquiryNumber;
 import showroomz.domain.inquiry.support.ProductInquiryStatusLabel;
 import showroomz.domain.inquiry.type.InquiryExposureStatus;
@@ -55,6 +56,7 @@ public class AdminProductInquiryService {
     private final SellerRepository sellerRepository;
     private final NotificationPublisher notificationPublisher;
     private final AdminDuePolicy duePolicy;
+    private final ProductInquiryDuePolicy answerDuePolicy;
 
     /**
      * @param userId 작성한 소비자로 좁힌다(56 C1) — 탭 건수도 같은 소비자 기준. 툴바 「삭제 요청 N건」은 지금처럼 전체다
@@ -195,7 +197,18 @@ public class AdminProductInquiryService {
                 .statusLabel(ProductInquiryStatusLabel.of(inquiry.getStatus(), inquiry.getExposureStatus()))
                 .dueAt(deleteDueAt(inquiry))
                 .overdue(AdminDuePolicy.isOverdue(deleteDueAt(inquiry), LocalDateTime.now()))
+                .answerDueAt(answerDuePolicy.dueAt(inquiry))
+                .answerOverdueBusinessDays(answerDuePolicy.overdueBusinessDays(answerDuePolicy.dueAt(inquiry), LocalDateTime.now()))
+                .deleteRequestResult(deleteRequestResult(inquiry))
+                .deleteProcessedAt(inquiry.getDeleteRequestedAt() == null || inquiry.isDeleteRequested() ? null : inquiry.getDeleteReviewedAt())
                 .build();
+    }
+
+    private static String deleteRequestResult(ProductInquiry inquiry) {
+        if (inquiry.getDeleteRequestedAt() == null) {
+            return null;
+        }
+        return inquiry.isDeleteRequested() ? "PENDING" : inquiry.isDeleted() ? "DELETED" : "REJECTED";
     }
 
     private AdminProductInquiryDto.StatusCounts buildStatusCounts(ProductInquiryType type, String keyword, Long userId,
@@ -208,6 +221,8 @@ public class AdminProductInquiryService {
                 .waiting(counts.get(AdminProductInquiryStatusFilter.WAITING))
                 .answered(counts.get(AdminProductInquiryStatusFilter.ANSWERED))
                 .deleteRequested(counts.get(AdminProductInquiryStatusFilter.DELETE_REQUESTED))
+                .deleteRequestAll(counts.get(AdminProductInquiryStatusFilter.DELETE_REQUEST_ALL))
+                .answerOverdue(counts.get(AdminProductInquiryStatusFilter.ANSWER_OVERDUE))
                 .deleted(counts.get(AdminProductInquiryStatusFilter.DELETED))
                 .build();
     }
@@ -236,6 +251,8 @@ public class AdminProductInquiryService {
                 // 지연 로딩 컬렉션(@ElementCollection)이라 트랜잭션 안에서 복사해 넘긴다 —
                 // 원본을 그대로 실으면 직렬화 시점에 세션이 닫혀 응답 쓰기가 실패한다.
                 .imageUrls(List.copyOf(inquiry.getImageUrls()))
+                .answerDueAt(answerDuePolicy.dueAt(inquiry))
+                .answerOverdueBusinessDays(answerDuePolicy.overdueBusinessDays(answerDuePolicy.dueAt(inquiry), LocalDateTime.now()))
                 .answerContent(inquiry.getAnswerContent())
                 .answeredAt(inquiry.getAnsweredAt())
                 .answerModifiedAt(inquiry.getAnswerModifiedAt())
@@ -264,6 +281,8 @@ public class AdminProductInquiryService {
                 .reason(inquiry.getDeleteRequestReason())
                 .reasonName(inquiry.getDeleteRequestReason() != null
                         ? inquiry.getDeleteRequestReason().getDescription() : null)
+                .suggestedDeleteReason(inquiry.getDeleteRequestReason() == null ? null
+                        : ProductInquiryAdminDeleteReason.valueOf(inquiry.getDeleteRequestReason().name()))
                 .detail(inquiry.getDeleteRequestDetail())
                 .requesterBrandName(brandName)
                 .requestedAt(inquiry.getDeleteRequestedAt())
@@ -363,6 +382,7 @@ public class AdminProductInquiryService {
 
     private ProductInquiry getInquiry(Long inquiryId) {
         return productInquiryRepository.findByIdWithUserAndProduct(inquiryId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND_DATA));
+                // 소비자는 답변 전 문의를 물리 삭제한다 — 목록을 띄워 둔 사이 사라진 문의다(68 계획 · AJ-32 ⑥).
+                .orElseThrow(() -> new BusinessException(ErrorCode.PRODUCT_INQUIRY_DELETED_BY_USER));
     }
 }

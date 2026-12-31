@@ -1,5 +1,6 @@
 package showroomz.api.admin.groupbuy.dto;
 
+import showroomz.api.admin.groupbuy.type.BeforeOpenStep;
 import showroomz.api.common.sanction.SanctionHoldView;
 import io.swagger.v3.oas.annotations.media.Schema;
 import showroomz.domain.groupbuy.type.GroupBuyPostStatus;
@@ -52,6 +53,21 @@ public record AdminGroupBuyListItem(
         boolean actionRequired,
 
         @Schema(description = "정지 보류 보조 배지 — 내 정지(MINE · 경고) · 상대 사정(COUNTERPARTY · 중립). 없으면 null(1017 설계서 8-4 · 8-5)", nullable = true)
-        SanctionHoldView sanctionHold
+        SanctionHoldView sanctionHold,
+
+        @Schema(description = "판매 수량 — 취소 · 반품 반영(68 계획 · AG-27)", example = "163") int soldQuantity,
+
+        @Schema(description = "판매 금액 — 취소 · 반품 반영", example = "4172800") long salesAmount,
+
+        @Schema(description = "계약의 최소 준비 물량 합", example = "300") int minQuantity,
+
+        @Schema(description = "남은 주문 — 구매 확정 · 환불로 끝나지 않은 주문 수. 0이면 「없음」", example = "44") int remainingOrders,
+
+        @Schema(description = "시작 전에 남은 일 — 준비 중 · 준비 완료 공구만. TERMINATION_REVIEW · POST_SUBMIT · OPEN_APPROVAL · POST_RESUBMIT · "
+                + "STOCK_CONFIRM · READY", nullable = true, example = "OPEN_APPROVAL") BeforeOpenStep beforeOpenStep,
+
+        @Schema(description = "남은 일 이름", nullable = true, example = "오픈 승인 대기") String beforeOpenStepLabel,
+
+        @Schema(description = "실제로 끝난 시각 — 조기 마감 · 중단 · 해지 포함. 끝나지 않았으면 null", nullable = true) LocalDateTime endedAt
 ) {
 }

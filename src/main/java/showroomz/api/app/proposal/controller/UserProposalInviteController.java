@@ -1,5 +1,7 @@
 package showroomz.api.app.proposal.controller;
 
+import jakarta.servlet.http.HttpServletRequest;
+import showroomz.api.common.proposal.service.ProposalVisitorCookie;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -12,6 +14,7 @@ import showroomz.domain.member.user.entity.Users;
 import showroomz.domain.proposal.service.ProposalInviteService;
 import showroomz.global.error.exception.BusinessException;
 import showroomz.global.error.exception.ErrorCode;
+import showroomz.global.utils.LockConflictRetry;
 
 import java.time.LocalDateTime;
 
@@ -22,16 +25,20 @@ public class UserProposalInviteController implements UserProposalInviteControlle
 
     private final ProposalInviteService inviteService;
     private final UserRepository userRepository;
+    private final ProposalVisitorCookie visitorCookie;
 
     @Override
     @PostMapping("/{code}/claim")
     public ResponseEntity<ProposalInviteClaimResponse> claim(@AuthenticationPrincipal UserPrincipal principal,
-                                                             @PathVariable("code") String code) {
+                                                             @PathVariable("code") String code,
+                                                             HttpServletRequest request) {
         if (principal == null || principal.getUserId() == null) {
             throw new BusinessException(ErrorCode.INVALID_AUTH_INFO);
         }
         Users user = userRepository.findById(principal.getUserId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
-        return ResponseEntity.ok(ProposalInviteClaimResponse.of(inviteService.claim(code, user, LocalDateTime.now())));
+        String visitor = visitorCookie.read(request);
+        return ResponseEntity.ok(ProposalInviteClaimResponse.of(
+                LockConflictRetry.call(() -> inviteService.claim(code, user, visitor, LocalDateTime.now()))));
     }
 }

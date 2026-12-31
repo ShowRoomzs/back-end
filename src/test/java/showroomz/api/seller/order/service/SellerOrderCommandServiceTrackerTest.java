@@ -123,7 +123,7 @@ class SellerOrderCommandServiceTrackerTest {
         BatchActionResponse response = service.registerShipments(EMAIL, register("1234-5678-9012"));
 
         assertThat(response.succeeded()).isEqualTo(1);
-        verify(fulfillmentService).appendHistory(eq(GROUP_ID), eq(FulfillmentEventType.INVOICE_REGISTERED),
+        verify(fulfillmentService).appendShipmentHistory(eq(GROUP_ID), any(), eq(FulfillmentEventType.INVOICE_REGISTERED),
                 eq(FulfillmentActorType.SELLER), eq(SELLER_ID), eq("CJ대한통운 123456789012"), any());
     }
 
@@ -137,7 +137,7 @@ class SellerOrderCommandServiceTrackerTest {
 
         service.registerShipments(EMAIL, register("123456789012"));
 
-        verify(fulfillmentService).appendHistory(eq(GROUP_ID), eq(FulfillmentEventType.INVOICE_REGISTERED),
+        verify(fulfillmentService).appendShipmentHistory(eq(GROUP_ID), any(), eq(FulfillmentEventType.INVOICE_REGISTERED),
                 eq(FulfillmentActorType.SELLER), eq(SELLER_ID), eq("CJ대한통운 123456789012 · 형식 검증 생략(연동 전)"),
                 any());
     }

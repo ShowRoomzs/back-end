@@ -13,6 +13,16 @@ import showroomz.api.admin.common.AdminOperatorResolver;
 import showroomz.api.admin.post.dto.AdminPostMonitoringDto;
 import showroomz.api.admin.post.dto.AdminPostMonitoringDto.TimelineActor;
 import showroomz.api.admin.post.dto.AdminPostMonitoringDto.TimelineType;
+import showroomz.domain.contract.entity.ContractItem;
+import showroomz.domain.contract.repository.ContractItemRepository;
+import showroomz.domain.groupbuy.entity.GroupBuy;
+import showroomz.domain.groupbuy.entity.GroupBuyHistory;
+import showroomz.domain.groupbuy.entity.GroupBuyPost;
+import showroomz.domain.groupbuy.repository.GroupBuyHistoryRepository;
+import showroomz.domain.groupbuy.repository.GroupBuyPostRepository;
+import showroomz.domain.groupbuy.repository.GroupBuyPostRevisionRepository;
+import showroomz.domain.groupbuy.service.port.GroupBuySalesReader;
+import showroomz.domain.groupbuy.type.GroupBuyPostHideReason;
 import showroomz.domain.member.creator.entity.Creator;
 import showroomz.domain.member.creator.repository.CreatorFollowRepository;
 import showroomz.domain.member.user.entity.Users;
@@ -41,6 +51,7 @@ import showroomz.domain.post.type.PostNotificationEvent;
 import showroomz.domain.post.type.PostReportReason;
 import showroomz.domain.post.type.PostReportStatus;
 import showroomz.domain.post.type.PostStatus;
+import showroomz.domain.post.type.PostType;
 import showroomz.domain.post.type.SuspensionResolution;
 import showroomz.domain.post.vo.PostMonitoringCounts;
 import showroomz.domain.post.vo.PostMonitoringNeighbors;
@@ -56,6 +67,7 @@ import showroomz.global.utils.KstDates;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -69,12 +81,13 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * 어드민 일반 게시물 모니터링 — 목록 · 탭 건수 · 상세 (§54-2 · §54-3 · §54-4).
+ * 어드민 게시물 모니터링 — 목록 · 탭 건수 · 상세 (§54-2 · §54-3 · §54-4 · 68 계획 AJ-38 · 39).
  *
  * <p>상세는 <b>한 번의 호출</b>로 모든 카드의 재료를 내린다. 상태별 카드 배치는 FE가 {@code monitoringStatus}로 정한다.
  * 저장 테이블을 새로 만들지 않는다 — 처리 이력은 이미 기록된 7개 원천을 시간순으로 합친 것이다(54 설계 6-2).
  *
- * <p>삭제 · 보관분도 보인다(§24-6 운영자 콘솔 전용 조회). 공구 게시물은 이 화면 대상이 아니다.
+ * <p>삭제 · 보관분도 보인다(§24-6 운영자 콘솔 전용 조회). 공구 게시물은 한 번이라도 소비자에게 보인 것만 나오고, 여기서는
+ * 신고만 처리한다 — 노출 중지 · 다시 노출은 공구 관리 API 하나다.
  */
 @Slf4j
 @Service
@@ -97,14 +110,20 @@ public class AdminPostQueryService {
     private final AdminOperatorResolver adminOperatorResolver;
     private final ObjectMapper objectMapper;
     private final PostProperties postProperties;
+    private final GroupBuyPostRepository groupBuyPostRepository;
+    private final GroupBuyPostRevisionRepository groupBuyPostRevisionRepository;
+    private final GroupBuyHistoryRepository groupBuyHistoryRepository;
+    private final ContractItemRepository contractItemRepository;
+    private final GroupBuySalesReader groupBuySalesReader;
 
     // ------------------------------------------------------------------ 목록 · 요약
 
-    public PageResponse<AdminPostMonitoringDto.ListItem> getPosts(PostMonitoringTab tab, PostMonitoringSort sort,
-                                                                  String keyword, Long showroomId,
+    public PageResponse<AdminPostMonitoringDto.ListItem> getPosts(PostMonitoringTab tab, PostType kind,
+                                                                  PostMonitoringSort sort, String keyword,
+                                                                  Long showroomId,
                                                                   PagingRequest pagingRequest) {
         Pageable pageable = pagingRequest.toPageable();
-        Page<PostMonitoringRow> rows = monitoringQueryRepository.findPage(tab, sort, keyword, showroomId, pageable);
+        Page<PostMonitoringRow> rows = monitoringQueryRepository.findPage(tab, kind, sort, keyword, showroomId, pageable);
         if (rows.isEmpty()) {
             return new PageResponse<>(new PageImpl<AdminPostMonitoringDto.ListItem>(List.of(), pageable,
                     rows.getTotalElements()));
@@ -122,6 +141,9 @@ public class AdminPostQueryService {
             imageCounts.put((Long) row[0], ((Number) row[1]).intValue());
         }
 
+        Map<Long, GroupBuyPost> groupBuyPosts = groupBuyPosts(rows.getContent());
+        thumbnails.putAll(firstProductImages(groupBuyPosts.values()));
+
         // 쿼리가 정한 순서를 그대로 지킨다 — 본체 조회(IN)는 순서를 보장하지 않는다
         List<AdminPostMonitoringDto.ListItem> items = new ArrayList<>();
         for (PostMonitoringRow row : rows.getContent()) {
@@ -130,7 +152,7 @@ public class AdminPostQueryService {
                 continue; // 두 조회 사이에 파기된 행 — 다음 새로고침에서 사라진다
             }
             items.add(toListItem(post, row, thumbnails.get(post.getId()),
-                    imageCounts.getOrDefault(post.getId(), 0)));
+                    imageCounts.getOrDefault(post.getId(), 0), groupBuyPosts.get(post.getId())));
         }
         return new PageResponse<>(new PageImpl<>(items, pageable, rows.getTotalElements()));
     }
@@ -143,6 +165,10 @@ public class AdminPostQueryService {
                 .suspended(counts.suspended())
                 .underReview(counts.underReview())
                 .closed(counts.closed())
+                .published(counts.published())
+                .ended(counts.ended())
+                .privateCount(counts.privateCount())
+                .handled(counts.handled())
                 .actionRequired(counts.actionRequired())
                 .build();
     }
@@ -164,20 +190,22 @@ public class AdminPostQueryService {
     // ------------------------------------------------------------------ 상세
 
     /**
-     * @param tab · sort · keyword · showroomId 상세를 연 목록의 조건 — 이전 · 다음을 그 목록의 순서로 센다(55 계획서 A7).
+     * @param tab · kind · sort · keyword · showroomId 상세를 연 목록의 조건 — 이전 · 다음을 그 목록의 순서로 센다(55 계획서 A7).
      *                                         목록 API와 같은 기본값(ALL · ACTION_FIRST)을 쓴다
      */
-    public AdminPostMonitoringDto.DetailResponse getPost(Long postId, PostMonitoringTab tab, PostMonitoringSort sort,
-                                                         String keyword, Long showroomId) {
+    public AdminPostMonitoringDto.DetailResponse getPost(Long postId, PostMonitoringTab tab, PostType kind,
+                                                         PostMonitoringSort sort, String keyword, Long showroomId) {
         Post post = postRepository.findByIdWithImages(postId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.POST_NOT_FOUND));
-        if (!post.isGeneral()) {
-            // 공구 게시물은 이 화면 대상이 아니다 — 공구 관리의 숨김으로 다룬다
+        PostMonitoringRow row = monitoringQueryRepository.findRow(postId);
+        if (row == null) {
+            // 소비자에게 보인 적 없는 공구 게시물 — 공구 관리의 오픈 승인에서 다룬다(AJ-38)
             throw new BusinessException(ErrorCode.POST_NOT_FOUND);
         }
-        PostMonitoringRow row = monitoringQueryRepository.findRow(postId);
-        long pending = row == null ? 0 : row.pendingReportCount();
-        PostMonitoringStatus monitoringStatus = PostMonitoringStatus.of(post.getStatus(), pending);
+        PostMonitoringStatus monitoringStatus = row.monitoringStatus();
+        GroupBuyPost groupBuyPost = post.isGeneral() ? null : groupBuyPosts(List.of(row)).get(postId);
+        List<GroupBuyHistory> groupBuyHistories = groupBuyPost == null ? List.of() : groupBuyHistoryRepository
+                .findByGroupBuyIdOrderByOccurredAtAscIdAsc(groupBuyPost.getGroupBuy().getId());
 
         List<PostReport> reports = postReportRepository.findAllByPostIdWithReporter(postId);
         List<PostSuspension> suspensions = postSuspensionRepository.findByPost_IdOrderBySuspendedAtDesc(postId);
@@ -185,14 +213,21 @@ public class AdminPostQueryService {
         List<PostNotificationLog> logs = postNotificationLogRepository.findByPostIdOrderBySentAtAscIdAsc(postId);
         List<PostOriginalDownload> downloads = postOriginalDownloadRepository.findByPostIdOrderByDownloadedAtAsc(postId);
 
-        Map<Long, String> operatorNames = adminOperatorResolver.namesOf(
-                operatorIds(post, reports, suspensions, appeal));
+        Set<Long> operatorIds = operatorIds(post, reports, suspensions, appeal);
+        if (groupBuyPost != null && groupBuyPost.getHiddenBy() != null) {
+            operatorIds.add(groupBuyPost.getHiddenBy());
+        }
+        Map<Long, String> operatorNames = adminOperatorResolver.namesOf(operatorIds);
         Map<Long, PostNotificationLog> suspensionNotices = suspensionNotices(logs);
         String showroomName = AdminPostFormats.showroomName(post.getCreator());
 
         return AdminPostMonitoringDto.DetailResponse.builder()
                 .postId(post.getId())
                 .postNo(AdminPostFormats.postNo(post))
+                .kind(post.getPostType())
+                .kindLabel(kindLabel(post.getPostType()))
+                .groupBuy(groupBuyPost == null ? null : toGroupBuyDetail(groupBuyPost, operatorNames))
+                .handled(toHandled(row))
                 .monitoringStatus(monitoringStatus)
                 .monitoringStatusLabel(monitoringStatus.getLabel())
                 .status(post.getStatus())
@@ -206,7 +241,7 @@ public class AdminPostQueryService {
                 .purgeAt(post.getPurgeAt())
                 .author(toAuthor(post.getCreator(), showroomName))
                 .images(post.getImages().stream().map(image -> toImage(image, operatorNames)).toList())
-                .metrics(toMetrics(post, suspensions))
+                .metrics(toMetrics(post, suspensions, groupBuyPost))
                 .reports(toReports(reports, operatorNames))
                 .suspensions(suspensions.stream()
                         .map(s -> toSuspension(s, appeal, operatorNames, suspensionNotices.get(s.getId())))
@@ -215,8 +250,9 @@ public class AdminPostQueryService {
                 .deletion(post.isDeleted()
                         ? toDeletion(post, suspensions, appeal, downloads, operatorNames, showroomName) : null)
                 .timeline(new TimelineBuilder(operatorNames, showroomName)
-                        .build(post, reports, suspensions, appeal, logs, downloads))
-                .navigation(toNavigation(monitoringQueryRepository.findNeighbors(postId, tab, sort, keyword, showroomId)))
+                        .build(post, reports, suspensions, appeal, logs, downloads, groupBuyHistories))
+                .navigation(toNavigation(
+                        monitoringQueryRepository.findNeighbors(postId, tab, kind, sort, keyword, showroomId)))
                 .policy(policy())
                 .build();
     }
@@ -235,13 +271,17 @@ public class AdminPostQueryService {
     // ------------------------------------------------------------------ 목록 조립
 
     private AdminPostMonitoringDto.ListItem toListItem(Post post, PostMonitoringRow row, String thumbnailUrl,
-                                                       int imageCount) {
+                                                       int imageCount, GroupBuyPost groupBuyPost) {
         PostMonitoringStatus monitoringStatus = row.monitoringStatus();
         boolean editedAfterReport = post.getEditedAt() != null && row.firstPendingReportAt() != null
                 && post.getEditedAt().isAfter(row.firstPendingReportAt());
         return AdminPostMonitoringDto.ListItem.builder()
                 .postId(post.getId())
                 .postNo(AdminPostFormats.postNo(post))
+                .kind(post.getPostType())
+                .kindLabel(kindLabel(post.getPostType()))
+                .groupBuy(groupBuyPost == null ? null : toGroupBuyInfo(groupBuyPost))
+                .handled(toHandled(row))
                 .monitoringStatus(monitoringStatus)
                 .monitoringStatusLabel(monitoringStatus.getLabel())
                 .status(post.getStatus())
@@ -264,6 +304,80 @@ public class AdminPostQueryService {
                 .deleteReason(post.getDeleteReason())
                 .purgeAt(post.getPurgeAt())
                 .build();
+    }
+
+    // ------------------------------------------------------------------ 공구 게시물 (AJ-38)
+
+    private Map<Long, GroupBuyPost> groupBuyPosts(List<PostMonitoringRow> rows) {
+        List<Long> ids = rows.stream().filter(row -> row.postType() == PostType.GROUP_BUY)
+                .map(PostMonitoringRow::postId).toList();
+        return ids.isEmpty() ? Map.of() : groupBuyPostRepository.findMonitoringByPostIds(ids).stream()
+                .collect(Collectors.toMap(GroupBuyPost::getPostId, Function.identity()));
+    }
+
+    /** 공구 게시물은 사진이 없다 — 첫 상품의 대표 이미지를 쓴다(소비자 앱과 같다) */
+    private Map<Long, String> firstProductImages(Collection<GroupBuyPost> posts) {
+        if (posts.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, String> byContract = new HashMap<>();
+        for (ContractItem item : contractItemRepository.findWithProductByContractIds(
+                posts.stream().map(post -> post.getGroupBuy().getContract().getId()).toList())) {
+            if (item.getProduct() != null && item.getProduct().getThumbnailUrl() != null) {
+                byContract.putIfAbsent(item.getContract().getId(), item.getProduct().getThumbnailUrl());
+            }
+        }
+        Map<Long, String> images = new HashMap<>();
+        posts.forEach(post -> images.put(post.getPostId(), byContract.get(post.getGroupBuy().getContract().getId())));
+        return images;
+    }
+
+    private static AdminPostMonitoringDto.GroupBuyInfo toGroupBuyInfo(GroupBuyPost post) {
+        GroupBuy groupBuy = post.getGroupBuy();
+        return new AdminPostMonitoringDto.GroupBuyInfo(groupBuy.getId(), groupBuy.getGroupBuyNumber(),
+                groupBuy.getContract().getTitle(), groupBuy.getMarket().getId(), groupBuy.getMarket().getMarketName(),
+                groupBuy.getStatus(), groupBuy.getStatus().getLabel(), post.getTitle());
+    }
+
+    private AdminPostMonitoringDto.GroupBuyDetail toGroupBuyDetail(GroupBuyPost post, Map<Long, String> operatorNames) {
+        GroupBuy groupBuy = post.getGroupBuy();
+        List<AdminPostMonitoringDto.GroupBuyProductInfo> products = contractItemRepository
+                .findWithProductByContractIds(List.of(groupBuy.getContract().getId())).stream()
+                .map(item -> new AdminPostMonitoringDto.GroupBuyProductInfo(
+                        item.getProduct() == null ? null : item.getProduct().getProductId(), item.getProductName(),
+                        item.getRegularPrice(), item.getGroupBuyPrice(),
+                        item.getProduct() == null ? null : item.getProduct().getThumbnailUrl()))
+                .toList();
+        GroupBuyPostHideReason reason = post.isHidden() ? GroupBuyPostHideReason.parse(post.getHiddenReasonCode()) : null;
+        int lastRevisionNo = groupBuyPostRevisionRepository.findLastRevisionNo(post.getPostId());
+        return AdminPostMonitoringDto.GroupBuyDetail.builder()
+                .groupBuyId(groupBuy.getId())
+                .groupBuyNumber(groupBuy.getGroupBuyNumber())
+                .title(groupBuy.getContract().getTitle())
+                .marketId(groupBuy.getMarket().getId())
+                .brandName(groupBuy.getMarket().getMarketName())
+                .status(groupBuy.getStatus())
+                .statusLabel(groupBuy.getStatus().getLabel())
+                .orderCount(groupBuySalesReader.readSales(groupBuy.getId())
+                        .map(GroupBuySalesReader.GroupBuySales::orderCount).orElse(0))
+                .postTitle(post.getTitle())
+                .products(products)
+                .hidden(!post.isHidden() ? null : new AdminPostMonitoringDto.GroupBuyHidden(post.getHiddenReasonCode(),
+                        reason == null ? null : reason.getLabel(), post.getHiddenReasonDetail(), post.getHiddenAt(),
+                        nameOf(operatorNames, post.getHiddenBy()), post.getHiddenRevisionNo()))
+                .lastEditedAt(post.getLastEditedAt())
+                .latestRevisionNo(lastRevisionNo == 0 ? null : lastRevisionNo)
+                .hideable(!post.isHidden() && !groupBuy.getStatus().isTerminal())
+                .build();
+    }
+
+    private static AdminPostMonitoringDto.Handled toHandled(PostMonitoringRow row) {
+        return row.handled() == null ? null : new AdminPostMonitoringDto.Handled(
+                row.handled().result(), row.handled().result().getLabel(), row.handled().at());
+    }
+
+    private static String kindLabel(PostType type) {
+        return type == PostType.GROUP_BUY ? "공구" : "일반";
     }
 
     // ------------------------------------------------------------------ 상세 조립
@@ -303,9 +417,12 @@ public class AdminPostQueryService {
      * 지표 상한 — 게시중이면 지금, 노출 중지 · 심사 중이면 조치 시각(「중지 시점까지 누적」), 삭제면 삭제 시각(「동결」) · 비공개면 탈퇴 시각.
      * 스튜디오 인사이트가 열린 조치의 시각으로 상한을 자르는 것과 같은 규칙이다.
      */
-    private AdminPostMonitoringDto.Metrics toMetrics(Post post, List<PostSuspension> suspensions) {
+    private AdminPostMonitoringDto.Metrics toMetrics(Post post, List<PostSuspension> suspensions,
+                                                     GroupBuyPost groupBuyPost) {
         LocalDateTime frozenAt = null;
-        if (post.getStatus() == PostStatus.DELETED) {
+        if (groupBuyPost != null && groupBuyPost.isHidden() && post.getStatus() != PostStatus.PRIVATE) {
+            frozenAt = groupBuyPost.getHiddenAt();
+        } else if (post.getStatus() == PostStatus.DELETED) {
             frozenAt = post.getDeletedAt();
         } else if (post.getStatus() == PostStatus.PRIVATE) {
             frozenAt = post.getCreator().getWithdrawnAt();
@@ -541,7 +658,8 @@ public class AdminPostQueryService {
         List<AdminPostMonitoringDto.TimelineItem> build(Post post, List<PostReport> reports,
                                                         List<PostSuspension> suspensions, PostAppeal appeal,
                                                         List<PostNotificationLog> logs,
-                                                        List<PostOriginalDownload> downloads) {
+                                                        List<PostOriginalDownload> downloads,
+                                                        List<GroupBuyHistory> groupBuyHistories) {
             add(TimelineType.PUBLISHED, post.getPublishedAt(), TimelineActor.CREATOR, showroomName,
                     "게시물 등록", null, "INFO", post.getId());
             add(TimelineType.EDITED, post.getEditedAt(), TimelineActor.CREATOR, showroomName,
@@ -580,6 +698,7 @@ public class AdminPostQueryService {
                         "원본 내려받기 (" + d.getImageCount() + "장)", null, "NEUTRAL", d.getId());
             }
             addDeletion(post, appeal);
+            addGroupBuyPost(groupBuyHistories);
 
             items.sort(Comparator.comparing((AdminPostMonitoringDto.TimelineItem item) ->
                             item.getAt().truncatedTo(ChronoUnit.SECONDS))
@@ -607,6 +726,22 @@ public class AdminPostQueryService {
                 add(TimelineType.REPORTS_CLOSED, first.getHandledAt(), TimelineActor.ADMIN,
                         nameOf(operatorNames, first.getHandledBy()), "신고 종결 (" + group.size() + "건)", null, "NEUTRAL",
                         first.getId());
+            }
+        }
+
+        /** 공구 게시물의 노출 중지는 공구 이력에 있다 — 숨김 컬럼은 마지막 1건만 담는다 */
+        private void addGroupBuyPost(List<GroupBuyHistory> histories) {
+            for (GroupBuyHistory h : histories) {
+                switch (h.getEventType()) {
+                    case POST_HIDDEN -> add(TimelineType.SUSPENDED, h.getOccurredAt(), TimelineActor.ADMIN,
+                            h.getActorDisplayName(), "노출 중지 · " + h.getDetail(), null, "WARNING", h.getId());
+                    case POST_HIDE_KEPT -> add(TimelineType.SUSPENDED, h.getOccurredAt(), TimelineActor.ADMIN,
+                            h.getActorDisplayName(), "노출 중지 유지 · " + h.getDetail(), null, "WARNING", h.getId());
+                    case POST_UNHIDDEN -> add(TimelineType.SUSPENSION_CANCELED, h.getOccurredAt(), TimelineActor.ADMIN,
+                            h.getActorDisplayName(), "다시 노출", null, "SUCCESS", h.getId());
+                    default -> {
+                    }
+                }
             }
         }
 

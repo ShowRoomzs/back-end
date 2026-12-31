@@ -1,5 +1,6 @@
 package showroomz;
 
+import showroomz.global.config.properties.ProposalProperties;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -37,7 +38,7 @@ import org.springframework.web.HttpRequestMethodNotSupportedException;
 		DeliveryTrackerProperties.class, SettlementProperties.class, InicisPayoutsProperties.class,
 		MemberProperties.class,
 		AdminProperties.class, NotificationProperties.class, CompanyProperties.class, ContractProperties.class,
-		SocialLoginProperties.class })
+		SocialLoginProperties.class, ProposalProperties.class })
 public class ShowroomzApplication {
 	public static void main(String[] args) {
 		SpringApplication.run(ShowroomzApplication.class, args);

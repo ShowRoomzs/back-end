@@ -72,6 +72,19 @@ public interface OrderRefundTaskRepository extends JpaRepository<OrderRefundTask
 
     List<OrderRefundTask> findByDeliveryGroupIdOrderByIdAsc(Long deliveryGroupId);
 
+    /**
+     * 끝나지 않은 환불 중 운영자가 볼 것(68 계획 · AH-30 ①) — 실패 · 결과 확인 중 · 운영자가 보낸 대기. 자동 환불의 대기는 커밋 직후 나가므로 뺀다.
+     */
+    @Query("SELECT t FROM OrderRefundTask t JOIN FETCH t.order JOIN FETCH t.deliveryGroup WHERE "
+            + "t.status IN (showroomz.domain.order.type.RefundTaskStatus.FAILED, showroomz.domain.order.type.RefundTaskStatus.EXECUTING) "
+            + "OR (t.status = showroomz.domain.order.type.RefundTaskStatus.PENDING "
+            + "    AND t.origin = showroomz.domain.order.type.RefundTaskOrigin.OPERATOR) ORDER BY t.id ASC")
+    List<OrderRefundTask> findUnfinishedForAdmin();
+
+    /** 목록의 「환불 결과」(68 계획 · AH-21 ③). */
+    @Query("SELECT t FROM OrderRefundTask t WHERE t.deliveryGroup.id IN :groupIds ORDER BY t.id ASC")
+    List<OrderRefundTask> findByDeliveryGroupIds(@Param("groupIds") java.util.Collection<Long> groupIds);
+
     List<OrderRefundTask> findByOrderIdOrderByIdAsc(Long orderId);
 
     /**

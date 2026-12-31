@@ -14,7 +14,7 @@ public enum AdminGroupBuyQueue {
     SUSPEND_REQUEST("중단 요청"),
     EARLY_CLOSE_REQUEST("조기 마감 요청"),
     /** 소명 제출됨 ∨ 소명 기한 경과 — 기한 경과 미제출도 판정자는 운영자다(제17조④ · 13-1 #20). */
-    APPEAL_REVIEW("소명 검토"),
+    APPEAL_REVIEW("의견 검토"),
     /** 노출 중지한 게시물을 인플루언서가 고쳤다 — [숨김 해제] 또는 [노출 중지 유지]로 끝난다(1226 AG-7). */
     POST_FIX_REVIEW("게시물 수정 확인");
 

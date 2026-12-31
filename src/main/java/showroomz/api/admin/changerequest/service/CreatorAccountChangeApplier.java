@@ -40,6 +40,7 @@ public class CreatorAccountChangeApplier {
     private final CreatorSettlementAccountRecorder accountRecorder;
     private final CreatorAccountVerificationService accountVerification;
     private final PayoutHoldTransitions payoutHolds;
+    private final showroomz.domain.settlement.repository.SettlementPayoutRepository payoutRepository;
     private final MemberNotifier notifier;
     private final PersonalDataCipher cipher;
     private final ThreadEventPublisher threadEvents;
@@ -61,6 +62,8 @@ public class CreatorAccountChangeApplier {
                 ? null : request.getEvidenceFileName();
         creator.changeSettlementAccount(bank.getName(), accountNumber, request.getEvidenceFileUrl(), fileName, now);
         Long creatorId = creator.getId();
+        // 지급 실패로 멈춘 몫은 새 계좌로 다시 보낸다 — 횟수와 기한을 처음부터 센다(68 AI-4 · AI-26).
+        payoutRepository.restartFailedOfCreator(creatorId, now);
         // 보류는 요청 때 걸렸다 — PG 계좌 실존 확인이 통과하면 그 경로가 푼다.
         AfterCommit.run(() -> accountVerification.verify(creatorId));
     }

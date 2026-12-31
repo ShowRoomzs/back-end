@@ -20,6 +20,8 @@ public enum MessageRefType {
     SETTLEMENT,
     /** 연결 요청 1건 — 연결 요청 수락 첫 카드(61 설계서 5-6). */
     CONNECTION_REQUEST,
+    /** 상품 1건 — 다시 진열 결과 카드(68 계획 AJ-58). */
+    PRODUCT,
     /** 보낸 제안 1건 — 제안서 카드 · 회색 한 줄(61 설계서 5-6). */
     PROPOSAL_SEND
 }

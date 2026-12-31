@@ -1,5 +1,6 @@
 package showroomz.api.admin.product.service;
 
+import showroomz.domain.message.service.MessageProductChannelGateway;
 import showroomz.domain.common.AdminDuePolicy;
 import java.time.LocalDateTime;
 import showroomz.api.common.product.service.CategoryPaths;
@@ -55,6 +56,7 @@ public class AdminProductService {
     private final ProductHiddenSnapshotService hiddenSnapshotService;
     private final AdminDuePolicy duePolicy;
     private final NotificationPublisher notificationPublisher;
+    private final MessageProductChannelGateway channelGateway;
     private final ProductDisplayPolicy displayPolicy;
     private final ProductNoticeViews noticeViews;
 
@@ -518,6 +520,7 @@ public class AdminProductService {
             }
             processingHistoryService.recordHidden(
                     product, previous, hideReasonType, product.getHideDetail(), adminSellerId);
+            channelGateway.hidden(product, adminSellerId, LocalDateTime.now());
             return true;
         }
 
@@ -528,6 +531,7 @@ public class AdminProductService {
         product.setBrandEditedAt(null);
         hiddenSnapshotService.discard(product.getProductId());
         processingHistoryService.recordRedisplayed(product, previous, adminSellerId);
+        channelGateway.relisted(product, adminSellerId, LocalDateTime.now());
         return true;
     }
 

@@ -116,6 +116,11 @@ public interface AdminOrderControllerDocs {
             @Parameter(description = "결제일 끝(포함) — yyyy-MM-dd", example = "2026-10-10") LocalDate to,
             @Parameter(description = "검토 중 취소 요청이 있는 하위주문만 — 기본 false", example = "true") boolean cancelRequested,
             @Parameter(description = "발송 기한이 지난 미발송 하위주문만 — 기본 false", example = "true") boolean shipOverdue,
+            @Parameter(description = "취소 종류(68 계획 · AH-21 ②) — CONSUMER 소비자 취소 · REQUEST_APPROVED 취소 요청 승인 · SELLER_DIRECT 직권 취소(운영자 대행 포함)",
+                    example = "REQUEST_APPROVED") showroomz.domain.order.type.OrderCancelType cancelType,
+            @Parameter(description = "한 칸 검색(68 계획 · AH-21 ①) — 주문번호 · 하위주문번호 · 받는 사람 · 연락처 뒤 4자리 · 송장번호(숫자 4자리부터) · PG 거래번호. "
+                    + "**값이 있으면 탭 · 기간 · 다른 조건을 모두 무시하고 전체에서** 찾는다. 두 글자보다 짧으면 0건. 바로 보기는 `size=6` 으로 부른다",
+                    example = "8842") String q,
             PagingRequest pagingRequest);
 
     @Operation(summary = "주문 탭 건수", description = """
@@ -151,6 +156,63 @@ public interface AdminOrderControllerDocs {
             @Parameter(description = "결제일 시작(포함)", example = "2026-10-01") LocalDate from,
             @Parameter(description = "결제일 끝(포함)", example = "2026-10-10") LocalDate to);
 
+    @Operation(summary = "주문 관리 「처리할 일」(68 계획 · AH-18 ②)", description = """
+            브랜드가 기한을 넘겨 운영자가 대신 할 수 있게 된 하위주문입니다. **기한 가까운 순**(많이 지난 것이 위)으로 내려갑니다.
+
+            **권한:** ADMIN
+
+            | `kind` | 들어오는 때 | 운영자가 할 일 |
+            |---|---|---|
+            | `SHIP_OVERDUE` 발송 기한 지남 | 발송 기한이 지났고 자동 알림 3회에 답이 없다 | 송장 대행 등록 · 직권 취소 |
+            | `CANCEL_REQUEST_OVERDUE` 취소 요청 미응답 | 취소 요청 + 2영업일이 지났다 | 취소 요청 승인(`cancelRequestId`) |
+            | `STALL_CHOICE_OVERDUE` 환불 기한 지남 | 소비자가 재발송 · 환불을 고르고 3영업일이 지났다 | 상품 미수령 환불 |
+
+            - 조건 없이 부른 전체 건수 = 주문 요약의 `todoCount` = 왼쪽 메뉴 「주문 관리」 숫자 = 홈 「주문 처리 지연 확인」 건수입니다.
+            - 「환불 기한 지남」으로 넘어온 주문은 「배송 이상」 탭에서 빠집니다.
+            """)
+    @ApiResponse(responseCode = "200", description = "조회 성공 — 없으면 빈 목록")
+    ResponseEntity<PageResponse<AdminOrderDto.Todo>> getTodos(
+            @Parameter(hidden = true) UserPrincipal principal,
+            @Parameter(description = "종류 — 비우면 전체", example = "SHIP_OVERDUE")
+            showroomz.api.admin.transaction.service.AdminOrderTodoReader.Kind kind,
+            @Parameter(description = "브랜드(마켓) ID", example = "17") Long marketId,
+            @Parameter(description = "공구 ID", example = "312") Long groupBuyId,
+            @Parameter(description = "인플루언서(크리에이터) ID", example = "3021") Long creatorId,
+            PagingRequest pagingRequest);
+
+    @Operation(summary = "받는 사람 정보 [마스킹 해제](68 계획 · AH-21 ④)", description = """
+            연락처 · 우편번호 · 주소 · 배송 메모의 전체 값을 **이 운영자 · 이 주문에만 10분** 동안 보여 줍니다. 소비자 상세의 해제와 같은 규칙입니다.
+
+            **권한:** ADMIN 중 **최고관리자**(`recipient.privacy.unmaskAllowed`)
+
+            - 사유는 필수이고 정해진 목록에서만 고릅니다.
+            - 연 기록은 처리 이력에 `RECIPIENT_UNMASKED` 로 남습니다. 브랜드 · 소비자 화면에는 나오지 않습니다.
+            - 이미 열려 있으면 시간을 늘리지 않고 지금 상태를 그대로 돌려줍니다.
+            - 화면을 떠나거나 새로고침할 때 `privacy-lock` 을 부릅니다.
+            """)
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "주문 상세 — `recipient` 가 전체 값"),
+            @ApiResponse(responseCode = "400", description = "사유 없음 (`INVALID_INPUT`)",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "403", description = "최고관리자가 아님",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_FORBIDDEN))),
+            @ApiResponse(responseCode = "404", description = "없는 주문 · 결제 전 주문 (`ORDER_NOT_FOUND`)",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_ORDER_NOT_FOUND)))
+    })
+    ResponseEntity<AdminOrderDto.DetailResponse> unmask(
+            @Parameter(hidden = true) UserPrincipal principal,
+            @Parameter(description = "주문 ID", example = "5012", required = true) Long orderId,
+            AdminOrderDto.UnmaskRequest request);
+
+    @Operation(summary = "받는 사람 정보 [지금 잠금](68 계획 · AH-21 ④)", description = """
+            열어 둔 정보를 바로 가립니다. 열려 있지 않아도 성공합니다.
+
+            **권한:** ADMIN
+            """)
+    @ApiResponse(responseCode = "204", description = "잠금")
+    ResponseEntity<Void> lock(@Parameter(hidden = true) UserPrincipal principal,
+                              @Parameter(description = "주문 ID", example = "5012", required = true) Long orderId);
+
     @Operation(summary = "공구별 발송 현황(68 계획 · AH-19)", description = """
             발송 기한이 남았고 보내지 않은 주문이 있는 공구만, 기한 가까운 순. 보낸 주문 = 배송중 · 반송중 · 배송완료 · 구매확정 하위주문,
             남은 주문 = 신규 · 상품준비중(취소는 세지 않는다). 발송 기한은 남은 하위주문 가운데 가장 이른 것.
@@ -163,7 +225,7 @@ public interface AdminOrderControllerDocs {
     @Operation(summary = "주문 상세 (06a B1 ~ B8)", description = """
             주문 모달 전체입니다. 주문 · 결제 · 소비자 · 수취인 머리에 **하위주문(브랜드)별 블록 `groups[]`**가 붙습니다.
 
-            **권한:** ADMIN · 열람 시 운영자 ID · 주문 ID 가 서버 로그에 남습니다(개인정보 열람 기록 — 수취인 연락처 · 주소를 가리지 않고 내리는 대신).
+            **권한:** ADMIN · 열람 시 운영자 ID · 주문 ID 가 서버 로그에 남습니다(개인정보 열람 기록). 받는 사람의 연락처 · 주소 · 배송 메모는 가린 값이고 `POST /{orderId}/privacy-unmask` 로 연다.
 
             **머리**
             - `payment` — 결제가 없으면 null. `cancelledAmount`는 PG 부분 취소 누적액(환불 큐 집행 · 수동 완료 기록이 올린다).

@@ -80,6 +80,9 @@ class SellerInquiryServiceTest {
     @Mock
     private SellerInquiryQueryRepository sellerInquiryQueryRepository;
 
+    @Mock
+    private showroomz.domain.inquiry.service.ProductInquiryDuePolicy duePolicy;
+
     @InjectMocks
     private SellerInquiryService sellerInquiryService;
 

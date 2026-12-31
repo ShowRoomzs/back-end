@@ -83,6 +83,10 @@ public abstract class IntegrationTestSupport {
     @MockitoBean
     protected showroomz.global.service.StoredFileRemover fileRemover;
 
+    /** 올린 파일의 크기 읽기(S3) — 기본은 「모름」. */
+    @MockitoBean
+    protected showroomz.global.service.StoredFileReader fileReader;
+
     protected BrandFixture fixture;
     private DatabaseCleaner databaseCleaner;
     protected ChangeRequestSteps changeRequests;

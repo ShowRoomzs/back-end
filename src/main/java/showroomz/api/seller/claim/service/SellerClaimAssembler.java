@@ -122,7 +122,7 @@ public class SellerClaimAssembler {
                 amount(claim, product),
                 claim.getCompletedAt(),
                 new SellerClaimListItem.Actions(canConfirmReceipt(status), status == ClaimStatus.RECEIVED,
-                        status == ClaimStatus.RESHIP_READY, canDispose(claim, now)),
+                        status == ClaimStatus.RESHIP_READY && !claim.isReshipHeldByDispute(), canDispose(claim, now)),
                 orderItems(boxClaims, groupItems),
                 "%d개 항목 중 %d개 신청".formatted(groupItems.size(), boxClaims.size()),
                 dispute(claim));

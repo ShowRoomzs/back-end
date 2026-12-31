@@ -561,8 +561,12 @@ public class GroupBuyPerformanceReader {
         if (group.head().groupStatus() == FulfillmentStatus.RETURNING) {
             return true;
         }
-        return group.head().groupCancelType() == OrderCancelType.LOST
-                || group.lines().stream().anyMatch(line -> line.row().itemCancelType() == OrderCancelType.LOST);
+        return isDeliveryException(group.head().groupCancelType())
+                || group.lines().stream().anyMatch(line -> isDeliveryException(line.row().itemCancelType()));
+    }
+
+    private static boolean isDeliveryException(OrderCancelType type) {
+        return type != null && type.isDeliveryException();
     }
 
     private PerformanceFacts.Breakdown breakdown(Long groupBuyId, List<Group> groups) {
@@ -623,6 +627,9 @@ public class GroupBuyPerformanceReader {
         }
         OrderCancelType type = line.row().itemCancelType() != null ? line.row().itemCancelType()
                 : line.row().groupCancelType();
+        if (type == OrderCancelType.RETURNED_TO_SENDER) {
+            return PerformanceExceptionKind.RETURNED_TO_SENDER;
+        }
         return type == OrderCancelType.LOST ? PerformanceExceptionKind.LOST : PerformanceExceptionKind.OPERATOR_REFUND;
     }
 

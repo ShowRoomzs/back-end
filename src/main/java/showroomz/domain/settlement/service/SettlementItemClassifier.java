@@ -51,7 +51,7 @@ public final class SettlementItemClassifier {
                 || (groupStatus == FulfillmentStatus.CANCELLED && itemStatus != OrderProductStatus.RETURNED);
         if (itemCancelled) {
             OrderCancelType type = itemCancelType != null ? itemCancelType : groupCancelType;
-            if (type == OrderCancelType.LOST) {
+            if (type != null && type.isDeliveryException()) {
                 status = SettlementItemStatus.DELIVERY_EXCEPTION;
                 exceptionPart = paid;
             } else {

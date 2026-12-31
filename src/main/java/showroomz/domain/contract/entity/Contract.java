@@ -135,6 +135,10 @@ public class Contract extends BaseTimeEntity {
     @Column(name = "sample_composition", length = 40)
     private String sampleComposition;
 
+    /** 샘플 비용(원, 배송비 · 부가가치세 포함) — 0 무료 · 제공인데 null 이면 유료 금액을 아직 적지 않음. 정산에 넣지 않는다(결정 7-111). */
+    @Column(name = "sample_fee")
+    private Integer sampleFee;
+
     /** 「제안서에서 가져오기」의 근거 — 수락한 보낸 건(61 설계서 9절). 값은 사본에서 왔다. */
     @Column(name = "source_proposal_send_id")
     private Long sourceProposalSendId;
@@ -361,13 +365,14 @@ public class Contract extends BaseTimeEntity {
 
     /**
      * 계약서 v1.4 · v1.5 새 칸(제8조③ 게시 유지 · 제12조 샘플 · 제9조 범위). 임시저장이라 비워 둘 수 있다.
-     * 샘플 「제공 안 함」이면 구성을, 2차 활용 불허면 범위를 지운다 — 계약서가 「—」로 찍는 값이라 남겨 둘 이유가 없다.
+     * 샘플 「제공 안 함」이면 구성 · 비용을, 2차 활용 불허면 범위를 지운다 — 계약서가 「—」로 찍는 값이라 남겨 둘 이유가 없다.
      */
     public void updateAgreementTerms(Integer postRetentionDays, Boolean sampleProvided, String sampleComposition,
-                                     String secondaryUseScope) {
+                                     Integer sampleFee, String secondaryUseScope) {
         this.postRetentionDays = postRetentionDays;
         this.sampleProvided = sampleProvided;
         this.sampleComposition = Boolean.FALSE.equals(sampleProvided) ? null : sampleComposition;
+        this.sampleFee = Boolean.TRUE.equals(sampleProvided) ? sampleFee : null;
         this.secondaryUseScope = Boolean.FALSE.equals(this.secondaryUseAllowed) ? null : secondaryUseScope;
     }
 

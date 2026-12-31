@@ -102,16 +102,16 @@ final class AdminThreadDocsExamples {
 
     static final String SUMMARY = """
             {
-              "brand": {"unreadCount": 3, "pendingCardCount": 0},
-              "influencer": {"unreadCount": 2, "pendingCardCount": 1},
+              "brand": {"unreadCount": 3, "pendingCardCount": 0, "awaitingCount": 2},
+              "influencer": {"unreadCount": 2, "pendingCardCount": 1, "awaitingCount": 1},
               "issue": {"unreadCount": 0, "pendingCardCount": 0, "openCount": 1, "closedCount": 8}
             }
             """;
 
     static final String SUMMARY_EMPTY = """
             {
-              "brand": {"unreadCount": 0, "pendingCardCount": 0},
-              "influencer": {"unreadCount": 0, "pendingCardCount": 0},
+              "brand": {"unreadCount": 0, "pendingCardCount": 0, "awaitingCount": 0},
+              "influencer": {"unreadCount": 0, "pendingCardCount": 0, "awaitingCount": 0},
               "issue": {"unreadCount": 0, "pendingCardCount": 0, "openCount": 0, "closedCount": 0}
             }
             """;

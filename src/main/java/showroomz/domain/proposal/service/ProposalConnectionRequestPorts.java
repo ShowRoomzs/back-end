@@ -45,37 +45,35 @@ public class ProposalConnectionRequestPorts implements SellerConnectionRequestPr
     }
 
     @Override
-    public Map<Long, String> proposalTitles(Collection<ConnectionRequest> requests) {
+    public Map<Long, String> proposalNames(Collection<ConnectionRequest> requests) {
         List<Long> ids = requests.stream().filter(r -> r.getProposalSendId() != null).map(ConnectionRequest::getId).toList();
         if (ids.isEmpty()) {
             return Map.of();
         }
         List<ProposalSend> sends = sendRepository.findByConnectionRequestIdIn(ids);
         Map<Long, ProposalSnapshotContent> contents = contents(sends);
-        Map<Long, String> titles = new HashMap<>();
+        Map<Long, String> names = new HashMap<>();
         for (ProposalSend s : sends) {
             ProposalSnapshotContent c = contents.get(s.getSnapshotId());
             if (c != null) {
-                titles.put(s.getConnectionRequestId(), c.title());
+                names.put(s.getConnectionRequestId(), c.name());
             }
         }
-        return titles;
+        return names;
     }
 
     @Override
     public SentConnectionRequestDetail.ProposalSummary proposalSummary(ConnectionRequest request) {
         return attached(request).map(a -> new SentConnectionRequestDetail.ProposalSummary(a.send().getId(),
-                a.send().getProposalId(), a.content().title(), a.content().productCount(),
+                a.send().getProposalId(), a.content().name(), a.content().productCount(),
                 a.send().displayStatus(LocalDateTime.now()).name())).orElse(null);
     }
 
     @Override
     public ReceivedConnectionRequestDetail.Proposal proposalSummaryForCreator(ConnectionRequest request) {
         return attached(request).map(a -> {
-            ProposalSnapshotContent.Period p = a.content().conditions() == null ? null : a.content().conditions().period();
-            return new ReceivedConnectionRequestDetail.Proposal(a.send().getId(), a.content().title(), a.content().productCount(),
-                    p == null ? null : p.type(), p == null ? null : p.start(), p == null ? null : p.end(),
-                    ProposalCards.periodText(a.content()));
+            return new ReceivedConnectionRequestDetail.Proposal(a.send().getId(), a.content().name(), a.content().productCount(),
+                    ProposalCards.periodText(a.content()), a.content().saleMethod(), a.send().isReplyUntilClosed());
         }).orElse(null);
     }
 

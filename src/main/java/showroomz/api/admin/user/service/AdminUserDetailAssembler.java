@@ -199,7 +199,7 @@ public class AdminUserDetailAssembler {
         paging.setPage(1);
         paging.setSize(RECENT_ORDER_LIMIT);
         PageResponse<AdminOrderDto.ListItem> page = orderQueryService.getOrders(new AdminOrderDto.SearchParams(
-                AdminOrderTab.ALL, null, null, null, null, userId, null, null, null, null, null, false, false), null, null, paging);
+                AdminOrderTab.ALL, null, null, null, null, userId, null, null, null, null, null, false, false, null, null), null, null, paging);
         return new AdminUserDto.RecentOrders(page.getPageInfo().getTotalResults(), page.getContent());
     }
 

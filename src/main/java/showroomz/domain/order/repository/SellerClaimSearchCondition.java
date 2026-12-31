@@ -1,5 +1,6 @@
 package showroomz.domain.order.repository;
 
+import showroomz.domain.common.AdminKeywordQuery;
 import showroomz.domain.order.type.ClaimReason;
 import showroomz.domain.order.type.ClaimSort;
 import showroomz.domain.order.type.ClaimTab;
@@ -24,15 +25,17 @@ import java.util.Set;
  * @param to           신청일시 끝 — null 이면 상한 없음(위와 같다)
  * @param userId       주문한 소비자(어드민 · 56 C1) — 주문 목록 {@code userId}와 같은 축(orders.user_id). null 이면 전체
  * @param openOnly     진행 중만 — 종결(COMPLETED) 제외(어드민 · 소비자 상세 「반품·교환」 칩 진입)
+ * @param oneBox       한 칸 검색(어드민 · 68 계획 · AH-28 ⑤) — 있으면 탭 · 기간 · 다른 조건을 모두 무시하고 전체에서 찾는다. 없으면 null
  */
 public record SellerClaimSearchCondition(Long marketId, ClaimTab tab, Set<ClaimType> types, ClaimReason reason,
                                          LocalDateTime from, LocalDateTime to, Long claimId, String orderNumber,
                                          String marketName, String consumerName, ClaimSort sort, boolean overdueFirst,
-                                         LocalDateTime now, Long userId, boolean openOnly) {
+                                         LocalDateTime now, Long userId, boolean openOnly,
+                                         AdminKeywordQuery oneBox) {
 
     public SellerClaimSearchCondition(Long marketId, ClaimTab tab, Set<ClaimType> types, ClaimReason reason,
                                       LocalDateTime from, LocalDateTime to, Long claimId, String orderNumber) {
         this(marketId, tab, types, reason, from, to, claimId, orderNumber, null, null, null, false, LocalDateTime.now(),
-                null, false);
+                null, false, null);
     }
 }

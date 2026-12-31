@@ -447,7 +447,7 @@ class AdminRefundIntegrationTest extends ClaimTestSupport {
         // [F-C02] 소멸 건 상세는 200 — 버튼 셋 다 없음 · 이력에 철회.
         JsonNode voidDetail = json(adminGet(ADMIN_REFUNDS + "/" + taskId).andExpect(status().isOk()));
         assertThat(voidDetail.get("status").asText()).isEqualTo("VOID");
-        assertThat(voidDetail.get("statusLabel").asText()).isEqualTo("취소됨");
+        assertThat(voidDetail.get("statusLabel").asText()).isEqualTo("환불 거절");
         assertThat(voidDetail.get("executable").asBoolean()).isFalse();
         assertThat(voidDetail.get("voidable").asBoolean()).isFalse();
         assertThat(voidDetail.get("manuallyCompletable").asBoolean()).isFalse();

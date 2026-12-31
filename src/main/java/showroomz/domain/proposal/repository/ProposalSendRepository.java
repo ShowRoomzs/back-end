@@ -53,6 +53,12 @@ public interface ProposalSendRepository extends JpaRepository<ProposalSend, Long
 
     List<ProposalSend> findByConnectionRequestIdIn(Collection<Long> connectionRequestIds);
 
+    /** 공용 링크를 닫으면 마감되는 건(69 계획 3-7) — 쌍을 늘 같은 순서로 잠그게 인플루언서 순. */
+    List<ProposalSend> findByProposalIdAndReplyUntilClosedTrueAndStatusInOrderByCreatorIdAsc(
+            Long proposalId, Collection<ProposalSendStatus> statuses);
+
+    long countByProposalIdAndReplyUntilClosedTrueAndStatusIn(Long proposalId, Collection<ProposalSendStatus> statuses);
+
     List<ProposalSend> findByProposalIdAndStatusIn(Long proposalId, Collection<ProposalSendStatus> statuses);
 
     long countByProposalId(Long proposalId);
@@ -78,6 +84,7 @@ public interface ProposalSendRepository extends JpaRepository<ProposalSend, Long
     /** 스튜디오 「제안 답하기」 · 배지(10-2 · 7-6) — 연결된 대화방에 온 기다리는 건. */
     @Query("SELECT s FROM ProposalSend s WHERE s.creatorId = :creatorId " +
            "AND s.status = showroomz.domain.proposal.type.ProposalSendStatus.PENDING AND s.threadId IS NOT NULL " +
-           "AND (s.replyDeadlineAt IS NULL OR s.replyDeadlineAt >= :now) ORDER BY s.replyDeadlineAt ASC, s.id ASC")
+           "AND (s.replyDeadlineAt IS NULL OR s.replyDeadlineAt >= :now) " +
+           "ORDER BY CASE WHEN s.replyDeadlineAt IS NULL THEN 1 ELSE 0 END ASC, s.replyDeadlineAt ASC, s.id ASC")
     List<ProposalSend> findAnswerableInThreads(@Param("creatorId") Long creatorId, @Param("now") LocalDateTime now);
 }

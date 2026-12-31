@@ -14,6 +14,13 @@ public interface OrderFulfillmentHistoryRepository extends JpaRepository<OrderFu
             + "ORDER BY h.occurredAt DESC, h.id DESC")
     List<OrderFulfillmentHistory> findByDeliveryGroupId(@Param("deliveryGroupId") Long deliveryGroupId);
 
+    /** 여러 하위주문의 한 가지 사건(68 계획 · AH-30 ④ 거절 사유 · 사람 · 때) — 오래된 순. */
+    @Query("SELECT h FROM OrderFulfillmentHistory h WHERE h.deliveryGroup.id IN :groupIds AND h.eventType = :eventType "
+            + "ORDER BY h.occurredAt ASC, h.id ASC")
+    List<OrderFulfillmentHistory> findByDeliveryGroupIdsAndEventType(
+            @Param("groupIds") java.util.Collection<Long> groupIds,
+            @Param("eventType") showroomz.domain.order.type.FulfillmentEventType eventType);
+
     /** 그 사건을 그 주체가 남긴 하위주문 — 어드민 환불 경로 라벨(「운영자 대행 직권 취소」)의 일괄 판정. */
     @Query("SELECT DISTINCT h.deliveryGroup.id FROM OrderFulfillmentHistory h WHERE h.deliveryGroup.id IN :groupIds "
             + "AND h.eventType = :eventType AND h.actorType = :actorType")

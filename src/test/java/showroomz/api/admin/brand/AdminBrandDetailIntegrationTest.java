@@ -557,14 +557,14 @@ class AdminBrandDetailIntegrationTest extends AdminBrandTestSupport {
     }
 
     @Test
-    @DisplayName("CH-07 운영팀 스레드 미확인 — 브랜드 글 3건 → 칩 3 · 운영팀이 읽으면 칩이 사라진다")
+    @DisplayName("CH-07 운영팀 채널 답변 — 「답할 것」 채널이면 칩 1(글 수가 아니다) · 읽어도 남고 운영팀이 답하면 사라진다")
     void operatorThreadUnread() throws Exception {
         MessageThread channel = operatorChannel(brand);
         for (int i = 0; i < 3; i++) {
             brandSays(channel, brand.seller(), "문의 " + i);
         }
         JsonNode chip = chip(brand.marketId(), "OPERATOR_THREAD_UNREAD");
-        assertThat(chip.path("count").asLong()).isEqualTo(3);
+        assertThat(chip.path("count").asLong()).isEqualTo(1);
         assertThat(chip.path("tone").asText()).isEqualTo("WARNING");
         assertThat(chip.path("threadId").asLong()).isEqualTo(channel.getId());
 
@@ -572,6 +572,10 @@ class AdminBrandDetailIntegrationTest extends AdminBrandTestSupport {
             messageThreadService.markReadByOperatorTeam(messageThreadRepository.findById(channel.getId()).orElseThrow());
             return null;
         });
+        assertThat(chipCount(brand.marketId(), "OPERATOR_THREAD_UNREAD")).isEqualTo(1);
+        inTransaction(() -> messageThreadService.sendMessage(messageThreadRepository.findById(channel.getId()).orElseThrow(),
+                showroomz.domain.message.type.ParticipantType.ADMIN, 1L, java.util.UUID.randomUUID().toString(), "답변드립니다.",
+                List.of()));
         assertThat(chipCount(brand.marketId(), "OPERATOR_THREAD_UNREAD")).isZero();
     }
 

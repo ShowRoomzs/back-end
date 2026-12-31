@@ -9,8 +9,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 조치 큐 · 탭 카운트 · 최단 기한 · 정산 지연 감시(32 설계 3-3). <b>파라미터를 받지 않는다</b> — 검색어가 걸린 카운트는
- * 「처리할 건이 남아 있다」는 사실을 가린다. GNB가 공구 화면 밖에서도 폴링하므로 목록과 분리된 가벼운 쿼리다.
+ * 조치 큐 · 탭 카운트 · 최단 기한 · 정산 지연 감시(32 설계 3-3). 검색어는 {@code tabCounts}에만 걸린다(68 계획 · AG-27) — 큐
+ * 건수 · 왼쪽 메뉴 숫자에 걸면 「처리할 건이 남아 있다」는 사실을 가린다. GNB가 공구 화면 밖에서도 폴링하므로 목록과 분리된 가벼운 쿼리다.
  */
 @Schema(description = "어드민 공구 요약 — GNB 배지 · 탭 배지 · 툴바")
 public record AdminGroupBuySummaryResponse(
@@ -22,7 +22,7 @@ public record AdminGroupBuySummaryResponse(
         @Schema(description = "GNB 배지 = 큐 4개의 합 = 조치 필요 탭 행 수. 0이면 FE가 배지를 그리지 않는다", example = "5")
         long actionRequiredCount,
 
-        @Schema(description = "탭 8종 건수",
+        @Schema(description = "탭별 건수 — 검색어를 반영한다. 첫 화면 글자 줄은 BEFORE_OPEN(시작 전) · SELLING(판매 중) · FINISHED(종료)",
                 example = "{\"ALL\":10,\"ACTION_REQUIRED\":5,\"PREPARING\":2,\"READY\":0,\"IN_PROGRESS\":5,\"ENDED\":1,\"SETTLED\":1,\"SUSPENDED\":1}")
         Map<String, Long> tabCounts,
 

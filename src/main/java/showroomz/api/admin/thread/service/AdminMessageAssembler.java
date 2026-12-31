@@ -1,5 +1,6 @@
 package showroomz.api.admin.thread.service;
 
+import showroomz.api.admin.thread.dto.AdminThreadDto;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import showroomz.api.admin.thread.dto.AdminThreadDto.Card;
@@ -45,6 +46,7 @@ public class AdminMessageAssembler {
     private final MessageAttachmentService attachmentService;
     private final MessageCardReader cardReader;
     private final SellerRepository sellers;
+    private final showroomz.api.common.thread.service.ThreadRequestComposer requestComposer;
 
     public List<MessageItem> assemble(MessageThread thread, List<Message> messages) {
         if (messages.isEmpty()) {
@@ -53,9 +55,10 @@ public class AdminMessageAssembler {
         Map<Long, List<AttachmentSummary>> attachmentsByMessage = loadAttachments(messages);
         Map<Long, CardView> cards = cardReader.read(messages);
         Map<Long, String> operatorNames = loadOperatorNames(messages, cards);
+        Map<Long, showroomz.api.common.thread.dto.MessageRequestInfo.ReplyTo> replyTos = requestComposer.replyTos(messages);
         return messages.stream()
                 .map(m -> toItem(m, senderNameOf(m, thread), attachmentsByMessage.getOrDefault(m.getId(), List.of()),
-                        cards.get(m.getId()), operatorNames))
+                        cards.get(m.getId()), operatorNames, replyTos.get(m.getId())))
                 .toList();
     }
 
@@ -77,7 +80,8 @@ public class AdminMessageAssembler {
     }
 
     private MessageItem toItem(Message m, String senderName, List<AttachmentSummary> attachmentSummaries,
-                               CardView card, Map<Long, String> operatorNames) {
+                               CardView card, Map<Long, String> operatorNames,
+                               showroomz.api.common.thread.dto.MessageRequestInfo.ReplyTo replyTo) {
         boolean byOperator = m.getSenderType() == ParticipantType.ADMIN;
         boolean systemSender = byOperator && isSystemOperator(m.getSenderId());
         boolean bubbleByOperator = byOperator && !m.isCard();
@@ -86,7 +90,19 @@ public class AdminMessageAssembler {
                 byOperator ? null : senderName,
                 bubbleByOperator ? operatorNames.get(m.getSenderId()) : null,
                 bubbleByOperator && (m.isAutoNotice() || systemSender),
-                m.getContent(), attachmentSummaries, toCard(card, operatorNames), m.getCreatedAt());
+                m.getContent(), attachmentSummaries, toCard(card, operatorNames), m.getCreatedAt(),
+                toRequest(m, operatorNames), replyTo);
+    }
+
+    /** 요청 이름 · 대상과 완료 표시(68 계획 AJ-51) — 「08.14 10:40에 계약을 취소함 · 김운영」. */
+    private static AdminThreadDto.Request toRequest(Message m, Map<Long, String> operatorNames) {
+        if (!m.isRequest()) {
+            return null;
+        }
+        return new AdminThreadDto.Request(m.getRequestType(), m.getRequestType().getLabel(), m.getTargetType(), m.getTargetId(),
+                m.getTargetName(), m.getTargetNumber(), m.getRequestCompletedAt() == null ? null
+                : new AdminThreadDto.RequestCompletion(m.getRequestCompletion(), m.getRequestCompletedAt(),
+                        nameOf(m.getRequestCompletedBy(), operatorNames), m.getRequestResult(), m.getRequestAnswerMessageId()));
     }
 
     private Card toCard(CardView view, Map<Long, String> operatorNames) {
@@ -121,6 +137,9 @@ public class AdminMessageAssembler {
                 ? new CardDetail(view.requesterType(), view.requesterName(), view.requestedAt(), view.reasonLabel(),
                         view.processedAt(), nameOf(view.processedBy(), operatorNames), null, null, null,
                         MessageCardResponse.NoticeDetail.of(view.notice(), view.groupBuyState()))
+                : view.product() != null
+                ? new CardDetail(null, null, null, null, view.processedAt(), nameOf(view.processedBy(), operatorNames), null, null,
+                        null, null, MessageCardResponse.ProductDetail.of(view.product()))
                 : new CardDetail(null, null, null, view.reasonLabel(), view.processedAt(),
                         nameOf(view.processedBy(), operatorNames), true, null,
                         MessageCardResponse.SanctionDetail.of(view.sanction(), view.processedAt()), null);
@@ -137,6 +156,9 @@ public class AdminMessageAssembler {
         for (Message m : messages) {
             if (m.getSenderType() == ParticipantType.ADMIN && !isSystemOperator(m.getSenderId())) {
                 ids.add(m.getSenderId());
+            }
+            if (m.getRequestCompletedBy() != null) {
+                ids.add(m.getRequestCompletedBy());
             }
         }
         for (CardView card : cards.values()) {

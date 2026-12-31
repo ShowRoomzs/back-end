@@ -36,8 +36,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * 좌측 목록 · 탭 배지(36 설계 3-1 · 3-2 · §36-1).
  *
- * <p>「새 대화」가 없다 — 모든 회원과 채널이 하나씩 미리 있고 찾기는 검색이다. 그래서 메시지가 없는 채널도 목록에 나와야 하고,
- * 검색은 이름 · 담당자 · 회원번호 세 축이어야 한다.
+ * <p>「새 대화」가 없다 — 모든 회원과 채널이 하나씩 미리 있고 찾기는 검색이다. 메시지가 없는 채널은 검색할 때만 나오고(68 계획 AJ-50 ⑥),
+ * 검색은 이름 · 담당자 · 회원번호 세 축이다. 순서는 「답할 것」(오래 기다린 순) → 최근 메시지순이다.
  */
 @DisplayName("[통합] 어드민 소통 스레드 — 채널 목록 · 탭 배지")
 class AdminThreadChannelListIntegrationTest extends AdminThreadTestSupport {
@@ -82,10 +82,13 @@ class AdminThreadChannelListIntegrationTest extends AdminThreadTestSupport {
     }
 
     @Test
-    @DisplayName("채널은 메시지가 없어도 목록에 있다 — 브랜드 채널은 빈 채로, 인플루언서 채널은 가입 안내로 열린다")
+    @DisplayName("메시지가 없는 채널은 검색할 때만 나온다 — 인플루언서 채널은 가입 안내로 열려 처음부터 있다")
     void channelsExistBeforeAnyConversation() throws Exception {
-        channels("BRAND")
+        channels("BRAND").andExpect(jsonPath("$.content", hasSize(0)))
+                .andExpect(jsonPath("$.pageInfo.totalResults").value(0));
+        channels("BRAND", "keyword", "글로우")
                 .andExpect(jsonPath("$.content", hasSize(1)))
+                .andExpect(jsonPath("$.content[0].awaiting").value(false))
                 .andExpect(jsonPath("$.content[0].lastMessagePreview").value(nullValue()))
                 .andExpect(jsonPath("$.content[0].lastMessageAt").value(nullValue()))
                 .andExpect(jsonPath("$.content[0].lastMessageByOperator").value(false))
@@ -120,30 +123,36 @@ class AdminThreadChannelListIntegrationTest extends AdminThreadTestSupport {
     // ------------------------------------------------------------------ 정렬 · 페이지
 
     @Test
-    @DisplayName("최근 메시지순이고 메시지가 없는 채널은 맨 아래다 — 빈 채널끼리는 나중에 생긴 채널이 위다")
-    void sortsByLastMessageWithEmptyChannelsLast() throws Exception {
+    @DisplayName("「답할 것」이 먼저고 나머지는 최근 메시지순이다 — 메시지가 없는 채널은 검색 결과의 맨 아래에만 나온다")
+    void sortsAwaitingFirstThenLastMessage() throws Exception {
         MessageThread mood = channelOf(brandWithChannel("mood@showroomz.test", "무드코스메틱").market());
         MessageThread pure = channelOf(brandWithChannel("pure@showroomz.test", "퓨어랩").market());
-        MessageThread daily = channelOf(brandWithChannel("daily@showroomz.test", "데일리랩").market());
+        brandWithChannel("daily@showroomz.test", "데일리랩");
+        adminSend(mood, adminToken, "안내드립니다.").andExpect(status().isCreated());
+        adminSend(pure, adminToken, "안내드립니다.").andExpect(status().isCreated());
         backdateLastMessage(mood, now.minusHours(1));
         backdateLastMessage(pure, now.minusDays(3));
 
         channels("BRAND")
-                .andExpect(jsonPath("$.content[*].name").value(contains("무드코스메틱", "퓨어랩", "데일리랩", "글로우랩")))
-                .andExpect(jsonPath("$.content[*].threadId").value(contains(
-                        mood.getId().intValue(), pure.getId().intValue(), daily.getId().intValue(),
-                        brandChannel.getId().intValue())));
+                .andExpect(jsonPath("$.content[*].name").value(contains("무드코스메틱", "퓨어랩")))
+                .andExpect(jsonPath("$.content[*].threadId").value(contains(mood.getId().intValue(), pure.getId().intValue())));
 
-        // 오래된 채널에 새 메시지가 오면 맨 위로 올라간다.
+        // 답할 글이 온 채널은 최근 글이 아니어도 맨 위다.
         sellerSend(brandChannel, "정산 문의드립니다.").andExpect(status().isCreated());
-        channels("BRAND").andExpect(jsonPath("$.content[0].name").value("글로우랩"));
+        backdateLastMessage(brandChannel, now.minusDays(9));
+        channels("BRAND").andExpect(jsonPath("$.content[*].name").value(contains("글로우랩", "무드코스메틱", "퓨어랩")))
+                .andExpect(jsonPath("$.content[0].awaiting").value(true))
+                .andExpect(jsonPath("$.content[0].awaitingSince").exists())
+                .andExpect(jsonPath("$.content[1].awaiting").value(false));
+        channels("BRAND", "keyword", "랩").andExpect(jsonPath("$.content[*].name").value(contains("글로우랩", "퓨어랩", "데일리랩")));
     }
 
     @Test
     @DisplayName("페이지를 나눠 내린다 — 1부터 시작하고 전체 건수 · 다음 페이지 여부가 함께 온다")
     void paginates() throws Exception {
-        brandWithChannel("mood@showroomz.test", "무드코스메틱");
-        brandWithChannel("pure@showroomz.test", "퓨어랩");
+        adminSend(channelOf(brandWithChannel("mood@showroomz.test", "무드코스메틱").market()), adminToken, "안내드립니다.");
+        adminSend(channelOf(brandWithChannel("pure@showroomz.test", "퓨어랩").market()), adminToken, "안내드립니다.");
+        adminSend(brandChannel, adminToken, "안내드립니다.");
 
         channels("BRAND", "page", "1", "size", "2")
                 .andExpect(jsonPath("$.content", hasSize(2)))
@@ -164,7 +173,9 @@ class AdminThreadChannelListIntegrationTest extends AdminThreadTestSupport {
         BrandFixture.Brand mood = brandWithChannel("mood@showroomz.test", "무드코스메틱");
         jdbc.update("UPDATE seller SET name = ? WHERE seller_id = ?", "이현", mood.seller().getId());
 
-        channels("BRAND").andExpect(jsonPath("$.content", hasSize(2)));
+        adminSend(channelOf(mood.market()), adminToken, "안내드립니다.").andExpect(status().isCreated());
+
+        channels("BRAND").andExpect(jsonPath("$.content[*].name").value(contains("무드코스메틱")));
         channels("BRAND", "keyword", "글로우").andExpect(jsonPath("$.content[*].name").value(contains("글로우랩")));
         channels("BRAND", "keyword", "이현").andExpect(jsonPath("$.content[*].name").value(contains("무드코스메틱")))
                 .andExpect(jsonPath("$.content[0].managerName").value("이현"));
@@ -176,7 +187,7 @@ class AdminThreadChannelListIntegrationTest extends AdminThreadTestSupport {
         channels("BRAND", "keyword", "BRD-999999").andExpect(jsonPath("$.content", hasSize(0)));
         channels("BRAND", "keyword", "없는브랜드").andExpect(jsonPath("$.content", hasSize(0)));
         // 공백뿐인 검색어는 검색하지 않은 것과 같다.
-        channels("BRAND", "keyword", "   ").andExpect(jsonPath("$.content", hasSize(2)));
+        channels("BRAND", "keyword", "   ").andExpect(jsonPath("$.content[*].name").value(contains("무드코스메틱")));
     }
 
     @Test
@@ -199,6 +210,7 @@ class AdminThreadChannelListIntegrationTest extends AdminThreadTestSupport {
     @Test
     @DisplayName("회원 상태가 목록에 실린다 — 정지 · 휴면은 쓰기가 열려 있고 탈퇴만 닫힌다")
     void memberStatusDecidesWritable() throws Exception {
+        adminSend(brandChannel, adminToken, "안내드립니다.").andExpect(status().isCreated());
         setMarketStatus(brand, "SUSPENDED");
         channels("BRAND").andExpect(jsonPath("$.content[0].memberStatus").value("SUSPENDED"))
                 .andExpect(jsonPath("$.content[0].writable").value(true));
@@ -221,9 +233,10 @@ class AdminThreadChannelListIntegrationTest extends AdminThreadTestSupport {
     // ------------------------------------------------------------------ 소명 미확인(55 계획서 A8)
 
     @Test
-    @DisplayName("소명 미확인 — 정지 회원이 정지 카드 뒤에 보낸 말풍선을 운영팀이 안 읽었으면 최근 메시지순보다 앞서 맨 위에 고정된다")
-    void appealUnconfirmedIsPinnedOnTop() throws Exception {
+    @DisplayName("소명 미확인 — 정지 회원이 정지 카드 뒤에 보낸 말풍선을 운영팀이 안 읽었으면 표시하고, 「답할 것」이라 맨 위에 온다")
+    void appealUnconfirmedIsMarkedAndAwaiting() throws Exception {
         MessageThread mood = channelOf(brandWithChannel("mood@showroomz.test", "무드코스메틱").market());
+        adminSend(mood, adminToken, "안내드립니다.").andExpect(status().isCreated());
         suspendBrand();
         sellerSend(brandChannel, "배송 지연 경위와 재발 방지안 첨부합니다.").andExpect(status().isCreated());
         backdateLastMessage(brandChannel, now.minusDays(3));
@@ -235,16 +248,17 @@ class AdminThreadChannelListIntegrationTest extends AdminThreadTestSupport {
                 .andExpect(jsonPath("$.content[0].appealUnconfirmed").value(true))
                 .andExpect(jsonPath("$.content[0].unreadCount").value(1))
                 .andExpect(jsonPath("$.content[1].appealUnconfirmed").value(false));
-        // 페이지를 나눠도 고정이 첫 페이지에 온다
+        // 페이지를 나눠도 첫 페이지에 온다
         channels("BRAND", "page", "1", "size", "1")
                 .andExpect(jsonPath("$.content[*].name").value(contains("글로우랩")))
                 .andExpect(jsonPath("$.pageInfo.totalResults").value(2));
     }
 
     @Test
-    @DisplayName("소명 미확인 — 운영팀이 읽으면(어느 운영자든) 풀려 최근 메시지순으로 돌아가고, 새 답글이 오면 다시 고정된다")
-    void readingReleasesPin() throws Exception {
+    @DisplayName("소명 미확인 — 운영팀이 읽으면(어느 운영자든) 표시만 풀린다 · 「답할 것」은 답해야 빠지고, 새 답글이 오면 둘 다 다시 붙는다")
+    void readingClearsMarkButNotAwaiting() throws Exception {
         MessageThread mood = channelOf(brandWithChannel("mood@showroomz.test", "무드코스메틱").market());
+        adminSend(mood, adminToken, "안내드립니다.").andExpect(status().isCreated());
         suspendBrand();
         sellerSend(brandChannel, "배송 지연 경위를 정리했습니다.").andExpect(status().isCreated());
         markRead(brandChannel, otherAdminToken).andExpect(status().is2xxSuccessful());
@@ -252,8 +266,14 @@ class AdminThreadChannelListIntegrationTest extends AdminThreadTestSupport {
         backdateLastMessage(mood, now.minusHours(1));
 
         channels("BRAND")
+                .andExpect(jsonPath("$.content[*].name").value(contains("글로우랩", "무드코스메틱")))
+                .andExpect(jsonPath("$.content[0].awaiting").value(true))
+                .andExpect(jsonPath("$.content[0].appealUnconfirmed").value(false));
+        adminSend(brandChannel, adminToken, "확인했습니다.").andExpect(status().isCreated());
+        backdateLastMessage(brandChannel, now.minusDays(3));
+        channels("BRAND")
                 .andExpect(jsonPath("$.content[*].name").value(contains("무드코스메틱", "글로우랩")))
-                .andExpect(jsonPath("$.content[1].appealUnconfirmed").value(false));
+                .andExpect(jsonPath("$.content[1].awaiting").value(false));
 
         sellerSend(brandChannel, "추가 자료 보내드립니다.").andExpect(status().isCreated());
         backdateLastMessage(brandChannel, now.minusDays(3));
@@ -263,19 +283,20 @@ class AdminThreadChannelListIntegrationTest extends AdminThreadTestSupport {
     }
 
     @Test
-    @DisplayName("소명 미확인 — 정지 카드보다 먼저 온 메시지는 안 읽었어도 소명이 아니다(고정하지 않는다)")
-    void messagesBeforeSuspensionCardDoNotPin() throws Exception {
+    @DisplayName("소명 미확인 — 정지 카드보다 먼저 온 메시지는 안 읽었어도 소명이 아니다(답할 것에는 든다)")
+    void messagesBeforeSuspensionCardAreNotAppeal() throws Exception {
         MessageThread mood = channelOf(brandWithChannel("mood@showroomz.test", "무드코스메틱").market());
+        adminSend(mood, adminToken, "안내드립니다.").andExpect(status().isCreated());
         sellerSend(brandChannel, "정산 일정 문의드립니다.").andExpect(status().isCreated());
         suspendBrand();
         backdateLastMessage(brandChannel, now.minusDays(3));
         backdateLastMessage(mood, now.minusHours(1));
 
         channels("BRAND")
-                .andExpect(jsonPath("$.content[*].name").value(contains("무드코스메틱", "글로우랩")))
-                .andExpect(jsonPath("$.content[1].memberStatus").value("SUSPENDED"))
-                .andExpect(jsonPath("$.content[1].unreadCount").value(1))
-                .andExpect(jsonPath("$.content[1].appealUnconfirmed").value(false));
+                .andExpect(jsonPath("$.content[*].name").value(contains("글로우랩", "무드코스메틱")))
+                .andExpect(jsonPath("$.content[0].memberStatus").value("SUSPENDED"))
+                .andExpect(jsonPath("$.content[0].unreadCount").value(1))
+                .andExpect(jsonPath("$.content[0].appealUnconfirmed").value(false));
     }
 
     @Test
@@ -311,8 +332,9 @@ class AdminThreadChannelListIntegrationTest extends AdminThreadTestSupport {
 
         markRead(creatorChannel, adminToken).andExpect(status().is2xxSuccessful());
         channels("INFLUENCER")
-                .andExpect(jsonPath("$.content[*].name").value(contains("민지의 쇼룸", "뷰티_하윤")))
-                .andExpect(jsonPath("$.content[1].appealUnconfirmed").value(false));
+                .andExpect(jsonPath("$.content[*].name").value(contains("뷰티_하윤", "민지의 쇼룸")))
+                .andExpect(jsonPath("$.content[0].awaiting").value(true))
+                .andExpect(jsonPath("$.content[0].appealUnconfirmed").value(false));
     }
 
     @Test
@@ -351,6 +373,7 @@ class AdminThreadChannelListIntegrationTest extends AdminThreadTestSupport {
             + "운영 경로의 카드 적재(채널 포트)를 직접 불러 정지 카드 뒤에 둔다")
     void resendRequestCardIsNotAppeal() throws Exception {
         MessageThread mood = channelOf(brandWithChannel("mood@showroomz.test", "무드코스메틱").market());
+        adminSend(mood, adminToken, "안내드립니다.").andExpect(status().isCreated());
         Contract signing = seed(ContractStatus.SIGNING);
         suspendBrand();
         requestResendBySeller(signing).andExpect(status().isConflict())
@@ -371,9 +394,10 @@ class AdminThreadChannelListIntegrationTest extends AdminThreadTestSupport {
         backdateLastMessage(mood, now.minusHours(1));
 
         channels("BRAND")
-                .andExpect(jsonPath("$.content[*].name").value(contains("무드코스메틱", "글로우랩")))
-                .andExpect(jsonPath("$.content[1].memberStatus").value("SUSPENDED"))
-                .andExpect(jsonPath("$.content[1].appealUnconfirmed").value(false));
+                .andExpect(jsonPath("$.content[*].name").value(contains("글로우랩", "무드코스메틱")))
+                .andExpect(jsonPath("$.content[0].memberStatus").value("SUSPENDED"))
+                .andExpect(jsonPath("$.content[0].awaitingRequest.label").value("서명 안내 다시 받기 요청"))
+                .andExpect(jsonPath("$.content[0].appealUnconfirmed").value(false));
 
         sellerSend(brandChannel, "재발송 요청 드린 계약 건 소명 자료입니다.").andExpect(status().isCreated());
         backdateLastMessage(brandChannel, now.minusDays(3));
@@ -426,6 +450,8 @@ class AdminThreadChannelListIntegrationTest extends AdminThreadTestSupport {
         summaryOf(adminToken)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.brand.unreadCount").value(3))
+                .andExpect(jsonPath("$.brand.awaitingCount").value(1))
+                .andExpect(jsonPath("$.influencer.awaitingCount").value(1))
                 .andExpect(jsonPath("$.brand.pendingCardCount").value(0))
                 .andExpect(jsonPath("$.influencer.unreadCount").value(1))
                 .andExpect(jsonPath("$.influencer.pendingCardCount").value(0))

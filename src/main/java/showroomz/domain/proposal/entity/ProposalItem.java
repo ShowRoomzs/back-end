@@ -14,8 +14,6 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
-import java.util.ArrayList;
-import java.util.List;
 
 /** 제안서 상품 행(61 설계서 2-2) — 옵션은 저장하지 않는다(사본을 만들 때 상품 관리의 옵션을 읽는다). */
 @Entity
@@ -45,14 +43,9 @@ public class ProposalItem {
     @Column(name = "reward_rate", nullable = false, precision = 4, scale = 1)
     private BigDecimal rewardRate;
 
-    @Column(name = "feature1", length = 30)
-    private String feature1;
-
-    @Column(name = "feature2", length = 30)
-    private String feature2;
-
-    @Column(name = "feature3", length = 30)
-    private String feature3;
+    /** 상품 소개 — 줄바꿈 허용. */
+    @Column(name = "introduction", length = 100)
+    private String introduction;
 
     static ProposalItem of(Proposal proposal, Long productId) {
         ProposalItem item = new ProposalItem();
@@ -61,23 +54,10 @@ public class ProposalItem {
         return item;
     }
 
-    void update(int sortOrder, Integer groupBuyPrice, BigDecimal rewardRate, List<String> features) {
+    void update(int sortOrder, Integer groupBuyPrice, BigDecimal rewardRate, String introduction) {
         this.sortOrder = sortOrder;
         this.groupBuyPrice = groupBuyPrice;
         this.rewardRate = rewardRate;
-        List<String> f = features == null ? List.of() : features;
-        this.feature1 = f.size() > 0 ? f.get(0) : null;
-        this.feature2 = f.size() > 1 ? f.get(1) : null;
-        this.feature3 = f.size() > 2 ? f.get(2) : null;
-    }
-
-    public List<String> getFeatures() {
-        List<String> out = new ArrayList<>();
-        for (String s : new String[]{feature1, feature2, feature3}) {
-            if (s != null && !s.isBlank()) {
-                out.add(s);
-            }
-        }
-        return out;
+        this.introduction = introduction;
     }
 }

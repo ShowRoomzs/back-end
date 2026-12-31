@@ -28,6 +28,8 @@ public enum SettlementEventType {
     TAX_INVOICE_REJECTED("세금계산서 반려"),
     BRAND_INVOICE_ISSUED("수수료 세금계산서 발행본 등록"),
     /** 간이과세자(발급 불가) 현금영수증(2026-12-10 2-2) — 제출 · 브랜드 확인 · 자동 확인 · 브랜드 반려. */
+    /** 운영자가 제출 기한이 지난 현금영수증을 요청함(68 계획 · AI-27). */
+    CASH_RECEIPT_REQUESTED("현금영수증 요청"),
     CASH_RECEIPT_SUBMITTED("현금영수증 파일 제출"),
     CASH_RECEIPT_CONFIRMED("현금영수증 확인"),
     CASH_RECEIPT_REJECTED("현금영수증 반려"),

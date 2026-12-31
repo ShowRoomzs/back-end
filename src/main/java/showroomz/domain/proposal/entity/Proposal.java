@@ -16,14 +16,11 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import showroomz.domain.common.BaseTimeEntity;
+import showroomz.domain.common.type.SampleFeeType;
 import showroomz.domain.proposal.service.ProposalForm;
-import showroomz.domain.proposal.type.ProposalPeriodType;
-import showroomz.domain.proposal.type.ProposalPostTiming;
-import showroomz.domain.proposal.type.ProposalPriceDisclosure;
+import showroomz.domain.proposal.type.ProposalSaleMethod;
 import showroomz.domain.proposal.type.ProposalSampleType;
-import showroomz.domain.proposal.type.ProposalTeaserStory;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -51,8 +48,13 @@ public class Proposal extends BaseTimeEntity {
     @Column(name = "title", nullable = false, length = 30)
     private String title;
 
-    @Column(name = "reply_days", nullable = false)
+    /** 7 · 14 · 30 — 「링크를 닫을 때까지」면 비운다. */
+    @Column(name = "reply_days")
     private Integer replyDays;
+
+    /** 회신 기한 「링크를 닫을 때까지」(69 계획 3-7). */
+    @Column(name = "reply_until_closed", nullable = false)
+    private boolean replyUntilClosed;
 
     @Column(name = "contact_name", nullable = false, length = 30)
     private String contactName;
@@ -66,6 +68,10 @@ public class Proposal extends BaseTimeEntity {
     @Column(name = "contact_phone_visible", nullable = false)
     private boolean contactPhoneVisible;
 
+    /** 이 제안서에만 쓰는 브랜드 소개 — 프로필과 따로다(AK-79). 저장 검사는 300자, 옮겨 온 옛 값은 더 길 수 있다. */
+    @Column(name = "brand_intro", length = 1000)
+    private String brandIntro;
+
     @Column(name = "achievements", length = 60)
     private String achievements;
 
@@ -78,21 +84,16 @@ public class Proposal extends BaseTimeEntity {
     @Column(name = "fixed_fee_amount")
     private Integer fixedFeeAmount;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "period_type", nullable = false, length = 10)
-    private ProposalPeriodType periodType;
-
-    @Column(name = "period_start_date")
-    private LocalDate periodStartDate;
-
-    @Column(name = "period_end_date")
-    private LocalDate periodEndDate;
-
-    @Column(name = "period_days")
-    private Integer periodDays;
+    /** 희망 공구 기간 — 글 하나. 날짜로 판정하지 않는다. */
+    @Column(name = "period_text", length = 30)
+    private String periodText;
 
     @Column(name = "period_negotiable", nullable = false)
     private boolean periodNegotiable;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "sale_method", nullable = false, length = 20)
+    private ProposalSaleMethod saleMethod;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "sample_type", nullable = false, length = 20)
@@ -101,59 +102,9 @@ public class Proposal extends BaseTimeEntity {
     @Column(name = "sample_composition", length = 40)
     private String sampleComposition;
 
-    @Column(name = "sched_sample_offset_days")
-    private Integer schedSampleOffsetDays;
-
-    @Column(name = "sched_draft_days_before")
-    private Integer schedDraftDaysBefore;
-
-    @Column(name = "sched_contract_days_before")
-    private Integer schedContractDaysBefore;
-
-    @Column(name = "content_feed_count", nullable = false)
-    private Integer contentFeedCount;
-
-    @Column(name = "content_reels_count", nullable = false)
-    private Integer contentReelsCount;
-
-    @Column(name = "content_story_count", nullable = false)
-    private Integer contentStoryCount;
-
-    @Enumerated(EnumType.STRING)
-    @Column(name = "post_timing", nullable = false, length = 20)
-    private ProposalPostTiming postTiming;
-
-    @Enumerated(EnumType.STRING)
-    @Column(name = "teaser_story", nullable = false, length = 20)
-    private ProposalTeaserStory teaserStory;
-
-    @Column(name = "post_retention_days")
-    private Integer postRetentionDays;
-
-    @Column(name = "highlights", length = 100)
-    private String highlights;
-
-    @Column(name = "must_include", length = 100)
-    private String mustInclude;
-
-    @Column(name = "avoid_expressions", length = 100)
-    private String avoidExpressions;
-
-    @Column(name = "pre_review", nullable = false)
-    private boolean preReview;
-
-    @Column(name = "revision_count")
-    private Integer revisionCount;
-
-    @Enumerated(EnumType.STRING)
-    @Column(name = "price_disclosure", nullable = false, length = 20)
-    private ProposalPriceDisclosure priceDisclosure;
-
-    @Column(name = "secondary_use", nullable = false)
-    private boolean secondaryUse;
-
-    @Column(name = "secondary_use_months")
-    private Integer secondaryUseMonths;
+    /** 샘플 비용(원 · 배송비 포함) — 0 = 무료 · 샘플을 주지 않으면 비움. */
+    @Column(name = "sample_fee")
+    private Integer sampleFee;
 
     @Column(name = "prepared_quantity")
     private Integer preparedQuantity;
@@ -163,6 +114,10 @@ public class Proposal extends BaseTimeEntity {
 
     @Column(name = "public_link_closed_at")
     private LocalDateTime publicLinkClosedAt;
+
+    /** 보관 기간이 끝나 지운 연락처 수 — 수락 수를 그대로 두려고 센다(69 계획 3-9). */
+    @Column(name = "purged_contact_count", nullable = false)
+    private int purgedContactCount;
 
     @Version
     @Column(name = "version", nullable = false)
@@ -182,42 +137,27 @@ public class Proposal extends BaseTimeEntity {
         return proposal;
     }
 
-    /** 검증을 마친 폼을 그대로 옮긴다 — 비운 칸 정리(빈 문자열 → null · 사전 검수 없음 → 수정 횟수 null)는 검증기가 한 뒤다. */
+    /** 검증을 마친 폼을 그대로 옮긴다 — 비운 칸 정리(빈 문자열 → null)는 검증기가 한 뒤다. */
     public void apply(ProposalForm f) {
         this.title = f.title();
-        this.replyDays = f.replyDays();
+        this.replyUntilClosed = f.isReplyUntilClosed();
+        this.replyDays = this.replyUntilClosed ? null : f.replyDays();
         this.contactName = f.contactName();
         this.contactEmail = f.contactEmail();
         this.contactPhone = f.contactPhone();
         this.contactPhoneVisible = ProposalForm.isTrue(f.contactPhoneVisible());
+        this.brandIntro = f.brandIntro();
         this.achievements = f.achievements();
         this.priceNegotiable = ProposalForm.isTrue(f.priceNegotiable());
         this.consumerBenefit = f.consumerBenefit();
         this.fixedFeeAmount = f.fixedFeeAmount();
-        this.periodType = f.periodType();
-        this.periodStartDate = f.periodType() == ProposalPeriodType.DATES ? f.periodStartDate() : null;
-        this.periodEndDate = f.periodType() == ProposalPeriodType.DATES ? f.periodEndDate() : null;
-        this.periodDays = f.periodType() == ProposalPeriodType.DAYS ? f.periodDays() : null;
+        this.periodText = f.periodText();
         this.periodNegotiable = ProposalForm.isTrue(f.periodNegotiable());
+        this.saleMethod = f.saleMethod();
         this.sampleType = f.sampleType();
-        this.sampleComposition = f.sampleType() == ProposalSampleType.NONE ? null : f.sampleComposition();
-        this.schedSampleOffsetDays = f.schedSampleOffsetDays();
-        this.schedDraftDaysBefore = f.schedDraftDaysBefore();
-        this.schedContractDaysBefore = f.schedContractDaysBefore();
-        this.contentFeedCount = nz(f.contentFeedCount());
-        this.contentReelsCount = nz(f.contentReelsCount());
-        this.contentStoryCount = nz(f.contentStoryCount());
-        this.postTiming = f.postTiming();
-        this.teaserStory = f.teaserStory();
-        this.postRetentionDays = f.postRetentionDays();
-        this.highlights = f.highlights();
-        this.mustInclude = f.mustInclude();
-        this.avoidExpressions = f.avoidExpressions();
-        this.preReview = ProposalForm.isTrue(f.preReview());
-        this.revisionCount = this.preReview ? f.revisionCount() : null;
-        this.priceDisclosure = f.priceDisclosure();
-        this.secondaryUse = ProposalForm.isTrue(f.secondaryUse());
-        this.secondaryUseMonths = this.secondaryUse ? f.secondaryUseMonths() : null;
+        boolean sample = f.sampleType() != ProposalSampleType.NONE;
+        this.sampleComposition = sample ? f.sampleComposition() : null;
+        this.sampleFee = sample ? SampleFeeType.feeToStore(f.sampleFeeType(), f.sampleFee()) : null;
         this.preparedQuantity = f.preparedQuantity();
         this.note = f.note();
         replaceItems(f.items());
@@ -239,7 +179,7 @@ public class Proposal extends BaseTimeEntity {
             if (item == null) {
                 item = ProposalItem.of(this, f.productId());
             }
-            item.update(i, f.groupBuyPrice(), f.rewardRate(), f.features());
+            item.update(i, f.groupBuyPrice(), f.rewardRate(), f.introduction());
             next.add(item);
         }
         items.removeIf(item -> existing.containsKey(item.getProductId()));
@@ -274,9 +214,5 @@ public class Proposal extends BaseTimeEntity {
         this.contactEmail = "withdrawn@withdrawn.showroomz.invalid";
         this.contactPhone = null;
         this.contactPhoneVisible = false;
-    }
-
-    private static int nz(Integer v) {
-        return v == null ? 0 : v;
     }
 }

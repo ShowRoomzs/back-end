@@ -869,7 +869,7 @@ class AdminPostActionScenarioIntegrationTest extends AdminPostScenarioSupport {
     class GroupBuyAndReportCodes {
 
         @Test
-        @DisplayName("[GB-03 · GB-04 · RC-09 · CC-11 · FL-07] 공구 게시물 조치는 전부 409 — 근거 규정보다 먼저, 빈 사유 검증보다는 나중")
+        @DisplayName("[GB-03 · GB-04 · CC-11 · FL-07] 공구 게시물 조치는 409(신고 종료만 받는다 · AJ-39) — 근거 규정보다 먼저, 빈 사유 검증보다는 나중")
         void groupBuyActionsBlocked() throws Exception {
             Long postId = groupBuyPost(soyeon, "공구");
             report(postId, "gb-r", "한지준", LocalDateTime.now().minusHours(1));
@@ -877,7 +877,6 @@ class AdminPostActionScenarioIntegrationTest extends AdminPostScenarioSupport {
             for (ResultActions result : List.of(
                     suspendRequest(postId, body("reasonCode", "SPAM", "policyClause", "ARTICLE_5")),
                     suspendRequest(postId, body("reasonCode", "SPAM")),
-                    closeReports(postId),
                     cancelSuspension(postId, null),
                     mockMvc.perform(put(ADMIN_POSTS + "/" + postId + "/images/1/report-flag")
                             .header(HttpHeaders.AUTHORIZATION, admin)),

@@ -81,7 +81,10 @@ public class AdminBrandTodoReader {
     }
 
     private void claims(AdminMemberTodos.Collector todos, MemberTodoType type, ClaimTab tab, Collection<Long> marketIds) {
-        queries.count(todos, type, "c.marketId", "c.id", null, "FROM OrderClaim c WHERE c.status IN :statuses", marketIds,
+        queries.count(todos, type, "c.marketId", "c.id", null, "FROM OrderClaim c WHERE c.status IN :statuses "
+                        // 이의를 확인하는 동안 보낼 수 없는 재발송 대기는 할 일이 아니다(68 계획 · AH-26).
+                        + "AND NOT (c.status = " + ORDER + "ClaimStatus.RESHIP_READY AND c.rejectedAt IS NOT NULL "
+                        + "AND c.disputeInquiryId IS NOT NULL AND c.disputeDecidedAt IS NULL)", marketIds,
                 Map.of("statuses", tab.getStatuses()), null);
     }
 }

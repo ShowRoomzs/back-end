@@ -51,7 +51,11 @@ public class OrderShipmentService {
     public enum Outcome { ALL_SHIPPED, PARTIAL, REJECTED }
 
     /** 등록 결과 — 거부면 {@code code} · {@code message} 에 사유(줄 단위 결과에 그대로 싣는다). */
-    public record Registration(Outcome outcome, String code, String message, List<Integer> itemNos) {
+    public record Registration(Outcome outcome, String code, String message, List<Integer> itemNos, Long shipmentId) {
+        public Registration(Outcome outcome, String code, String message, List<Integer> itemNos) {
+            this(outcome, code, message, itemNos, null);
+        }
+
         static Registration rejected(String code, String message) {
             return new Registration(Outcome.REJECTED, code, message, List.of());
         }
@@ -112,7 +116,7 @@ public class OrderShipmentService {
             throw new IllegalStateException("송장 배정 경합 — deliveryGroupId " + deliveryGroupId);
         }
         List<Integer> nos = numbersOf(all, targetIds);
-        return new Registration(last ? Outcome.ALL_SHIPPED : Outcome.PARTIAL, null, null, nos);
+        return new Registration(last ? Outcome.ALL_SHIPPED : Outcome.PARTIAL, null, null, nos, shipment.getId());
     }
 
     // ------------------------------------------------------------------ 수정(요청서 8번)
@@ -207,23 +211,138 @@ public class OrderShipmentService {
 
     // ------------------------------------------------------------------ 추적(요청서 7번 · 대표 송장은 하위주문 추적이 본다)
 
+    /** 송장이 한 장인 하위주문의 도착을 송장 행에 남긴다. */
+    @Transactional
+    public void markRepresentativeDelivered(Long deliveryGroupId, DeliveryCarrier carrier, String trackingNumber,
+                                            LocalDateTime deliveredAt) {
+        shipments.findByDeliveryGroupId(deliveryGroupId).stream()
+                .filter(s -> s.isInvoice(carrier, trackingNumber)).forEach(s -> {
+                    s.markDelivered(deliveredAt);
+                    shipments.saveAndFlush(s);
+                });
+    }
+
+    /** 송장번호로 송장 id — 이관 전 주문이면 null. */
+    public Long idOf(Long deliveryGroupId, DeliveryCarrier carrier, String trackingNumber) {
+        return shipments.findByDeliveryGroupId(deliveryGroupId).stream()
+                .filter(s -> s.isInvoice(carrier, trackingNumber)).map(OrderShipment::getId).findFirst().orElse(null);
+    }
+
+    /** 배송 이상이 있는, 아직 가고 있는 송장(요청서 7번) — 하위주문 id 별. */
+    @Transactional(readOnly = true)
+    public Map<Long, List<OrderShipment>> liveIssues(Collection<OrderDeliveryGroup> targets) {
+        if (targets.isEmpty()) {
+            return Map.of();
+        }
+        List<Long> groupIds = targets.stream().map(OrderDeliveryGroup::getId).toList();
+        java.util.Set<Long> alive = items.findByDeliveryGroupIds(groupIds).stream()
+                .filter(p -> p.getStatus() == showroomz.domain.order.type.OrderProductStatus.PAID)
+                .map(OrderProduct::getShipmentId).filter(java.util.Objects::nonNull)
+                .collect(java.util.stream.Collectors.toSet());
+        return shipments.findByDeliveryGroupIds(groupIds).stream()
+                .filter(s -> alive.contains(s.getId()) && !s.isDelivered() && s.getReturnCompletedAt() == null
+                        && (s.getTrackingAlert() != null || s.getReturnDetectedAt() != null))
+                .collect(java.util.stream.Collectors.groupingBy(OrderShipment::getDeliveryGroupId));
+    }
+
+    /** 송장마다 판단하는 하위주문의 송장 — 앱 주문 화면이 상품마다 상태를 정할 때 한 번에 읽는다. 송장이 한 장이면 하위주문이 기준이라 뺀다. */
+    @Transactional(readOnly = true)
+    public List<OrderShipment> shipmentsOf(Collection<OrderProduct> products) {
+        Map<Long, OrderDeliveryGroup> groupsById = new HashMap<>();
+        products.stream().filter(p -> p.getShipmentId() != null && p.getDeliveryGroup() != null)
+                .forEach(p -> groupsById.put(p.getDeliveryGroup().getId(), p.getDeliveryGroup()));
+        if (groupsById.isEmpty()) {
+            return List.of();
+        }
+        return shipments.findByDeliveryGroupIds(groupsById.keySet()).stream()
+                .collect(Collectors.groupingBy(OrderShipment::getDeliveryGroupId)).entrySet().stream()
+                .filter(entry -> tracksPerShipment(groupsById.get(entry.getKey()), entry.getValue()))
+                .flatMap(entry -> entry.getValue().stream()).toList();
+    }
+
     /**
-     * 대표 송장이 도착했을 때 — 송장 행에 도착을 남기고, 다른 송장이 모두 도착했으면 하위주문의 배송완료 시각(마지막 도착)을 돌려준다.
-     * 아직 도착하지 않은 송장이 있으면 빈 값 — 하위주문은 배송중으로 남는다(요청서 3번).
+     * 송장마다 추적 · 판단하는 하위주문인가 — 송장이 여러 장이거나 일부만 보냈다. 송장이 한 장이고 모두 보냈으면 하위주문의 칸이 기준이다.
+     */
+    public static boolean tracksPerShipment(OrderDeliveryGroup group, List<OrderShipment> list) {
+        return list.size() > 1 || (list.size() == 1
+                && group.getFulfillmentStatus() == showroomz.domain.order.type.FulfillmentStatus.PREPARING);
+    }
+
+    /**
+     * 항목별 도착 시각(요청서 14번) — 그 항목의 송장이 도착한 시각. 도착 전이면 넣지 않는다. 송장 행이 없는 옛 주문과 송장 없이 배송완료된
+     * 주문은 하위주문의 배송완료 시각이다.
+     */
+    @Transactional(readOnly = true)
+    public Map<Long, LocalDateTime> arrivedAt(OrderDeliveryGroup group, Collection<OrderProduct> products) {
+        Map<Long, LocalDateTime> byShipment = new HashMap<>();
+        List<OrderShipment> list = shipments.findByDeliveryGroupId(group.getId());
+        (tracksPerShipment(group, list) ? list : List.<OrderShipment>of()).stream().filter(OrderShipment::isDelivered)
+                .forEach(s -> byShipment.put(s.getId(), s.getDeliveredAt()));
+        Map<Long, LocalDateTime> result = new HashMap<>();
+        for (OrderProduct product : products) {
+            LocalDateTime at = product.getShipmentId() == null ? null : byShipment.get(product.getShipmentId());
+            if (at == null) {
+                at = group.getDeliveredAt();
+            }
+            if (at != null) {
+                result.put(product.getId(), at);
+            }
+        }
+        return result;
+    }
+
+    /** 다른 하위주문이 쓰고 있는 같은 송장(요청서 9번) — 끝나지 않은 하위주문의 도착하지 않은 송장. 없으면 null. */
+    @Transactional(readOnly = true)
+    public OrderDeliveryGroup findOtherGroupUsing(DeliveryCarrier carrier, String trackingNumber, Long selfGroupId) {
+        return shipments.findOthersByInvoice(carrier, trackingNumber, selfGroupId == null ? -1L : selfGroupId).stream()
+                .filter(s -> !s.isDelivered() && s.getReturnCompletedAt() == null)
+                .map(s -> groups.findById(s.getDeliveryGroupId()).orElse(null))
+                .filter(g -> g != null && (g.getFulfillmentStatus() == showroomz.domain.order.type.FulfillmentStatus.PREPARING
+                        || g.getFulfillmentStatus() == showroomz.domain.order.type.FulfillmentStatus.SHIPPING))
+                .findFirst().orElse(null);
+    }
+
+    // ------------------------------------------------------------------ 송장 지우기(요청서 8번)
+
+    /**
+     * 고른 항목의 송장을 지워 상품준비중으로 되돌린다 — 집화 기록이 없고, 다른 항목이 송장에 남을 때만. 발송 기한은 원래대로다.
+     *
+     * @return 이력에 남길 말
      */
     @Transactional
-    public Optional<LocalDateTime> onRepresentativeDelivered(Long deliveryGroupId, DeliveryCarrier carrier,
-                                                             String trackingNumber, LocalDateTime deliveredAt) {
-        List<OrderShipment> list = shipments.findByDeliveryGroupId(deliveryGroupId);
-        if (list.isEmpty()) {
-            return Optional.of(deliveredAt); // 이관 전 주문 — 지금과 같다
+    public String unship(OrderDeliveryGroup group, Long shipmentId, Collection<Integer> itemNos) {
+        List<OrderShipment> list = shipments.findByDeliveryGroupId(group.getId());
+        OrderShipment source = resolve(list, shipmentId)
+                .orElseThrow(() -> new IllegalArgumentException("SHIPMENT_NOT_FOUND"));
+        if (source.isDelivered() || source.getPickedUpAt() != null || source.getReturnDetectedAt() != null
+                || (list.size() == 1 && group.getPickedUpAt() != null)) {
+            throw new IllegalStateException("SHIPMENT_PICKED_UP");
         }
-        list.stream().filter(s -> s.isInvoice(carrier, trackingNumber)).forEach(s -> s.markDelivered(deliveredAt));
-        shipments.saveAllAndFlush(list);
-        if (list.stream().anyMatch(s -> !s.isDelivered())) {
-            return Optional.empty();
+        List<OrderProduct> all = itemsInOrder(group.getId());
+        List<OrderProduct> shipped = all.stream().filter(i -> !i.isCancelled() && i.isShipped()).toList();
+        List<OrderProduct> removing = new ArrayList<>();
+        for (Integer no : itemNos == null ? Set.<Integer>of() : Set.copyOf(itemNos)) {
+            if (no < 1 || no > all.size() || !Objects.equals(all.get(no - 1).getShipmentId(), source.getId())
+                    || all.get(no - 1).isCancelled()) {
+                throw new IllegalArgumentException("ITEM_NOT_IN_SHIPMENT");
+            }
+            removing.add(all.get(no - 1));
         }
-        return list.stream().map(OrderShipment::getDeliveredAt).max(Comparator.naturalOrder());
+        if (removing.isEmpty()) {
+            throw new IllegalArgumentException("ITEM_NOT_IN_SHIPMENT");
+        }
+        if (removing.size() == shipped.size()) {
+            throw new IllegalStateException("NO_ITEM_LEFT");
+        }
+        Long marketId = group.getMarketId();
+        Long groupId = group.getId();
+        String invoice = source.getCarrier().getLabel() + " " + source.getTrackingNumber();
+        if (items.clearShipment(ids(removing), source.getId()) != removing.size()) {
+            throw new IllegalStateException("SHIPMENT_PICKED_UP");
+        }
+        shipments.deleteIfEmpty(source.getId());
+        groups.backToPreparing(groupId, marketId);
+        return invoice + " 삭제 · 상품 " + numbersOf(all, ids(removing)) + " 상품준비중으로";
     }
 
     /** 대표 송장의 추적 값을 송장 행에도 — 화면의 위치 · 상태. */
@@ -248,7 +367,8 @@ public class OrderShipmentService {
     /** 송장 한 장 — 항목 · 택배사 · 송장번호 · 상태 · 위치 · 도착 시각. */
     public record ShipmentLine(Long shipmentId, DeliveryCarrier carrier, String carrierLabel, String trackingNumber,
                                String status, String statusLabel, String lastLocation, LocalDateTime shippedAt,
-                               LocalDateTime deliveredAt, List<ShipmentItem> items) {
+                               LocalDateTime deliveredAt, List<ShipmentItem> items,
+                               OrderStallChoiceService.View stall) {
     }
 
     /** 하위주문 한 건의 송장 요약 — 「보낸 항목 수 / 전체 항목 수」(취소된 항목은 뺀다). */
@@ -266,6 +386,7 @@ public class OrderShipmentService {
         Map<Long, List<OrderShipment>> shipmentsByGroup = shipments.findByDeliveryGroupIds(deliveryGroupIds).stream()
                 .collect(Collectors.groupingBy(OrderShipment::getDeliveryGroupId));
         Map<Long, Summary> result = new HashMap<>();
+        LocalDateTime now = LocalDateTime.now();
         for (Long groupId : deliveryGroupIds) {
             List<OrderProduct> groupItems = itemsByGroup.getOrDefault(groupId, List.of());
             String subOrderNumber = subOrderNumbers.get(groupId);
@@ -287,9 +408,15 @@ public class OrderShipmentService {
                 }
             }
             List<ShipmentLine> lines = shipmentsByGroup.getOrDefault(groupId, List.of()).stream()
-                    .map(s -> new ShipmentLine(s.getId(), s.getCarrier(), s.getCarrier().getLabel(), s.getTrackingNumber(),
-                            s.statusCode(), s.statusLabel(), s.getLastLocation(), s.getShippedAt(), s.getDeliveredAt(),
-                            bySipment.getOrDefault(s.getId(), List.of())))
+                    .map(s -> {
+                        // 보낸 항목이 모두 취소 · 환불된 송장 — 추적을 멈췄다.
+                        boolean closed = !s.isDelivered() && groupItems.stream()
+                                .filter(i -> s.getId().equals(i.getShipmentId())).allMatch(OrderProduct::isCancelled);
+                        return new ShipmentLine(s.getId(), s.getCarrier(), s.getCarrier().getLabel(), s.getTrackingNumber(),
+                                closed ? "CLOSED" : s.statusCode(), closed ? "환불" : s.statusLabel(), s.getLastLocation(),
+                                s.getShippedAt(), s.getDeliveredAt(), bySipment.getOrDefault(s.getId(), List.of()),
+                                closed ? null : OrderStallChoiceService.view(s, now));
+                    })
                     .toList();
             result.put(groupId, new Summary(active, shipped, lines));
         }

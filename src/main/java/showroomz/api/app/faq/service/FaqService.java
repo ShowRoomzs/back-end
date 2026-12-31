@@ -22,7 +22,7 @@ public class FaqService {
     // FAQ 목록 조회. category=전체/null이면 전체, keyword 있으면 질문 검색
     // 정렬은 운영자가 정한 카테고리 내 노출 순서를 그대로 따른다 (기획 §19-4)
     public List<FaqResponse> getFaqList(String keyword, CsCategory category) {
-        List<Faq> faqs = faqRepository.findAppFaqList(category, keyword);
+        List<Faq> faqs = faqRepository.findFaqList(category, keyword);
         return faqs.stream().map(FaqResponse::from).toList();
     }
 

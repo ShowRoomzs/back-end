@@ -5,6 +5,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import showroomz.api.seller.contract.dto.ContractDetailResponse;
+import showroomz.domain.common.type.SampleFeeType;
 import showroomz.domain.connection.repository.ConnectionRepository;
 import showroomz.domain.contract.entity.Contract;
 import showroomz.domain.contract.entity.ContractItem;
@@ -209,7 +210,9 @@ public class ContractDetailAssembler {
                 contract.getSecondaryUseScope(),
                 contract.getPostRetentionDays(),
                 contract.getSampleProvided(),
-                contract.getSampleComposition());
+                contract.getSampleComposition(),
+                Boolean.TRUE.equals(contract.getSampleProvided()) ? SampleFeeType.of(contract.getSampleFee()) : null,
+                contract.getSampleFee());
     }
 
     private ContractDetailResponse.Review review(Contract contract) {

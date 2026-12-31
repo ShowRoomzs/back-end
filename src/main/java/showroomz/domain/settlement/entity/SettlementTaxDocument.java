@@ -82,6 +82,13 @@ public class SettlementTaxDocument {
     @Column(name = "file_content_type", length = 64)
     private String fileContentType;
 
+    /** 운영자가 마지막으로 현금영수증을 요청한 시각(V275 · AI-27) — 14일이 지나면 다시 할 일이다. */
+    @Column(name = "receipt_requested_at")
+    private LocalDateTime receiptRequestedAt;
+
+    @Column(name = "receipt_requested_by")
+    private Long receiptRequestedBy;
+
     @Column(name = "submitted_at")
     private LocalDateTime submittedAt;
 

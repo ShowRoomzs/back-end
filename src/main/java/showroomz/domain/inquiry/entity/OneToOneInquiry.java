@@ -11,6 +11,7 @@ import showroomz.domain.cs.type.CsCategory;
 import showroomz.domain.member.user.entity.Users;
 
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -98,6 +99,10 @@ public class OneToOneInquiry extends BaseTimeEntity {
     @Column(name = "progress_noticed_at")
     private LocalDateTime progressNoticedAt;
 
+    /** 소비자가 내용을 고친 시각(68 계획 · AJ-29) — 고친 적이 없으면 null. 응답이 초까지라 초 단위로 저장한다. */
+    @Column(name = "content_modified_at")
+    private LocalDateTime contentModifiedAt;
+
     @Builder
     public OneToOneInquiry(Users user, CsCategory type, String content, List<String> imageUrls, Long orderId,
                            Long claimId, Long sanctionId, Long refundTaskId) {
@@ -152,6 +157,18 @@ public class OneToOneInquiry extends BaseTimeEntity {
         this.content = content;
         this.imageUrls = imageUrls != null ? imageUrls : new ArrayList<>();
         this.orderId = orderId;
+        // 같은 초에 두 번 고쳐도 앞 판과 구분되게 한다.
+        LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
+        LocalDateTime previous = versionAt();
+        this.contentModifiedAt = previous == null || now.isAfter(previous) ? now : previous.plusSeconds(1);
+    }
+
+    /** 지금 내용의 판 — 마지막으로 고친 시각, 고친 적이 없으면 접수한 시각(초 단위). */
+    public LocalDateTime versionAt() {
+        if (contentModifiedAt != null) {
+            return contentModifiedAt;
+        }
+        return getCreatedAt() == null ? null : getCreatedAt().truncatedTo(ChronoUnit.SECONDS);
     }
 
     public boolean isAnswered() {

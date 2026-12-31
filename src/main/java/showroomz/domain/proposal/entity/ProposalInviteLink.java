@@ -19,8 +19,8 @@ import showroomz.domain.proposal.type.InviteLinkStatus;
 import java.time.LocalDateTime;
 
 /**
- * 미가입 초대 코드 링크(61 설계서 0-7 · 2-5). 전용 링크는 처음 신청(또는 로그인해 답)한 한 명만 쓴다. 공용 링크는 (제안서, 사본)마다 1개고
- * 브랜드가 닫는다. 내용은 버튼을 누른 때의 사본이다.
+ * 제안 링크(61 설계서 0-7 · 69 계획 3-5) — 제안서마다 열린 공용 링크 하나를 누구에게나 건넨다. 다시 복사하면 코드는 그대로 두고 내용만
+ * 그때 사본으로 바꾼다. 받는 사람마다 만들던 전용 링크({@code DEDICATED})는 새로 만들지 않고, 이미 건넨 것은 공용처럼 다룬다.
  */
 @Entity
 @Table(name = "proposal_invite_link")
@@ -49,14 +49,13 @@ public class ProposalInviteLink extends BaseTimeEntity {
     @Column(name = "kind", nullable = false, length = 20)
     private InviteLinkKind kind;
 
+    /** 옛 전용 링크의 보낸 건. */
     @Column(name = "send_id")
     private Long sendId;
 
-    @Column(name = "recipient_handle", length = 30)
-    private String recipientHandle;
-
-    @Column(name = "message", length = 200)
-    private String message;
+    /** 회신 기한 — 복사한 날 + N일. 비어 있으면 닫을 때까지 열려 있다. */
+    @Column(name = "reply_deadline_at")
+    private LocalDateTime replyDeadlineAt;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)
@@ -66,65 +65,38 @@ public class ProposalInviteLink extends BaseTimeEntity {
     @Column(name = "closed_reason", length = 30)
     private InviteLinkClosedReason closedReason;
 
-    @Column(name = "claimed_user_id")
-    private Long claimedUserId;
-
-    @Column(name = "claimed_at")
-    private LocalDateTime claimedAt;
-
-    @Column(name = "first_opened_at")
-    private LocalDateTime firstOpenedAt;
-
     @Column(name = "closed_at")
     private LocalDateTime closedAt;
 
-    public static ProposalInviteLink dedicated(String code, Proposal proposal, Long snapshotId, Long sendId, String handle,
-                                               String message) {
-        ProposalInviteLink l = base(code, proposal, snapshotId, InviteLinkKind.DEDICATED);
-        l.sendId = sendId;
-        l.recipientHandle = handle;
-        l.message = message;
-        return l;
-    }
-
-    public static ProposalInviteLink publicLink(String code, Proposal proposal, Long snapshotId) {
-        return base(code, proposal, snapshotId, InviteLinkKind.PUBLIC);
-    }
-
-    private static ProposalInviteLink base(String code, Proposal proposal, Long snapshotId, InviteLinkKind kind) {
+    public static ProposalInviteLink publicLink(String code, Proposal proposal, Long snapshotId, LocalDateTime replyDeadlineAt) {
         ProposalInviteLink l = new ProposalInviteLink();
         l.code = code;
         l.proposalId = proposal.getId();
         l.snapshotId = snapshotId;
         l.marketId = proposal.getMarketId();
-        l.kind = kind;
+        l.kind = InviteLinkKind.PUBLIC;
         l.status = InviteLinkStatus.OPEN;
+        l.replyDeadlineAt = replyDeadlineAt;
         return l;
+    }
+
+    /** 다시 복사함 — 지금 내용 · 새 회신 기한. */
+    public void copyAgain(Long snapshotId, LocalDateTime replyDeadlineAt) {
+        this.snapshotId = snapshotId;
+        this.replyDeadlineAt = replyDeadlineAt;
+    }
+
+    /** 「링크를 닫을 때까지」로 보낸 건이 생김 — 날짜로 먼저 닫히지 않게 한다. */
+    public void keepOpenUntilClosed() {
+        this.replyDeadlineAt = null;
     }
 
     public boolean isOpen() {
         return status == InviteLinkStatus.OPEN;
     }
 
-    public boolean isDedicated() {
-        return kind == InviteLinkKind.DEDICATED;
-    }
-
-    public boolean isClaimedByOther(Long userId) {
-        return claimedUserId != null && !claimedUserId.equals(userId);
-    }
-
-    public void markOpened(LocalDateTime now) {
-        if (firstOpenedAt == null) {
-            this.firstOpenedAt = now;
-        }
-    }
-
-    public void claim(Long userId, LocalDateTime now) {
-        if (claimedUserId == null && isDedicated()) {
-            this.claimedUserId = userId;
-            this.claimedAt = now;
-        }
+    public boolean isPastDeadline(LocalDateTime now) {
+        return replyDeadlineAt != null && now.isAfter(replyDeadlineAt);
     }
 
     public void close(InviteLinkClosedReason reason, LocalDateTime now) {

@@ -186,6 +186,7 @@ final class AdminSettlementDocsExamples {
     static final String SUMMARY = """
             {
               "tabCounts": {"ALL": 12, "REVIEWING": 2, "ADJUSTING": 1, "PAYOUT_FAILED": 1, "EVIDENCE": 4, "CASH_RECEIPT_OVERDUE": 1, "CLAWBACK": 2},
+              "viewCounts": {"TODO": 5, "UPCOMING": 6, "PAID": 6, "CLAWBACK": 2},
               "gnbBadge": 5
             }
             """;

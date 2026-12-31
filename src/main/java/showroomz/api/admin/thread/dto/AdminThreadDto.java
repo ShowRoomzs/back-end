@@ -8,6 +8,7 @@ import showroomz.api.admin.thread.type.AdminChannelMemberStatus;
 import showroomz.api.admin.thread.type.AdminChannelTab;
 import showroomz.api.common.attachment.dto.AttachmentSummary;
 import showroomz.api.common.thread.dto.MessageCardResponse;
+import showroomz.api.common.thread.dto.MessageRequestInfo;
 import showroomz.domain.member.creator.type.CreatorBusinessType;
 import showroomz.domain.message.type.MessageCardActionState;
 import showroomz.domain.message.type.MessageCardTone;
@@ -56,7 +57,34 @@ public final class AdminThreadDto {
             @Schema(description = "「소명 미확인」 — 정지 회원이 정지 카드 뒤에 보낸 말풍선을 운영팀이 아직 읽지 않았다. "
                     + "true 인 채널이 목록 맨 위에 고정되고 보조 줄에 경고 배지를 붙인다(55 계획서 A8). 이슈 탭은 항상 false",
                     example = "false") boolean appealUnconfirmed,
-            @Schema(description = "[이슈 탭] 정산 조정 협의 — tab = ISSUE 일 때만", nullable = true) IssueListItem issue) {
+            @Schema(description = "[이슈 탭] 정산 조정 협의 — tab = ISSUE 일 때만", nullable = true) IssueListItem issue,
+            @Schema(description = "「답할 것」인가(68 계획 AJ-50) — 답하지 않은 요청이 있거나 사람이 쓴 마지막 글이 상대 글이다. 이슈 탭은 항상 false",
+                    example = "true") boolean awaiting,
+            @Schema(description = "기다리기 시작한 시각 — 답할 것이 아니면 null", nullable = true) LocalDateTime awaitingSince,
+            @Schema(description = "가장 오래 기다린 요청 — 있으면 미리보기를 「{label} · {targetName}」로 적는다", nullable = true)
+            AwaitingRequest awaitingRequest) {
+    }
+
+    public record AwaitingRequest(
+            @Schema(example = "9001") Long messageId,
+            @Schema(example = "CONTRACT_INQUIRY") showroomz.domain.message.type.MessageRequestType type,
+            @Schema(example = "계약 문의") String label,
+            @Schema(example = "가을 리페어 크림 공구", nullable = true) String targetName) {
+    }
+
+    @Schema(description = "「답할 것」과 확인 완료(68 계획 AJ-50) — [확인 완료]는 awaiting일 때, [확인 취소]는 confirmed일 때")
+    public record AwaitingState(
+            boolean awaiting,
+            @Schema(nullable = true) LocalDateTime awaitingSince,
+            @Schema(description = "확인 완료로 뺀 상태인가 — 그 뒤에 누가 글을 쓰면 false") boolean confirmed,
+            @Schema(nullable = true) LocalDateTime confirmedAt,
+            @Schema(example = "김운영", nullable = true) String confirmedByName) {
+    }
+
+    @Schema(description = "확인 완료")
+    public record ConfirmRequest(
+            @Schema(description = "운영자가 본 마지막 메시지 id — 누르는 사이에 온 글은 「답할 것」에 남는다. 생략하면 지금 마지막 메시지까지",
+                    example = "9013", nullable = true) Long lastMessageId) {
     }
 
     @Schema(description = "이슈 탭 행 — 정산 조정 협의(44 이슈 스레드 설계서 4-1). 행의 name = 공구명")
@@ -97,7 +125,9 @@ public final class AdminThreadDto {
 
     public record TabSummary(
             @Schema(description = "그 탭 전 채널의 운영팀 기준 안 읽은 메시지 수", example = "3") long unreadCount,
-            @Schema(description = "운영팀 확인을 기다리는 재발송 요청 카드 수", example = "1") long pendingCardCount) {
+            @Schema(description = "운영팀 확인을 기다리는 재발송 요청 카드 수", example = "1") long pendingCardCount,
+            @Schema(description = "「답할 것」 채널 수(68 계획 AJ-50) — 탭 숫자. 브랜드와 인플루언서를 더하면 메뉴 숫자", example = "2")
+            long awaitingCount) {
     }
 
     @Schema(description = "스레드 헤더 + 접이식 정보 바")
@@ -117,7 +147,8 @@ public final class AdminThreadDto {
             @Schema(description = "그 회원이 당사자인 열린 공구 3자 스레드") List<OpenIssueThread> openIssueThreads,
             @Schema(description = "[이슈 스레드] 정산 조정 패널 — tab = ISSUE 일 때만", nullable = true) IssuePanel issue,
             @Schema(description = "[브랜드–인플루언서 1:1 스레드 열람] 그 쌍 — 이슈 패널의 링크로 들어온 PAIR 스레드일 때만(tab = null)",
-                    nullable = true) PairInfo pair) {
+                    nullable = true) PairInfo pair,
+            @Schema(description = "[운영팀 채널] 「답할 것」과 확인 완료 — 그 밖의 스레드는 null", nullable = true) AwaitingState awaiting) {
     }
 
     @Schema(description = "이슈 패널(44 이슈 스레드 설계서 4-3) — 정산 영향 · 이슈 정보 · 진행 단계 · 참고 링크")
@@ -270,7 +301,30 @@ public final class AdminThreadDto {
             @Schema(description = "본문 — 카드는 카드 제목, 첨부만 보낸 메시지는 null", nullable = true) String content,
             List<AttachmentSummary> attachments,
             @Schema(description = "시스템 카드 — messageType = SYSTEM일 때만", nullable = true) Card card,
-            LocalDateTime createdAt) {
+            LocalDateTime createdAt,
+            @Schema(description = "글 위에 붙는 요청 이름 · 대상과 완료 표시(68 계획 AJ-51) — 요청이 아니면 null", nullable = true)
+            Request request,
+            @Schema(description = "어느 요청 · 카드에 답한 글인가 — 아니면 null", nullable = true) MessageRequestInfo.ReplyTo replyTo) {
+    }
+
+    public record Request(
+            @Schema(example = "CONTRACT_INQUIRY") showroomz.domain.message.type.MessageRequestType type,
+            @Schema(example = "계약 문의") String label,
+            @Schema(description = "대상 종류 — 그 관리 화면의 상세로 가는 링크", example = "CONTRACT", nullable = true)
+            showroomz.domain.message.type.MessageTargetType targetType,
+            @Schema(example = "41", nullable = true) Long targetId,
+            @Schema(example = "여름 수분 세럼 공구", nullable = true) String targetName,
+            @Schema(example = "CTR-20260813-034", nullable = true) String targetNumber,
+            @Schema(description = "완료 — 아직이면 null", nullable = true) RequestCompletion completion) {
+    }
+
+    @Schema(description = "요청이 어떻게 완료됐는가 — REPLIED(답변) · HANDLED(관리 화면에서 처리 · resultLabel이 「계약을 취소함」) · CONFIRMED(확인 완료)")
+    public record RequestCompletion(
+            showroomz.domain.message.type.MessageRequestCompletion type,
+            LocalDateTime completedAt,
+            @Schema(example = "김운영", nullable = true) String operatorName,
+            @Schema(example = "계약을 취소함", nullable = true) String resultLabel,
+            @Schema(description = "답변 메시지 id", nullable = true) Long answerMessageId) {
     }
 
     @Schema(description = "시스템 카드 — 절차의 기록")
@@ -301,7 +355,17 @@ public final class AdminThreadDto {
             @Schema(description = "[계정 이용 정지 · 해제] 사유 · 상세 · 지급 정지 · (정지 카드) 정지 기간 · 이의 신청 기한 — 당사자 화면과 같은 스냅샷")
             MessageCardResponse.SanctionDetail sanction,
             @Schema(description = "[취소 · 해지 동의 확인 · 해지 결과 · 직권 중단 사전 통지] 안내 카드의 사실 — 당사자 화면과 같은 스냅샷(1021)")
-            MessageCardResponse.NoticeDetail notice) {
+            MessageCardResponse.NoticeDetail notice,
+            @Schema(description = "[상품 다시 진열 · cardType = PRODUCT_RELISTED] 처리한 상품", nullable = true)
+            MessageCardResponse.ProductDetail product) {
+
+        public CardDetail(String requesterType, String requesterName, LocalDateTime requestedAt, String reasonLabel,
+                          LocalDateTime processedAt, String processedByName, Boolean notifiedBothParties,
+                          MessageCardResponse.AdjustmentDetail adjustment, MessageCardResponse.SanctionDetail sanction,
+                          MessageCardResponse.NoticeDetail notice) {
+            this(requesterType, requesterName, requestedAt, reasonLabel, processedAt, processedByName, notifiedBothParties,
+                    adjustment, sanction, notice, null);
+        }
     }
 
     public record CardAction(
@@ -327,7 +391,10 @@ public final class AdminThreadDto {
             @Schema(description = "본문 — attachmentIds가 있으면 생략 가능", example = "확인했습니다.", nullable = true)
             String content,
             @Schema(description = "complete까지 마친 첨부 ID — 배열 순서가 표시 순서", example = "[501, 502]", nullable = true)
-            List<Long> attachmentIds) {
+            List<Long> attachmentIds,
+            @Schema(description = "답하는 요청의 메시지 id(68 계획 AJ-51) — 보내면 그 요청이 완료된다. 다른 운영자가 먼저 답했으면 저장하지 않고 "
+                    + "409 `MESSAGE_REQUEST_ALREADY_ANSWERED`와 그 답변을 돌려준다", example = "9001", nullable = true)
+            Long replyToMessageId) {
     }
 
     @Schema(description = "재발송 완료 알림 전송 결과")

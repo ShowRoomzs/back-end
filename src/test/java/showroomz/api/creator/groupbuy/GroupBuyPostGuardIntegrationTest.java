@@ -50,7 +50,7 @@ class GroupBuyPostGuardIntegrationTest extends CreatorGroupBuyTestSupport {
     }
 
     @Test
-    @DisplayName("운영자 일반 노출 중지는 공구 게시물을 내리지 못한다 — 목록에도 섞이지 않는다")
+    @DisplayName("운영자 일반 노출 중지는 공구 게시물을 내리지 못한다 — 목록에는 함께 보인다(68 AJ-38)")
     void adminGeneralSuspensionSkipsGroupBuyPost() throws Exception {
         GroupBuy groupBuy = openedGroupBuyWithApprovedPost();
         Long postId = groupBuyPostRepository.findByGroupBuyId(groupBuy.getId()).orElseThrow().getPostId();
@@ -65,7 +65,7 @@ class GroupBuyPostGuardIntegrationTest extends CreatorGroupBuyTestSupport {
                 .andExpect(jsonPath("$.code").value("POST_NOT_EDITABLE"));
         mockMvc.perform(get("/v1/admin/posts").header(HttpHeaders.AUTHORIZATION, token))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.content[*].postId").value(not(hasItem(postId.intValue()))));
+                .andExpect(jsonPath("$.content[*].postId").value(hasItem(postId.intValue())));
 
         assertThat(postRepository.findById(postId).orElseThrow().getStatus()).isEqualTo(PostStatus.PUBLISHED);
     }

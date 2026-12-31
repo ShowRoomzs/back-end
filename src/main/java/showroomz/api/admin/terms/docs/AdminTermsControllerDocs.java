@@ -17,7 +17,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import showroomz.api.admin.terms.dto.AdminTermsContentPreviewRequest;
 import showroomz.api.admin.terms.dto.AdminTermsContentPreviewResponse;
 import showroomz.api.admin.terms.dto.AdminTermsDocumentDetailResponse;
-import showroomz.api.admin.terms.dto.AdminTermsDocumentRegisterRequest;
 import showroomz.api.admin.terms.dto.AdminTermsListRequest;
 import showroomz.api.admin.terms.dto.AdminTermsPageResponse;
 import showroomz.api.admin.terms.dto.AdminTermsVersionDetailResponse;
@@ -30,96 +29,15 @@ import showroomz.global.dto.PagingRequest;
 public interface AdminTermsControllerDocs {
 
     @Operation(
-            summary = "문서 등록 (신규)",
-            description = "아직 없는 약관·정책 문서를 처음 등록합니다. 목록의 `＋ 문서 등록`에서 진입하는 화면입니다.\n\n"
-                    + "**FAQ·공지와 결정적으로 다릅니다** — 원문 수정 불가 · 내리기 불가(새 버전으로 대체만) · 이력 영구 보관. "
-                    + "동의 기록이 \"동의한 버전\"을 참조하므로 원문이 바뀌면 누가 무엇에 동의했는지가 무너집니다.\n\n"
-                    + "**필수 값:** 문서명 · 유형 · 대상 · 시행일 · 본문\n\n"
-                    + "**본문은 HTML입니다(12-03 수정요청 D-1).** 허용 태그 `h1` `h2` `h3` `h4` `p` `ul` `li` `table` `tr` `th` `td` `br` `strong`만 남기고 "
-                    + "속성(style · class · onclick 등) · 링크 · 나머지 태그는 지웁니다(글자는 남김 · `script` `style`은 내용까지 삭제). "
-                    + "태그 없는 일반 텍스트는 줄마다 `<p>`로 감쌉니다. 정리 뒤 보이는 글자가 없으면 400입니다. "
-                    + "**등록 후 수정할 수 없으니 `POST /v1/admin/terms/content-preview`로 미리보기 후 등록하세요.**\n\n"
-                    + "**유형·대상은 등록 후 고정입니다.** 대상이 바뀌면 동의 대상 집단이 달라져 같은 문서로 볼 수 없습니다 — "
-                    + "잘못 지정하면 문서를 새로 만들어야 합니다.\n\n"
-                    + "**버전 번호는 받지 않습니다.** 최초 버전은 `v1.0`으로 자동 부여됩니다 — "
-                    + "최초 등록에 버전을 고르게 하면 `v0.9` 같은 값이 들어옵니다.\n\n"
-                    + "**등록 후 상태는 `시행 예정`**이며, 시행일 00:00에 서버 배치가 `시행중`으로 전환합니다. "
-                    + "그전까지 소비자 화면에 노출되지 않습니다.\n\n"
-                    + "**중복 판정:** 문서명 + 대상 조합입니다 — 마케팅 동의는 대상별로 같은 이름의 문서를 따로 둡니다.\n\n"
-                    + "**권한:** ADMIN\n"
-                    + "**요청 헤더:** Authorization: Bearer {accessToken}\n\n"
-                    + "**응답:** 201 Created, Location 헤더에 생성된 문서 경로 (`/v1/admin/terms/{documentId}`)"
-    )
-    @ApiResponses(value = {
-            @ApiResponse(responseCode = "201", description = "등록 성공 - Location 헤더에 생성된 리소스 경로 반환"),
-            @ApiResponse(
-                    responseCode = "400",
-                    description = "입력값 오류 (필수 누락, 시행일이 오늘 이전, 문서명·대상 중복)",
-                    content = @Content(
-                            mediaType = "application/json",
-                            schema = @Schema(implementation = ErrorResponse.class),
-                            examples = {
-                                    @ExampleObject(
-                                            name = "시행일 제한",
-                                            value = "{\n"
-                                                    + "  \"code\": \"INVALID_INPUT\",\n"
-                                                    + "  \"message\": \"시행일은 오늘 이후 날짜만 선택할 수 있습니다.\"\n"
-                                                    + "}"
-                                    ),
-                                    @ExampleObject(
-                                            name = "문서명 중복",
-                                            value = "{\n"
-                                                    + "  \"code\": \"INVALID_INPUT\",\n"
-                                                    + "  \"message\": \"같은 대상으로 이미 등록된 문서명입니다. 개정이라면 해당 문서에 새 버전을 등록해 주세요.\"\n"
-                                                    + "}"
-                                    )
-                            }
-                    )
-            ),
-            @ApiResponse(
-                    responseCode = "401",
-                    description = "인증 실패",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))
-            ),
-            @ApiResponse(
-                    responseCode = "403",
-                    description = "권한 없음 (ADMIN 권한 필요)",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))
-            )
-    })
-    @io.swagger.v3.oas.annotations.parameters.RequestBody(
-            description = "문서 등록 요청",
-            required = true,
-            content = @Content(
-                    mediaType = "application/json",
-                    schema = @Schema(implementation = AdminTermsDocumentRegisterRequest.class),
-                    examples = @ExampleObject(
-                            name = "소비자 이용약관 최초 등록",
-                            value = "{\n"
-                                    + "  \"name\": \"소비자 이용약관\",\n"
-                                    + "  \"type\": \"TERMS_OF_SERVICE\",\n"
-                                    + "  \"target\": \"USER\",\n"
-                                    + "  \"effectiveDate\": \"2026-09-01\",\n"
-                                    + "  \"content\": \"<h2>제1조(목적)</h2><p>본 약관은 SHOWROOMZ가 제공하는 서비스의 이용 조건 및 절차를 규정함을 목적으로 합니다.</p>\"\n"
-                                    + "}"
-                    )
-            )
-    )
-    ResponseEntity<Void> registerDocument(
-            @Valid @RequestBody AdminTermsDocumentRegisterRequest request,
-            @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal
-    );
-
-    @Operation(
             summary = "문서 목록 조회 및 검색",
             description = "약관·정책 문서 목록을 페이징 조회합니다. **문서 1건 = 1행**이며, "
                     + "표시 버전은 현재 시행중(없으면 시행 예정) 1개입니다 — 과거 버전은 문서 상세의 이력에서 봅니다.\n\n"
-                    + "**정렬:** 유형 순 → 등록 순 고정입니다.\n\n"
+                    + "**정렬:** 고정 문서 8개의 화면 순서(소비자 3 · 브랜드 1 · 인플루언서 2 · 공통 2)이고, 8개 밖의 옛 문서(`documentKey = null`)는 끝에 옵니다.\n\n"
                     + "**유형 탭:** `type` 으로 필터링합니다 — `ALL`(기본 진입 탭) · `TERMS_OF_SERVICE` · "
                     + "`PRIVACY_POLICY` · `ADVERTISING_CONSENT`(광고성 정보 수신 동의 · 소비자) · `MARKETING_CONSENT`(마케팅 목적의 개인정보 수집 및 이용 동의) · `OPERATION_POLICY`(운영정책 · 열람 전용). `typeCounts` 에 탭별 건수가 함께 내려갑니다.\n\n"
                     + "**검색:** 문서명 단일 대상입니다. 대상·상태 셀렉트는 두지 않습니다 — "
                     + "문서가 10건 안팎이라 유형 탭 + 문서명 검색으로 충분하고, 대상은 목록 열에서 바로 읽힙니다.\n\n"
-                    + "**상태 3종:** `EFFECTIVE`(시행중, 성공) · `SCHEDULED`(시행 예정, 정보) · `SUPERSEDED`(구버전, 중립).\n\n"
+                    + "**상태 3종:** `EFFECTIVE`(시행중, 성공) · `SCHEDULED`(시행 예정, 정보) · `SUPERSEDED`(구버전, 중립) · `NO_VERSION`(등록된 버전 없음).\n\n"
                     + "**관리 열:** `canRegisterNewVersion` 이 false면 관리 열을 비웁니다(`—`) — "
                     + "구버전 문서는 새 버전을 붙일 대상이 아니라 조회만 합니다.\n\n"
                     + "**툴바:** `pageInfo.totalResults` = '총 N건', `scheduledCount` = '시행 예정 N건', "
@@ -179,18 +97,23 @@ public interface AdminTermsControllerDocs {
     );
 
     @Operation(
-            summary = "새 버전 등록 (개정)",
-            description = "기존 문서를 개정합니다. 문서 상세·목록 행의 `새 버전 등록`에서 진입합니다. "
+            summary = "버전 등록 (첫 버전 · 개정)",
+            description = "문서 8개는 정해져 있고(`documentKey` · 68 계획 AJ-41) 문서 등록 API는 없습니다. 본문이 없는 문서에는 첫 버전을, 나머지에는 새 버전을 등록합니다. "
                     + "**원문 수정이 아니라 새 버전 등록만이 개정 수단입니다.**\n\n"
                     + "**문서명·유형·대상은 받지 않습니다** — 문서 속성이라 고정 표시만 합니다.\n\n"
                     + "**버전 번호(`versionNumber`):** 숫자와 점만 받습니다. 접두 `v`는 화면에서 필드 밖에 고정된 표기라 "
                     + "값에 포함하지 않습니다 — `v3.2`·`V3.2`·`3.2`가 섞여 들어오는 것을 막습니다. "
                     + "서버에서 **중복·역행 번호를 검증**합니다.\n\n"
+                    + "**첫 버전:** 번호는 언제나 `v1.0`(보내지 않아도 됨)이고 내일부터 시행할 수 있습니다. 고지 기간 · 개정 사유 · 알림이 없습니다. "
+                    + "등록 취소한 버전만 있는 문서도 첫 버전으로 보되 번호는 취소한 번호보다 높아야 합니다.\n\n"
+                    + "**알림:** 개정이면 등록 즉시 문서 대상 모두에게 화면 알림이 갑니다(소비자 앱 · 파트너센터 · 쇼룸 스튜디오 · 정지 회원 포함 · 이메일 없음).\n\n"
                     + "**시행일:** 기존 버전의 시행일보다 뒤여야 합니다 — "
                     + "같은 날 두 버전이 시행되면 어느 쪽이 시행중인지 정할 수 없습니다.\n\n"
                     + "**고지 기간(2026-11-10):** 고지일 = 등록일(KST). 시행일은 **등록일 + 7일 이후**, "
                     + "`unfavorableChange = true`(이용자에게 불리한 변경)면 **등록일 + 30일 이후**여야 합니다(필수 값).\n\n"
-                    + "**본문은 HTML입니다(12-03 수정요청 D-1)** — 규칙은 문서 등록과 같습니다. "
+                    + "**본문은 HTML입니다(12-03 수정요청 D-1)** — 허용 태그 `h1` `h2` `h3` `h4` `p` `ul` `li` `table` `tr` `th` `td` `br` `strong`만 남기고 "
+                    + "속성 · 링크 · 나머지 태그는 지웁니다(글자는 남김 · `script` `style`은 내용까지). 태그 없는 글은 줄마다 `<p>`로 감쌉니다. "
+                    + "정리 뒤 보이는 글자가 없으면 400입니다. "
                     + "**등록 후 수정할 수 없으니 `POST /v1/admin/terms/content-preview`로 미리보기 후 등록하세요.**\n\n"
                     + "**등록 후 상태는 `시행 예정`**입니다. 시행일 00:00에 서버 배치가 새 버전을 `시행중`으로 올리고 "
                     + "기존 시행 버전을 `과거 버전`으로 내립니다 — 기존 버전은 **삭제되지 않고 계속 보관**됩니다.\n\n"
@@ -318,6 +241,8 @@ public interface AdminTermsControllerDocs {
             description = "등록 화면의 본문을 **등록할 때와 같은 규칙으로 정리한 HTML**로 돌려줍니다(12-03 수정요청 D-3). 저장하지 않습니다.\n\n"
                     + "등록 후에는 본문을 고칠 수 없으므로, 화면은 이 응답의 `content`를 그대로 그려 확인받은 뒤 등록합니다 — "
                     + "응답의 `content`가 곧 저장될 값입니다(등록 요청에 원래 붙여 넣은 값을 보내도 같은 결과가 저장됩니다).\n\n"
+                    + "**바뀐 곳(AJ-42):** `documentId`를 함께 보내면 그 문서의 마지막 버전(등록 취소 제외)과 견준 `changes`와 `comparedVersion`을 돌려줍니다. "
+                    + "첫 버전이면 null입니다. 등록한 뒤에는 버전 상세의 `changes`가 같은 값입니다.\n\n"
                     + "허용 태그: `h1` `h2` `h3` `h4` `p` `ul` `li` `table` `tr` `th` `td` `br` `strong` · 속성 없음. "
                     + "태그 없는 일반 텍스트는 줄마다 `<p>`로 감쌉니다.\n\n"
                     + "**권한:** ADMIN"
@@ -343,8 +268,8 @@ public interface AdminTermsControllerDocs {
             summary = "시행 예정 버전 등록 취소",
             description = "시행일 00:00(KST) 전까지 시행 예정 버전의 등록을 취소합니다(68 계획 · AJ-9). 사유는 받지 않고, 취소한 운영자와 시각을 남깁니다.\n\n"
                     + "- 취소한 버전은 `status=CANCELED`(「등록 취소」 · 회색)로 버전 목록에 남고, 그 번호는 다시 쓸 수 없습니다.\n"
-                    + "- 지금 시행 중인 버전이 있어야 합니다(첫 버전은 취소하지 않음).\n"
-                    + "- 개정 알림을 보냈던 문서(소비자 대상)면 같은 곳에 「… 변경이 취소됐어요 / 지금 약관이 그대로 이어져요」(`TERMS_CHANGE_CANCELED`)를 보냅니다.\n\n"
+                    + "- 첫 버전도 취소할 수 있습니다(알림 없음 · 문서는 「등록된 버전 없음」으로 돌아갑니다).\n"
+                    + "- 개정이었으면 알림을 받은 곳 모두에 「… 변경이 취소됐어요 / 지금 약관이 그대로 이어져요」(`TERMS_CHANGE_CANCELED`)를 보냅니다.\n\n"
                     + "**권한:** ADMIN"
     )
     @ApiResponses(value = {

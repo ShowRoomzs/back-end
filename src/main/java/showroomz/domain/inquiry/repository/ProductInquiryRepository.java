@@ -12,6 +12,7 @@ import showroomz.domain.inquiry.type.ProductInquiryType;
 
 import java.time.LocalDateTime;
 import java.util.Collection;
+import java.util.List;
 
 public interface ProductInquiryRepository extends JpaRepository<ProductInquiry, Long> {
 
@@ -20,6 +21,21 @@ public interface ProductInquiryRepository extends JpaRepository<ProductInquiry, 
             + "WHERE pi.product.productId IN :productIds AND pi.createdAt >= :since")
     long countByProductIdsSince(@Param("productIds") Collection<Long> productIds,
                                 @Param("since") LocalDateTime since);
+
+    /** 기준 시각 이후 상품 문의 최근 것부터(68 계획 · AG-28 ④). */
+    @Query("SELECT pi FROM ProductInquiry pi WHERE pi.product.productId IN :productIds AND pi.createdAt >= :since "
+            + "ORDER BY pi.createdAt DESC, pi.id DESC")
+    List<ProductInquiry> findLatestByProductIdsSince(@Param("productIds") Collection<Long> productIds,
+                                                     @Param("since") LocalDateTime since,
+                                                     org.springframework.data.domain.Limit limit);
+
+    /** 답변 대기(노출 정상)이면서 문의 · 반려가 모두 기준 시각보다 앞인 문의 — 답변 기한 알림 후보, 오래된 순(68 계획 · AK-45). */
+    @Query("SELECT pi FROM ProductInquiry pi JOIN FETCH pi.product p JOIN FETCH p.market "
+            + "WHERE pi.status = showroomz.domain.inquiry.type.InquiryStatus.WAITING "
+            + "AND pi.exposureStatus = showroomz.domain.inquiry.type.InquiryExposureStatus.NORMAL "
+            + "AND pi.createdAt < :before AND (pi.deleteReviewedAt IS NULL OR pi.deleteReviewedAt < :before) "
+            + "ORDER BY pi.createdAt, pi.id")
+    List<ProductInquiry> findWaitingCreatedBefore(@Param("before") LocalDateTime before);
 
     /** 어드민 공구 B4 「요청 후 품절 문의」 — 재입고 유형만(32 설계 4-5). */
     @Query("SELECT COUNT(pi) FROM ProductInquiry pi "

@@ -13,6 +13,7 @@ import showroomz.api.seller.contract.dto.ContractReviewRequestRequest;
 import showroomz.api.seller.contract.dto.ContractUpdateRequest;
 import showroomz.domain.category.entity.Category;
 import showroomz.domain.category.repository.CategoryRepository;
+import showroomz.domain.common.type.SampleFeeType;
 import showroomz.domain.connection.entity.Connection;
 import showroomz.domain.connection.repository.ConnectionRepository;
 import showroomz.domain.contract.entity.Contract;
@@ -276,6 +277,8 @@ abstract class SellerContractTestSupport extends IntegrationTestSupport {
         private Integer postRetentionDays = 30;
         private Boolean sampleProvided = false;
         private String sampleComposition;
+        private SampleFeeType sampleFeeType;
+        private Integer sampleFee;
         private String secondaryUseScope;
         private List<ContractUpdateRequest.Item> items = new ArrayList<>();
 
@@ -338,6 +341,12 @@ abstract class SellerContractTestSupport extends IntegrationTestSupport {
             return this;
         }
 
+        Form sampleFee(SampleFeeType type, Integer fee) {
+            this.sampleFeeType = type;
+            this.sampleFee = fee;
+            return this;
+        }
+
         Form secondaryUseScope(String scope) {
             this.secondaryUseScope = scope;
             return this;
@@ -358,7 +367,7 @@ abstract class SellerContractTestSupport extends IntegrationTestSupport {
                     fixedFeeAmount, fixedFeeTrigger, fixedFeeNoticeAgreed,
                     feedCount, reelsCount, storyCount, contentDueDate,
                     secondaryUseAllowed, secondaryUsePeriodType, secondaryUseMonths,
-                    brandPreReview, note, postRetentionDays, sampleProvided, sampleComposition, secondaryUseScope,
+                    brandPreReview, note, postRetentionDays, sampleProvided, sampleComposition, sampleFeeType, sampleFee, secondaryUseScope,
                     items, null);
         }
     }

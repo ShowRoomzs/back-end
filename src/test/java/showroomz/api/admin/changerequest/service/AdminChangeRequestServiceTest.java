@@ -61,6 +61,7 @@ class AdminChangeRequestServiceTest {
                 List.of(new BrandChangeRequestApplier(new org.springframework.beans.factory.support.DefaultListableBeanFactory()
                         .getBeanProvider(showroomz.domain.settlement.service.SettlementPartnerSyncService.class),
                         marketRepository,
+                        org.mockito.Mockito.mock(showroomz.domain.settlement.repository.SettlementPayoutRepository.class),
                         org.mockito.Mockito.mock(showroomz.domain.notification.service.NotificationPublisher.class))));
     }
 

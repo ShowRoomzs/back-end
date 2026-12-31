@@ -18,11 +18,15 @@ import org.springframework.web.bind.annotation.RestController;
 import showroomz.api.admin.transaction.docs.AdminOrderControllerDocs;
 import showroomz.api.admin.transaction.dto.AdminOrderDto;
 import showroomz.api.admin.transaction.service.AdminOrderCommandService;
+import showroomz.api.admin.transaction.service.AdminOrderPrivacyService;
 import showroomz.api.admin.transaction.service.AdminOrderQueryService;
+import showroomz.api.admin.transaction.service.AdminOrderTodoReader;
+import showroomz.api.admin.transaction.service.AdminOrderTodoService;
 import showroomz.api.app.auth.entity.UserPrincipal;
 import showroomz.domain.order.type.AdminOrderSearchType;
 import showroomz.domain.order.type.AdminOrderSort;
 import showroomz.domain.order.type.AdminOrderTab;
+import showroomz.domain.order.type.OrderCancelType;
 import showroomz.domain.order.type.TrackingAlert;
 import showroomz.domain.payment.type.PaymentMethod;
 import showroomz.domain.order.type.FulfillmentStatus;
@@ -44,6 +48,8 @@ public class AdminOrderController implements AdminOrderControllerDocs {
 
     private final AdminOrderQueryService queryService;
     private final AdminOrderCommandService commandService;
+    private final AdminOrderTodoService todoService;
+    private final AdminOrderPrivacyService privacyService;
 
     @Override
     @GetMapping
@@ -63,9 +69,12 @@ public class AdminOrderController implements AdminOrderControllerDocs {
             @RequestParam(value = "to", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(value = "cancelRequested", defaultValue = "false") boolean cancelRequested,
             @RequestParam(value = "shipOverdue", defaultValue = "false") boolean shipOverdue,
+            @RequestParam(value = "cancelType", required = false) OrderCancelType cancelType,
+            @RequestParam(value = "q", required = false) String q,
             @ModelAttribute PagingRequest pagingRequest) {
         return ResponseEntity.ok(queryService.getOrders(new AdminOrderDto.SearchParams(tab, status, marketId, groupBuyId,
-                creatorId, userId, paymentMethod, trackingAlert, searchType, keyword, sort, cancelRequested, shipOverdue), from, to,
+                creatorId, userId, paymentMethod, trackingAlert, searchType, keyword, sort, cancelRequested, shipOverdue,
+                cancelType, q), from, to,
                 pagingRequest));
     }
 
@@ -82,8 +91,20 @@ public class AdminOrderController implements AdminOrderControllerDocs {
             @RequestParam(value = "from", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(value = "to", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
         return ResponseEntity.ok(queryService.getSummary(new AdminOrderDto.SearchParams(null, null, marketId, groupBuyId,
-                creatorId, userId, paymentMethod, null, searchType, keyword, null, false, false),
+                creatorId, userId, paymentMethod, null, searchType, keyword, null, false, false, null, null),
                 from, to));
+    }
+
+    @Override
+    @GetMapping("/todo")
+    public ResponseEntity<PageResponse<AdminOrderDto.Todo>> getTodos(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @RequestParam(value = "kind", required = false) AdminOrderTodoReader.Kind kind,
+            @RequestParam(value = "marketId", required = false) Long marketId,
+            @RequestParam(value = "groupBuyId", required = false) Long groupBuyId,
+            @RequestParam(value = "creatorId", required = false) Long creatorId,
+            @ModelAttribute PagingRequest pagingRequest) {
+        return ResponseEntity.ok(todoService.getTodos(kind, marketId, groupBuyId, creatorId, operatorId(principal), pagingRequest));
     }
 
     @Override
@@ -96,9 +117,25 @@ public class AdminOrderController implements AdminOrderControllerDocs {
     @GetMapping("/{orderId}")
     public ResponseEntity<AdminOrderDto.DetailResponse> getOrder(@AuthenticationPrincipal UserPrincipal principal,
                                                                  @PathVariable Long orderId) {
-        // 개인정보 열람 기록(41 보고 9번 · 권고) — 수취인 · 연락처 · 배송지를 전체 노출하는 대신 누가 언제 열었는지 남긴다.
+        // 개인정보 열람 기록(41 보고 9번 · 권고) — 누가 언제 열었는지 남긴다. 가린 값의 해제는 order_privacy_access_log 에 따로 남는다.
         log.info("어드민 주문 상세 열람 - operatorId: {}, orderId: {}", operatorId(principal), orderId);
-        return ResponseEntity.ok(queryService.getOrder(orderId));
+        return ResponseEntity.ok(queryService.getOrder(orderId, operatorId(principal)));
+    }
+
+    @Override
+    @PostMapping("/{orderId}/privacy-unmask")
+    public ResponseEntity<AdminOrderDto.DetailResponse> unmask(@AuthenticationPrincipal UserPrincipal principal,
+                                                               @PathVariable Long orderId,
+                                                               @Valid @RequestBody AdminOrderDto.UnmaskRequest request) {
+        privacyService.unmask(orderId, operatorId(principal), request.reason());
+        return ResponseEntity.ok(queryService.getOrder(orderId, operatorId(principal)));
+    }
+
+    @Override
+    @PostMapping("/{orderId}/privacy-lock")
+    public ResponseEntity<Void> lock(@AuthenticationPrincipal UserPrincipal principal, @PathVariable Long orderId) {
+        privacyService.lock(orderId, operatorId(principal));
+        return ResponseEntity.noContent().build();
     }
 
     @Override

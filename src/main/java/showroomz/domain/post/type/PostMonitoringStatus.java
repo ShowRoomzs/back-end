@@ -18,6 +18,8 @@ public enum PostMonitoringStatus {
     SUSPENDED("노출 중지"),
     /** 이의 신청 심사 중 — 운영자가 지금 판단할 상태 */
     UNDER_REVIEW("이의 신청 심사 중"),
+    /** 종료 — 끝난 공구의 게시물(68 계획 · AJ-38). 공구 게시물에만 있다 */
+    ENDED("종료"),
     /** 비공개 — 탈퇴한 인플루언서의 게시물(AF-16). 할 일이 아니다 */
     PRIVATE("비공개"),
     /** 영구 삭제 · 비공개 보관 — 운영자 콘솔 전용 조회 */
@@ -44,6 +46,23 @@ public enum PostMonitoringStatus {
             case DELETED -> CLOSED;
             case DRAFT -> DRAFT;
         };
+    }
+
+    /**
+     * 공구 게시물(68 계획 · AJ-38). 공구 게시물은 노출 중지를 {@code post.status}가 아니라 {@code group_buy_post.hidden_at}으로 갖고,
+     * 내려간 게시물은 DRAFT로 투영된다. 목록 쿼리({@code PostMonitoringQueryRepository})의 식과 같아야 한다.
+     */
+    public static PostMonitoringStatus ofGroupBuy(PostStatus status, long pendingReportCount, boolean ended, boolean hidden) {
+        if (status == PostStatus.PRIVATE) {
+            return PRIVATE;
+        }
+        if (pendingReportCount > 0) {
+            return REPORTED;
+        }
+        if (ended) {
+            return ENDED;
+        }
+        return hidden ? SUSPENDED : PUBLISHED;
     }
 
     /** 조치 필요 — GNB 배지에 들어가는 상태 */

@@ -44,6 +44,8 @@ class AdminDisputeAcceptor {
             inquiryRepository.findById(inquiryId)
                     .ifPresent(inquiry -> inquiryService.answerWithResult(inquiry, adminId, detail));
         }
+        // 판정이 적힌 뒤에 본다 — 같은 박스의 멈춘 기한이 다시 흐른다(사유 번복은 여기서 처음 푼다).
+        claimRepository.findById(claimId).ifPresent(claim -> disputeService.resumeIfNoDispute(claim.getCollection().getId(), now));
         return accepted;
     }
 

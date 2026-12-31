@@ -58,6 +58,7 @@ import showroomz.global.utils.KstDates;
 import showroomz.domain.settlement.type.SettlementTone;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
@@ -106,6 +107,7 @@ public class AdminGroupBuyDetailAssembler {
     private final showroomz.domain.settlement.repository.SettlementRepository settlementRepository;
     private final showroomz.domain.contract.repository.ContractTerminationRequestRepository terminationRequests;
     private final showroomz.api.admin.common.AdminOperatorResolver operatorResolver;
+    private final showroomz.domain.contract.repository.ContractHistoryRepository contractHistories;
 
     public AdminGroupBuyDetailResponse assemble(GroupBuy groupBuy, Navigation navigation) {
         LocalDateTime now = LocalDateTime.now();
@@ -131,7 +133,7 @@ public class AdminGroupBuyDetailAssembler {
                 readiness(groupBuy, facts.post(), names),
                 openReview(groupBuy, facts.post(), now),
                 post(groupBuy, facts.post(), revisions, names, now),
-                sales(groupBuy, contract, sales),
+                sales(groupBuy, contract, sales, now),
                 facts.pendingChangeRequest().map(request -> activeRequest(groupBuy, request, sales)).orElse(null),
                 extension(groupBuy, facts.extension()),
                 adminSuspension(facts, sales, names, now),
@@ -144,9 +146,18 @@ public class AdminGroupBuyDetailAssembler {
                 contractTermination(contract));
     }
 
-    /** 계약 해지 요청 카드(68 계획 · AG-12) — 마지막 요청 하나. */
+    /** 계약 해지 요청 카드(68 계획 · AG-12) — 마지막 요청 하나. 요청 없이 운영팀이 해지한 계약은 해지 기록으로 채운다. */
     private AdminGroupBuyDetailResponse.ContractTermination contractTermination(Contract contract) {
-        return terminationRequests.findFirstByContract_IdOrderByRequestedAtDescIdDesc(contract.getId()).map(r -> {
+        var last = terminationRequests.findFirstByContract_IdOrderByRequestedAtDescIdDesc(contract.getId());
+        if (contract.getStatus() == showroomz.domain.contract.type.ContractStatus.TERMINATED
+                && last.filter(r -> r.getStatus() == showroomz.domain.contract.type.ContractTerminationRequestStatus.HANDLED).isEmpty()) {
+            return new AdminGroupBuyDetailResponse.ContractTermination(
+                    showroomz.domain.contract.type.ContractTerminationRequestStatus.HANDLED.name(), null, null,
+                    showroomz.domain.contract.type.ContractCloseReasonLabels.labelOf(contract.getCloseReasonCode()),
+                    contract.getCloseReasonMemo(), null, null, contract.getClosedAt(), terminatedBy(contract),
+                    "/admin/contracts/" + contract.getId());
+        }
+        return last.map(r -> {
             boolean pending = r.isPending();
             boolean handled = r.getStatus() == showroomz.domain.contract.type.ContractTerminationRequestStatus.HANDLED;
             String requesterName = r.getRequesterType() == showroomz.domain.contract.type.ContractActorType.SELLER
@@ -159,6 +170,14 @@ public class AdminGroupBuyDetailAssembler {
                     r.getClosedBy() == null ? null : operatorResolver.namesOf(List.of(r.getClosedBy())).get(r.getClosedBy()),
                     "/admin/contracts/" + contract.getId());
         }).orElse(null);
+    }
+
+    /** 해지를 처리한 운영자 — 계약 이력에 남은 이름. */
+    private String terminatedBy(Contract contract) {
+        return contractHistories.findByContractIdOrderByOccurredAtAscIdAsc(contract.getId()).stream()
+                .filter(h -> h.getEventType() == showroomz.domain.contract.type.ContractEventType.TERMINATED)
+                .map(showroomz.domain.contract.entity.ContractHistory::getActorDisplayName)
+                .filter(Objects::nonNull).reduce((first, second) -> second).orElse(null);
     }
 
     private Summary summary(GroupBuy groupBuy, Contract contract) {
@@ -319,10 +338,12 @@ public class AdminGroupBuyDetailAssembler {
 
     // ── 판매 · 판단 근거 ────────────────────────────────────────────────────────
 
-    /** 진행중·중단 예정 = LIVE · 정산완료 = SETTLED. 종료·중단은 null — 시안에 4칸 그리드가 없다(4-5). */
-    private Sales sales(GroupBuy groupBuy, Contract contract, GroupBuySales sales) {
+    /** 판매가 있었던 공구 모두 — 시작 전 · 해지(열린 적 없음)만 null(68 계획 · AG-28). */
+    private Sales sales(GroupBuy groupBuy, Contract contract, GroupBuySales sales, LocalDateTime now) {
         SalesBasis basis = switch (groupBuy.getStatus()) {
             case IN_PROGRESS, SUSPENSION_SCHEDULED -> SalesBasis.LIVE;
+            case ENDED -> SalesBasis.ENDED;
+            case SUSPENDED -> SalesBasis.SUSPENDED;
             case SETTLED -> SalesBasis.SETTLED;
             default -> null;
         };
@@ -334,8 +355,47 @@ public class AdminGroupBuyDetailAssembler {
                 .collect(Collectors.toMap(ContractItem::getProductId, Function.identity(), (a, b) -> a));
         // 주문 단가(공구가 + 옵션가) × 리워드율 — 정산 · 계약서와 같은 계산.
         long rewardAmount = sales.rewardAmount(itemsByProduct);
+        Map<LocalDate, Long> byDay = salesReader.countOrdersByDay(groupBuy.getId());
         return new Sales(basis, sales.orderCount(), sales.amount(), rewardAmount,
-                sales.itemQuantities().stream().map(q -> new ItemQuantity(q.productId(), q.quantity())).toList());
+                sales.itemQuantities().stream().map(q -> new ItemQuantity(q.productId(), q.quantity())).toList(),
+                quantityOf(sales),
+                basis == SalesBasis.LIVE ? byDay.getOrDefault(KstDates.today(now), 0L) : null,
+                dailyOrders(groupBuy, byDay, now),
+                productSales(contract, sales, itemsByProduct));
+    }
+
+    /** 판매 시작일부터 오늘 또는 끝난 날까지 — 주문이 없는 날은 0. */
+    private static List<DailyOrders> dailyOrders(GroupBuy groupBuy, Map<LocalDate, Long> byDay, LocalDateTime now) {
+        LocalDateTime end = groupBuy.getEndedAt() != null ? groupBuy.getEndedAt() : groupBuy.getEndAt();
+        LocalDate last = KstDates.toKstDate(end.isBefore(now) ? end : now);
+        LocalDate first = KstDates.toKstDate(groupBuy.getStartAt());
+        return last.isBefore(first) ? List.of() : first.datesUntil(last.plusDays(1))
+                .map(day -> new DailyOrders(day, byDay.getOrDefault(day, 0L))).toList();
+    }
+
+    private List<ProductSales> productSales(Contract contract, GroupBuySales sales, Map<Long, ContractItem> itemsByProduct) {
+        Map<Long, Integer> stocks = stocks(contract);
+        Map<Long, Integer> quantities = sales.itemQuantities().stream()
+                .collect(Collectors.toMap(GroupBuySalesReader.ItemQuantity::productId, GroupBuySalesReader.ItemQuantity::quantity, Integer::sum));
+        return contract.getItems().stream().filter(item -> item.getProductId() != null).map(item -> {
+            int remaining = item.getOptions().stream().map(ContractItemOption::getVariantId).filter(Objects::nonNull).distinct()
+                    .mapToInt(id -> stocks.getOrDefault(id, 0)).sum();
+            return new ProductSales(item.getProductId(), item.getProductName(), item.getGroupBuyPrice(),
+                    quantities.getOrDefault(item.getProductId(), 0), item.getMinQuantity(),
+                    sales.amount(item.getProductId(), itemsByProduct), remaining, remaining == 0);
+        }).toList();
+    }
+
+    /** 계약 옵션의 지금 재고 — 지워진 옵션은 더 팔 수 없으므로 결과에 없다(0). */
+    private Map<Long, Integer> stocks(Contract contract) {
+        List<Long> variantIds = contract.getItems().stream().flatMap(item -> item.getOptions().stream())
+                .map(ContractItemOption::getVariantId).filter(Objects::nonNull).distinct().toList();
+        Map<Long, Integer> stocks = new HashMap<>();
+        if (!variantIds.isEmpty()) {
+            productVariantRepository.findStocksByVariantIds(variantIds)
+                    .forEach(row -> stocks.put((Long) row[0], ((Number) row[1]).intValue()));
+        }
+        return stocks;
     }
 
     private ActiveRequest activeRequest(GroupBuy groupBuy, GroupBuyChangeRequest request, GroupBuySales sales) {
@@ -374,7 +434,16 @@ public class AdminGroupBuyDetailAssembler {
                 .orElse(null);
         return new DecisionBasis(ordersAtRequest, ordersNow, sinceRequest, quantityOf(sales),
                 sales == null ? null : sales.amount(), new Inquiries(total, null),
-                null, null, null, null, null);
+                null, null, null, null, null, productInquiriesSince(groupBuy, request.getRequestedAt()));
+    }
+
+    /** 요청 뒤 들어온 상품 문의(68 계획 · AG-28 ④) — 건수와 최근 3건. */
+    private ProductInquiries productInquiriesSince(GroupBuy groupBuy, LocalDateTime since) {
+        List<Long> productIds = contractProductIds(groupBuy);
+        List<ProductInquiryPreview> latest = productIds.isEmpty() ? List.of()
+                : productInquiryRepository.findLatestByProductIdsSince(productIds, since, org.springframework.data.domain.Limit.of(3)).stream()
+                        .map(i -> new ProductInquiryPreview(i.getId(), i.getCreatedAt(), i.getContent())).toList();
+        return new ProductInquiries(countProductInquiries(groupBuy, since, null), latest);
     }
 
     /**
@@ -392,7 +461,7 @@ public class AdminGroupBuyDetailAssembler {
         return new DecisionBasis(null, sales == null ? null : sales.orderCount(), null, quantityNow,
                 sales == null ? null : sales.amount(), null, prepared, rate,
                 countProductInquiries(groupBuy, request.getRequestedAt(), ProductInquiryType.RESTOCK),
-                groupBuy.getEndAt(), true);
+                groupBuy.getEndAt(), true, null);
     }
 
     /**
@@ -401,17 +470,7 @@ public class AdminGroupBuyDetailAssembler {
      * 상품 관리에서 지워진 옵션은 더 팔 수 없으므로 0으로 센다.
      */
     private int remainingStock(GroupBuy groupBuy) {
-        List<Long> variantIds = groupBuy.getContract().getItems().stream()
-                .flatMap(item -> item.getOptions().stream())
-                .map(ContractItemOption::getVariantId)
-                .filter(Objects::nonNull)
-                .distinct()
-                .toList();
-        if (variantIds.isEmpty()) {
-            return 0;
-        }
-        Long stock = productVariantRepository.sumStockByVariantIds(variantIds);
-        return stock == null ? 0 : stock.intValue();
+        return stocks(groupBuy.getContract()).values().stream().mapToInt(Integer::intValue).sum();
     }
 
     private long countProductInquiries(GroupBuy groupBuy, LocalDateTime since, ProductInquiryType type) {

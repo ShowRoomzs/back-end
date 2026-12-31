@@ -1,5 +1,7 @@
 package showroomz.api.admin.thread.service;
 
+import showroomz.api.admin.thread.dto.AdminThreadDto.AwaitingState;
+import showroomz.api.admin.thread.dto.AdminThreadDto.AwaitingRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -60,9 +62,11 @@ public class AdminThreadQueryService {
     private final AdminIssueThreadQueryService issueQueries;
     private final AdminIssuePanelAssembler issuePanels;
     private final showroomz.domain.message.repository.ThreadParticipantRepository participantRepository;
+    private final showroomz.domain.message.service.OperatorChannelRequests channelRequests;
 
     /**
-     * 채널 목록 — 「소명 미확인」 채널이 맨 위(55 계획서 A8), 그 밖은 최근 메시지순, 메시지 0건 채널은 맨 아래다(정렬은 쿼리가 소유한다).
+     * 채널 목록(68 계획 AJ-50) — 「답할 것」이 오래 기다린 순으로 먼저, 그 밖은 최근 메시지순이다(정렬은 쿼리가 소유한다). 메시지가 하나도 없는
+     * 채널은 검색할 때만 나온다.
      * 검색어가 그 탭의 회원번호 접두로 시작하면 번호 축으로만 본다 — 숫자가 아니면 결과 0건이다.
      * 이슈 탭은 정산 조정 협의 목록이다({@code state} 는 이 탭에서만 쓴다 — 기본 OPEN).
      */
@@ -81,18 +85,19 @@ public class AdminThreadQueryService {
             }
             trimmed = null;
         }
-        long team = MessageThreadService.OPERATOR_TEAM_PARTICIPANT_ID;
+        boolean searching = memberId != null || trimmed != null;
         Page<MessageThread> page = tab == AdminChannelTab.BRAND
-                ? threads.findOperatorMarketChannels(memberId, trimmed, team, pageable)
-                : threads.findOperatorCreatorChannels(memberId, trimmed, team, pageable);
+                ? threads.findOperatorMarketChannels(memberId, trimmed, searching, pageable)
+                : threads.findOperatorCreatorChannels(memberId, trimmed, searching, pageable);
         List<Long> threadIds = page.getContent().stream().map(MessageThread::getId).toList();
         Map<Long, Long> unread = messageThreadService.countUnreadForOperatorTeam(threadIds);
         Set<Long> appealUnconfirmed = appealUnconfirmed(tab, threadIds);
+        Map<Long, Message> requests = channelRequests.oldestOpenRequests(threadIds);
         return PageResponse.of(page.map(thread -> toListItem(thread, unread.getOrDefault(thread.getId(), 0L),
-                appealUnconfirmed.contains(thread.getId()))));
+                appealUnconfirmed.contains(thread.getId()), requests.get(thread.getId()))));
     }
 
-    /** 「소명 미확인」 표시 — 목록 고정과 같은 판정식이다(55 계획서 A8 · MessageThreadRepository.APPEAL_UNCONFIRMED). */
+    /** 「소명 미확인」 표시(55 계획서 A8 · MessageThreadRepository.APPEAL_UNCONFIRMED) — 정렬에는 쓰지 않는다(소명도 「답할 것」이다). */
     private Set<Long> appealUnconfirmed(AdminChannelTab tab, List<Long> threadIds) {
         if (threadIds.isEmpty()) {
             return Set.of();
@@ -104,8 +109,7 @@ public class AdminThreadQueryService {
     }
 
     /**
-     * 탭 배지 — 숫자의 뜻이 확정되지 않아(§36-9 B-7) 안 읽은 메시지 수와 미처리 카드 수를 함께 내린다.
-     * 「미답 채널 수」는 SLA 정의가 있어야 계산할 수 있어 만들지 않는다.
+     * 탭 배지 — 숫자는 「답할 것」 채널 수다(68 계획 AJ-50 ⑤). 안 읽은 메시지 수와 미처리 카드 수도 함께 내린다.
      */
     public Summary summary() {
         Map<ConnectionType, Long> unread = new HashMap<>();
@@ -117,11 +121,15 @@ public class AdminThreadQueryService {
         for (Object[] row : resendRequests.countPendingCardsByRequesterType()) {
             pending.put((ContractActorType) row[0], (Long) row[1]);
         }
+        Map<ConnectionType, Long> awaiting = new HashMap<>();
+        for (Object[] row : threads.countAwaitingByConnectionType(OPERATOR_TYPES)) {
+            awaiting.put((ConnectionType) row[0], (Long) row[1]);
+        }
         return new Summary(
                 new TabSummary(unread.getOrDefault(ConnectionType.OPERATOR_MARKET, 0L),
-                        pending.getOrDefault(ContractActorType.SELLER, 0L)),
+                        pending.getOrDefault(ContractActorType.SELLER, 0L), awaiting.getOrDefault(ConnectionType.OPERATOR_MARKET, 0L)),
                 new TabSummary(unread.getOrDefault(ConnectionType.OPERATOR_CREATOR, 0L),
-                        pending.getOrDefault(ContractActorType.CREATOR, 0L)),
+                        pending.getOrDefault(ContractActorType.CREATOR, 0L), awaiting.getOrDefault(ConnectionType.OPERATOR_CREATOR, 0L)),
                 issueQueries.summary());
     }
 
@@ -147,14 +155,26 @@ public class AdminThreadQueryService {
                     AdminChannelMemberNumber.format(tab, memberId), memberId, status, status.isWritable(),
                     infoReader.brandProfile(market), infoReader.brandProgress(market),
                     infoReader.brandSanction(market.getId()),
-                    infoReader.openIssueThreads(market.getId(), null), null, null);
+                    infoReader.openIssueThreads(market.getId(), null), null, null, awaitingState(thread));
         }
         Creator creator = connection.getCreator();
         return new ChannelInfo(thread.getId(), tab, creator.getShowroomName(), AdminThreadAccess.memberImageOf(thread),
                 AdminChannelMemberNumber.format(tab, memberId), memberId, status, status.isWritable(),
                 infoReader.creatorProfile(creator), infoReader.creatorProgress(creator),
                 infoReader.creatorSanction(creator.getId()),
-                infoReader.openIssueThreads(null, creator.getId()), null, null);
+                infoReader.openIssueThreads(null, creator.getId()), null, null, awaitingState(thread));
+    }
+
+    /** 「답할 것」과 확인 완료 — 채널 정보 · 확인 완료 응답이 같이 쓴다. */
+    public AwaitingState awaitingState(Long threadId) {
+        return awaitingState(access.requireOperatorChannel(threadId));
+    }
+
+    private AwaitingState awaitingState(MessageThread thread) {
+        java.time.LocalDateTime since = threads.findAwaitingSince(thread.getId());
+        boolean confirmed = since == null && channelRequests.isConfirmed(thread);
+        return new AwaitingState(since != null, since, confirmed, confirmed ? thread.getOperatorConfirmedAt() : null,
+                confirmed ? access.nameOf(thread.getOperatorConfirmedBy()) : null);
     }
 
     /** 최신순 커서 페이징 — size+1개를 읽어 hasNext를 판정한다(count 쿼리 없이). */
@@ -168,7 +188,7 @@ public class AdminThreadQueryService {
                 participantRepository.findCounterpartLastRead(thread));
     }
 
-    private ChannelListItem toListItem(MessageThread thread, long unread, boolean appealUnconfirmed) {
+    private ChannelListItem toListItem(MessageThread thread, long unread, boolean appealUnconfirmed, Message request) {
         Connection connection = thread.getConnection();
         AdminChannelTab tab = AdminThreadAccess.tabOf(thread);
         AdminChannelMemberStatus status = AdminThreadAccess.memberStatusOf(thread);
@@ -180,6 +200,9 @@ public class AdminThreadQueryService {
                 brand ? null : connection.getCreator().getBusinessType(),
                 status, thread.getLastMessagePreview(),
                 thread.getLastMessageSenderType() == ParticipantType.ADMIN,
-                thread.getLastMessageAt(), unread, status.isWritable(), appealUnconfirmed, null);
+                thread.getLastMessageAt(), unread, status.isWritable(), appealUnconfirmed, null,
+                thread.getAwaitingSince() != null, thread.getAwaitingSince(), request == null ? null
+                : new AwaitingRequest(request.getId(), request.getRequestType(), request.getRequestType().getLabel(),
+                        request.getTargetName()));
     }
 }

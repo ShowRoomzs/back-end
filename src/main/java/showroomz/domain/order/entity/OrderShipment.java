@@ -79,6 +79,21 @@ public class OrderShipment {
     @Column(name = "delivered_at_corrected_by")
     private Long deliveredAtCorrectedBy;
 
+    /** 조회 멈춤 소비자 선택(요청서 7번) — 송장이 여러 장인 하위주문만 여기 남긴다. 한 장이면 하위주문의 칸을 쓴다. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "stall_choice", length = 16)
+    private showroomz.domain.order.type.StallChoice stallChoice;
+
+    @Column(name = "stall_choice_at")
+    private LocalDateTime stallChoiceAt;
+
+    @Column(name = "stall_choice_open_at")
+    private LocalDateTime stallChoiceOpenAt;
+
+    /** 반송 완료 시각 — 그 송장의 항목만 환불하고 다시 추적하지 않는다(요청서 13번). */
+    @Column(name = "return_completed_at")
+    private LocalDateTime returnCompletedAt;
+
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
@@ -110,6 +125,45 @@ public class OrderShipment {
         this.lastLocation = null;
         this.trackingAlert = null;
         this.returnDetectedAt = null;
+        // 고른 선택은 이력으로 남긴다 — 고르기 전이면 닫는다(하위주문 송장 수정과 같다).
+        if (stallChoice == null) {
+            this.stallChoiceOpenAt = null;
+        }
+    }
+
+    /** 하위주문 추적이 판정한 값을 송장 행에 맞춘다 — 송장이 한 장인 하위주문의 화면 값. */
+    public void mirror(TrackingAlert alert, LocalDateTime returnDetectedAt, LocalDateTime returnCompletedAt) {
+        this.trackingAlert = alert;
+        this.returnDetectedAt = returnDetectedAt;
+        this.returnCompletedAt = returnCompletedAt;
+    }
+
+    /** 조회 멈춤 판정 — 처음 멈췄으면 true. 소비자 선택은 {@code openAt}에 열린다(이미 골랐거나 열려 있으면 그대로). */
+    public boolean markStalled(LocalDateTime openAt) {
+        if (stallChoice == null && stallChoiceOpenAt == null) {
+            stallChoiceOpenAt = openAt;
+        }
+        boolean first = trackingAlert != TrackingAlert.STALLED;
+        trackingAlert = TrackingAlert.STALLED;
+        return first;
+    }
+
+    /** 추적 재개 — 배지를 내리고, 아직 고르지 않은 선택은 닫는다. */
+    public void resumeTracking() {
+        trackingAlert = null;
+        if (stallChoice == null) {
+            stallChoiceOpenAt = null;
+        }
+    }
+
+    public void chooseStall(showroomz.domain.order.type.StallChoice choice, LocalDateTime now) {
+        this.stallChoice = choice;
+        this.stallChoiceAt = now;
+    }
+
+    public void markReturnCompleted(LocalDateTime at) {
+        this.returnCompletedAt = at;
+        this.trackingAlert = null;
     }
 
     public void touch(LocalDateTime lastEventAt, String location) {

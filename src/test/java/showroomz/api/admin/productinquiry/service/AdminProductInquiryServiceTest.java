@@ -70,6 +70,9 @@ class AdminProductInquiryServiceTest {
     @Mock
     private SellerRepository sellerRepository;
 
+    @Mock
+    private showroomz.domain.inquiry.service.ProductInquiryDuePolicy duePolicy;
+
     @InjectMocks
     private AdminProductInquiryService adminProductInquiryService;
 
@@ -229,7 +232,7 @@ class AdminProductInquiryServiceTest {
             assertThatThrownBy(() -> adminProductInquiryService.executeDelete(INQUIRY_ID, OPERATOR_ID,
                     executeRequest(ProductInquiryAdminDeleteReason.ABUSE, null)))
                     .isInstanceOf(BusinessException.class)
-                    .hasFieldOrPropertyWithValue("errorCode", ErrorCode.NOT_FOUND_DATA);
+                    .hasFieldOrPropertyWithValue("errorCode", ErrorCode.PRODUCT_INQUIRY_DELETED_BY_USER);
         }
     }
 

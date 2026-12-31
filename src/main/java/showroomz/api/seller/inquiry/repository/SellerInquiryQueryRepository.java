@@ -207,8 +207,8 @@ public class SellerInquiryQueryRepository {
     }
 
     /**
-     * 정렬 (§23-2). 기본값인 `답변대기 우선`은 답변대기 건을 위로 올리되
-     * 그 안에서는 오래 기다린 순으로, 나머지는 최신순으로 늘어놓는다.
+     * 정렬 (§23-2). 기본값인 `답변 기한 순`은 답변대기 건을 위로 올리되
+     * 그 안에서는 답변 기한이 빠른 순(기산 = 문의한 날 · 삭제 요청을 반려했으면 반려한 날)으로, 나머지는 최신순으로 늘어놓는다.
      */
     private OrderSpecifier<?>[] orderBy(SellerInquirySearchCondition condition) {
         SellerInquirySort sort = condition != null && condition.getSort() != null
@@ -222,18 +222,18 @@ public class SellerInquiryQueryRepository {
         BooleanExpression waiting = inquiry.status.eq(InquiryStatus.WAITING)
                 .and(inquiry.exposureStatus.eq(InquiryExposureStatus.NORMAL));
 
-        // 답변대기 묶음을 위로 올리고(0) 그 안에서는 오래 기다린 순, 나머지 묶음(1)은 최신순으로 둔다.
+        // 답변대기 묶음을 위로 올리고(0) 그 안에서는 기한이 빠른 순, 나머지 묶음(1)은 최신순으로 둔다.
         // 각 묶음에서 상대 묶음용 정렬 키는 NULL이라 서로의 순서에 끼어들지 않는다.
         NumberExpression<Integer> group =
                 Expressions.numberTemplate(Integer.class, "CASE WHEN {0} THEN 0 ELSE 1 END", waiting);
-        DateTimeExpression<LocalDateTime> waitingOldestFirst =
-                Expressions.dateTimeTemplate(LocalDateTime.class, "CASE WHEN {0} THEN {1} END", waiting, inquiry.createdAt);
+        DateTimeExpression<LocalDateTime> waitingDueFirst = Expressions.dateTimeTemplate(LocalDateTime.class,
+                "CASE WHEN {0} THEN COALESCE({1}, {2}) END", waiting, inquiry.deleteReviewedAt, inquiry.createdAt);
         DateTimeExpression<LocalDateTime> restLatestFirst =
                 Expressions.dateTimeTemplate(LocalDateTime.class, "CASE WHEN {0} THEN NULL ELSE {1} END", waiting, inquiry.createdAt);
 
         return new OrderSpecifier<?>[]{
                 group.asc(),
-                waitingOldestFirst.asc(),
+                waitingDueFirst.asc(),
                 restLatestFirst.desc(),
                 inquiry.id.desc()
         };

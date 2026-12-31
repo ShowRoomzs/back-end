@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Builder;
 import lombok.Getter;
 import showroomz.domain.notice.entity.Notice;
+import showroomz.domain.notice.service.NoticeContentSanitizer;
 import showroomz.domain.notice.type.NoticeStatus;
 
 import java.time.LocalDateTime;
@@ -47,7 +48,7 @@ public class AdminNoticeDetailResponse {
         return AdminNoticeDetailResponse.builder()
                 .noticeId(notice.getId())
                 .title(notice.getTitle())
-                .content(notice.getContent())
+                .content(NoticeContentSanitizer.sanitize(notice.getContent()))
                 .status(notice.getStatus())
                 .statusName(notice.getStatus().getDisplayName())
                 .pinned(notice.isPinned())

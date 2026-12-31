@@ -4,57 +4,77 @@ import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 운영 지표 정의(1017 설계서 7-2) — 라벨 · 값 종류 · <b>증감 방향의 의미</b>({@code betterWhen})를 지표가 든다. 탭 배지
- * 「나빠진 지표 수」를 서버가 센다.
+ * 운영 지표 18개(68 계획 3-12 · AI-39 · 어드민 21 rev.12) — 이름 · 세는 법 한 줄 · 값 종류 · 나쁜 쪽 · 막대 단위 성질을 지표가 든다.
+ * 순서가 곧 화면 왼쪽 목록의 순서다.
  */
 @Getter
 @RequiredArgsConstructor
 public enum MetricKey {
-    // 핵심 · 거래
-    GMV("공구 거래액", ValueType.AMOUNT, BetterWhen.UP, "결제 시점 · 취소 포함"),
-    ORDERS("주문", ValueType.COUNT, BetterWhen.UP, "결제 완료 공구 주문"),
-    GMV_MEDIAN("공구당 거래액(중앙값)", ValueType.AMOUNT, BetterWhen.UP, "기간 중 판매된 공구별 거래액의 중앙값"),
-    FEE_REVENUE("플랫폼 수수료 수익(예상)", ValueType.AMOUNT, BetterWhen.UP, "거래액 × 표준 수수료율 · 예상 · 베타 0%"),
-    RETURN_EXCHANGE_RATE("반품 · 교환율", ValueType.RATE, BetterWhen.DOWN, "반품 · 교환 접수 ÷ 배송완료"),
-    // 공급
-    ACTIVE_CREATORS("활성 인플루언서", ValueType.COUNT, BetterWhen.UP, "기간 중 결제가 1건 이상 있는 공구의 인플루언서"),
-    ACTIVE_BRANDS("활성 브랜드", ValueType.COUNT, BetterWhen.UP, "기간 중 결제가 1건 이상 있는 공구의 브랜드"),
-    CREATOR_REGROUPBUY_RATE("인플루언서 재공구율", ValueType.RATE, BetterWhen.UP, "종료 공구 중 60일 안에 다음 공구를 시작한 비율"),
-    BRAND_RECONTRACT_RATE("브랜드 재계약률", ValueType.RATE, BetterWhen.UP, "기간 중 체결한 브랜드 중 이전 체결이 있는 비율"),
-    CONNECTION_CONVERSION("연결 → 체결 전환율", ValueType.RATE, BetterWhen.UP, "기간 중 요청된 연결 중 그 연결로 체결된 비율"),
-    CONCLUDE_TO_OPEN_DAYS("체결 → 오픈 소요(중앙값)", ValueType.DAYS, BetterWhen.DOWN, "기간 중 오픈한 공구"),
-    NEW_ONBOARDING("신규 입점", ValueType.COUNT, BetterWhen.NONE, "브랜드 · 인플루언서 입점 승인"),
-    CONTRACTS_CONCLUDED("계약 체결", ValueType.COUNT, BetterWhen.UP, "체결 시각 기준"),
+    // 판매
+    GMV(Group.SALES, "거래액", ValueType.AMOUNT, "원", BetterWhen.UP, true, true, "결제한 날 기준 · 취소한 주문도 포함"),
+    ORDERS(Group.SALES, "주문", ValueType.COUNT, "건", BetterWhen.UP, true, true, "결제한 날 기준 · 취소한 주문도 포함"),
+    GMV_MEDIAN(Group.SALES, "공구당 거래액", ValueType.AMOUNT, "원", BetterWhen.UP, false, false,
+            "판매한 공구를 거래액 순으로 놓았을 때 가운데 값"),
+    RETURN_EXCHANGE_RATE(Group.SALES, "반품·교환율", ValueType.RATE, "%", BetterWhen.DOWN, false, false,
+            "반품·교환 신청 ÷ 배송완료"),
     // 공구
-    GROUP_BUYS_RUN("진행한 공구", ValueType.COUNT, BetterWhen.UP, "기간 중 판매일이 있는 공구"),
-    MIN_QUANTITY_RATE("최소 물량 달성률", ValueType.RATE, BetterWhen.UP, "기간 중 종료된 공구 중 판매 수량(취소 제외) ≥ 최소 준비 물량"),
-    BRAND_ROI("브랜드 ROI(중앙값)", ValueType.RATIO, BetterWhen.UP, "거래액 ÷ (리워드 + 고정 지급비) · 정산 전이면 리워드율로 추정"),
-    SUSPENSIONS("중단", ValueType.COUNT, BetterWhen.DOWN, "승인된 중단 요청 + 집행된 직권 중단"),
-    OPEN_REVIEW_DAYS("오픈 승인 소요", ValueType.DAYS, BetterWhen.DOWN, "제출 → 승인 영업일 평균"),
-    SELLING_GROUP_BUYS("판매 중인 공구", ValueType.COUNT, BetterWhen.UP, "버킷 시작 시점에 판매 중인 공구 수"),
-    // 수요 — 정의 문구는 시안 표기(「구매 소비자」)다. 어드민 응답에 「구매자」를 쓰지 않는다(55 계획서 A14).
-    // 전환은 결제 전에 팔로우한 사람만 센다 — 셈법은 MetricsFactsCalculator.demand 가 소유한다.
-    BUYERS("구매 소비자", ValueType.COUNT, BetterWhen.UP, "결제한 소비자(중복 제거)"),
-    BUYERS_MEDIAN("공구당 구매 소비자(중앙값)", ValueType.COUNT, BetterWhen.UP, "공구별 구매 소비자 수의 중앙값"),
-    FOLLOWER_CONVERSION("팔로워 → 구매 전환율", ValueType.RATE, BetterWhen.UP, "공구 구매 소비자 ÷ 진행 쇼룸 팔로워"),
-    REPURCHASE_RATE("재구매율", ValueType.RATE, BetterWhen.UP, "이전 구매 이력이 있는 구매 소비자"),
-    NEW_CONSUMERS("신규 소비자", ValueType.COUNT, BetterWhen.UP, "가입 — 경로별"),
-    CONSUMER_WITHDRAWALS("소비자 탈퇴", ValueType.COUNT, BetterWhen.DOWN, "상태 이력 기준"),
+    GROUP_BUYS_RUN(Group.GROUP_BUY, "판매한 공구", ValueType.COUNT, "건", BetterWhen.UP, true, false, "기간 중 하루라도 판매한 공구"),
+    MIN_QUANTITY_RATE(Group.GROUP_BUY, "최소 물량 달성률", ValueType.RATE, "%", BetterWhen.UP, false, false,
+            "기간 중 종료된 공구만 · 취소 수량은 뺌"),
+    BRAND_ROI(Group.GROUP_BUY, "브랜드 ROI", ValueType.RATIO, "배", BetterWhen.UP, false, false,
+            "거래액 ÷ (리워드 + 고정 지급비) · 기간 중 종료된 공구의 가운데 값"),
+    // 브랜드 · 인플루언서
+    ACTIVE_CREATORS(Group.PARTNER, "판매한 인플루언서", ValueType.COUNT, "명", BetterWhen.UP, false, false,
+            "기간 중 결제가 1건 이상 있는 공구 기준"),
+    ACTIVE_BRANDS(Group.PARTNER, "판매한 브랜드", ValueType.COUNT, "곳", BetterWhen.UP, false, false,
+            "기간 중 결제가 1건 이상 있는 공구 기준"),
+    CREATOR_REGROUPBUY_RATE(Group.PARTNER, "인플루언서 재공구율", ValueType.RATE, "%", BetterWhen.UP, false, false,
+            "판매한 인플루언서 중 지금까지 공구를 두 번 이상 연 비율"),
+    BRAND_RECONTRACT_RATE(Group.PARTNER, "브랜드 재계약률", ValueType.RATE, "%", BetterWhen.UP, false, false,
+            "계약한 브랜드 중 지금까지 두 번 이상 계약한 비율"),
+    CONTRACTS_ESTABLISHED(Group.PARTNER, "계약 성립", ValueType.COUNT, "건", BetterWhen.UP, false, true, "계약이 성립한 날 기준"),
+    NEW_ONBOARDING(Group.PARTNER, "신규 입점", ValueType.COUNT, "건", BetterWhen.NONE, false, true, "입점을 승인한 날 기준"),
+    // 소비자
+    BUYERS(Group.CONSUMER, "구매 소비자", ValueType.COUNT, "명", BetterWhen.UP, true, false,
+            "한 번 이상 결제한 소비자 · 같은 사람은 한 번만"),
+    NEW_CONSUMERS(Group.CONSUMER, "신규 가입", ValueType.COUNT, "명", BetterWhen.UP, true, true, "가입한 날 기준"),
+    REPURCHASE_RATE(Group.CONSUMER, "재구매율", ValueType.RATE, "%", BetterWhen.UP, false, false,
+            "구매 소비자 중 지금까지 두 번 이상 구매한 비율"),
+    FOLLOWER_CONVERSION(Group.CONSUMER, "팔로워 구매율", ValueType.RATE, "%", BetterWhen.UP, false, false,
+            "결제하기 전에 팔로우한 소비자 ÷ 쇼룸 팔로워"),
     // 운영
-    BRAND_FAULT_RETURN_RATE("브랜드 귀책 반품률", ValueType.RATE, BetterWhen.DOWN, "브랜드 귀책 반품 ÷ 배송완료"),
-    ADJUSTMENT_REQUEST_RATE("정산 조정 요청률", ValueType.RATE, BetterWhen.DOWN, "조정 협의 개시 ÷ 정산 생성"),
-    POST_REPORT_RATE("게시물 신고율", ValueType.RATE, BetterWhen.DOWN, "신고 ÷ 공개 게시물"),
-    PROCESSED("처리 완료", ValueType.COUNT, BetterWhen.UP, "처리 시각이 있는 큐의 처리 건수"),
-    SLA_RATE("SLA 준수율", ValueType.RATE, BetterWhen.UP, "1:1 문의 24h · 오픈 승인 3영업일 · 입점 심사 3영업일 · 변경 요청 48h"),
-    INQUIRY_FIRST_ANSWER_HOURS("1:1 문의 첫 답변", ValueType.HOURS, BetterWhen.DOWN, "접수 → 답변 평균(시간)"),
-    REFUND_FAILURES("환불 실패", ValueType.COUNT, BetterWhen.DOWN, "실패 시각 기준");
+    ON_TIME_RATE(Group.OPERATION, "기한 안에 처리", ValueType.RATE, "%", BetterWhen.UP, false, false, "기한이 있는 운영자 할 일");
 
+    private final Group group;
     private final String label;
     private final ValueType valueType;
+    private final String unit;
     private final BetterWhen betterWhen;
+    /** 일별 막대가 있는가 — 비율과 가끔 생기는 일은 하루로 나누면 0 이나 100% 만 나와 주별부터 보인다. */
+    private final boolean daily;
+    /** 「누적」이 있는가 — 구매 소비자는 같은 사람이 겹쳐 누적을 두지 않는다. */
+    private final boolean cumulative;
     private final String definition;
 
-    public enum ValueType { COUNT, AMOUNT, RATE, RATIO, DAYS, HOURS }
+    /** 증감을 %로도 적는가(거래액 · 주문 · 공구당 거래액 · 구매 소비자 · 신규 가입). */
+    public boolean hasDeltaPercent() {
+        return this == GMV || this == ORDERS || this == GMV_MEDIAN || this == BUYERS || this == NEW_CONSUMERS;
+    }
+
+    /** 거래액 · 주문 · 반품·교환율 — 표를 공구별 · 브랜드별 · 인플루언서별로 바꿔 본다. */
+    public boolean hasTableChoice() {
+        return this == GMV || this == ORDERS || this == RETURN_EXCHANGE_RATE;
+    }
+
+    @Getter
+    @RequiredArgsConstructor
+    public enum Group {
+        SALES("판매"), GROUP_BUY("공구"), PARTNER("브랜드 · 인플루언서"), CONSUMER("소비자"), OPERATION("운영");
+
+        private final String label;
+    }
+
+    public enum ValueType { COUNT, AMOUNT, RATE, RATIO }
 
     public enum BetterWhen { UP, DOWN, NONE }
 }

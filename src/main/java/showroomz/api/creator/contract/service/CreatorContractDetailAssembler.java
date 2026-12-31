@@ -7,6 +7,7 @@ import org.springframework.transaction.annotation.Transactional;
 import showroomz.api.admin.contract.service.ContractDocumentStorage;
 import showroomz.api.creator.contract.dto.CreatorContractDetailResponse;
 import showroomz.api.creator.contract.type.CreatorSettlementTiming;
+import showroomz.domain.common.type.SampleFeeType;
 import showroomz.domain.connection.entity.Connection;
 import showroomz.domain.connection.repository.ConnectionRepository;
 import showroomz.domain.connection.type.ConnectionStatus;
@@ -204,6 +205,8 @@ public class CreatorContractDetailAssembler {
                 contract.getPostRetentionDays(),
                 contract.getSampleProvided(),
                 contract.getSampleComposition(),
+                Boolean.TRUE.equals(contract.getSampleProvided()) ? SampleFeeType.of(contract.getSampleFee()) : null,
+                contract.getSampleFee(),
                 contract.isObligationAlive());
     }
 

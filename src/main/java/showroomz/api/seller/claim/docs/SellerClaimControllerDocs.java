@@ -743,6 +743,7 @@ public interface SellerClaimControllerDocs {
                     | `CLAIM_NOT_FOUND` | 없는 접수번호 · 남의 브랜드 접수번호(같은 사유 — 존재 비노출) |
                     | `CLAIM_DUPLICATE_IN_FILE` | 같은 접수번호가 파일에 두 번 — 첫 행만 정상 |
                     | `NOT_RESHIP_READY` | 재발송 대기 상태가 아님 |
+                    | `HELD_BY_DISPUTE` | 소비자 이의를 확인하는 중인 반려 상품(AH-26) — 이 줄만 등록할 수 없다. 재발송 목록 엑셀에도 없다 |
                     | `TRACKING_REQUIRED` | 송장번호 없음 |
                     | `CARRIER_INVALID` | 지원하지 않는 택배사 |
                     | `INVOICE_DUPLICATE` | 다른 박스와 파일 안 중복 · 진행 중인 주문/재발송 송장과 겹침(내 브랜드 건이면 번호를 지목) |

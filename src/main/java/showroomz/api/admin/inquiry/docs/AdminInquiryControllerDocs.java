@@ -172,7 +172,10 @@ public interface AdminInquiryControllerDocs {
             summary = "답변 등록",
             description = "운영자 답변을 등록합니다(§17-4).\n\n" +
                     "- 답변 본문은 **필수**이며 소비자에게 가공 없이 그대로 노출됩니다.\n" +
-                    "- 등록은 **1회뿐**이며 수정·삭제할 수 없습니다. 이미 답변된 문의는 400을 반환합니다.\n" +
+                    "- 등록은 **1회뿐**이며 수정·삭제할 수 없습니다. 이미 답변된 문의는 400 `INQUIRY_ALREADY_ANSWERED`와 함께 먼저 등록된 답변(`answerContent` · `answeredAt` · `operatorName`)을 돌려줍니다.\n" +
+                    "- `readVersionAt`(선택)에 상세의 `versionAt`을 보내면, 읽은 뒤 소비자가 내용을 고친 문의는 저장하지 않고 " +
+                    "409 `INQUIRY_CONTENT_CHANGED`와 고친 문의(`inquiry`)를 돌려줍니다.\n" +
+                    "- 소비자가 지운 문의는 404, 반려 이의 문의(`claimId`)는 이의 판정으로만 답합니다(409 `INQUIRY_ANSWER_VIA_DISPUTE`).\n" +
                     "- 등록 성공이 상태 전이의 유일한 트리거입니다 — 접수 → 답변완료로 전환되고 GNB 배지에서 제외됩니다.\n" +
                     "- 응답의 `unansweredCount`로 GNB 배지를 갱신할 수 있습니다.\n\n" +
                     "**권한:** ADMIN"
@@ -195,6 +198,8 @@ public interface AdminInquiryControllerDocs {
                                     "  \"code\": \"INQUIRY_ALREADY_ANSWERED\",\n" +
                                     "  \"message\": \"이미 답변이 등록된 문의입니다. 답변은 1회만 등록할 수 있습니다.\"\n" +
                                     "}"))),
+            @ApiResponse(responseCode = "409", description = "읽은 뒤 내용이 바뀐 문의(`INQUIRY_CONTENT_CHANGED`) · 반려 이의 문의(`INQUIRY_ANSWER_VIA_DISPUTE`)",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))),
             @ApiResponse(responseCode = "404", description = "문의를 찾을 수 없음",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class)))
     })

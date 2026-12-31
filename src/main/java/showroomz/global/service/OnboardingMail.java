@@ -37,14 +37,14 @@ public record OnboardingMail(String subject, String plainBody, String htmlBody) 
                 .build("[SHOWROOMZ] " + brandName + " 입점 심사 결과를 안내드립니다");
     }
 
-    /** 3. 인플루언서 승인 — 초대로 묶인 제안이 있을 때만 「도착한 제안」이 붙는다. */
+    /** 3. 인플루언서 승인 — 제안 링크에서 수락하고 신청해 승인과 함께 수락된 제안이 있을 때만 「수락한 제안」이 붙는다. */
     public static OnboardingMail creatorApproved(String name, List<String> proposalBrands, String studioLoginUrl) {
         Builder builder = new Builder()
                 .paragraph("안녕하세요, " + name + "님.")
                 .paragraph("쇼룸 스튜디오 심사가 완료되어 오늘부터 이용하실 수 있습니다.",
                         "나만의 쇼룸을 꾸미고, 브랜드와 첫 공동구매를 시작해 보세요.");
         if (proposalBrands != null && !proposalBrands.isEmpty()) {
-            builder.titled("도착한 제안", String.join(", ", proposalBrands) + " 브랜드가 " + name + "님의 답변을 기다리고 있습니다.");
+            builder.titled("수락한 제안", String.join(", ", proposalBrands) + " 브랜드 제안을 수락했어요");
         }
         return builder.button("쇼룸 스튜디오 시작하기", studioLoginUrl)
                 .paragraph("궁금한 점은 쇼룸 스튜디오 「연결·소통」의 운영팀 채널에 남겨 주시면 빠르게 도와드리겠습니다.")

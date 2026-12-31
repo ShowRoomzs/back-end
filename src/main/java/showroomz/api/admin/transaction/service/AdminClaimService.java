@@ -1,11 +1,14 @@
 package showroomz.api.admin.transaction.service;
 
 import showroomz.domain.common.AdminDuePolicy;
+import showroomz.domain.common.AdminKeywordQuery;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import showroomz.api.admin.recordmemo.dto.AdminRecordMemoDto;
+import showroomz.api.admin.recordmemo.service.AdminRecordMemoService;
 import showroomz.api.admin.transaction.AdminRefundNumber;
 import showroomz.api.admin.transaction.dto.AdminTransactionDto;
 import showroomz.api.app.claim.service.ClaimPaymentService;
@@ -17,8 +20,10 @@ import showroomz.domain.inquiry.entity.OneToOneInquiry;
 import showroomz.domain.inquiry.repository.OneToOneInquiryRepository;
 import showroomz.domain.order.entity.OrderClaim;
 import showroomz.domain.order.repository.OrderClaimRepository;
+import showroomz.domain.order.service.BusinessDayCalculator;
 import showroomz.domain.order.service.OrderClaimService;
 import showroomz.domain.order.service.port.OrderSettlementReader;
+import showroomz.domain.order.type.ClaimChargeStatus;
 import showroomz.domain.order.type.ClaimOpenedBy;
 import showroomz.domain.order.type.ClaimFeeBearer;
 import showroomz.domain.order.type.ClaimReason;
@@ -26,6 +31,8 @@ import showroomz.domain.order.type.ClaimSort;
 import showroomz.domain.order.type.ClaimStatus;
 import showroomz.domain.order.type.ClaimTab;
 import showroomz.domain.order.type.ClaimType;
+import showroomz.domain.recordmemo.type.RecordMemoTarget;
+import showroomz.global.config.properties.OrderProperties;
 import showroomz.global.dto.PageResponse;
 import showroomz.global.dto.PagingRequest;
 import showroomz.global.error.exception.BusinessException;
@@ -35,6 +42,7 @@ import showroomz.global.utils.KstDates;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
@@ -69,25 +77,90 @@ public class AdminClaimService {
     private final ActOnBehalfPolicy actOnBehalfPolicy;
     private final OrderSettlementReader settlementReader;
     private final showroomz.domain.order.repository.OrderRefundTaskRepository refundTaskRepository;
+    private final AdminClaimTodoReader todoReader;
+    private final AdminRecordMemoService memoService;
+    private final BusinessDayCalculator businessDayCalculator;
+    private final OrderProperties orderProperties;
+
+    /** 「처리할 일」(68 계획 · AH-28 ①) — 집합은 {@link AdminClaimTodoReader}. 조건은 없고 정렬 · 개수만 고른다. */
+    @Transactional(readOnly = true)
+    public PageResponse<AdminTransactionDto.ClaimTodo> getTodos(ClaimSort sort, Long operatorId, PagingRequest paging) {
+        int size = paging.getSize();
+        if (size < 1 || size > orderProperties.getListPageSizeMax()) {
+            throw new BusinessException(ErrorCode.ORDER_PAGE_SIZE_INVALID);
+        }
+        LocalDateTime now = LocalDateTime.now();
+        List<AdminClaimTodoReader.Row> rows = todoReader.read(now);
+        Comparator<AdminClaimTodoReader.Row> byRequested = Comparator.comparing(row -> row.claim().getRequestedAt());
+        if (sort == ClaimSort.REQUESTED_DESC) {
+            rows = rows.stream().sorted(byRequested.reversed()).toList();
+        } else if (sort == ClaimSort.REQUESTED_ASC) {
+            rows = rows.stream().sorted(byRequested).toList();
+        }
+        int page = Math.max(paging.getPage() - 1, 0);
+        int start = (int) Math.min((long) page * size, rows.size());
+        List<AdminClaimTodoReader.Row> slice = rows.subList(start, Math.min(start + size, rows.size()));
+        Map<Long, AdminRecordMemoDto.Memo> memos = memoService.latest(RecordMemoTarget.CLAIM,
+                slice.stream().map(row -> row.claim().getId()).toList(), operatorId);
+        return PageResponse.of(new PageImpl<>(slice.stream().map(row -> {
+            OrderClaim claim = row.claim();
+            return new AdminTransactionDto.ClaimTodo(row.kind().name(), row.kind().getLabel(), claim.getId(),
+                    claim.claimNumber(), claim.getType(), claim.getDeliveryGroup().getOrder().getOrderNumber(),
+                    claim.getDeliveryGroup().getOrder().getRecipientName(), claim.getMarketId(),
+                    claim.getDeliveryGroup().getMarketName(), productLabel(claim), claim.getRequestedAt(), row.dueAt(),
+                    AdminDuePolicy.isOverdue(row.dueAt(), now), memos.get(claim.getId()));
+        }).toList(), PageRequest.of(page, size), rows.size()));
+    }
+
+    /** 「글로우 크림 50ml」 · 교환은 「립 틴트 03호 → 05호」. */
+    private static String productLabel(OrderClaim claim) {
+        String option = claim.getOrderProduct().getOptionName();
+        String label = claim.getOrderProduct().getProductName() + (option == null || option.isBlank() ? "" : " " + option);
+        return claim.getType() == ClaimType.EXCHANGE && claim.getExchangeOptionName() != null
+                ? label + " → " + claim.getExchangeOptionName() : label;
+    }
+
+    /** 그 단계의 기한(AH-28 ②) — 기한이 없는 단계 · 이의로 멈춘 건은 null. */
+    private LocalDateTime stageDueAt(OrderClaim claim, SellerClaimListItem row) {
+        return switch (row.stage()) {
+            case COLLECT_WAIT -> claim.getCollection().getInvoiceDueAt();
+            case INSPECTION -> claim.getInspectDueAt();
+            case RESHIP -> claim.isReshipHeldByDispute() ? null : businessDayCalculator.dueAt(claim.getStageEnteredAt(),
+                    orderProperties.getException().getReshipDueBusinessDays());
+            case REJECT_HOLD -> SellerClaimQueryService.rejectHoldDueAt(row);
+            case COLLECTING, DONE, ALL -> null;
+        };
+    }
+
+    /** 낼 재발송비가 없으면 null — 소멸(VOID)한 청구도 낼 돈이 없는 것이다. */
+    private static Boolean feePaid(SellerClaimListItem row) {
+        if (row.reshipFee() == null || row.reshipFee().status() == ClaimChargeStatus.VOID) {
+            return null;
+        }
+        return row.reshipFee().status() != ClaimChargeStatus.PENDING;
+    }
 
     @Transactional(readOnly = true)
     public PageResponse<AdminTransactionDto.ClaimListItem> getClaims(Long marketId, ClaimTab tab, Set<ClaimType> types,
                                                                      ClaimReason reason, LocalDate from, LocalDate to,
                                                                      String keyword, String marketName,
                                                                      String consumerName, ClaimSort sort,
-                                                                     Long userId, boolean openOnly,
-                                                                     PagingRequest paging) {
-        PageResponse<SellerClaimListItem> page = claimQueryService.searchClaims(marketId, tab, types, reason, from, to,
-                keyword, marketName, consumerName, sort, userId, openOnly, paging);
+                                                                     Long userId, boolean openOnly, String q,
+                                                                     Long operatorId, PagingRequest paging) {
+        PageResponse<SellerClaimListItem> page = claimQueryService.searchForAdmin(marketId, tab, types, reason, from, to,
+                keyword, marketName, consumerName, sort, userId, openOnly, AdminKeywordQuery.of(q), paging);
         Map<Long, OrderClaim> claims = claimRepository.findAllById(page.getContent().stream()
                         .map(SellerClaimListItem::claimId).toList()).stream()
                 .collect(Collectors.toMap(OrderClaim::getId, Function.identity()));
         Map<Long, OneToOneInquiry> disputes = inquiryRepository.findAllById(claims.values().stream()
                         .map(OrderClaim::getDisputeInquiryId).filter(Objects::nonNull).toList()).stream()
                 .collect(Collectors.toMap(OneToOneInquiry::getId, Function.identity()));
-        LocalDate today = KstDates.today();
+        Map<Long, AdminRecordMemoDto.Memo> memos = memoService.latest(RecordMemoTarget.CLAIM, claims.keySet(), operatorId);
+        LocalDateTime now = LocalDateTime.now();
+        LocalDate today = KstDates.today(now);
         List<AdminTransactionDto.ClaimListItem> rows = page.getContent().stream().map(row -> {
             OrderClaim claim = claims.get(row.claimId());
+            LocalDateTime dueAt = claim == null ? null : stageDueAt(claim, row);
             return new AdminTransactionDto.ClaimListItem(row, claim == null ? null : claim.getDeliveryGroup().getMarketName(),
                     claim == null ? null : claim.getFeeBearer(), claim == null ? null : feeBearerLabel(claim.getFeeBearer()),
                     claim != null && claim.isFaultChangedToSeller(),
@@ -95,7 +168,8 @@ public class AdminClaimService {
                     claim == null ? null : claim.getDisputedAt(),
                     // 「경과」 영업일(46 수정계획 3-1) — 파트너 elapsedDays 와 같은 기준점 · 같은 영업일 함수(검수 기한 초과와 같다).
                     row.stageEnteredAt() == null ? 0
-                            : businessCalendar.businessDaysBetween(KstDates.toKstDate(row.stageEnteredAt()), today));
+                            : businessCalendar.businessDaysBetween(KstDates.toKstDate(row.stageEnteredAt()), today),
+                    dueAt, AdminDuePolicy.isOverdue(dueAt, now), feePaid(row), memos.get(row.claimId()));
         }).toList();
         // 같은 쪽수 정보로 다시 싼다 — 행만 어드민 열을 더한 것으로 바꾼다.
         return new PageResponse<>(rows, new PageImpl<>(rows, PageRequest.of(Math.max(page.getPageInfo().getCurrentPage() - 1, 0),
@@ -103,9 +177,12 @@ public class AdminClaimService {
     }
 
     @Transactional(readOnly = true)
-    public AdminTransactionDto.ClaimSummary getSummary(Long marketId) {
+    public AdminTransactionDto.ClaimSummary getSummary(Long marketId, Set<ClaimType> types, ClaimReason reason,
+                                                       LocalDate from, LocalDate to) {
         SellerClaimSummaryResponse base = claimQueryService.summarize(marketId);
-        return AdminTransactionDto.ClaimSummary.of(base, claimRepository.countOpenDisputes(marketId));
+        return new AdminTransactionDto.ClaimSummary(base.kpi(),
+                claimQueryService.countTabsForAdmin(marketId, types, reason, from, to), base.typeCounts(),
+                claimRepository.countOpenDisputes(marketId), todoReader.read(LocalDateTime.now()).size());
     }
 
     @Transactional(readOnly = true)
@@ -115,7 +192,8 @@ public class AdminClaimService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.CLAIM_NOT_FOUND));
         AdminTransactionDto.Dispute dispute = claim.getDisputeInquiryId() == null ? null
                 : inquiryRepository.findById(claim.getDisputeInquiryId()).map(this::toDispute).orElse(null);
-        boolean acceptable = OrderClaimService.isDisputeAcceptable(claim);
+        boolean overturnAcceptable = claimService.isOverturnDisputeAcceptable(claim);
+        boolean acceptable = overturnAcceptable || OrderClaimService.isDisputeAcceptable(claim);
         LocalDateTime now = LocalDateTime.now();
         Integer inspectOverdue = claim.getStatus() == ClaimStatus.RECEIVED && claim.getInspectDueAt() != null
                 && claim.getInspectDueAt().isBefore(now)
@@ -124,7 +202,8 @@ public class AdminClaimService {
         return new AdminTransactionDto.ClaimDetail(detail, claim.getOrderId(), claim.getDeliveryGroup().getId(),
                 claim.getDeliveryGroup().getMarketName(), claim.getFeeBearer(),
                 feeBearerLabel(claim.getFeeBearer()), acceptable,
-                acceptable ? claimService.previewDisputeRefund(claimId) : null,
+                overturnAcceptable ? Integer.valueOf(claimService.previewOverturnRefund(claim))
+                        : acceptable ? claimService.previewDisputeRefund(claimId) : null,
                 unanswered, unanswered ? claimService.previewUnansweredRefund(claimId, now) : null, dispute,
                 new AdminTransactionDto.InspectNotice(claim.getInspectNoticeCount(), claim.getLastInspectNoticeAt()),
                 inspectOverdue, legalDeadline(claim),
@@ -133,7 +212,7 @@ public class AdminClaimService {
                                 s.statusLabel(), s.confirmedAt(), isDeductedOnPass(claim)))
                         .orElse(null),
                 deductionReason(claim),
-                acceptable ? disputePreview(claimService.previewDisputeFreight(claimId)) : null,
+                acceptable && !overturnAcceptable ? disputePreview(claimService.previewDisputeFreight(claimId)) : null,
                 passedGoodsAmount(claim), refundExecutedAt(claim));
     }
 
@@ -211,9 +290,9 @@ public class AdminClaimService {
         return claim.getType() == ClaimType.RETURN && BEFORE_INSPECTION.contains(claim.getStatus());
     }
 
-    /** 미처리 이의 — 반려 보류 중이고 걸린 문의가 답변 전. 요약 {@code countOpenDisputes}와 같은 식이다. */
+    /** 미처리 이의 — 판정 전이고 걸린 문의가 답변 전. 요약 {@code countOpenDisputes}와 같은 식이다. */
     private static boolean isDisputeOpen(OrderClaim claim, OneToOneInquiry inquiry) {
-        return claim.getStatus() == ClaimStatus.REJECT_HOLD && inquiry != null && !inquiry.isAnswered();
+        return claim.isDisputeOpen() && inquiry != null && !inquiry.isAnswered();
     }
 
     private AdminTransactionDto.Dispute toDispute(OneToOneInquiry inquiry) {
@@ -233,7 +312,7 @@ public class AdminClaimService {
         OrderClaimService.DisputeAcceptance accepted = disputeAcceptor.accept(claimId, adminId, request.detail());
         claimPaymentService.cancelRequested();
         return new AdminTransactionDto.DisputeAcceptResponse(accepted.refundTaskId(),
-                AdminRefundNumber.format(accepted.refundTaskId()), accepted.amount());
+                accepted.refundTaskId() == null ? null : AdminRefundNumber.format(accepted.refundTaskId()), accepted.amount());
     }
 
     /** 탈퇴 브랜드 검수 통과(68 계획 · AH-8) — 파트너센터 검수와 같은 효과 · 이력은 운영자. */

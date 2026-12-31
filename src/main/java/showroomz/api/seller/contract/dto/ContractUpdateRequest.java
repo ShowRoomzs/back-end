@@ -8,6 +8,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import showroomz.domain.common.type.SampleFeeType;
 import showroomz.domain.contract.type.FixedFeeTrigger;
 import showroomz.domain.contract.type.SecondaryUsePeriodType;
 
@@ -80,6 +81,15 @@ public record ContractUpdateRequest(
         @Size(max = 40)
         String sampleComposition,
 
+        @Schema(description = "샘플 비용 종류(제12조 · 결정 7-111) — FREE 무료 / PAID 유료. 보내지 않으면 sampleFee 로 본다(없으면 무료)",
+                example = "PAID", nullable = true)
+        SampleFeeType sampleFeeType,
+
+        @Schema(description = "샘플 비용(원) — 배송비와 부가가치세 포함. PAID 면 1원 이상(검토 요청 때 검사). FREE · 제공 안 함이면 무시. "
+                + "인플루언서가 브랜드에 직접 보내는 돈이라 정산에 넣지 않는다", example = "30000", nullable = true)
+        @Max(100_000_000)
+        Integer sampleFee,
+
         @Schema(description = "2차 활용 범위, 최대 200자(제9조) — 비우면 계약서에 「따로 정하지 않음」. 2차 활용 불허면 저장하지 않는다(null)",
                 example = "갑의 공식 인스타그램 및 자사몰 상세페이지", nullable = true)
         @Size(max = 200)
@@ -102,7 +112,7 @@ public record ContractUpdateRequest(
                                  Boolean brandPreReview, String note, List<Item> items, Long proposalSendId) {
         this(version, creatorId, title, groupBuyStartAt, groupBuyEndAt, fixedFeeAmount, fixedFeeTrigger, fixedFeeNoticeAgreed,
                 contentFeedCount, contentReelsCount, contentStoryCount, contentDueDate, secondaryUseAllowed, secondaryUsePeriodType,
-                secondaryUseMonths, brandPreReview, note, null, null, null, null, items, proposalSendId);
+                secondaryUseMonths, brandPreReview, note, null, null, null, null, null, null, items, proposalSendId);
     }
 
     /** 가져오기 근거 없이 저장(기존 호출부). */
@@ -113,7 +123,7 @@ public record ContractUpdateRequest(
                                  Boolean brandPreReview, String note, List<Item> items) {
         this(version, creatorId, title, groupBuyStartAt, groupBuyEndAt, fixedFeeAmount, fixedFeeTrigger, fixedFeeNoticeAgreed,
                 contentFeedCount, contentReelsCount, contentStoryCount, contentDueDate, secondaryUseAllowed, secondaryUsePeriodType,
-                secondaryUseMonths, brandPreReview, note, null, null, null, null, items, null);
+                secondaryUseMonths, brandPreReview, note, null, null, null, null, null, null, items, null);
     }
 
     @Schema(description = "계약 상품 항목")

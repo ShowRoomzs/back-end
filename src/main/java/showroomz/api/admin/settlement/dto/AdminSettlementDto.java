@@ -102,7 +102,10 @@ public final class AdminSettlementDto {
             @Schema(description = "탭 숫자 — ALL · REVIEWING · ADJUSTING · PAYOUT_FAILED · EVIDENCE · CASH_RECEIPT_OVERDUE · CLAWBACK",
                     example = "{\"ALL\": 12, \"REVIEWING\": 3, \"ADJUSTING\": 1, \"PAYOUT_FAILED\": 1, \"EVIDENCE\": 0, \"CASH_RECEIPT_OVERDUE\": 0, \"CLAWBACK\": 0}")
             Map<String, Long> tabCounts,
-            @Schema(description = "GNB 배지 = 운영자 조치만 — 지급 실패 + 차감 미회수 + 증빙 확인 대기 · 발행 대기. 조정 협의 · 주민번호 미등록 · 현금영수증 미제출은 세지 않는다",
+            @Schema(description = "첫 화면 글자 줄의 숫자(68 계획 · AI-24) — TODO 처리할 일 · UPCOMING 지급할 정산 · PAID 지급 내역 · CLAWBACK 지급 뒤 환불. "
+                    + "marketId 로 좁히면 함께 바뀐다", example = "{\"TODO\": 7, \"UPCOMING\": 5, \"PAID\": 8, \"CLAWBACK\": 3}")
+            Map<String, Long> viewCounts,
+            @Schema(description = "GNB 배지 = 전체 「처리할 일」 건수(홈 할 일과 같은 집합) — marketId 와 관계없이 전체",
                     example = "1") long gnbBadge) {
     }
 
@@ -374,7 +377,18 @@ public final class AdminSettlementDto {
                               @Schema(description = "확인 처리자 이름(어-23) — 확인 전 · 시스템 처리면 null", nullable = true)
                               String verifiedByName,
                               @Schema(description = "현금영수증 미제출(1222 S-4) — 제출 기한(dueDate)이 지나도록 한 번도 올리지 않았다. statusLabel 도 "
-                                      + "「미제출」 · status 는 PENDING_INPUT 그대로") boolean submitOverdue) {
+                                      + "「미제출」 · status 는 PENDING_INPUT 그대로") boolean submitOverdue,
+                              @Schema(description = "운영자가 현금영수증을 마지막으로 요청한 시각(68 계획 · AI-27) — 없으면 null", nullable = true)
+                              LocalDateTime receiptRequestedAt,
+                              @Schema(description = "수정세금계산서만(68 계획 · AI-25) — 처음 세금계산서와 환불", nullable = true) CreditBasis creditBasis) {
+    }
+
+    @Schema(name = "AdminSettlementCreditBasis", description = "수정세금계산서를 홈택스에서 발행할 때 적는 값 — 사유 「공급가액 변동」 · 작성일자 = 환불한 날 · 비고 = 처음 작성일")
+    public record CreditBasis(@Schema(description = "처음 세금계산서 승인번호 — 발행에 필요해 가리지 않는다", nullable = true) String originalApprovalNumber,
+                              @Schema(description = "처음 세금계산서 작성일 — 아직 등록하지 않았으면 null", nullable = true) LocalDate originalIssuedDate,
+                              @Schema(example = "CLW-0002") String clawbackNumber,
+                              @Schema(description = "환불한 날 = 수정세금계산서 작성일자") LocalDate refundedOn,
+                              @Schema(description = "환불 금액") long refundAmount) {
     }
 
     @Schema(name = "AdminSettlementTaxRecipient", description = "세금계산서 공급받는자 — 인플루언서 건은 공구 브랜드 가입 정보, 브랜드 건은 운영사(company.*)")
@@ -388,7 +402,8 @@ public final class AdminSettlementDto {
     }
 
     @Schema(name = "AdminSettlementTaxDocumentActions")
-    public record TaxDocumentActions(boolean canVerify, boolean canRegister) {
+    public record TaxDocumentActions(boolean canVerify, boolean canRegister,
+                                     @Schema(description = "[현금영수증 요청] — 제출 기한이 지났는데 한 번도 올리지 않았다") boolean canRequestReceipt) {
     }
 
     @Schema(name = "AdminSettlementFixedFee")

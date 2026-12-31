@@ -13,6 +13,7 @@ public enum ErrorCode {
     INTERNAL_SERVER_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_SERVER_ERROR", "일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주세요."),
     INVALID_INPUT_VALUE(HttpStatus.BAD_REQUEST, "INVALID_INPUT", "입력값이 올바르지 않습니다."),
     NOT_FOUND(HttpStatus.NOT_FOUND, "NOT_FOUND", "Resource not found"),
+    TOO_MANY_REQUESTS(HttpStatus.TOO_MANY_REQUESTS, "TOO_MANY_REQUESTS", "요청이 너무 많아요. 잠시 후 다시 시도해 주세요."),
     NOT_FOUND_DATA(HttpStatus.NOT_FOUND, "NOT_FOUND_DATA", "데이터를 찾을 수 없습니다."),
 
     /* * 2. 소셜 로그인 (Social Login)
@@ -103,7 +104,7 @@ public enum ErrorCode {
 
     /* * 7. 이미지 (Image)
      */
-    INVALID_IMAGE_TYPE(HttpStatus.BAD_REQUEST, "INVALID_INPUT", "유효하지 않은 이미지 타입입니다. (PROFILE, REVIEW, INQUIRY, POST, PRODUCT, MARKET, CATEGORY, SIGNUP_DOCUMENT, CREATOR_DOCUMENT, CHANGE_REQUEST_DOCUMENT, SHOWROOM_PROFILE)"),
+    INVALID_IMAGE_TYPE(HttpStatus.BAD_REQUEST, "INVALID_INPUT", "유효하지 않은 이미지 타입입니다. (PROFILE, REVIEW, INQUIRY, POST, PRODUCT, MARKET, CATEGORY, SIGNUP_DOCUMENT, CREATOR_DOCUMENT, CHANGE_REQUEST_DOCUMENT, SHOWROOM_PROFILE, NOTICE)"),
     EMPTY_FILE_EXCEPTION(HttpStatus.BAD_REQUEST, "EMPTY_FILE", "업로드할 파일이 존재하지 않습니다."),
     INVALID_FILE_EXTENSION(HttpStatus.BAD_REQUEST, "INVALID_FILE_TYPE", "지원하지 않는 이미지 형식입니다"),
     FILE_SIZE_EXCEEDED(HttpStatus.PAYLOAD_TOO_LARGE, "FILE_SIZE_EXCEEDED", "이미지 용량은 최대 20MB까지 등록 가능합니다."),
@@ -269,8 +270,6 @@ public enum ErrorCode {
     PROPOSAL_VALIDATION_FAILED(HttpStatus.BAD_REQUEST, "PROPOSAL_VALIDATION_FAILED", "고칠 곳이 있어요."),
     PROPOSAL_NOTE_CONTACT_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "PROPOSAL_NOTE_CONTACT_NOT_ALLOWED", "연락처는 담당자 칸에 적어 주세요."),
     PROPOSAL_VERSION_CONFLICT(HttpStatus.CONFLICT, "PROPOSAL_VERSION_CONFLICT", "다른 곳에서 먼저 고쳤어요. 새로 불러와 주세요."),
-    PROPOSAL_BRAND_INTRO_CHANGED(HttpStatus.CONFLICT, "PROPOSAL_BRAND_INTRO_CHANGED", "프로필에서 소개가 바뀌었어요. 새로 불러올까요?"),
-    PROPOSAL_PERIOD_NOT_SENDABLE(HttpStatus.CONFLICT, "PROPOSAL_PERIOD_NOT_SENDABLE", "지금은 보낼 수 없는 공구 기간이에요."),
     PROPOSAL_ITEMS_INVALID(HttpStatus.CONFLICT, "PROPOSAL_ITEMS_INVALID", "상품을 고쳐야 보낼 수 있어요."),
     PROPOSAL_ALREADY_PENDING(HttpStatus.CONFLICT, "PROPOSAL_ALREADY_PENDING", "이 제안서의 답을 기다리는 중이에요."),
     PROPOSAL_SEND_NOT_FOUND(HttpStatus.NOT_FOUND, "PROPOSAL_SEND_NOT_FOUND", "보낸 제안을 찾을 수 없습니다."),
@@ -280,9 +279,13 @@ public enum ErrorCode {
     PROPOSAL_INVITE_CLOSED(HttpStatus.CONFLICT, "PROPOSAL_INVITE_CLOSED", "더 이상 답할 수 없는 제안이에요."),
     /** 공용 링크를 닫은 제안서 — [새 링크 만들기]로만 다시 연다(68 계획 · AK-52). */
     PROPOSAL_PUBLIC_LINK_CLOSED(HttpStatus.CONFLICT, "PROPOSAL_PUBLIC_LINK_CLOSED", "공용 링크를 닫았어요. 새 링크를 만들어 주세요."),
-    PROPOSAL_INVITE_CLAIMED(HttpStatus.CONFLICT, "PROPOSAL_INVITE_CLAIMED", "다른 분이 이미 쓴 링크예요."),
+    /** 연락처 받기가 꺼져 있음 · 쇼룸 판매 제안(69 계획 3-9). */
+    PROPOSAL_CONTACT_CLOSED(HttpStatus.CONFLICT, "PROPOSAL_CONTACT_CLOSED", "지금은 연락처를 받지 않아요."),
+    PROPOSAL_CONTACT_NOT_FOUND(HttpStatus.NOT_FOUND, "PROPOSAL_CONTACT_NOT_FOUND", "연락처를 찾을 수 없습니다."),
     PROPOSAL_PDF_GENERATION_FAILED(HttpStatus.SERVICE_UNAVAILABLE, "PROPOSAL_PDF_GENERATION_FAILED", "제안서 PDF 를 만들지 못했어요. 잠시 뒤 다시 받아 주세요."),
     PROPOSAL_IMPORT_NOT_ALLOWED(HttpStatus.CONFLICT, "PROPOSAL_IMPORT_NOT_ALLOWED", "수락한 제안만 계약으로 가져올 수 있어요."),
+    /** 공구 전용 링크로 파는 제안은 쇼룸에서 계약하지 않는다(AK-83). */
+    PROPOSAL_CONTRACT_NOT_ALLOWED(HttpStatus.CONFLICT, "PROPOSAL_CONTRACT_NOT_ALLOWED", "공구 전용 링크로 판매하는 제안은 계약을 만들지 않아요."),
     CONNECTION_NOT_CONNECTED(HttpStatus.CONFLICT, "CONNECTION_NOT_CONNECTED", "연결된 상대에게만 대화방으로 보낼 수 있어요."),
 
     /* * 18. 소통 스레드 (Message)
@@ -292,6 +295,13 @@ public enum ErrorCode {
     THREAD_DORMANT(HttpStatus.CONFLICT, "THREAD_DORMANT", "연결이 해제된 스레드입니다. 열람만 가능합니다."),
     THREAD_READ_ONLY(HttpStatus.CONFLICT, "THREAD_READ_ONLY", "탈퇴한 회원의 채널에는 메시지를 보낼 수 없습니다."),
     MESSAGE_CARD_NOT_FOUND(HttpStatus.NOT_FOUND, "MESSAGE_CARD_NOT_FOUND", "요청 카드를 찾을 수 없습니다."),
+    /** 요청 이름과 맞지 않거나 그 회원의 것이 아닌 대상(68 계획 AJ-51 ②). */
+    MESSAGE_REQUEST_TARGET_INVALID(HttpStatus.BAD_REQUEST, "MESSAGE_REQUEST_TARGET_INVALID", "요청 대상을 확인할 수 없습니다."),
+    MESSAGE_REPLY_TARGET_INVALID(HttpStatus.BAD_REQUEST, "MESSAGE_REPLY_TARGET_INVALID", "답할 수 있는 요청이 아닙니다."),
+    /** 다른 운영자가 먼저 답한 요청 — 그 답변 · 운영자 · 시각을 함께 내린다(68 계획 AJ-51 ③). */
+    MESSAGE_REQUEST_ALREADY_ANSWERED(HttpStatus.CONFLICT, "MESSAGE_REQUEST_ALREADY_ANSWERED", "이미 답변한 요청입니다."),
+    THREAD_NOTHING_TO_CONFIRM(HttpStatus.CONFLICT, "THREAD_NOTHING_TO_CONFIRM", "확인할 메시지가 없습니다."),
+    THREAD_CONFIRM_NOT_FOUND(HttpStatus.CONFLICT, "THREAD_CONFIRM_NOT_FOUND", "취소할 확인 완료가 없습니다."),
     MESSAGE_EMPTY(HttpStatus.BAD_REQUEST, "MESSAGE_EMPTY", "메시지 내용 또는 첨부 중 하나는 필요합니다."),
     ATTACHMENT_COUNT_EXCEEDED(HttpStatus.BAD_REQUEST, "ATTACHMENT_COUNT_EXCEEDED", "첨부는 메시지 1건당 최대 20개까지 가능합니다."),
     ATTACHMENT_SIZE_EXCEEDED(HttpStatus.BAD_REQUEST, "ATTACHMENT_SIZE_EXCEEDED", "첨부 총 용량은 메시지 1건당 500MB를 초과할 수 없습니다."),
@@ -519,7 +529,12 @@ public enum ErrorCode {
     ADMIN_RECORD_MEMO_TARGET_NOT_FOUND(HttpStatus.NOT_FOUND, "ADMIN_RECORD_MEMO_TARGET_NOT_FOUND", "메모를 남길 기록을 찾을 수 없어요."),
     /** 반려 이의가 붙은 1:1 문의는 판정 API 로만 답한다(68 계획 · AJ-24). */
     TERMS_VERSION_CANCEL_NOT_ALLOWED(HttpStatus.CONFLICT, "TERMS_VERSION_CANCEL_NOT_ALLOWED", "시행일 전의 시행 예정 버전만 등록을 취소할 수 있어요."),
+    INQUIRY_CONTENT_CHANGED(HttpStatus.CONFLICT, "INQUIRY_CONTENT_CHANGED", "소비자가 문의를 고쳤습니다. 다시 읽고 답변해 주세요."),
+    INQUIRY_DELETED_BY_USER(HttpStatus.NOT_FOUND, "INQUIRY_DELETED_BY_USER", "소비자가 문의를 지웠습니다."),
+    PRODUCT_INQUIRY_DELETED_BY_USER(HttpStatus.NOT_FOUND, "PRODUCT_INQUIRY_DELETED_BY_USER", "소비자가 이미 지운 문의입니다."),
     INQUIRY_ANSWER_VIA_DISPUTE(HttpStatus.CONFLICT, "INQUIRY_ANSWER_VIA_DISPUTE", "반려 이의 문의는 반품·교환 화면에서 받아들이기 · 반려 유지로 답해 주세요."),
+    /** 이의가 걸린 반려 상품의 재발송(68 계획 · AH-26) — 판정이 끝나면 풀린다. */
+    CLAIM_RESHIP_HELD_BY_DISPUTE(HttpStatus.CONFLICT, "CLAIM_RESHIP_HELD_BY_DISPUTE", "이의를 확인하고 있어 지금은 보낼 수 없어요."),
     CLAIM_DISPUTE_CLOSED(HttpStatus.CONFLICT, "CLAIM_DISPUTE_CLOSED", "이의에 대한 답변이 끝난 요청이에요. 같은 요청에는 이의를 한 번만 낼 수 있어요."),
 
     // 정산 관리(44 어드민 정산관리 설계서 9-2 — 44 시리즈 공통 표)

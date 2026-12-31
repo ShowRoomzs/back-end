@@ -15,6 +15,8 @@ import showroomz.api.app.auth.entity.UserPrincipal;
 import showroomz.global.dto.PageResponse;
 import showroomz.global.dto.PagingRequest;
 
+import java.time.LocalDate;
+
 import static showroomz.api.admin.transaction.docs.AdminTransactionDocsExamples.*;
 
 @Tag(name = "Admin - Refund", description = "관리자 환불 관리 API")
@@ -66,6 +68,21 @@ public interface AdminRefundControllerDocs {
             | 결제 | `paymentLabel` — 「카드 · 원래 부분」 · 「간편결제 · 추가」. `paymentKind` = `ORIGINAL` 원래 결제 · `ADDITIONAL` 추가 결제(재발송비) |
             | 상태 | `statusLabel` + `statusNote`(「편입 10.09 14:20 · 김운영」 · 실패 사유 · 「집행 김운영 · 재확인」) |
             | 버튼 | `executable` [집행]/[재시도] · `voidable` [철회] · `manuallyCompletable` [수동 완료 기록] |
+
+            ## 묶음 조회 `view`(개발전달 1229 · AH-30)
+            `view` 나 `q` 를 보내면 **묶음 조회**로 바뀝니다. 이때 `tab` · `keyword` · `days` · `userId` 는 보지 않습니다. 둘 다 없으면 위의 옛 탭 조회 그대로입니다.
+
+            | `view` | 내용 | 순서 |
+            |---|---|---|
+            | `TODO` 처리할 일 | `todoKind` = `EXECUTE` 환불하기 · `RETRY` 다시 보내기 · `TRANSFER` 계좌로 보내기 | 기한(`dueAt`) 가까운 순 |
+            | `WAITING` 기다리는 중 | `PG_CHECKING` PG 결과 확인 중 · `ACCOUNT_WAITING` 계좌 등록 전 | 위와 같음 |
+            | `DONE` 환불 완료 · `REJECTED` 환불 거절 | `processedAt` · `processedByName`(「자동」 또는 운영자) · 거절이면 `rejection` | `sort` |
+            | `ALL` 전체 | 끝나지 않은 환불이 위, 그다음 처리한 순 | `sort` |
+
+            - 곧 자동으로 나갈 환불(커밋 직후 집행)은 `TODO` · `WAITING` 에 없고 `todoKind` 도 null 입니다.
+            - `route`(사유) · `marketId`(브랜드)는 모든 묶음에 걸립니다.
+            - `from` · `to`(처리한 날 · KST · 비우면 최근 1개월)는 **끝난 환불에만** 걸립니다. 끝나지 않은 환불은 언제 생겼든 나옵니다.
+            - `q` 한 칸 검색 — 환불번호 · 접수번호 · 주문번호 · PG 거래번호 · PG 취소 번호 · 소비자 이름 · 연락처 뒤 4자리. 두 글자부터 찾습니다. **묶음 · 조건 · 기간을 모두 무시하고 전체에서** 찾습니다.
             """)
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "환불 목록과 페이지 정보",
@@ -85,6 +102,9 @@ public interface AdminRefundControllerDocs {
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_FORBIDDEN)))
     })
     ResponseEntity<PageResponse<AdminTransactionDto.RefundItem>> getRefunds(
+            @Parameter(hidden = true) UserPrincipal principal,
+            @Parameter(description = "묶음 — TODO · WAITING · DONE · REJECTED · ALL. 보내면 묶음 조회로 바뀐다", example = "TODO")
+            AdminTransactionDto.RefundView view,
             @Parameter(description = "탭 — PENDING(기본) · FAILED · DONE", example = "PENDING") AdminTransactionDto.RefundTab tab,
             @Parameter(description = "경로 — CANCEL · RETURN · RETURN_SHIPMENT · EXCHANGE · OPERATOR. 없으면 전체", example = "OPERATOR")
             AdminTransactionDto.RefundRoute route,
@@ -92,6 +112,10 @@ public interface AdminRefundControllerDocs {
             @Parameter(description = "정렬 — LATEST(기본) · AMOUNT_DESC", example = "LATEST") AdminTransactionDto.RefundSort sort,
             @Parameter(description = "[완료 탭] 집행 시각 기준 최근 N일 — 기본 30 · 1 미만은 1. 다른 탭에서는 무시", example = "30") Integer days,
             @Parameter(description = "주문한 소비자 ID — 소비자 상세에서 넘어온 진입(선택)", example = "88231") Long userId,
+            @Parameter(description = "[묶음 조회] 브랜드(마켓) ID", example = "12") Long marketId,
+            @Parameter(description = "[묶음 조회] 처리한 날 시작(KST) — 비우면 끝에서 1개월 전", example = "2026-12-01") LocalDate from,
+            @Parameter(description = "[묶음 조회] 처리한 날 끝(KST) — 비우면 오늘", example = "2026-12-31") LocalDate to,
+            @Parameter(description = "[묶음 조회] 한 칸 검색 — 보내면 다른 조건을 모두 무시한다", example = "민지선") String q,
             PagingRequest pagingRequest);
 
     @Operation(summary = "환불 요약", description = """
@@ -106,7 +130,10 @@ public interface AdminRefundControllerDocs {
             | `tabs.DONE` | 최근 `days`일(집행 시각) 완료 건수 · 합계 · `days` · `byOrigin`(`PG_AUTO` · `OPERATOR` 출처별 건수) |
             | `badge` | 사이드바 배지 = 집행 대기 + 실패 |
 
-            목록과 **같은 `days`**를 보내야 완료 탭 숫자 = 목록 건수입니다. 경로 · 검색은 받지 않습니다(탭 숫자는 전체 기준).
+            목록과 **같은 `days`**를 보내야 완료 탭 숫자 = 목록 건수입니다. `tabs` 는 전체 기준입니다.
+
+            **묶음 숫자** — `viewCounts` 는 목록 `view` 와 같은 조건(`route` · `marketId` · `from` · `to` · `q`)을 반영합니다.
+            `todoCount` 는 조건과 상관없는 처리할 일 전체 건수로, **왼쪽 메뉴 숫자 = 홈의 환불 할 일 합**입니다. PG 결과를 기다리는 건과 계좌 등록 전인 건은 세지 않습니다.
             """)
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "탭별 건수 · 합계 · 배지",
@@ -116,7 +143,12 @@ public interface AdminRefundControllerDocs {
             @ApiResponse(responseCode = "403", description = "관리자 권한 없음", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     ResponseEntity<AdminTransactionDto.RefundSummary> getSummary(
-            @Parameter(description = "완료 탭 조회 기간(일) — 목록 `days`와 같은 값 · 기본 30 · 1 미만은 1", example = "30") Integer days);
+            @Parameter(description = "완료 탭 조회 기간(일) — 목록 `days`와 같은 값 · 기본 30 · 1 미만은 1", example = "30") Integer days,
+            @Parameter(description = "[`viewCounts`] 사유 묶음", example = "RETURN") AdminTransactionDto.RefundRoute route,
+            @Parameter(description = "[`viewCounts`] 브랜드(마켓) ID", example = "12") Long marketId,
+            @Parameter(description = "[`viewCounts`] 처리한 날 시작(KST)", example = "2026-12-01") LocalDate from,
+            @Parameter(description = "[`viewCounts`] 처리한 날 끝(KST)", example = "2026-12-31") LocalDate to,
+            @Parameter(description = "[`viewCounts`] 한 칸 검색", example = "민지선") String q);
 
     @Operation(summary = "환불 상세 (06c M1 · M2)", description = """
             집행 재확인(M1) · 재시도(M2) 다이얼로그가 보는 값 전부입니다. **소멸(`VOID`) 건도 돌려줍니다**(주문 상세에서 링크로 올 수 있다).
@@ -165,7 +197,7 @@ public interface AdminRefundControllerDocs {
             - `DISPUTE_ACCEPTED` 반려 이의 인용
             - `INSPECTION_UNANSWERED` 검수 무응답
 
-            **효과** — 큐 행이 `VOID`(「취소됨」)가 되어 어느 탭에도 없게 됩니다(상세 · 주문 상세에서만). 사유는 이력 「운영자 사유 환불 편입 철회」에 남습니다.
+            **효과** — 큐 행이 `VOID`(「환불 거절」)가 되어 옛 `tab` 목록에서는 빠지고, 묶음 조회의 `REJECTED` · `ALL` 과 상세 · 주문 상세에 거절 사유 · 사람 · 때와 함께 남습니다. 사유는 이력 「운영자 사유 환불 편입 철회」에 남습니다.
             금액을 고치려면 철회한 뒤 06a 에서 다시 편입합니다.
             """)
     @ApiResponses({

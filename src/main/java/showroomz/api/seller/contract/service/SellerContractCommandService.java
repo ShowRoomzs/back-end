@@ -16,6 +16,7 @@ import showroomz.api.seller.contract.dto.ContractUpdateRequest;
 import showroomz.api.seller.contract.dto.ContractValidationResponse;
 import showroomz.domain.connection.entity.Connection;
 import showroomz.domain.connection.repository.ConnectionRepository;
+import showroomz.domain.common.type.SampleFeeType;
 import showroomz.domain.contract.entity.Contract;
 import showroomz.domain.contract.entity.ContractClauseVersion;
 import showroomz.domain.contract.entity.ContractItem;
@@ -130,7 +131,7 @@ public class SellerContractCommandService {
         Contract contract = contractRepository.save(Contract.createDraft(market, creator, connection));
         historyRecorder.recordBySeller(contract, ContractEventType.CREATED, null, LocalDateTime.now());
         if (imported != null) {
-            ContractUpdateRequest values = proposalImporter.toValues(imported, LocalDateTime.now()).values();
+            ContractUpdateRequest values = proposalImporter.toValues(imported).values();
             applyTerms(contract, values);
             contract.replaceItems(buildItems(contract, market, values.items()));
             contract.markImportedFrom(imported.send().getId());
@@ -211,14 +212,14 @@ public class SellerContractCommandService {
     public showroomz.api.seller.contract.dto.ContractProposalImportResponse previewProposalImport(String sellerEmail, Long proposalSendId) {
         Market market = accessGuard.resolveMarket(sellerEmail);
         ContractProposalImporter.Importable in = proposalImporter.require(market, proposalSendId);
-        ContractProposalImporter.Imported imported = proposalImporter.toValues(in, LocalDateTime.now());
+        ContractProposalImporter.Imported imported = proposalImporter.toValues(in);
         Contract draft = Contract.createDraft(market, in.connection().getCreator(), in.connection());
         applyTerms(draft, imported.values());
         draft.replaceItems(buildItems(draft, market, imported.values().items()));
         List<ContractViolation> violations = contractValidator.validate(draft, market.getId(), LocalDateTime.now()).violations().stream()
                 .filter(v -> v.kind() != showroomz.domain.contract.type.ContractViolationKind.REQUIRED).toList();
         return new showroomz.api.seller.contract.dto.ContractProposalImportResponse(in.send().getId(), in.send().getCreatorId(),
-                in.connection().getCreator().getShowroomName(), imported.values(), imported.periodClearedReason(), violations);
+                in.connection().getCreator().getShowroomName(), imported.values(), imported.proposalPeriodText(), violations);
     }
 
     /** 상태를 바꾸지 않고 하드·경고 판정만 돌려준다(설계서 2-4). */
@@ -520,7 +521,7 @@ public class SellerContractCommandService {
                 source.getBrandPreReview(),
                 source.getNote());
         copy.updateAgreementTerms(source.getPostRetentionDays(), source.getSampleProvided(),
-                source.getSampleComposition(), source.getSecondaryUseScope());
+                source.getSampleComposition(), source.getSampleFee(), source.getSecondaryUseScope());
         copy.markDuplicatedFrom(source.getId());
 
         List<ContractItem> copiedItems = new ArrayList<>();
@@ -632,6 +633,7 @@ public class SellerContractCommandService {
                 request.postRetentionDays(),
                 request.sampleProvided(),
                 trimToNull(request.sampleComposition()),
+                SampleFeeType.feeToStore(request.sampleFeeType(), request.sampleFee()),
                 trimToNull(request.secondaryUseScope()));
     }
 

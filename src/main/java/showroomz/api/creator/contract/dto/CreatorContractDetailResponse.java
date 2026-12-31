@@ -3,6 +3,7 @@ package showroomz.api.creator.contract.dto;
 import showroomz.api.common.sanction.SanctionHoldView;
 import io.swagger.v3.oas.annotations.media.Schema;
 import showroomz.api.creator.contract.type.CreatorSettlementTiming;
+import showroomz.domain.common.type.SampleFeeType;
 import showroomz.domain.contract.type.ContractActorType;
 import showroomz.domain.contract.type.ContractDocumentType;
 import showroomz.domain.contract.type.ContractEventType;
@@ -224,6 +225,8 @@ public record CreatorContractDetailResponse(
             @Schema(description = "게시 유지 기간(일) — 30 · 60 · 90(계약서 제8조③). 배포 전 계약은 null", example = "30", nullable = true) Integer postRetentionDays,
             @Schema(description = "샘플 제공 여부(제12조) — 배포 전 계약은 null", example = "true", nullable = true) Boolean sampleProvided,
             @Schema(description = "샘플 구성 — 비어 있으면 「따로 정하지 않음」 · 제공 안 함이면 null", nullable = true) String sampleComposition,
+            @Schema(description = "샘플 비용 종류 — FREE 무료 · PAID 유료 · 제공 안 함이면 null", example = "PAID", nullable = true) SampleFeeType sampleFeeType,
+            @Schema(description = "샘플 비용(원, 배송비와 부가가치세 포함) — 무료 0 · 제공 안 함이면 null. 정산에서 빼지 않는다", example = "30000", nullable = true) Integer sampleFee,
             @Schema(description = "의무가 살아 있는지 — 종결 3종이면 false. "
                     + "카드는 남기되 「효력 없음」으로 표기한다(§27-6)", example = "true")
             boolean obligationAlive

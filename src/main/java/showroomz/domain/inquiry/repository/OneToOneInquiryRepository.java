@@ -1,5 +1,8 @@
 package showroomz.domain.inquiry.repository;
 
+import org.springframework.data.repository.query.Param;
+import org.springframework.data.jpa.repository.Lock;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -15,6 +18,11 @@ import java.util.Optional;
 public interface OneToOneInquiryRepository extends JpaRepository<OneToOneInquiry, Long> {
 
     long countByUser_Id(Long userId);
+
+    /** 답변 등록 · 소비자의 수정 · 삭제가 겹치지 않게 행을 잠근다(68 계획 · AJ-29). */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT i FROM OneToOneInquiry i WHERE i.id = :id")
+    Optional<OneToOneInquiry> findByIdForUpdate(@Param("id") Long id);
 
     /** 어드민 주문 상세 「문의 N건」 — 이 주문을 가리키는 1:1 문의(37 설계서 8절 #11). */
     long countByOrderId(Long orderId);

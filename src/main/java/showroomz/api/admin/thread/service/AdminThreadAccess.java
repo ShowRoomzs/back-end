@@ -97,6 +97,11 @@ public class AdminThreadAccess {
         return operators.operatorName(operatorId);
     }
 
+    /** 표시용 이름 — 막지 않는다(지워진 계정이면 「운영자」). */
+    public String nameOf(Long operatorId) {
+        return operatorId == null ? null : operators.namesOf(java.util.List.of(operatorId)).get(operatorId);
+    }
+
     public static AdminChannelTab tabOf(MessageThread thread) {
         return AdminChannelTab.of(thread.getConnection().getType());
     }

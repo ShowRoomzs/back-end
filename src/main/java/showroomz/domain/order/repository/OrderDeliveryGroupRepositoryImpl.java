@@ -14,16 +14,20 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
+import showroomz.domain.common.AdminKeywordQuery;
 import showroomz.domain.contract.entity.QContract;
 import showroomz.domain.groupbuy.entity.QGroupBuy;
 import showroomz.domain.order.entity.QOrder;
 import showroomz.domain.order.entity.QOrderCancelRequest;
 import showroomz.domain.order.entity.QOrderDeliveryGroup;
 import showroomz.domain.order.entity.QOrderProduct;
+import showroomz.domain.order.entity.QOrderShipment;
 import showroomz.domain.order.type.CancelRequestStatus;
 import showroomz.domain.order.type.AdminOrderSearchType;
 import showroomz.domain.order.type.AdminOrderSort;
 import showroomz.domain.order.type.FulfillmentStatus;
+import showroomz.domain.order.type.OrderCancelType;
+import showroomz.domain.order.type.OrderProductStatus;
 import showroomz.domain.order.type.TrackingAlert;
 import showroomz.domain.payment.entity.QPayment;
 
@@ -142,15 +146,27 @@ public class OrderDeliveryGroupRepositoryImpl implements OrderDeliveryGroupRepos
         QOrder o = QOrder.order;
         NumberExpression<Long> orders = o.id.countDistinct();
         Map<TrackingAlert, Long> counts = new EnumMap<>(TrackingAlert.class);
-        queryFactory.select(g.trackingAlert, orders).from(g).join(g.order, o)
-                .where(adminWhere(condition, g, o), g.trackingAlert.isNotNull()).groupBy(g.trackingAlert).fetch()
-                .forEach(row -> counts.put(row.get(g.trackingAlert), row.get(orders)));
+        // 하위주문 칸과 송장 칸(AH-15 7번) 어느 쪽이든 — 목록 필터와 같은 조건이라 유형마다 한 번씩 센다.
+        for (TrackingAlert alert : TrackingAlert.values()) {
+            Long count = queryFactory.select(orders).from(g).join(g.order, o)
+                    .where(adminWhere(condition, g, o), alertIs(g, alert)).fetchOne();
+            if (count != null && count > 0) {
+                counts.put(alert, count);
+            }
+        }
         return counts;
     }
 
     private BooleanBuilder adminWhere(AdminOrderSearchCondition condition, QOrderDeliveryGroup g, QOrder o) {
         QOrderCancelRequest r = QOrderCancelRequest.orderCancelRequest;
         BooleanBuilder where = new BooleanBuilder().and(o.paidAt.isNotNull());
+        if (condition.oneBox() != null) {
+            // 한 칸 검색 — 기간 · 탭 · 조건을 무시하고 전체에서 찾는다(68 계획 · AH-21 ①).
+            return where.and(oneBox(condition.oneBox(), g, o));
+        }
+        if (condition.cancelType() != null) {
+            where.and(cancelledBy(g, condition.cancelType()));
+        }
         if (condition.marketId() != null) {
             where.and(g.market.id.eq(condition.marketId()));
         }
@@ -169,7 +185,7 @@ public class OrderDeliveryGroupRepositoryImpl implements OrderDeliveryGroupRepos
                     .where(p.paymentId.eq(o.paidPaymentId).and(p.method.eq(condition.paymentMethod()))).exists());
         }
         if (condition.trackingAlert() != null) {
-            where.and(g.trackingAlert.eq(condition.trackingAlert()));
+            where.and(alertIs(g, condition.trackingAlert()));
         }
         if (condition.status() != null) {
             where.and(g.fulfillmentStatus.eq(condition.status()));
@@ -190,8 +206,14 @@ public class OrderDeliveryGroupRepositoryImpl implements OrderDeliveryGroupRepos
         }
         switch (condition.tab()) {
             // 반송 완료가 감지된 건은 상태가 RETURNING 에 머물러도 이상이 아니다 — 환불로 종결된다(06d 와 같은 조건).
-            case DELIVERY_ISSUE -> where.and(g.trackingAlert.isNotNull()
-                    .or(g.fulfillmentStatus.eq(FulfillmentStatus.RETURNING).and(g.returnCompletedAt.isNull())));
+            case DELIVERY_ISSUE -> {
+                where.and(g.trackingAlert.isNotNull()
+                        .or(g.fulfillmentStatus.eq(FulfillmentStatus.RETURNING).and(g.returnCompletedAt.isNull()))
+                        .or(liveShipment(g, s -> s.trackingAlert.isNotNull().or(s.returnDetectedAt.isNotNull()))));
+                if (!condition.movedGroupIds().isEmpty()) {
+                    where.and(g.id.notIn(condition.movedGroupIds()));
+                }
+            }
             case CANCEL -> where.and(g.fulfillmentStatus.eq(FulfillmentStatus.CANCELLED)
                     .or(JPAExpressions.selectOne().from(r)
                             .where(r.deliveryGroup.eq(g).and(r.status.eq(CancelRequestStatus.PENDING))).exists()));
@@ -204,6 +226,31 @@ public class OrderDeliveryGroupRepositoryImpl implements OrderDeliveryGroupRepos
         return where;
     }
 
+    /** 그 경로로 취소된 하위주문 — 전부 취소는 하위주문의 값, 일부만 취소된 것은 항목의 값이다. */
+    private static BooleanExpression cancelledBy(QOrderDeliveryGroup g, OrderCancelType type) {
+        QOrderProduct p = new QOrderProduct("cancelledItem");
+        return g.cancelType.eq(type).or(JPAExpressions.selectOne().from(p)
+                .where(p.deliveryGroup.eq(g), p.cancelType.eq(type)).exists());
+    }
+
+    /** 한 칸 검색(AH-21 ①) — 주문번호 · 하위주문번호 · 받는 사람 · 연락처 뒤 4자리 · 송장번호 · PG 거래번호. 한 글자면 0건. */
+    private static BooleanExpression oneBox(AdminKeywordQuery query, QOrderDeliveryGroup g, QOrder o) {
+        if (query.tooShort()) {
+            return Expressions.FALSE.isTrue();
+        }
+        String text = query.text();
+        QPayment p = QPayment.payment;
+        BooleanExpression match = o.orderNumber.contains(text)
+                .or(g.subOrderNumber.contains(text))
+                .or(o.recipientName.contains(text))
+                .or(JPAExpressions.selectOne().from(p)
+                        .where(p.paymentId.eq(o.paidPaymentId).and(p.pgTxId.eq(text).or(p.paymentId.eq(text)))).exists());
+        if (query.phoneTail() != null) {
+            match = match.or(o.recipientPhone.endsWith(query.phoneTail()));
+        }
+        return query.invoiceDigits() == null ? match : match.or(invoiceContains(g, query.invoiceDigits()));
+    }
+
     /** 검색 대상(37 설계서 8절 #1) — 전체는 OR 매치, 송장은 숫자만, PG 거래번호는 정확 일치. */
     private static BooleanExpression adminKeyword(AdminOrderSearchType type, String keyword, QOrderDeliveryGroup g,
                                                   QOrder o) {
@@ -214,7 +261,7 @@ public class OrderDeliveryGroupRepositoryImpl implements OrderDeliveryGroupRepos
             case SUB_ORDER_NUMBER -> g.subOrderNumber.contains(keyword);
             case RECIPIENT -> o.recipientName.contains(keyword);
             case BRAND -> g.marketName.contains(keyword);
-            case TRACKING_NUMBER -> digits.isEmpty() ? Expressions.FALSE.isTrue() : g.trackingNumber.contains(digits);
+            case TRACKING_NUMBER -> digits.isEmpty() ? Expressions.FALSE.isTrue() : invoiceContains(g, digits);
             case PG_TX_ID -> {
                 QPayment p = QPayment.payment;
                 yield JPAExpressions.selectOne().from(p)
@@ -226,9 +273,35 @@ public class OrderDeliveryGroupRepositoryImpl implements OrderDeliveryGroupRepos
                         .or(g.subOrderNumber.contains(keyword))
                         .or(o.recipientName.contains(keyword))
                         .or(g.marketName.contains(keyword));
-                yield digits.isEmpty() ? match : match.or(g.trackingNumber.contains(digits));
+                yield digits.isEmpty() ? match : match.or(invoiceContains(g, digits));
             }
         };
+    }
+
+    /** 어느 송장으로 찾아도 그 주문이 나온다(68 계획 · AH-15 11번) — 하위주문의 칸에는 대표 송장만 있다. */
+    private static BooleanExpression invoiceContains(QOrderDeliveryGroup g, String digits) {
+        QOrderShipment s = QOrderShipment.orderShipment;
+        return g.trackingNumber.contains(digits).or(JPAExpressions.selectOne().from(s)
+                .where(s.deliveryGroupId.eq(g.id), s.trackingNumber.contains(digits)).exists());
+    }
+
+    /** 배송 이상 배지 — 하위주문의 것이거나, 가고 있는 송장 하나의 것(AH-15 7번). */
+    private static BooleanExpression alertIs(QOrderDeliveryGroup g, TrackingAlert alert) {
+        return g.trackingAlert.eq(alert).or(liveShipment(g, s -> s.trackingAlert.eq(alert)));
+    }
+
+    /** 아직 가고 있는 송장 중에 조건에 맞는 것 — 도착 · 반송 완료 · 상품이 모두 취소된 송장은 뺀다. */
+    private static BooleanExpression liveShipment(QOrderDeliveryGroup g,
+                                                  java.util.function.Function<QOrderShipment, BooleanExpression> match) {
+        QOrderShipment s = QOrderShipment.orderShipment;
+        QOrderProduct p = new QOrderProduct("shipmentItem");
+        return g.fulfillmentStatus.in(FulfillmentStatus.PREPARING, FulfillmentStatus.SHIPPING)
+                .and(JPAExpressions.selectOne().from(s)
+                        .where(s.deliveryGroupId.eq(g.id), s.deliveredAt.isNull(), s.returnCompletedAt.isNull(),
+                                match.apply(s),
+                                JPAExpressions.selectOne().from(p)
+                                        .where(p.shipmentId.eq(s.id), p.status.eq(OrderProductStatus.PAID)).exists())
+                        .exists());
     }
 
     private void applyPendingCancelFilter(BooleanBuilder where, SellerOrderSearchCondition condition,
@@ -270,7 +343,7 @@ public class OrderDeliveryGroupRepositoryImpl implements OrderDeliveryGroupRepos
         switch (condition.searchType()) {
             case ORDER_NUMBER -> where.and(o.orderNumber.contains(keyword).or(g.subOrderNumber.contains(keyword)));
             case RECIPIENT_NAME -> where.and(o.recipientName.contains(keyword));
-            case TRACKING_NUMBER -> where.and(g.trackingNumber.contains(keyword.replaceAll("[^0-9]", "")));
+            case TRACKING_NUMBER -> where.and(invoiceContains(g, keyword.replaceAll("[^0-9]", "")));
             case PRODUCT_NAME -> {
                 QOrderProduct op = QOrderProduct.orderProduct;
                 where.and(JPAExpressions.selectOne().from(op)

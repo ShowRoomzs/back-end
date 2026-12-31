@@ -33,6 +33,11 @@ public interface SettlementRepository extends JpaRepository<Settlement, Long>, S
             + "WHERE s.id = :settlementId")
     Optional<Settlement> findDetailById(@Param("settlementId") Long settlementId);
 
+    /** 여러 정산을 공구 · 계약 · 브랜드 · 인플루언서까지 한 번에(68 계획 · AI-24 처리할 일). */
+    @Query("SELECT s FROM Settlement s JOIN FETCH s.groupBuy JOIN FETCH s.contract JOIN FETCH s.market JOIN FETCH s.creator "
+            + "WHERE s.id IN :ids")
+    java.util.List<Settlement> findAllDetailByIdIn(@Param("ids") java.util.Collection<Long> ids);
+
     /** 정산 · 수취자 행을 함께 바꾸는 쓰기(확정 · 지급 결과 · 재지급)의 행 잠금 — 조건부 UPDATE 앞의 선검사를 직렬화한다. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT s FROM Settlement s WHERE s.id = :settlementId")

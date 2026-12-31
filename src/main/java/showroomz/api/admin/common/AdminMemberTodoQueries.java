@@ -89,7 +89,7 @@ public class AdminMemberTodoQueries {
         count(todos, MemberTodoType.PAYOUT_FAILED, side.of("s"), "s.id", null,
                 "FROM SettlementPayout p, Settlement s WHERE p.settlementId = s.id AND p.payee = :payee "
                         + "AND p.status = showroomz.domain.settlement.type.PayoutStatus.FAILED", members, Map.of("payee", side.payee), null);
-        unreadChannel(todos, side, members);
+        awaitingChannel(todos, side, members);
     }
 
     /** 변경 요청 — 접수 + 3영업일. */
@@ -100,17 +100,12 @@ public class AdminMemberTodoQueries {
                         + "AND r.type IN :types", members, Map.of("types", types), duePolicy::reviewDueAt);
     }
 
-    /** 건수는 읽지 않은 메시지 수, 이동할 곳은 채널이다 — 소통 스레드 배지와 같은 조건. */
-    private void unreadChannel(AdminMemberTodos.Collector todos, Side side, Collection<Long> members) {
+    /** 「답할 것」 채널(68 계획 AJ-50) — 회원마다 채널이 하나라 건수는 1, 이동할 곳은 채널이다. 소통 스레드 탭 숫자와 같은 조건. */
+    private void awaitingChannel(AdminMemberTodos.Collector todos, Side side, Collection<Long> members) {
         String member = side.of("c");
-        List<Object[]> rows = queries.rows(member + ", t.id, m.id", member,
-                "FROM Message m JOIN m.thread t JOIN t.connection c LEFT JOIN ThreadParticipant p ON p.thread = t "
-                        + "AND p.participantType = showroomz.domain.message.type.ParticipantType.ADMIN AND p.participantId = :team "
-                        + "WHERE c.type = :channel AND t.kind = showroomz.domain.message.type.ThreadKind.CONNECTION "
-                        + "AND m.senderType <> showroomz.domain.message.type.ParticipantType.ADMIN AND m.actionable = true "
-                        + "AND (p.lastReadMessageId IS NULL OR m.id > p.lastReadMessageId)", members,
-                Map.of("team", showroomz.domain.message.service.MessageThreadService.OPERATOR_TEAM_PARTICIPANT_ID, "channel", side.channel));
-        for (Object[] row : rows) {
+        for (Object[] row : queries.rows(member + ", t.id", member, "FROM MessageThread t JOIN t.connection c WHERE c.type = :channel "
+                + "AND t.kind = showroomz.domain.message.type.ThreadKind.CONNECTION AND t.awaitingSince IS NOT NULL", members,
+                Map.of("channel", side.channel))) {
             todos.add((Long) row[0], MemberTodoType.OPERATOR_THREAD_UNREAD, 1, (Long) row[1], null);
         }
     }

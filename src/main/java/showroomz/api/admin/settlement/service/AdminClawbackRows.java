@@ -31,9 +31,6 @@ import java.util.stream.Collectors;
 @Transactional(readOnly = true)
 public class AdminClawbackRows {
 
-    /** 청구한 뒤 입금이 없으면 다시 할 일로 내는 날수(68 계획 · AI-27 ②). */
-    static final int CLAIM_RECHECK_DAYS = 14;
-
     private final SettlementClawbackRepository clawbackRepository;
     private final SettlementRepository settlementRepository;
     private final SettlementClawbackViews clawbackViews;
@@ -44,8 +41,10 @@ public class AdminClawbackRows {
                        List<String> unrecoverableNumbers) {
     }
 
-    public Rows build(String keyword) {
-        List<SettlementClawbackViews.Row> rows = clawbackViews.rows(clawbackRepository.findAllLatestFirst());
+    /** @param marketId 브랜드로 좁힌다(68 계획 · AI-24) — null 이면 전체 */
+    public Rows build(String keyword, Long marketId) {
+        List<SettlementClawbackViews.Row> rows = clawbackViews.rows(clawbackRepository.findAllLatestFirst().stream()
+                .filter(row -> marketId == null || marketId.equals(row.getMarketId())).toList());
         Map<String, List<SettlementClawbackViews.Row>> byNumber = new LinkedHashMap<>();
         rows.forEach(row -> byNumber.computeIfAbsent(row.clawback().getClawbackNumber(), k -> new ArrayList<>()).add(row));
         Map<Long, Settlement> applied = settlementRepository.findAllById(rows.stream()
@@ -63,11 +62,11 @@ public class AdminClawbackRows {
             SettlementClawback brand = latest(group, ClawbackSide.BRAND);
             SettlementClawback creator = latest(group, ClawbackSide.CREATOR);
             // 할 일 = 브랜드 측 「청구 전」 + 「입금 대기」 14일 지남(68 계획 · AI-5 · AI-27 ②). 인플루언서에게는 청구하지 않는다.
-            java.time.LocalDateTime recheckBefore = java.time.LocalDateTime.now().minusDays(CLAIM_RECHECK_DAYS);
+            java.time.LocalDate recheckBefore = showroomz.global.utils.KstDates.today().minusDays(AdminSettlementTodoReader.RECHECK_DAYS);
             long unrecoverable = group.stream().map(SettlementClawbackViews.Row::clawback)
                     .filter(c -> c.getSide() == ClawbackSide.BRAND && (c.getStatus() == ClawbackStatus.UNRECOVERABLE
-                            || (c.getStatus() == ClawbackStatus.CLAIMED && c.getClaimedAt() != null
-                            && c.getClaimedAt().isBefore(recheckBefore))))
+                            || (c.getStatus() == ClawbackStatus.CLAIMED && c.getClaimedOn() != null
+                            && c.getClaimedOn().isBefore(recheckBefore))))
                     .mapToLong(SettlementClawback::getAmount).sum();
             if (unrecoverable > 0) {
                 unrecoverableCount++;
@@ -93,7 +92,7 @@ public class AdminClawbackRows {
                             : applied.get(lastApplied.getAppliedSettlementId()).getSettlementNumber(),
                     unrecoverableReason, head.clawback().getCreatedAt()));
         }
-        List<AdminSettlementDto.ClawbackItem> recalculated = recalculatedRows();
+        List<AdminSettlementDto.ClawbackItem> recalculated = recalculatedRows(marketId);
         if (!recalculated.isEmpty()) {
             items.addAll(recalculated);
             items.sort(Comparator.comparing(AdminSettlementDto.ClawbackItem::createdAt,
@@ -110,7 +109,7 @@ public class AdminClawbackRows {
      * 재계산 가상 행(1021 설계서 6-3 · 07a L6) — 확인 기간 중 환불은 차감이 아니라 재계산이지만 시안은 같은 탭에 보인다. 저장 테이블 없이 정산
      * 이력 {@code RECALCULATED}를 행으로 만든다 — 차감번호 「—」 · 상태 「재계산 · 확인 기간 재시작」 · 사유 = 이력 문장(환불 번호 · 금액 변동).
      */
-    private List<AdminSettlementDto.ClawbackItem> recalculatedRows() {
+    private List<AdminSettlementDto.ClawbackItem> recalculatedRows(Long marketId) {
         List<showroomz.domain.settlement.entity.SettlementHistory> histories = historyRepository
                 .findByEventTypeOrderByOccurredAtDescIdDesc(showroomz.domain.settlement.type.SettlementEventType.RECALCULATED);
         if (histories.isEmpty()) {
@@ -123,6 +122,9 @@ public class AdminClawbackRows {
         List<AdminSettlementDto.ClawbackItem> rows = new ArrayList<>();
         for (showroomz.domain.settlement.entity.SettlementHistory h : histories) {
             Settlement s = settlements.get(h.getSettlementId());
+            if (marketId != null && (s == null || !marketId.equals(s.getMarketId()))) {
+                continue;
+            }
             rows.add(new AdminSettlementDto.ClawbackItem("—", h.getSettlementId(),
                     s == null ? null : s.getSettlementNumber(), null, null,
                     s == null ? null : s.getMarket().getMarketName(), s == null ? null : s.getCreator().getShowroomName(),

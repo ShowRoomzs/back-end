@@ -281,6 +281,18 @@ public class SettlementNotifier {
         });
     }
 
+    /** 제출 기한이 지난 현금영수증을 운영자가 요청함(68 계획 · AI-27 ①) — 글은 메시지로 나가고, 알림은 그 정산을 연다. */
+    @Transactional(readOnly = true)
+    public void cashReceiptRequestedByOperator(Long settlementId, Long documentId, java.time.LocalDateTime requestedAt) {
+        stub("CREATOR", "CASH_RECEIPT_REQUESTED_BY_OPERATOR", settlementId);
+        load(settlementId, s -> publisher.publish(
+                NotificationCommand.toCreator(s.getCreatorId(), NotificationType.CASH_RECEIPT_NEEDED)
+                        .actorType(NotificationActorType.PLATFORM).title("현금영수증 파일을 올려 주세요")
+                        .body(title(s) + " · 제출 기한이 지났어요")
+                        .targetType(NotificationTargetType.SETTLEMENT).targetId(s.getId())
+                        .dedupKey("CASH_RECEIPT_NEEDED:" + documentId + ":" + requestedAt.toLocalDate()).build()));
+    }
+
     /** 차감 발생 — 해당 측 「다음 정산에서 {amount}원이 차감됩니다」(§41-7 사전 고지). */
     @Transactional(readOnly = true)
     public void clawbackRegistered(Long originSettlementId, String clawbackNumber, long refundAmount) {

@@ -12,8 +12,12 @@ import showroomz.api.admin.groupbuy.dto.AdminGroupBuyDetailResponse;
 import showroomz.api.admin.groupbuy.dto.AdminGroupBuyDto;
 import showroomz.api.admin.groupbuy.dto.AdminGroupBuyListItem;
 import showroomz.api.admin.groupbuy.dto.AdminGroupBuySummaryResponse;
+import showroomz.api.admin.groupbuy.dto.AdminGroupBuyTodoItem;
+import showroomz.api.admin.groupbuy.type.BeforeOpenStep;
 import showroomz.api.seller.groupbuy.service.GroupBuyAppealAttachmentStorage;
+import showroomz.domain.common.AdminDuePolicy;
 import showroomz.domain.contract.repository.ContractItemRepository;
+import showroomz.domain.contract.repository.ContractTerminationRequestRepository;
 import showroomz.domain.groupbuy.entity.GroupBuy;
 import showroomz.domain.groupbuy.entity.GroupBuyAdminSuspension;
 import showroomz.domain.groupbuy.entity.GroupBuyAppealAttachment;
@@ -27,6 +31,8 @@ import showroomz.domain.groupbuy.repository.GroupBuyRepository;
 import showroomz.domain.groupbuy.repository.GroupBuyRepositoryCustom.DeadlineRow;
 import showroomz.domain.groupbuy.service.GroupBuyFacts;
 import showroomz.domain.groupbuy.service.GroupBuyFactsLoader;
+import showroomz.domain.groupbuy.service.port.GroupBuySalesReader;
+import showroomz.domain.groupbuy.service.port.GroupBuySalesReader.GroupBuyTotals;
 import showroomz.domain.groupbuy.type.AdminGroupBuyQueue;
 import showroomz.domain.groupbuy.type.AdminGroupBuySortType;
 import showroomz.domain.groupbuy.type.AdminGroupBuyTab;
@@ -75,6 +81,9 @@ public class AdminGroupBuyQueryService {
     private final AdminSuspensionSchedule schedule;
     private final GroupBuyAppealAttachmentStorage appealStorage;
     private final GroupBuyProperties properties;
+    private final AdminGroupBuyTodoReader todoReader;
+    private final GroupBuySalesReader salesReader;
+    private final ContractTerminationRequestRepository terminationRequests;
 
     /**
      * 목록(A1~A3). 행마다 게시물 상태·조치 여부가 필요하다 — 페이지의 공구 id로 <b>테이블당 IN 쿼리 1번씩</b> 모은다.
@@ -96,11 +105,19 @@ public class AdminGroupBuyQueryService {
                 .collect(Collectors.toMap(post -> post.getGroupBuy().getId(), Function.identity()));
         Set<Long> actionRequired = groupBuyRepository.findAdminActionRequiredIds(ids, now);
         Map<Long, Long> itemCounts = countItems(groupBuys);
+        List<Long> contractIds = groupBuys.stream().map(groupBuy -> groupBuy.getContract().getId()).toList();
+        Map<Long, Integer> minQuantities = minQuantities(contractIds);
+        Map<Long, GroupBuyTotals> totals = salesReader.readTotals(ids);
+        Set<Long> terminationRequested = terminationRequests.findPendingByContractIds(contractIds).keySet();
 
         List<AdminGroupBuyListItem> content = groupBuys.stream()
                 .map(groupBuy -> {
                     GroupBuyPostStatus postStatus = GroupBuyPostStatus.of(posts.get(groupBuy.getId()), groupBuy);
                     GroupBuyStatus status = groupBuy.getStatus();
+                    Long contractId = groupBuy.getContract().getId();
+                    GroupBuyTotals total = totals.getOrDefault(groupBuy.getId(), GroupBuyTotals.NONE);
+                    BeforeOpenStep step = BeforeOpenStep.of(groupBuy, posts.get(groupBuy.getId()),
+                            terminationRequested.contains(contractId));
                     return new AdminGroupBuyListItem(
                             groupBuy.getId(),
                             groupBuy.getGroupBuyNumber(),
@@ -113,10 +130,40 @@ public class AdminGroupBuyQueryService {
                             postStatus, postStatus.getLabel(), postStatus.getTone(),
                             status, status.getLabel(), status.getTone(),
                             actionRequired.contains(groupBuy.getId()),
-                SanctionHoldView.forAdmin(groupBuy));
+                            SanctionHoldView.forAdmin(groupBuy),
+                            total.quantity(), total.amount(), minQuantities.getOrDefault(contractId, 0), total.unclosedCount(),
+                            step, step == null ? null : step.getLabel(), groupBuy.getEndedAt());
                 })
                 .toList();
         return PageResponse.of(new PageImpl<>(content, pageable, page.getTotalElements()));
+    }
+
+    /** 「처리할 일」(68 계획 · AG-27) — 기한이 이른 순. 검색어가 없으면 전체 수가 왼쪽 메뉴 숫자다. */
+    public PageResponse<AdminGroupBuyTodoItem> getTodos(String keyword, PagingRequest pagingRequest) {
+        LocalDateTime now = LocalDateTime.now();
+        List<AdminGroupBuyTodoReader.Row> todos = todoReader.read(keyword, now);
+        Pageable pageable = PageRequest.of(Math.max(pagingRequest.getPage() - 1, 0), pagingRequest.getSize());
+        List<AdminGroupBuyTodoReader.Row> shown = todos.stream()
+                .skip(pageable.getOffset()).limit(pageable.getPageSize()).toList();
+        Map<Long, GroupBuyTotals> totals = salesReader.readTotals(shown.stream().map(row -> row.groupBuy().getId()).distinct().toList());
+        Map<Long, Integer> minQuantities = minQuantities(shown.stream().map(row -> row.groupBuy().getContract().getId()).distinct().toList());
+        return PageResponse.of(new PageImpl<>(shown.stream().map(row -> {
+            GroupBuy groupBuy = row.groupBuy();
+            return new AdminGroupBuyTodoItem(groupBuy.getId(), groupBuy.getGroupBuyNumber(), groupBuy.getContract().getTitle(),
+                    groupBuy.getMarket().getMarketName(), groupBuy.getCreator().getShowroomName(), row.kind(), row.kind().getLabel(),
+                    row.dueAt(), AdminDuePolicy.isOverdue(row.dueAt(), now), groupBuy.getStatus(), groupBuy.getStartAt(),
+                    totals.getOrDefault(groupBuy.getId(), GroupBuyTotals.NONE).quantity(),
+                    minQuantities.getOrDefault(groupBuy.getContract().getId(), 0));
+        }).toList(), pageable, todos.size()));
+    }
+
+    private Map<Long, Integer> minQuantities(List<Long> contractIds) {
+        Map<Long, Integer> sums = new HashMap<>();
+        if (!contractIds.isEmpty()) {
+            contractItemRepository.sumMinQuantityByContractIds(contractIds)
+                    .forEach(row -> sums.put((Long) row[0], ((Number) row[1]).intValue()));
+        }
+        return sums;
     }
 
     /**
@@ -124,6 +171,11 @@ public class AdminGroupBuyQueryService {
      * {@code actionRequiredCount}는 큐 합(할 일 수 = 메뉴 숫자)이다. 한 공구가 두 큐에 있으면 조치 필요 탭의 행 수보다 클 수 있다.
      */
     public AdminGroupBuySummaryResponse getSummary() {
+        return getSummary(null);
+    }
+
+    /** @param keyword 탭 숫자에만 걸린다(68 계획 · AG-27) — 큐 건수 · 왼쪽 메뉴 숫자 · 기한은 그대로다 */
+    public AdminGroupBuySummaryResponse getSummary(String keyword) {
         LocalDateTime now = LocalDateTime.now();
         Map<AdminGroupBuyQueue, Long> queues = new EnumMap<>(AdminGroupBuyQueue.class);
         for (AdminGroupBuyQueue queue : AdminGroupBuyQueue.values()) {
@@ -131,14 +183,15 @@ public class AdminGroupBuyQueryService {
         }
         long actionRequired = queues.values().stream().mapToLong(Long::longValue).sum();
 
-        Map<GroupBuyStatus, Long> byStatus = new HashMap<>();
-        for (Object[] row : groupBuyRepository.countAllByStatus()) {
-            byStatus.put((GroupBuyStatus) row[0], (Long) row[1]);
-        }
+        String pattern = patternOf(keyword);
+        Map<GroupBuyStatus, Long> byStatus = countByStatus(null);
+        Map<GroupBuyStatus, Long> found = pattern == null ? byStatus : countByStatus(pattern);
         Map<String, Long> tabCounts = new LinkedHashMap<>();
         for (AdminGroupBuyTab tab : AdminGroupBuyTab.values()) {
-            tabCounts.put(tab.name(), tab.isActionRequiredOnly() ? groupBuyRepository.countAdminActionRequired(now)
-                    : tab.getStatuses().stream().mapToLong(s -> byStatus.getOrDefault(s, 0L)).sum());
+            tabCounts.put(tab.name(), !tab.isActionRequiredOnly()
+                    ? tab.getStatuses().stream().mapToLong(s -> found.getOrDefault(s, 0L)).sum()
+                    : pattern == null ? groupBuyRepository.countAdminActionRequired(now)
+                    : groupBuyRepository.countAdminActionRequired(pattern, now));
         }
 
         List<AdminGroupBuySummaryResponse.NearestDeadline> deadlines = new ArrayList<>();
@@ -155,6 +208,17 @@ public class AdminGroupBuyQueryService {
 
         return new AdminGroupBuySummaryResponse(queues, actionRequired, tabCounts, deadlines,
                 settlementWatch(byStatus.getOrDefault(GroupBuyStatus.ENDED, 0L), now));
+    }
+
+    private Map<GroupBuyStatus, Long> countByStatus(String pattern) {
+        if (pattern != null) {
+            return groupBuyRepository.countByStatusForAdmin(pattern);
+        }
+        Map<GroupBuyStatus, Long> counts = new HashMap<>();
+        for (Object[] row : groupBuyRepository.countAllByStatus()) {
+            counts.put((GroupBuyStatus) row[0], (Long) row[1]);
+        }
+        return counts;
     }
 
     private static AdminGroupBuySummaryResponse.NearestDeadline deadline(AdminGroupBuyQueue queue, DeadlineRow row,

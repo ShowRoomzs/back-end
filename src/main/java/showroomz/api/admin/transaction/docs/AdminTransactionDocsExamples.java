@@ -768,7 +768,9 @@ final class AdminTransactionDocsExamples {
                 "FAILED": {"count": 1, "amount": 18600, "oldestWaitingDays": 2, "days": null, "byOrigin": null},
                 "DONE": {"count": 48, "amount": 1325400, "oldestWaitingDays": null, "days": 30, "byOrigin": {"PG_AUTO": 45, "OPERATOR": 3}}
               },
-              "badge": 3
+              "badge": 3, "transferPending": 0, "bankTransferAmount": 0,
+              "viewCounts": {"TODO": 3, "WAITING": 0, "DONE": 48, "REJECTED": 1, "ALL": 52},
+              "todoCount": 3
             }
             """;
 
@@ -853,7 +855,7 @@ final class AdminTransactionDocsExamples {
               "origin": "OPERATOR", "originLabel": "운영자 사유",
               "reasonLabel": "위해성 리콜", "reasonDetail": "식약처 회수 공지 2026-10-08 · 해당 제조번호 전량 환불",
               "paymentKind": "ORIGINAL", "partial": true, "paymentMethodLabel": "신한카드", "paymentLabel": "카드 · 원래 부분",
-              "amount": 27200, "status": "VOID", "statusLabel": "취소됨", "statusNote": "편입 철회",
+              "amount": 27200, "status": "VOID", "statusLabel": "환불 거절", "statusNote": "편입 철회",
               "attempt": 0, "lastError": null, "displayAt": "2026-10-10T11:00:00", "createdAt": "2026-10-09T16:05:00",
               "executedAt": null, "executable": false, "voidable": false, "manuallyCompletable": false
             }

@@ -65,6 +65,8 @@ public enum NotificationType {
     /** 브랜드 — 제안 수락 · 거절. */
     PROPOSAL_ACCEPTED("연결·소통", false),
     PROPOSAL_REJECTED("연결·소통", false),
+    /** 브랜드 — 공구 전용 링크 제안에서 연락처를 남기고 수락함(69 계획 3-9). */
+    PROPOSAL_CONTACT_LEFT("연결·소통", false),
     OPERATOR_CHANNEL_REPLY("연결·소통", false),
 
     CONTRACT_REVIEW_PASSED("계약", false),
@@ -162,6 +164,8 @@ public enum NotificationType {
 
     INQUIRY_DELETE_APPROVED("문의", false),
     INQUIRY_DELETE_REJECTED("문의", false),
+    /** 오늘까지 답변할 상품 문의 — 기한 날 10:00 브랜드마다 한 번(68 계획 · AK-45). */
+    PRODUCT_INQUIRY_ANSWER_DUE("문의", false),
 
     CHANGE_REQUEST_APPROVED("기본정보", false),
     CHANGE_REQUEST_REJECTED("기본정보", false),

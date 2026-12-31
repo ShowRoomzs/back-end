@@ -8,21 +8,23 @@ import java.time.LocalDateTime;
 
 @Schema(description = "보낸 사람 한 줄(P4a) — 그 사람에게 보낸 최신 건")
 public record ProposalRecipientItem(
-        @Schema(example = "88") Long sendId,
+        @Schema(description = "보낸 건 — 연락처를 남긴 사람은 null", example = "88", nullable = true) Long sendId,
+        @Schema(description = "[연락처를 남긴 사람] 연락처 id — [연락처 보기]", nullable = true) Long contactId,
         Recipient recipient,
         @Schema(description = "보낸 길") ProposalSendChannel channel,
         @Schema(description = "처음 보낸 때") LocalDateTime sentAt,
         @Schema(description = "상태 — 기한이 지났는데 배치가 아직이면 EXPIRED 로 보인다") ProposalSendStatus status,
         @Schema(description = "상태 날짜(PENDING 은 null)", nullable = true) LocalDateTime statusAt,
-        @Schema(description = "회신 기한", nullable = true) LocalDateTime replyDeadlineAt,
+        @Schema(description = "회신 기한 — 「링크를 닫을 때까지」면 null", nullable = true) LocalDateTime replyDeadlineAt,
+        @Schema(description = "회신 기한이 「링크를 닫을 때까지」인가") boolean replyUntilClosed,
         @Schema(description = "[수락만] 대화방", nullable = true) Long threadId) {
 
     @Schema(name = "ProposalRecipient")
     public record Recipient(
-            @Schema(description = "CREATOR(입점) · HANDLE(미가입 @아이디) · APPLICANT(공용 링크 신청자)") String type,
+            @Schema(description = "CREATOR(입점 인플루언서) · CONTACT(링크에서 연락처를 남긴 사람). HANDLE · APPLICANT 는 1230 이전 기록의 상세에만") String type,
             @Schema(nullable = true) Long creatorId,
             @Schema(nullable = true) String handle,
-            @Schema(description = "쇼룸명 · @handle · 신청자 닉네임") String name,
+            @Schema(description = "쇼룸명 · 연락처에 적은 이름") String name,
             @Schema(nullable = true) String profileImageUrl,
             @Schema(description = "미가입(입점 전)") boolean unregistered,
             @Schema(description = "탈퇴한 쇼룸") boolean withdrawn) {

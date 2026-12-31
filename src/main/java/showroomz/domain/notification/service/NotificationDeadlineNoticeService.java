@@ -199,6 +199,19 @@ public class NotificationDeadlineNoticeService {
         return new OrderLine((String) row[0], (String) row[1], ((Number) row[2]).intValue());
     }
 
+    /** 송장 한 장의 상품 줄(68 계획 · AH-15 15번) — 알림 문구에 그 송장의 상품 이름만 넣는다. */
+    public OrderLine shipmentLine(Long shipmentId) {
+        List<Object[]> rows = em.createQuery("""
+                SELECT op.productName, op.imageUrl, (SELECT COUNT(x) FROM OrderProduct x WHERE x.shipmentId = :sid)
+                FROM OrderProduct op WHERE op.shipmentId = :sid ORDER BY op.id ASC""", Object[].class)
+                .setParameter("sid", shipmentId).setMaxResults(1).getResultList();
+        if (rows.isEmpty()) {
+            return null;
+        }
+        Object[] row = rows.get(0);
+        return new OrderLine((String) row[0], (String) row[1], ((Number) row[2]).intValue());
+    }
+
     /** @param count 하위주문의 항목 수 — 2 이상이면 「○○ 외 1건」 */
     public record OrderLine(String productName, String imageUrl, int count) {
         public String label() {

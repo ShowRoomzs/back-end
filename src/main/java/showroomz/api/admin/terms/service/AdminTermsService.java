@@ -12,7 +12,6 @@ import org.springframework.transaction.annotation.Transactional;
 import showroomz.api.admin.terms.dto.AdminTermsContentPreviewRequest;
 import showroomz.api.admin.terms.dto.AdminTermsContentPreviewResponse;
 import showroomz.api.admin.terms.dto.AdminTermsDocumentDetailResponse;
-import showroomz.api.admin.terms.dto.AdminTermsDocumentRegisterRequest;
 import showroomz.api.admin.terms.dto.AdminTermsListRequest;
 import showroomz.api.admin.terms.dto.AdminTermsListResponse;
 import showroomz.api.admin.terms.dto.AdminTermsPageResponse;
@@ -27,6 +26,7 @@ import showroomz.domain.terms.entity.TermsDocument;
 import showroomz.domain.terms.entity.TermsVersion;
 import showroomz.domain.terms.repository.TermsDocumentRepository;
 import showroomz.domain.terms.repository.TermsVersionRepository;
+import showroomz.domain.terms.service.TermsComparisonService;
 import showroomz.domain.terms.service.TermsContentSanitizer;
 import showroomz.domain.terms.type.TermsContentFormat;
 import showroomz.domain.terms.type.TermsDocumentStatus;
@@ -53,7 +53,7 @@ import java.util.stream.Collectors;
 /**
  * 어드민 약관·정책 관리 (기획 §21).
  *
- * <p>수정·삭제 API를 두지 않는다. 원문을 고칠 수 없는 이유는 동의 기록이 "동의한 버전"을 참조하기
+ * <p>문서 8개는 정해져 있고({@code TermsDocumentKey} · 68 계획 AJ-41) 수정·삭제 API를 두지 않는다. 원문을 고칠 수 없는 이유는 동의 기록이 "동의한 버전"을 참조하기
  * 때문이며, 개정은 오직 새 버전 등록으로만 이뤄진다. 과거 버전은 조회 전용으로 영구 보관한다.
  */
 @Service
@@ -75,40 +75,12 @@ public class AdminTermsService {
     private final TermsVersionRepository termsVersionRepository;
     private final SellerRepository sellerRepository;
     private final NotificationBroadcastService notificationBroadcast;
+    private final TermsComparisonService termsComparison;
 
-    /** 문서 등록(신규) — 첫 버전은 v1.0 고정이다 (기획 §21-5) */
-    @Transactional
-    public Long registerDocument(AdminTermsDocumentRegisterRequest request, Long operatorId) {
-        String name = request.getName().trim();
-
-        // 마케팅 동의처럼 대상별로 같은 이름을 쓰는 문서가 있어 이름만으로는 중복을 가릴 수 없다 (기획 §21-2)
-        if (termsDocumentRepository.existsByNameAndTarget(name, request.getTarget())) {
-            throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE,
-                    "같은 대상으로 이미 등록된 문서명입니다. 개정이라면 해당 문서에 새 버전을 등록해 주세요.");
-        }
-        validateEffectiveDate(request.getEffectiveDate());
-        String content = sanitizeContent(request.getContent());
-
-        TermsDocument document = termsDocumentRepository.save(TermsDocument.builder()
-                .name(name)
-                .type(request.getType())
-                .target(request.getTarget())
-                .registeredBy(operatorId)
-                .build());
-
-        termsVersionRepository.save(TermsVersion.builder()
-                .document(document)
-                .versionNumber(TermsVersionNumber.FIRST_VERSION)
-                .effectiveDate(request.getEffectiveDate())
-                .content(content)
-                .contentFormat(TermsContentFormat.HTML)
-                .registeredBy(operatorId)
-                .build());
-
-        return document.getId();
-    }
-
-    /** 새 버전 등록(개정) — 등록 후 상태는 시행 예정이다 (기획 §21-5) */
+    /**
+     * 버전 등록 — 등록 후 상태는 시행 예정이다 (기획 §21-5). 살아 있는 버전(등록 취소를 뺀 것)이 없으면 <b>첫 버전</b>이라 고지 기간 · 개정 사유 ·
+     * 알림이 없고 내일부터 시행할 수 있다. 버전이 한 번도 없던 문서의 번호는 언제나 v1.0이다(68 계획 · AJ-41).
+     */
     @Transactional
     public Long registerVersion(Long documentId, AdminTermsVersionRegisterRequest request, Long operatorId) {
         TermsDocument document = findDocument(documentId);
@@ -119,17 +91,28 @@ public class AdminTermsService {
                     "구버전 문서에는 새 버전을 등록할 수 없습니다.");
         }
 
-        String versionNumber = normalizeVersionNumber(request.getVersionNumber());
+        List<TermsVersion> versions = termsVersionRepository.findAllByDocumentId(documentId);
+        boolean first = versions.stream().allMatch(TermsVersion::isCanceled);
+        if (!first && request.getUnfavorableChange() == null) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE, "불리한 변경 여부는 필수 입력값입니다.");
+        }
+        String requestedNumber = request.getVersionNumber();
+        String versionNumber = versions.isEmpty() && (requestedNumber == null || requestedNumber.isBlank())
+                ? TermsVersionNumber.FIRST_VERSION : normalizeVersionNumber(requestedNumber);
+        if (versions.isEmpty() && !TermsVersionNumber.FIRST_VERSION.equals(versionNumber)) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE, "문서의 첫 버전 번호는 1.0입니다.");
+        }
         validateEffectiveDate(request.getEffectiveDate());
 
-        List<TermsVersion> versions = termsVersionRepository.findAllByDocumentId(documentId);
         validateVersionNumber(documentId, versionNumber, versions);
         validateEffectiveDateOrder(request.getEffectiveDate(), versions);
-        boolean unfavorable = Boolean.TRUE.equals(request.getUnfavorableChange());
+        boolean unfavorable = !first && Boolean.TRUE.equals(request.getUnfavorableChange());
         LocalDate noticedOn = LocalDate.now(KST);
-        validateNoticePeriod(request.getEffectiveDate(), noticedOn, unfavorable);
+        if (!first) {
+            validateNoticePeriod(request.getEffectiveDate(), noticedOn, unfavorable);
+        }
         String content = sanitizeContent(request.getContent());
-        String revisionReason = revisionReasonOf(document, versions, request.getRevisionReason());
+        String revisionReason = revisionReasonOf(document, first, request.getRevisionReason());
 
         TermsVersion version = termsVersionRepository.save(TermsVersion.builder()
                 .revisionReason(revisionReason)
@@ -143,19 +126,20 @@ public class AdminTermsService {
                 .noticedOn(noticedOn)
                 .build());
 
-        // 소비자 대상 문서의 개정이면 전 소비자 알림함에 공지한다(C11 · 1017 설계서 1-3) — 첫 버전은 개정이 아니다.
-        if (!versions.isEmpty() && (document.getTarget() == TermsTarget.ALL || document.getTarget() == TermsTarget.USER)) {
+        // 문서의 대상 모두에게 화면 알림(C11 · 68 계획 AJ-7 · AK-9) — 첫 버전은 개정이 아니다. 이메일은 보내지 않는다.
+        if (!first) {
             Long docId = document.getId();
             String name = document.getName();
-            java.time.LocalDate effective = request.getEffectiveDate();
-            AfterCommit.run(() -> notificationBroadcast.termsChanged(docId, name, effective));
+            TermsTarget target = document.getTarget();
+            LocalDate effective = request.getEffectiveDate();
+            AfterCommit.run(() -> notificationBroadcast.termsChanged(docId, name, target, effective));
         }
         return version.getId();
     }
 
     /**
-     * 시행 예정 버전의 등록 취소(68 계획 · AJ-9) — 시행일 00:00 전까지 · 사유는 받지 않는다. 지금 시행 중인 버전이 있어야 한다(「지금 약관이
-     * 그대로 이어져요」). 개정 알림을 보냈던 문서면 같은 곳에 취소 알림을 보낸다. 취소한 번호는 다시 쓰지 않는다.
+     * 시행 예정 버전의 등록 취소(68 계획 · AJ-9) — 시행일 00:00 전까지 · 사유는 받지 않는다. 등록할 때 알림을 보낸 버전이면(앞 버전이
+     * 있었으면) 같은 곳에 취소 알림을 보낸다. 첫 버전도 취소할 수 있고 알림은 없다. 취소한 번호는 다시 쓰지 않는다.
      */
     @Transactional
     public void cancelVersion(Long documentId, Long versionId, Long operatorId) {
@@ -163,35 +147,38 @@ public class AdminTermsService {
         List<TermsVersion> versions = termsVersionRepository.findAllByDocumentId(documentId);
         TermsVersion target = versions.stream().filter(v -> v.getId().equals(versionId)).findFirst()
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND_DATA, "존재하지 않는 버전입니다."));
-        if (versions.stream().noneMatch(TermsVersion::isEffective)) {
-            throw new BusinessException(ErrorCode.TERMS_VERSION_CANCEL_NOT_ALLOWED, "시행 중인 버전이 없어 등록을 취소할 수 없습니다.");
-        }
+        boolean notified = TermsComparisonService.previousOf(versions, target).isPresent();
         LocalDate today = LocalDate.now(KST);
         if (termsVersionRepository.cancelScheduled(target.getId(), operatorId,
                 java.time.LocalDateTime.now(KST), today) == 0) {
             throw new BusinessException(ErrorCode.TERMS_VERSION_CANCEL_NOT_ALLOWED);
         }
-        if (document.getTarget() == TermsTarget.ALL || document.getTarget() == TermsTarget.USER) {
+        if (notified) {
             Long docId = document.getId();
             String name = document.getName();
-            AfterCommit.run(() -> notificationBroadcast.termsChangeCanceled(docId, name));
+            TermsTarget audience = document.getTarget();
+            AfterCommit.run(() -> notificationBroadcast.termsChangeCanceled(docId, name, audience));
         }
     }
 
     /**
      * 본문 미리보기(12-03 수정요청 D-3) — 등록할 때와 같은 정리를 거친 HTML 을 돌려준다. 등록 후에는 고칠 수 없으므로 화면은 이 결과를
-     * 그대로 그려 확인받는다. 저장하지 않는다.
+     * 그대로 그려 확인받는다. 저장하지 않는다. 문서를 함께 보내면 마지막 버전과 바뀐 곳도 돌려준다(68 계획 · AJ-42).
      */
     public AdminTermsContentPreviewResponse previewContent(AdminTermsContentPreviewRequest request) {
-        return new AdminTermsContentPreviewResponse(sanitizeContent(request.content()), TermsContentFormat.HTML);
+        String content = sanitizeContent(request.content());
+        TermsVersion last = request.documentId() == null ? null : TermsComparisonService.previousOf(
+                termsVersionRepository.findAllByDocumentId(findDocument(request.documentId()).getId()), null).orElse(null);
+        return new AdminTermsContentPreviewResponse(content, TermsContentFormat.HTML,
+                last == null ? null : last.getDisplayVersion(), termsComparison.preview(last, content));
     }
 
     /**
      * 개정 사유(68 계획 · AJ-8) — 소비자 이용약관(이용 약관 · 소비자 대상) · 서비스 운영정책의 새 버전만 필수다. 나머지 문서와 첫 버전은 칸이
      * 없으니 받아도 저장하지 않는다.
      */
-    static String revisionReasonOf(TermsDocument document, List<TermsVersion> existing, String raw) {
-        boolean required = !existing.isEmpty() && (document.getType() == TermsType.OPERATION_POLICY
+    static String revisionReasonOf(TermsDocument document, boolean first, String raw) {
+        boolean required = !first && (document.getType() == TermsType.OPERATION_POLICY
                 || (document.getType() == TermsType.TERMS_OF_SERVICE && document.getTarget() == TermsTarget.USER));
         if (!required) {
             return null;
@@ -260,6 +247,7 @@ public class AdminTermsService {
 
         return AdminTermsDocumentDetailResponse.builder()
                 .documentId(document.getId())
+                .documentKey(document.getDocumentKey())
                 .name(document.getName())
                 .type(document.getType())
                 .typeName(document.getType().getDisplayName())
@@ -296,8 +284,12 @@ public class AdminTermsService {
         Map<Long, String> registrants = resolveRegistrantNames(version.getCanceledBy() == null
                 ? List.of(version.getRegisteredBy()) : List.of(version.getRegisteredBy(), version.getCanceledBy()));
 
+        TermsVersion compared = TermsComparisonService.previousOf(versions, version).orElse(null);
         return AdminTermsVersionDetailResponse.builder()
                 .documentId(document.getId())
+                .documentKey(document.getDocumentKey())
+                .comparedVersion(compared == null ? null : compared.getDisplayVersion())
+                .changes(termsComparison.compare(compared, version))
                 .documentName(document.getName())
                 .type(document.getType())
                 .typeName(document.getType().getDisplayName())
@@ -339,7 +331,7 @@ public class AdminTermsService {
 
         List<TermsVersion> ascending = versions.stream().filter(v -> !v.isCanceled()).sorted(ASCENDING).toList();
         if (ascending.isEmpty()) {
-            return versions.get(0);
+            return null;    // 등록 취소한 버전만 있다 — 「등록된 버전 없음」
         }
 
         return ascending.stream().filter(TermsVersion::isEffective).findFirst()
@@ -352,13 +344,13 @@ public class AdminTermsService {
             return TermsDocumentStatus.SUPERSEDED;
         }
         if (displayVersion == null) {
-            return TermsDocumentStatus.SCHEDULED;
+            return TermsDocumentStatus.NO_VERSION;
         }
         return switch (displayVersion.getStatus()) {
             case EFFECTIVE -> TermsDocumentStatus.EFFECTIVE;
             case SCHEDULED -> TermsDocumentStatus.SCHEDULED;
             case PAST -> TermsDocumentStatus.SUPERSEDED;
-            case CANCELED -> TermsDocumentStatus.SCHEDULED;
+            case CANCELED -> TermsDocumentStatus.NO_VERSION;
         };
     }
 
@@ -395,6 +387,9 @@ public class AdminTermsService {
      * 클라이언트 제한은 우회 가능하므로 서버에서 다시 검증한다.
      */
     private String normalizeVersionNumber(String rawVersionNumber) {
+        if (rawVersionNumber == null || rawVersionNumber.isBlank()) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE, "버전 번호는 필수 입력값입니다.");
+        }
         String versionNumber = rawVersionNumber.trim();
 
         if (versionNumber.startsWith("v") || versionNumber.startsWith("V")) {

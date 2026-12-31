@@ -140,6 +140,7 @@ public class SellerOrderQueryService {
                 reshipExchange += (Long) row[2];
             }
         }
+        reshipExchange -= claimRepository.countReshipHeldByDispute(marketId); // 이의 확인 중 — 보낼 수 없다(68 · AH-26)
         return new SellerOrderSummaryResponse(
                 new SellerOrderSummaryResponse.ActionBar(newCount, preparingCount, deliveryIssue, incomingCheck,
                         reshipExchange, deliveryGroupRepository.countShipOverdue(marketId, LocalDateTime.now())),

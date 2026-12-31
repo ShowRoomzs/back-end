@@ -13,7 +13,7 @@ public enum TaxDocumentType {
     CREATOR_CASH_RECEIPT("인플루언서 현금영수증", "인플루언서 → 브랜드"),
     /** 플랫폼 수수료 · 결제 수수료의 세금계산서(AI-6) — 코드 값은 그대로 두고 이름만 바꿨다. 파트너센터 라벨은 「SHOWROOMZ 세금계산서」. */
     BRAND_TAX_INVOICE("수수료 세금계산서", "플랫폼 → 브랜드"),
-    BRAND_TAX_INVOICE_CREDIT("수정세금계산서(차감)", "플랫폼 → 브랜드");
+    BRAND_TAX_INVOICE_CREDIT("수정세금계산서", "플랫폼 → 브랜드");
 
     private final String label;
     private final String direction;

@@ -1,6 +1,7 @@
 package showroomz.api.admin.settlement.docs;
 
 import java.time.LocalDate;
+import java.time.YearMonth;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -11,7 +12,9 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.multipart.MultipartFile;
+import showroomz.api.admin.settlement.dto.AdminSettlementBoardDto;
 import showroomz.api.admin.settlement.dto.AdminSettlementDto;
+import showroomz.api.admin.settlement.service.AdminSettlementTodoReader;
 import showroomz.api.admin.settlement.type.AdminSettlementSort;
 import showroomz.api.admin.settlement.type.AdminSettlementTab;
 import showroomz.api.app.auth.DTO.ErrorResponse;
@@ -106,10 +109,10 @@ public interface AdminSettlementControllerDocs {
             AdminSettlementTab tab,
             @Parameter(description = "STL- 정산번호 전방 일치 · 공구명 · 브랜드명 · 쇼룸명. [차감 탭] CLW- · 주문번호도", example = "STL-2609")
             String keyword,
-            @Parameter(description = "브랜드(마켓) ID — 브랜드 상세에서 넘어온 진입(선택 · 58 계획 5-31). 정산 탭 · 현금영수증 미제출 탭에만 걸리고 증빙 · 차감 탭은 전체",
+            @Parameter(description = "브랜드(마켓) ID — 브랜드 상세에서 넘어온 진입(선택 · 58 계획 5-31). 모든 탭에 걸린다",
                     example = "39")
             Long marketId,
-            @Parameter(description = "인플루언서 ID — 인플루언서 상세에서 넘어온 진입(선택). marketId 와 같은 탭에만 걸리고 증빙 · 차감 탭은 전체",
+            @Parameter(description = "인플루언서 ID — 인플루언서 상세에서 넘어온 진입(선택). 차감 탭에는 걸리지 않는다",
                     example = "12")
             Long creatorId,
             @Parameter(description = "[ALL 탭] SCHEDULE_DESC(기본) · SALES_DESC — 다른 탭은 고정 정렬이라 무시", example = "SCHEDULE_DESC")
@@ -118,16 +121,17 @@ public interface AdminSettlementControllerDocs {
 
     @Operation(summary = "탭 숫자 · GNB 배지 (07a)",
             description = """
-                    목록의 탭 숫자와 사이드바 「정산 관리」 배지를 내립니다. 검색어를 받지 않습니다(탭 숫자는 전체 기준).
+                    첫 화면 글자 줄의 숫자(`viewCounts`) · 옛 탭 숫자(`tabCounts`) · 사이드바 「정산 관리」 배지를 내립니다. 검색어를 받지 않습니다.
 
                     **권한:** ADMIN
 
                     | 필드 | 내용 |
                     |---|---|
                     | `tabCounts` | 탭별 건수 — `ALL` · `REVIEWING` · `ADJUSTING` · `PAYOUT_FAILED` · `EVIDENCE`(열린 증빙 + 주민번호 미등록) · `CASH_RECEIPT_OVERDUE`(현금영수증 미제출) · `CLAWBACK`(차감 번호 수) |
-                    | `gnbBadge` | **운영자 조치만** — 지급 실패 + 차감 미회수(번호 수) + 인플루언서 세금계산서 확인 대기 + 수수료 세금계산서(수정 포함) 발행 대기 |
+                    | `viewCounts` | 첫 화면 숫자 — `TODO` 처리할 일 · `UPCOMING` 지급할 정산 · `PAID` 지급 내역 · `CLAWBACK` 지급 뒤 환불. `marketId` 로 좁힌다 |
+                    | `gnbBadge` | 전체 「처리할 일」 건수 — `GET /v1/admin/settlements/todo` 와 같은 집합 |
 
-                    조정 협의 · 주민번호 미등록 · 현금영수증 미제출은 다음 차례가 당사자라 배지에 세지 않습니다.
+                    조정 협의 · 주민번호 미등록은 다음 차례가 당사자라 배지에 세지 않습니다. 현금영수증 미제출은 운영자가 아직 요청하지 않은 건만 셉니다.
                     """)
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "탭 숫자 · 배지",
@@ -138,7 +142,86 @@ public interface AdminSettlementControllerDocs {
             @ApiResponse(responseCode = "403", description = "관리자 권한 없음",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_FORBIDDEN)))
     })
-    AdminSettlementDto.Summary summary();
+    AdminSettlementDto.Summary summary(
+            @Parameter(description = "브랜드(마켓) ID — viewCounts 만 좁힌다(tabCounts · gnbBadge 는 전체)", example = "39") Long marketId);
+
+    @Operation(summary = "정산 관리 「처리할 일」(68 계획 · AI-24 ① · AI-26)", description = """
+            운영자가 할 일입니다. **할 일마다 한 줄**이라 같은 정산이 두 번 나올 수 있습니다. 순서 = 지급 실패 → 기한이 지난 것 → 기한이 가까운 것.
+
+            **권한:** ADMIN
+
+            | `kind` | 들어오는 때 | 기한 |
+            |---|---|---|
+            | `PAYOUT_RESEND` 다시 보내기 | 지급에 실패했고 다시 보낼 수 있다 | 실패한 날(그 뒤 계좌가 바뀌면 바뀐 날) + 3영업일 |
+            | `PAYOUT_MANUAL` 지급 완료 처리 | 다시 보내기 3번이 모두 실패했다 | 위와 같음 |
+            | `TAX_INVOICE_VERIFY` 세금계산서 확인 | 인플루언서가 파일을 제출했다 | 제출한 날 + 3영업일 |
+            | `CLAWBACK_CLAIM` 반환 청구 | 탈퇴한 브랜드라 다음 정산에서 뺄 수 없다 | 환불한 날(그 뒤 탈퇴했으면 탈퇴한 날) + 3영업일 |
+            | `CLAWBACK_DEPOSIT` 입금 확인 | 청구한 날부터 14일이 지나도 입금 완료가 아니다 | 청구한 날 + 14일 |
+            | `CASH_RECEIPT_REQUEST` 현금영수증 요청 | 제출 기한이 지났는데 한 번도 올리지 않았다. 요청하면 빠지고 14일 뒤에도 없으면 다시 나온다 | 인플루언서의 제출 기한 |
+            | `FEE_INVOICE_ISSUE` 수수료 세금계산서 등록 | 정산이 확정됐다 | 확정한 다음 달 10일 |
+            | `CREDIT_INVOICE_ISSUE` 수정세금계산서 등록 | 지급한 뒤 환불된 주문마다 한 장 | 환불한 다음 달 10일 |
+
+            - 조건 없이 부른 전체 건수 = 요약의 `gnbBadge` = 왼쪽 메뉴 「정산 관리」 숫자 = 홈 할 일의 정산 합계입니다.
+            """)
+    @ApiResponse(responseCode = "200", description = "조회 성공 — 없으면 빈 목록")
+    PageResponse<AdminSettlementBoardDto.Todo> todos(
+            @Parameter(description = "할 일 종류 — 없으면 전체", example = "PAYOUT_RESEND") AdminSettlementTodoReader.Kind kind,
+            @Parameter(description = "브랜드(마켓) ID", example = "39") Long marketId, PagingRequest paging,
+            @Parameter(hidden = true) UserPrincipal principal);
+
+    @Operation(summary = "정산 관리 「지급할 정산」(68 계획 · AI-24 ②)", description = """
+            한쪽이라도 지급하지 않은 정산을 지급일별로 묶고 그날 보낼 금액의 합을 함께 내립니다. 페이지는 없습니다.
+
+            **권한:** ADMIN
+
+            - 양쪽 지급일이 다르면 두 묶음에 모두 나오고, `totalAmount` 에는 그날 보낼 쪽만 더합니다. `settlementCount` 는 한 번만 셉니다.
+            - 정산 확인 중 · 조정 협의는 조정이나 환불이 없을 때의 예정일입니다(확인 마감 · 합의 기한 다음 날 확정 + 3영업일). 금액과 날짜가 바뀔 수 있습니다.
+            - `payDate = null` 묶음(맨 뒤) = 지급 실패 · 세금계산서 확인 전 · 지급 멈춤. `blockReason` 이 사유입니다.
+            """)
+    @ApiResponse(responseCode = "200", description = "조회 성공")
+    AdminSettlementBoardDto.Upcoming upcoming(@Parameter(description = "브랜드(마켓) ID", example = "39") Long marketId);
+
+    @Operation(summary = "정산 관리 「지급 내역」(68 계획 · AI-24 ③)", description = """
+            브랜드와 인플루언서 모두 지급한 정산입니다. 최근에 지급한 순이고, `totals` 는 쪽이 아니라 **조건 전체**의 합입니다.
+
+            **권한:** ADMIN
+            """)
+    @ApiResponse(responseCode = "200", description = "조회 성공")
+    AdminSettlementBoardDto.PaidResponse paid(
+            @Parameter(description = "지급한 달 yyyy-MM(나중에 지급한 쪽 기준) — 없으면 전체", example = "2026-09") YearMonth month,
+            @Parameter(description = "브랜드(마켓) ID", example = "39") Long marketId,
+            @Parameter(description = "인플루언서 ID", example = "12") Long creatorId, PagingRequest paging);
+
+    @Operation(summary = "정산 한 칸 검색(68 계획 · AI-24 ④)", description = """
+            정산번호 · 공구 · 브랜드 · 인플루언서(쇼룸명) · 주문번호 · 차감번호의 일부로 모든 상태 · 전체 기간에서 찾습니다. 두 글자보다 짧으면 0건입니다.
+
+            **권한:** ADMIN
+            """)
+    @ApiResponse(responseCode = "200", description = "조회 성공")
+    PageResponse<AdminSettlementDto.ListItem> search(@Parameter(description = "검색어 — 두 글자부터", example = "CLW-0002", required = true) String q,
+                                                     PagingRequest paging);
+
+    @Operation(summary = "현금영수증 요청(68 계획 · AI-27 ① · AI-7)", description = """
+            제출 기한이 지났는데 올리지 않은 간이과세 인플루언서에게 운영자가 고친 글을 **운영팀 채널**로 보내고 알림을 보냅니다. 처리 이력에 남습니다.
+
+            **권한:** ADMIN
+
+            요청하면 「처리할 일」에서 빠지고, 14일이 지나도 파일이 없으면 다시 나옵니다. 지급은 멈추지 않습니다.
+            """)
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "보냄 — 갱신된 상세",
+                    content = @Content(schema = @Schema(implementation = AdminSettlementDto.Detail.class))),
+            @ApiResponse(responseCode = "400", description = "글이 비었거나 500자를 넘음 (`INVALID_INPUT`)",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "404", description = "없는 정산 · 다른 정산의 문서 (`SETTLEMENT_NOT_FOUND`)",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_SETTLEMENT_NOT_FOUND))),
+            @ApiResponse(responseCode = "409", description = "기한이 지나지 않음 · 이미 올림 · 현금영수증이 아님 (`SETTLEMENT_TAX_DOCUMENT_STATE_CHANGED`)",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_TAX_DOCUMENT_STATE_CHANGED)))
+    })
+    AdminSettlementDto.Detail requestCashReceipt(
+            @Parameter(description = "정산 id", example = "26", required = true) Long settlementId,
+            @Parameter(description = "문서 id — taxDocuments[].documentId", example = "64", required = true) Long documentId,
+            AdminSettlementBoardDto.CashReceiptRequest request, @Parameter(hidden = true) UserPrincipal principal);
 
 
     @Operation(summary = "이슈 스레드의 정산 영향 (20b 이슈 패널)",

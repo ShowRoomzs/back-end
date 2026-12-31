@@ -92,12 +92,14 @@ public class AdminRefundAssembler {
     private final showroomz.domain.order.repository.OrderClaimFreightAdjustmentRepository freightAdjustmentRepository;
     private final showroomz.domain.order.repository.OrderRefundTaskRepository refundTaskRepository;
     private final showroomz.domain.common.AdminDuePolicy duePolicy;
+    private final AdminRefundDue refundDue;
     private final showroomz.domain.order.service.RefundAccountRequestService accountRequestService;
 
     /** 한 페이지의 연관 — 행마다 쿼리하지 않는다. */
     private record Context(Map<String, Payment> payments, Map<Long, OrderCancelRequest> cancelRequests,
                            Set<Long> adminCancelledGroups, Map<Long, List<OrderClaim>> claimsByCollection,
-                           Map<Long, OrderClaim> claimsById, Map<Long, String> names) {
+                           Map<Long, OrderClaim> claimsById, Map<Long, String> names,
+                           Map<Long, AdminTransactionDto.RefundRejection> rejections) {
     }
 
     public List<AdminTransactionDto.RefundItem> items(List<OrderRefundTask> tasks) {
@@ -116,6 +118,7 @@ public class AdminRefundAssembler {
         Payment payment = task.getPaymentId() == null ? null : context.payments().get(task.getPaymentId());
         String paymentKind = paymentKind(task);
         boolean partial = partial(task, payment);
+        LocalDateTime dueAt = refundDue.dueAt(task);
         Long claimId = task.getSource() == RefundTaskSource.OPERATOR_REASON ? task.getSourceId() : null;
         Long collectionId = collectionIdOf(task, context);
         Long cancelRequestId = task.getSource() == RefundTaskSource.CANCEL_REQUEST_APPROVED ? task.getSourceId() : null;
@@ -180,19 +183,11 @@ public class AdminRefundAssembler {
                 orderProperties.getRefundAutoMaxAttempts(), autoRetry(task, groupHistory), failure, execution,
                 executable(task), task.isVoidable(), manuallyCompletable(task), history, task.getMethod(),
                 transfer(task, names), freightAdjustment(collectionId), pairedTaskId(task),
-                refundDue(task), task.getStatus() != RefundTaskStatus.DONE
-                        && showroomz.domain.common.AdminDuePolicy.isOverdue(refundDue(task), java.time.LocalDateTime.now()),
-                showroomz.domain.common.AdminDuePolicy.delayCompensation(task.getRefundAmount() == null ? 0 : task.getRefundAmount(), refundDue(task),
+                dueAt, task.getStatus() != RefundTaskStatus.DONE && task.getStatus() != RefundTaskStatus.VOID
+                        && showroomz.domain.common.AdminDuePolicy.isOverdue(dueAt, java.time.LocalDateTime.now()),
+                showroomz.domain.common.AdminDuePolicy.delayCompensation(task.getRefundAmount() == null ? 0 : task.getRefundAmount(), dueAt,
                         task.getStatus() == RefundTaskStatus.DONE && task.getExecutedAt() != null
-                                ? task.getExecutedAt() : java.time.LocalDateTime.now()));
-    }
-
-    /** 환불 기한(AH-31) — 환불 대기로 만든 시각 + 3영업일. 계좌 송금은 계좌를 받은 시각(송금 행이 그때 생긴다). */
-    private java.time.LocalDateTime refundDue(OrderRefundTask task) {
-        if (task.isBankTransfer()) {
-            return accountRequestService.transferDueAt(task); // 계좌를 받은 날 + 3영업일(AH-5) — 못 받았으면 null
-        }
-        return duePolicy.refundDueAt(task.getCreatedAt());
+                                ? task.getExecutedAt() : java.time.LocalDateTime.now()), context.rejections().get(task.getId()));
     }
 
     /** M1 운임 정산 요약(58 계획 5-14) — 박스의 마지막 운임 정산 행. 금액은 운임 환급 큐와 같은 식이다. */
@@ -316,6 +311,11 @@ public class AdminRefundAssembler {
         Payment payment = task.getPaymentId() == null ? null : context.payments().get(task.getPaymentId());
         String paymentKind = paymentKind(task);
         boolean partial = partial(task, payment);
+        boolean finished = task.getStatus() == RefundTaskStatus.DONE || task.getStatus() == RefundTaskStatus.VOID;
+        LocalDateTime dueAt = finished ? null : refundDue.dueAt(task);
+        AdminRefundTodoReader.Kind kind = AdminRefundTodoReader.kindOf(task, dueAt);
+        AdminTransactionDto.RefundRejection rejection = context.rejections().get(task.getId());
+        LocalDateTime processedAt = !finished ? null : rejection != null ? rejection.rejectedAt() : task.getExecutedAt();
         return new AdminTransactionDto.RefundItem(task.getId(), task.refundNo(), task.getOrder().getId(),
                 task.getOrder().getOrderNumber(), task.getDeliveryGroup().getId(),
                 task.getDeliveryGroup().getSubOrderNumber(), task.getDeliveryGroup().getMarketName(), task.getSource(),
@@ -325,7 +325,36 @@ public class AdminRefundAssembler {
                 paymentLabel(task, payment, paymentKind, partial), task.getRefundAmount(), task.getStatus(),
                 statusLabel(task), statusNote(task, context.names()), task.getAttempt(), task.getLastError(),
                 displayAt(task), task.getCreatedAt(), task.getExecutedAt(), executable(task), task.isVoidable(),
-                manuallyCompletable(task), task.getMethod(), task.isTransferable());
+                manuallyCompletable(task), task.getMethod(), task.isTransferable(), kind == null ? null : kind.name(),
+                kind == null ? null : kind.getLabel(), dueAt, showroomz.domain.common.AdminDuePolicy.isOverdue(dueAt, LocalDateTime.now()),
+                task.getOrder().getRecipientName(), processedAt, processedByName(task, context, rejection), rejection, null);
+    }
+
+    private static String processedByName(OrderRefundTask task, Context context, AdminTransactionDto.RefundRejection rejection) {
+        if (task.getStatus() == RefundTaskStatus.VOID) {
+            return rejection == null ? null : rejection.operatorName();
+        }
+        if (task.getStatus() != RefundTaskStatus.DONE) {
+            return null;
+        }
+        return task.getExecutedBy() == null ? "자동" : context.names().getOrDefault(task.getExecutedBy(), "운영자");
+    }
+
+    /** 거절한 환불의 사유 · 사람 · 때(AH-30 ④) — 거절 이력에서 읽는다. 옛 건에 이력이 없으면 시각만. */
+    private Map<Long, AdminTransactionDto.RefundRejection> rejections(List<OrderRefundTask> tasks) {
+        List<OrderRefundTask> rejected = tasks.stream().filter(task -> task.getStatus() == RefundTaskStatus.VOID).toList();
+        if (rejected.isEmpty()) {
+            return Map.of();
+        }
+        List<OrderFulfillmentHistory> rows = fulfillmentHistoryRepository.findByDeliveryGroupIdsAndEventType(
+                rejected.stream().map(task -> task.getDeliveryGroup().getId()).distinct().toList(), FulfillmentEventType.REFUND_VOIDED);
+        Map<Long, String> names = operatorResolver.namesOf(rows.stream().map(OrderFulfillmentHistory::getActorId)
+                .filter(Objects::nonNull).distinct().toList());
+        return rejected.stream().collect(Collectors.toMap(OrderRefundTask::getId, task -> rows.stream()
+                .filter(row -> belongsTo(row.getDetail(), task)).reduce((first, second) -> second)
+                .map(row -> new AdminTransactionDto.RefundRejection(rejectReason(row.getDetail(), task),
+                        row.getActorId() == null ? null : names.get(row.getActorId()), row.getOccurredAt()))
+                .orElseGet(() -> new AdminTransactionDto.RefundRejection(null, null, task.getModifiedAt()))));
     }
 
     private Context context(List<OrderRefundTask> tasks) {
@@ -352,7 +381,7 @@ public class AdminRefundAssembler {
                 .collect(Collectors.toMap(OrderClaim::getId, Function.identity()));
         Map<Long, String> names = operatorResolver.namesOf(tasks.stream()
                 .flatMap(t -> Stream.of(t.getRequestedBy(), t.getExecutedBy())).filter(Objects::nonNull).toList());
-        return new Context(payments, cancelRequests, adminCancelled, claimsByCollection, claimsById, names);
+        return new Context(payments, cancelRequests, adminCancelled, claimsByCollection, claimsById, names, rejections(tasks));
     }
 
     private static List<Long> sourceIds(Collection<OrderRefundTask> tasks, RefundTaskSource source) {
@@ -490,7 +519,7 @@ public class AdminRefundAssembler {
             case EXECUTING -> "환불 처리 중";
             case DONE -> "환불 완료";
             case FAILED -> "환불 실패";
-            case VOID -> "취소됨";
+            case VOID -> "환불 거절";
         };
     }
 
@@ -532,6 +561,13 @@ public class AdminRefundAssembler {
     /** 이력이 이 큐 행의 것인가 — detail 의 환불번호 접두로 가른다(39 설계서 7-2 #5). */
     private static boolean belongsTo(String detail, OrderRefundTask task) {
         return detail != null && detail.startsWith(task.refundNo() + " ");
+    }
+
+    /** 거절 이력 「RFD-918 · 27,200원 · 사유」 의 사유만. */
+    private static String rejectReason(String detail, OrderRefundTask task) {
+        String rest = stripRefundNo(detail, task);
+        int amountEnd = rest == null ? -1 : rest.indexOf("원 · ");
+        return amountEnd < 0 ? rest : rest.substring(amountEnd + "원 · ".length());
     }
 
     private static String stripRefundNo(String detail, OrderRefundTask task) {

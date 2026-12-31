@@ -357,6 +357,25 @@ company:
     hours: "${COMPANY_CS_HOURS:평일 10:00–18:00 (점심 13:00–14:00 · 주말·공휴일 휴무)}"
 
 # MemberProperties.java — 회원 제재 정책값. 계정 이용 정지 기간 · 이의 신청 기한(1021 기-02 【잠정】) · 정지 중 탈퇴(기-03 【잠정】).
+# 공구 제안서(69 계획) — 제안 링크 · 연락처
+proposal:
+  # 공구 전용 링크 제안에서 연락처 받기. 켜기 전에: 개인정보 처리방침(연락처 항목) 시행 · 파트너센터 약관 v1.7 등록 · 삭제 배치 켜짐 · 기획 확인
+  contact-accept-enabled: ${PROPOSAL_CONTACT_ACCEPT_ENABLED:false}
+  # 받은 연락처 6개월 뒤 삭제(매일 04:20) — 연락처 받기를 꺼도 켜 둔다
+  contact-purge-scheduler-enabled: ${PROPOSAL_CONTACT_PURGE_SCHEDULER_ENABLED:true}
+  contact-consent-version: v1.0
+  # 제안 링크를 연 브라우저를 구분하는 쿠키 — 스튜디오와 API 가 다른 사이트인 개발 환경은 None
+  visitor-cookie:
+    name: showroomz_pv
+    path: /v1
+    same-site: ${PROPOSAL_VISITOR_COOKIE_SAME_SITE:Lax}
+    secure: ${PROPOSAL_VISITOR_COOKIE_SECURE:true}
+    max-age-days: 180
+  # IP 하나가 1분에 부를 수 있는 수
+  rate-limit:
+    read-per-minute: 60
+    answer-per-minute: 10
+
 member:
   sanction:
     appeal-business-days: 3                         # 이의 신청 기한(브랜드 · 인플루언서) — 통지 + N영업일(표시용 · 접수는 막지 않는다)
@@ -366,3 +385,10 @@ member:
   creator-settlement-purge:                         # 인플루언서 정산 정보 파기(2026-11-29 수정 요청 4 · 개인정보 처리방침 4장)
     scheduler-enabled: ${CREATOR_SETTLEMENT_PURGE_ENABLED:true}   # 매일 04:20 — 탈퇴 + N년 지난 주민번호 · 정산 계좌 · 통장 사본 파기
     retention-years: 5                              # 보존 기간 — 탈퇴 승인 시각 기준
+
+# 어드민 운영 값
+admin:
+  product-inquiry-due-start-date: ${PRODUCT_INQUIRY_DUE_START_DATE:}   # 상품 문의 답변 기한을 켠 날(YYYY-MM-DD) — 그 전에 들어온 답변 대기 문의는 이날부터 3영업일(68 계획 AJ-30)
+  product-inquiry-due-notice-scheduler-enabled: ${PRODUCT_INQUIRY_DUE_NOTICE_ENABLED:true}   # 매일 10:00 — 오늘까지 답변할 상품 문의를 브랜드에 알림
+  metrics:
+    service-open-date: ${ADMIN_METRICS_SERVICE_OPEN_DATE:}   # 서비스를 연 날(YYYY-MM-DD) — 운영 지표에서 이보다 앞 기간은 볼 수 없다. 비우면 제한 없음(68 계획 AI-39)

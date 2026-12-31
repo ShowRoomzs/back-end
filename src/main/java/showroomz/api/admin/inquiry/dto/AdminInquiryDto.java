@@ -171,6 +171,10 @@ public class AdminInquiryDto {
         private Long refundTaskId;
         @Schema(description = "접수일시", example = "2026-07-16T10:12:00")
         private LocalDateTime createdAt;
+        @Schema(description = "소비자가 내용을 고친 시각 — 고친 적이 없으면 null", nullable = true)
+        private LocalDateTime contentModifiedAt;
+        @Schema(description = "지금 내용의 판 — 답변 등록 때 `readVersionAt`으로 그대로 보낸다")
+        private LocalDateTime versionAt;
         @Schema(description = "답변일시 — 미답변이면 null")
         private LocalDateTime answeredAt;
         @Schema(description = "경과 값", example = "2일 4h")
@@ -199,6 +203,11 @@ public class AdminInquiryDto {
         @Schema(description = "답변 본문", requiredMode = Schema.RequiredMode.REQUIRED,
                 example = "안녕하세요, 고객님. 반품 접수 확인했습니다.")
         private String content;
+
+        @Schema(description = "읽은 문의의 판(68 계획 · AJ-29) — 상세의 `versionAt`을 그대로 보낸다. 그 뒤에 소비자가 문의를 고쳤으면 "
+                + "409 `INQUIRY_CONTENT_CHANGED`와 함께 고친 문의(`inquiry`)를 돌려준다. 비우면 견주지 않는다", nullable = true,
+                example = "2026-07-16T10:12:00Z")
+        private LocalDateTime readVersionAt;
     }
 
     @Getter

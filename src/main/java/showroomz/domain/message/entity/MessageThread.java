@@ -67,6 +67,41 @@ public class MessageThread extends BaseTimeEntity {
     @Column(name = "purged_at")
     private LocalDateTime purgedAt;
 
+    /**
+     * 「답할 것」이 된 시각(68 계획 3-17 · AJ-50) — 답하지 않은 요청이나 상대가 마지막으로 쓴 글을 기다리기 시작한 때. 답할 것이 없으면 null.
+     * 엔티티로 고치지 않는다 — {@code MessageThreadRepository.refreshAwaiting} 한 문장으로만 쓴다. 운영팀 채널에만 있다.
+     */
+    @Column(name = "awaiting_since", insertable = false, updatable = false)
+    private LocalDateTime awaitingSince;
+
+    /** [확인 완료] — 누가 언제. 이 메시지까지 답하지 않아도 되는 글로 본다. */
+    @Column(name = "operator_confirmed_at")
+    private LocalDateTime operatorConfirmedAt;
+
+    @Column(name = "operator_confirmed_by")
+    private Long operatorConfirmedBy;
+
+    @Column(name = "operator_confirmed_message_id")
+    private Long operatorConfirmedMessageId;
+
+    public void confirm(Long upToMessageId, Long operatorId, LocalDateTime now) {
+        this.operatorConfirmedMessageId = upToMessageId;
+        this.operatorConfirmedBy = operatorId;
+        this.operatorConfirmedAt = now;
+    }
+
+    public void cancelConfirm() {
+        this.operatorConfirmedMessageId = null;
+        this.operatorConfirmedBy = null;
+        this.operatorConfirmedAt = null;
+    }
+
+    /** 운영팀 1:1 채널인가 — 「답할 것」은 여기에만 있다. */
+    public boolean isOperatorChannel() {
+        return this.kind == ThreadKind.CONNECTION && this.connection != null && this.connection.getType() != null
+                && !this.connection.isPair();
+    }
+
     public static MessageThread openFor(Connection connection) {
         return MessageThread.builder()
                 .connection(connection)

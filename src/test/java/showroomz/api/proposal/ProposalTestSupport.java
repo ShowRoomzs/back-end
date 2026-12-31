@@ -36,9 +36,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 /** 제안서 통합 테스트 공용 — 브랜드 · 진열 상품 · 인플루언서 · 폼 · 호출 도우미. */
-abstract class ProposalTestSupport extends IntegrationTestSupport {
+public abstract class ProposalTestSupport extends IntegrationTestSupport {
 
     protected static final String PROPOSALS = "/v1/seller/proposals";
+    /** 두 상품을 담은 제안서의 이름 — 인플루언서에게는 제목 대신 이것만 보인다. */
+    protected static final String NAME = "수분 크림 60ml 외 1종 공구 제안";
 
     @Autowired protected UserRepository userRepository;
     @Autowired protected CreatorRepository creatorRepository;
@@ -106,7 +108,7 @@ abstract class ProposalTestSupport extends IntegrationTestSupport {
         });
     }
 
-    /** 저장 검증을 통과하는 폼(일수 기간 · 샘플 없음). */
+    /** 저장 검증을 통과하는 폼(쇼룸 판매 · 샘플 없음) — 이름은 {@link #NAME}. */
     protected Map<String, Object> form(String title) {
         Map<String, Object> f = new HashMap<>();
         f.put("title", title);
@@ -116,29 +118,39 @@ abstract class ProposalTestSupport extends IntegrationTestSupport {
         f.put("contactPhoneVisible", false);
         f.put("items", List.of(
                 Map.of("productId", cream.getProductId(), "groupBuyPrice", 22400, "rewardRate", 15.0,
-                        "features", List.of("세라마이드 5종 보습 크림")),
+                        "introduction", "세라마이드 5종 보습 크림\n피부 자극 테스트 완료"),
                 Map.of("productId", toner.getProductId(), "groupBuyPrice", 15200, "rewardRate", 12.0)));
         f.put("priceNegotiable", true);
-        f.put("periodType", "DAYS");
-        f.put("periodDays", 7);
+        f.put("periodText", "1월 셋째 주부터 7일");
         f.put("periodNegotiable", true);
+        f.put("saleMethod", "SHOWROOM");
         f.put("sampleType", "NONE");
-        f.put("contentFeedCount", 0);
-        f.put("contentReelsCount", 1);
-        f.put("contentStoryCount", 2);
-        f.put("postTiming", "OPEN_DAY");
-        f.put("teaserStory", "NONE");
-        f.put("preReview", false);
-        f.put("priceDisclosure", "ALLOWED");
-        f.put("secondaryUse", false);
         return f;
     }
 
     protected long createProposal(String title) throws Exception {
+        return createProposal(form(title));
+    }
+
+    protected long createProposal(Map<String, Object> form) throws Exception {
         String body = mockMvc.perform(post(PROPOSALS).header(HttpHeaders.AUTHORIZATION, brandToken)
-                        .contentType(MediaType.APPLICATION_JSON).content(toJson(form(title))))
+                        .contentType(MediaType.APPLICATION_JSON).content(toJson(form)))
                 .andReturn().getResponse().getContentAsString();
         return objectMapper.readTree(body).get("proposalId").asLong();
+    }
+
+    /** 회신 기한 「링크를 닫을 때까지」. */
+    protected Map<String, Object> untilClosedForm(String title) {
+        Map<String, Object> f = form(title);
+        f.put("replyDeadlineType", "UNTIL_LINK_CLOSED");
+        f.remove("replyDays");
+        return f;
+    }
+
+    protected Map<String, Object> externalLinkForm(String title) {
+        Map<String, Object> f = form(title);
+        f.put("saleMethod", "EXTERNAL_LINK");
+        return f;
     }
 
     protected ResultActions postJson(String url, String token, Object body) throws Exception {

@@ -15,6 +15,7 @@ import showroomz.api.admin.transaction.service.AdminOrderExceptionAssembler.Row;
 import showroomz.domain.order.entity.OrderCancelRequest;
 import showroomz.domain.order.entity.OrderClaim;
 import showroomz.domain.order.entity.OrderDeliveryGroup;
+import showroomz.domain.order.entity.OrderShipment;
 import showroomz.domain.order.repository.OrderCancelRequestRepository;
 import showroomz.domain.order.repository.OrderClaimRepository;
 import showroomz.domain.order.repository.OrderDeliveryGroupRepository;
@@ -64,6 +65,7 @@ public class AdminOrderExceptionService {
     private final OrderProperties orderProperties;
     private final DeliveryTrackerProperties trackerProperties;
     private final StalledPolicy stalledPolicy;
+    private final showroomz.domain.order.service.OrderShipmentService shipmentService;
     private final IntegrationHealthRegistry healthRegistry;
 
     public AdminOrderExceptionDto.ExceptionPage getExceptions(ExceptionTab tab, ExceptionKind kind, String keyword,
@@ -204,8 +206,13 @@ public class AdminOrderExceptionService {
         warnIfCapped(ExceptionKind.TRACKING_STALLED, groups.size());
         // 추적 연동 장애 중에는 「추적 정지」가 장애 때문일 수 있다 — 판정과 함께 집계에서도 뺀다(1017 설계서 6-3 · 어드민 홈 배너).
         boolean trackingDegraded = healthRegistry.isTrackingDegraded(now);
+        Map<Long, List<OrderShipment>> shipments = shipmentService.liveIssues(groups);
         for (OrderDeliveryGroup group : groups) {
-            if (group.getFulfillmentStatus() == FulfillmentStatus.RETURNING) {
+            List<OrderShipment> issues = shipments.getOrDefault(group.getId(), List.of());
+            // 하위주문 칸이 비어 있고 송장에만 이상이 있다 — 송장마다 한 줄(68 계획 · AH-15 7번).
+            if (group.getFulfillmentStatus() != FulfillmentStatus.RETURNING && group.getTrackingAlert() == null) {
+                issues.forEach(shipment -> shipmentRow(group, shipment, trackingDegraded, now).ifPresent(rows::add));
+            } else if (group.getFulfillmentStatus() == FulfillmentStatus.RETURNING) {
                 rows.add(new Row(ExceptionKind.RETURNING, group, null, null, group.getReturnDetectedAt(), false));
             } else if (group.getTrackingAlert() == TrackingAlert.PICKUP_UNCONFIRMED) {
                 rows.add(new Row(ExceptionKind.PICKUP_UNCONFIRMED, group, null, null, group.getShippedAt(), false));
@@ -227,6 +234,22 @@ public class AdminOrderExceptionService {
             }
         }
         return rows;
+    }
+
+    private Optional<Row> shipmentRow(OrderDeliveryGroup group, OrderShipment shipment, boolean trackingDegraded,
+                                      LocalDateTime now) {
+        if (shipment.getReturnDetectedAt() != null) {
+            return Optional.of(new Row(ExceptionKind.RETURNING, group, null, null, shipment.getReturnDetectedAt(), false, shipment));
+        }
+        if (shipment.getTrackingAlert() == TrackingAlert.PICKUP_UNCONFIRMED) {
+            return Optional.of(new Row(ExceptionKind.PICKUP_UNCONFIRMED, group, null, null, shipment.getShippedAt(), false, shipment));
+        }
+        if (shipment.getTrackingAlert() == TrackingAlert.STALLED && !trackingDegraded) {
+            return Optional.of(new Row(ExceptionKind.TRACKING_STALLED, group, null, null,
+                    shipment.getLastTrackingAt() != null ? shipment.getLastTrackingAt() : shipment.getShippedAt(),
+                    stalledPolicy.isResolvable(shipment, now), shipment));
+        }
+        return Optional.empty();
     }
 
     /** 검색 — 주문번호 · 하위주문번호 · 브랜드명 부분 일치, {@code CLM-N}은 접수번호 정확 일치(40 설계서 2-1). */

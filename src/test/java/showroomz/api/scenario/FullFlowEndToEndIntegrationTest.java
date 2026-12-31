@@ -493,7 +493,7 @@ class FullFlowEndToEndIntegrationTest extends AdminContractTestSupport {
         LocalDateTime endAt = startAt.plusDays(7).withHour(23).withMinute(55);
         return new ContractUpdateRequest(version, partner.getId(), "겨울 리페어 크림 공구", startAt, endAt,
                 FIXED_FEE, FixedFeeTrigger.POST_REGISTERED, true, 1, 1, 3, endAt.toLocalDate().plusDays(3),
-                true, SecondaryUsePeriodType.FIXED, 12, false, null, 30, false, null, null,
+                true, SecondaryUsePeriodType.FIXED, 12, false, null, 30, false, null, null, null, null,
                 List.of(new ContractUpdateRequest.Item(null, cream.getProductId(), CREAM_GROUP_BUY_PRICE,
                                 new BigDecimal("12.0"), options(cream, 300)),
                         new ContractUpdateRequest.Item(null, serum.getProductId(), SERUM_GROUP_BUY_PRICE,

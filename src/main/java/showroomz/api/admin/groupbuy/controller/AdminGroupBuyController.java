@@ -12,6 +12,7 @@ import showroomz.api.admin.groupbuy.dto.AdminGroupBuyDetailResponse;
 import showroomz.api.admin.groupbuy.dto.AdminGroupBuyDto;
 import showroomz.api.admin.groupbuy.dto.AdminGroupBuyListItem;
 import showroomz.api.admin.groupbuy.dto.AdminGroupBuySummaryResponse;
+import showroomz.api.admin.groupbuy.dto.AdminGroupBuyTodoItem;
 import showroomz.api.admin.groupbuy.service.AdminGroupBuyCommandService;
 import showroomz.api.admin.groupbuy.service.AdminGroupBuyQueryService;
 import showroomz.api.app.auth.entity.UserPrincipal;
@@ -47,8 +48,16 @@ public class AdminGroupBuyController implements AdminGroupBuyControllerDocs {
 
     @Override
     @GetMapping("/summary")
-    public ResponseEntity<AdminGroupBuySummaryResponse> getSummary() {
-        return ResponseEntity.ok(queryService.getSummary());
+    public ResponseEntity<AdminGroupBuySummaryResponse> getSummary(
+            @RequestParam(value = "keyword", required = false) String keyword) {
+        return ResponseEntity.ok(queryService.getSummary(keyword));
+    }
+
+    @Override
+    @GetMapping("/todos")
+    public ResponseEntity<PageResponse<AdminGroupBuyTodoItem>> getTodos(
+            @RequestParam(value = "keyword", required = false) String keyword, @ModelAttribute PagingRequest pagingRequest) {
+        return ResponseEntity.ok(queryService.getTodos(keyword, pagingRequest));
     }
 
     @Override

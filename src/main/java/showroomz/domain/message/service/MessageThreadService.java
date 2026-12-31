@@ -14,6 +14,7 @@ import showroomz.domain.message.repository.MessageThreadRepository;
 import showroomz.domain.message.repository.ThreadParticipantRepository;
 import showroomz.domain.message.type.AttachmentStatus;
 import showroomz.domain.message.type.AttachmentType;
+import showroomz.domain.message.entity.MessageContext;
 import showroomz.domain.message.entity.MessageCardPayload;
 import showroomz.domain.message.type.MessageCardType;
 import showroomz.domain.message.type.MessageRefType;
@@ -70,6 +71,13 @@ public class MessageThreadService {
     @Transactional
     public SendResult sendMessage(MessageThread thread, ParticipantType senderType, Long senderId,
                                    String clientMessageId, String content, List<Long> attachmentIds) {
+        return sendMessage(thread, senderType, senderId, clientMessageId, content, attachmentIds, MessageContext.NONE);
+    }
+
+    /** 요청 이름 · 대상 · 답한 글과 함께 보낸다(68 계획 3-17 · AJ-51) — 값의 검사는 호출자가 끝낸 것이다. */
+    @Transactional
+    public SendResult sendMessage(MessageThread thread, ParticipantType senderType, Long senderId, String clientMessageId,
+                                  String content, List<Long> attachmentIds, MessageContext context) {
         return messageRepository.findByThreadAndClientMessageId(thread, clientMessageId)
                 .map(existing -> new SendResult(existing, false))
                 .orElseGet(() -> {
@@ -86,7 +94,7 @@ public class MessageThreadService {
                             : List.of();
 
                     Message saved = messageRepository.save(
-                            Message.create(thread, senderType, senderId, clientMessageId, content));
+                            Message.create(thread, senderType, senderId, clientMessageId, content).with(context));
 
                     // 첨부 연결보다 먼저 기록한다 — 연결 UPDATE가 영속성 컨텍스트를 비우므로 뒤에 고치면
                     // 분리된 스레드를 고치게 되어 미리보기 · 최근 시각이 저장되지 않는다(연결 직전에 flush된다).
@@ -95,6 +103,7 @@ public class MessageThreadService {
                     if (hasAttachments) {
                         linkAttachments(saved, thread, senderType, senderId, attachmentIds);
                     }
+                    refreshAwaiting(thread);
                     return new SendResult(saved, true);
                 });
     }
@@ -110,14 +119,32 @@ public class MessageThreadService {
     public SendResult postSystemCard(MessageThread thread, ParticipantType senderType, Long senderId,
                                      String clientMessageId, MessageCardType cardType,
                                      MessageRefType refType, Long refId, MessageCardPayload payload) {
+        return postSystemCard(thread, senderType, senderId, clientMessageId, cardType, refType, refId, payload,
+                MessageContext.NONE);
+    }
+
+    /** 카드가 곧 요청이면(「서명 안내 다시 받기」) 요청 이름 · 대상을 함께 붙인다(68 계획 3-17 · AJ-51 ⑤). */
+    @Transactional
+    public SendResult postSystemCard(MessageThread thread, ParticipantType senderType, Long senderId,
+                                     String clientMessageId, MessageCardType cardType,
+                                     MessageRefType refType, Long refId, MessageCardPayload payload, MessageContext context) {
         return messageRepository.findByThreadAndClientMessageId(thread, clientMessageId)
                 .map(existing -> new SendResult(existing, false))
                 .orElseGet(() -> {
                     Message saved = messageRepository.save(Message.createCard(thread, senderType, senderId,
-                            clientMessageId, cardType, refType, refId, payload.toJson()));
+                            clientMessageId, cardType, refType, refId, payload.toJson()).with(context));
                     thread.recordLastMessage(cardType.getTitle(), saved.getCreatedAt(), senderType);
+                    if (context.requestType() != null) {
+                        refreshAwaiting(thread);
+                    }
                     return new SendResult(saved, true);
                 });
+    }
+
+    /** 「답할 것」을 다시 정한다 — 운영팀 채널에 글 · 요청 카드가 들어오거나 요청이 완료될 때마다. 두 사람 스레드에는 없다. */
+    private void refreshAwaiting(MessageThread thread) {
+        // 운영팀 채널인지는 쿼리가 가른다 — 첨부를 붙인 뒤에는 스레드가 분리되어 있어 연결을 읽을 수 없다.
+        messageThreadRepository.refreshAwaiting(thread.getId());
     }
 
     /**

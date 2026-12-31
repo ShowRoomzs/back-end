@@ -14,14 +14,14 @@ public record ProposalDetailResponse(
         @Schema(description = "고칠 때 그대로 보낸다", example = "4") Long version,
         LocalDateTime createdAt,
         LocalDateTime modifiedAt,
-        @Schema(description = "원본 — 폼 모양 그대로(brandIntro · brandIntroBase 는 null · 소개는 brand 에)") ProposalForm form,
+        @Schema(description = "원본 — 폼 모양 그대로") ProposalForm form,
         @Schema(description = "담은 상품의 지금 값(정가 · 썸네일 · 옵션) — 담은 순") List<ContractFormSourcesResponse.ProductOption> products,
         ProposalBrandView brand,
         ProposalShippingView shipping,
         ProposalSendability sendability,
-        @Schema(description = "수락 · 거절 — 사람 기준") Stats stats,
-        @Schema(description = "보낸 사람 앞 8명(최근 보낸 순)") List<ProposalRecipientItem> recentRecipients,
-        @Schema(description = "보낸 사람 전체 수", example = "12") long recipientCount,
+        @Schema(description = "수락 · 거절 인원 — 사람마다 최신 건 + 링크에서 답한 사람(연락처로 수락 · 이름 없는 거절 · 지운 연락처)") Stats stats,
+        @Schema(description = "보낸 사람 앞 5명(최근 순) — 가입한 인플루언서와 연락처를 남긴 사람") List<ProposalRecipientItem> recentRecipients,
+        @Schema(description = "보낸 사람 전체 수 — 이름 없는 거절은 넣지 않는다", example = "12") long recipientCount,
         PublicLink publicLink) {
 
     @Schema(name = "ProposalStats")
@@ -32,7 +32,12 @@ public record ProposalDetailResponse(
     public record PublicLink(
             @Schema(description = "NONE(만든 적 없음) · OPEN · CLOSED") String status,
             @Schema(description = "[OPEN] 열린 공용 링크 주소", nullable = true) String url,
-            @Schema(description = "공용 링크로 들어온 신청 수") long applicantCount,
+            @Schema(description = "[OPEN] 회신 기한 — 「링크를 닫을 때까지」거나 옛 링크면 null", nullable = true) LocalDateTime replyDeadlineAt,
+            @Schema(description = "열람 — 링크를 연 브라우저 수(닫은 링크 포함)", example = "18") long openedCount,
+            @Schema(description = "가입 신청 인원 — 심사 결과와 상관없다", example = "3") long appliedCount,
+            @Schema(description = "링크에서 거절한 인원", example = "6") long declinedCount,
+            @Schema(description = "[공용 링크 닫기]를 누르면 함께 마감되는 사람 — 회신 기한 「링크를 닫을 때까지」로 보내 기다리는 인원", example = "2")
+            long waitingUntilClosedCount,
             @Schema(description = "[CLOSED] 닫은 때", nullable = true) LocalDateTime closedAt) {
     }
 }

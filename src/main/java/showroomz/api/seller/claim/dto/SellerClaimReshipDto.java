@@ -88,7 +88,7 @@ public final class SellerClaimReshipDto {
             DeliveryCarrier carrier,
             @Schema(description = "송장번호 — 숫자만 남긴 값", example = "640012345678") String trackingNumber,
             @Schema(description = "등록 가능 여부") boolean valid,
-            @Schema(description = "CLAIM_NOT_FOUND(없는 번호 · 내 마켓 것이 아님 — 같은 사유) · NOT_RESHIP_READY · "
+            @Schema(description = "CLAIM_NOT_FOUND(없는 번호 · 내 마켓 것이 아님 — 같은 사유) · NOT_RESHIP_READY · HELD_BY_DISPUTE(이의 확인 중) · "
                     + "CLAIM_DUPLICATE_IN_FILE · TRACKING_REQUIRED · CARRIER_INVALID · INVOICE_DUPLICATE — 정상 행은 null",
                     example = "NOT_RESHIP_READY", nullable = true) String errorCode,
             @Schema(description = "오류 안내 문구. 정상 행은 null 이고, 같은 박스의 신청과 같은 송장이면 「함께 발송」", nullable = true) String message

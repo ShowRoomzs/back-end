@@ -154,6 +154,14 @@ public final class AdminContractDto {
             @Schema(description = "파일 크기(바이트)", example = "1258291") Long sizeBytes,
             @Schema(description = "다운로드 URL 유효 시간(초)", example = "300") long expiresInSeconds,
             @Schema(description = "계약서 생성본이 기준으로 삼은 검토 요청 시각. 체결 문서는 null", nullable = true) LocalDateTime sourceReviewRequestedAt) {}
+    @Schema(name = "AdminContractDocumentHtml", description = "화면에 펼칠 계약서 글(68 계획 · AG-25)")
+    public record DocumentHtml(
+            @Schema(example = "12") Long contractId,
+            @Schema(description = "계약서 HTML 문서 전체 — 다운로드하는 PDF와 같은 글이고, 치환한 값마다 `<span data-k=\"변수 이름\">`으로 감싸 있다. "
+                    + "저장된 글이 없는 지난 계약은 null", nullable = true,
+                    example = "<html>…<span data-k=\"공구_시작일시\">2026년 08월 24일 10:00</span>…</html>") String html,
+            @Schema(description = "양식 버전", nullable = true, example = "v1.8") String templateVersion,
+            @Schema(description = "어느 제출본의 글인가 — 검토 요청 시각", nullable = true) LocalDateTime sourceReviewRequestedAt) {}
     /** @param groupBuyNumber 체결 처리 응답에만 — 체결 트랜잭션이 함께 만든 공구의 번호(공구 설계서 2-4). 그 외 null */
     @Schema(description = "관리자 조치 결과 — groupBuyNumber는 체결 완료 응답에서만 값이 있음")
     public record ProcessResponse(

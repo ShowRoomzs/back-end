@@ -3,6 +3,12 @@ package showroomz.api.app.order.service;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import showroomz.domain.order.entity.OrderShipment;
+import showroomz.domain.order.repository.OrderShipmentRepository;
+import showroomz.domain.order.service.OrderShipmentService;
+import showroomz.domain.order.service.OrderStallChoiceService;
+import showroomz.domain.order.type.FulfillmentStatus;
+import java.time.LocalDateTime;
 import showroomz.api.app.order.dto.UserOrderDto;
 import showroomz.api.app.order.dto.UserOrderDto.TrackingContext;
 import showroomz.api.app.order.dto.UserOrderDto.TrackingState;
@@ -39,6 +45,7 @@ public class UserDeliveryTrackingService {
     private final OrderRepository orderRepository;
     private final OrderProductRepository orderProductRepository;
     private final DeliveryTrackingEventRepository trackingEventRepository;
+    private final OrderShipmentRepository shipmentRepository;
     private final DeliveryArrivalEstimator arrivalEstimator;
 
     public UserOrderDto.TrackingResponse trackOrderItem(Long userId, Long orderId, Long orderProductId) {
@@ -52,23 +59,38 @@ public class UserDeliveryTrackingService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.ORDER_PRODUCT_NOT_FOUND));
 
         OrderDeliveryGroup group = product.getDeliveryGroup();
-        DeliveryCarrier carrier = group == null ? null : group.getCarrier();
-        String trackingNumber = group == null ? null : group.getTrackingNumber();
+        // 이 상품이 실린 송장(68 계획 · AH-15) — 송장 행이 없는 옛 주문은 하위주문의 송장이다. 보낸 상품과 남은 상품이 섞인 상품준비중
+        // 하위주문에서는 남은 상품이 다른 상품의 송장을 보이지 않는다.
+        List<OrderShipment> shipments = group == null ? List.of() : shipmentRepository.findByDeliveryGroupId(group.getId());
+        boolean perShipment = group != null && OrderShipmentService.tracksPerShipment(group, shipments);
+        OrderShipment shipment = !perShipment ? null : shipments.stream().filter(s -> s.getId().equals(product.getShipmentId()))
+                .findFirst().orElse(null);
+        boolean notSent = group != null && shipment == null && !shipments.isEmpty()
+                && group.getFulfillmentStatus() == FulfillmentStatus.PREPARING;
+        DeliveryCarrier carrier = shipment != null ? shipment.getCarrier() : group == null || notSent ? null : group.getCarrier();
+        String trackingNumber = shipment != null ? shipment.getTrackingNumber()
+                : group == null || notSent ? null : group.getTrackingNumber();
+        LocalDateTime deliveredAt = shipment != null && shipment.isDelivered() ? shipment.getDeliveredAt()
+                : group == null ? null : group.getDeliveredAt();
+        LocalDateTime pickedUpAt = shipment != null ? shipment.getPickedUpAt() : group == null ? null : group.getPickedUpAt();
         boolean hasInvoice = carrier != null && trackingNumber != null;
 
         List<DeliveryTrackingEvent> events = hasInvoice
                 ? trackingEventRepository.findByCarrierAndTrackingNumberOrderBySeqDesc(carrier, trackingNumber)
                 : List.of();
-        TrackingState state = group != null && group.getDeliveredAt() != null ? TrackingState.DELIVERED
+        TrackingState state = deliveredAt != null ? TrackingState.DELIVERED
                 : hasInvoice ? TrackingState.IN_TRANSIT : TrackingState.NOT_SHIPPED;
 
-        showroomz.domain.order.service.OrderStallChoiceService.View stall = group == null ? null
-                : showroomz.domain.order.service.OrderStallChoiceService.view(group, java.time.LocalDateTime.now());
+        OrderStallChoiceService.View stall = group == null ? null
+                : shipment != null ? OrderStallChoiceService.view(shipment, LocalDateTime.now())
+                : OrderStallChoiceService.view(group, LocalDateTime.now());
         return UserOrderDto.TrackingResponse.builder()
-                .stall(stall == null ? null : UserOrderDto.StallChoiceResponse.of(group.getId(), stall))
+                .stall(stall == null ? null : UserOrderDto.StallChoiceResponse.of(group.getId(),
+                        shipment == null ? null : shipment.getId(), stall))
                 .state(state)
                 .context(TrackingContext.ORDER)
-                .headline(headline(state, group, events))
+                .headline(headline(state, group, events, deliveredAt,
+                        carrier, pickedUpAt))
                 .stageIndex(stageIndex(state, events))
                 .orderedAt(order.getCreatedAt())
                 .orderId(order.getId())
@@ -104,7 +126,8 @@ public class UserDeliveryTrackingService {
     }
 
     private UserOrderDto.TrackingHeadline headline(TrackingState state, OrderDeliveryGroup group,
-                                                   List<DeliveryTrackingEvent> events) {
+                                                   List<DeliveryTrackingEvent> events, LocalDateTime deliveredAt,
+                                                   DeliveryCarrier carrier, LocalDateTime pickedUpAt) {
         return switch (state) {
             case NOT_SHIPPED -> UserOrderDto.TrackingHeadline.builder()
                     .text("배송 준비 중이에요")
@@ -114,7 +137,7 @@ public class UserDeliveryTrackingService {
                             : KstDates.toKst(group.getShipDueAt()).format(DAY) + "까지 발송 예정이에요")
                     .build();
             case IN_TRANSIT -> {
-                LocalDate due = arrivalDueDate(group);
+                LocalDate due = arrivalDueDate(carrier, pickedUpAt);
                 yield UserOrderDto.TrackingHeadline.builder()
                         .date(due)
                         .text(due != null ? "도착 예정이에요" : "상품이 배송중이에요")
@@ -122,15 +145,15 @@ public class UserDeliveryTrackingService {
                         .build();
             }
             case DELIVERED -> UserOrderDto.TrackingHeadline.builder()
-                    .date(KstDates.toKstDate(group.getDeliveredAt()))
+                    .date(KstDates.toKstDate(deliveredAt))
                     .text("상품 배송이 완료되었어요")
                     .build();
         };
     }
 
     /** 주문 내역의 「MM.dd 도착 예정」과 같은 날짜여야 한다 — {@code UserOrderItemAssembler}와 같은 규칙. */
-    private LocalDate arrivalDueDate(OrderDeliveryGroup group) {
-        LocalDate due = arrivalEstimator.estimate(group.getCarrier(), group.getPickedUpAt());
+    private LocalDate arrivalDueDate(DeliveryCarrier carrier, LocalDateTime pickedUpAt) {
+        LocalDate due = arrivalEstimator.estimate(carrier, pickedUpAt);
         return due == null || due.isBefore(KstDates.today()) ? null : due;
     }
 

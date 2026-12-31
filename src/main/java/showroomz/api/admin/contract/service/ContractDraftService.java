@@ -2,6 +2,8 @@ package showroomz.api.admin.contract.service;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import showroomz.api.admin.contract.dto.AdminContractDto.DocumentHtml;
 import showroomz.api.admin.contract.dto.AdminContractDto.DownloadResponse;
 import showroomz.api.admin.contract.service.ContractDraftGenerator.Submission;
 import showroomz.domain.contract.entity.*;
@@ -56,8 +58,16 @@ public class ContractDraftService {
             if (!generator.isCurrent(c, prepared.submission())) {
                 throw new BusinessException(ErrorCode.CONTRACT_STATUS_CONFLICT);
             }
-            return storage.download(generator.store(c, bytes, ContractActorType.ADMIN, operator, actor));
+            return storage.download(generator.store(c, prepared.submission(), bytes, ContractActorType.ADMIN, operator, actor));
         });
+    }
+
+    /** 화면에 펼칠 계약서 글(68 계획 · AG-25) — 없으면 {@code html}이 null 이고 화면은 [다운로드]만 보인다. */
+    @Transactional(readOnly = true)
+    public DocumentHtml html(Long id) {
+        return generator.documentText(access.read(id))
+                .map(t -> new DocumentHtml(id, t.html(), t.templateVersion(), t.sourceReviewRequestedAt()))
+                .orElseGet(() -> new DocumentHtml(id, null, null, null));
     }
 
     private record Prepared(DownloadResponse cached, Submission submission) {

@@ -48,6 +48,7 @@ public class AdminOrderCommandService {
     private final OperatorRefundLimit refundLimit;
     private final DeliveryTrackerPort tracker;
     private final showroomz.domain.order.service.OrderShipmentService shipmentService;
+    private final showroomz.domain.order.repository.OrderShipmentRepository shipmentRepository;
 
     /** B3 배송완료일 정정 — 소비자 수령일 이의. 「직권 배송완료」는 없다. 구매확정 기산점도 같은 만큼 옮긴다. */
     @Transactional
@@ -55,27 +56,52 @@ public class AdminOrderCommandService {
                                                            AdminOrderDto.CorrectDeliveredAtRequest request) {
         LocalDateTime now = LocalDateTime.now();
         OrderDeliveryGroup group = loadGroup(deliveryGroupId);
-        if (group.getFulfillmentStatus() != FulfillmentStatus.DELIVERED || group.getDeliveredAt() == null) {
+        List<showroomz.domain.order.entity.OrderShipment> shipments = shipmentRepository.findByDeliveryGroupId(deliveryGroupId);
+        Long orderId = group.getOrder().getId();
+        // 송장이 여러 장이면 송장마다 고친다(68 계획 · AH-15 8번) — 하위주문의 배송완료 시각은 마지막 도착이다.
+        showroomz.domain.order.entity.OrderShipment shipment = shipments.stream()
+                .filter(s -> request.shipmentId() == null ? shipments.size() == 1 : s.getId().equals(request.shipmentId()))
+                .findFirst().orElse(null);
+        if ((shipment == null && !shipments.isEmpty())
+                || (shipments.size() > 1 && !shipment.isDelivered())) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE, "도착한 송장을 골라 주세요.");
+        }
+        boolean delivered = group.getFulfillmentStatus() == FulfillmentStatus.DELIVERED && group.getDeliveredAt() != null;
+        boolean partlyArrived = shipment != null && shipment.isDelivered()
+                && (group.getFulfillmentStatus() == FulfillmentStatus.PREPARING
+                || group.getFulfillmentStatus() == FulfillmentStatus.SHIPPING);
+        if (!delivered && !partlyArrived) {
             throw new BusinessException(ErrorCode.ORDER_STATE_CHANGED, "배송완료 상태에서만 정정할 수 있습니다.");
         }
-        if (request.deliveredAt().isAfter(now) || (group.getShippedAt() != null
-                && request.deliveredAt().isBefore(group.getShippedAt()))) {
+        boolean single = delivered && shipments.size() <= 1; // 송장이 한 장이면 하위주문의 칸이 기준이다
+        LocalDateTime shippedAt = shipment != null && !single ? shipment.getShippedAt() : group.getShippedAt();
+        if (request.deliveredAt().isAfter(now) || (shippedAt != null && request.deliveredAt().isBefore(shippedAt))) {
             throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE, "수령일은 발송 이후 · 지금 이전이어야 합니다.");
         }
-        LocalDateTime before = group.getDeliveredAt();
+        LocalDateTime before = shipment != null && !single && shipment.isDelivered() ? shipment.getDeliveredAt() : group.getDeliveredAt();
+        LocalDateTime groupBefore = group.getDeliveredAt();
         LocalDateTime restart = group.getConfirmRestartAt();
-        Long orderId = group.getOrder().getId();
-        if (deliveryGroupRepository.correctDeliveredAt(deliveryGroupId, request.deliveredAt(), adminId) != 1) {
-            throw new BusinessException(ErrorCode.ORDER_STATE_CHANGED);
+        LocalDateTime groupAfter = request.deliveredAt();
+        if (shipment != null) {
+            shipment.correctDeliveredAt(request.deliveredAt(), adminId, now);
+            shipmentRepository.saveAndFlush(shipment);
+            groupAfter = shipments.stream().map(showroomz.domain.order.entity.OrderShipment::getDeliveredAt)
+                    .filter(java.util.Objects::nonNull).max(LocalDateTime::compareTo).orElse(groupAfter);
         }
-        if (restart != null) {
-            deliveryGroupRepository.setConfirmRestartAt(deliveryGroupId,
-                    restart.plus(Duration.between(before, request.deliveredAt())));
+        if (delivered) {
+            if (deliveryGroupRepository.correctDeliveredAt(deliveryGroupId, groupAfter, adminId) != 1) {
+                throw new BusinessException(ErrorCode.ORDER_STATE_CHANGED);
+            }
+            if (restart != null) {
+                deliveryGroupRepository.setConfirmRestartAt(deliveryGroupId,
+                        restart.plus(Duration.between(groupBefore, groupAfter)));
+            }
         }
         fulfillmentService.appendHistory(deliveryGroupId, FulfillmentEventType.DELIVERED_AT_CORRECTED,
                 FulfillmentActorType.ADMIN, adminId, KstDates.toKstDate(before) + " → " + KstDates.toKstDate(request.deliveredAt())
+                        + (shipments.size() > 1 ? " · " + shipment.getCarrier().getLabel() + " " + shipment.getTrackingNumber() : "")
                         + " · " + request.reason(), now);
-        return queryService.getOrder(orderId);
+        return queryService.getOrder(orderId, adminId);
     }
 
     /** B4 운영자 대행 송장 등록 — 상품준비중 ∧ 대행 조건(발송 기한 경과 · 자동 알림 무응답). 브랜드 등록과 같은 전이다. */
@@ -93,7 +119,8 @@ public class AdminOrderCommandService {
             throw new BusinessException(ErrorCode.INVOICE_FORMAT_INVALID);
         }
         boolean duplicate = deliveryGroupRepository.findActiveByInvoice(request.carrier(), trackingNumber,
-                FulfillmentStatus.INVOICE_ACTIVE).stream().anyMatch(other -> !other.getId().equals(deliveryGroupId));
+                FulfillmentStatus.INVOICE_ACTIVE).stream().anyMatch(other -> !other.getId().equals(deliveryGroupId))
+                || shipmentService.findOtherGroupUsing(request.carrier(), trackingNumber, deliveryGroupId) != null;
         if (duplicate) {
             throw new BusinessException(ErrorCode.INVOICE_DUPLICATE);
         }
@@ -108,11 +135,11 @@ public class AdminOrderCommandService {
             throw new BusinessException(cancelRequestRepository.existsPendingByGroup(deliveryGroupId)
                     ? ErrorCode.CANCEL_REQUEST_PENDING_EXISTS : ErrorCode.ORDER_STATE_CHANGED);
         }
-        fulfillmentService.appendHistory(deliveryGroupId, FulfillmentEventType.INVOICE_REGISTERED,
+        fulfillmentService.appendShipmentHistory(deliveryGroupId, registration.shipmentId(), FulfillmentEventType.INVOICE_REGISTERED,
                 FulfillmentActorType.ADMIN, adminId, "운영자 대행 · " + request.carrier().getLabel() + " " + trackingNumber
                         + (request.itemNos() == null || request.itemNos().isEmpty() ? "" : " · 상품 " + registration.itemNos())
                         + (request.note() == null || request.note().isBlank() ? "" : " · " + request.note()), now);
-        return queryService.getOrder(orderId);
+        return queryService.getOrder(orderId, adminId);
     }
 
     /**
@@ -127,6 +154,19 @@ public class AdminOrderCommandService {
             throw new BusinessException(ErrorCode.ORDER_ACT_ON_BEHALF_NOT_ALLOWED);
         }
         Long orderId = group.getOrder().getId();
+        // 이미 보낸 상품이 있으면 남은 상품만 취소한다(68 계획 · AH-15 6번).
+        var partial = fulfillmentService.cancelUnshipped(deliveryGroupId, null, FulfillmentActorType.ADMIN,
+                request.reasonCode(), request.consumerMessage(), now);
+        if (partial != null) {
+            if (partial.cancelledCount() == 0) {
+                throw new BusinessException(cancelRequestRepository.existsPendingByGroup(deliveryGroupId)
+                        ? ErrorCode.CANCEL_REQUEST_PENDING_EXISTS : ErrorCode.ORDER_STATE_CHANGED);
+            }
+            fulfillmentService.appendHistory(deliveryGroupId, FulfillmentEventType.CANCELLED_BY_SELLER,
+                    FulfillmentActorType.ADMIN, adminId, "운영자 대행 · 남은 상품 " + partial.cancelledCount() + "건 · "
+                            + request.reasonCode().getLabel() + " · " + request.consumerMessage(), now);
+            return queryService.getOrder(orderId, adminId);
+        }
         List<OrderProduct> paidItems = orderProductRepository.findByDeliveryGroupIds(List.of(deliveryGroupId)).stream()
                 .filter(item -> item.getStatus() == OrderProductStatus.PAID).toList();
         if (deliveryGroupRepository.cancelByAdmin(deliveryGroupId, request.reasonCode(), request.consumerMessage(), now)
@@ -138,12 +178,12 @@ public class AdminOrderCommandService {
                 OrderCancelType.SELLER_DIRECT, now);
         OrderDeliveryGroup reloaded = loadGroup(deliveryGroupId);
         int refundAmount = cancelled.stream().mapToInt(item -> item.getPrice() * item.getQuantity()).sum()
-                + reloaded.getDeliveryFee();
+                + fulfillmentService.lastRefundShippingFee(reloaded);
         fulfillmentService.enqueueRefund(reloaded, RefundTaskSource.SELLER_DIRECT_CANCEL, null, refundAmount);
         fulfillmentService.appendHistory(deliveryGroupId, FulfillmentEventType.CANCELLED_BY_SELLER,
                 FulfillmentActorType.ADMIN, adminId, "운영자 대행 · " + request.reasonCode().getLabel() + " · "
                         + request.consumerMessage(), now);
-        return queryService.getOrder(orderId);
+        return queryService.getOrder(orderId, adminId);
     }
 
     /**
@@ -155,7 +195,7 @@ public class AdminOrderCommandService {
                                                              AdminOrderDto.CancelRequestApproveCommand request) {
         LocalDateTime now = LocalDateTime.now();
         Long groupId = cancelRequestService.approveByOperator(cancelRequestId, adminId, request.brandConfirmNote(), now);
-        return queryService.getOrder(loadGroup(groupId).getOrder().getId());
+        return queryService.getOrder(loadGroup(groupId).getOrder().getId(), adminId);
     }
 
     /**
@@ -193,7 +233,7 @@ public class AdminOrderCommandService {
         Long orderId = group.getOrder().getId();
         fulfillmentService.enqueueOperatorRefund(group, null, request.amount(), request.reason(),
                 detail, adminId, now);
-        return queryService.getOrder(orderId);
+        return queryService.getOrder(orderId, adminId);
     }
 
     /** B6 구매확정 후 하자 · 반품 대신 열기 — 이후는 일반 반품과 같다(회수 송장은 소비자 · 검수는 브랜드). */

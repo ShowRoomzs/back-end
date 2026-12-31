@@ -31,7 +31,6 @@ import showroomz.domain.order.repository.OrderClaimRepository;
 import showroomz.domain.order.repository.OrderRefundTaskRepository;
 import showroomz.domain.order.repository.OrderRepository;
 import showroomz.domain.order.service.ClaimDisputeService;
-import showroomz.domain.order.type.ClaimStatus;
 
 import java.time.LocalDateTime;
 import java.util.Arrays;
@@ -208,7 +207,7 @@ public class InquiryService {
     // 문의 수정
     @Transactional
     public void updateInquiry(Long userId, Long inquiryId, InquiryUpdateRequest request) {
-        OneToOneInquiry inquiry = inquiryRepository.findById(inquiryId)
+        OneToOneInquiry inquiry = inquiryRepository.findByIdForUpdate(inquiryId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND_DATA));
 
         if (!inquiry.getUser().getId().equals(userId)) {
@@ -247,9 +246,6 @@ public class InquiryService {
         OrderClaim claim = claimRepository.findById(claimId)
                 .filter(found -> found.getUserId().equals(userId))
                 .orElseThrow(() -> new BusinessException(ErrorCode.CLAIM_NOT_FOUND));
-        if (claim.getStatus() != ClaimStatus.REJECT_HOLD) {
-            throw new BusinessException(ErrorCode.CLAIM_STATE_CHANGED, "반려 보류 중인 요청에만 이의를 제기할 수 있습니다.");
-        }
         requireDisputeShape(type, orderId, claim.getOrderId());
         // 반려 한 건에 이의는 한 번(68 계획 · AH-34) — 답변(판정)이 끝난 뒤 다시 내면 결제 기한이 계속 멈춘다.
         var previous = claim.getDisputeInquiryId() == null ? java.util.Optional.<OneToOneInquiry>empty()
@@ -257,6 +253,10 @@ public class InquiryService {
         if (previous.isPresent()) {
             throw new BusinessException(previous.get().isAnswered()
                     ? ErrorCode.CLAIM_DISPUTE_CLOSED : ErrorCode.CLAIM_DISPUTE_ALREADY_EXISTS);
+        }
+        // 반려(원래 상품을 보내기 전) · 사유 번복(뺀 배송비)만(68 계획 · AH-26). 한 번 낸 이의의 안내가 먼저다.
+        if (claimDisputeService.targetOf(claim) == null) {
+            throw new BusinessException(ErrorCode.CLAIM_STATE_CHANGED, "지금은 이의를 낼 수 없는 요청이에요. 1:1 문의로 보내 주세요.");
         }
         return claim;
     }
@@ -285,7 +285,7 @@ public class InquiryService {
     // 문의 삭제 (물리 삭제)
     @Transactional
     public void deleteInquiry(Long userId, Long inquiryId) {
-        OneToOneInquiry inquiry = inquiryRepository.findById(inquiryId)
+        OneToOneInquiry inquiry = inquiryRepository.findByIdForUpdate(inquiryId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND_DATA));
 
         if (!inquiry.getUser().getId().equals(userId)) {

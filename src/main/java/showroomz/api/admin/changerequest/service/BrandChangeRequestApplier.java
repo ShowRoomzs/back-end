@@ -34,13 +34,16 @@ public class BrandChangeRequestApplier implements ChangeRequestApplier {
 
     private final ObjectProvider<SettlementPartnerSyncService> partnerSync;
     private final MarketRepository marketRepository;
+    private final showroomz.domain.settlement.repository.SettlementPayoutRepository payoutRepository;
     private final NotificationPublisher notificationPublisher;
 
     public BrandChangeRequestApplier(ObjectProvider<SettlementPartnerSyncService> partnerSync,
                                      MarketRepository marketRepository,
+                                     showroomz.domain.settlement.repository.SettlementPayoutRepository payoutRepository,
                                      NotificationPublisher notificationPublisher) {
         this.partnerSync = partnerSync;
         this.marketRepository = marketRepository;
+        this.payoutRepository = payoutRepository;
         this.notificationPublisher = notificationPublisher;
     }
 
@@ -85,6 +88,8 @@ public class BrandChangeRequestApplier implements ChangeRequestApplier {
         // §7-2 M2 승인 시 통장 사본 교체 — 계좌가 바뀌었는데 옛 사본이 남으면 다음 정산 대조가 어긋난다.
         if (request.getType() == ChangeRequestType.SETTLEMENT_ACCOUNT) {
             seller.setBankbookImageUrl(request.getEvidenceFileUrl());
+            // 지급 실패로 멈춘 몫은 새 계좌로 다시 보낸다 — 횟수와 기한을 처음부터 센다(68 AI-4 · AI-26).
+            payoutRepository.restartFailedOfBrand(market.getId(), java.time.LocalDateTime.now());
             // PG 셀러 계좌도 즉시 맞춘다(토스 설계서 4-3) — 외부 호출은 커밋 뒤 · 실패해도 승인은 끝난다.
             Long marketId = market.getId();
             AfterCommit.run(() -> partnerSync.ifAvailable(sync -> sync.onBrandAccountChanged(marketId)));

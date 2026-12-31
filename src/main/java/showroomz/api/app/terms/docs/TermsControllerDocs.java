@@ -122,7 +122,9 @@ public interface TermsControllerDocs {
             summary = "시행 예정 버전 미리 읽기",
             description = "개정 알림(`TERMS_CHANGED`)을 누르면 바뀔 본문을 읽는 API입니다(68 계획 · AJ-10). 본문 · 시행일 · 개정 사유(있을 때만)와 "
                     + "지금 시행 중인 버전 번호를 내려 줍니다. 등록 취소한 버전은 내리지 않고, 시행 예정 버전이 없으면 404입니다. "
-                    + "동의 기록은 여전히 시행 중인 버전 기준입니다. 「바뀐 곳」 비교(AJ-42)는 아직 없습니다."
+                    + "동의 기록은 여전히 시행 중인 버전 기준입니다.\n\n"
+                    + "`changes` = 「바뀐 곳 N」(AJ-42): 조(처리방침은 장)마다 묶고 바뀐 문장만 지운 말 · 더한 말 · 그대로인 말로 나눠 내려 줍니다. "
+                    + "조각은 띄어쓰기 한 칸으로 이어 그립니다. 비교는 서버가 하므로 화면마다 다시 계산하지 않습니다."
     )
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "시행 예정 버전",
@@ -134,5 +136,34 @@ public interface TermsControllerDocs {
     ResponseEntity<showroomz.api.app.terms.dto.UpcomingTermsResponse> getUpcoming(
             @Parameter(description = "문서 ID", required = true, example = "1", in = ParameterIn.PATH)
             @PathVariable("documentId") Long documentId
+    );
+
+    @Operation(
+            summary = "지난 개인정보 처리방침 목록",
+            description = "처리방침 맨 아래의 「지난 개인정보 처리방침」입니다(68 계획 · AJ-43 · 처리방침 13장 ②). 최근 것부터 버전과 시행 기간을 내려 줍니다. "
+                    + "지금 시행 중인 버전과 등록 취소한 버전은 빠지고, 지난 버전이 없으면 빈 배열입니다. **처리방침 문서만** 됩니다 — 다른 문서는 404입니다.\n\n"
+                    + "**권한:** 비회원/회원 모두 조회 가능 (인증 불필요)"
+    )
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "조회 성공"),
+            @ApiResponse(responseCode = "404", description = "NOT_FOUND_DATA — 처리방침 문서가 아님",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    ResponseEntity<List<showroomz.api.app.terms.dto.PastPrivacyPolicyResponse.Item>> getPastPrivacyPolicies(
+            @Parameter(description = "처리방침 문서 ID", required = true, example = "7", in = ParameterIn.PATH)
+            @PathVariable("documentId") Long documentId
+    );
+
+    @Operation(summary = "지난 개인정보 처리방침 본문", description = "목록의 `versionId`로 본문을 읽습니다. 시행 중 · 시행 예정 · 등록 취소한 버전은 404입니다.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "조회 성공"),
+            @ApiResponse(responseCode = "404", description = "NOT_FOUND_DATA — 지난 버전이 아님",
+                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    ResponseEntity<showroomz.api.app.terms.dto.PastPrivacyPolicyResponse.Detail> getPastPrivacyPolicy(
+            @Parameter(description = "처리방침 문서 ID", required = true, example = "7", in = ParameterIn.PATH)
+            @PathVariable("documentId") Long documentId,
+            @Parameter(description = "지난 버전 ID", required = true, example = "11", in = ParameterIn.PATH)
+            @PathVariable("versionId") Long versionId
     );
 }

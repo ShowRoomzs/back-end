@@ -44,6 +44,10 @@ public interface ProductVariantRepository extends JpaRepository<ProductVariant, 
            "WHERE v.product.productId IN :productIds GROUP BY v.product.productId")
     List<Object[]> sumStockByProductIds(@Param("productIds") List<Long> productIds);
 
+    /** 옵션별 재고 — [옵션 id, 재고]. 없는 옵션은 결과에 없다(68 계획 · AG-28 상품별 남은 재고). */
+    @Query("SELECT v.variantId, COALESCE(v.stock, 0) FROM ProductVariant v WHERE v.variantId IN :variantIds")
+    List<Object[]> findStocksByVariantIds(@Param("variantIds") Collection<Long> variantIds);
+
     /** 옵션 재고 합계 — 어드민 공구 B4 「준비 물량」의 잔여분. 없는 옵션은 0으로 센다. */
     @Query("SELECT COALESCE(SUM(v.stock), 0) FROM ProductVariant v WHERE v.variantId IN :variantIds")
     Long sumStockByVariantIds(@Param("variantIds") Collection<Long> variantIds);

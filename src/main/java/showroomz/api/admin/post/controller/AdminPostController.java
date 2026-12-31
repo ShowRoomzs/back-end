@@ -28,6 +28,7 @@ import showroomz.api.app.auth.entity.UserPrincipal;
 import showroomz.domain.post.type.PostAppealStatus;
 import showroomz.domain.post.type.PostMonitoringSort;
 import showroomz.domain.post.type.PostMonitoringTab;
+import showroomz.domain.post.type.PostType;
 import showroomz.domain.post.type.PostReportStatus;
 import showroomz.global.dto.PageResponse;
 import showroomz.global.dto.PagingRequest;
@@ -60,11 +61,12 @@ public class AdminPostController implements AdminPostControllerDocs {
     @GetMapping("/posts")
     public ResponseEntity<PageResponse<AdminPostMonitoringDto.ListItem>> getPosts(
             @RequestParam(value = "tab", required = false) PostMonitoringTab tab,
+            @RequestParam(value = "kind", required = false) PostType kind,
             @RequestParam(value = "sort", required = false) PostMonitoringSort sort,
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "showroomId", required = false) Long showroomId,
             @ParameterObject @ModelAttribute PagingRequest pagingRequest) {
-        return ResponseEntity.ok(adminPostQueryService.getPosts(tab, sort, keyword, showroomId, pagingRequest));
+        return ResponseEntity.ok(adminPostQueryService.getPosts(tab, kind, sort, keyword, showroomId, pagingRequest));
     }
 
     @Override
@@ -79,10 +81,11 @@ public class AdminPostController implements AdminPostControllerDocs {
     public ResponseEntity<AdminPostMonitoringDto.DetailResponse> getPost(
             @PathVariable("postId") Long postId,
             @RequestParam(value = "tab", required = false) PostMonitoringTab tab,
+            @RequestParam(value = "kind", required = false) PostType kind,
             @RequestParam(value = "sort", required = false) PostMonitoringSort sort,
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "showroomId", required = false) Long showroomId) {
-        return ResponseEntity.ok(adminPostQueryService.getPost(postId, tab, sort, keyword, showroomId));
+        return ResponseEntity.ok(adminPostQueryService.getPost(postId, tab, kind, sort, keyword, showroomId));
     }
 
     @Override

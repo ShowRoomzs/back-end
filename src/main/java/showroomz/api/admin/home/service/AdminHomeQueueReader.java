@@ -12,11 +12,10 @@ import showroomz.api.admin.groupbuy.service.AdminGroupBuyQueryService;
 import showroomz.api.admin.home.dto.AdminHomeDto;
 import showroomz.api.admin.home.type.TodoUrgency;
 import showroomz.api.admin.post.service.AdminPostQueryService;
-import showroomz.api.admin.settlement.service.AdminClawbackRows;
-import showroomz.api.admin.transaction.dto.AdminOrderExceptionDto;
-import showroomz.api.admin.transaction.dto.AdminTransactionDto;
-import showroomz.api.admin.transaction.service.AdminOrderExceptionService;
-import showroomz.api.admin.transaction.service.AdminRefundService;
+import showroomz.api.admin.settlement.service.AdminSettlementTodoReader;
+import showroomz.api.admin.transaction.service.AdminClaimTodoReader;
+import showroomz.api.admin.transaction.service.AdminOrderTodoReader;
+import showroomz.api.admin.transaction.service.AdminRefundTodoReader;
 import showroomz.domain.contract.type.AdminContractQueue;
 import showroomz.domain.groupbuy.type.AdminGroupBuyQueue;
 import showroomz.domain.groupbuy.type.ChangeRequestType;
@@ -26,12 +25,6 @@ import showroomz.domain.metrics.repository.AdminOperationsQueryRepository;
 import showroomz.domain.order.entity.OrderRefundTask;
 import showroomz.domain.settlement.entity.Settlement;
 import showroomz.domain.settlement.entity.SettlementPayout;
-import showroomz.domain.settlement.entity.SettlementTaxDocument;
-import showroomz.domain.settlement.repository.SettlementRepository;
-import showroomz.domain.settlement.repository.SettlementTaxDocumentRepository;
-import showroomz.domain.settlement.type.SettlementStatus;
-import showroomz.domain.settlement.type.TaxDocumentStatus;
-import showroomz.domain.settlement.type.TaxDocumentType;
 import showroomz.global.config.properties.AdminProperties;
 import showroomz.global.utils.BusinessCalendar;
 import showroomz.global.utils.KstDates;
@@ -75,15 +68,15 @@ public class AdminHomeQueueReader {
     static final String CS = "CS";
     static final String POSTS = "POSTS";
     static final String PRODUCTS = "PRODUCTS";
+    private static final String SETTLEMENT_TODO = "/settlements?view=TODO";
 
-    private final AdminRefundService refundService;
-    private final AdminOrderExceptionService exceptionService;
+    private final AdminRefundTodoReader refundTodoReader;
+    private final AdminOrderTodoReader orderTodoReader;
+    private final AdminClaimTodoReader claimTodoReader;
     private final AdminContractQueryService contractQueryService;
     private final AdminGroupBuyQueryService groupBuyQueryService;
     private final AdminPostQueryService postQueryService;
-    private final AdminClawbackRows clawbackRows;
-    private final SettlementRepository settlementRepository;
-    private final SettlementTaxDocumentRepository taxDocumentRepository;
+    private final AdminSettlementTodoReader settlementTodoReader;
     private final OneToOneInquiryRepository inquiryRepository;
     private final AdminOperationsQueryRepository opsRepository;
     private final BusinessCalendar businessCalendar;
@@ -92,14 +85,19 @@ public class AdminHomeQueueReader {
 
     public Snapshot read(LocalDateTime now) {
         List<Queue> queues = new ArrayList<>();
-        AdminTransactionDto.RefundSummary refund = refundService.getSummary(null);
+        // 환불 관리 「처리할 일」과 같은 판정(68 계획 · AH-30) — 세 줄의 합 = 왼쪽 메뉴 숫자
+        Map<AdminRefundTodoReader.Kind, List<OrderRefundTask>> refunds = refundTodoReader.todos().stream()
+                .collect(Collectors.groupingBy(AdminRefundTodoReader.Row::kind,
+                        Collectors.mapping(AdminRefundTodoReader.Row::task, Collectors.toList())));
+        // 정산 관리 「처리할 일」과 같은 집합(68 계획 · AI-24)
+        List<AdminSettlementTodoReader.Row> settlementTodos = settlementTodoReader.read(now);
         Map<AdminGroupBuyQueue, Long> groupBuyQueues = groupBuyQueryService.getSummary().queues();
 
-        queues.add(failedRefunds(tabCount(refund, "FAILED"), now));
-        queues.add(failedPayouts(now));
+        queues.add(failedRefunds(refunds.getOrDefault(AdminRefundTodoReader.Kind.RETRY, List.of()), now));
+        queues.add(failedPayouts(settlementTodos.stream().filter(todo -> todo.kind().isPayoutFailure()).toList(), now));
         queues.add(inquiries(now));
-        queues.add(transferRefunds(refund.transferPending(), now));
-        queues.add(operatorRefunds(Math.max(0, tabCount(refund, "PENDING") - refund.transferPending()), now));
+        queues.add(transferRefunds(refunds.getOrDefault(AdminRefundTodoReader.Kind.TRANSFER, List.of()), now));
+        queues.add(operatorRefunds(refunds.getOrDefault(AdminRefundTodoReader.Kind.EXECUTE, List.of()), now));
         queues.addAll(contracts(now));
         queues.add(groupBuyQueue("OPEN_REVIEW", "오픈 승인 검토", opsRepository.findOpenReviews(), "/group-buys?queue=OPEN_REVIEW", now));
         queues.add(groupBuyQueue("SUSPEND_REQUEST", "중단 요청 검토",
@@ -117,23 +115,21 @@ public class AdminHomeQueueReader {
         queues.add(changeRequests(now));
         queues.add(withdrawals(now));
         queues.add(productReviews(now));
-        queues.addAll(taxDocuments(now));
-        AdminClawbackRows.Rows clawbacks = clawbackRows.build(null);
-        queues.add(waiting("CLAWBACK_UNRECOVERABLE", SETTLEMENTS, "반환 청구 확인", clawbackDetail(clawbacks),
-                clawbacks.unrecoverableCount(), opsRepository.oldestUnrecoverableClawback(),
-                "/settlements?tab=CLAWBACK", now));
-        // 경과(56 E1) — 처리 지연 · 배송 예외는 예외 관리 목록 「경과」 열과 같은 기준 시각(처리 지연 = 기한 · 배송 예외 = 유형별 기준 시각).
-        AdminOrderExceptionService.SummaryWithOldest exceptionSnapshot = exceptionService.getSummaryWithOldest();
-        AdminOrderExceptionDto.ExceptionSummary exceptions = exceptionSnapshot.summary();
-        // 처리 지연의 지난 날은 영업일로 센다(1226 AI-13). 예외 관리 화면은 없앴다(68 계획 · AH-18) — 처리 지연은 주문 「처리할 일」과
-        // 교환 검수 기한 지남 둘로 나누고, 운영자가 누를 것이 없는 배송 이상은 할 일 · 메뉴 숫자에서 뺀다.
+        queues.addAll(settlementQueues(settlementTodos.stream()
+                .collect(Collectors.groupingBy(AdminSettlementTodoReader.Row::kind)), now));
+        List<AdminOrderTodoReader.Row> orderTodos = orderTodoReader.read(now);
+        // 처리 지연의 지난 날은 영업일로 센다(1226 AI-13). 예외 관리 화면은 없앴다(68 계획 · AH-18) — 주문 처리 지연은 주문 「처리할 일」,
+        // 교환 검수 기한 지남은 반품·교환 「처리할 일」과 같은 집합이고, 운영자가 누를 것이 없는 배송 이상은 할 일 · 메뉴 숫자에서 뺀다.
         queues.add(waiting("ORDER_PROCESSING_DELAY", TRANSACTIONS, "주문 처리 지연 확인",
-                kindDetail(exceptions, ORDER_DELAY_KINDS), exceptionSnapshot.count(ORDER_DELAY_KINDS),
-                businessAgeText(exceptionSnapshot.oldest(ORDER_DELAY_KINDS), now), "/orders?view=TODO"));
-        queues.add(waiting("EXCHANGE_INSPECTION_OVERDUE", TRANSACTIONS, "교환 검수 기한 지남 확인",
-                null, exceptionSnapshot.count(INSPECTION_DELAY_KINDS),
-                businessAgeText(exceptionSnapshot.oldest(INSPECTION_DELAY_KINDS), now), "/claims?view=TODO"));
-        queues.add(disputes(now));
+                orderTodoDetail(orderTodos), orderTodos.size(),
+                orderTodos.isEmpty() ? null : businessAgeText(orderTodos.getFirst().dueAt(), now), "/orders?view=TODO"));
+        List<AdminClaimTodoReader.Row> claimTodos = claimTodoReader.read(now);
+        List<AdminClaimTodoReader.Row> unanswered = claimTodos.stream()
+                .filter(row -> row.kind() == AdminClaimTodoReader.Kind.EXCHANGE_UNANSWERED).toList();
+        queues.add(waiting("EXCHANGE_INSPECTION_OVERDUE", TRANSACTIONS, "교환 검수 기한 지남 확인", null, unanswered.size(),
+                unanswered.isEmpty() ? null : businessAgeText(unanswered.getFirst().dueAt(), now), "/claims?view=TODO"));
+        queues.add(withdrawnInspections(claimTodos, now));
+        queues.add(disputes(claimTodos, now));
         queues.add(posts(now));
         queues.add(productInquiryDeletes(now));
         return new Snapshot(queues);
@@ -142,41 +138,30 @@ public class AdminHomeQueueReader {
     // ------------------------------------------------------------------ 대기 행 보조줄(55 계획서 A3 · 00-home rev.4)
 
     /** 1건이면 「CLW-0003 · 2,094원」, 여러 건이면 「N건 · 합계 X원」. */
-    private static String clawbackDetail(AdminClawbackRows.Rows rows) {
-        if (rows.unrecoverableCount() == 0) {
+    private static String clawbackDetail(List<AdminSettlementTodoReader.Row> rows) {
+        if (rows.isEmpty()) {
             return null;
         }
-        if (rows.unrecoverableCount() == 1 && !rows.unrecoverableNumbers().isEmpty()) {
-            return rows.unrecoverableNumbers().getFirst() + " · " + String.format("%,d원", rows.unrecoverableAmount());
-        }
-        return rows.unrecoverableCount() + "건 · 합계 " + String.format("%,d원", rows.unrecoverableAmount());
+        String amount = won(rows.stream().mapToLong(AdminSettlementTodoReader.Row::amount).sum());
+        return rows.size() == 1 ? rows.getFirst().clawback().getClawbackNumber() + " · " + amount
+                : rows.size() + "건 · 합계 " + amount;
     }
 
-    /** 예외 유형별 건수 — 그 탭의 0이 아닌 유형만, 많은 순(같으면 유형 순). 「추적 정지 2 · 집화 확인 필요 1 · 반송 중 1」. */
-    /** 주문 「처리할 일」(AH-18) — 발송 기한 지남 · 취소 요청 미응답 · 재발송 지연. */
-    private static final java.util.Set<AdminOrderExceptionDto.ExceptionKind> ORDER_DELAY_KINDS = java.util.EnumSet.of(
-            AdminOrderExceptionDto.ExceptionKind.SHIP_OVERDUE, AdminOrderExceptionDto.ExceptionKind.CANCEL_REQUEST_OVERDUE,
-            AdminOrderExceptionDto.ExceptionKind.RESHIP_DELAYED);
-    /** 교환 검수 기한 지남(AH-18 ③) — 반품·교환 숫자로 간다. */
-    private static final java.util.Set<AdminOrderExceptionDto.ExceptionKind> INSPECTION_DELAY_KINDS = java.util.EnumSet.of(
-            AdminOrderExceptionDto.ExceptionKind.INSPECT_OVERDUE);
-
-    private static String kindDetail(AdminOrderExceptionDto.ExceptionSummary summary,
-                                     java.util.Set<AdminOrderExceptionDto.ExceptionKind> kinds) {
-        String detail = kinds.stream()
-                .filter(kind -> summary.kindCounts().getOrDefault(kind.name(), 0L) > 0)
-                .sorted(Comparator.comparingLong(
-                        (AdminOrderExceptionDto.ExceptionKind kind) -> summary.kindCounts().get(kind.name())).reversed())
-                .map(kind -> kind.getLabel() + " " + summary.kindCounts().get(kind.name()))
-                .collect(Collectors.joining(" · "));
+    /** 종류별 건수 — 0이 아닌 것만, 많은 순(같으면 종류 순). 「발송 기한 지남 2 · 취소 요청 미응답 1」. */
+    private static String orderTodoDetail(List<AdminOrderTodoReader.Row> rows) {
+        Map<AdminOrderTodoReader.Kind, Long> counts = rows.stream().collect(Collectors.groupingBy(
+                AdminOrderTodoReader.Row::kind, java.util.TreeMap::new, Collectors.counting()));
+        String detail = counts.entrySet().stream()
+                .sorted(Map.Entry.<AdminOrderTodoReader.Kind, Long>comparingByValue().reversed())
+                .map(entry -> entry.getKey().getLabel() + " " + entry.getValue()).collect(Collectors.joining(" · "));
         return detail.isEmpty() ? null : detail;
     }
 
     // ------------------------------------------------------------------ 건별 — 실패 · 집행 대기
 
-    private Queue failedRefunds(long count, LocalDateTime now) {
+    private Queue failedRefunds(List<OrderRefundTask> tasks, LocalDateTime now) {
         List<AdminHomeDto.TodoRow> rows = new ArrayList<>();
-        for (OrderRefundTask task : opsRepository.findFailedRefunds(ROW_LIMIT)) {
+        for (OrderRefundTask task : firstRows(tasks)) {
             LocalDateTime failedAt = task.getFailedAt() != null ? task.getFailedAt() : task.getModifiedAt();
             // 배지는 큐별로 — 「환불 실패」 · 「지급 실패」(58 계획 5-34)
             rows.add(row(TodoUrgency.FAILED, "환불 실패", "REFUND_FAILED",
@@ -184,42 +169,30 @@ public class AdminHomeQueueReader {
                     join(task.getLastError(), won(task.getRefundAmount())), TRANSACTIONS, ageText(failedAt, now), null,
                     new AdminHomeDto.Target("REFUND", task.getId(), null), 1));
         }
-        return itemized("REFUND_FAILED", TRANSACTIONS, count, rows, TodoUrgency.FAILED, "환불 재시도", "/refunds?tab=FAILED");
+        return itemized("REFUND_FAILED", TRANSACTIONS, tasks.size(), rows, TodoUrgency.FAILED, "환불 재시도", "/refunds?view=TODO");
     }
 
-    private Queue failedPayouts(LocalDateTime now) {
-        long count = 0;
-        for (Object[] row : settlementRepository.countAllByStatus()) {
-            if (row[0] == SettlementStatus.PAYOUT_FAILED) {
-                count += ((Number) row[1]).longValue();
-            }
-        }
+    /** 지급 실패 — 정산마다 한 줄, 건수는 실패한 몫의 수(「처리할 일」과 같다). 다시 보내기와 지급 완료 처리를 함께 센다. */
+    private Queue failedPayouts(List<AdminSettlementTodoReader.Row> todos, LocalDateTime now) {
+        Map<Long, List<AdminSettlementTodoReader.Row>> bySettlement = todos.stream().collect(Collectors.groupingBy(
+                todo -> todo.settlement().getId(), java.util.LinkedHashMap::new, Collectors.toList()));
         List<AdminHomeDto.TodoRow> rows = new ArrayList<>();
-        if (count > 0) {
-            List<Object[]> failed = opsRepository.findPayoutFailedSettlements(ROW_LIMIT);
-            Map<Long, List<SettlementPayout>> payouts = opsRepository.findFailedPayouts(
-                            failed.stream().map(row -> ((Settlement) row[0]).getId()).toList()).stream()
-                    .collect(Collectors.groupingBy(SettlementPayout::getSettlementId));
-            for (Object[] row : failed) {
-                Settlement settlement = (Settlement) row[0];
-                rows.add(row(TodoUrgency.FAILED, "지급 실패", "PAYOUT_FAILED", "재지급 · " + settlement.getSettlementNumber(),
-                        payoutFailureDetail(payouts.get(settlement.getId()), settlement), SETTLEMENTS,
-                        ageText((LocalDateTime) row[1], now), null,
-                        new AdminHomeDto.Target("SETTLEMENT", settlement.getId(), null), 1));
-            }
+        for (List<AdminSettlementTodoReader.Row> group : bySettlement.values().stream().limit(ROW_LIMIT).toList()) {
+            AdminSettlementTodoReader.Row first = group.getFirst();
+            boolean overdue = AdminDuePolicy.isOverdue(first.dueAt(), now);
+            rows.add(row(TodoUrgency.FAILED, "지급 실패", "PAYOUT_FAILED", "지급 실패 · " + first.settlement().getSettlementNumber(),
+                    payoutFailureDetail(group.stream().map(AdminSettlementTodoReader.Row::payout).toList()), SETTLEMENTS,
+                    ageText(first.payout().getFailedAt(), now), null,
+                    new AdminHomeDto.Target("SETTLEMENT", first.settlement().getId(), null), group.size(), first.dueAt(), overdue));
         }
-        return itemized("PAYOUT_FAILED", SETTLEMENTS, count, rows, TodoUrgency.FAILED, "재지급",
-                "/settlements?tab=PAYOUT_FAILED");
+        return itemized("PAYOUT_FAILED", SETTLEMENTS, todos.size(), rows, TodoUrgency.FAILED, "지급 실패", SETTLEMENT_TODO);
     }
 
     /**
      * 지급 실패 보조줄(1017 설계서 6-1 「수취자 · 금액」 · 56 E2) — 「인플루언서 몫 259,930원 반환 · 예금주 불일치」. 실패 행이 여럿이면 몫을
-     * 잇고(실패가 오래된 순), 사유는 첫 실패 행(정산 상세 레일 {@code failedPayout}과 같은 행)의 것이다. 실패 행이 읽히지 않으면 계약 제목.
+     * 잇고(실패가 오래된 순), 사유는 첫 실패 행(정산 상세 레일 {@code failedPayout}과 같은 행)의 것이다.
      */
-    private static String payoutFailureDetail(List<SettlementPayout> payouts, Settlement settlement) {
-        if (payouts == null || payouts.isEmpty()) {
-            return settlement.getContract().getTitle();
-        }
+    private static String payoutFailureDetail(List<SettlementPayout> payouts) {
         List<SettlementPayout> ordered = payouts.stream()
                 .sorted(Comparator.comparing(SettlementPayout::getFailedAt, Comparator.nullsLast(Comparator.naturalOrder()))
                         .thenComparing(SettlementPayout::getId))
@@ -229,38 +202,37 @@ public class AdminHomeQueueReader {
         return join(shares + " 반환", ordered.getFirst().getFailReason());
     }
 
-    private Queue operatorRefunds(long count, LocalDateTime now) {
+    /** 할 일 목록의 앞줄 — 기한이 가까운 것부터 읽어 온 순서 그대로. */
+    private static List<OrderRefundTask> firstRows(List<OrderRefundTask> tasks) {
+        return tasks.subList(0, Math.min(ROW_LIMIT, tasks.size()));
+    }
+
+    private Queue operatorRefunds(List<OrderRefundTask> tasks, LocalDateTime now) {
         List<AdminHomeDto.TodoRow> rows = new ArrayList<>();
-        if (count > 0) {
-            for (OrderRefundTask task : opsRepository.findOperatorPendingRefunds(
-                    showroomz.domain.order.type.RefundMethod.PG_CANCEL, ROW_LIMIT)) {
-                // 보조줄(56 E2) — 「구매확정 후 하자 · 27,200원」. 사유는 편입 때 고른 운영자 사유 라벨.
-                rows.add(row(TodoUrgency.EXECUTION_PENDING, "집행 대기", "REFUND_EXECUTION",
-                        "사유 환불 집행 · " + task.getOrder().getOrderNumber(),
-                        join(task.getReasonCode() == null ? null : task.getReasonCode().getLabel(), won(task.getRefundAmount())),
-                        TRANSACTIONS, waitText(task.getCreatedAt(), now), null,
-                        new AdminHomeDto.Target("REFUND", task.getId(), null), 1));
-            }
+        for (OrderRefundTask task : firstRows(tasks)) {
+            // 보조줄(56 E2) — 「구매확정 후 하자 · 27,200원」. 사유는 편입 때 고른 운영자 사유 라벨.
+            rows.add(row(TodoUrgency.EXECUTION_PENDING, "집행 대기", "REFUND_EXECUTION",
+                    "환불 대기 · " + task.getOrder().getOrderNumber(),
+                    join(task.getReasonCode() == null ? null : task.getReasonCode().getLabel(), won(task.getRefundAmount())),
+                    TRANSACTIONS, waitText(task.getCreatedAt(), now), null,
+                    new AdminHomeDto.Target("REFUND", task.getId(), null), 1));
         }
-        return itemized("REFUND_EXECUTION", TRANSACTIONS, count, rows, TodoUrgency.EXECUTION_PENDING, "사유 환불 집행",
-                "/refunds?tab=PENDING");
+        return itemized("REFUND_EXECUTION", TRANSACTIONS, tasks.size(), rows, TodoUrgency.EXECUTION_PENDING, "환불 대기",
+                "/refunds?view=TODO");
     }
 
     /** 송금(1021 설계서 4-5 · 16절) — 고정 배송비(1226) 전에 결제한 주문에서만 생긴다. 새로 생기지 않아 남은 건을 다 보내면 저절로
      * 사라지지만, 큐를 지우면 남은 건을 처리할 곳이 없어져 0건이 될 때까지 둔다. 운영자가 계좌로 보낸 뒤 [송금 완료 기록]. */
-    private Queue transferRefunds(long count, LocalDateTime now) {
+    private Queue transferRefunds(List<OrderRefundTask> tasks, LocalDateTime now) {
         List<AdminHomeDto.TodoRow> rows = new ArrayList<>();
-        if (count > 0) {
-            for (OrderRefundTask task : opsRepository.findOperatorPendingRefunds(
-                    showroomz.domain.order.type.RefundMethod.BANK_TRANSFER, ROW_LIMIT)) {
-                rows.add(row(TodoUrgency.EXECUTION_PENDING, "송금 대기", "REFUND_TRANSFER",
-                        "운임 환급 송금 · " + task.getOrder().getOrderNumber(), won(task.getRefundAmount()),
-                        TRANSACTIONS, waitText(task.getCreatedAt(), now), null,
-                        new AdminHomeDto.Target("REFUND", task.getId(), null), 1));
-            }
+        for (OrderRefundTask task : firstRows(tasks)) {
+            rows.add(row(TodoUrgency.EXECUTION_PENDING, "송금 대기", "REFUND_TRANSFER",
+                    "운임 환급 송금 · " + task.getOrder().getOrderNumber(), won(task.getRefundAmount()),
+                    TRANSACTIONS, waitText(task.getCreatedAt(), now), null,
+                    new AdminHomeDto.Target("REFUND", task.getId(), null), 1));
         }
-        return itemized("REFUND_TRANSFER", TRANSACTIONS, count, rows, TodoUrgency.EXECUTION_PENDING, "운임 환급 송금",
-                "/refunds?tab=PENDING&route=FREIGHT");
+        return itemized("REFUND_TRANSFER", TRANSACTIONS, tasks.size(), rows, TodoUrgency.EXECUTION_PENDING, "운임 환급 송금",
+                "/refunds?view=TODO");
     }
 
     // ------------------------------------------------------------------ 기한 있는 큐 — 기한 초과 · 임박은 건별, 나머지는 대기 1행
@@ -338,13 +310,22 @@ public class AdminHomeQueueReader {
         return deadlined("PRODUCT_REVIEW", PRODUCTS, "상품 재검토", items, "/products?displayStatus=PENDING_REVIEW", now);
     }
 
-    /** 반려 이의 — 접수 + 3영업일. 대기 행이 1건이면 보조줄에 접수번호. */
-    private Queue disputes(LocalDateTime now) {
-        List<Dated> items = opsRepository.findOpenDisputes().stream().map(claim -> new Dated(claim.getId(),
-                "반려 이의 확인 · " + claim.claimNumber(), () -> null, duePolicy.reviewDueAt(claim.getDisputedAt()),
-                claim.getDisputedAt(), "CLAIM", null)).toList();
+    /** 반려 이의 · 배송비 이의 — 접수 + 3영업일. 대기 행이 1건이면 보조줄에 접수번호. */
+    private Queue disputes(List<AdminClaimTodoReader.Row> todos, LocalDateTime now) {
+        List<Dated> items = todos.stream().filter(row -> row.kind().isDispute()).map(row -> new Dated(row.claim().getId(),
+                "반려 이의 확인 · " + row.claim().claimNumber(), () -> null, row.dueAt(),
+                row.claim().getDisputedAt(), "CLAIM", null)).toList();
         return deadlined("CLAIM_DISPUTE", TRANSACTIONS, "반려 이의 확인", items, "/claims?dispute=OPEN", now,
                 waiting -> waiting.size() == 1 ? claimNumberOf(waiting.getFirst()) : null);
+    }
+
+    /** 탈퇴 브랜드 검수(68 계획 · AH-8 · AH-28) — 돌려받은 날 + 2영업일. 판정할 브랜드가 없어 운영자가 한다. */
+    private Queue withdrawnInspections(List<AdminClaimTodoReader.Row> todos, LocalDateTime now) {
+        List<Dated> items = todos.stream().filter(row -> row.kind() == AdminClaimTodoReader.Kind.WITHDRAWN_INSPECTION)
+                .map(row -> new Dated(row.claim().getId(), "탈퇴 브랜드 검수 · " + row.claim().claimNumber(),
+                        () -> row.claim().getDeliveryGroup().getMarketName(), row.dueAt(), row.claim().getStageEnteredAt(),
+                        "CLAIM", null)).toList();
+        return deadlined("WITHDRAWN_BRAND_INSPECTION", TRANSACTIONS, "탈퇴 브랜드 검수", items, "/claims?view=TODO", now);
     }
 
     private static String claimNumberOf(Dated item) {
@@ -360,7 +341,7 @@ public class AdminHomeQueueReader {
             return new Dated(item.postId(), "신고 게시물 검토 · " + showrooms.getOrDefault(item.postId(), "게시물 " + item.postId()),
                     () -> kind, item.dueAt(), item.receivedAt(), "POST", kind);
         }).toList();
-        return deadlined("POST_REPORT", POSTS, "신고 게시물 검토", items, "/posts?tab=REPORTED", now);
+        return deadlined("POST_REPORT", POSTS, "신고 게시물 검토", items, "/posts?tab=TODO", now);
     }
 
     /** 상품 문의 삭제 요청 — 1226 결정 5-02 로 다시 할 일이다(58 계획 5-33 을 뒤집는다). */
@@ -374,80 +355,92 @@ public class AdminHomeQueueReader {
                 "/product-inquiries?exposureStatus=DELETE_REQUESTED", now);
     }
 
-    /**
-     * 세금계산서 — 발행(브랜드 · 발행 대기)은 마감 5영업일 전부터 임박 행으로 올린다(시안 ②). 확인(인플루언서 · 제출됨)은 제출 + 3영업일.
-     * 두 큐의 합은 정산 요약의 「운영자 조치」({@code AdminEvidenceRows.operatorActionCount})와 같다.
-     */
-    private List<Queue> taxDocuments(LocalDateTime now) {
-        List<SettlementTaxDocument> open = taxDocumentRepository.findOpen(TaxDocumentStatus.DONE);
-        List<SettlementTaxDocument> toIssue = open.stream()
-                .filter(d -> d.getType().isBrandInvoice() && d.getStatus() == TaxDocumentStatus.PENDING_ISSUE).toList();
-        List<SettlementTaxDocument> toVerify = open.stream()
-                .filter(d -> d.getType() == TaxDocumentType.CREATOR_TAX_INVOICE
-                        && d.getStatus() == TaxDocumentStatus.SUBMITTED).toList();
+    /** 정산 할 일 — 지급 실패 말고 나머지(68 계획 · AI-12 이름). 건수의 합은 정산 관리 왼쪽 메뉴 숫자와 같다. */
+    private List<Queue> settlementQueues(Map<AdminSettlementTodoReader.Kind, List<AdminSettlementTodoReader.Row>> todos,
+                                         LocalDateTime now) {
+        List<Dated> verify = dated(todos, AdminSettlementTodoReader.Kind.TAX_INVOICE_VERIFY, row -> VERIFY_DETAIL,
+                row -> row.settlement().getSettlementNumber());
+        List<AdminSettlementTodoReader.Row> claimRows = todos.getOrDefault(AdminSettlementTodoReader.Kind.CLAWBACK_CLAIM, List.of());
+        List<Dated> claims = dated(todos, AdminSettlementTodoReader.Kind.CLAWBACK_CLAIM, row -> won(row.amount()),
+                row -> row.clawback().getClawbackNumber());
+        List<AdminSettlementTodoReader.Row> deposits = todos.getOrDefault(AdminSettlementTodoReader.Kind.CLAWBACK_DEPOSIT, List.of());
+        List<AdminSettlementTodoReader.Row> receipts = todos.getOrDefault(AdminSettlementTodoReader.Kind.CASH_RECEIPT_REQUEST, List.of());
+        return List.of(invoiceIssue("TAX_INVOICE_ISSUE", "수수료 세금계산서 등록",
+                        todos.getOrDefault(AdminSettlementTodoReader.Kind.FEE_INVOICE_ISSUE, List.of()), now),
+                invoiceIssue("CREDIT_INVOICE_ISSUE", "수정세금계산서 등록",
+                        todos.getOrDefault(AdminSettlementTodoReader.Kind.CREDIT_INVOICE_ISSUE, List.of()), now),
+                deadlined("TAX_INVOICE_VERIFY", SETTLEMENTS, "세금계산서 확인", verify, SETTLEMENT_TODO, now, waiting -> VERIFY_DETAIL),
+                deadlined("CLAWBACK_UNRECOVERABLE", SETTLEMENTS, "반환 청구", claims, SETTLEMENT_TODO, now,
+                        waiting -> clawbackDetail(claimRows.stream().filter(row -> waiting.stream()
+                                .anyMatch(item -> item.title().endsWith(row.clawback().getClawbackNumber()))).toList())),
+                waiting("CLAWBACK_DEPOSIT", SETTLEMENTS, "입금 확인", clawbackDetail(deposits), deposits.size(), oldest(deposits),
+                        SETTLEMENT_TODO, now),
+                // 기한은 인플루언서의 제출 기한이라 급한 일로 세지 않는다(AI-26).
+                waiting("CASH_RECEIPT_REQUEST", SETTLEMENTS, "현금영수증 요청", receiptDetail(receipts), receipts.size(),
+                        oldest(receipts), SETTLEMENT_TODO, now));
+    }
 
+    private static List<Dated> dated(Map<AdminSettlementTodoReader.Kind, List<AdminSettlementTodoReader.Row>> todos,
+                                     AdminSettlementTodoReader.Kind kind, Function<AdminSettlementTodoReader.Row, String> detail,
+                                     Function<AdminSettlementTodoReader.Row, String> number) {
+        return todos.getOrDefault(kind, List.of()).stream().map(row -> new Dated(row.settlement().getId(),
+                kind.getLabel() + " · " + number.apply(row), () -> detail.apply(row), row.dueAt(), row.enteredAt(),
+                "SETTLEMENT", null)).toList();
+    }
+
+    private static LocalDateTime oldest(List<AdminSettlementTodoReader.Row> rows) {
+        return rows.stream().map(AdminSettlementTodoReader.Row::enteredAt).filter(Objects::nonNull)
+                .min(Comparator.naturalOrder()).orElse(null);
+    }
+
+    /** 1건이면 「STL-2609-001 · 하린 뷰티랩」, 여러 건이면 「인플루언서 N명」. */
+    private static String receiptDetail(List<AdminSettlementTodoReader.Row> rows) {
+        if (rows.isEmpty()) {
+            return null;
+        }
+        if (rows.size() == 1) {
+            Settlement settlement = rows.getFirst().settlement();
+            return settlement.getSettlementNumber() + " · " + settlement.getCreator().getShowroomName();
+        }
+        return "인플루언서 " + rows.stream().map(row -> row.settlement().getCreatorId()).distinct().count() + "명";
+    }
+
+    /** 세금계산서 등록(브랜드 · 발행 전) — 마감 5영업일 전부터 건별 행으로 올리고(시안 ②) 나머지는 대기 1행이다. */
+    private Queue invoiceIssue(String key, String label, List<AdminSettlementTodoReader.Row> todos, LocalDateTime now) {
         LocalDate today = KstDates.today(now);
         LocalDate dueSoonLimit = businessCalendar.addBusinessDays(today, adminProperties.getTaxInvoiceDueSoonBusinessDays());
-        List<SettlementTaxDocument> urgent = toIssue.stream()
-                .filter(d -> d.getDueDate() != null && !d.getDueDate().isAfter(dueSoonLimit))
-                .sorted(Comparator.comparing(SettlementTaxDocument::getDueDate))
-                .toList();
-        // 대기 행 보조줄의 브랜드 수(55 계획서 A3)까지 한 번에 — 발행 대기 문서의 정산을 모두 읽는다.
-        Map<Long, Settlement> settlements = toIssue.isEmpty() ? Map.of()
-                : settlementRepository.findAllById(toIssue.stream().map(SettlementTaxDocument::getSettlementId).distinct()
-                .toList()).stream().collect(Collectors.toMap(Settlement::getId, Function.identity(), (a, b) -> a));
+        List<AdminSettlementTodoReader.Row> urgent = todos.stream()
+                .filter(todo -> todo.dueAt() != null && !KstDates.toKstDate(todo.dueAt()).isAfter(dueSoonLimit)).toList();
         List<AdminHomeDto.TodoRow> rows = new ArrayList<>();
-        for (SettlementTaxDocument document : urgent.stream().limit(ROW_LIMIT).toList()) {
-            boolean overdue = document.getDueDate().isBefore(today);
-            Settlement settlement = settlements.get(document.getSettlementId());
-            rows.add(row(overdue ? TodoUrgency.OVERDUE : TodoUrgency.DUE_SOON, overdue ? "기한 초과" : "기한 임박",
-                    "TAX_INVOICE_ISSUE",
-                    "수수료 세금계산서 발행 · " + (settlement == null ? "정산 " + document.getSettlementId()
-                            : settlement.getSettlementNumber()),
-                    document.getType().getLabel(), SETTLEMENTS, ageText(document.getCreatedAt(), now),
-                    "마감 " + document.getDueDate().format(MONTH_DAY),
-                    new AdminHomeDto.Target("SETTLEMENT", document.getSettlementId(), null), 1,
-                    KstDates.endOfDay(document.getDueDate()), overdue));
+        for (AdminSettlementTodoReader.Row todo : urgent.stream().limit(ROW_LIMIT).toList()) {
+            boolean overdue = AdminDuePolicy.isOverdue(todo.dueAt(), now);
+            rows.add(row(overdue ? TodoUrgency.OVERDUE : TodoUrgency.DUE_SOON, overdue ? "기한 초과" : "기한 임박", key,
+                    label + " · " + todo.settlement().getSettlementNumber(), todo.document().getType().getLabel(), SETTLEMENTS,
+                    ageText(todo.enteredAt(), now), "마감 " + todo.document().getDueDate().format(MONTH_DAY),
+                    new AdminHomeDto.Target("SETTLEMENT", todo.settlement().getId(), null), 1, todo.dueAt(), overdue));
         }
         long urgentRest = urgent.size() - rows.size();
         if (urgentRest > 0) {
-            rows.add(row(TodoUrgency.DUE_SOON, "기한 임박", "TAX_INVOICE_ISSUE", "수수료 세금계산서 발행 기한 임박 외 " + urgentRest + "건",
-                    null, SETTLEMENTS, null, null, new AdminHomeDto.Target("QUEUE", null, "/settlements?tab=EVIDENCE"),
-                    urgentRest));
+            rows.add(row(TodoUrgency.DUE_SOON, "기한 임박", key, label + " 기한 임박 외 " + urgentRest + "건",
+                    null, SETTLEMENTS, null, null, new AdminHomeDto.Target("QUEUE", null, SETTLEMENT_TODO), urgentRest));
         }
-        long rest = toIssue.size() - urgent.size();
-        if (rest > 0) {
-            List<SettlementTaxDocument> waitingDocuments = toIssue.stream().filter(d -> !urgent.contains(d)).toList();
-            LocalDateTime oldest = waitingDocuments.stream()
-                    .map(SettlementTaxDocument::getCreatedAt).filter(Objects::nonNull)
-                    .min(Comparator.naturalOrder()).orElse(null);
-            rows.add(row(TodoUrgency.WAITING, "대기", "TAX_INVOICE_ISSUE", "수수료 세금계산서 발행",
-                    issueDetail(waitingDocuments, settlements), SETTLEMENTS, ageText(oldest, now), null,
-                    new AdminHomeDto.Target("QUEUE", null, "/settlements?tab=EVIDENCE"), rest));
+        List<AdminSettlementTodoReader.Row> rest = todos.stream().filter(todo -> !urgent.contains(todo)).toList();
+        if (!rest.isEmpty()) {
+            rows.add(row(TodoUrgency.WAITING, "대기", key, label, issueDetail(rest), SETTLEMENTS, ageText(oldest(rest), now), null,
+                    new AdminHomeDto.Target("QUEUE", null, SETTLEMENT_TODO), rest.size()));
         }
-        Map<Long, Settlement> submitted = toVerify.isEmpty() ? Map.of()
-                : settlementRepository.findAllById(toVerify.stream().map(SettlementTaxDocument::getSettlementId).distinct()
-                .toList()).stream().collect(Collectors.toMap(Settlement::getId, Function.identity(), (a, b) -> a));
-        List<Dated> verify = toVerify.stream().map(d -> new Dated(d.getSettlementId(), "세금계산서 확인 · "
-                + (submitted.containsKey(d.getSettlementId()) ? submitted.get(d.getSettlementId()).getSettlementNumber()
-                : "정산 " + d.getSettlementId()), () -> VERIFY_DETAIL, duePolicy.reviewDueAt(d.getSubmittedAt()),
-                d.getSubmittedAt(), "SETTLEMENT", null)).toList();
-        return List.of(new Queue("TAX_INVOICE_ISSUE", SETTLEMENTS, toIssue.size(), rows),
-                deadlined("TAX_INVOICE_VERIFY", SETTLEMENTS, "세금계산서 확인", verify, "/settlements?tab=EVIDENCE", now,
-                        waiting -> VERIFY_DETAIL));
+        return new Queue(key, SETTLEMENTS, todos.size(), rows);
     }
 
     /**
      * 발행 대기 행 보조줄(55 계획서 A3) — 「브랜드 3곳 · 홈택스 수동 · 11.10 마감」. 이 행이 대표하는 문서(기한 임박으로 올라간 건 제외)의
      * 브랜드 수와 가장 빠른 마감이다. 마감이 없으면 마감 문구를 뺀다.
      */
-    private static String issueDetail(List<SettlementTaxDocument> documents, Map<Long, Settlement> settlements) {
-        long brands = documents.stream().map(d -> settlements.get(d.getSettlementId())).filter(Objects::nonNull)
-                .map(s -> s.getMarket().getId()).distinct().count();
-        LocalDate due = documents.stream().map(SettlementTaxDocument::getDueDate).filter(Objects::nonNull)
+    private static String issueDetail(List<AdminSettlementTodoReader.Row> todos) {
+        long brands = todos.stream().map(todo -> todo.settlement().getMarketId()).distinct().count();
+        LocalDate due = todos.stream().map(todo -> todo.document().getDueDate()).filter(Objects::nonNull)
                 .min(Comparator.naturalOrder()).orElse(null);
-        return join(join(brands == 0 ? null : "브랜드 " + brands + "곳", "홈택스 수동"),
-                due == null ? null : due.format(MONTH_DAY) + " 마감");
+        return join("브랜드 " + brands + "곳 · 홈택스 수동", due == null ? null : due.format(MONTH_DAY) + " 마감");
     }
 
     private Queue deadlined(String key, String menu, String label, List<Dated> items, String filter, LocalDateTime now) {
@@ -643,11 +636,6 @@ public class AdminHomeQueueReader {
             return age.toHours() + "시간 경과";
         }
         return age.toDays() + "일 경과";
-    }
-
-    private static long tabCount(AdminTransactionDto.RefundSummary summary, String tab) {
-        AdminTransactionDto.RefundTabStat stat = summary.tabs().get(tab);
-        return stat == null ? 0 : stat.count();
     }
 
     private static String won(Integer amount) {

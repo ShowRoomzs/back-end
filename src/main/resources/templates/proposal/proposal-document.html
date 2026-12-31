@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 61 설계서 8-1 — 견본 v0.7(SHOWROOMZ_공구제안서_PDF샘플_v0_7.html) 겉모양 · 화면 rev.9 문구. 꼬리말은 렌더러가 그린다. -->
+<!-- 61 설계서 8-1 — 견본 v0.18(SHOWROOMZ_공구제안서_PDF샘플_v0_18.html · 1230). 꼬리말은 렌더러가 그린다. -->
 <html lang="ko" xmlns:th="http://www.thymeleaf.org"><head><meta charset="utf-8"/><title th:text="${d.title()}">제안서</title><style>
 
 @page{size:A4}
@@ -109,31 +109,42 @@ h2 i{width:22px;height:17px;border-radius:0;background:#1A1B1F;font-size:10px;le
 .ans{border:none;border-bottom:1px solid #D5D9E2;border-radius:0;padding:12px 0}
 
 .hd img.logo{width:34px;height:34px;border-radius:50%;object-fit:cover;border:1px solid #D5D9E2}
-.pc img{width:66px;height:66px;border-radius:8px;object-fit:cover;flex-shrink:0}
+.pm col.im{width:58px}
+.pm tbody{break-inside:avoid}
+.pm .im{padding:5px 0;text-align:left;vertical-align:top}
+.pm .im i,.pm .im img{width:42px;height:42px;border-radius:8px}
+.pm .im i{background:#F0F2F6;display:flex;align-items:center;justify-content:center;text-align:center;font-style:normal;font-size:9px;line-height:1.3;color:#6B6F78}
+.pm .im img{display:block;object-fit:cover}
+.pm th.l,.pm td.l{padding-left:0}
+.pm tbody tr.a td{border-bottom:none;padding-top:5px;padding-bottom:0}
+.pm tbody tr.a td.im,.pm tr.b td,.pm tbody tr.one td{border-bottom:1px solid #EEF0F4;padding-bottom:4px}
+.pm tr.b td{padding-top:2px;text-align:left}
+.pm tr.b .op{display:block;font-size:11px;color:#4A4E57}
+.pm tr.b p.ds{margin:3px 0 0;white-space:pre-line;font-size:11.5px;line-height:1.6;color:#2A2C31}
+.pnote+table.kv{break-inside:avoid}
+h2{margin-top:15px}
 </style></head>
 <body><main class="doc">
 <div class="hd"><div class="br"><img class="logo" th:if="${d.logo() != null}" th:src="${d.logo()}" alt=""/><i th:if="${d.logo() == null}">로고</i><b th:text="${d.brandName()}">브랜드</b></div><span>공구 제안서</span></div>
 <h1 th:text="${d.title()}">제목</h1>
 <table class="meta">
 <tr th:if="${d.recipient() != null}"><th>받는 분</th><td><b th:text="${d.recipient()}">받는 분</b> 님</td><th>제안일</th><td th:text="${d.sentDate()}"></td></tr>
-<tr><th th:if="${d.contact() != null}">담당</th><td th:if="${d.contact() != null}" th:text="${d.contact()}"></td><th>회신 기한</th><td><b class="ac" th:text="${d.replyText()}"></b></td></tr>
+<tr><th th:if="${d.contact() != null}">담당자</th><td th:if="${d.contact() != null}" th:text="${d.contact()}"></td><th>회신 기한</th><td><b class="ac" th:text="${d.replyText()}"></b></td></tr>
 </table>
 <p class="hi" th:if="${d.message() != null}" th:text="${d.message()}"></p>
 <th:block th:each="sec : ${d.sections()}">
 <h2><i th:text="${sec.number()}">01</i><span th:text="${sec.title()}"></span></h2>
 <table class="kv" th:if="${sec.kind() == 'KV'}"><tr th:each="r : ${sec.kv()}"><th th:text="${r.label()}"></th><td><b th:if="${r.accent()}" class="ac" th:text="${r.value()}"></b><th:block th:unless="${r.accent()}" th:text="${r.value()}"></th:block><span class="sub" th:if="${r.sub() != null}" th:text="${r.sub()}"></span></td></tr></table>
-<div class="pcs" th:if="${sec.kind() == 'PRODUCTS'}"><div class="pc" th:each="p : ${sec.products()}"><img th:if="${p.image() != null}" th:src="${p.image()}" alt=""/><i th:if="${p.image() == null}">상품 이미지</i><div><b th:text="${p.name()}"></b><ul th:if="${!p.features().isEmpty()}"><li th:each="f : ${p.features()}" th:text="${f}"></li></ul></div></div></div>
 <th:block th:if="${sec.kind() == 'PRICES'}">
-<table class="pt"><colgroup><col style="width:41%"/><col style="width:11%"/><col style="width:12%"/><col style="width:9%"/><col style="width:11%"/><col style="width:16%"/></colgroup>
-<thead><tr><th class="l">상품</th><th>정가</th><th>공구가</th><th>할인</th><th>리워드율</th><th>1개당 리워드</th></tr></thead>
-<tbody><tr th:each="p : ${sec.prices()}"><td class="l"><b th:text="${p.name()}"></b><span class="op" th:if="${p.options() != null}" th:text="${p.options()}"></span></td><td class="s" th:text="${p.regular()}"></td><td class="g"><th:block th:text="${p.groupBuy()}"></th:block><sup th:if="${p.star()}">*</sup></td><td th:text="${p.discount()}"></td><td th:text="${p.rewardRate()}"></td><td class="g" th:text="${p.unitReward()}"></td></tr></tbody></table>
+<table class="pt pm"><colgroup><col class="im"/><col/><col style="width:11%"/><col style="width:12%"/><col style="width:9%"/><col style="width:11%"/><col style="width:16%"/></colgroup>
+<thead><tr><th class="l" colspan="2">상품</th><th>정가</th><th>공구가</th><th>할인</th><th>리워드율</th><th>1개당 리워드</th></tr></thead>
+<tbody th:each="p : ${sec.prices()}" th:with="more=${p.options() != null or p.introduction() != null}">
+<tr th:class="${more ? 'a' : 'a one'}"><td class="im" th:attr="rowspan=${more ? 2 : 1}"><img th:if="${p.image() != null}" th:src="${p.image()}" alt=""/><i th:if="${p.image() == null}">상품<br/>이미지</i></td><td class="l"><b th:text="${p.name()}"></b></td><td class="s" th:text="${p.regular()}"></td><td class="g"><th:block th:text="${p.groupBuy()}"></th:block><sup th:if="${p.star()}">*</sup></td><td th:text="${p.discount()}"></td><td th:text="${p.rewardRate()}"></td><td class="g" th:text="${p.unitReward()}"></td></tr>
+<tr class="b" th:if="${more}"><td class="l" colspan="6"><span class="op" th:if="${p.options() != null}" th:text="${p.options()}"></span><p class="ds" th:if="${p.introduction() != null}" th:text="${p.introduction()}"></p></td></tr>
+</tbody></table>
 <p class="pnote" th:if="${sec.priceStar()}">* 옵션마다 가격이 달라요. 표의 공구가는 기본 옵션 기준이에요.</p>
 <table class="kv" th:if="${!sec.kvAfter().isEmpty()}"><tr th:each="r : ${sec.kvAfter()}"><th th:text="${r.label()}"></th><td th:text="${r.value()}"></td></tr></table>
 </th:block>
-<table class="sc" th:if="${sec.kind() == 'SCHEDULE'}"><colgroup><col style="width:32%"/><col style="width:30%"/><col style="width:38%"/></colgroup>
-<thead><tr><th>구분</th><th>일정</th><th>비고</th></tr></thead><tbody>
-<tr th:each="r : ${sec.schedule()}"><td th:text="${r.label()}"></td><td><b th:text="${r.when()}"></b></td><td th:text="${r.note()}"></td></tr>
-</tbody></table>
 <div class="bigo" th:if="${sec.kind() == 'NOTE'}" th:text="${sec.note()}"></div>
 <div class="ans" th:if="${sec.kind() == 'REPLY'}"><div class="qr" th:utext="${sec.reply().qrSvg()}"></div>
 <div class="tx"><b>QR 코드나 아래 링크에서 회신해 주세요</b><div class="u" th:text="${sec.reply().urlText()}"></div><p class="ct" th:if="${sec.reply().contact() != null}" th:text="${sec.reply().contact()}"></p></div></div>

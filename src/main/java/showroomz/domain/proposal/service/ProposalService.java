@@ -1,20 +1,20 @@
 package showroomz.domain.proposal.service;
 
+import jakarta.persistence.LockModeType;
+import jakarta.persistence.EntityManager;
+import showroomz.global.config.properties.ProposalProperties;
+import showroomz.domain.proposal.type.ProposalSaleMethod;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import showroomz.domain.market.entity.Market;
-import showroomz.domain.market.service.MarketDescriptionPolicy;
 import showroomz.domain.product.entity.Product;
 import showroomz.domain.product.repository.ProductRepository;
 import showroomz.domain.proposal.entity.Proposal;
 import showroomz.domain.proposal.repository.ProposalRepository;
 import showroomz.global.error.exception.BusinessException;
-import showroomz.global.error.exception.DetailedBusinessException;
 import showroomz.global.error.exception.ErrorCode;
-import showroomz.global.utils.KstDates;
 
-import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -24,7 +24,7 @@ import java.util.stream.Collectors;
 
 /**
  * 제안서 원본 저장(61 설계서 3-2 · 3-5). 사본은 여기서 만들지 않는다 — 보내거나 내려받을 때({@link ProposalSnapshotFactory}).
- * 브랜드 소개는 원본이 아니라 {@code Market.marketDescription} 을 고친다(0-8) — 기획 제외 {@code MarketService} 는 거치지 않는다.
+ * 브랜드 소개도 제안서의 값이다 — 저장해도 프로필({@code Market.marketDescription})은 바뀌지 않는다(AK-79).
  */
 @Service
 @RequiredArgsConstructor
@@ -34,21 +34,22 @@ public class ProposalService {
 
     private final ProposalRepository proposalRepository;
     private final ProductRepository productRepository;
+    private final ProposalProperties proposalProperties;
+    private final EntityManager entityManager;
 
     @Transactional
-    public Proposal create(Market market, ProposalForm raw, LocalDateTime now) {
+    public Proposal create(Market market, ProposalForm raw) {
         if (proposalRepository.countByMarketIdAndDeletedAtIsNull(market.getId()) >= MAX_LIVE_PROPOSALS) {
             throw new BusinessException(ErrorCode.PROPOSAL_LIMIT_EXCEEDED);
         }
         ProposalForm form = ProposalValidator.normalize(raw);
-        ProposalValidator.validate(form, market.getId(), productsOf(form), null, KstDates.today(now));
-        applyBrandIntro(market, form);
+        ProposalValidator.validate(form, market.getId(), productsOf(form), proposalProperties.isContactAcceptEnabled());
         return proposalRepository.save(Proposal.create(market.getId(), form));
     }
 
     /** 고침 — 행을 잡고 읽은 때의 버전과 비교한다(다르면 409). 행 잠금이 있으므로 같은 버전 두 요청이 동시에 와도 하나만 통과한다. */
     @Transactional
-    public Proposal update(Market market, Long proposalId, ProposalForm raw, LocalDateTime now) {
+    public Proposal update(Market market, Long proposalId, ProposalForm raw) {
         Proposal proposal = proposalRepository.findByIdForUpdate(proposalId)
                 .filter(p -> !p.isDeleted() && Objects.equals(p.getMarketId(), market.getId()))
                 .orElseThrow(() -> new BusinessException(ErrorCode.PROPOSAL_NOT_FOUND));
@@ -56,8 +57,8 @@ public class ProposalService {
             throw new BusinessException(ErrorCode.PROPOSAL_VERSION_CONFLICT);
         }
         ProposalForm form = ProposalValidator.normalize(raw);
-        ProposalValidator.validate(form, market.getId(), productsOf(form), proposal, KstDates.today(now));
-        applyBrandIntro(market, form);
+        ProposalValidator.validate(form, market.getId(), productsOf(form), proposalProperties.isContactAcceptEnabled()
+                || proposal.getSaleMethod() == ProposalSaleMethod.EXTERNAL_LINK);
         proposal.apply(form);
         proposalRepository.flush();
         return proposal;
@@ -67,6 +68,16 @@ public class ProposalService {
         return proposalRepository.findById(proposalId)
                 .filter(p -> !p.isDeleted() && Objects.equals(p.getMarketId(), market.getId()))
                 .orElseThrow(() -> new BusinessException(ErrorCode.PROPOSAL_NOT_FOUND));
+    }
+
+    /** 내 제안서를 잠그며 다시 읽는다 — 같은 트랜잭션에서 먼저 읽었어도 다른 쪽이 바꾼 내용 · 닫힘을 본다. */
+    public Proposal lockMine(Market market, Long proposalId) {
+        Proposal proposal = getMine(market, proposalId);
+        entityManager.refresh(proposal, LockModeType.PESSIMISTIC_WRITE);
+        if (proposal.isDeleted()) {
+            throw new BusinessException(ErrorCode.PROPOSAL_NOT_FOUND);
+        }
+        return proposal;
     }
 
     public Map<Long, Product> productsOf(Proposal proposal) {
@@ -90,25 +101,5 @@ public class ProposalService {
         }
         return productRepository.findByProductIdIn(ids).stream()
                 .collect(Collectors.toMap(Product::getProductId, Function.identity()));
-    }
-
-    /**
-     * 브랜드 소개(3-5) — 고쳤을 때만 온다. 화면이 읽은 값의 해시가 지금 값과 다르면 다른 탭에서 바뀐 것이므로 덮어쓰지 않고 409.
-     */
-    private void applyBrandIntro(Market market, ProposalForm form) {
-        if (form.brandIntro() == null) {
-            return;
-        }
-        String current = MarketDescriptionPolicy.normalize(market.getMarketDescription());
-        if (!Objects.equals(form.brandIntroBase(), MarketDescriptionPolicy.hash(current))) {
-            throw new BusinessException(ErrorCode.PROPOSAL_BRAND_INTRO_CHANGED);
-        }
-        String next = MarketDescriptionPolicy.normalize(form.brandIntro());
-        if (MarketDescriptionPolicy.isTooLong(next)) {
-            throw new DetailedBusinessException(ErrorCode.PROPOSAL_VALIDATION_FAILED, ErrorCode.PROPOSAL_VALIDATION_FAILED.getMessage(),
-                    Map.of("violations", List.of(new ProposalViolation("brandIntro", "TOO_LONG",
-                            "브랜드 소개는 " + MarketDescriptionPolicy.MAX_LENGTH + "자까지 쓸 수 있어요."))));
-        }
-        market.setMarketDescription(next);
     }
 }

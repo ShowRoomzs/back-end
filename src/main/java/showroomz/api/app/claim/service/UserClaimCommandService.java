@@ -101,6 +101,9 @@ public class UserClaimCommandService {
         for (UserClaimDto.CreateItem item : request.getItems()) {
             Integer available = claimable.get(item.getOrderProductId());
             if (available == null) {
+                if (plan.partlyArrived()) {
+                    throw new BusinessException(ErrorCode.CLAIM_NOT_ELIGIBLE); // 아직 도착하지 않은 상품(AH-15 14번)
+                }
                 throw new BusinessException(ErrorCode.ORDER_PRODUCT_NOT_FOUND); // 그 하위주문의 살아 있는 항목이 아니다
             }
             int quantity = item.getQuantity() != null ? item.getQuantity() : available;

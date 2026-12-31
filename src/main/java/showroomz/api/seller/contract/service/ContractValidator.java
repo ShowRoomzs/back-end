@@ -208,6 +208,8 @@ public class ContractValidator {
         }
         if (contract.getSampleProvided() == null) {
             violations.add(ContractViolation.of(ContractViolationCode.SAMPLE_PROVIDED_REQUIRED, "sampleProvided"));
+        } else if (contract.getSampleProvided() && contract.getSampleFee() == null) {
+            violations.add(ContractViolation.of(ContractViolationCode.SAMPLE_FEE_REQUIRED, "sampleFee"));
         }
     }
 

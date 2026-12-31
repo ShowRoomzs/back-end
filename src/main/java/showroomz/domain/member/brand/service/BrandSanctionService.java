@@ -1,5 +1,7 @@
 package showroomz.domain.member.brand.service;
 
+import showroomz.domain.message.service.OperatorChannelRequests;
+import showroomz.domain.message.type.MessageRequestType;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -54,6 +56,7 @@ public class BrandSanctionService {
     private final MessageSanctionChannelGateway channelGateway;
     private final MemberNotifier notifier;
     private final MemberSanctionHooks hooks;
+    private final OperatorChannelRequests channelRequests;
     private final showroomz.domain.member.common.service.SanctionTermPolicy termPolicy;
 
     public BrandSanction suspend(Long marketId, BrandSuspensionReason reason, String reasonDetail, Long operatorId,
@@ -143,6 +146,7 @@ public class BrandSanctionService {
                     text, now, operatorId == null ? OperatorChannelService.SYSTEM_OPERATOR_ID : operatorId,
                     new MessageCardPayload.Sanction(MemberType.BRAND.name(), resolved.name(), resolved.getLabel(),
                             normalizedNote, null)));
+            channelRequests.handledInThread(channel.getId(), MessageRequestType.SANCTION_APPEAL, "이용 정지를 해제함", operatorId, now);
         }
         hooks.onReleased(MemberType.BRAND, marketId, now);
         if (operatorId == null) {

@@ -80,6 +80,15 @@ public interface SettlementTaxDocumentRepository extends JpaRepository<Settlemen
             + "AND d.status = showroomz.domain.settlement.type.TaxDocumentStatus.PENDING_INPUT")
     int fillCashReceiptDueDate(@Param("documentId") Long documentId, @Param("dueDate") LocalDate dueDate);
 
+    /** 운영자가 현금영수증을 요청했다(68 계획 · AI-27 ①) — 아직 올리지 않은 건만. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE SettlementTaxDocument d SET d.receiptRequestedAt = :now, d.receiptRequestedBy = :operatorId "
+            + "WHERE d.id = :documentId "
+            + "AND d.type = showroomz.domain.settlement.type.TaxDocumentType.CREATOR_CASH_RECEIPT "
+            + "AND d.status = showroomz.domain.settlement.type.TaxDocumentStatus.PENDING_INPUT")
+    int markReceiptRequested(@Param("documentId") Long documentId, @Param("operatorId") Long operatorId,
+                             @Param("now") LocalDateTime now);
+
     /** 현금영수증 미제출 건수(어드민 탭 숫자) — {@link SettlementTaxDocument#isSubmitOverdue}와 같은 조건. */
     @Query("SELECT COUNT(d) FROM SettlementTaxDocument d "
             + "WHERE d.type = showroomz.domain.settlement.type.TaxDocumentType.CREATOR_CASH_RECEIPT "

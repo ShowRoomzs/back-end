@@ -9,6 +9,7 @@ import showroomz.domain.order.entity.OrderClaim;
 import showroomz.domain.order.entity.OrderCancelRequestItem;
 import showroomz.domain.order.entity.OrderDeliveryGroup;
 import showroomz.domain.order.entity.OrderProduct;
+import showroomz.domain.order.entity.OrderShipment;
 import showroomz.domain.order.service.DeliveryArrivalEstimator;
 import showroomz.domain.order.service.UserClaimPresenter;
 import showroomz.domain.order.type.CancelRequestStatus;
@@ -109,18 +110,31 @@ public class UserOrderItemAssembler {
                           Set<Long> cancellableOrderIds,
                           LocalDate today,
                           UserOrderClaimContext claims,
-                          Set<Long> exchangeUnavailableProductIds) {
+                          Set<Long> exchangeUnavailableProductIds,
+                          Map<Long, OrderShipment> shipments) {
+
+        /** 송장 id → 송장 — 한 하위주문의 상품이 따로 갈 때 상품마다 상태가 다르다(68 계획 · AH-15). */
+        public Context withShipments(Collection<OrderShipment> shipments) {
+            Map<Long, OrderShipment> byId = new HashMap<>();
+            shipments.forEach(shipment -> byId.put(shipment.getId(), shipment));
+            return new Context(pendingRequestIdByProduct, pendingRequestGroupIds, latestRejectedByProduct,
+                    refundPendingGroupIds, cancellableOrderIds, today, claims, exchangeUnavailableProductIds, byId);
+        }
+
+        OrderShipment shipmentOf(OrderProduct product) {
+            return product.getShipmentId() == null ? null : shipments.get(product.getShipmentId());
+        }
 
         public Context withClaims(UserOrderClaimContext claims) {
             return new Context(pendingRequestIdByProduct, pendingRequestGroupIds, latestRejectedByProduct,
                     refundPendingGroupIds,
-                    cancellableOrderIds, today, claims, exchangeUnavailableProductIds);
+                    cancellableOrderIds, today, claims, exchangeUnavailableProductIds, shipments);
         }
 
         public Context withExchangeUnavailable(Set<Long> exchangeUnavailableProductIds) {
             return new Context(pendingRequestIdByProduct, pendingRequestGroupIds, latestRejectedByProduct,
                     refundPendingGroupIds,
-                    cancellableOrderIds, today, claims, exchangeUnavailableProductIds);
+                    cancellableOrderIds, today, claims, exchangeUnavailableProductIds, shipments);
         }
 
         public static Context of(Collection<OrderCancelRequest> requests, Set<Long> refundPendingGroupIds,
@@ -148,7 +162,7 @@ public class UserOrderItemAssembler {
                 }
             }
             return new Context(pending, pendingGroups, rejected, refundPendingGroupIds, cancellableOrderIds, today,
-                    UserOrderClaimContext.EMPTY, Set.of());
+                    UserOrderClaimContext.EMPTY, Set.of(), Map.of());
         }
     }
 
@@ -157,7 +171,12 @@ public class UserOrderItemAssembler {
         Long pendingRequestId = context.pendingRequestIdByProduct().get(product.getId());
         UserOrderClaimContext claims = context.claims();
         OrderClaim openClaim = claims.displayedOpenClaim(product.getId());
-        UserOrderItemStatus status = deriveStatus(product, group, pendingRequestId != null, openClaim);
+        OrderShipment shipment = context.shipmentOf(product);
+        // 상품마다 따로 가면 발송 · 도착 시각도 그 송장의 것이다(AH-15). 송장 행이 없는 옛 주문은 하위주문의 시각.
+        LocalDateTime shippedAt = shipment != null ? shipment.getShippedAt() : group != null ? group.getShippedAt() : null;
+        LocalDateTime deliveredAt = shipment != null && shipment.isDelivered() ? shipment.getDeliveredAt()
+                : group != null ? group.getDeliveredAt() : null;
+        UserOrderItemStatus status = deriveStatus(product, group, pendingRequestId != null, openClaim, shipment);
         // 같은 하위주문의 다른 항목에 검토 중 취소 요청이 걸렸다 — 이 항목도 발송 보류다(버튼 없음 · 안내 한 줄).
         boolean shipmentHeld = pendingRequestId == null && group != null
                 && context.pendingRequestGroupIds().contains(group.getId())
@@ -169,7 +188,7 @@ public class UserOrderItemAssembler {
                 : status == UserOrderItemStatus.RETURNED ? latestReturnPassed(claims.claimsOf(product.getId())) : null;
         UserOrderDto.ClaimRejection claimRejection = claimRejection(status, claims.claimsOf(product.getId()));
         LocalDateTime confirmDueAt = status == UserOrderItemStatus.DELIVERED ? confirmDueAt(group, claims) : null;
-        LocalDate arrivalDueDate = status == UserOrderItemStatus.SHIPPING ? arrivalDueDate(group, context.today()) : null;
+        LocalDate arrivalDueDate = status == UserOrderItemStatus.SHIPPING ? arrivalDueDate(group, shipment, context.today()) : null;
         long amount = status == UserOrderItemStatus.RETURNED ? returnedAmount(product, claims.claimsOf(product.getId()))
                 : (long) product.getPrice() * product.getQuantity();
 
@@ -189,7 +208,7 @@ public class UserOrderItemAssembler {
                 .statusLabel(status.getLabel())
                 .statusTone(status.getTone())
                 .statusSub(claimView != null ? claimView.listSub() : shipmentHeld ? SHIPMENT_HOLD_SUB
-                        : statusSub(status, product, group, context, view, confirmDueAt, arrivalDueDate))
+                        : statusSub(status, product, group, context, view, confirmDueAt, arrivalDueDate, deliveredAt))
                 // 검수 반려 단계는 탈색하지 않는다 — 반려된 상품은 고객에게 돌아오는 물건이라 끝난 주문이 아니다.
                 .dimmed(status.isDimmed() && !(claimView != null && claimView.phase().isRejectedStage()))
                 .amount(amount)
@@ -213,9 +232,9 @@ public class UserOrderItemAssembler {
                         .build())
                 .dates(UserOrderDto.Dates.builder()
                         .shipDueAt(group != null ? group.getShipDueAt() : null)
-                        .shippedAt(group != null ? group.getShippedAt() : null)
+                        .shippedAt(shippedAt)
                         .arrivalDueDate(arrivalDueDate)
-                        .deliveredAt(group != null ? group.getDeliveredAt() : null)
+                        .deliveredAt(deliveredAt)
                         .confirmDueAt(confirmDueAt)
                         .confirmedAt(group != null ? group.getConfirmedAt() : null)
                         .cancelledAt(product.getCancelledAt())
@@ -231,7 +250,7 @@ public class UserOrderItemAssembler {
     public UserOrderItemStatus statusOf(OrderProduct product, Context context) {
         return deriveStatus(product, product.getDeliveryGroup(),
                 context.pendingRequestIdByProduct().containsKey(product.getId()),
-                context.claims().displayedOpenClaim(product.getId()));
+                context.claims().displayedOpenClaim(product.getId()), context.shipmentOf(product));
     }
 
     /** 상세 상단 안내(3-3) — 순서는 기한이 있는 쪽 먼저. */
@@ -257,7 +276,7 @@ public class UserOrderItemAssembler {
 
     /** 위에서부터 먼저 맞는 것 — 순서가 곧 규칙이다. */
     private UserOrderItemStatus deriveStatus(OrderProduct product, OrderDeliveryGroup group, boolean pendingRequest,
-                                             OrderClaim openClaim) {
+                                             OrderClaim openClaim, OrderShipment shipment) {
         if (product.getStatus() == OrderProductStatus.CANCELLED) {
             return UserOrderItemStatus.CANCELLED;
         }
@@ -283,8 +302,8 @@ public class UserOrderItemAssembler {
         }
         return switch (group.getFulfillmentStatus()) {
             case NEW -> UserOrderItemStatus.PAID;
-            case PREPARING -> UserOrderItemStatus.PREPARING;
-            case SHIPPING -> UserOrderItemStatus.SHIPPING;
+            case PREPARING -> shippedStatus(shipment, UserOrderItemStatus.PREPARING);
+            case SHIPPING -> shippedStatus(shipment, UserOrderItemStatus.SHIPPING);
             case RETURNING -> UserOrderItemStatus.RETURNING;
             case DELIVERED -> UserOrderItemStatus.DELIVERED;
             case CONFIRMED -> UserOrderItemStatus.CONFIRMED;
@@ -293,10 +312,22 @@ public class UserOrderItemAssembler {
         };
     }
 
+    /** 하위주문이 아직 상품준비중 · 배송중일 때 — 보낸 상품은 그 송장의 상태를 따른다. */
+    private static UserOrderItemStatus shippedStatus(OrderShipment shipment, UserOrderItemStatus groupStatus) {
+        if (shipment == null) {
+            return groupStatus;
+        }
+        if (shipment.isDelivered()) {
+            return UserOrderItemStatus.DELIVERED;
+        }
+        return shipment.getReturnDetectedAt() != null ? UserOrderItemStatus.RETURNING : UserOrderItemStatus.SHIPPING;
+    }
+
     // ------------------------------------------------------------------ 보조 문구(1-2)
 
     private String statusSub(UserOrderItemStatus status, OrderProduct product, OrderDeliveryGroup group,
-                             Context context, View view, LocalDateTime confirmDueAt, LocalDate arrivalDueDate) {
+                             Context context, View view, LocalDateTime confirmDueAt, LocalDate arrivalDueDate,
+                             LocalDateTime deliveredAt) {
         return switch (status) {
             // 공구 진행 중이면 기한이 아직 없다 — 약정 문구(마감 후 N영업일)를 보여 준다(1009 기획 1-3).
             case PAID, PREPARING -> group == null ? null : group.getShipDueAt() == null
@@ -306,7 +337,7 @@ public class UserOrderItemAssembler {
             case RETURNING -> "반송 처리 중";
             case DELIVERED -> view == View.LIST
                     ? day(confirmDueAt, " 구매확정 예정")
-                    : group.getDeliveredAt() == null ? null : KstDates.toKst(group.getDeliveredAt()).format(DAY_TIME);
+                    : deliveredAt == null ? null : KstDates.toKst(deliveredAt).format(DAY_TIME);
             case CONFIRMED -> group == null ? null : day(group.getConfirmedAt(), " 확정");
             case CANCEL_REQUESTED -> "브랜드 확인 중";
             case CANCELLED -> cancelledSub(product, group, context);
@@ -340,8 +371,10 @@ public class UserOrderItemAssembler {
      * 도착 예정 — 집화일 + N배송일. 집화 전에는 약속할 날짜가 없고, 예정일이 지났는데 아직 배송중이면 틀린 날짜를
      * 계속 보여 주지 않는다 — 둘 다 null(「배송중」만).
      */
-    private LocalDate arrivalDueDate(OrderDeliveryGroup group, LocalDate today) {
-        LocalDate due = arrivalEstimator.estimate(group.getCarrier(), group.getPickedUpAt());
+    private LocalDate arrivalDueDate(OrderDeliveryGroup group, OrderShipment shipment, LocalDate today) {
+        LocalDate due = shipment != null
+                ? arrivalEstimator.estimate(shipment.getCarrier(), shipment.getPickedUpAt())
+                : arrivalEstimator.estimate(group.getCarrier(), group.getPickedUpAt());
         return due == null || due.isBefore(today) ? null : due;
     }
 

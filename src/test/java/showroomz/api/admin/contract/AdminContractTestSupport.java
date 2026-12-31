@@ -223,7 +223,7 @@ public abstract class AdminContractTestSupport extends IntegrationTestSupport {
             List<ContractItem> items = new ArrayList<>();
             for (int i = 0; i < s.itemCount; i++) items.add(item(i % 2 == 0 ? cream : serum, i));
             c.replaceItems(items);
-            c.updateAgreementTerms(90, false, null, null);
+            c.updateAgreementTerms(90, false, null, null, null);
             if (s.status != ContractStatus.DRAFT) {
                 c.applyReviewRequested(nextNumber(), clauseVersion, "W2", s.reviewRequestedAt);
             }

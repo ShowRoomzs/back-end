@@ -128,6 +128,34 @@ public class SettlementTaxDocumentService implements SettlementTaxDocumentHook {
     }
 
     /**
+     * 수정세금계산서(68 계획 · AI-25) — 정산 뒤 환불한 주문(차감 번호)마다 「발행 전」 한 장. 금액 = 돌려준 수수료의 음수, 공급가액 = 수수료
+     * ÷ 1.1(원 미만 버림), 발행 기한 = 환불한 다음 달 N일. 탈퇴한 브랜드도 만든다 — 판매자 행은 파기돼 있어(상호 없음 · 사업자등록번호 해시)
+     * 공급받는자는 당초 세금계산서의 스냅샷을 쓴다.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void createCreditInvoice(Long originSettlementId, Long clawbackId, long returnedFee, LocalDateTime refundedAt) {
+        if (returnedFee <= 0) {
+            return;
+        }
+        SettlementTaxDocument original = documentRepository.findBySettlementIdAndTypeAndClawbackIdIsNull(originSettlementId,
+                TaxDocumentType.BRAND_TAX_INVOICE).stream().findFirst().orElse(null);
+        Settlement origin = settlementRepository.findDetailById(originSettlementId).orElseThrow();
+        Seller seller = origin.getMarket().getSeller();
+        boolean fromSeller = original == null && seller != null && seller.getCompanyName() != null;
+        LocalDate dueDate = brandInvoiceDueDate(KstDates.toKstDate(refundedAt));
+        long supply = SettlementCalculator.supplyOfVatInclusive(returnedFee);
+        documentRepository.save(SettlementTaxDocument.create(originSettlementId, TaxDocumentType.BRAND_TAX_INVOICE_CREDIT,
+                TaxDocumentStatus.PENDING_ISSUE, -supply, -(returnedFee - supply),
+                original != null ? original.getCounterpartyName()
+                        : fromSeller ? seller.getCompanyName() : origin.getMarket().getMarketName(),
+                original != null ? original.getCounterpartyRegNumber() : fromSeller ? seller.getBusinessRegistrationNumber() : null,
+                original != null ? original.getCounterpartyEmail() : fromSeller ? seller.getTaxEmail() : null,
+                dueDate, refundedAt).withClawback(clawbackId));
+        historyRecorder.recordBySystem(originSettlementId, SettlementEventType.TAX_INVOICE_REQUESTED,
+                "수정세금계산서 발행 대기 · −%,d원 · 기한 %s".formatted(returnedFee, DAY.format(dueDate)), refundedAt);
+    }
+
+    /**
      * 인플루언서 몫 지급 완료(5-3) — 비사업자면 원천징수영수증 생성 대기 행 + 커밋 뒤 생성(비동기 · 실패해도 지급은 끝났다). 간이과세자(세금계산서
      * 발급 불가)면 브랜드 사업자번호 앞 지출증빙용 현금영수증 입력 대기 행을 만든다(1220 S-2 — 현금영수증은 돈을 받은 때 발급하는 문서다).
      */
@@ -424,6 +452,28 @@ public class SettlementTaxDocumentService implements SettlementTaxDocumentHook {
                 "현금영수증 자동 확인(제출 + %d영업일)".formatted(properties.getCashReceiptAutoConfirmBusinessDays()), now);
         AfterCommit.run(() -> notifier.cashReceiptConfirmed(settlementId, true));
         return true;
+    }
+
+    // ------------------------------------------------------------------ AI-27 현금영수증 요청(운영자)
+
+    /**
+     * 제출 기한이 지난 현금영수증을 운영자가 요청했다 — 할 일에서 빠지고 14일이 지나도 없으면 다시 나온다. 글을 보내는 일은 호출자가 한다.
+     *
+     * @return 요청한 정산 — 인플루언서 채널로 글을 보낼 때 쓴다
+     */
+    @Transactional
+    public Settlement markCashReceiptRequested(Long settlementId, Long documentId, String message, Long operatorId,
+                                               LocalDateTime now) {
+        settlementRepository.findForUpdate(settlementId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.SETTLEMENT_NOT_FOUND));
+        if (!documentOf(settlementId, documentId).isSubmitOverdue(KstDates.today(now))
+                || documentRepository.markReceiptRequested(documentId, operatorId, now) != 1) {
+            throw new BusinessException(ErrorCode.SETTLEMENT_TAX_DOCUMENT_STATE_CHANGED);
+        }
+        historyRecorder.record(settlementId, SettlementEventType.CASH_RECEIPT_REQUESTED, SettlementActorType.ADMIN,
+                operatorId, message, now);
+        AfterCommit.run(() -> notifier.cashReceiptRequestedByOperator(settlementId, documentId, now));
+        return settlementRepository.findDetailById(settlementId).orElseThrow();
     }
 
     // ------------------------------------------------------------------ 7-7 M5 발행본 등록

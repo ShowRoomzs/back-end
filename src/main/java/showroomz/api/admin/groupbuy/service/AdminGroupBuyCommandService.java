@@ -77,6 +77,8 @@ public class AdminGroupBuyCommandService {
     private final GroupBuySalesReader salesReader;
     private final GroupBuySettlementGateway settlementGateway;
     private final showroomz.domain.message.service.MessageGroupBuyChannelGateway channelGateway;
+    private final showroomz.domain.message.service.OperatorChannelRequests channelRequests;
+    private final showroomz.domain.post.service.PostReportTransitions reportTransitions;
 
     // ── 5-1 · 5-2 오픈 승인 · 반려 ────────────────────────────────────────────
 
@@ -154,6 +156,7 @@ public class AdminGroupBuyCommandService {
         Integer revisionNo = latestRevisionNo(post);
         post.hide(request.reasonCode().name(), detail, revisionNo, operatorId, now);
         GroupBuyPostExposure.sync(groupBuy, post, now);
+        reportTransitions.closePending(post.getPostId(), operatorId, now, true); // 걸린 신고를 함께 닫는다(68 계획 · AJ-39)
         historyRecorder.record(groupBuy, GroupBuyEventType.POST_HIDDEN, admin, request.reasonCode().getLabel(),
                 post.getPostId(), now);
         notifier.notifyBothParties(groupBuy, "POST_HIDDEN");
@@ -292,6 +295,7 @@ public class AdminGroupBuyCommandService {
         notice.applyExecuted(note, operatorId, now);
         terminator.terminate(groupBuy,
                 Termination.suspendedByNotice(notice.getId(), admin, notice.basisLabel(), now), now);
+        completeOpinions(groupBuyId, "공구를 중단함", operatorId, now);
         return result(groupBuy, facts.post(), null);
     }
 
@@ -323,8 +327,15 @@ public class AdminGroupBuyCommandService {
         groupBuy.applyStatus(GroupBuyStatus.IN_PROGRESS);
         historyRecorder.record(groupBuy, GroupBuyEventType.SUSPENSION_WITHDRAWN, admin,
                 request.reasonCode().getLabel(), notice.getId(), now);
+        completeOpinions(groupBuyId, "중단 예고를 철회함", operatorId, now);
         notifier.notifyBothParties(groupBuy, "SUSPENSION_WITHDRAWN");
         return result(groupBuy, facts.post(), null);
+    }
+
+    /** 「공구 중단 의견」 요청은 중단하거나 예고를 철회하면 끝난다(68 계획 AJ-51). */
+    private void completeOpinions(Long groupBuyId, String result, Long operatorId, LocalDateTime now) {
+        channelRequests.handled(showroomz.domain.message.type.MessageTargetType.GROUP_BUY, groupBuyId,
+                java.util.Set.of(showroomz.domain.message.type.MessageRequestType.GROUP_BUY_SUSPENSION_OPINION), result, operatorId, now);
     }
 
     /**
@@ -348,6 +359,7 @@ public class AdminGroupBuyCommandService {
                 sales == null ? null : sales.orderCount(), sales == null ? null : sales.amount(), operatorId, now));
         terminator.terminate(groupBuy, Termination.suspendedEmergency(emergency.getId(), admin,
                 "긴급 · " + request.emergencyReason().getLabel(), now), now);
+        completeOpinions(groupBuyId, "공구를 중단함", operatorId, now);
         return result(groupBuy, facts.post(), null);
     }
 

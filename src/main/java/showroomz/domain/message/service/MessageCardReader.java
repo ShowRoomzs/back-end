@@ -1,5 +1,9 @@
 package showroomz.domain.message.service;
 
+import showroomz.domain.proposal.type.ProposalSaleMethod;
+import showroomz.domain.proposal.service.ProposalSnapshotFactory;
+import showroomz.domain.proposal.repository.ProposalSnapshotRepository;
+import showroomz.domain.proposal.entity.ProposalSnapshot;
 import showroomz.domain.proposal.entity.ProposalSend;
 import showroomz.domain.proposal.repository.ProposalSendRepository;
 import showroomz.domain.proposal.type.ProposalSendStatus;
@@ -54,6 +58,7 @@ public class MessageCardReader {
     private final SettlementAdjustmentProposalRepository proposalRepository;
     private final SettlementAdjustmentRepository adjustmentRepository;
     private final ProposalSendRepository proposalSendRepository;
+    private final ProposalSnapshotRepository proposalSnapshotRepository;
     private final GroupBuyRepository groupBuyRepository;
 
     /**
@@ -74,7 +79,8 @@ public class MessageCardReader {
                            MessageCardPayload.ConnectionRequestCard connectionRequest,
                            MessageCardPayload.ProposalSendCard proposalSend,
                            ProposalCardState proposalState,
-                           GroupBuyCardState groupBuyState) {
+                           GroupBuyCardState groupBuyState,
+                           MessageCardPayload.ProductCard product) {
 
         /** 공구의 지금 상태가 없는 카드. */
         public CardView(MessageCardType cardType, String title, MessageCardTone tone,
@@ -89,14 +95,21 @@ public class MessageCardReader {
                         MessageCardPayload.ProposalSendCard proposalSend, ProposalCardState proposalState) {
             this(cardType, title, tone, contractId, contractNumber, groupBuyTitle, requesterType, requesterName,
                     requestedAt, reasonLabel, processedAt, processedBy, actionState, doneAt, doneBy, noticeMessageId,
-                    adjustment, sanction, notice, event, connectionRequest, proposalSend, proposalState, null);
+                    adjustment, sanction, notice, event, connectionRequest, proposalSend, proposalState, null, null);
         }
 
         CardView withGroupBuyState(GroupBuyCardState state) {
             return new CardView(cardType, title, tone, contractId, contractNumber, groupBuyTitle, requesterType,
                     requesterName, requestedAt, reasonLabel, processedAt, processedBy, actionState, doneAt, doneBy,
                     noticeMessageId, adjustment, sanction, notice, event, connectionRequest, proposalSend, proposalState,
-                    state);
+                    state, product);
+        }
+
+        CardView withProduct(MessageCardPayload.ProductCard value) {
+            return new CardView(cardType, title, tone, contractId, contractNumber, groupBuyTitle, requesterType,
+                    requesterName, requestedAt, reasonLabel, processedAt, processedBy, actionState, doneAt, doneBy,
+                    noticeMessageId, adjustment, sanction, notice, event, connectionRequest, proposalSend, proposalState,
+                    groupBuyState, value);
         }
     }
 
@@ -115,15 +128,16 @@ public class MessageCardReader {
      */
     public record ProposalCardState(Long sendId, ProposalSendStatus status, LocalDateTime replyDeadlineAt,
                                     LocalDateTime respondedAt, boolean canRespond, boolean canCancel,
-                                    boolean canCreateContract) {
+                                    boolean canCreateContract, boolean replyUntilClosed) {
 
-        public static ProposalCardState of(ProposalSend send, LocalDateTime now) {
+        public static ProposalCardState of(ProposalSend send, boolean contractable, LocalDateTime now) {
             if (send == null) {
                 return null;
             }
             ProposalSendStatus status = send.displayStatus(now);
             return new ProposalCardState(send.getId(), status, send.getReplyDeadlineAt(), send.getRespondedAt(),
-                    status == ProposalSendStatus.PENDING, status.isWaiting(), status == ProposalSendStatus.ACCEPTED);
+                    status == ProposalSendStatus.PENDING, status.isWaiting(), status == ProposalSendStatus.ACCEPTED && contractable,
+                    send.isReplyUntilClosed());
         }
     }
 
@@ -184,6 +198,7 @@ public class MessageCardReader {
         }
         LocalDateTime now = LocalDateTime.now();
         Map<Long, GroupBuyCardState> groupBuyStates = groupBuyStates(cards);
+        Map<Long, String> legacyNames = legacyProposalNames(cards, sendsById, sendsByRequestId);
 
         Map<Long, CardView> views = new HashMap<>();
         for (Message card : cards) {
@@ -192,9 +207,9 @@ public class MessageCardReader {
             if (type != null && type.isSettlementAdjustment()) {
                 view = toAdjustmentView(card, proposals, adjustments);
             } else if (type != null && type.isProposal()) {
-                view = toProposalView(card, sendsById.get(card.getRefId()), now);
+                view = toProposalView(card, sendsById.get(card.getRefId()), legacyNames, now);
             } else if (type == MessageCardType.CONNECTION_REQUEST_ACCEPTED) {
-                view = toConnectionRequestView(card, sendsByRequestId.get(card.getRefId()), now);
+                view = toConnectionRequestView(card, sendsByRequestId.get(card.getRefId()), legacyNames, now);
             } else {
                 view = toView(card, resends.get(card.getRefId()));
                 if (type == MessageCardType.CONTRACT_CLOSE_CONSENT_REQUEST && view.notice() != null
@@ -272,7 +287,7 @@ public class MessageCardReader {
                     p.contractId(), p.contractNumber(), p.groupBuyTitle(),
                     p.requesterType(), p.requesterName(), p.requestedAt(),
                     p.reasonLabel(), p.processedAt(), p.operatorId(), null, null, null, null, null, p.sanction(),
-                    p.notice(), null, null, null, null);
+                    p.notice(), null, null, null, null).withProduct(p.product());
         }
         MessageCardActionState state = actionState(resend);
         return new CardView(type, type.getTitle(),
@@ -289,25 +304,71 @@ public class MessageCardReader {
      * 연결 요청 수락 첫 카드(61 설계서 5-6) — 요청 메시지 · 첨부 · 붙은 제안서 요약은 스냅샷에서, 붙은 제안서의 상태 줄은 보낸 건 행에서.
      * 요청은 이미 수락으로 끝나 바뀌지 않는다.
      */
-    private static CardView toConnectionRequestView(Message card, ProposalSend attached, LocalDateTime now) {
+    private static CardView toConnectionRequestView(Message card, ProposalSend attached, Map<Long, String> legacyNames,
+                                                    LocalDateTime now) {
         MessageCardPayload p = MessageCardPayload.parse(card.getCardPayload());
         MessageCardType type = card.getCardType();
         MessageCardPayload.ConnectionRequestCard request = p.connectionRequest();
+        MessageCardPayload.ProposalSendCard proposal = named(request == null ? null : request.proposal(), attached, legacyNames);
         return new CardView(type, type.getTitle(), MessageCardTone.NEUTRAL,
                 null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-                request, request == null ? null : request.proposal(), ProposalCardState.of(attached, now));
+                request, proposal, ProposalCardState.of(attached, contractable(proposal), now));
     }
 
     /** 제안서 카드 · 회색 한 줄 — 상태는 제안서 카드(PROPOSAL_SENT)에만 붙인다. 기다리는 중이면 WARNING. */
-    private static CardView toProposalView(Message card, ProposalSend send, LocalDateTime now) {
+    private static CardView toProposalView(Message card, ProposalSend send, Map<Long, String> legacyNames, LocalDateTime now) {
         MessageCardPayload p = MessageCardPayload.parse(card.getCardPayload());
         MessageCardType type = card.getCardType();
-        ProposalCardState state = type == MessageCardType.PROPOSAL_SENT ? ProposalCardState.of(send, now) : null;
+        MessageCardPayload.ProposalSendCard proposal = named(p.proposalSend(), send, legacyNames);
+        ProposalCardState state = type == MessageCardType.PROPOSAL_SENT ? ProposalCardState.of(send, contractable(proposal), now) : null;
         MessageCardTone tone = state != null && state.status() == ProposalSendStatus.PENDING
                 ? MessageCardTone.WARNING : MessageCardTone.NEUTRAL;
         return new CardView(type, type.getTitle(), tone,
                 null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-                null, p.proposalSend(), state);
+                null, proposal, state);
+    }
+
+    /**
+     * 1230 이전 카드에는 제안서 이름이 없다(브랜드가 적은 제목이 박혀 있다) — 제목은 내보내지 않고 사본의 상품으로 만든 이름을 쓴다.
+     */
+    private Map<Long, String> legacyProposalNames(List<Message> cards, Map<Long, ProposalSend> sendsById,
+                                                  Map<Long, ProposalSend> sendsByRequestId) {
+        Map<Long, Long> snapshotIds = new HashMap<>();
+        for (Message card : cards) {
+            MessageCardType type = card.getCardType();
+            boolean request = type == MessageCardType.CONNECTION_REQUEST_ACCEPTED;
+            if (type == null || (!type.isProposal() && !request)) {
+                continue;
+            }
+            MessageCardPayload p = MessageCardPayload.parse(card.getCardPayload());
+            MessageCardPayload.ProposalSendCard proposal = !request ? p.proposalSend()
+                    : p.connectionRequest() == null ? null : p.connectionRequest().proposal();
+            ProposalSend send = (request ? sendsByRequestId : sendsById).get(card.getRefId());
+            if (proposal != null && proposal.name() == null && send != null) {
+                snapshotIds.put(send.getId(), send.getSnapshotId());
+            }
+        }
+        if (snapshotIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, String> names = proposalSnapshotRepository.findAllById(snapshotIds.values().stream().distinct().toList()).stream()
+                .collect(Collectors.toMap(ProposalSnapshot::getId, s -> ProposalSnapshotFactory.read(s).name()));
+        Map<Long, String> bySend = new HashMap<>();
+        snapshotIds.forEach((sendId, snapshotId) -> bySend.put(sendId, names.get(snapshotId)));
+        return bySend;
+    }
+
+    private static MessageCardPayload.ProposalSendCard named(MessageCardPayload.ProposalSendCard card, ProposalSend send,
+                                                             Map<Long, String> legacyNames) {
+        return card == null || card.name() != null || send == null ? card
+                : new MessageCardPayload.ProposalSendCard(card.sendId(), card.proposalId(), legacyNames.get(send.getId()),
+                card.productCount(), card.periodText(), card.saleMethod(), card.replyDeadlineAt(), card.responderName(),
+                card.brandName());
+    }
+
+    /** 공구 전용 링크로 파는 제안은 쇼룸에서 계약하지 않는다. */
+    private static boolean contractable(MessageCardPayload.ProposalSendCard card) {
+        return card == null || card.saleMethod() != ProposalSaleMethod.EXTERNAL_LINK;
     }
 
     /**

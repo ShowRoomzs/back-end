@@ -3,7 +3,9 @@ package showroomz.domain.groupbuy.service.port;
 import showroomz.domain.contract.entity.ContractItem;
 import showroomz.global.utils.RewardCalculator;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -30,6 +32,20 @@ public interface GroupBuySalesReader {
      * 「숨김이 판매를 멈췄다」는 사실 주장이라 판매 모듈이 없어서 0이 나오면 거짓말이 된다.
      */
     Optional<Long> countOrdersSince(Long groupBuyId, LocalDateTime since);
+
+    /**
+     * 여러 공구의 합계를 한 번에(68 계획 · AG-27) — 목록 한 페이지. 정의는 {@link #readSales} · {@link #readClosure}와 같고, 주문이 없는 공구는
+     * 결과에 없다(0으로 본다).
+     */
+    Map<Long, GroupBuyTotals> readTotals(Collection<Long> groupBuyIds);
+
+    /** 날짜별 주문 수(68 계획 · AG-28) — 결제한 날(한국 시각) · 취소되지 않은 줄이 있는 주문. 주문이 없는 날은 없다. */
+    Map<LocalDate, Long> countOrdersByDay(Long groupBuyId);
+
+    /** @param unclosedCount 남은 주문 — 구매 확정 · 환불로 끝나지 않은 하위 주문 수 */
+    record GroupBuyTotals(int quantity, long amount, int unclosedCount) {
+        public static final GroupBuyTotals NONE = new GroupBuyTotals(0, 0L, 0);
+    }
 
     /**
      * 기준 시각 이후 이 공구 주문에 연결된 1:1 문의 건수 — 어드민 B3 「CS 문의」(32 설계 4-5). 「이 주문이 어느 공구의

@@ -93,9 +93,9 @@ public class SellerVatReportService {
         List<List<Object>> invoices = new ArrayList<>();
         for (Object[] row : data.invoices()) {
             SettlementTaxDocument d = (SettlementTaxDocument) row[0];
-            long sign = d.getType() == TaxDocumentType.BRAND_TAX_INVOICE_CREDIT ? -1 : 1;
+            // 수정세금계산서는 금액이 음수로 저장돼 있다(68 AI-25)
             invoices.add(List.of(invoiceLabel(d.getType()), issuer(d), d.getApprovalNumber() == null ? "" : d.getApprovalNumber(),
-                    d.getIssuedDate().toString(), sign * d.getSupplyAmount(), sign * d.getVatAmount()));
+                    d.getIssuedDate().toString(), d.getSupplyAmount(), d.getVatAmount()));
         }
         SettlementStatementExcel.File file = tableExcel.writeSheets("부가세신고자료_%s.xlsx".formatted(period.code()), List.of(
                 new SettlementTableExcel.SheetSpec("월별 결제수단별", note,
@@ -175,11 +175,10 @@ public class SellerVatReportService {
         Map<TaxDocumentType, long[]> byType = new LinkedHashMap<>();
         for (Object[] row : invoices) {
             SettlementTaxDocument d = (SettlementTaxDocument) row[0];
-            long sign = d.getType() == TaxDocumentType.BRAND_TAX_INVOICE_CREDIT ? -1 : 1;
             long[] sum = byType.computeIfAbsent(d.getType(), t -> new long[3]);
             sum[0]++;
-            sum[1] += sign * d.getSupplyAmount();
-            sum[2] += sign * d.getVatAmount();
+            sum[1] += d.getSupplyAmount();
+            sum[2] += d.getVatAmount();
         }
         List<SellerTaxReportDto.VatInvoiceSummary> rows = new ArrayList<>();
         byType.forEach((type, sum) -> rows.add(new SellerTaxReportDto.VatInvoiceSummary(type.name(), invoiceLabel(type),

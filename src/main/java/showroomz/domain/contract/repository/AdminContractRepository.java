@@ -2,6 +2,7 @@ package showroomz.domain.contract.repository;
 
 import com.querydsl.core.BooleanBuilder;
 import com.querydsl.core.types.OrderSpecifier;
+import com.querydsl.core.types.dsl.BooleanExpression;
 import com.querydsl.jpa.JPAExpressions;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import lombok.RequiredArgsConstructor;
@@ -9,6 +10,10 @@ import org.springframework.data.domain.*;
 import org.springframework.stereotype.Repository;
 import showroomz.domain.contract.entity.*;
 import showroomz.domain.contract.type.*;
+import showroomz.domain.market.entity.QMarket;
+import showroomz.domain.market.type.MarketStatus;
+import showroomz.domain.member.creator.entity.QCreator;
+import showroomz.domain.member.creator.type.CreatorStatus;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -20,6 +25,10 @@ public class AdminContractRepository {
     private static final QContractResendRequest r = QContractResendRequest.contractResendRequest;
     private static final QContractTerminationRequest t = QContractTerminationRequest.contractTerminationRequest;
 
+    /** 체결 전 상태 — 첫 화면의 「처리할 일」과 「기다리는 중」 */
+    private static final List<ContractStatus> BOARD_OPEN = List.of(ContractStatus.REVIEW_PENDING, ContractStatus.REVIEW_REJECTED,
+            ContractStatus.SIGNING, ContractStatus.CONCLUSION_PENDING);
+
     /** 서명 확인 큐가 서명 기한 몇 시간 전부터 뜨는가(1226 AG-16 「하루 전」). */
     public static final int SIGNATURE_CHECK_HOURS = 24;
 
@@ -28,11 +37,7 @@ public class AdminContractRepository {
         BooleanBuilder where = filter(tab, queue, now);
         if (marketId != null) where.and(c.market.id.eq(marketId));
         if (creatorId != null) where.and(c.creator.id.eq(creatorId));
-        if (keyword != null && !keyword.isBlank()) {
-            String term = keyword.trim();
-            where.and(c.title.containsIgnoreCase(term).or(c.contractNumber.containsIgnoreCase(term))
-                    .or(c.market.marketName.containsIgnoreCase(term)).or(c.creator.showroomName.containsIgnoreCase(term)));
-        }
+        if (keyword != null && !keyword.isBlank()) where.and(matches(keyword.trim()));
         var query = queries.selectFrom(c).leftJoin(c.market).fetchJoin().leftJoin(c.creator).fetchJoin().where(where);
         if (queue == AdminContractQueue.RESEND) {
             query.leftJoin(r).on(r.contract.eq(c).and(r.handledAt.isNull()))
@@ -91,23 +96,85 @@ public class AdminContractRepository {
         };
     }
 
+    /** 첫 화면(68 계획 · AG-23)의 진행 중 계약 전부 — 체결 전 상태와 해지 요청이 걸린 계약. 묶음은 서비스가 가른다. */
+    public List<Contract> findBoardOpen(String keyword) {
+        BooleanBuilder where = new BooleanBuilder(c.deletedAt.isNull())
+                .and(c.status.in(BOARD_OPEN).or(pendingTermination()));
+        if (keyword != null) where.and(matches(keyword));
+        return queries.selectFrom(c).leftJoin(c.market).fetchJoin().leftJoin(c.creator).fetchJoin().where(where)
+                .orderBy(c.id.asc()).fetch();
+    }
+
+    public long countBoardDone(AdminContractBoardGroup group, String keyword) {
+        Long count = queries.select(c.count()).from(c).leftJoin(c.market).leftJoin(c.creator)
+                .where(boardDone(group, keyword)).fetchOne();
+        return count == null ? 0 : count;
+    }
+
+    /** 첫 화면의 계약 성립 · 종료 한 쪽 — 최근 순이 기본이다. */
+    public List<Contract> findBoardDone(AdminContractBoardGroup group, String keyword, AdminContractSort sort, Pageable page) {
+        OrderSpecifier<?> order = sort == AdminContractSort.START_AT_ASC ? c.groupBuyStartAt.asc().nullsLast()
+                : c.closedAt.coalesce(c.establishedAt, c.createdAt).desc();
+        return queries.selectFrom(c).leftJoin(c.market).fetchJoin().leftJoin(c.creator).fetchJoin()
+                .where(boardDone(group, keyword)).orderBy(order, c.id.desc())
+                .offset(page.getOffset()).limit(page.getPageSize()).fetch();
+    }
+
+    private BooleanBuilder boardDone(AdminContractBoardGroup group, String keyword) {
+        BooleanBuilder where = new BooleanBuilder(c.deletedAt.isNull());
+        if (group == AdminContractBoardGroup.CONCLUDED) {
+            where.and(c.status.eq(ContractStatus.CONCLUDED));
+        } else {
+            where.and(c.status.in(ContractStatus.DECLINED, ContractStatus.EXPIRED, ContractStatus.CANCELED, ContractStatus.TERMINATED));
+        }
+        where.and(pendingTermination().not());
+        if (keyword != null) where.and(matches(keyword));
+        return where;
+    }
+
+    /** 공구명 · 브랜드명 · 인플루언서명 · 계약번호. */
+    private static BooleanExpression matches(String term) {
+        return c.title.containsIgnoreCase(term).or(c.contractNumber.containsIgnoreCase(term))
+                .or(c.market.marketName.containsIgnoreCase(term)).or(c.creator.showroomName.containsIgnoreCase(term));
+    }
+
+    private static BooleanExpression pendingTermination() {
+        return JPAExpressions.selectOne().from(t)
+                .where(t.contract.eq(c), t.status.eq(ContractTerminationRequestStatus.PENDING)).exists();
+    }
+
+    /**
+     * 당사자 정지로 멈추지 않은 계약(68 계획 · AG-23) — 정지 중에는 승인 · 공구 생성이 막혀 운영팀이 할 일이 아니다. 정지 뒤에 들어온 검토 요청은
+     * 보류 표시가 없어 당사자의 지금 상태도 본다.
+     */
+    private static BooleanExpression notHeld() {
+        QMarket market = new QMarket("heldMarket");
+        QCreator creator = new QCreator("heldCreator");
+        return c.sanctionHoldSince.isNull()
+                .and(JPAExpressions.selectOne().from(market)
+                        .where(market.eq(c.market), market.status.eq(MarketStatus.SUSPENDED)).notExists())
+                .and(JPAExpressions.selectOne().from(creator)
+                        .where(creator.eq(c.creator), creator.status.eq(CreatorStatus.SUSPENDED)).notExists());
+    }
+
     private BooleanBuilder filter(AdminContractTab tab, AdminContractQueue queue, LocalDateTime now) {
         BooleanBuilder where = new BooleanBuilder(c.status.ne(ContractStatus.DRAFT)).and(c.deletedAt.isNull());
         // Queue selection overrides the tab and sort, as each queue has its own status definition.
         if (queue != null) {
             switch (queue) {
-                case REVIEW -> where.and(c.status.eq(ContractStatus.REVIEW_PENDING));
-                case CONCLUSION -> where.and(c.status.eq(ContractStatus.CONCLUSION_PENDING));
+                case REVIEW -> where.and(c.status.eq(ContractStatus.REVIEW_PENDING)).and(notHeld());
+                // 해지 요청이 걸린 계약은 해지 요청 큐에만 둔다 — 한 계약은 할 일 하나다.
+                case CONCLUSION -> where.and(c.status.eq(ContractStatus.CONCLUSION_PENDING)).and(notHeld())
+                        .and(pendingTermination().not());
                 // 서명 확인 — 기한 하루 전부터 양측 서명을 저장하거나 만료될 때까지. 당사자 정지로 기한이 멈춘 계약은 뺀다.
-                case SIGNATURE -> where.and(c.status.eq(ContractStatus.SIGNING)).and(c.sanctionHoldSince.isNull())
+                case SIGNATURE -> where.and(c.status.eq(ContractStatus.SIGNING)).and(notHeld())
                         .and(c.signatureDeadlineAt.loe(now.plusHours(SIGNATURE_CHECK_HOURS)));
                 // 재발송 처리는 서명 진행 중에만 된다(handleResend) — 거절·만료·취소·서명 완료로 넘어간 계약의
                 // 미처리 요청은 처리할 방법이 없으므로 큐에 남기지 않는다.
                 case RESEND -> where.and(c.status.eq(ContractStatus.SIGNING)).and(JPAExpressions.selectOne().from(r)
                         .where(r.contract.eq(c), r.handledAt.isNull()).exists());
                 // 해지 요청(1021 설계서 1-4) — 처리 대기 요청이 있는 계약. 오픈 · 종결로 요청이 닫히면 큐에서 빠진다.
-                case TERMINATION -> where.and(JPAExpressions.selectOne().from(t)
-                        .where(t.contract.eq(c), t.status.eq(ContractTerminationRequestStatus.PENDING)).exists());
+                case TERMINATION -> where.and(pendingTermination());
             }
         } else if (tab == AdminContractTab.CLOSED) {
             where.and(c.status.in(ContractStatus.DECLINED, ContractStatus.EXPIRED, ContractStatus.CANCELED, ContractStatus.TERMINATED));
