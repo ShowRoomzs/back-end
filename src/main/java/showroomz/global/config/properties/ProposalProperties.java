@@ -11,10 +11,10 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public class ProposalProperties {
 
     /**
-     * 공구 전용 링크 제안에서 연락처를 받는가. <b>기본은 꺼짐</b> — 연락처 항목이 든 개인정보 처리방침이 시행되고 기획 확인을 받은 뒤에만 켠다.
+     * 공구 전용 링크 제안에서 연락처를 받는가. 기본은 켜짐이고, 멈춰야 하면 {@code PROPOSAL_CONTACT_ACCEPT_ENABLED=false} 로 끈다.
      * 꺼져 있는 동안은 「공구 전용 링크로 판매」도 새로 고를 수 없다(링크를 받은 사람이 수락할 방법이 없다).
      */
-    private boolean contactAcceptEnabled = false;
+    private boolean contactAcceptEnabled = true;
     /** 연락처 화면의 동의 글 판 번호 — 받은 연락처와 함께 남긴다. */
     private String contactConsentVersion = "v1.0";
     private VisitorCookie visitorCookie = new VisitorCookie();

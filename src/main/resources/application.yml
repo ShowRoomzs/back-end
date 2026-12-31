@@ -359,8 +359,8 @@ company:
 # MemberProperties.java — 회원 제재 정책값. 계정 이용 정지 기간 · 이의 신청 기한(1021 기-02 【잠정】) · 정지 중 탈퇴(기-03 【잠정】).
 # 공구 제안서(69 계획) — 제안 링크 · 연락처
 proposal:
-  # 공구 전용 링크 제안에서 연락처 받기. 켜기 전에: 개인정보 처리방침(연락처 항목) 시행 · 파트너센터 약관 v1.7 등록 · 삭제 배치 켜짐 · 기획 확인
-  contact-accept-enabled: ${PROPOSAL_CONTACT_ACCEPT_ENABLED:false}
+  # 공구 전용 링크 제안에서 연락처 받기. 기본 켜짐(2027-01-01 결정) — 끄려면 false. 남은 확인: 개인정보 처리방침(연락처 항목) · 파트너센터 약관 v1.7(69 계획 8절)
+  contact-accept-enabled: ${PROPOSAL_CONTACT_ACCEPT_ENABLED:true}
   # 받은 연락처 6개월 뒤 삭제(매일 04:20) — 연락처 받기를 꺼도 켜 둔다
   contact-purge-scheduler-enabled: ${PROPOSAL_CONTACT_PURGE_SCHEDULER_ENABLED:true}
   contact-consent-version: v1.0

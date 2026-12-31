@@ -51,7 +51,7 @@ public interface CommonProposalInviteControllerDocs {
 
     @Operation(summary = "연락처로 수락(I6 · I6c)",
             description = "판매 방식이 「공구 전용 링크로 판매」인 제안만. 같은 번호로 다시 남기면 새 내용으로 바뀐다(응답은 같다). 받은 연락처는 암호화해 "
-                    + "그 브랜드만 볼 수 있고 6개월 뒤 지운다.\n\n**아직 열지 않았다** — 조회의 `contactAcceptEnabled` 가 false 인 동안은 409 다.\n\n**권한:** 없음")
+                    + "그 브랜드만 볼 수 있고 6개월 뒤 지운다.\n\n조회의 `contactAcceptEnabled` 가 false 면(운영에서 받기를 멈춘 동안) 409 다.\n\n**권한:** 없음")
     @ApiResponses({@ApiResponse(responseCode = "204", description = "수락함"),
             @ApiResponse(responseCode = "400", description = "`INVALID_INPUT_VALUE` + `violations[{field, code, message}]`"),
             @ApiResponse(responseCode = "409", description = "`PROPOSAL_CONTACT_CLOSED` — 연락처를 받지 않는 제안 · `PROPOSAL_INVITE_CLOSED`"),
