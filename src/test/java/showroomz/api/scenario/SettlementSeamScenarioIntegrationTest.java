@@ -186,7 +186,7 @@ class SettlementSeamScenarioIntegrationTest extends SettlementTestSupport {
 
         approveAccountChange("088", "110555666777", "글로우랩");
         adminGet(ADMIN + "/" + scheduled.getId()).andExpect(status().isOk())
-                .andExpect(jsonPath("$.payouts.rows[?(@.payee == 'BRAND')].accountNumber").value("9876543210"))
+                .andExpect(jsonPath("$.payouts.rows[?(@.payee == 'BRAND')].accountNumber").value("******3210"))
                 .andExpect(jsonPath("$.payouts.rows[?(@.payee == 'BRAND')].accountSource").value("SNAPSHOT"));
         sellerGet(PARTNER + "/" + scheduled.getId()).andExpect(status().isOk())
                 .andExpect(jsonPath("$.payment.bankName").value("KB국민은행"))

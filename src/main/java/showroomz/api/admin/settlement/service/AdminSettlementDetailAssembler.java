@@ -74,7 +74,7 @@ public class AdminSettlementDetailAssembler {
     private final showroomz.domain.member.brand.repository.BrandSanctionRepository brandSanctionRepository;
     private final showroomz.domain.member.creator.repository.CreatorSanctionRepository creatorSanctionRepository;
 
-    public AdminSettlementDto.Detail detail(Settlement s) {
+    public AdminSettlementDto.Detail detail(Settlement s, showroomz.api.admin.common.AdminPrivacySessions.View privacy) {
         boolean confirmed = s.getStatus().isConfirmed();
         Map<SettlementPayee, SettlementPayout> payouts = views.payoutsOf(s.getId());
         AdjustmentSummary adjustment = adjustmentReader.findBySettlementId(s.getId()).orElse(null);
@@ -89,7 +89,8 @@ public class AdminSettlementDetailAssembler {
                         s.getPeriodStartAt(), s.getPeriodEndAt(), s.getOrdersClosedAt(), s.getCreatedAt(),
                         orderCount, orderCount),
                 stage(s, adjustment), breakdown(s), clawbacksApplied(s), adjustment(s, adjustment),
-                confirmed ? payouts(s, payouts) : null, taxDocuments(s, documents), fixedFee(s.getContract()),
+                confirmed ? payouts(s, payouts, privacy.unmasked()) : null, AdminSettlementDto.Unmask.of(privacy),
+                taxDocuments(s, documents), fixedFee(s.getContract()),
                 items(s, totals), rail(s, payouts, adjustment), actions(s, payouts, documents), history(s));
     }
 
@@ -213,11 +214,12 @@ public class AdminSettlementDetailAssembler {
                 }).toList());
     }
 
-    private AdminSettlementDto.Payouts payouts(Settlement s, Map<SettlementPayee, SettlementPayout> payouts) {
+    private AdminSettlementDto.Payouts payouts(Settlement s, Map<SettlementPayee, SettlementPayout> payouts,
+                                               boolean unmasked) {
         List<AdminSettlementDto.Payout> rows = List.of(SettlementPayee.BRAND, SettlementPayee.CREATOR,
                         SettlementPayee.PLATFORM).stream()
                 .filter(payouts::containsKey)
-                .map(payee -> payout(s, payouts.get(payee)))
+                .map(payee -> payout(s, payouts.get(payee), unmasked))
                 .toList();
         long payoutTotal = payouts.values().stream().mapToLong(SettlementPayout::getAmount).sum();
         long total = payoutTotal + s.getPgFeeAmount() + s.getWithholdingAmount();
@@ -229,8 +231,8 @@ public class AdminSettlementDetailAssembler {
                         total == inflow));
     }
 
-    /** 계좌 — 스냅샷(브랜드는 확정 시점 · 인플루언서는 지시 시점)이 있으면 그것, 없으면 회원 정보의 현재 계좌(어드민은 전체 노출 · 기본정보 정책). */
-    private AdminSettlementDto.Payout payout(Settlement s, SettlementPayout p) {
+    /** 계좌 — 스냅샷(브랜드는 확정 시점 · 인플루언서는 지시 시점)이 있으면 그것, 없으면 회원 정보의 현재 계좌. 해제 전에는 가린 값(AF-2). */
+    private AdminSettlementDto.Payout payout(Settlement s, SettlementPayout p, boolean unmasked) {
         String bankName;
         String accountNumber;
         String holder;
@@ -255,12 +257,17 @@ public class AdminSettlementDetailAssembler {
             source = current.isMissing() ? "NONE" : "CURRENT_PROFILE";
         }
         return new AdminSettlementDto.Payout(p.getId(), p.getPayee(), p.getPayee().getLabel(), payeeName(s, p.getPayee()),
-                p.getAmount(), bankName, accountNumber, holder, source, p.getStatus(), p.getStatus().getLabel(),
+                p.getAmount(), bankName, account(accountNumber, unmasked), holder, source, p.getStatus(), p.getStatus().getLabel(),
                 p.getStatus().getTone(), p.getDueDate(), p.getRequestedAt(), p.getPaidAt(), p.getFailedAt(),
                 p.getFailCode(), p.getFailReason(), p.getPgReference(), p.getAttempt(), p.getPgProvider(), p.getPgPayoutDate(),
                 p.getPayoutGroupId() == null ? null : (int) payoutRepository.countSettlementsInGroup(p.getPayoutGroupId()),
                 profile == null || profile.isMissing() ? null
-                        : new AdminSettlementDto.ProfileAccount(profile.bankName(), profile.accountNumber(), profile.holder()));
+                        : new AdminSettlementDto.ProfileAccount(profile.bankName(),
+                                account(profile.accountNumber(), unmasked), profile.holder()));
+    }
+
+    private static String account(String accountNumber, boolean unmasked) {
+        return unmasked ? accountNumber : showroomz.api.admin.common.AdminMemberMasker.maskAccountNumberTail(accountNumber);
     }
 
     private static AdminSettlementDto.FixedFee fixedFee(Contract contract) {
@@ -356,7 +363,7 @@ public class AdminSettlementDetailAssembler {
     }
 
     /**
-     * 버튼 판정 — 커맨드가 같은 식을 다시 검사한다. 대조 = 인플루언서 세금계산서 확인 대기 · 등록 = 브랜드 세금계산서(수정 포함)
+     * 버튼 판정 — 커맨드가 같은 식을 다시 검사한다. 대조 = 인플루언서 세금계산서 확인 대기 · 등록 = 수수료 세금계산서(수정 포함)
      * 발행 대기 — 정상 등록 뒤 버튼이 사라진다(M5 덮어쓰기 방지).
      */
     AdminSettlementDto.Actions actions(Settlement s, Map<SettlementPayee, SettlementPayout> payouts,
@@ -398,7 +405,7 @@ public class AdminSettlementDetailAssembler {
 
     /**
      * 공급받는자 — 인플루언서 세금계산서 · 현금영수증은 공구 브랜드(리워드 세무 구조 2026-12-08 · 스튜디오 「세금계산서 발행 정보」와 같은 값),
-     * 브랜드 세금계산서는 운영사(company.* · 설계 6-5), 원천징수영수증은 null. 빈 값은 null.
+     * 수수료 세금계산서는 운영사(company.* · 설계 6-5), 원천징수영수증은 null. 빈 값은 null.
      */
     private AdminSettlementDto.Recipient recipientOf(Settlement s, SettlementTaxDocument d) {
         if (d.getType() == TaxDocumentType.WITHHOLDING_RECEIPT) {

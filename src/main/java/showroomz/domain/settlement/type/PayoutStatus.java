@@ -12,7 +12,7 @@ import java.util.Set;
  * <pre>
  * 생성 WAITING ─(조정 요청)─▶ HELD
  *   └─(확정)─▶ SCHEDULED / BLOCKED(인플루언서 증빙 대기) / NOT_APPLICABLE(0원)
- * SCHEDULED ─(지시)─▶ REQUESTED ─▶ PAID / FAILED       FAILED ─(재분배)─▶ SCHEDULED
+ * SCHEDULED ─(지시)─▶ REQUESTED ─▶ PAID / FAILED       FAILED ─(재지급)─▶ SCHEDULED
  * </pre>
  */
 @Getter
@@ -24,7 +24,7 @@ public enum PayoutStatus {
     SCHEDULED("지급 예정", SettlementTone.NEUTRAL),
     REQUESTED("지급 처리 중", SettlementTone.INFO),
     PAID("지급 완료", SettlementTone.SUCCESS),
-    FAILED("분배 실패", SettlementTone.DANGER),
+    FAILED("지급 실패", SettlementTone.DANGER),
     NOT_APPLICABLE("—", SettlementTone.NEUTRAL);
 
     /** 정산 종결 판정 — 전부 이 둘이면 정산은 PAID. */

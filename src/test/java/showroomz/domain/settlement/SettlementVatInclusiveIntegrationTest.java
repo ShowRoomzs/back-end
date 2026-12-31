@@ -68,8 +68,10 @@ class SettlementVatInclusiveIntegrationTest extends SettlementTestSupport {
         SettlementTaxDocument brand = documentRepository
                 .findBySettlementIdAndTypeAndClawbackIdIsNull(confirmed.getId(), TaxDocumentType.BRAND_TAX_INVOICE)
                 .orElseThrow();
-        assertThat(brand.getSupplyAmount()).isEqualTo(reward - vat);
-        assertThat(brand.getVatAmount()).isEqualTo(vat);
+        // SHOWROOMZ 가 끊는 것은 수수료뿐이다(AI-6) — 리워드의 세금계산서는 인플루언서가 끊는다.
+        long fee = s.getPlatformFeeAmount() + s.getPgFeeAmount();
+        assertThat(brand.getSupplyAmount()).isEqualTo(fee * 10 / 11);
+        assertThat(brand.getTotalAmount()).isEqualTo(fee);
         SettlementTaxDocument creatorInvoice = documentRepository
                 .findBySettlementIdAndTypeAndClawbackIdIsNull(confirmed.getId(), TaxDocumentType.CREATOR_TAX_INVOICE)
                 .orElseThrow();

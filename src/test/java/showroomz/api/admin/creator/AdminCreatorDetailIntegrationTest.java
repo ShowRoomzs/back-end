@@ -251,7 +251,7 @@ class AdminCreatorDetailIntegrationTest extends AdminCreatorTestSupport {
     }
 
     @Test
-    @DisplayName("[DT-01 · DT-12 · DT-14] 레일 기본 · 원값은 본문 어디에도 없다 · 운영팀 채널이 없으면 null 이고 조회가 채널을 만들지 않는다")
+    @DisplayName("[DT-01 · DT-12 · DT-14] 레일 기본 · 생년월일 · 계좌 원값은 본문 어디에도 없다 · 운영팀 채널이 없으면 null 이고 조회가 채널을 만들지 않는다")
     void railDefaultsAndNoRawValues() throws Exception {
         long channels = operatorChannelCount();
         String body = bodyOf(adminGet(base).andExpect(status().isOk())
@@ -273,7 +273,8 @@ class AdminCreatorDetailIntegrationTest extends AdminCreatorTestSupport {
                 .andExpect(jsonPath("$.rail.recentHistories.length()").value(0))
                 .andExpect(jsonPath("$.rail.historyTotal").value(0)));
 
-        assertThat(body).doesNotContain(REAL_NAME).doesNotContain(PHONE).doesNotContain("06.02")
+        // 이름 · 휴대폰은 가리지 않는다(1226 AF-41) — 생년월일과 계좌번호만 남는다
+        assertThat(body).contains(REAL_NAME).doesNotContain("06.02")
                 .doesNotContain(ACCOUNT);
         assertThat(operatorChannelCount()).isEqualTo(channels);
     }
@@ -346,7 +347,7 @@ class AdminCreatorDetailIntegrationTest extends AdminCreatorTestSupport {
                 .andExpect(jsonPath("$.unmask.unmaskedAt").isNotEmpty())
                 .andExpect(jsonPath("$.unmask.expiresAt").isNotEmpty())
                 .andExpect(jsonPath("$.unmask.remainingSeconds").value(lessThanOrEqualTo(600)))
-                .andExpect(jsonPath("$.settlementAccount.accountHolder").value("김*민")));
+                .andExpect(jsonPath("$.settlementAccount.accountHolder").value("김지민")));
         assertThat(body).doesNotContain(ACCOUNT);
 
         List<CreatorPrivacyAccessLog> logs = privacyLogs.findByCreatorId(creator.getId());
@@ -354,7 +355,7 @@ class AdminCreatorDetailIntegrationTest extends AdminCreatorTestSupport {
         CreatorPrivacyAccessLog log = logs.get(0);
         assertThat(log.getOperatorId()).isEqualTo(operator.getId());
         assertThat(log.getReason()).isEqualTo(CreatorPrivacyAccessReason.SETTLEMENT_WITHHOLDING_CHECK);
-        assertThat(log.getFields()).isEqualTo("NAME,BIRTHDAY,PHONE");
+        assertThat(log.getFields()).isEqualTo("BIRTHDAY");
         assertThat(Duration.between(log.getAccessedAt(), log.getExpiresAt())).isEqualTo(Duration.ofMinutes(10));
         assertThat(log.getLockedAt()).isNull();
 
@@ -376,7 +377,7 @@ class AdminCreatorDetailIntegrationTest extends AdminCreatorTestSupport {
 
         adminPost(base + "/privacy-unmask", Map.of("reason", "CS_RESPONSE")).andExpect(status().isOk());
         adminGet(CREATORS + other.getId()).andExpect(jsonPath("$.identity.unmasked").value(false))
-                .andExpect(jsonPath("$.identity.name").value("박*연"));
+                .andExpect(jsonPath("$.identity.name").value("박소연"));
 
         postAs(otherAdminToken, base + "/privacy-unmask", Map.of("reason", "CONTRACT_DISPUTE")).andExpect(status().isOk());
         assertThat(privacyLogs.findByCreatorId(creator.getId())).hasSize(2);
@@ -552,10 +553,11 @@ class AdminCreatorDetailIntegrationTest extends AdminCreatorTestSupport {
 
         assertThat(codes(options.get("suspensionReasons"))).containsExactly("AD_DISCLOSURE_OMITTED_REPEATED",
                 "AD_LAW_VIOLATION_REPEATED", "GROUP_BUY_NONPERFORMANCE", "CONSUMER_RESPONSE_NEGLECT",
-                "SETTLEMENT_INFO_MISMATCH", "FALSE_INFORMATION", "OTHER");   // 허위 기재(1021 기-03 · 지급 정지 아님)
+                "SETTLEMENT_INFO_MISMATCH", "FALSE_INFORMATION", "OTHER");   // 허위 기재도 지급을 멈춘다(AF-10)
         for (JsonNode option : options.get("suspensionReasons")) {
             String code = option.get("code").asText();
-            assertThat(option.get("holdsPayout").asBoolean()).isEqualTo(code.equals("SETTLEMENT_INFO_MISMATCH"));
+            assertThat(option.get("holdsPayout").asBoolean()).isEqualTo(code.equals("SETTLEMENT_INFO_MISMATCH")
+                    || code.equals("FALSE_INFORMATION"));
             assertThat(option.get("detailRequired").asBoolean()).isEqualTo(code.equals("OTHER"));
         }
         assertThat(options.get("suspensionReasons").get(4).get("label").asText()).isEqualTo("정산 정보 불일치");

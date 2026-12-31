@@ -1,5 +1,6 @@
 package showroomz.api.admin.home;
 
+import showroomz.domain.common.AdminDuePolicy;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -26,7 +27,6 @@ import showroomz.domain.settlement.entity.Settlement;
 import showroomz.domain.settlement.service.SettlementClawbackService;
 import showroomz.domain.settlement.type.SettlementPayee;
 import showroomz.domain.settlement.type.SettlementStatus;
-import showroomz.global.config.properties.AdminProperties;
 import showroomz.global.config.properties.GroupBuyProperties;
 import showroomz.support.BrandFixture;
 
@@ -56,7 +56,6 @@ class AdminHomeDetailIntegrationTest extends SettlementTestSupport {
 
     @Autowired private SettlementClawbackService clawbackService;
     @Autowired private SellerApplicationRepository sellerApplications;
-    @Autowired private AdminProperties adminProperties;
     @Autowired private PostReportRepository postReportRepository;
     @Autowired private ProductInquiryRepository productInquiryRepository;
     @Autowired private GroupBuyProperties groupBuyProperties;
@@ -95,7 +94,7 @@ class AdminHomeDetailIntegrationTest extends SettlementTestSupport {
     @DisplayName("AD-02 건별 행 상한 — 1:1 문의 기한 초과 21건은 20행 + 「외 1건」 · 기한 초과 합계는 21")
     void overdueRowsAreFolded() throws Exception {
         for (int i = 0; i < 21; i++) {
-            seedInquiry(LocalDateTime.now().minusHours(30).plusMinutes(i), "문의 " + i);
+            seedInquiry(LocalDateTime.now().minusDays(14).plusMinutes(i), "문의 " + i);
         }
 
         JsonNode todo = json(adminGet(HOME).andExpect(status().isOk())).get("todo");
@@ -103,11 +102,12 @@ class AdminHomeDetailIntegrationTest extends SettlementTestSupport {
         assertThat(rows).hasSize(21);
         assertThat(rows.subList(0, 20)).allMatch(r -> r.get("count").asLong() == 1 && "INQUIRY".equals(r.at("/target/type").asText()));
         JsonNode folded = rows.get(20);
-        assertThat(folded.get("title").asText()).isEqualTo("1:1 문의 기한 초과 외 1건");
+        assertThat(folded.get("title").asText()).isEqualTo("1:1 문의 답변 기한 초과 외 1건");
         assertThat(folded.get("count").asLong()).isEqualTo(1);
         assertThat(folded.at("/target/type").asText()).isEqualTo("QUEUE");
         assertThat(todo.get("overdue").asLong()).isEqualTo(21);
-        assertThat(rows.get(0).get("dueText").asText()).isEqualTo("+6시간");
+        assertThat(rows.get(0).get("dueText").asText()).startsWith("마감 ");
+        assertThat(rows.get(0).get("overdue").asBoolean()).isTrue();
     }
 
     @Test
@@ -122,7 +122,7 @@ class AdminHomeDetailIntegrationTest extends SettlementTestSupport {
         JsonNode todo = json(adminGet(HOME).andExpect(status().isOk())).get("todo");
         List<JsonNode> rows = rowsOf(todo, "TAX_INVOICE_ISSUE");
         assertThat(rows).extracting(r -> r.get("urgency").asText()).containsExactly("OVERDUE", "DUE_SOON", "WAITING");
-        assertThat(rows.get(0).get("title").asText()).startsWith("세금계산서 발행 · STL-");
+        assertThat(rows.get(0).get("title").asText()).startsWith("수수료 세금계산서 발행 · STL-");
         assertThat(rows.get(1).get("dueText").asText()).isEqualTo("마감 " + businessCalendar.addBusinessDays(today, 2).format(MD));
         assertThat(rows.get(2).get("count").asLong()).isEqualTo(1);
         // 55 계획서 A3 — 대기 행이 대표하는 문서(여유 공구 1건)의 브랜드 수 · 가장 빠른 마감
@@ -172,7 +172,7 @@ class AdminHomeDetailIntegrationTest extends SettlementTestSupport {
         jdbc.update("UPDATE USERS SET STATUS = 'WITHDRAWN' WHERE USER_ID = ?", gone.getId());
         createCreator("새인플루언서", "new-creator");
         jdbc.update("INSERT INTO brand_withdrawal_request (market_id, status, requested_at, requester_name) "
-                + "VALUES (?, 'PENDING', ?, '박대표')", brand.marketId(), LocalDateTime.now().minusDays(2));
+                + "VALUES (?, 'PENDING', ?, '박대표')", brand.marketId(), LocalDateTime.now().minusMinutes(5));
 
         JsonNode members = json(adminGet("/v1/admin/badges").andExpect(status().isOk())).get("members");
         assertThat(members.get("userCount").asLong()).isEqualTo(before.get("userCount").asLong() + 1);
@@ -180,7 +180,8 @@ class AdminHomeDetailIntegrationTest extends SettlementTestSupport {
         assertThat(members.get("todo").asLong()).isEqualTo(1);
         JsonNode row = rowsOf(json(adminGet(HOME)).get("todo"), "WITHDRAWAL").get(0);
         assertThat(row.get("urgency").asText()).isEqualTo("WAITING");
-        assertThat(row.get("ageText").asText()).isEqualTo("2일 경과");
+        assertThat(row.get("ageText").asText()).endsWith("분 경과");
+        assertThat(row.get("detail").asText()).isEqualTo("브랜드 1");
     }
 
     @Test
@@ -301,7 +302,7 @@ class AdminHomeDetailIntegrationTest extends SettlementTestSupport {
 
         List<JsonNode> openReview = rowsOf(todo, "OPEN_REVIEW");
         assertThat(openReview).extracting(r -> r.get("urgency").asText()).containsExactly("OVERDUE", "OVERDUE", "WAITING");
-        assertThat(openReview.get(2).get("title").asText()).isEqualTo("오픈 승인");
+        assertThat(openReview.get(2).get("title").asText()).isEqualTo("오픈 승인 검토");
         assertThat(openReview.get(2).get("count").asLong()).isEqualTo(1);
         assertThat(openReview.get(2).get("detail").asText()).isEqualTo("기한 초과 2건은 위에");
 
@@ -352,7 +353,7 @@ class AdminHomeDetailIntegrationTest extends SettlementTestSupport {
 
     @Test
     @DisplayName("[56 E1] 대기 행 경과 — 처리 지연(발송 기한) · 배송 예외(마지막 추적) · 신고 게시물(대기 신고 접수) · "
-            + "소명 검토(제출 시각, 미제출이면 소명 기한) 중 가장 오래된 시각 · 상품 문의 삭제 요청은 할 일이 아니다(58 5-33)")
+            + "소명 검토(제출 시각, 미제출이면 소명 기한) 중 가장 오래된 시각 · 상품 문의 삭제 요청(1226 AF-5)")
     void waitingRowAgesFromEntryTimes() throws Exception {
         LocalDateTime now = LocalDateTime.now();
         // 처리 지연 — 발송 기한이 2일 · 1시간 전에 지난 2건 → 오래된 쪽
@@ -389,11 +390,11 @@ class AdminHomeDetailIntegrationTest extends SettlementTestSupport {
                 + "WHERE admin_suspension_id = ?", now.minusDays(7), now.minusDays(6), "표현을 수정했습니다.", notice.getId());
 
         JsonNode todo = json(adminGet(HOME).andExpect(status().isOk())).get("todo");
-        assertThat(rowsOf(todo, "PROCESSING_DELAY").get(0).get("ageText").asText()).isEqualTo("2일 경과");
+        assertThat(rowsOf(todo, "PROCESSING_DELAY").get(0).get("ageText").asText()).isEqualTo(delayAge(now.minusDays(2)));
         assertThat(rowsOf(todo, "DELIVERY_EXCEPTION").get(0).get("ageText").asText()).isEqualTo("8일 경과");
         assertThat(rowsOf(todo, "POST_REPORT").get(0).get("ageText").asText()).isEqualTo("3일 경과");
-        // 상품 문의 삭제 요청은 할 일이 아니다 — 사이드바 cs.productInquiryDeleteRequests 하위 숫자로만(rev.8 ② · 58 계획 5-33)
-        assertThat(rowsOf(todo, "PRODUCT_INQUIRY_DELETE")).isEmpty();
+        // 상품 문의 삭제 요청은 다시 할 일이다(1226 AF-5 — 58 계획 5-33 을 뒤집는다)
+        assertThat(rowsOf(todo, "PRODUCT_INQUIRY_DELETE").get(0).get("ageText").asText()).isEqualTo("4일 경과");
         JsonNode cs = json(adminGet("/v1/admin/badges").andExpect(status().isOk())).get("cs");
         assertThat(cs.get("productInquiryDeleteRequests").asLong()).isPositive();
         JsonNode appeal = rowsOf(todo, "APPEAL_REVIEW").get(0);
@@ -448,8 +449,10 @@ class AdminHomeDetailIntegrationTest extends SettlementTestSupport {
         JsonNode delays = json(adminGet("/v1/admin/order-exceptions?tab=DELAY").andExpect(status().isOk()))
                 .at("/page/content");
         assertThat(delays.get(0).get("deliveryGroupId").asLong()).isEqualTo(lateOld.getId());
+        assertThat(oldestElapsed(delays)).isEqualTo("2일 경과");
+        // 처리 지연만 지난 날을 영업일로 적는다(1226 AI-13)
         assertThat(rowsOf(todo, "PROCESSING_DELAY").get(0).get("ageText").asText())
-                .isEqualTo(oldestElapsed(delays)).isEqualTo("2일 경과");
+                .isEqualTo(delayAge(now.minusDays(2).minusHours(5)));
 
         JsonNode deliveries = json(adminGet("/v1/admin/order-exceptions?tab=DELIVERY").andExpect(status().isOk()))
                 .at("/page/content");
@@ -465,7 +468,7 @@ class AdminHomeDetailIntegrationTest extends SettlementTestSupport {
         assertThat(posts.get(0).get("monitoringStatus").asText()).isEqualTo("UNDER_REVIEW");
         LocalDateTime waitingSince = time(topDetail.at("/appeal/submittedAt"));
         JsonNode postRow = rowsOf(todo, "POST_REPORT").get(0);
-        assertThat(postRow.get("count").asLong()).isEqualTo(2);
+        assertThat(rowsOf(todo, "POST_REPORT").stream().mapToLong(r -> r.get("count").asLong()).sum()).isEqualTo(2);
         assertThat(postRow.get("ageText").asText())
                 .isEqualTo(Duration.between(waitingSince, LocalDateTime.now()).toDays() + "일 경과").isEqualTo("5일 경과");
         // 둘째 행(신고 접수)의 대기 시작 = 가장 이른 대기 신고 — 맨 위보다 늦다
@@ -491,16 +494,16 @@ class AdminHomeDetailIntegrationTest extends SettlementTestSupport {
     }
 
     @Test
-    @DisplayName("[56 E2] 분배 실패 행 보조줄 — 「수취자 몫 금액 반환 · 실패 사유」(1017 6-1) · 실패 행이 둘이면 몫을 실패 순으로 잇고 사유는 첫 실패 행")
+    @DisplayName("[56 E2] 지급 실패 행 보조줄 — 「수취자 몫 금액 반환 · 실패 사유」(1017 6-1) · 실패 행이 둘이면 몫을 실패 순으로 잇고 사유는 첫 실패 행")
     void payoutFailedRowDetail() throws Exception {
         LocalDateTime now = LocalDateTime.now();
-        Settlement failed = seedSettlement("분배 실패 공구", 1_000_000, SettlementStatus.PAYOUT_FAILED);
+        Settlement failed = seedSettlement("지급 실패 공구", 1_000_000, SettlementStatus.PAYOUT_FAILED);
         long creatorShare = payout(failed.getId(), SettlementPayee.CREATOR).getAmount();
         long brandShare = payout(failed.getId(), SettlementPayee.BRAND).getAmount();
         failPayout(failed, "CREATOR", now.minusDays(4), "예금주 불일치");
 
         JsonNode row = rowsOf(json(adminGet(HOME).andExpect(status().isOk())).get("todo"), "PAYOUT_FAILED").get(0);
-        assertThat(row.get("title").asText()).isEqualTo("분배 실패 · " + failed.getSettlementNumber());
+        assertThat(row.get("title").asText()).isEqualTo("재지급 · " + failed.getSettlementNumber());
         assertThat(row.get("detail").asText())
                 .isEqualTo("인플루언서 몫 " + String.format("%,d원", creatorShare) + " 반환 · 예금주 불일치");
         assertThat(row.get("ageText").asText()).isEqualTo("4일 경과");
@@ -531,7 +534,7 @@ class AdminHomeDetailIntegrationTest extends SettlementTestSupport {
         seedPost(review.getId(), GroupBuyPostReviewStatus.PENDING, false);
         jdbc.update("UPDATE group_buy_post SET submitted_at = ? WHERE group_buy_id = ?",
                 dueSoonCreatedDate(groupBuyProperties.getOpenReview().getSlaBusinessDays()).atTime(9, 0), review.getId());
-        LocalDate onboardingDueSoon = dueSoonCreatedDate(adminProperties.getOnboardingSlaBusinessDays());
+        LocalDate onboardingDueSoon = dueSoonCreatedDate(AdminDuePolicy.REVIEW_BUSINESS_DAYS);
         seedSellerApplication("docs-brand", "서류브랜드", onboardingDueSoon.atTime(9, 0));
         jdbc.update("UPDATE seller_application SET business_license_url = ?, mail_order_reg_url = NULL, bankbook_url = ? "
                         + "WHERE market_name = ?", "https://cdn.showroomz.test/license.jpg", "https://cdn.showroomz.test/bankbook.jpg",
@@ -554,7 +557,7 @@ class AdminHomeDetailIntegrationTest extends SettlementTestSupport {
     @Test
     @DisplayName("[56 E2] 1:1 문의 기한 초과 행 보조줄 — 「INQ 번호 · 본문 앞부분」 · 번호는 1:1 문의 상세와 같다")
     void overdueInquiryRowDetail() throws Exception {
-        seedInquiry(LocalDateTime.now().minusHours(30), "배송이 너무 늦어요");
+        seedInquiry(LocalDateTime.now().minusDays(14), "배송이 너무 늦어요");
         Long inquiryId = jdbc.queryForObject("SELECT MAX(INQUIRY_ID) FROM ONE_TO_ONE_INQUIRY", Long.class);
         String number = json(adminGet("/v1/admin/inquiries/" + inquiryId).andExpect(status().isOk()))
                 .get("inquiryNumber").asText();
@@ -626,7 +629,7 @@ class AdminHomeDetailIntegrationTest extends SettlementTestSupport {
 
     /** 마감(신청 + 입점 SLA 영업일)이 다음 영업일이 되는 신청일 — 기한 임박(D-1) 행을 만든다. */
     private LocalDate dueSoonCreatedDate() {
-        return dueSoonCreatedDate(adminProperties.getOnboardingSlaBusinessDays());
+        return dueSoonCreatedDate(AdminDuePolicy.REVIEW_BUSINESS_DAYS);
     }
 
     /** 마감(기준일 + {@code sla} 영업일)이 다음 영업일이 되는 기준일. */
@@ -638,6 +641,12 @@ class AdminHomeDetailIntegrationTest extends SettlementTestSupport {
             created = created.minusDays(1);
         }
         return created;
+    }
+
+    /** 처리 지연 경과 — 하루가 넘으면 영업일, 쉬는 날뿐이면 달력 날짜. */
+    private String delayAge(LocalDateTime since) {
+        int days = businessCalendar.businessDaysBetween(since.toLocalDate(), LocalDate.now());
+        return days < 1 ? "2일 경과" : days + "영업일 경과";
     }
 
     private static String textOrNull(JsonNode node, String field) {

@@ -128,19 +128,8 @@ public class SellerBasicInfoService {
     public SellerBasicInfoDto.BrandProfileResponse updateBrandProfile(String sellerEmail,
                                                                       SellerBasicInfoDto.UpdateBrandProfileRequest request) {
         Market market = getMyMarket(sellerEmail);
-        String name = request.getMarketName() == null ? null : request.getMarketName().strip();
-        if (!BrandNamePolicy.isValidFormat(name)) {
-            throw new BusinessException(ErrorCode.INVALID_BRAND_NAME_FORMAT);
-        }
-        if (!name.equals(market.getMarketName())) {
-            if (marketRepository.existsByMarketNameAndIdNot(name, market.getId())) {
-                throw new BusinessException(ErrorCode.DUPLICATE_MARKET_NAME, BrandNamePolicy.DUPLICATE_MESSAGE);
-            }
-            market.setMarketName(name);
-        }
-        market.setMarketImageUrl(normalizeBlank(request.getMarketImageUrl()));
-        market.setMarketDescription(normalizeBlank(request.getMarketDescription()));
-        market.setBrandSiteUrl(normalizeBlank(request.getBrandSiteUrl()));
+        BrandProfileWriter.apply(market, marketRepository, request.getMarketName(), request.getMarketImageUrl(),
+                request.getMarketDescription(), request.getBrandSiteUrl());
         return toBrandProfile(market);
     }
 

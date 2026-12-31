@@ -1,5 +1,11 @@
 package showroomz.api.creator.showroom.service;
 
+import showroomz.domain.order.type.OrderStatus;
+import showroomz.domain.order.repository.OrderProductRepository;
+import showroomz.api.creator.showroom.dto.VisitHeatmap;
+import showroomz.api.creator.showroom.dto.PurchaseExperienceStats;
+import java.util.Arrays;
+import java.time.DayOfWeek;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -48,6 +54,9 @@ import java.util.Map;
 public class ShowroomStatsService {
 
     private static final int TOP_CONTENT_SIZE = 5;
+    /** 방문 많은 시간대 7칸의 시작 시(한국 시각). */
+    private static final int[] SLOT_STARTS = {0, 6, 9, 12, 15, 18, 21};
+    private static final List<String> SLOT_LABELS = List.of("0–6", "6–9", "9–12", "12–15", "15–18", "18–21", "21–24");
     private static final int REGION_VISIBLE_SIZE = 5;
     private static final String UNKNOWN_LABEL = "미확인";
     private static final String OTHER_REGION_LABEL = "기타";
@@ -92,6 +101,7 @@ public class ShowroomStatsService {
     private final ShowroomVisitRepository showroomVisitRepository;
     private final DeliveryAddressRepository deliveryAddressRepository;
     private final PostRepository postRepository;
+    private final OrderProductRepository orderProductRepository;
 
     public ShowroomStatsResponse getStats(Long userId, StatsPeriod period, TopContentSort sort) {
         Creator creator = getMyCreator(userId);
@@ -115,6 +125,8 @@ public class ShowroomStatsService {
                 .composition(buildCompositionStats(creatorId))
                 .region(buildRegionStats(creatorId))
                 .behavior(buildBehaviorStats(creatorId, from, to, reach.getVisitors()))
+                .purchaseExperience(buildPurchaseExperience(creatorId, follower.getTotal()))
+                .visitHeatmap(buildVisitHeatmap(creatorId, from, to))
                 .topContentSort(sort)
                 .topContents(buildTopContents(creatorId, from, to, sort))
                 .sources(buildSources(creatorId, from, to))
@@ -163,7 +175,7 @@ public class ShowroomStatsService {
             return new CompositionStats(List.of(), List.of(), sampleSize, true, MINIMUM_SAMPLE_SIZE);
         }
 
-        Map<String, Long> ageGroups = newCountMap("18–24세", "25–34세", "35–44세", "45세 이상", UNKNOWN_LABEL);
+        Map<String, Long> ageGroups = Demographics.newCountMap(Demographics.SHOWROOM_AGE_LABELS);
         Map<String, Long> genders = newCountMap("여성", "남성", UNKNOWN_LABEL);
         LocalDate today = KstDates.today();
 
@@ -246,6 +258,41 @@ public class ShowroomStatsService {
                 visitors == 0 ? null : ratio(followerVisitors, visitors));
     }
 
+    /** 팔로워 구매 경험(1226 AK-13) — 지금 팔로워 기준 · 취소 · 전량 반품 주문은 뺀다. 인원 · 건수는 내리지 않는다. */
+    private PurchaseExperienceStats buildPurchaseExperience(Long creatorId, long totalFollowers) {
+        long orders = orderProductRepository.countGroupBuyOrdersForCreator(creatorId, OrderStatus.PAID_OR_LATER);
+        return new PurchaseExperienceStats(
+                totalFollowers == 0 ? null : ratio(orderProductRepository
+                        .countPurchasedFollowersForCreator(creatorId, OrderStatus.PAID_OR_LATER), totalFollowers),
+                orders == 0 ? null : ratio(orderProductRepository
+                        .countFollowerOrdersForCreator(creatorId, OrderStatus.PAID_OR_LATER), orders));
+    }
+
+    /** 방문 많은 시간대(1226 AK-13) — 서버 시각의 날짜 · 시로 묶어 읽은 뒤 한국 시각의 요일 · 시간대로 옮겨 더한다. */
+    private VisitHeatmap buildVisitHeatmap(Long creatorId, LocalDateTime from, LocalDateTime to) {
+        long[][] visits = new long[DayOfWeek.values().length][SLOT_STARTS.length];
+        long total = 0;
+        for (Object[] row : showroomVisitRepository.countVisitsByDateAndHour(creatorId, from, to)) {
+            LocalDateTime kst = KstDates.toKst(((LocalDate) row[0]).atTime(((Number) row[1]).intValue(), 0));
+            long count = (Long) row[2];
+            visits[kst.getDayOfWeek().ordinal()][slotOf(kst.getHour())] += count;
+            total += count;
+        }
+        List<VisitHeatmap.Row> rows = new ArrayList<>();
+        for (DayOfWeek day : DayOfWeek.values()) {
+            rows.add(new VisitHeatmap.Row(day, Arrays.stream(visits[day.ordinal()]).boxed().toList()));
+        }
+        return new VisitHeatmap(SLOT_LABELS, rows, total);
+    }
+
+    private static int slotOf(int hour) {
+        int slot = 0;
+        while (slot + 1 < SLOT_STARTS.length && hour >= SLOT_STARTS[slot + 1]) {
+            slot++;
+        }
+        return slot;
+    }
+
     /**
      * 인기 콘텐츠 TOP 5 — 기간은 게시일에 적용된다.
      * 노출·좋아요는 게시물에 누적된 값이라 기간 내 증가분이 아니다(시계열 적재가 없다).
@@ -289,9 +336,9 @@ public class ShowroomStatsService {
         return items;
     }
 
-    /** §24-7 게시물 인사이트와 같은 구간을 써야 하므로 규칙은 {@link Demographics}에 한 벌만 둔다 */
+    /** 쇼룸 현황만 25–34세를 둘로 나눈다(1226 AK-13) — 구간 규칙은 {@link Demographics}에 한 벌만 둔다 */
     private static String toAgeGroup(String birthday, LocalDate today) {
-        return Demographics.ageGroupOf(birthday, today);
+        return Demographics.showroomAgeGroupOf(birthday, today);
     }
 
     private static String toGenderLabel(String gender) {

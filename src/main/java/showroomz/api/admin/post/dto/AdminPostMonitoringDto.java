@@ -79,6 +79,9 @@ public class AdminPostMonitoringDto {
         @Schema(description = "이의 신청 심사 중 — 심사 기한(「심사 D-n」)")
         @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DATETIME)
         private LocalDateTime reviewDueAt;
+        @Schema(description = "신고 접수 — 검토 기한(처리하지 않은 첫 신고 + 3영업일 23:59:59)", nullable = true)
+        @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DATETIME)
+        private LocalDateTime reportDueAt;
         @Schema(description = "영구 삭제 — 삭제 시각")
         @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DATETIME)
         private LocalDateTime deletedAt;

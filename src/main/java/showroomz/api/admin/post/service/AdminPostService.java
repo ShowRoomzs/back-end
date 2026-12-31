@@ -127,7 +127,9 @@ public class AdminPostService {
         }
 
         LocalDateTime now = LocalDateTime.now();
-        LocalDateTime deadline = now.plusDays(postProperties.getAppealDeadlineDays());
+        // 조치한 날 + 7일, 그날의 끝 23:59:59(1226 AJ-16) — 이미 저장된 기한은 그대로 둔다.
+        LocalDateTime deadline = showroomz.domain.order.service.BusinessDayCalculator.endOfDayAfter(now,
+                postProperties.getAppealDeadlineDays());
         String detail = blankToNull(request.getReasonDetail());
 
         PostSuspension suspension = postSuspensionRepository.save(new PostSuspension(
@@ -184,7 +186,7 @@ public class AdminPostService {
         return AdminPostDto.AdminPostActionResponse.builder()
                 .postId(post.getId())
                 .status(post.getStatus())
-                .monitoringStatus(PostMonitoringStatus.PUBLISHED)
+                .monitoringStatus(PostMonitoringStatus.of(post.getStatus(), 0))
                 .closedReportCount(dismissed)
                 .build();
     }
@@ -252,7 +254,7 @@ public class AdminPostService {
         return AdminPostDto.AdminPostActionResponse.builder()
                 .postId(post.getId())
                 .status(post.getStatus())
-                .monitoringStatus(PostMonitoringStatus.PUBLISHED)
+                .monitoringStatus(PostMonitoringStatus.of(post.getStatus(), 0))
                 .build();
     }
 

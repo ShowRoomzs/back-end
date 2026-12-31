@@ -49,7 +49,7 @@ import java.util.stream.Collectors;
 /**
  * 어드민 07a · 07b 조회(44 어드민 설계서 7-1 ~ 7-4 · 7-8 · 7-9) — 목록 · 탭 숫자 · 상세 · 명세 · 이슈 스레드 링크.
  *
- * <p>어드민은 분배 실패(PAYOUT_FAILED)를 접지 않는다 — 수취자 화면만 접는다(0-4). 증빙 · 차감 탭은 행 단위가 다르고
+ * <p>어드민은 지급 실패(PAYOUT_FAILED)를 접지 않는다 — 수취자 화면만 접는다(0-4). 증빙 · 차감 탭은 행 단위가 다르고
  * 원천(V181 · V182)이 붙기 전까지 빈 목록이다.
  */
 @Service
@@ -58,7 +58,7 @@ import java.util.stream.Collectors;
 public class AdminSettlementQueryService {
 
     private static final int MAX_PAGE_SIZE = 100;
-    /** 합계 행 — 지급 예정 · 지급 완료 · 분배 실패만(정산 확인 중 · 조정 협의 제외 · 07a 합계 행 규칙). */
+    /** 합계 행 — 지급 예정 · 지급 완료 · 지급 실패만(정산 확인 중 · 조정 협의 제외 · 07a 합계 행 규칙). */
     private static final Set<SettlementStatus> FOOTER_STATUSES = EnumSet.of(SettlementStatus.PAYOUT_SCHEDULED,
             SettlementStatus.PAID, SettlementStatus.PAYOUT_FAILED);
 
@@ -69,6 +69,7 @@ public class AdminSettlementQueryService {
     private final SettlementAdjustmentReader adjustmentReader;
     private final SettlementPartyViews views;
     private final AdminSettlementDetailAssembler detailAssembler;
+    private final AdminSettlementPrivacyService privacyService;
     private final SettlementStatementExcel statementExcel;
     private final AdminEvidenceRows evidenceRows;
     private final AdminClawbackRows clawbackRows;
@@ -76,7 +77,7 @@ public class AdminSettlementQueryService {
     private final showroomz.domain.settlement.service.SettlementTaxDocumentService taxDocumentService;
 
     /**
-     * 증빙 [보기](어-23) — 그 정산의 문서 파일 스트림(유형 무관 · 인플루언서 세금계산서 · 브랜드 세금계산서 · 원천징수영수증). 다른 정산의
+     * 증빙 [보기](어-23) — 그 정산의 문서 파일 스트림(유형 무관 · 인플루언서 세금계산서 · 수수료 세금계산서 · 원천징수영수증). 다른 정산의
      * 문서는 404 · 파일이 없으면 409. 파트너 다운로드(GET /v1/seller/settlements/{id}/tax-documents/{documentId}/download)와 같은 응답.
      */
     @org.springframework.transaction.annotation.Transactional(readOnly = true)
@@ -102,7 +103,7 @@ public class AdminSettlementQueryService {
         return list(tab, keyword, null, sort, paging);
     }
 
-    /** @param marketId 브랜드 상세에서 들어온 진입(58 계획 5-31) — 정산 탭 · 현금영수증 미제출 탭에만 건다(증빙 · 차감 탭은 전체). null 이면 전체 */
+    /** @param marketId 브랜드 상세에서 들어온 진입(58 계획 5-31) — 정산 탭 · 증빙 탭 · 현금영수증 미제출 탭에 건다(차감 탭은 전체). null 이면 전체 */
     public AdminSettlementDto.ListResponse<?> list(AdminSettlementTab tab, String keyword, Long marketId,
                                                    AdminSettlementSort sort, PagingRequest paging) {
         return list(tab, keyword, marketId, null, sort, paging);
@@ -114,7 +115,7 @@ public class AdminSettlementQueryService {
         AdminSettlementTab target = tab == null ? AdminSettlementTab.ALL : tab;
         Pageable pageable = pageable(paging);
         if (target == AdminSettlementTab.EVIDENCE) {
-            return evidence(pageable, sort == AdminSettlementSort.EVIDENCE_TYPE);
+            return evidence(pageable, sort == AdminSettlementSort.EVIDENCE_TYPE, marketId, creatorId);
         }
         if (target == AdminSettlementTab.CASH_RECEIPT_OVERDUE) {
             return cashReceiptsOverdue(keyword, marketId, creatorId, pageable);
@@ -164,8 +165,9 @@ public class AdminSettlementQueryService {
 
     // ------------------------------------------------------------------ 7-4 · 7-8 · 7-9
 
-    public AdminSettlementDto.Detail detail(Long settlementId) {
-        return detailAssembler.detail(load(settlementId));
+    /** 계좌번호는 가린 값이다 — 이 운영자가 [마스킹 해제]한 10분 동안만 전체 값을 내린다(AF-2). */
+    public AdminSettlementDto.Detail detail(Long settlementId, Long operatorId) {
+        return detailAssembler.detail(load(settlementId), privacyService.view(settlementId, operatorId));
     }
 
     public PageResponse<AdminSettlementDto.Item> items(Long settlementId, PagingRequest paging) {
@@ -248,7 +250,7 @@ public class AdminSettlementQueryService {
         };
     }
 
-    /** 분배 실패 툴바 — 미지급 합계 · 「인플루언서 2 · 브랜드 1」 · 최장 경과일. */
+    /** 지급 실패 툴바 — 미지급 합계 · 「인플루언서 2 · 브랜드 1」 · 최장 경과일. */
     private AdminSettlementDto.Toolbar failedToolbar() {
         long amount = 0;
         LocalDateTime earliest = null;
@@ -269,8 +271,8 @@ public class AdminSettlementQueryService {
     }
 
     /** 증빙 탭 — 행 = 문서 1건 · 기한 이른순 · 툴바 건수 · 운영자 조치(확인 대기 + 발행 대기) · 지급을 막는 건. */
-    private AdminSettlementDto.ListResponse<AdminSettlementDto.EvidenceItem> evidence(Pageable pageable, boolean byType) {
-        AdminEvidenceRows.Rows rows = evidenceRows.build(byType);
+    private AdminSettlementDto.ListResponse<AdminSettlementDto.EvidenceItem> evidence(Pageable pageable, boolean byType, Long marketId, Long creatorId) {
+        AdminEvidenceRows.Rows rows = evidenceRows.build(byType, marketId, creatorId);
         List<AdminSettlementDto.EvidenceItem> all = rows.items();
         int from = (int) Math.min(pageable.getOffset(), all.size());
         int to = Math.min(from + pageable.getPageSize(), all.size());

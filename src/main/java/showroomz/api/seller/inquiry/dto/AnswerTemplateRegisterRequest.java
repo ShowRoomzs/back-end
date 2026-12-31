@@ -31,11 +31,4 @@ public class AnswerTemplateRegisterRequest {
     @Size(max = 1000, message = "답변 내용은 최대 1000자까지 입력 가능합니다.")
     @Schema(description = "답변 내용 (최대 1000자)", requiredMode = Schema.RequiredMode.REQUIRED, maxLength = 1000, example = "안녕하세요, 해당 상품은 다음 주 중 재입고 예정입니다.")
     private String content;
-
-    @Schema(description = "사용 여부. false 설정 시 템플릿 목록에 노출되지 않습니다. 기본값은 true(사용)입니다.", example = "true", defaultValue = "true")
-    private Boolean isActive;
-
-    public boolean resolveIsActive() {
-        return isActive == null || isActive;
-    }
 }

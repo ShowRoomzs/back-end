@@ -60,6 +60,7 @@ public class CreatorApplicationService {
     /** 크리에이터 신청 최소 나이(만) — 통합 요청 B1. */
     public static final int CREATOR_MIN_AGE = 19;
 
+    private final showroomz.domain.common.AdminDuePolicy duePolicy;
     private final CreatorApplicationRepository creatorApplicationRepository;
     private final UserRepository userRepository;
     private final CreatorRepository creatorRepository;
@@ -156,11 +157,11 @@ public class CreatorApplicationService {
         Page<CreatorApplication> applicationPage = creatorApplicationRepository.search(
                 condition.getStatus(),
                 keyword,
-                pagingRequest.toPageable()
+                pagingRequest.toPageable(org.springframework.data.domain.Sort.unsorted())
         );
 
         List<CreatorApplicationResponse> content = applicationPage.getContent().stream()
-                .map(CreatorApplicationResponse::new)
+                .map(application -> new CreatorApplicationResponse(application, reviewDueAt(application)))
                 .toList();
 
         return new CreatorApplicationListResponse(
@@ -168,6 +169,12 @@ public class CreatorApplicationService {
                 applicationPage,
                 buildStatusCounts(keyword)
         );
+    }
+
+    /** 심사 기한 — 신청 + 3영업일 23:59:59(1226 AF-3). 처리한 신청은 null. */
+    private LocalDateTime reviewDueAt(CreatorApplication application) {
+        return application.getStatus() == CreatorApplicationStatus.PENDING
+                ? duePolicy.reviewDueAt(application.getCreatedAt()) : null;
     }
 
     private CreatorApplicationListResponse.StatusCounts buildStatusCounts(String keyword) {
@@ -212,6 +219,8 @@ public class CreatorApplicationService {
                 .applicationId(application.getId())
                 .status(application.getStatus())
                 .appliedAt(application.getCreatedAt())
+                .dueAt(reviewDueAt(application))
+                .overdue(showroomz.domain.common.AdminDuePolicy.isOverdue(reviewDueAt(application), LocalDateTime.now()))
                 .processedAt(application.getProcessedAt())
                 .processorEmail(application.getProcessorEmail())
                 .rejectReasonType(application.getRejectReasonType())

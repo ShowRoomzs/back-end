@@ -34,7 +34,7 @@ public interface CreatorAuthControllerDocs {
                     "- 최근 신청이 반려된 경우: 신청 이력 없음과 **같은 USER 토큰**(신청서 작성용)과 함께 `code`(ACCOUNT_REJECTED), `rejectReasonType`, `rejectReasonLabel`(신청자에게 보이는 사유) 반환. 새 신청서를 낼 때까지 로그인할 때마다 같다\n" +
                     "- 승인 대기(PENDING)인 경우 로그인 불가 (403)\n\n" +
                     "**추가 정보 미입력 (`isNewMember=true`):**\n" +
-                    "- 셀러와 동일하게 `registerToken`만 반환 (access/refresh 미발급, 5분 유효)\n" +
+                    "- 셀러와 동일하게 `registerToken`만 반환 (access/refresh 미발급, 30분 유효)\n" +
                     "- 이후 `POST /v1/creator/auth/complete-registration`으로 추가 정보 입력"
     )
     @ApiResponses(value = {
@@ -64,7 +64,7 @@ public interface CreatorAuthControllerDocs {
                                                     "  \"registerToken\": \"eyJhbGciOiJIUzI1Ni...\",\n" +
                                                     "  \"role\": \"CREATOR\"\n" +
                                                     "}",
-                                            description = "관리자 승인 직후 첫 로그인 시 registerToken(5분 유효)이 반환됩니다."
+                                            description = "관리자 승인 직후 첫 로그인 시 registerToken(30분 유효)이 반환됩니다."
                                     ),
                                     @ExampleObject(
                                             name = "신청 이력 없음 (유저 토큰)",

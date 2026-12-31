@@ -30,6 +30,8 @@ import showroomz.global.dto.PageResponse;
 import showroomz.global.dto.PagingRequest;
 import showroomz.global.error.exception.BusinessException;
 import showroomz.global.error.exception.ErrorCode;
+import showroomz.global.privacy.PrivacyAccess;
+import showroomz.global.privacy.PrivacyTarget;
 
 import java.time.LocalDate;
 
@@ -37,6 +39,7 @@ import java.time.LocalDate;
 @RestController
 @RequestMapping("/v1/admin/orders")
 @RequiredArgsConstructor
+@PrivacyAccess(value = PrivacyTarget.ORDER, id = "orderId")
 public class AdminOrderController implements AdminOrderControllerDocs {
 
     private final AdminOrderQueryService queryService;
@@ -59,9 +62,10 @@ public class AdminOrderController implements AdminOrderControllerDocs {
             @RequestParam(value = "from", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(value = "to", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(value = "cancelRequested", defaultValue = "false") boolean cancelRequested,
+            @RequestParam(value = "shipOverdue", defaultValue = "false") boolean shipOverdue,
             @ModelAttribute PagingRequest pagingRequest) {
         return ResponseEntity.ok(queryService.getOrders(new AdminOrderDto.SearchParams(tab, status, marketId, groupBuyId,
-                creatorId, userId, paymentMethod, trackingAlert, searchType, keyword, sort, cancelRequested), from, to,
+                creatorId, userId, paymentMethod, trackingAlert, searchType, keyword, sort, cancelRequested, shipOverdue), from, to,
                 pagingRequest));
     }
 
@@ -78,7 +82,7 @@ public class AdminOrderController implements AdminOrderControllerDocs {
             @RequestParam(value = "from", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(value = "to", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
         return ResponseEntity.ok(queryService.getSummary(new AdminOrderDto.SearchParams(null, null, marketId, groupBuyId,
-                creatorId, userId, paymentMethod, null, searchType, keyword, null, false),
+                creatorId, userId, paymentMethod, null, searchType, keyword, null, false, false),
                 from, to));
     }
 

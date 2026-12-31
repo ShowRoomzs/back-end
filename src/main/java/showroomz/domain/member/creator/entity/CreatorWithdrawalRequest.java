@@ -40,7 +40,7 @@ public class CreatorWithdrawalRequest {
     @Column(name = "requested_at", nullable = false)
     private LocalDateTime requestedAt;
 
-    /** 승인 기한 안내(스튜디오 「영업일 5일 이내」) — 어드민은 경과일만 본다. 무응답 자동 승인은 없다. */
+    /** 승인 기한 안내(스튜디오 「영업일 3일 이내」) — 어드민은 경과일만 본다. 무응답 자동 승인은 없다. */
     @Column(name = "due_date")
     private LocalDate dueDate;
 

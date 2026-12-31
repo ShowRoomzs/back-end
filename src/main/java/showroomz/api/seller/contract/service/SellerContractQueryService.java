@@ -1,5 +1,8 @@
 package showroomz.api.seller.contract.service;
 
+import java.util.Comparator;
+import java.time.LocalDateTime;
+import showroomz.domain.contract.service.FixedFeeDueReader;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -67,6 +70,7 @@ public class SellerContractQueryService {
     private final ProductRepository productRepository;
     private final ProductVariantRepository productVariantRepository;
     private final ContractDetailAssembler detailAssembler;
+    private final FixedFeeDueReader fixedFeeDueReader;
 
     /** 목록(A1) — 탭·검색·기간·정렬. */
     public PageResponse<ContractListItem> getContracts(String sellerEmail,
@@ -80,7 +84,10 @@ public class SellerContractQueryService {
         Pageable pageable = PageRequest.of(
                 Math.max(pagingRequest.getPage() - 1, 0), pagingRequest.getSize());
 
-        Page<Contract> page = contractRepository.searchForSeller(
+        LocalDateTime now = LocalDateTime.now();
+        Page<Contract> page = sort == ContractSortType.DEADLINE_ASC
+                ? deadlinePage(orderedIds(market.getId(), tab, keyword, startDate, endDate, sort, now), pageable)
+                : contractRepository.searchForSeller(
                 market.getId(),
                 tab == null ? ContractTab.ALL : tab,
                 keyword,
@@ -90,11 +97,49 @@ public class SellerContractQueryService {
                 pageable);
 
         Map<Long, Long> itemCounts = countItems(page.getContent());
+        Map<Long, LocalDateTime> fixedFeeDue = fixedFeeDue(page.getContent());
         List<ContractListItem> content = page.getContent().stream()
-                .map(contract -> ContractListItem.of(contract, itemCounts.getOrDefault(contract.getId(), 0L)))
+                .map(contract -> ContractListItem.of(contract, itemCounts.getOrDefault(contract.getId(), 0L),
+                        fixedFeeDue.get(contract.getId()), now))
                 .toList();
 
         return PageResponse.of(new PageImpl<>(content, pageable, page.getTotalElements()));
+    }
+
+    private Map<Long, LocalDateTime> fixedFeeDue(List<Contract> contracts) {
+        return fixedFeeDueReader.dueAt(contracts.stream().filter(c -> c.getStatus() == ContractStatus.CONCLUDED).toList());
+    }
+
+    /**
+     * 목록 순서 — 목록과 상세의 이전 · 다음이 같은 순서를 쓴다. 기한순은 고정 지급비 기한이 영업일 계산이라 DB 에서 정렬할 수 없다.
+     * 한 브랜드의 계약만 다루므로 조건에 맞는 계약을 모두 읽어 정렬한다. 기한이 같거나 없으면 최근 작성순이다.
+     */
+    private List<Long> orderedIds(Long marketId, ContractTab tab, String keyword, LocalDate startDate, LocalDate endDate,
+                                  ContractSortType sort, LocalDateTime now) {
+        List<Long> ids = contractRepository.findOrderedIdsForSeller(marketId, tab == null ? ContractTab.ALL : tab,
+                keyword, startDate, endDate, sort == null ? ContractSortType.CREATED_DESC : sort);
+        if (sort != ContractSortType.DEADLINE_ASC || ids.isEmpty()) {
+            return ids;
+        }
+        List<Contract> contracts = contractRepository.findAllById(ids);
+        Map<Long, LocalDateTime> fixedFeeDue = fixedFeeDue(contracts);
+        Map<Long, LocalDateTime> deadlines = new HashMap<>();
+        contracts.forEach(c -> deadlines.put(c.getId(),
+                ContractListItem.nextActionOf(c, fixedFeeDue.get(c.getId()), now).deadlineAt()));
+        return ids.stream()
+                .sorted(Comparator.comparing(deadlines::get, Comparator.nullsLast(Comparator.naturalOrder())))
+                .toList();
+    }
+
+    private Page<Contract> deadlinePage(List<Long> ids, Pageable pageable) {
+        int from = (int) Math.min(pageable.getOffset(), ids.size());
+        List<Long> pageIds = ids.subList(from, Math.min(from + pageable.getPageSize(), ids.size()));
+        if (pageIds.isEmpty()) {
+            return new PageImpl<>(List.of(), pageable, ids.size());
+        }
+        Map<Long, Contract> byId = contractRepository.findWithCreatorByIds(pageIds).stream()
+                .collect(Collectors.toMap(Contract::getId, contract -> contract));
+        return new PageImpl<>(pageIds.stream().map(byId::get).toList(), pageable, ids.size());
     }
 
     /** 행마다 items를 지연 로딩하면 20건 목록이 21번 쿼리된다 — 한 번에 묶어 센다. */
@@ -128,7 +173,8 @@ public class SellerContractQueryService {
             tabCounts.put(tab.name(), sum);
         }
 
-        return new ContractSummaryResponse(tabCounts, contractRepository.countActionRequired(market.getId()));
+        return new ContractSummaryResponse(tabCounts, contractRepository.countActionRequired(market.getId()),
+                contractRepository.countMySignatureRequired(market.getId()));
     }
 
     /** 파트너 홈 「내 서명 필요」(1017 설계서 4-1) — {@code countActionRequired}의 서명 쪽 절반. */
@@ -171,8 +217,7 @@ public class SellerContractQueryService {
         if (!hasListContext) {
             return ContractDetailResponse.Navigation.NONE;
         }
-        List<Long> ids = contractRepository.findOrderedIdsForSeller(marketId, tab == null ? ContractTab.ALL : tab,
-                keyword, startDate, endDate, sort == null ? ContractSortType.CREATED_DESC : sort);
+        List<Long> ids = orderedIds(marketId, tab, keyword, startDate, endDate, sort, LocalDateTime.now());
         int index = ids.indexOf(contractId);
         if (index < 0) {
             // 현재 계약이 목록 조건에 맞지 않는다(그 사이 탭이 바뀌는 전이) — 근거 없는 이웃을 지어내지 않는다.

@@ -1,5 +1,7 @@
 package showroomz.api.admin.home.dto;
 
+import java.time.LocalDate;
+import java.util.Map;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.time.LocalDateTime;
@@ -17,7 +19,9 @@ public final class AdminHomeDto {
             @Schema(description = "연동 상태 3종 — PG · DELIVERY_TRACKING · E_SIGN") List<Integration> integrations,
             Todo todo,
             @Schema(description = "오늘 일정 — 시각순") List<ScheduleItem> todaySchedule,
-            MetricsToday metricsToday
+            MetricsToday metricsToday,
+            @Schema(description = "이번 달 결제 거래액과 최근 14일의 하루 거래액") PaidSales paidSales,
+            @Schema(description = "판매 중인 공구 — 끝나는 날이 가까운 순 5건") SellingGroupBuys sellingGroupBuys
     ) {
     }
 
@@ -52,24 +56,27 @@ public final class AdminHomeDto {
             @Schema(description = "상태 배지 문구", example = "D-1") String badge,
             @Schema(description = "큐 코드", example = "OPEN_REVIEW") String queue,
             @Schema(example = "오픈 승인 · 밤 리페어 크림 공구") String title,
-            @Schema(description = "보조줄 — 건별 행은 건의 요약(환불 실패 「오류 · 금액」 · 분배 실패 「인플루언서 몫 259,930원 반환 · 실패 사유」 · "
+            @Schema(description = "보조줄 — 건별 행은 건의 요약(환불 실패 「오류 · 금액」 · 지급 실패 「인플루언서 몫 259,930원 반환 · 실패 사유」 · "
                     + "사유 환불 「구매확정 후 하자 · 27,200원」 · 1:1 문의 기한 초과 「INQ-20261015-031 · 본문 앞부분」 · 오픈 승인 「브랜드 × 쇼룸」 · "
                     + "브랜드 입점 심사 「서류 3종」(첨부 서류 수) · 인플루언서 입점 심사는 null), 대기 행은 큐 요약(「추적 정지 2 · 집화 확인 필요 1」 · "
                     + "「브랜드 2 · 인플루언서 2」 · 「기한 초과 1건은 위에」). 시안에 「—」인 큐는 null",
                     example = "브랜드 2 · 인플루언서 2", nullable = true) String detail,
-            @Schema(description = "사이드바 메뉴 — ONBOARDING · MEMBERS · CONTRACTS · GROUP_BUYS · TRANSACTIONS · SETTLEMENTS · CS · POSTS",
+            @Schema(description = "사이드바 메뉴 — ONBOARDING · MEMBERS · CONTRACTS · GROUP_BUYS · TRANSACTIONS · SETTLEMENTS · CS · POSTS · PRODUCTS",
                     example = "GROUP_BUYS") String menu,
             @Schema(description = "경과 — 가장 오래된 건 기준", example = "2일 경과", nullable = true) String ageText,
             @Schema(description = "기한 문구", example = "마감 10.23", nullable = true) String dueText,
             Target target,
-            @Schema(description = "이 행이 대표하는 건수 — 건별 행은 1", example = "1") long count
+            @Schema(description = "이 행이 대표하는 건수 — 건별 행은 1", example = "1") long count,
+            @Schema(description = "기한 — 대기 행은 그중 가장 이른 기한. 기한이 없는 일이면 null", example = "2026-10-23T23:59:59",
+                    nullable = true) LocalDateTime dueAt,
+            @Schema(description = "기한이 지났는가", example = "false") boolean overdue
     ) {
     }
 
     @Schema(name = "AdminHomeTarget")
     public record Target(
             @Schema(description = "이동 대상 — REFUND · SETTLEMENT · INQUIRY · GROUP_BUY · SELLER_APPLICATION · CREATOR_APPLICATION · "
-                    + "TAX_DOCUMENT · QUEUE(목록 필터)", example = "GROUP_BUY") String type,
+                    + "CONTRACT · CHANGE_REQUEST · BRAND · CREATOR · PRODUCT · CLAIM · POST · PRODUCT_INQUIRY · QUEUE(목록 필터)", example = "GROUP_BUY") String type,
             @Schema(nullable = true) Long id,
             @Schema(description = "QUEUE 일 때 목록 경로 · 필터", example = "/group-buys?queue=OPEN_REVIEW", nullable = true) String filter
     ) {
@@ -79,10 +86,50 @@ public final class AdminHomeDto {
     public record ScheduleItem(
             LocalDateTime time,
             @Schema(description = "GROUP_BUY_OPEN · GROUP_BUY_END · SETTLEMENT_PAYOUT · SETTLEMENT_REVIEW_DUE · ADJUSTMENT_DEADLINE · "
-                    + "ADMIN_SUSPENSION_EXECUTE", example = "GROUP_BUY_OPEN") String kind,
+                    + "ADMIN_SUSPENSION_EXECUTE · CONTRACT_SIGN_DUE · TAX_INVOICE_DUE", example = "GROUP_BUY_OPEN") String kind,
             String title,
             @Schema(nullable = true) String detail,
-            Target target
+            Target target,
+            @Schema(description = "SCHEDULED(예정) · IN_PROGRESS(진행 — 당일 판매 · 협의 중 · N명 남음 · N건 남음) · ACTION_REQUIRED(집행 필요 · 조정 요청) · "
+                    + "DONE(완료 · 확정) · FAILED(열리지 않음 · N건 실패) · EXPIRED(만료) · WITHDRAWN(철회)", example = "SCHEDULED")
+            String result,
+            @Schema(description = "오른쪽에 적는 상태 글", example = "예정") String resultLabel
+    ) {
+    }
+
+    @Schema(name = "AdminHomeSchedule", description = "기간 일정 — 시각순")
+    public record Schedule(LocalDate from, LocalDate to, List<ScheduleItem> items) {
+    }
+
+    @Schema(name = "AdminHomePaidSales", description = "결제 시각 기준 · 취소 포함(운영 지표와 같은 계산)")
+    public record PaidSales(
+            @Schema(description = "이번 달 1일부터 지금까지", example = "60664200") long monthAmount,
+            @Schema(description = "최근 14일 — 오늘 포함 · 오래된 날부터") List<DailyAmount> days
+    ) {
+    }
+
+    @Schema(name = "AdminHomeDailyAmount")
+    public record DailyAmount(@Schema(example = "2026-10-21") LocalDate date, @Schema(example = "4120000") long amount) {
+    }
+
+    @Schema(name = "AdminHomeSellingGroupBuys")
+    public record SellingGroupBuys(
+            @Schema(description = "판매 중인 공구 전체 수", example = "8") long total,
+            List<SellingGroupBuy> items
+    ) {
+    }
+
+    @Schema(name = "AdminHomeSellingGroupBuy")
+    public record SellingGroupBuy(
+            Long groupBuyId,
+            String title,
+            String brandName,
+            String showroomName,
+            LocalDateTime startAt,
+            LocalDateTime endAt,
+            @Schema(description = "판매 수량(취소 제외)", example = "21") long soldQuantity,
+            @Schema(description = "최소 준비 물량 합계", example = "150") long minQuantity,
+            @Schema(description = "오늘 주문 수", example = "19") long todayOrders
     ) {
     }
 
@@ -108,14 +155,17 @@ public final class AdminHomeDto {
     public record Badges(
             Onboarding onboarding,
             Members members,
-            @Schema(description = "계약 — 검토 대기 · 공구 생성 대기 · 만료 확인 · 해지 요청(계약 요약 actionRequiredCount 와 같다). "
+            @Schema(description = "계약 — 검토 대기 · 서명 확인 · 공구 생성 대기 · 해지 요청(계약 요약 actionRequiredCount 와 같다). "
                     + "재발송 요청은 소통 스레드에서 끝나 넣지 않는다(rev.8 ②)",
                     example = "5") long contracts,
-            @Schema(description = "공구 — 오픈 승인 · 중단 요청 · 조기 마감 요청 · 소명 검토") long groupBuys,
+            @Schema(description = "공구 — 오픈 승인 · 중단 요청 · 조기 마감 요청 · 소명 검토 · 게시물 수정 확인") long groupBuys,
             @Schema(description = "거래 — 환불 실패 · 사유 환불 집행 대기 · 처리 지연 · 배송 예외(배지 범위 ALL 일 때) · 반려 이의") long transactions,
-            @Schema(description = "정산 — 분배 실패 · 세금계산서 발행 · 대조 · 차감 미회수") long settlements,
+            @Schema(description = "정산 — 지급 실패 · 세금계산서 발행 · 대조 · 차감 미회수") long settlements,
             Cs cs,
-            Posts posts
+            Posts posts,
+            @Schema(description = "상품 — 재검토 대기(1226)", example = "2") long products,
+            @Schema(description = "메뉴마다 급한 일(실패 · 기한 초과)이 있는가 — true 인 메뉴만 빨강. 키는 할 일 행의 menu 와 같다",
+                    example = "{\"CONTRACTS\": true, \"CS\": false}") Map<String, Boolean> urgent
     ) {
     }
 
@@ -128,15 +178,17 @@ public final class AdminHomeDto {
             @Schema(description = "탈퇴 승인 검토") long todo,
             @Schema(description = "브랜드 회원(탈퇴 제외)") long brandCount,
             @Schema(description = "인플루언서 회원(탈퇴 제외)") long creatorCount,
-            @Schema(description = "소비자 회원(탈퇴 제외)") long userCount
+            @Schema(description = "소비자 회원(탈퇴 제외)") long userCount,
+            @Schema(description = "브랜드 메뉴 숫자 — 탈퇴 승인을 기다리는 브랜드", example = "1") long brandWithdrawalPending,
+            @Schema(description = "인플루언서 메뉴 숫자 — 탈퇴 승인을 기다리는 인플루언서", example = "0") long creatorWithdrawalPending
     ) {
     }
 
     @Schema(name = "AdminBadgesCs")
     public record Cs(
-            @Schema(description = "CS 조치 필요 합 = 1:1 문의 답변 대기(홈 할 일에 드는 큐만 · 상품 문의 삭제 요청은 더하지 않는다 · rev.8 ②)") long total,
-            @Schema(description = "1:1 문의 답변 대기") long inquiries,
-            @Schema(description = "상품 문의 삭제 요청(브랜드) — 상품 문의 메뉴 하위 숫자. total 과 홈 할 일 합계에는 들지 않는다", example = "1")
+            @Schema(description = "CS 조치 필요 합 = 1:1 문의 답변 대기 + 상품 문의 삭제 요청(1226)") long total,
+            @Schema(description = "1:1 문의 답변 대기 — 반려 이의는 거래(transactions)에서만 센다") long inquiries,
+            @Schema(description = "상품 문의 삭제 요청(브랜드) — 상품 문의 메뉴 하위 숫자", example = "1")
             long productInquiryDeleteRequests
     ) {
     }

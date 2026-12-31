@@ -1,5 +1,9 @@
 package showroomz.domain.member.creator.service;
 
+import showroomz.domain.member.creator.type.CreatorTaxType;
+import showroomz.domain.changerequest.type.ChangeRequestType;
+import showroomz.domain.changerequest.type.ChangeRequestField;
+import java.util.EnumSet;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -56,10 +60,14 @@ public class CreatorAdminHistoryReader {
                        String detail, String refType, Long refId, LocalDateTime occurredAt) {
     }
 
+    /** 화면에 내려 주지 않는 저장 이력 — 메모 기입 · 수정 · 삭제(1226 AF-44). 저장은 계속한다. */
+    private static final Set<CreatorAdminEventType> HIDDEN = EnumSet.of(CreatorAdminEventType.MEMO_CREATED,
+            CreatorAdminEventType.MEMO_UPDATED, CreatorAdminEventType.MEMO_DELETED);
+
     public List<Item> read(Creator creator) {
         List<Item> items = new ArrayList<>();
         for (CreatorAdminHistory h : histories.findByCreatorIdOrderByCreatedAtDescIdDesc(creator.getId())) {
-            if (CreatorAdminHistoryRecorder.REF_CHANGE_REQUEST.equals(h.getRefType())) {
+            if (HIDDEN.contains(h.getEventType()) || CreatorAdminHistoryRecorder.REF_CHANGE_REQUEST.equals(h.getRefType())) {
                 continue;
             }
             items.add(new Item(h.getId(), h.getEventType(), h.getActorType(), actorName(h.getActorType(), h.getActorName()),
@@ -84,15 +92,19 @@ public class CreatorAdminHistoryReader {
             }
         }
         for (ChangeRequest request : processed) {
-            // 정산 계좌 변경 승인은 계좌 변경 이력(저장 행)이 남긴다(1021 기-22) — 파생 행은 사업자 구분 변경만.
-            if (request.getProcessedAt() == null || !request.getType().isBusinessTypeChange()) {
+            // 정산 계좌 변경 승인은 계좌 변경 이력(저장 행)이 남긴다(1021 기-22) — 파생 행은 사업자 구분 · 과세유형 변경만.
+            if (request.getProcessedAt() == null || !request.getType().isProfileChange()) {
                 continue;
             }
             boolean approved = request.getStatus() == ChangeRequestStatus.APPROVED;
-            String detail = (approved ? request.getType().directionLabel() : rejectLabel(request.getRejectReason()))
-                    + " · " + request.getRequestCode();
-            items.add(derived(approved ? CreatorAdminEventType.BUSINESS_TYPE_CHANGE_APPROVED
-                            : CreatorAdminEventType.BUSINESS_TYPE_CHANGE_REJECTED, CreatorAdminActorType.ADMIN,
+            boolean taxType = request.getType() == ChangeRequestType.CREATOR_TAX_TYPE;
+            String change = taxType ? taxTypeChange(request) : request.getType().directionLabel();
+            String detail = (approved ? change : rejectLabel(request.getRejectReason())) + " · " + request.getRequestCode();
+            CreatorAdminEventType event = taxType
+                    ? approved ? CreatorAdminEventType.TAX_TYPE_CHANGE_APPROVED : CreatorAdminEventType.TAX_TYPE_CHANGE_REJECTED
+                    : approved ? CreatorAdminEventType.BUSINESS_TYPE_CHANGE_APPROVED
+                    : CreatorAdminEventType.BUSINESS_TYPE_CHANGE_REJECTED;
+            items.add(derived(event, CreatorAdminActorType.ADMIN,
                     namesById.get(request.getProcessedBy()), detail, CreatorAdminHistoryRecorder.REF_CHANGE_REQUEST,
                     request.getId(), request.getProcessedAt()));
         }
@@ -112,6 +124,12 @@ public class CreatorAdminHistoryReader {
             case ADMIN -> snapshot == null || snapshot.isBlank() ? DEFAULT_OPERATOR : snapshot;
             case CREATOR, SYSTEM -> actorType.getLabel();
         };
+    }
+
+    private static String taxTypeChange(ChangeRequest request) {
+        return request.getItems().stream().filter(item -> item.getFieldKey() == ChangeRequestField.CREATOR_TAX_TYPE).findFirst()
+                .map(item -> CreatorTaxType.labelOf(item.getCurrentValue()) + " → " + CreatorTaxType.labelOf(item.getRequestedValue()))
+                .orElse("과세유형 변경");
     }
 
     private static String rejectLabel(String code) {

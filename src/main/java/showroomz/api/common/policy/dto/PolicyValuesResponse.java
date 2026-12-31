@@ -28,9 +28,6 @@ public record PolicyValuesResponse(
         @Schema(description = "계정 이용 정지 이의 신청 기한(브랜드 · 인플루언서) — 통지 + N영업일(member.sanction.appeal-business-days). "
                 + "소비자는 userSanctionAppealDays", example = "3")
         int sanctionAppealBusinessDays,
-        @Schema(description = "계정 이용 정지 소명 검토 N영업일 — 정책값 미정이면 null(member.sanction.appeal-review-business-days)",
-                nullable = true)
-        Integer sanctionAppealReviewBusinessDays,
         @Schema(description = "취소 요청 응답 기한 — 요청 + N영업일. 자동 승인 없음 — 넘기면 운영팀이 브랜드 확인 후 취소(order.cancel-request-respond-business-days)",
                 example = "2")
         int cancelRequestRespondBusinessDays,

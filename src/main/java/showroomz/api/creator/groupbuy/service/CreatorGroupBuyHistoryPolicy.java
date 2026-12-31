@@ -45,6 +45,7 @@ final class CreatorGroupBuyHistoryPolicy {
         rules.put(GroupBuyEventType.OPENED, DetailRule.KEEP);
         rules.put(GroupBuyEventType.ENDED, DetailRule.KEEP);
         rules.put(GroupBuyEventType.POST_HIDDEN, DetailRule.KEEP);
+        rules.put(GroupBuyEventType.POST_HIDE_KEPT, DetailRule.KEEP);
         rules.put(GroupBuyEventType.POST_UNHIDDEN, DetailRule.KEEP);
         rules.put(GroupBuyEventType.EXTENSION_REQUESTED, DetailRule.KEEP);
         rules.put(GroupBuyEventType.EXTENSION_ACCEPTED, DetailRule.KEEP);

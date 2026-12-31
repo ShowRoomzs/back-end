@@ -109,16 +109,13 @@ public class PostMonitoringQueryRepository {
     }
 
     /**
-     * 조치 필요(신고 접수 + 이의 신청 심사 중 = {@link PostMonitoringCounts#actionRequired()}) 중 가장 오래 기다린 시각 — 어드민 홈
-     * 「신고 게시물 검토」 대기 행의 경과(56 E1). 「조치 필요 우선」 정렬의 순위 0 · 2차 키({@code waiting_since} = 대기 이의 신청 접수, 없으면
-     * 가장 이른 대기 신고)와 같은 식이라 목록 맨 위 행의 대기 시작과 같다. 없으면 null.
+     * 조치 필요(신고 접수 + 이의 신청 심사 중 = {@link PostMonitoringCounts#actionRequired()}) 전부, 오래 기다린 순 — 어드민 홈 「신고 게시물
+     * 검토」. 「조치 필요 우선」 정렬의 순위 0과 같은 식이라 목록 맨 위와 같은 게시물이다.
      */
-    public LocalDateTime findOldestActionRequiredSince() {
-        String sql = "SELECT MIN(x.waiting_since) AS oldest FROM (" + RANKED.formatted(BASE_SELECT + EXCLUDE_DRAFT)
-                + ") x WHERE x.rnk = 0";
-        List<LocalDateTime> rows = jdbc.query(sql, new MapSqlParameterSource(),
-                (rs, rowNum) -> rs.getObject("oldest", LocalDateTime.class));
-        return rows.isEmpty() ? null : rows.get(0);
+    public List<PostMonitoringRow> findActionRequired() {
+        String sql = "SELECT * FROM (" + RANKED.formatted(BASE_SELECT + EXCLUDE_DRAFT)
+                + ") x WHERE x.rnk = 0 ORDER BY x.waiting_since, x.post_id";
+        return jdbc.query(sql, new MapSqlParameterSource(), PostMonitoringQueryRepository::toRow);
     }
 
     /**

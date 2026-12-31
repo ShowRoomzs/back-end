@@ -125,7 +125,7 @@ public class SettlementConfirmService {
             if (payoutRepository.updateStatusWhere(payout.getId(), PayoutStatus.BEFORE_CONFIRM, to, dueDate) != 1) {
                 throw new BusinessException(ErrorCode.SETTLEMENT_STATE_CHANGED);
             }
-            // 계좌가 없으면 고정하지 않는다 — 지시 때 회원 정보를 다시 보고, 그때도 없으면 분배 실패(ACCOUNT_MISSING)다.
+            // 계좌가 없으면 고정하지 않는다 — 지시 때 회원 정보를 다시 보고, 그때도 없으면 지급 실패(ACCOUNT_MISSING)다.
             if (to == PayoutStatus.SCHEDULED && payout.getPayee() == SettlementPayee.BRAND && !brandAccount.isMissing()
                     && payoutRepository.pinAccount(payout.getId(), brandAccount.bankName(),
                     cipher.encrypt(brandAccount.accountNumber()), brandAccount.holder()) != 1) {

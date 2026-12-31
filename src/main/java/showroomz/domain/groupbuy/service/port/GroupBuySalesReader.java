@@ -55,17 +55,35 @@ public interface GroupBuySalesReader {
          * 단가를 모르는 행은 계약 공구가로 센다. 계약 항목이 없는 상품은 0이다.
          */
         public long rewardAmount(Map<Long, ContractItem> itemsByProduct) {
-            return pricedQuantities.stream()
+            return pricedQuantities.stream().mapToLong(q -> reward(q, itemsByProduct)).sum();
+        }
+
+        /** 상품 하나의 리워드(1226 AK-19) — 합계와 같은 식이라 상품별 값을 더하면 {@link #rewardAmount(Map)} 와 같다. */
+        public long rewardAmount(Long productId, Map<Long, ContractItem> itemsByProduct) {
+            return pricedQuantities.stream().filter(q -> q.productId().equals(productId))
+                    .mapToLong(q -> reward(q, itemsByProduct)).sum();
+        }
+
+        /** 상품 하나의 판매액 = Σ 주문 단가 × 유효 수량 — 더하면 {@link #amount()} 와 같다(단가를 모르는 행은 계약 공구가). */
+        public long amount(Long productId, Map<Long, ContractItem> itemsByProduct) {
+            return pricedQuantities.stream().filter(q -> q.productId().equals(productId))
                     .mapToLong(q -> {
-                        ContractItem item = itemsByProduct.get(q.productId());
-                        if (item == null) {
-                            return 0L;
-                        }
-                        Integer unitPrice = q.unitPrice() != null ? q.unitPrice() : item.getGroupBuyPrice();
-                        Long unit = RewardCalculator.calcUnitReward(unitPrice, item.getRewardRate());
-                        return unit == null ? 0L : unit * q.quantity();
-                    })
-                    .sum();
+                        Integer unitPrice = unitPrice(q, itemsByProduct.get(productId));
+                        return unitPrice == null ? 0L : (long) unitPrice * q.quantity();
+                    }).sum();
+        }
+
+        private static long reward(PricedQuantity q, Map<Long, ContractItem> itemsByProduct) {
+            ContractItem item = itemsByProduct.get(q.productId());
+            if (item == null) {
+                return 0L;
+            }
+            Long unit = RewardCalculator.calcUnitReward(unitPrice(q, item), item.getRewardRate());
+            return unit == null ? 0L : unit * q.quantity();
+        }
+
+        private static Integer unitPrice(PricedQuantity q, ContractItem item) {
+            return q.unitPrice() != null ? q.unitPrice() : item == null ? null : item.getGroupBuyPrice();
         }
     }
 

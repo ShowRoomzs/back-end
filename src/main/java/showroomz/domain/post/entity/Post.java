@@ -182,7 +182,7 @@ public class Post extends BaseTimeEntity {
      * 게시일은 처음 노출될 때만 찍는다 — 숨김 해제 후 재노출해도 피드 정렬이 튀지 않는다.
      */
     public void changeGroupBuyExposure(PostStatus target, LocalDateTime now) {
-        this.status = target;
+        this.status = target == PostStatus.PUBLISHED ? publishedOrPrivate() : target;
         if (target == PostStatus.PUBLISHED && this.publishedAt == null) {
             this.publishedAt = now;
         }
@@ -243,10 +243,14 @@ public class Post extends BaseTimeEntity {
      * 이의 신청 승인 → 재게시.
      *
      * <p>좋아요·인사이트 복원 로직이 <b>따로 없다.</b> 중지 기간에도 카운터를 깎지 않고 로그를
-     * 지우지 않으므로 상태만 되돌리면 그대로 복원된다 (§24-5).
+     * 지우지 않으므로 상태만 되돌리면 그대로 복원된다 (§24-5). 그 사이 탈퇴한 인플루언서면 다시 보이지 않고 비공개가 된다(AF-16).
      */
     public void republish() {
-        this.status = PostStatus.PUBLISHED;
+        this.status = publishedOrPrivate();
+    }
+
+    private PostStatus publishedOrPrivate() {
+        return creator != null && creator.isWithdrawn() ? PostStatus.PRIVATE : PostStatus.PUBLISHED;
     }
 
     /**

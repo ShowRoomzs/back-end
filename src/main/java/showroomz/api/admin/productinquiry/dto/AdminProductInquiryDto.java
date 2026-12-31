@@ -43,6 +43,10 @@ public class AdminProductInquiryDto {
         private InquiryExposureStatus exposureStatus;
         @Schema(description = "두 축을 합친 표시 상태 — 맨 뒷열", example = "답변완료")
         private String statusLabel;
+        @Schema(description = "삭제 요청 검토 기한 — 요청 + 3영업일 23:59:59. 검토 대기가 아니면 null", example = "2026-08-12T23:59:59", nullable = true)
+        private LocalDateTime dueAt;
+        @Schema(description = "기한이 지났는가", example = "false")
+        private boolean overdue;
     }
 
     @Getter
@@ -105,6 +109,10 @@ public class AdminProductInquiryDto {
         private String requesterBrandName;
         @Schema(example = "2026-07-15T16:02:00")
         private LocalDateTime requestedAt;
+        @Schema(description = "삭제 요청 검토 기한 — 요청 + 3영업일 23:59:59. 검토 대기가 아니면 null", example = "2026-08-12T23:59:59", nullable = true)
+        private LocalDateTime dueAt;
+        @Schema(description = "기한이 지났는가", example = "false")
+        private boolean overdue;
         @Schema(description = "운영자 검토 대기 중", example = "true")
         private boolean underReview;
         @Schema(description = "반려됨 — 문의는 게시 유지, 상태는 요청 직전으로 복귀했다", example = "false")
@@ -185,7 +193,7 @@ public class AdminProductInquiryDto {
         private String brandName;
         @Schema(description = "작성자 회원 ID — 회원 상세 링크용", example = "301")
         private Long userId;
-        @Schema(description = "작성자명 — 실명 우선, 없으면 닉네임. 마스킹하지 않는다", example = "한서준")
+        @Schema(description = "작성자 — 실명은 가운데 가림(AF-2) · 실명이 없으면 닉네임", example = "오*아")
         private String writerName;
         @Schema(description = "비밀글 여부", example = "false")
         private boolean secret;

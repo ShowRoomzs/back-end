@@ -186,7 +186,7 @@ public class InicisSettlementPayoutGateway implements SettlementPayoutGateway {
                     lookup.payDate(), found.size());
         }
         // 한 키에 결과가 여럿이면(같은 키 재등록이 덮어쓰기가 아니다 · Q3) 「실제로 나간 돈」만 지급으로 본다 — 하나라도 실패라고 묶음 전체를 FAILED 로
-        // 닫으면 성공한 몫까지 재분배가 한 번 더 보낸다. 전부 실패일 때만 FAILED. 성공 합계가 확정 합계와 다르면 도메인이 닫지 않고 사람을 부른다.
+        // 닫으면 성공한 몫까지 재지급이 한 번 더 보낸다. 전부 실패일 때만 FAILED. 성공 합계가 확정 합계와 다르면 도메인이 닫지 않고 사람을 부른다.
         List<PayResult> succeeded = found.stream().filter(r -> InicisPayoutsDtos.CL_PAY_SUCCESS.equals(trim(r.clPay()))).toList();
         if (succeeded.isEmpty()) {
             PayResult failed = found.get(0);

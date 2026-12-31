@@ -11,7 +11,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
- * 3자 분배 — 수취자 1행(44 어드민 설계서 1-4). 정산 상태(분배 실패 · 지급 완료)는 이 행들에서 파생한다(0-4).
+ * 3자 분배 — 수취자 1행(44 어드민 설계서 1-4). 정산 상태(지급 실패 · 지급 완료)는 이 행들에서 파생한다(0-4).
  *
  * <p><b>상태 · 계좌 · 결과는 리포지토리 조건부 UPDATE 로만 바꾼다</b>({@code SettlementPayoutRepository}) — 이 클래스에는
  * 생성 외의 쓰기 메서드가 없다. 계좌는 회원 정보의 스냅샷이다(운영자가 계좌를 입력하지 않는다 · 0-5) — 브랜드는 <b>확정 시점</b>
@@ -75,7 +75,7 @@ public class SettlementPayout {
     @Column(name = "fail_reason", length = 500)
     private String failReason;
 
-    /** 재분배 횟수 — 상한 {@code settlement.payout-retry-limit}. */
+    /** 재지급 횟수 — 상한 {@code settlement.payout-retry-limit}. */
     @Column(name = "attempt", nullable = false)
     private int attempt;
 

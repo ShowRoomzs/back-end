@@ -79,7 +79,7 @@ class AdminCreatorLowerCardsIntegrationTest extends AdminCreatorTestSupport {
     }
 
     @Test
-    @DisplayName("[OV-02] 정산 진행 중 리워드 — 인플루언서 지급 행이 지급 완료 · 해당 없음이 아닌 정산의 리워드(세전) 합 · 인플루언서 몫만 나간 분배 실패는 뺀다")
+    @DisplayName("[OV-02] 정산 진행 중 리워드 — 인플루언서 지급 행이 지급 완료 · 해당 없음이 아닌 정산의 리워드(세전) 합 · 인플루언서 몫만 나간 지급 실패는 뺀다")
     void rewardInProgress() throws Exception {
         Settlement waiting = seedSettlement("A 공구", 1_000_000, SettlementStatus.REVIEWING);
         Settlement blocked = seedSettlement("B 공구", 2_000_000, SettlementStatus.PAYOUT_SCHEDULED);

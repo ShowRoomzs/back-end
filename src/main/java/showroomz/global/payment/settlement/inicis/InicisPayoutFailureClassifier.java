@@ -47,7 +47,7 @@ public final class InicisPayoutFailureClassifier {
     public static final String ACCOUNT_INVALID = PayoutBlockReason.ACCOUNT_INVALID.name();
     public static final String UNSUPPORTED_BANK = PayoutBlockReason.UNSUPPORTED_BANK.name();
     public static final String PAYOUT_CONTRACT_BLOCKED = PayoutBlockReason.PAYOUT_CONTRACT_BLOCKED.name();
-    // ---- 분배 실패(어댑터 코드)
+    // ---- 지급 실패(어댑터 코드)
     public static final String REJECTED_BY_PG = "REJECTED_BY_PG";
     public static final String BANK_REJECTED = "BANK_REJECTED";
     public static final String INSUFFICIENT_BALANCE = "INSUFFICIENT_BALANCE";
@@ -69,7 +69,7 @@ public final class InicisPayoutFailureClassifier {
     static final Set<String> CONTRACT_CODES = Set.of("EH01", "EH02", "EH03", "EH04", "EH05", "EM01", "EM02", "EM03");
     /**
      * 일시 오류 — 이니시스가 이번 요청을 처리하지 못했다(접수 안 됨이 확실 · 다시 보내면 된다). EH06 요청 id 중복(새 id 로 다시) · EM07 서브몰 등록/수정 실패 ·
-     * EM08 지급 삭제 실패 · EM18 지급 등록 실패 · EM50 · EM51 예금주 조회 · 복호화 서버 예외. 행을 실패로 돌리지 않는다(운영자 재분배 · attempt 소모 없이).
+     * EM08 지급 삭제 실패 · EM18 지급 등록 실패 · EM50 · EM51 예금주 조회 · 복호화 서버 예외. 행을 실패로 돌리지 않는다(운영자 재지급 · attempt 소모 없이).
      */
     static final Set<String> TRANSIENT_CODES = Set.of("EH06", "EM07", "EM08", "EM18", "EM50", "EM51");
     /** 필수 항목 누락 — 서브몰 정보가 비었다(EB01 · EM16). */
@@ -124,7 +124,7 @@ public final class InicisPayoutFailureClassifier {
     }
 
     /**
-     * 지급 요청 동기 거절 → 분배 실패 코드. EM13 · EM14 · EM15(지급일 오류 — 우리 영업일 달력 · 마감이 이니시스와 어긋났다 · 운영자 확인) 등은
+     * 지급 요청 동기 거절 → 지급 실패 코드. EM13 · EM14 · EM15(지급일 오류 — 우리 영업일 달력 · 마감이 이니시스와 어긋났다 · 운영자 확인) 등은
      * {@code REJECTED_BY_PG}. 일시 오류({@link #isTransient})는 어댑터가 실패로 돌리지 않고 {@code RETRY} 로 돌려준다.
      */
     public static String payRequestFailCode(String code) {

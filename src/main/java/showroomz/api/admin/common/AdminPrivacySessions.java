@@ -12,7 +12,7 @@ import java.util.List;
  * 처리자 · 시각 · N 후 잠금」과 해제 버튼 활성을 한 곳에서 정한다. 세션 규칙(유효 · 잠금 · 10분)은 {@link PrivacyAccessSession}이다.
  *
  * <ul>
- *   <li>버튼 활성 = 파기 회원 아님 ∧ 해제 권한({@link AdminPrivilege} · 최고관리자 한정 예정)</li>
+ *   <li>버튼 활성 = 파기 회원 아님 ∧ 해제 권한({@link AdminPrivilege} 예정)</li>
  *   <li>실값 = 이 운영자의 유효한 세션이 있고 파기 회원이 아님 — 다른 운영자의 세션은 적용되지 않는다(호출자가 이 운영자 세션만 넘긴다)</li>
  * </ul>
  */

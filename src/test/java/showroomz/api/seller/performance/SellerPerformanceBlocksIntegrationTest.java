@@ -340,7 +340,7 @@ class SellerPerformanceBlocksIntegrationTest extends SettlementTestSupport {
     // ------------------------------------------------------------------ FS 값 상태 매트릭스
 
     @Test
-    @DisplayName("FS-01 · 03 · 04 값 상태 — 정산 확인 중 · 조정 협의 · 지급 예정 · 지급 완료 · 분배 실패 · 합의 반영 · 합의 없이 만료")
+    @DisplayName("FS-01 · 03 · 04 값 상태 — 정산 확인 중 · 조정 협의 · 지급 예정 · 지급 완료 · 지급 실패 · 합의 반영 · 합의 없이 만료")
     void figureStateMatrix() throws Exception {
         confirmedGroup(creamVariant, 1);
         confirmedGroup(serumVariant, 1);
@@ -391,7 +391,7 @@ class SellerPerformanceBlocksIntegrationTest extends SettlementTestSupport {
         }
         assertThat(scheduled.at("/kpi/payout/basis").asText()).doesNotContain("합의 반영");
 
-        // 지급 완료 · 분배 실패 — 금액 블록은 같고 상태는 따로 보인다(FS-02 · 2026-11-10)
+        // 지급 완료 · 지급 실패 — 금액 블록은 같고 상태는 따로 보인다(FS-02 · 2026-11-10)
         moveSettlement(s, "PAID");
         assertSettledFinal(detail(), "PAID", "SUCCESS");
         moveSettlement(s, "PAYOUT_FAILED");

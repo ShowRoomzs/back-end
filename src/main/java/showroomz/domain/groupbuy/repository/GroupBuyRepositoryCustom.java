@@ -47,12 +47,14 @@ public interface GroupBuyRepositoryCustom {
      *
      * @param pattern  {@code %keyword%} 또는 null
      * @param marketId 브랜드 — 주문 조회 「브랜드 → 공구」 셀렉트(46 수정계획 2-2). null 이면 전체
+     * @param creatorId 인플루언서 — null 이면 전체
+     * @param queue    조치 큐 한 종만 — 회원 할 일에서 들어온 목록(1226 AF-30). null 이면 큐로 거르지 않는다
      */
-    Page<GroupBuy> searchForAdmin(AdminGroupBuyTab tab, String pattern, Long marketId, AdminGroupBuySortType sort,
+    Page<GroupBuy> searchForAdmin(AdminGroupBuyTab tab, String pattern, Long marketId, Long creatorId, AdminGroupBuyQueue queue, AdminGroupBuySortType sort,
                                   LocalDateTime now, Pageable pageable);
 
     /** 목록과 <b>같은 조건·같은 정렬</b>의 id 전체 — 상세의 이웃(이전·다음). */
-    List<Long> findOrderedIdsForAdmin(AdminGroupBuyTab tab, String pattern, Long marketId, AdminGroupBuySortType sort,
+    List<Long> findOrderedIdsForAdmin(AdminGroupBuyTab tab, String pattern, Long marketId, Long creatorId, AdminGroupBuyQueue queue, AdminGroupBuySortType sort,
                                       LocalDateTime now);
 
     /**
@@ -65,6 +67,9 @@ public interface GroupBuyRepositoryCustom {
 
     /** 큐 1종의 건수 — 요약·GNB 배지. 검색어와 무관하다(28 설계 0-5). */
     long countAdminQueue(AdminGroupBuyQueue queue, LocalDateTime now);
+
+    /** 어느 큐에든 해당하는 공구 수 — 조치 필요 탭의 행 수(한 공구가 두 큐에 있을 수 있어 큐 합과 다를 수 있다). */
+    long countAdminActionRequired(LocalDateTime now);
 
     /** 주어진 공구 중 조치 큐에 해당하는 것 — 목록 행의 {@code actionRequired}. 배지와 같은 식이다. */
     Set<Long> findAdminActionRequiredIds(Collection<Long> groupBuyIds, LocalDateTime now);

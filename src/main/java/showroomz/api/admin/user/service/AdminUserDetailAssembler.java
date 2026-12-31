@@ -1,5 +1,6 @@
 package showroomz.api.admin.user.service;
 
+import showroomz.api.admin.common.AdminMemberTodos;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
@@ -14,8 +15,6 @@ import showroomz.api.admin.user.AdminMemberNumber;
 import showroomz.api.admin.user.dto.AdminUserDto;
 import showroomz.api.admin.user.repository.AdminUserQueryRepository;
 import showroomz.api.admin.user.type.AdminUserInquiryKind;
-import showroomz.domain.address.entity.DeliveryAddress;
-import showroomz.domain.address.repository.DeliveryAddressRepository;
 import showroomz.domain.history.type.DeviceType;
 import showroomz.domain.inquiry.entity.OneToOneInquiry;
 import showroomz.domain.inquiry.entity.ProductInquiry;
@@ -50,13 +49,13 @@ import java.util.Map;
 
 /**
  * 소비자 상세의 시안 필드 보강(55 계획서 M3-2 · ui-admin-13 rev.7) — 회원번호 · 이전/다음 · 최근 로그인 · 기기 · 알림 수신 · 본인확인 ·
- * 최근 주문 5건 · 최근 문의 3건 · 배송지 · 진행 중 칩 · 판단 메타를 한 번에 조립한다. {@link AdminUserService}가 이것 하나만 더 의존하게
+ * 최근 주문 5건 · 최근 반품 · 교환 5건 · 최근 문의 5건 · 할 일 · 진행 중 칩 · 판단 메타를 한 번에 조립한다. {@link AdminUserService}가 이것 하나만 더 의존하게
  * 모았다(단위 테스트의 mock 이 하나로 끝난다).
  *
  * <ul>
- *   <li>마스킹은 서버가 끝낸다 — 본인확인 정보 · 배송지 상세 · 수령인 · 연락처는 <b>이 운영자의 유효한 열람 세션</b>이 없으면 원본을 싣지
+ *   <li>마스킹은 서버가 끝낸다 — 본인확인 정보는 <b>이 운영자의 유효한 열람 세션</b>이 없으면 원본을 싣지
  *   않는다(§25-1 · M3-3). 다른 운영자의 세션은 적용되지 않는다</li>
- *   <li>탈퇴는 파기 — 본인확인 · 배송지 · 알림 수신 · 최근 로그인은 값 없이 {@code destroyed}만, 주문 · 문의 기록은 보존이라 그대로 싣는다</li>
+ *   <li>탈퇴는 파기 — 본인확인 · 알림 수신 · 최근 로그인은 값 없이 {@code destroyed}만, 주문 · 문의 기록은 보존이라 그대로 싣는다</li>
  *   <li>다른 화면이 이미 세는 숫자는 같은 식을 쓴다 — 최근 주문은 어드민 주문 목록 · 진행 중 칩은 칩이 가리키는 목록(56 C1) · 문의 번호는
  *   각 관리 화면 번호</li>
  * </ul>
@@ -67,7 +66,8 @@ import java.util.Map;
 public class AdminUserDetailAssembler {
 
     private static final int RECENT_ORDER_LIMIT = 5;
-    private static final int RECENT_INQUIRY_LIMIT = 3;
+    private static final int RECENT_INQUIRY_LIMIT = 5;
+    private static final int RECENT_CLAIM_LIMIT = 5;
     private static final int INQUIRY_TITLE_LENGTH = 40;
     /** 알림 설정 화면(C15)의 토글 순서 — 혜택 · 이벤트는 users.marketing_agree 다. */
     private static final List<NotificationToggle> PUSH_TOGGLES =
@@ -84,15 +84,15 @@ public class AdminUserDetailAssembler {
     private final AdminOrderQueryService orderQueryService;
     private final OneToOneInquiryRepository oneToOneInquiryRepository;
     private final ProductInquiryRepository productInquiryRepository;
-    private final DeliveryAddressRepository deliveryAddressRepository;
+    private final AdminUserTodoReader todoReader;
     private final UserPrivacyAccessLogRepository privacyLogs;
     private final AdminPrivacySessions privacySessions;
 
     /**
      * @param trade        거래 지표(M3-1) — 판단 메타가 같은 숫자를 쓴다
-     * @param inquiryCount 문의 내역 수 — 「최근 문의」의 전체 건수와 같다
+     * @param oneToOneInquiryCount · productInquiryCount 문의 내역 수 — 합이 「최근 문의」의 전체 건수다
      */
-    public Extras assemble(Users user, AdminUserTradeReader.Trade trade, long inquiryCount, Long operatorId,
+    public Extras assemble(Users user, AdminUserTradeReader.Trade trade, long oneToOneInquiryCount, long productInquiryCount, Long operatorId,
                            LocalDateTime now) {
         boolean withdrawn = user.getStatus() == UserStatus.WITHDRAWN;
         Long userId = user.getId();
@@ -107,8 +107,10 @@ public class AdminUserDetailAssembler {
                 identity(user, withdrawn, unmasked, now),
                 unmask(userId, session, withdrawn, operatorId, now),
                 recentOrders(userId),
-                recentInquiries(user, inquiryCount),
-                addresses(user, withdrawn, unmasked),
+                recentInquiries(user, oneToOneInquiryCount, productInquiryCount),
+                recentClaims(userId, trade.claimOrderCount()),
+                withdrawn ? List.of() : todoReader.read(List.of(userId), now).getOrDefault(userId, AdminMemberTodos.NONE)
+                        .all(AdminUserService.MEMBER_PARAM, userId),
                 pendingChips(userId),
                 judgement(user, trade, withdrawn, now));
     }
@@ -197,12 +199,12 @@ public class AdminUserDetailAssembler {
         paging.setPage(1);
         paging.setSize(RECENT_ORDER_LIMIT);
         PageResponse<AdminOrderDto.ListItem> page = orderQueryService.getOrders(new AdminOrderDto.SearchParams(
-                AdminOrderTab.ALL, null, null, null, null, userId, null, null, null, null, null, false), null, null, paging);
+                AdminOrderTab.ALL, null, null, null, null, userId, null, null, null, null, null, false, false), null, null, paging);
         return new AdminUserDto.RecentOrders(page.getPageInfo().getTotalResults(), page.getContent());
     }
 
-    /** 1:1 · 상품 문의를 각각 최신 3건씩 읽어 합친 뒤 3건만 남긴다 — 번호는 남은 행에만 매긴다(번호 1건 = 순번 count 1회). */
-    private AdminUserDto.RecentInquiries recentInquiries(Users user, long inquiryCount) {
+    /** 1:1 · 상품 문의를 각각 최신 5건씩 읽어 합친 뒤 5건만 남긴다 — 번호는 남은 행에만 매긴다(번호 1건 = 순번 count 1회). */
+    private AdminUserDto.RecentInquiries recentInquiries(Users user, long oneToOneCount, long productCount) {
         PageRequest top = PageRequest.of(0, RECENT_INQUIRY_LIMIT);
         List<Object> rows = new ArrayList<>();
         rows.addAll(oneToOneInquiryRepository.findByUserOrderByCreatedAtDesc(user, top).getContent());
@@ -213,7 +215,7 @@ public class AdminUserDetailAssembler {
                 .limit(RECENT_INQUIRY_LIMIT)
                 .map(this::toRecentInquiry)
                 .toList();
-        return new AdminUserDto.RecentInquiries(inquiryCount, content);
+        return new AdminUserDto.RecentInquiries(oneToOneCount + productCount, content, oneToOneCount, productCount);
     }
 
     private AdminUserDto.RecentInquiry toRecentInquiry(Object row) {
@@ -251,33 +253,17 @@ public class AdminUserDetailAssembler {
         if (status == null) {
             return null;
         }
-        return status == InquiryStatus.ANSWERED ? "답변 완료" : "답변 대기";
+        return status == InquiryStatus.ANSWERED ? "답변완료" : "접수";
     }
 
-    // ------------------------------------------------------------------ 배송지
+    // ------------------------------------------------------------------ 최근 반품 · 교환
 
-    /** 기본 배송지 먼저 · 최근 수정순. 마스킹 중에는 시 · 군 · 구까지만 — 상세 · 우편번호는 싣지 않는다(시안 A4). */
-    private AdminUserDto.Addresses addresses(Users user, boolean withdrawn, boolean unmasked) {
-        if (withdrawn) {
-            return new AdminUserDto.Addresses(true, 0, List.of());
-        }
-        List<AdminUserDto.Address> content = deliveryAddressRepository.findAllByUserOrderByIsDefaultDescModifiedAtDesc(user)
-                .stream()
-                .map(address -> toAddress(address, unmasked))
-                .toList();
-        return new AdminUserDto.Addresses(false, content.size(), content);
-    }
-
-    private static AdminUserDto.Address toAddress(DeliveryAddress address, boolean unmasked) {
-        if (unmasked) {
-            return new AdminUserDto.Address(address.getId(), address.isDefault(), address.getAddress(),
-                    address.getDetailAddress(), address.getZipCode(), address.getRecipientName(),
-                    AdminMemberMasker.formatPhone(address.getPhoneNumber()), null);
-        }
-        return new AdminUserDto.Address(address.getId(), address.isDefault(),
-                AdminMemberMasker.maskAddressToDistrict(address.getAddress()), null, null,
-                AdminMemberMasker.maskName(address.getRecipientName()), AdminMemberMasker.maskPhone(address.getPhoneNumber()),
-                null);
+    private AdminUserDto.RecentClaims recentClaims(Long userId, long claimOrderCount) {
+        return new AdminUserDto.RecentClaims(claimOrderCount, queries.findRecentClaims(userId, RECENT_CLAIM_LIMIT).stream()
+                .map(c -> new AdminUserDto.RecentClaim(c.getId(), c.getOrderId(), c.getOrderProduct().getProductName(), c.getType(),
+                        c.getType().getLabel(), c.getReasonCode() == null ? null : c.getReasonCode().getLabel(), c.getStatus(),
+                        c.getResult() == null ? c.getStatus().getLabel() : c.getResult().getLabel(), c.getRequestedAt()))
+                .toList());
     }
 
     // ------------------------------------------------------------------ 레일 — 진행 중 · 판단 메타
@@ -353,7 +339,8 @@ public class AdminUserDetailAssembler {
     public record Extras(String memberNo, AdminMemberNavigation navigation, LocalDateTime lastLoginAt,
                          DeviceType lastLoginDevice, AdminUserDto.NotificationStatus notification,
                          AdminUserDto.Identity identity, AdminUserDto.Unmask unmask, AdminUserDto.RecentOrders recentOrders,
-                         AdminUserDto.RecentInquiries recentInquiries, AdminUserDto.Addresses addresses,
+                         AdminUserDto.RecentInquiries recentInquiries, AdminUserDto.RecentClaims recentClaims,
+                         List<showroomz.api.admin.common.AdminMemberTodo> todos,
                          List<AdminUserDto.PendingChip> pendingChips, AdminUserDto.Judgement judgement) {
     }
 }

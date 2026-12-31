@@ -249,8 +249,8 @@ class CreatorBusinessTypeChangeIntegrationTest extends SettlementTestSupport {
                 .andExpect(jsonPath("$.code").value("CHANGE_REQUEST_REJECT_REASON_TYPE_MISMATCH"));
         adminPost(reject, Map.of("reasonType", "OTHER")).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("CHANGE_REQUEST_REJECT_DETAIL_REQUIRED"));
-        // 사업자 전환은 과세유형 사유 2종이 더 있다(12-10 2-1).
-        adminGet(QUEUE + "/reject-reasons?type=TO_BUSINESS").andExpect(jsonPath("$.length()").value(8));
+        // 등록증 사유 3종 · 휴폐업 · 과세유형 2종 · 기타 — 받지 않는 서류의 사유는 뺐다(1226 AF-23 ⑤).
+        adminGet(QUEUE + "/reject-reasons?type=TO_BUSINESS").andExpect(jsonPath("$.length()").value(7));
 
         adminPost(reject, Map.of("reasonType", "LICENSE_OWNER_NAME_MISMATCH")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.rejectReason").value("등록증의 대표자명이 본인 실명과 다름"));
@@ -411,11 +411,11 @@ class CreatorBusinessTypeChangeIntegrationTest extends SettlementTestSupport {
     }
 
     @Test
-    @DisplayName("[BA-03 · BA-04 · BA-05] 기타 사유 — 상세 501자 400 · 500자는 배너에 그대로 / 비사업자 전환 사유 6종 / 처리된 건 재반려 400")
+    @DisplayName("[BA-03 · BA-04 · BA-05] 기타 사유 — 상세 501자 400 · 500자는 배너에 그대로 / 비사업자 전환 사유 4종 / 처리된 건 재반려 400")
     void otherReasonAndReasonList() throws Exception {
         makeBusinessCreator();
         long requestId = idOf(toIndividual(RESIDENT).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
-        adminGet(QUEUE + "/reject-reasons?type=TO_INDIVIDUAL").andExpect(jsonPath("$.length()").value(6));
+        adminGet(QUEUE + "/reject-reasons?type=TO_INDIVIDUAL").andExpect(jsonPath("$.length()").value(4));
 
         String reject = QUEUE + "/" + requestId + "/reject";
         adminPost(reject, Map.of("reasonType", "OTHER", "reasonDetail", "가".repeat(501))).andExpect(status().isBadRequest());
@@ -429,7 +429,7 @@ class CreatorBusinessTypeChangeIntegrationTest extends SettlementTestSupport {
                 .andExpect(jsonPath("$.businessTypeChange.rejectReasonDetail").value(detail));
         assertThat(request(requestId).getResidentNumberEnc()).isNull();
 
-        adminPost(reject, Map.of("reasonType", "LICENSE_UNREADABLE")).andExpect(status().isBadRequest())
+        adminPost(reject, Map.of("reasonType", "CLOSURE_NOT_CONFIRMED")).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("CHANGE_REQUEST_NOT_PENDING"));
         adminPost(QUEUE + "/" + requestId + "/approve", Map.of()).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("CHANGE_REQUEST_NOT_PENDING"));

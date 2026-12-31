@@ -260,7 +260,7 @@ class AdminThreadInfoIntegrationTest extends AdminThreadTestSupport {
     }
 
     @Test
-    @DisplayName("미정산 건수 — 지급 완료 전 정산을 센다(분배 실패 포함). 지급 완료는 빠지고 다른 브랜드의 정산은 그 인플루언서에만 붙는다(55 계획서 A9 · D22)")
+    @DisplayName("미정산 건수 — 지급 완료 전 정산을 센다(지급 실패 포함). 지급 완료는 빠지고 다른 브랜드의 정산은 그 인플루언서에만 붙는다(55 계획서 A9 · D22)")
     void unsettledCount() throws Exception {
         info(brandChannel).andExpect(jsonPath("$.progress.unsettledCount").value(0));
         info(creatorChannel).andExpect(jsonPath("$.progress.unsettledCount").value(0));
@@ -456,7 +456,7 @@ class AdminThreadInfoIntegrationTest extends AdminThreadTestSupport {
         return id;
     }
 
-    /** 정산 상태와 함께 수취자 행을 운영 흐름의 상태로 맞춘다 — 분배 실패는 브랜드 몫도 실패로 둔다(브랜드 쪽 「분배 실패 포함」 확인용). */
+    /** 정산 상태와 함께 수취자 행을 운영 흐름의 상태로 맞춘다 — 지급 실패는 브랜드 몫도 실패로 둔다(브랜드 쪽 「지급 실패 포함」 확인용). */
     private void setSettlementStatus(Long settlementId, SettlementStatus status) {
         jdbc.update("UPDATE settlement SET status = ? WHERE settlement_id = ?", status.name(), settlementId);
         String payout = switch (status) {

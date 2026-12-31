@@ -1,5 +1,6 @@
 package showroomz.api.seller.inquiry.service;
 
+import showroomz.api.seller.inquiry.dto.AnswerTemplateListResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Sort;
@@ -18,7 +19,6 @@ import showroomz.domain.inquiry.repository.AnswerTemplateRepository;
 import showroomz.domain.member.seller.entity.Seller;
 
 import java.util.List;
-import showroomz.global.dto.PageResponse;
 import showroomz.global.dto.PagingRequest;
 import showroomz.global.error.exception.BusinessException;
 import showroomz.global.error.exception.ErrorCode;
@@ -28,6 +28,9 @@ import showroomz.global.error.exception.ErrorCode;
 @Transactional
 public class AnswerTemplateService {
 
+    /** 브랜드마다 저장할 수 있는 수(1226 U-5). */
+    public static final int MAX_TEMPLATES = 50;
+
     private final AnswerTemplateRepository answerTemplateRepository;
     private final SellerRepository sellerRepository;
 
@@ -36,12 +39,19 @@ public class AnswerTemplateService {
         Seller seller = sellerRepository.findByEmail(sellerEmail)
                 .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_AUTH_INFO));
 
+        if (answerTemplateRepository.countBySellerId(seller.getId()) >= MAX_TEMPLATES) {
+            throw new BusinessException(ErrorCode.ANSWER_TEMPLATE_LIMIT_EXCEEDED);
+        }
+        String title = request.getTitle().trim();
+        if (answerTemplateRepository.existsBySellerIdAndTitle(seller.getId(), title)) {
+            throw new BusinessException(ErrorCode.ANSWER_TEMPLATE_TITLE_DUPLICATED);
+        }
+
         AnswerTemplate template = AnswerTemplate.builder()
                 .seller(seller)
-                .title(request.getTitle())
+                .title(title)
                 .category(request.getCategory())
                 .content(request.getContent())
-                .isActive(request.resolveIsActive())
                 .build();
 
         AnswerTemplate saved = Objects.requireNonNull(answerTemplateRepository.save(template));
@@ -49,26 +59,24 @@ public class AnswerTemplateService {
     }
 
     @Transactional(readOnly = true)
-    public PageResponse<AnswerTemplateDto> getTemplates(String sellerEmail,
-                                                        Boolean includeInactive,
-                                                        ProductInquiryType category,
-                                                        String keyword,
-                                                        PagingRequest pagingRequest) {
+    public AnswerTemplateListResponse getTemplates(String sellerEmail,
+                                                   ProductInquiryType category,
+                                                   String keyword,
+                                                   PagingRequest pagingRequest) {
         Seller seller = sellerRepository.findByEmail(sellerEmail)
                 .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_AUTH_INFO));
 
         String trimmedKeyword = (keyword != null && !keyword.trim().isEmpty()) ? keyword.trim() : null;
-        Boolean isActive = Boolean.TRUE.equals(includeInactive) ? null : Boolean.TRUE;
 
         Page<AnswerTemplate> page = answerTemplateRepository.findTemplates(
                 seller.getId(),
-                isActive,
                 category,
                 trimmedKeyword,
                 pagingRequest.toPageable(Sort.by(Sort.Direction.DESC, "modifiedAt"))
         );
 
-        return new PageResponse<>(page.map(AnswerTemplateDto::from));
+        return new AnswerTemplateListResponse(page.map(AnswerTemplateDto::from),
+                answerTemplateRepository.countBySellerId(seller.getId()), MAX_TEMPLATES);
     }
 
     @Transactional(readOnly = true)
@@ -91,7 +99,11 @@ public class AnswerTemplateService {
                 .findByIdAndSellerId(templateId, seller.getId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND_DATA));
 
-        template.update(request.getTitle(), request.getCategory(), request.getContent(), request.getIsActive());
+        String title = request.getTitle().trim();
+        if (answerTemplateRepository.existsBySellerIdAndTitleAndIdNot(seller.getId(), title, templateId)) {
+            throw new BusinessException(ErrorCode.ANSWER_TEMPLATE_TITLE_DUPLICATED);
+        }
+        template.update(title, request.getCategory(), request.getContent());
     }
 
     public void deleteTemplates(String sellerEmail, AnswerTemplateDeleteRequest request) {

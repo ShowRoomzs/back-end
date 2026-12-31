@@ -24,11 +24,10 @@ import showroomz.domain.cs.type.CsCategory;
 import showroomz.domain.member.seller.entity.Seller;
 import showroomz.domain.member.user.entity.Users;
 import showroomz.global.dto.PaginationInfo;
-import showroomz.global.config.properties.AdminProperties;
+import showroomz.domain.common.AdminDuePolicy;
 import showroomz.global.error.exception.BusinessException;
 import showroomz.global.error.exception.ErrorCode;
 
-import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -44,8 +43,8 @@ public class AdminInquiryService {
 
     private final showroomz.domain.inquiry.service.InquiryHandlingDeadlineService deadlineService;
     private final OneToOneInquiryRepository inquiryRepository;
-    /** 답변 기한 — 시안(어드민 00 · 21) 24시간. 홈 「기한 초과」와 같은 값이다(1017 설계서 6-0 ⑤). */
-    private final AdminProperties adminProperties;
+    /** 답변 기한 — 홈 「기한 초과」 · 운영 지표와 같은 규칙(1226 AJ-1). */
+    private final AdminDuePolicy duePolicy;
     private final NotificationPublisher notificationPublisher;
     private final AdminInquiryQueryRepository inquiryQueryRepository;
     private final SellerRepository sellerRepository;
@@ -71,7 +70,7 @@ public class AdminInquiryService {
 
     public AdminInquiryDto.SummaryResponse getSummary() {
         return AdminInquiryDto.SummaryResponse.builder()
-                .unansweredCount(inquiryRepository.countByStatus(InquiryStatus.WAITING))
+                .unansweredCount(inquiryRepository.countWaitingWithoutOpenDispute())
                 .build();
     }
 
@@ -104,6 +103,8 @@ public class AdminInquiryService {
                 .typeName(inquiry.typeName())
                 .status(inquiry.getStatus())
                 .slaExceeded(isSlaExceeded(inquiry, now))
+                .dueAt(duePolicy.inquiryDueAt(inquiry))
+                .overdue(isSlaExceeded(inquiry, now))
                 .resultDueAt(inquiry.isSanctionAppeal() ? null : deadlineService.resultDueAt(inquiry))
                 .progressNoticedAt(inquiry.getProgressNoticedAt())
                 .userId(user.getId())
@@ -135,12 +136,7 @@ public class AdminInquiryService {
             throw new BusinessException(ErrorCode.INQUIRY_ALREADY_ANSWERED);
         }
 
-        inquiry.registerAnswer(request.getContent().trim(), operatorId);
-        // 소비자 알림 「문의하신 내용에 답변이 등록됐어요」(C11) — 1:1 문의 상세로 간다.
-        notificationPublisher.publish(NotificationCommand.toUser(inquiry.getUser().getId(), NotificationType.INQUIRY_ANSWERED)
-                .actorType(NotificationActorType.OPERATOR).title("문의하신 내용에 답변이 등록됐어요").emphasis("답변")
-                .imageKind(NotificationImageKind.ICON)
-                .targetType(NotificationTargetType.INQUIRY).targetId(inquiry.getId()).targetSub("ONE_TO_ONE").build());
+        saveAnswer(inquiry, operatorId, request.getContent().trim());
 
         return AdminInquiryDto.AnswerResponse.builder()
                 .inquiryId(inquiry.getId())
@@ -148,8 +144,28 @@ public class AdminInquiryService {
                 .status(inquiry.getStatus())
                 .answeredAt(inquiry.getAnsweredAt())
                 .operatorName(resolveOperatorName(operatorId))
-                .unansweredCount(inquiryRepository.countByStatus(InquiryStatus.WAITING))
+                .unansweredCount(inquiryRepository.countWaitingWithoutOpenDispute())
                 .build();
+    }
+
+    /**
+     * 처리 결과로 답변(1226 AJ-2) — 반려 이의를 인용하거나 정지를 풀면 연결된 문의에 결과를 남기고 답변완료로 바꾼다. 운영자가 이미
+     * 답변했으면 그대로 둔다.
+     */
+    @Transactional
+    public void answerWithResult(OneToOneInquiry inquiry, Long operatorId, String content) {
+        if (!inquiry.isAnswered()) {
+            saveAnswer(inquiry, operatorId, content);
+        }
+    }
+
+    private void saveAnswer(OneToOneInquiry inquiry, Long operatorId, String content) {
+        inquiry.registerAnswer(content, operatorId);
+        // 소비자 알림 「문의하신 내용에 답변이 등록됐어요」(C11) — 1:1 문의 상세로 간다.
+        notificationPublisher.publish(NotificationCommand.toUser(inquiry.getUser().getId(), NotificationType.INQUIRY_ANSWERED)
+                .actorType(NotificationActorType.OPERATOR).title("문의하신 내용에 답변이 등록됐어요").emphasis("답변")
+                .imageKind(NotificationImageKind.ICON)
+                .targetType(NotificationTargetType.INQUIRY).targetId(inquiry.getId()).targetSub("ONE_TO_ONE").build());
     }
 
     private AdminInquiryDto.ListItem toListItem(OneToOneInquiry inquiry, LocalDateTime now) {
@@ -163,6 +179,8 @@ public class AdminInquiryService {
                 .answeredAt(inquiry.getAnsweredAt())
                 .elapsedText(elapsedText(inquiry, now))
                 .slaExceeded(isSlaExceeded(inquiry, now))
+                .dueAt(duePolicy.inquiryDueAt(inquiry))
+                .overdue(isSlaExceeded(inquiry, now))
                 .resultDueAt(inquiry.isSanctionAppeal() ? null : deadlineService.resultDueAt(inquiry))
                 .status(inquiry.getStatus())
                 .sanctionAppeal(inquiry.isSanctionAppeal())
@@ -231,11 +249,7 @@ public class AdminInquiryService {
     }
 
     private boolean isSlaExceeded(OneToOneInquiry inquiry, LocalDateTime now) {
-        if (inquiry.isAnswered()) {
-            return false;
-        }
-        return Duration.between(inquiry.getCreatedAt(), now)
-                .compareTo(Duration.ofHours(adminProperties.getInquirySlaHours())) > 0;
+        return !inquiry.isAnswered() && AdminDuePolicy.isOverdue(duePolicy.inquiryDueAt(inquiry), now);
     }
 
     /** INQ-YYYYMMDD-NNN — 규칙은 {@link OneToOneInquiryNumber} 한 곳(소비자 상세 「최근 문의」와 같은 번호 · 55 계획서 M3-2) */
@@ -251,10 +265,7 @@ public class AdminInquiryService {
     }
 
     private String writerName(Users user) {
-        if (user.getName() != null && !user.getName().isBlank()) {
-            return user.getName();
-        }
-        return user.getNickname();
+        return showroomz.api.admin.common.AdminMemberMasker.maskWriterName(user.getName(), user.getNickname());
     }
 
     private String normalize(String keyword) {

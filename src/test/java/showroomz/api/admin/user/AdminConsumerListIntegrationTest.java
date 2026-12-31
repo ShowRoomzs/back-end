@@ -149,7 +149,7 @@ class AdminConsumerListIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("숫자 4자리는 휴대폰 뒤 4자리로 찾는다 — 전체 번호를 넣으면 0건이고, 빈 상태가 규칙을 알려 준다")
+    @DisplayName("숫자 4자리는 휴대폰 뒤 4자리로 찾는다 — 전체 번호로도 찾고 하이픈은 있어도 없어도 된다(1226 AF-49)")
     void fourDigitsSearchThePhoneSuffix() throws Exception {
         mockMvc.perform(get(PATH)
                         .param("keyword", "2031")
@@ -158,11 +158,14 @@ class AdminConsumerListIntegrationTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.content.length()").value(1))
                 .andExpect(jsonPath("$.content[0].userId").value(yuri.getId()));
 
-        mockMvc.perform(get(PATH)
-                        .param("keyword", "010-2222-2031")
-                        .header(HttpHeaders.AUTHORIZATION, adminToken))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.content.length()").value(0));
+        for (String full : new String[]{"010-2222-2031", "01022222031"}) {
+            mockMvc.perform(get(PATH)
+                            .param("keyword", full)
+                            .header(HttpHeaders.AUTHORIZATION, adminToken))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.content.length()").value(1))
+                    .andExpect(jsonPath("$.content[0].userId").value(yuri.getId()));
+        }
     }
 
     @Test
@@ -183,7 +186,7 @@ class AdminConsumerListIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("누적 주문은 취소만 남은 주문·결제 대기 주문을 세지 않고, 그 값으로 정렬된다")
+    @DisplayName("누적 주문은 취소만 남은 주문·결제 대기 주문을 세지 않고, 그 값으로 정렬된다 · 탈퇴한 소비자는 맨 아래(1226 AF-48)")
     void orderCountExcludesFullyCancelledOrdersAndDrivesSorting() throws Exception {
         mockMvc.perform(get(PATH)
                         .param("sort", "ORDER_COUNT_DESC")
@@ -193,10 +196,10 @@ class AdminConsumerListIntegrationTest extends IntegrationTestSupport {
                 // 홍길동은 주문 3건 중 1건이 전부 취소라 2건으로 센다
                 .andExpect(jsonPath("$.content[0].userId").value(hong.getId()))
                 .andExpect(jsonPath("$.content[0].orderCount").value(2))
-                .andExpect(jsonPath("$.content[1].userId").value(dohyun.getId()))
-                .andExpect(jsonPath("$.content[1].orderCount").value(1))
-                .andExpect(jsonPath("$.content[2].userId").value(yuri.getId()))
-                .andExpect(jsonPath("$.content[2].orderCount").value(0));
+                .andExpect(jsonPath("$.content[1].userId").value(yuri.getId()))
+                .andExpect(jsonPath("$.content[1].orderCount").value(0))
+                .andExpect(jsonPath("$.content[2].userId").value(dohyun.getId()))
+                .andExpect(jsonPath("$.content[2].orderCount").value(1));
     }
 
     @Test

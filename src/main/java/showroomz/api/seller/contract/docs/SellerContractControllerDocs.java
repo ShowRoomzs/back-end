@@ -64,7 +64,8 @@ public interface SellerContractControllerDocs {
                                       "title":"가을 앰플 신제품 공구","counterpartyName":"글로우 지민",
                                       "itemCount":2,"startAt":"2026-09-01T10:00:00","endAt":"2026-09-17T23:59:00",
                                       "createdAt":"2026-08-13T10:00:00","status":"REVIEW_PENDING",
-                                      "statusLabel":"검토 대기","statusTone":"INFO","entryMode":"VIEW"}],
+                                      "statusLabel":"검토 대기","statusTone":"INFO","entryMode":"VIEW",
+                                      "nextAction":{"type":"WAIT_REVIEW","deadlineAt":null,"tone":"NEUTRAL"}}],
                                      "pageInfo":{"currentPage":1,"totalPages":1,"totalResults":1,"limit":20,"hasNext":false}}
                                     """))),
             @ApiResponse(responseCode = "404", description = "브랜드(마켓) 없음",
@@ -77,7 +78,7 @@ public interface SellerContractControllerDocs {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @Parameter(description = "공구 기간 조회 종료일(yyyy-MM-dd)", example = "2026-09-30")
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
-            @Parameter(description = "정렬 — CREATED_DESC(기본) / START_AT_ASC", example = "CREATED_DESC")
+            @Parameter(description = "정렬 — CREATED_DESC(기본) / START_AT_ASC / DEADLINE_ASC(기한순 · 기한 없음은 뒤)", example = "CREATED_DESC")
             @RequestParam(required = false) ContractSortType sort,
             @ModelAttribute PagingRequest pagingRequest);
 
@@ -103,7 +104,7 @@ public interface SellerContractControllerDocs {
                     content = @Content(schema = @Schema(implementation = ContractSummaryResponse.class),
                             examples = @ExampleObject(value = """
                                     {"tabCounts":{"ALL":14,"DRAFT":2,"REVIEW":2,"SIGNING":2,"CONCLUDED":5,"CLOSED":3},
-                                     "actionRequiredCount":1}
+                                     "actionRequiredCount":1,"mySignatureRequiredCount":1}
                                     """))),
             @ApiResponse(responseCode = "401", description = "인증 실패",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
@@ -223,7 +224,7 @@ public interface SellerContractControllerDocs {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @Parameter(description = "목록 조건 — 공구 기간 조회 종료일(yyyy-MM-dd)")
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
-            @Parameter(description = "목록 조건 — 정렬 CREATED_DESC(기본) / START_AT_ASC")
+            @Parameter(description = "목록 조건 — 정렬 CREATED_DESC(기본) / START_AT_ASC / DEADLINE_ASC(기한순 · 기한 없음은 뒤)")
             @RequestParam(required = false) ContractSortType sort);
 
     @Operation(

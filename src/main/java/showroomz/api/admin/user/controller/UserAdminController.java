@@ -31,10 +31,13 @@ import showroomz.api.app.auth.entity.UserPrincipal;
 import showroomz.global.dto.PagingRequest;
 import showroomz.global.error.exception.BusinessException;
 import showroomz.global.error.exception.ErrorCode;
+import showroomz.global.privacy.PrivacyAccess;
+import showroomz.global.privacy.PrivacyTarget;
 
 @RestController
 @RequestMapping("/v1/admin/users")
 @RequiredArgsConstructor
+@PrivacyAccess(value = PrivacyTarget.USER, id = "userId")
 public class UserAdminController implements UserAdminControllerDocs {
 
     private final AdminUserService adminUserService;
@@ -49,7 +52,7 @@ public class UserAdminController implements UserAdminControllerDocs {
             @RequestParam(value = "tab", defaultValue = "ALL") AdminUserTab tab,
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "providerType", required = false) ProviderType providerType,
-            @RequestParam(value = "sort", defaultValue = "RECENT_JOINED") AdminUserSort sort,
+            @RequestParam(value = "sort", defaultValue = "TODO_FIRST") AdminUserSort sort,
             @ParameterObject @ModelAttribute PagingRequest pagingRequest) {
 
         // 정렬은 쿼리가 직접 잡는다 — 누적 주문순은 집계값 기준이라 Pageable의 Sort로 표현되지 않는다

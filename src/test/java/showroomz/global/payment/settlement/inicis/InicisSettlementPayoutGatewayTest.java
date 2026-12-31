@@ -211,7 +211,7 @@ class InicisSettlementPayoutGatewayTest {
     }
 
     @Test
-    @DisplayName("한 키에 결과가 여럿 — 성공 · 실패가 섞이면 성공 합계만 PAID(묶음 전체를 FAILED 로 닫지 않는다 · 재분배 이중 지급 방지) · 전부 실패일 때만 FAILED")
+    @DisplayName("한 키에 결과가 여럿 — 성공 · 실패가 섞이면 성공 합계만 PAID(묶음 전체를 FAILED 로 닫지 않는다 · 재지급 이중 지급 방지) · 전부 실패일 때만 FAILED")
     void mixedResultsCountOnlyWhatWasSent() {
         server.expect(requestTo(startsWith(BASE + "/payresult"))).andRespond(withSuccess("""
                 {"code":"SC01","msg":"정상","data":[

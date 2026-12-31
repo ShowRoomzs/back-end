@@ -174,6 +174,12 @@ public class SellerApplication extends BaseTimeEntity {
         purgePersonalData();
     }
 
+    /** 탈퇴 승인 — 승인된 신청서에 남은 사업자 · 담당자 · 계좌 값도 지운다(AF-1). 분리 보관은 회원 행의 값으로 한다. */
+    public void purgeOnWithdrawal() {
+        this.businessRegistrationNumber = this.status == SellerStatus.REJECTED ? this.businessRegistrationNumber : null;
+        purgePersonalData();
+    }
+
     private void purgePersonalData() {
         this.csNumber = null;
         this.sellerName = null;

@@ -30,7 +30,6 @@ public class CommonPolicyValuesService {
                 settlementProperties.getAdjustment().getDeadlineBusinessDays(),
                 null, // 고정비 입금 기한 — 설정 없음(정책값 미정)
                 memberProperties.getSanction().getAppealBusinessDays(),
-                memberProperties.getSanction().getAppealReviewBusinessDays(),
                 orderProperties.getCancelRequestRespondBusinessDays(),
                 null, // 정산 계좌 확인 — 설정 없음(1021 17-2)
                 groupBuyProperties.getSuspension().getAppealBusinessDays(),

@@ -146,7 +146,7 @@ public class CreatorSettlementQueryService {
                     paidAmount += amount;
                 }
                 case FAILED -> {
-                    // 지급 실패 = 다시 보낼 돈 — 지급 예정에 넣는다(Z-8 ①). 날짜는 운영팀 재분배 때 정해진다.
+                    // 지급 실패 = 다시 보낼 돈 — 지급 예정에 넣는다(Z-8 ①). 날짜는 운영팀 재지급 때 정해진다.
                     scheduledCount += count;
                     scheduledAmount += amount;
                     retryCount += count;
@@ -252,7 +252,7 @@ public class CreatorSettlementQueryService {
     }
 
     /**
-     * 지급 경로 — 내 행 첫 줄. 브랜드 몫 · 결제 수수료(브랜드 · 플랫폼 행 금액)는 내리지 않는다(개편정리 2026-12-09 2-2). 분배 실패는 행마다
+     * 지급 경로 — 내 행 첫 줄. 브랜드 몫 · 결제 수수료(브랜드 · 플랫폼 행 금액)는 내리지 않는다(개편정리 2026-12-09 2-2). 지급 실패는 행마다
      * 「지급 실패 · 재지급 예정」으로 보인다(2026-11-10).
      */
     private List<CreatorSettlementDto.PayoutRow> payoutRows(Settlement s, Map<SettlementPayee, SettlementPayout> payouts,
@@ -264,7 +264,7 @@ public class CreatorSettlementQueryService {
                 .map(payee -> {
                     SettlementPayout payout = payouts.get(payee);
                     boolean mine = payee == SettlementPayee.CREATOR;
-                    // 분배 실패는 누구 행이든 그대로 보인다(2026-11-10 — 이전에는 남의 행을 「지급 예정」으로 접었다).
+                    // 지급 실패는 누구 행이든 그대로 보인다(2026-11-10 — 이전에는 남의 행을 「지급 예정」으로 접었다).
                     PayoutStatus shown = payout.getStatus();
                     String name = switch (payee) {
                         case CREATOR -> s.getCreator().getShowroomName();

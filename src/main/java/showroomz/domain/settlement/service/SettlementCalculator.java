@@ -202,6 +202,14 @@ public class SettlementCalculator {
         return amount - supply;
     }
 
+    /**
+     * 수수료(부가세 포함)의 공급가(AI-6) — 금액 × 10 ÷ 11 절사, 부가세는 나머지. 플랫폼 수수료 · 결제 수수료는 리워드 산식과 무관하게 늘
+     * 부가세를 포함한 금액이다.
+     */
+    public static long supplyOfVatInclusive(long amount) {
+        return amount <= 0 ? 0 : amount * 10 / 11;
+    }
+
     private static long apply(long amount, BigDecimal rate) {
         if (amount == 0 || rate == null || rate.signum() == 0) {
             return 0;

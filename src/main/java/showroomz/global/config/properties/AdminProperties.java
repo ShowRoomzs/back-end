@@ -14,14 +14,8 @@ import java.math.BigDecimal;
 @ConfigurationProperties(prefix = "admin")
 public class AdminProperties {
 
-    /** 1:1 문의 답변 기한(시간) — 어드민 홈 「기한 초과」 · 운영 지표 SLA · 문의 목록 SLA 초과 표시가 같은 값을 쓴다. */
+    /** 1:1 문의 답변 기한(영업 시간 · 주말 · 공휴일 제외) — 계산은 {@code AdminDuePolicy} 한 곳. 나머지 기한은 3영업일로 고정이다(AF-3). */
     private int inquirySlaHours = 24;
-
-    /** 브랜드 · 인플루언서 입점 심사 기한(영업일) — [근거 대기] 가정값. */
-    private int onboardingSlaBusinessDays = 3;
-
-    /** 변경 요청 검토 기한(시간) — 어드민 변경 요청 화면의 48시간과 같다. */
-    private int changeRequestSlaHours = 48;
 
     /** 세금계산서 발행 마감 몇 영업일 전부터 「기한 임박」으로 올리는가(어드민 홈 rev.4 ②). */
     private int taxInvoiceDueSoonBusinessDays = 5;

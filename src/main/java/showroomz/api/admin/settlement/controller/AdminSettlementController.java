@@ -20,6 +20,7 @@ import org.springframework.web.multipart.MultipartFile;
 import showroomz.api.admin.settlement.docs.AdminSettlementControllerDocs;
 import showroomz.api.admin.settlement.dto.AdminSettlementDto;
 import showroomz.api.admin.settlement.service.AdminSettlementCommandService;
+import showroomz.api.admin.settlement.service.AdminSettlementPrivacyService;
 import showroomz.api.admin.settlement.service.AdminSettlementQueryService;
 import showroomz.api.admin.settlement.service.AdminWithholdingReportService;
 import showroomz.api.admin.settlement.type.AdminSettlementSort;
@@ -30,6 +31,8 @@ import showroomz.global.dto.PageResponse;
 import showroomz.global.dto.PagingRequest;
 import showroomz.global.error.exception.BusinessException;
 import showroomz.global.error.exception.ErrorCode;
+import showroomz.global.privacy.PrivacyAccess;
+import showroomz.global.privacy.PrivacyTarget;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -39,11 +42,13 @@ import java.time.YearMonth;
 @RestController
 @RequestMapping("/v1/admin/settlements")
 @RequiredArgsConstructor
+@PrivacyAccess(value = PrivacyTarget.SETTLEMENT, id = "settlementId")
 public class AdminSettlementController implements AdminSettlementControllerDocs {
 
     private final AdminSettlementQueryService queries;
     private final AdminSettlementCommandService commands;
     private final AdminWithholdingReportService withholdingReports;
+    private final AdminSettlementPrivacyService privacy;
 
     @Override
     @GetMapping
@@ -64,6 +69,7 @@ public class AdminSettlementController implements AdminSettlementControllerDocs 
 
     @Override
     @GetMapping("/withholding-report")
+    @PrivacyAccess(value = PrivacyTarget.SETTLEMENT, id = "settlementId", always = true)
     public ResponseEntity<byte[]> withholdingReport(@RequestParam(required = false) YearMonth month,
                                                     @AuthenticationPrincipal UserPrincipal principal) {
         if (month == null) {
@@ -80,8 +86,25 @@ public class AdminSettlementController implements AdminSettlementControllerDocs 
 
     @Override
     @GetMapping("/{settlementId}")
-    public AdminSettlementDto.Detail detail(@PathVariable Long settlementId) {
-        return queries.detail(settlementId);
+    public AdminSettlementDto.Detail detail(@PathVariable Long settlementId,
+                                            @AuthenticationPrincipal UserPrincipal principal) {
+        return queries.detail(settlementId, operator(principal));
+    }
+
+    @Override
+    @PostMapping("/{settlementId}/privacy-unmask")
+    public AdminSettlementDto.Detail unmask(@PathVariable Long settlementId,
+                                            @Valid @RequestBody AdminSettlementDto.UnmaskRequest request,
+                                            @AuthenticationPrincipal UserPrincipal principal) {
+        privacy.unmask(settlementId, operator(principal), request.reason());
+        return queries.detail(settlementId, operator(principal));
+    }
+
+    @Override
+    @PostMapping("/{settlementId}/privacy-lock")
+    public ResponseEntity<Void> lock(@PathVariable Long settlementId, @AuthenticationPrincipal UserPrincipal principal) {
+        privacy.lock(settlementId, operator(principal));
+        return ResponseEntity.noContent().build();
     }
 
     @Override
@@ -114,7 +137,7 @@ public class AdminSettlementController implements AdminSettlementControllerDocs 
                                                   @Valid @RequestBody AdminSettlementDto.RedistributeRequest request,
                                                   @AuthenticationPrincipal UserPrincipal principal) {
         commands.redistribute(settlementId, payoutId, request.accountSource(), operator(principal));
-        return queries.detail(settlementId);
+        return queries.detail(settlementId, operator(principal));
     }
 
     @Override
@@ -123,7 +146,7 @@ public class AdminSettlementController implements AdminSettlementControllerDocs 
                                                       @Valid @RequestBody AdminSettlementDto.VerifyRequest request,
                                                       @AuthenticationPrincipal UserPrincipal principal) {
         commands.verifyTaxInvoice(settlementId, documentId, request, operator(principal));
-        return queries.detail(settlementId);
+        return queries.detail(settlementId, operator(principal));
     }
 
     @Override
@@ -137,7 +160,7 @@ public class AdminSettlementController implements AdminSettlementControllerDocs 
                                                        @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate issuedDate,
                                                        @AuthenticationPrincipal UserPrincipal principal) {
         commands.issueBrandInvoice(settlementId, documentId, file, approvalNumber, issuedDate, operator(principal));
-        return queries.detail(settlementId);
+        return queries.detail(settlementId, operator(principal));
     }
 
     private Long operator(UserPrincipal principal) {

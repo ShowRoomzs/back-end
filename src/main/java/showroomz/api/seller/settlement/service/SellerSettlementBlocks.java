@@ -68,7 +68,7 @@ public class SellerSettlementBlocks {
     }
 
     /**
-     * SHOWROOMZ 발행 세금계산서 — 확정 뒤에만 부른다. 브랜드 세금계산서 1행 + 차감이 있으면 수정세금계산서 N행. 행은 확정 시점에 생기므로
+     * SHOWROOMZ 발행 세금계산서 — 확정 뒤에만 부른다. 수수료 세금계산서 1행 + 차감이 있으면 수정세금계산서 N행. 행은 확정 시점에 생기므로
      * 합의로 리워드가 바뀌어도 수정세금계산서가 생기지 않는다(확인 기간 중 발행하지 않는 이유 · §41-6).
      */
     public List<SellerSettlementDto.TaxDocument> taxDocumentsOf(Settlement settlement) {

@@ -50,6 +50,12 @@ public class ShowroomStatsResponse {
     @Schema(description = "팔로워 행동")
     private final BehaviorStats behavior;
 
+    @Schema(description = "팔로워 구매 경험(1226 AK-13)")
+    private final PurchaseExperienceStats purchaseExperience;
+
+    @Schema(description = "방문 많은 시간대(1226 AK-13)")
+    private final VisitHeatmap visitHeatmap;
+
     @Schema(description = "인기 콘텐츠 정렬 기준", example = "LIKES")
     private final TopContentSort topContentSort;
 

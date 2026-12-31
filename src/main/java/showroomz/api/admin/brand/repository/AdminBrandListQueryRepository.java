@@ -1,19 +1,15 @@
 package showroomz.api.admin.brand.repository;
 
+import java.util.HashMap;
+import showroomz.api.admin.common.AdminMemberListPager;
 import com.querydsl.core.BooleanBuilder;
 import com.querydsl.core.Tuple;
-import com.querydsl.core.types.OrderSpecifier;
 import com.querydsl.core.types.dsl.BooleanExpression;
-import com.querydsl.core.types.dsl.CaseBuilder;
 import com.querydsl.jpa.impl.JPAQuery;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Repository;
 import showroomz.api.admin.common.AdminMemberListKeyword;
-import showroomz.api.admin.common.AdminMemberListSort;
 import showroomz.api.admin.common.AdminMemberListTab;
 import showroomz.api.app.auth.entity.RoleType;
 import showroomz.api.seller.auth.type.SellerStatus;
@@ -26,7 +22,6 @@ import showroomz.domain.member.seller.entity.QSeller;
 import showroomz.domain.member.seller.entity.Seller;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -51,21 +46,30 @@ public class AdminBrandListQueryRepository {
     public record Row(Market market, Seller seller, LocalDateTime withdrawalRequestedAt) {
     }
 
-    public Page<Row> search(AdminMemberListTab tab, AdminMemberListKeyword keyword, AdminMemberListSort sort,
-                            Pageable pageable) {
-        BooleanBuilder where = base(keyword).and(tabCondition(tab));
-        List<Tuple> tuples = joined(queryFactory.select(market, seller, pending.requestedAt))
-                .where(where)
-                .orderBy(order(tab, sort))
-                .offset(pageable.getOffset())
-                .limit(pageable.getPageSize())
-                .fetch();
-        List<Row> rows = new ArrayList<>(tuples.size());
-        for (Tuple t : tuples) {
-            rows.add(new Row(t.get(market), t.get(seller), t.get(pending.requestedAt)));
+    /** 조건에 맞는 브랜드 전부의 정렬 키 — 정렬은 {@code AdminMemberListPager}가 한다. */
+    public List<AdminMemberListPager.Key> findKeys(AdminMemberListTab tab, AdminMemberListKeyword keyword) {
+        Map<Long, LocalDateTime> withdrawnAt = new HashMap<>();
+        queryFactory.select(pending.marketId, pending.processedAt.max()).from(pending)
+                .where(pending.status.eq(MemberWithdrawalStatus.APPROVED)).groupBy(pending.marketId).fetch()
+                .forEach(t -> withdrawnAt.put(t.get(pending.marketId), t.get(pending.processedAt.max())));
+        return joined(queryFactory.select(market.id, market.status, market.marketName, seller.createdAt, seller.lastLoginAt))
+                .where(base(keyword).and(tabCondition(tab))).fetch().stream()
+                .map(t -> new AdminMemberListPager.Key(t.get(market.id), t.get(market.status) == MarketStatus.WITHDRAWN,
+                        withdrawnAt.get(t.get(market.id)), t.get(seller.createdAt), t.get(seller.lastLoginAt),
+                        t.get(market.marketName)))
+                .toList();
+    }
+
+    /** 이 브랜드들의 행 — 받은 순서 그대로. */
+    public List<Row> findRows(List<Long> ids) {
+        if (ids.isEmpty()) {
+            return List.of();
         }
-        Long total = joined(queryFactory.select(market.count())).where(where).fetchOne();
-        return new PageImpl<>(rows, pageable, total == null ? 0 : total);
+        Map<Long, Row> rows = new HashMap<>();
+        for (Tuple t : joined(queryFactory.select(market, seller, pending.requestedAt)).where(market.id.in(ids)).fetch()) {
+            rows.put(t.get(market).getId(), new Row(t.get(market), t.get(seller), t.get(pending.requestedAt)));
+        }
+        return ids.stream().map(rows::get).toList();
     }
 
     /** 탭별 건수 — 상태 조건만 빼고 검색어는 그대로(D13-2). 대기 행은 대기에만 센다. */
@@ -112,7 +116,10 @@ public class AdminBrandListQueryRepository {
         if (keyword.memberId() != null) {
             where.and(market.id.eq(keyword.memberId()));
         } else if (keyword.text() != null) {
-            where.and(market.marketName.contains(keyword.text()));
+            // 탈퇴한 브랜드는 담당자 정보를 파기했다 — 브랜드명으로만 찾는다(1226 AF-32).
+            where.and(keyword.matchesName(market.marketName).or(market.status.ne(MarketStatus.WITHDRAWN)
+                    .and(keyword.matchesName(seller.name).or(keyword.matchesDigits(seller.phoneNumber))
+                            .or(keyword.matchesDigits(seller.businessRegistrationNumber)))));
         }
         return where;
     }
@@ -133,19 +140,5 @@ public class AdminBrandListQueryRepository {
             case WITHDRAWN -> AdminMemberListTab.WITHDRAWN;
             default -> AdminMemberListTab.ACTIVE;
         };
-    }
-
-    private static OrderSpecifier<?>[] order(AdminMemberListTab tab, AdminMemberListSort sort) {
-        List<OrderSpecifier<?>> orders = new ArrayList<>();
-        if (tab == AdminMemberListTab.ALL) {
-            orders.add(new CaseBuilder().when(pending.id.isNotNull()).then(0).otherwise(1).asc());
-        }
-        if (sort.byMemberNo()) {
-            orders.add(market.id.asc());
-        } else {
-            orders.add(seller.createdAt.desc());
-            orders.add(market.id.desc());
-        }
-        return orders.toArray(OrderSpecifier[]::new);
     }
 }

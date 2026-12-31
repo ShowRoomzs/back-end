@@ -100,7 +100,7 @@ public final class SellerPerformanceDto {
             @Schema(description = "모집단 공구 수 — 0 이면 빈 상태(L2)", example = "2") long count,
             @Schema(description = "모집단 상태 — 항상 [PAYOUT_SCHEDULED, PAID]", example = "[\"PAYOUT_SCHEDULED\", \"PAID\"]")
             List<PerformanceStatus> statuses,
-            @Schema(description = "상태별 건수 — 두 키가 항상 있다(0 포함) · 합 = count · 지급 완료에는 분배 실패 포함",
+            @Schema(description = "상태별 건수 — 두 키가 항상 있다(0 포함) · 합 = count · 지급 완료에는 지급 실패 포함",
                     example = "{\"PAYOUT_SCHEDULED\": 1, \"PAID\": 1}")
             Map<PerformanceStatus, Long> breakdown) {
     }
@@ -401,7 +401,7 @@ public final class SellerPerformanceDto {
     @Schema(name = "SellerPerformanceSettlementLink", description = "⑥ 정산 연결 — 정산 관리(13)의 값 그대로 · 이 화면은 계산하지 않는다")
     public record SettlementLink(
             @Schema(description = "정산 ID — [정산 상세 보기]", example = "26") Long settlementId,
-            @Schema(description = "성과 상태(분배 실패는 PAID)", example = "PAID") PerformanceStatus status,
+            @Schema(description = "성과 상태(지급 실패는 PAID)", example = "PAID") PerformanceStatus status,
             @Schema(description = "상태 라벨", example = "지급 완료") String statusLabel,
             @Schema(description = "배지 톤", example = "SUCCESS") PerformanceTone statusTone,
             @Schema(description = "정산 분해 — 파트너 정산 관리(13) 상세의 분해 그대로 · 0원 행 숨김은 FE") SellerSettlementDto.Breakdown breakdown,

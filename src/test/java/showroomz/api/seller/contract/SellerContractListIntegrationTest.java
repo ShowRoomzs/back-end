@@ -2,7 +2,9 @@ package showroomz.api.seller.contract;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.ResultActions;
 import showroomz.domain.contract.entity.Contract;
 import showroomz.domain.contract.type.ContractStatus;
@@ -29,6 +31,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @DisplayName("[통합] 파트너센터 계약 목록·요약")
 class SellerContractListIntegrationTest extends SellerContractTestSupport {
+
+    @Autowired
+    private JdbcTemplate jdbc;
 
     @Test
     @DisplayName("탭은 6개지만 행의 status는 10종 그대로다 — 묶음은 필터일 뿐이다")
@@ -247,6 +252,51 @@ class SellerContractListIntegrationTest extends SellerContractTestSupport {
                 .andExpect(jsonPath("$.content[0].startAt").doesNotExist())
                 .andExpect(jsonPath("$.content[0].contractNumber").doesNotExist())
                 .andExpect(jsonPath("$.content[0].createdAt").exists());
+    }
+
+    @Test
+    @DisplayName("[1226 AK-21] 다음 할 일 — 상태별 판정 · 내 서명이 필요한 건수 · 기한순(기한 없음은 뒤) · 상세의 이전 · 다음도 같은 순서")
+    void nextActionAndDeadlineSort() throws Exception {
+        LocalDateTime now = LocalDateTime.now().withNano(0);
+        long draft = seedInStatus(ContractStatus.DRAFT).getId();
+        seedInStatus(ContractStatus.REVIEW_PENDING);
+        seedInStatus(ContractStatus.REVIEW_REJECTED);
+        long sign = seedInStatus(ContractStatus.SIGNING).getId();
+        seedInStatus(ContractStatus.SIGNING, contract -> contract.updateSignatures(now.minusDays(1), null, now.minusDays(1)));
+        seedInStatus(ContractStatus.CONCLUSION_PENDING);
+        long feeDue = seedInStatus(ContractStatus.CONCLUDED).getId();
+        long feePassed = seedInStatus(ContractStatus.CONCLUDED).getId();
+        long feeNotReached = seedInStatus(ContractStatus.CONCLUDED).getId();
+        seedInStatus(ContractStatus.EXPIRED);
+        seedInStatus(ContractStatus.CANCELED);
+        // 지급 시점 = 계약 체결 — 오늘 도달(기한 남음) · 60일 전 도달(기한 지남) · 게시물 등록 전(미도달).
+        jdbc.update("UPDATE contract SET fixed_fee_trigger = 'CONTRACT_SIGNED', established_at = ? WHERE contract_id = ?", now, feeDue);
+        jdbc.update("UPDATE contract SET fixed_fee_trigger = 'CONTRACT_SIGNED', established_at = ? WHERE contract_id = ?",
+                now.minusDays(60), feePassed);
+        jdbc.update("UPDATE contract SET signature_deadline_at = ? WHERE contract_id = ?", now.plusDays(2), sign);
+
+        var rows = objectMapper.readTree(list("sort", "DEADLINE_ASC").andReturn().getResponse().getContentAsString()).get("content");
+        java.util.Map<Long, String> types = new java.util.HashMap<>();
+        java.util.Set<String> all = new java.util.HashSet<>();
+        rows.forEach(row -> {
+            types.put(row.get("contractId").asLong(), row.at("/nextAction/type").asText());
+            all.add(row.at("/nextAction/type").asText());
+            boolean warning = java.util.Set.of("SIGN", "FIX_AND_RESUBMIT").contains(row.at("/nextAction/type").asText());
+            org.assertj.core.api.Assertions.assertThat(row.at("/nextAction/tone").asText()).isEqualTo(warning ? "WARNING" : "NEUTRAL");
+        });
+        org.assertj.core.api.Assertions.assertThat(all).containsExactlyInAnyOrder("CONTINUE_DRAFT", "WAIT_REVIEW", "FIX_AND_RESUBMIT",
+                "SIGN", "MY_SIGNED", "BOTH_SIGNED", "FIXED_FEE_DUE", "SIGNED", "PASSED", "NONE");
+        org.assertj.core.api.Assertions.assertThat(types).containsEntry(draft, "CONTINUE_DRAFT").containsEntry(feeDue, "FIXED_FEE_DUE")
+                .containsEntry(feePassed, "SIGNED").containsEntry(feeNotReached, "SIGNED");
+        org.assertj.core.api.Assertions.assertThat(rows.get(0).get("contractId").asLong()).isEqualTo(sign);
+        org.assertj.core.api.Assertions.assertThat(rows.get(1).get("contractId").asLong()).isEqualTo(feeDue);
+        org.assertj.core.api.Assertions.assertThat(rows.get(2).at("/nextAction/deadlineAt").isNull()).isTrue();
+
+        list("sort", "DEADLINE_ASC", "size", "1", "page", "2").andExpect(jsonPath("$.content[0].contractId").value(feeDue))
+                .andExpect(jsonPath("$.pageInfo.totalResults").value(11));
+        mockMvc.perform(get(CONTRACTS + "/" + feeDue).param("sort", "DEADLINE_ASC").header(HttpHeaders.AUTHORIZATION, brandToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.navigation.prevContractId").value(sign));
+        summary().andExpect(jsonPath("$.mySignatureRequiredCount").value(1));
     }
 
     // ------------------------------------------------------------------ 요청 헬퍼

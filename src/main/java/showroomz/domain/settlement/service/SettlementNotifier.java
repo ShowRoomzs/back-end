@@ -25,7 +25,7 @@ import java.time.LocalDate;
  * 정산 알림 — <b>훅 자리만 두고 발송은 스텁</b>이다(44 어드민 설계서 · 이슈 스레드 설계서 8-2). {@code GroupBuyNotifier}와 같다.
  *
  * <p>채널(메일 / 웹 알림센터)이 정해지지 않았다. 정산 · 조정 이벤트를 전부 이 클래스 하나에 두고 호출 지점만 박는다 — 채널이
- * 정해지면 이 클래스 안쪽만 채운다. 운영자에게 보내는 것은 조치가 필요한 사건(분배 실패 · 세금계산서 대조 대기)뿐이다.
+ * 정해지면 이 클래스 안쪽만 채운다. 운영자에게 보내는 것은 조치가 필요한 사건(지급 실패 · 세금계산서 대조 대기)뿐이다.
  */
 @Slf4j
 @Component
@@ -128,13 +128,17 @@ public class SettlementNotifier {
         });
     }
 
-    /** 분배 실패 — 운영자(재분배 M3). 브랜드 몫이면 브랜드에게도 「정산금을 지급하지 못했어요」(1220 Y-23). */
+    /** 지급 실패 — 운영자(재지급 M3)와 그 몫의 수취자에게 「정산금을 지급하지 못했어요」(브랜드 1220 Y-23 · 인플루언서 AI-3). */
     @Transactional(readOnly = true)
     public void payoutFailed(Long settlementId, SettlementPayee payee) {
         stub("ADMIN", "PAYOUT_FAILED:" + payee.name(), settlementId);
         if (payee == SettlementPayee.BRAND) {
             load(settlementId, s -> toBrand(s, NotificationType.SETTLEMENT_PAYOUT_FAILED, "정산금을 지급하지 못했어요", null,
                     "정산 계좌를 확인해 주세요"));
+        } else if (payee == SettlementPayee.CREATOR) {
+            load(settlementId, s -> toCreator(s, NotificationType.SETTLEMENT_PAYOUT_FAILED,
+                    NotificationActorType.PLATFORM, null,
+                    title(s) + " 공구 정산금을 지급하지 못했어요 · 정산 계좌를 확인해 주세요"));
         }
     }
 

@@ -126,7 +126,7 @@ public class CreatorBasicInfoDto {
         private LocalDateTime rejectedAt;
         @Schema(example = "SETTLEMENT_IN_PROGRESS")
         private String reasonCode;
-        @Schema(example = "미정산 남음")
+        @Schema(example = "지급이 끝나지 않은 정산 남음")
         private String reasonLabel;
         @Schema(description = "운영자가 남긴 안내", nullable = true)
         private String note;
@@ -210,14 +210,12 @@ public class CreatorBasicInfoDto {
         private String value;
         @Schema(example = "일반과세자", nullable = true)
         private String label;
-        @Schema(description = "PENDING(운영팀 확인 전) · VERIFIED · REJECTED", example = "VERIFIED", nullable = true)
+        @Schema(description = "PENDING(운영팀 확인 전) · VERIFIED", example = "VERIFIED", nullable = true)
         private String status;
         @Schema(example = "확인 완료", nullable = true)
         private String statusLabel;
         @Schema(description = "운영팀 확인 시각", nullable = true)
         private LocalDateTime verifiedAt;
-        @Schema(description = "온보딩 값 반려 사유 — REJECTED 일 때만", nullable = true)
-        private String rejectNote;
         @Schema(description = "변경 요청 승인으로 적용 시작한 날(KST) — 그날 이후 확정되는 정산부터. 온보딩 값이면 null", nullable = true)
         private LocalDate effectiveFrom;
         @Schema(description = "증빙 방식 — TAX_INVOICE(세금계산서) · CASH_RECEIPT(현금영수증)", example = "TAX_INVOICE", nullable = true)
@@ -382,7 +380,7 @@ public class CreatorBasicInfoDto {
     public static class RejectReason {
         @Schema(example = "CLOSURE_NOT_CONFIRMED")
         private String code;
-        @Schema(example = "폐업 사실이 확인되지 않음 (비사업자 전환)")
+        @Schema(example = "폐업 사실이 확인되지 않음")
         private String label;
     }
 

@@ -102,12 +102,12 @@ class AdminCreatorIntegrationTest extends SettlementTestSupport {
                 .andExpect(jsonPath("$.status").value("ACTIVE"))
                 .andExpect(jsonPath("$.statusTone").value("SUCCESS"))
                 .andExpect(jsonPath("$.identity.unmasked").value(false))
-                .andExpect(jsonPath("$.identity.name").value("김*민"))
+                .andExpect(jsonPath("$.identity.name").value("김지민"))
                 .andExpect(jsonPath("$.identity.birthday").value("1994.**.**"))
-                .andExpect(jsonPath("$.identity.phone").value("010-****-8842"))
+                .andExpect(jsonPath("$.identity.phone").value("010-3391-8842"))
                 .andExpect(jsonPath("$.identity.carrier").value(nullValue()))
                 .andExpect(jsonPath("$.settlementAccount.accountNumber").value("333*****8842"))
-                .andExpect(jsonPath("$.settlementAccount.accountHolder").value("김*민"))
+                .andExpect(jsonPath("$.settlementAccount.accountHolder").value("김지민"))
                 .andExpect(jsonPath("$.business.businessType").value("INDIVIDUAL"))
                 .andExpect(jsonPath("$.business.withholdingType").value("WITHHOLDING_3_3"))
                 .andExpect(jsonPath("$.unmask.allowed").value(true))
@@ -139,7 +139,7 @@ class AdminCreatorIntegrationTest extends SettlementTestSupport {
         adminGet(base).andExpect(jsonPath("$.identity.unmasked").value(true));
         mockMvc.perform(get(base).header(HttpHeaders.AUTHORIZATION, otherAdminToken))
                 .andExpect(jsonPath("$.identity.unmasked").value(false))
-                .andExpect(jsonPath("$.identity.name").value("김*민"));
+                .andExpect(jsonPath("$.identity.name").value("김지민"));
 
         mockMvc.perform(post(base + "/privacy-lock").header(HttpHeaders.AUTHORIZATION, adminToken))
                 .andExpect(status().isNoContent());
@@ -334,7 +334,7 @@ class AdminCreatorIntegrationTest extends SettlementTestSupport {
         assertThat(withdrawn.getStatus()).isEqualTo(CreatorStatus.WITHDRAWN);
         assertThat(withdrawn.getRealName()).isNull();
         assertThat(withdrawn.getAccountNumber()).isNull();
-        assertThat(withdrawn.getBusinessEmail()).isEqualTo("jimin-biz@showroomz.test");
+        assertThat(withdrawn.getBusinessEmail()).isNull();   // 업무 이메일도 파기(1226 AF-1)
         assertThat(connectionRepository.findById(connection.getId()).orElseThrow().getStatus())
                 .isEqualTo(ConnectionStatus.DISCONNECTED);
         assertThat(messageThreadRepository.findById(pairThreadId).orElseThrow().getStatus()).isEqualTo(ThreadStatus.DORMANT);
@@ -421,8 +421,7 @@ class AdminCreatorIntegrationTest extends SettlementTestSupport {
     void reasonOptionsSuspensionTermPreview() throws Exception {
         var term = json(adminGet(CREATORS + "reason-options").andExpect(status().isOk())).get("suspensionTerm");
         assertThat(term.get("appealBusinessDays").asInt()).isEqualTo(3);
-        assertThat(term.path("appealReviewBusinessDays").isNull() || term.path("appealReviewBusinessDays").isMissingNode())
-                .isTrue();
+        assertThat(term.has("appealReviewBusinessDays")).isFalse();
         String preview = term.get("appealDeadlineAt").asText();
         assertThat(preview).contains("T23:59:59");
 

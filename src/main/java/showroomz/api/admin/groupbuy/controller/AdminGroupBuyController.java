@@ -1,5 +1,6 @@
 package showroomz.api.admin.groupbuy.controller;
 
+import showroomz.domain.groupbuy.type.AdminGroupBuyQueue;
 import io.swagger.v3.oas.annotations.Hidden;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -37,9 +38,11 @@ public class AdminGroupBuyController implements AdminGroupBuyControllerDocs {
             @RequestParam(value = "tab", required = false) AdminGroupBuyTab tab,
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "marketId", required = false) Long marketId,
+            @RequestParam(value = "creatorId", required = false) Long creatorId,
+            @RequestParam(value = "queue", required = false) AdminGroupBuyQueue queue,
             @RequestParam(value = "sort", required = false) AdminGroupBuySortType sort,
             @ModelAttribute PagingRequest pagingRequest) {
-        return ResponseEntity.ok(queryService.getGroupBuys(tab, keyword, marketId, sort, pagingRequest));
+        return ResponseEntity.ok(queryService.getGroupBuys(tab, keyword, marketId, creatorId, queue, sort, pagingRequest));
     }
 
     @Override
@@ -62,8 +65,10 @@ public class AdminGroupBuyController implements AdminGroupBuyControllerDocs {
             @RequestParam(value = "tab", required = false) AdminGroupBuyTab tab,
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "marketId", required = false) Long marketId,
+            @RequestParam(value = "creatorId", required = false) Long creatorId,
+            @RequestParam(value = "queue", required = false) AdminGroupBuyQueue queue,
             @RequestParam(value = "sort", required = false) AdminGroupBuySortType sort) {
-        return ResponseEntity.ok(queryService.getGroupBuy(groupBuyId, tab, keyword, marketId, sort));
+        return ResponseEntity.ok(queryService.getGroupBuy(groupBuyId, tab, keyword, marketId, creatorId, queue, sort));
     }
 
     @Override
@@ -114,6 +119,14 @@ public class AdminGroupBuyController implements AdminGroupBuyControllerDocs {
             @PathVariable Long groupBuyId, @Valid @RequestBody AdminGroupBuyDto.PostUnhideRequest request,
             @AuthenticationPrincipal UserPrincipal principal) {
         return ResponseEntity.ok(commandService.unhidePost(groupBuyId, requireOperatorId(principal), request));
+    }
+
+    @Override
+    @PostMapping("/{groupBuyId}/post/keep-hidden")
+    public ResponseEntity<AdminGroupBuyDto.ActionResponse> keepPostHidden(
+            @PathVariable Long groupBuyId, @Valid @RequestBody AdminGroupBuyDto.PostKeepHiddenRequest request,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.ok(commandService.keepPostHidden(groupBuyId, requireOperatorId(principal), request));
     }
 
     @Override

@@ -1,5 +1,8 @@
 package showroomz.api.creator.groupbuy.service;
 
+import showroomz.domain.groupbuy.service.GroupBuyPostDeadline;
+import showroomz.api.creator.groupbuy.dto.CreatorGroupBuyDetailResponse.WithdrawnSuspension;
+import showroomz.domain.groupbuy.type.AdminSuspensionStatus;
 import showroomz.api.common.sanction.SanctionHoldView;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -68,8 +71,11 @@ public class CreatorGroupBuyDetailAssembler {
     private final GroupBuyThreadGateway threadGateway;
     private final CreatorGroupBuyPermissionPolicy permissionPolicy;
     private final BusinessCalendar businessCalendar;
+    private final GroupBuyPostDeadline postDeadline;
     private final GroupBuyProperties properties;
     private final showroomz.domain.connection.service.OperatorChannelService operatorChannelService;
+    private final showroomz.domain.groupbuy.repository.GroupBuyPostRevisionRepository postRevisionRepository;
+    private final showroomz.domain.common.AdminDuePolicy duePolicy;
 
     public CreatorGroupBuyDetailResponse assemble(GroupBuy groupBuy, Navigation navigation) {
         LocalDateTime now = LocalDateTime.now();
@@ -97,6 +103,7 @@ public class CreatorGroupBuyDetailAssembler {
                 extension(groupBuy, facts.extension()),
                 facts.pendingChangeRequest().map(this::activeRequest).orElse(null),
                 adminSuspension(groupBuy, facts, now),
+                withdrawnSuspension(groupBuy, facts),
                 closure(groupBuy, facts),
                 settlement(groupBuy, contract),
                 afterEnd(groupBuy, contract, facts),
@@ -204,8 +211,7 @@ public class CreatorGroupBuyDetailAssembler {
                         reviewState, reviewState == GateState.DONE ? post.getReviewedAt() : null));
 
         int sla = properties.getOpenReview().getSlaBusinessDays();
-        // 승인이 시작일 전날까지 나야 한다 — 제출 후 SLA 영업일 안에 끝나는 가장 늦은 제출일(31 설계 4-4).
-        LocalDate deadline = businessCalendar.latestStartToFinishBefore(KstDates.toKstDate(groupBuy.getStartAt()), sla);
+        LocalDate deadline = postDeadline.dateOf(groupBuy);
         boolean overdue = !myPostDone && KstDates.today(now).isAfter(deadline);
         return new Readiness(gates, deadline, overdue, sla);
     }
@@ -232,10 +238,13 @@ public class CreatorGroupBuyDetailAssembler {
         Rejection rejection = post.getReviewStatus() == GroupBuyPostReviewStatus.REJECTED
                 ? new Rejection(post.getRejectReasonCode(), post.getRejectReasonDetail(), post.getReviewedAt())
                 : null;
+        LocalDateTime fixedAt = !terminal && post.isHidden() && post.isFixPending(postRevisionRepository.findLastRevisionNo(post.getPostId()))
+                ? post.getLastEditedAt() : null;
         Hidden hidden = !terminal && post.isHidden()
                 ? new Hidden(post.getHiddenReasonCode(), post.getHiddenReasonDetail(), post.getHiddenAt(),
                         GroupBuy.daysInclusive(post.getHiddenAt(), now),
-                        operatorChannelService.findCreatorChannelThreadId(groupBuy.getCreator()).orElse(null))
+                        operatorChannelService.findCreatorChannelThreadId(groupBuy.getCreator()).orElse(null),
+                        fixedAt, duePolicy.reviewDueAt(fixedAt))
                 : null;
         return new Post(
                 status,
@@ -275,8 +284,11 @@ public class CreatorGroupBuyDetailAssembler {
         Long ordersSinceHidden = facts.isPostHidden() && groupBuy.getStatus().isSelling()
                 ? salesReader.countOrdersSince(groupBuy.getId(), facts.post().getHiddenAt()).orElse(null)
                 : null;
+        Map<Long, ContractItem> itemsByProduct = itemsByProduct(groupBuy.getContract());
         List<ItemQuantity> quantities = sales.itemQuantities().stream()
-                .map(quantity -> new ItemQuantity(quantity.productId(), quantity.quantity()))
+                .map(quantity -> new ItemQuantity(quantity.productId(), quantity.quantity(),
+                        sales.amount(quantity.productId(), itemsByProduct),
+                        sales.rewardAmount(quantity.productId(), itemsByProduct)))
                 .toList();
         // B8 「구매확정 308건 · 환불 4건 반영」 — 파트너·어드민 orderClosure와 같은 포트 값이다(30-1 3절).
         return new Sales(basis, sales.orderCount(),
@@ -287,10 +299,13 @@ public class CreatorGroupBuyDetailAssembler {
 
     /** 주문 단가(공구가 + 옵션가)별 수량 × 개당 리워드의 합 — 파트너 KPI · 정산과 같은 계산이다. */
     private static long myReward(Contract contract, GroupBuySales sales) {
-        Map<Long, ContractItem> itemsByProduct = contract.getItems().stream()
+        return sales.rewardAmount(itemsByProduct(contract));
+    }
+
+    private static Map<Long, ContractItem> itemsByProduct(Contract contract) {
+        return contract.getItems().stream()
                 .filter(item -> item.getProductId() != null)
                 .collect(Collectors.toMap(ContractItem::getProductId, Function.identity(), (a, b) -> a));
-        return sales.rewardAmount(itemsByProduct);
     }
 
     private OrderClosure orderClosure(GroupBuy groupBuy, GroupBuyOrderClosure closure) {
@@ -375,6 +390,14 @@ public class CreatorGroupBuyDetailAssembler {
                 .orElse(null);
     }
 
+    private static WithdrawnSuspension withdrawnSuspension(GroupBuy groupBuy, GroupBuyFacts facts) {
+        return groupBuy.getStatus().isTerminal() ? null : facts.adminSuspensions().stream().findFirst()
+                .filter(latest -> latest.getStatus() == AdminSuspensionStatus.WITHDRAWN)
+                .map(latest -> new WithdrawnSuspension(latest.getReasonClause(), latest.getNoticedAt(),
+                        latest.getWithdrawnAt(), latest.getWithdrawDetail()))
+                .orElse(null);
+    }
+
     private Closure closure(GroupBuy groupBuy, GroupBuyFacts facts) {
         if (!groupBuy.getStatus().isTerminal()) {
             return null;
@@ -398,7 +421,8 @@ public class CreatorGroupBuyDetailAssembler {
                 suspension.getKind(),
                 suspension.getReasonClause(),
                 suspension.getEmergencyReason(),
-                suspension.getNoticeBody());
+                suspension.getNoticeBody(),
+                suspension.getExecutionNote());
         return new Closure(
                 groupBuy.getCloseType(),
                 groupBuy.getEndedAt(),

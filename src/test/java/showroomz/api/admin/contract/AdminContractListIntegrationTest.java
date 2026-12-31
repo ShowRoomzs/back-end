@@ -103,7 +103,7 @@ class AdminContractListIntegrationTest extends AdminContractTestSupport {
             summary().andExpect(status().isOk())
                     .andExpect(jsonPath("$.queues.REVIEW").value(2))
                     .andExpect(jsonPath("$.queues.CONCLUSION").value(1))
-                    .andExpect(jsonPath("$.queues.EXPIRY").value(1))
+                    .andExpect(jsonPath("$.queues.SIGNATURE").value(1))
                     .andExpect(jsonPath("$.queues.RESEND").value(1))
                     .andExpect(jsonPath("$.actionRequiredCount").value(4))
                     .andExpect(jsonPath("$.tabCounts.ALL").value(10))
@@ -190,8 +190,8 @@ class AdminContractListIntegrationTest extends AdminContractTestSupport {
             list("queue", "REVIEW").andExpect(jsonPath("$.content[*].title",
                     contains("가을 앰플 신제품 공구", "겨울 리페어 크림 공구")));
             list("queue", "CONCLUSION").andExpect(jsonPath("$.content[*].title", contains("데일리 토너 공구")));
-            // 「만료 확인」은 상태가 아니라 조건이다 — 기한 경과한 서명 진행중만. 기한 전 서명 진행중은 빠진다.
-            list("queue", "EXPIRY").andExpect(jsonPath("$.content[*].title", contains("수분 크림 겨울 공구")))
+            // 「서명 확인」은 상태가 아니라 조건이다 — 서명 기한 24시간 전부터(지난 것 포함). 기한이 남은 서명 진행중은 빠진다.
+            list("queue", "SIGNATURE").andExpect(jsonPath("$.content[*].title", contains("수분 크림 겨울 공구")))
                     .andExpect(jsonPath("$.content[0].status").value("SIGNING"));
             // 처리된 요청만 있는 계약은 큐에 없다.
             list("queue", "RESEND").andExpect(jsonPath("$.content[*].title", contains("여름 수분 세럼 공구")));
@@ -245,7 +245,7 @@ class AdminContractListIntegrationTest extends AdminContractTestSupport {
     }
 
     @Test
-    @DisplayName("큐별 정렬: 체결 처리 대기는 기준 시각 오래된순, 만료 확인은 기한 오래된순, 재발송은 가장 오래된 미처리 요청순")
+    @DisplayName("큐별 정렬: 체결 처리 대기는 기준 시각 오래된순, 서명 확인은 기한 오래된순, 재발송은 가장 오래된 미처리 요청순")
     void queuesHaveTheirOwnOrdering() throws Exception {
         Contract laterAsOf = seed(ContractStatus.CONCLUSION_PENDING, s -> s.title("나중 확인").asOf(now.minusHours(1)));
         Contract earlierAsOf = seed(ContractStatus.CONCLUSION_PENDING, s -> s.title("먼저 확인").asOf(now.minusHours(5)));
@@ -254,7 +254,7 @@ class AdminContractListIntegrationTest extends AdminContractTestSupport {
 
         Contract recentDeadline = seed(ContractStatus.SIGNING, s -> s.title("어제 마감").sentAt(now.minusDays(10)).deadlineAt(now.minusDays(1)));
         Contract oldDeadline = seed(ContractStatus.SIGNING, s -> s.title("열흘 전 마감").sentAt(now.minusDays(20)).deadlineAt(now.minusDays(10)));
-        list("queue", "EXPIRY").andExpect(jsonPath("$.content[*].contractId",
+        list("queue", "SIGNATURE").andExpect(jsonPath("$.content[*].contractId",
                 contains(oldDeadline.getId().intValue(), recentDeadline.getId().intValue())));
 
         Contract newer = seed(ContractStatus.SIGNING, s -> s.title("방금 요청"));

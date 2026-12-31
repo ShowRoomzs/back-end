@@ -129,6 +129,12 @@ public class AdminProductDto {
         @Schema(description = "재고 수량 (옵션 재고 합계)", example = "100")
         private Integer stock;
 
+        @Schema(description = "재검토 기한 — 브랜드가 마지막으로 고친 날 + 7일(그날 23:59:59). 재검토 대기가 아니면 null", example = "2026-12-29T23:59:59", nullable = true)
+        private java.time.LocalDateTime reviewDueAt;
+
+        @Schema(description = "재검토 기한이 지났는가", example = "false")
+        private boolean reviewOverdue;
+
         @Schema(description = "브랜드가 삭제한 시각 — 값이 있으면 「삭제됨」으로 표시하고 진열 상태를 바꿀 수 없다. 삭제 전이면 null",
                 example = "2026-12-22T01:00:00Z", nullable = true)
         private String deletedAt;
@@ -164,6 +170,22 @@ public class AdminProductDto {
 
         @Schema(description = "응답 메시지", example = "상품 추천 상태가 성공적으로 변경되었습니다.")
         private String message;
+    }
+
+    @Getter
+    @Setter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Schema(description = "재검토 뒤 미진열 유지 요청")
+    public static class KeepHiddenRequest {
+        @NotNull(message = "미진열 사유는 필수입니다.")
+        @Schema(description = "미진열 사유", example = "PRODUCT_NOTICE_ERROR",
+                allowableValues = {"PRODUCT_NOTICE_ERROR", "AD_DISPLAY_VIOLATION", "OTHER"})
+        private ProductHideReasonType hideReasonType;
+
+        @jakarta.validation.constraints.Size(max = 500, message = "상세 사유는 500자까지 입력할 수 있습니다.")
+        @Schema(description = "브랜드에게 보낼 상세 사유(기타면 필수)", example = "성분 표기가 아직 빠져 있어요", nullable = true)
+        private String hideDetail;
     }
 
     @Getter

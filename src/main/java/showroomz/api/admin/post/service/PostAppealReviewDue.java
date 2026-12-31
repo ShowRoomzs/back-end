@@ -25,8 +25,8 @@ public class PostAppealReviewDue {
         if (submittedAt == null) {
             return null;
         }
-        // 접수한 한국 날짜 + N영업일, 접수와 같은 한국 시각(58 계획 3-3)
-        return KstDates.at(businessCalendar.addBusinessDays(KstDates.toKstDate(submittedAt),
-                postProperties.getAppealReviewBusinessDays()), KstDates.toKst(submittedAt).toLocalTime());
+        // 접수한 한국 날짜 + N영업일, 그날의 끝 23:59:59(1226 AJ-16)
+        return KstDates.endOfDay(businessCalendar.addBusinessDays(KstDates.toKstDate(submittedAt),
+                postProperties.getAppealReviewBusinessDays()));
     }
 }

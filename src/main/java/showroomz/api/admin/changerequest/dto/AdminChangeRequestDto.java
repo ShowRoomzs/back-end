@@ -47,7 +47,7 @@ public class AdminChangeRequestDto {
         @Schema(description = "요청 유형 — BUSINESS_INFO · SETTLEMENT_ACCOUNT · TO_BUSINESS · TO_INDIVIDUAL · CREATOR_ACCOUNT(1021 기-22)",
                 example = "BUSINESS_INFO")
         private ChangeRequestType type;
-        @Schema(description = "요청 유형 라벨 — 「계좌 변경 (인플루언서)」 등", example = "사업자 정보")
+        @Schema(description = "요청 유형 라벨 — 사업자 정보 변경 · 정산 계좌 변경 · 개인사업자로 변경 · 비사업자로 변경 · 과세유형 변경", example = "사업자 정보 변경")
         private String typeLabel;
         @Schema(description = "요청 시각", example = "2026-08-07T10:00:00")
         private LocalDateTime requestedAt;
@@ -55,8 +55,12 @@ public class AdminChangeRequestDto {
         private LocalDateTime processedAt;
         @Schema(description = "< 24h → 18h · >= 24h → 2일 3h · 처리 완료 건은 null", example = "2일 6h")
         private String elapsedText;
-        @Schema(description = "PENDING && 경과 > 48h", example = "true")
+        @Schema(description = "`overdue`와 같은 값 — 아직 다시 만들지 않은 화면용", example = "true")
         private boolean slaExceeded;
+        @Schema(description = "검토 기한 — 요청 + 3영업일 23:59:59. 처리한 요청은 null", example = "2026-08-12T23:59:59", nullable = true)
+        private LocalDateTime dueAt;
+        @Schema(description = "검토 대기인데 기한이 지났는가", example = "false")
+        private boolean overdue;
         @Schema(description = "상태", example = "PENDING")
         private ChangeRequestStatus status;
     }
@@ -83,7 +87,34 @@ public class AdminChangeRequestDto {
     public static class ListResponse {
         private List<ListItem> content;
         private PaginationInfo pageInfo;
+        @Schema(description = "탭 건수 — 검색어와 요청자(requesterType)를 반영한다")
         private StatusCounts statusCounts;
+        @Schema(description = "지금 탭의 요청자별 건수 — 검색어를 반영한다")
+        private RequesterCounts requesterCounts;
+    }
+
+    @Getter
+    @Builder
+    @Schema(name = "AdminChangeRequestRequesterCounts", description = "목록 위 브랜드 · 인플루언서 나눠 보기(1226 AF-23)")
+    public static class RequesterCounts {
+        @Schema(example = "4")
+        private long all;
+        @Schema(example = "3")
+        private long brand;
+        @Schema(example = "1")
+        private long creator;
+    }
+
+    @Getter
+    @Builder
+    @Schema(name = "AdminChangeRequestOtherPending", description = "같은 회원의 다른 검토 대기 요청(1226 AF-23)")
+    public static class OtherPendingRequest {
+        @Schema(example = "15")
+        private Long requestId;
+        @Schema(example = "SETTLEMENT_ACCOUNT")
+        private ChangeRequestType type;
+        @Schema(example = "정산 계좌 변경")
+        private String typeLabel;
     }
 
     @Getter
@@ -185,11 +216,11 @@ public class AdminChangeRequestDto {
     public static class ApprovalImpact {
         @Schema(description = "적용 시점 — 정산 확정일에 승인된 값 스냅샷(12-10 2-3)이라 「승인 뒤 확정되는 정산부터」 · 확정 전 정산도 포함", example = "NEXT_CONFIRMATION")
         private String appliesFrom;
-        @Schema(example = "WITHHOLDING_3_3")
+        @Schema(description = "사업자 구분 변경만 — 과세유형 변경은 null", example = "WITHHOLDING_3_3", nullable = true)
         private String payoutMethodBefore;
         @Schema(example = "TAX_INVOICE")
         private String payoutMethodAfter;
-        @Schema(description = "기존 구분으로 끝나는 정산 — 이미 확정됐고 지급 완료가 아닌 것(확정 전 정산은 새 구분으로 확정된다)")
+        @Schema(description = "기존 구분으로 끝나는 정산 — 이미 확정됐고 인플루언서에게 아직 지급하지 않은 것(확정 전 정산은 새 구분으로 확정된다)")
         private List<RetainedSettlement> retainedSettlements;
         @Schema(description = "승인 후 정산 계좌 변경 필요 — 상호 명의 계좌를 받기 전(§55 B-9)에는 항상 false")
         private boolean accountChangeRequired;
@@ -234,10 +265,16 @@ public class AdminChangeRequestDto {
         private Long marketId;
         @Schema(example = "BUSINESS_INFO")
         private ChangeRequestType type;
+        @Schema(example = "사업자 정보 변경")
+        private String typeLabel;
         @Schema(example = "PENDING")
         private ChangeRequestStatus status;
         @Schema(example = "true")
         private boolean slaExceeded;
+        @Schema(description = "검토 기한 — 요청 + 3영업일 23:59:59. 처리한 요청은 null", example = "2026-08-12T23:59:59", nullable = true)
+        private LocalDateTime dueAt;
+        @Schema(description = "검토 대기인데 기한이 지났는가", example = "false")
+        private boolean overdue;
         @Schema(example = "2026-08-07T10:00:00")
         private LocalDateTime requestedAt;
         private LocalDateTime processedAt;
@@ -249,7 +286,12 @@ public class AdminChangeRequestDto {
         private String reason;
         private List<DiffRow> diff;
         private List<String> changedFieldLabels;
+        @Schema(description = "첫 번째 증빙 — `evidences[0]`과 같다")
         private Evidence evidence;
+        @Schema(description = "제출 서류 전부 — 간이과세자 → 일반과세자 요청은 사업자등록증 · 통신판매업 신고증 2개일 수 있다")
+        private List<Evidence> evidences;
+        @Schema(description = "같은 회원의 다른 검토 대기 요청 — 없으면 빈 배열")
+        private List<OtherPendingRequest> otherPendingRequests;
         private List<ReferenceItem> referenceItems;
         private HolderCheck holderCheck;
         @Schema(description = "인플루언서 건만 — 서류와 대조할 값(C5b)", nullable = true)

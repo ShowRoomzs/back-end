@@ -1,5 +1,8 @@
 package showroomz.api.creator.showroom.service;
 
+import java.time.LocalDateTime;
+import showroomz.domain.member.creator.type.CreatorAdminEventType;
+import showroomz.domain.member.creator.service.CreatorAdminHistoryRecorder;
 import showroomz.domain.member.creator.type.CreatorBlockedAction;
 import showroomz.domain.member.creator.service.CreatorSanctionGuard;
 import lombok.RequiredArgsConstructor;
@@ -33,6 +36,7 @@ public class CreatorShowroomService {
     private static final String REQUIRED_URL_SCHEME = "https";
 
     private final CreatorRepository creatorRepository;
+    private final CreatorAdminHistoryRecorder histories;
     private final CreatorSanctionGuard sanctionGuard;
 
     @Value("${app.base-url:https://showroomz.co.kr}")
@@ -70,7 +74,11 @@ public class CreatorShowroomService {
         validateIntroduction(introduction);
         validateInstagramUrl(instagramUrl);
 
+        boolean instagramChanged = !java.util.Objects.equals(trimToNull(creator.getInstagramUrl()), instagramUrl);
         creator.updateShowroomProfile(showroomName, introduction, instagramUrl);
+        if (instagramChanged) {
+            histories.byCreator(creator.getId(), CreatorAdminEventType.INSTAGRAM_URL_CHANGED, null, null, null, LocalDateTime.now());
+        }
         creator.changeProfileImage(profileImageUrl);
 
         return ShowroomProfileResponse.of(creator, buildShowroomUrl(creator));

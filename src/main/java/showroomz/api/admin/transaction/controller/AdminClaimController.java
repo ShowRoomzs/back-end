@@ -23,6 +23,8 @@ import showroomz.domain.order.type.ClaimTab;
 import showroomz.domain.order.type.ClaimType;
 import showroomz.global.dto.PageResponse;
 import showroomz.global.dto.PagingRequest;
+import showroomz.global.privacy.PrivacyAccess;
+import showroomz.global.privacy.PrivacyTarget;
 
 import java.time.LocalDate;
 import java.util.Set;
@@ -30,6 +32,7 @@ import java.util.Set;
 @RestController
 @RequestMapping("/v1/admin/claims")
 @RequiredArgsConstructor
+@PrivacyAccess(value = PrivacyTarget.CLAIM, id = "claimId")
 public class AdminClaimController implements AdminClaimControllerDocs {
 
     private final AdminClaimService claimService;

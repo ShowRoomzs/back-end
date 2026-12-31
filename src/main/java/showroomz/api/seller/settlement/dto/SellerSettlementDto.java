@@ -188,7 +188,7 @@ public final class SellerSettlementDto {
             @Schema(example = "우리") String label,
             long amount,
             @Schema(description = "「리워드 548,000 − 원천징수 18,084(3.3%)」 · 플랫폼 「리워드 부가세」", nullable = true) String note,
-            @Schema(description = "수취자 상태 — 분배 실패는 누구 행이든 FAILED(「지급 실패 · 재지급 예정」)") PayoutStatus status,
+            @Schema(description = "수취자 상태 — 지급 실패는 누구 행이든 FAILED(「지급 실패 · 재지급 예정」)") PayoutStatus status,
             @Schema(example = "지급 예정") String statusLabel,
             @Schema(nullable = true) LocalDate dueDate,
             @Schema(nullable = true) LocalDateTime paidAt,
@@ -297,7 +297,7 @@ public final class SellerSettlementDto {
             @Schema(description = "정산 확인 중 ∧ 마감 전 ∧ 협의 없음") boolean canRequestAdjustment,
             @Schema(description = "조정 협의 차례 — MY_TURN · OPEN_FLOOR") boolean canRespondAdjustment,
             @Schema(description = "확정 후만") boolean canDownloadStatement,
-            @Schema(description = "브랜드 세금계산서 발행본 등록 후") boolean canDownloadTaxInvoice
+            @Schema(description = "수수료 세금계산서 발행본 등록 후") boolean canDownloadTaxInvoice
     ) {
     }
 }

@@ -45,9 +45,6 @@ public class MemberProperties {
          */
         private int userAppealDays = 7;
 
-        /** 소명 검토 N영업일 — 운영자 처리 기한 · 표시만. 미정이면 null(1021 기-02 [정책값 미정]). */
-        private Integer appealReviewBusinessDays;
-
         /** 정지 기간 종료 자동 해제 배치(매일 00:05 · 기동 시 1회). */
         private boolean autoReleaseEnabled = true;
 

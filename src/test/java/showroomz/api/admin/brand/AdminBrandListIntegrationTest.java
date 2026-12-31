@@ -88,7 +88,7 @@ class AdminBrandListIntegrationTest extends AdminBrandTestSupport {
     }
 
     @Test
-    @DisplayName("LS-05 정렬 — 기본은 가입 최신순(동률은 id 역순) · BRAND_NO 는 id 오름차순")
+    @DisplayName("LS-05 정렬 — 최근 가입 순(동률은 id 역순) · 할 일이 없으면 기본(확인할 일 먼저)도 같은 순서 · BRAND_NO 는 id 오름차순")
     void sorting() throws Exception {
         BrandFixture.Brand older = cleanBrand("가입이른");
         BrandFixture.Brand tieA = cleanBrand("동률A");
@@ -99,8 +99,10 @@ class AdminBrandListIntegrationTest extends AdminBrandTestSupport {
         jdbc.update("UPDATE seller SET created_at = ? WHERE seller_id = ?", base.minusDays(1), tieB.seller().getId());
         jdbc.update("UPDATE seller SET created_at = ? WHERE seller_id = ?", base.minusDays(10), brand.seller().getId());
 
-        assertThat(textsAt(json(adminGet(BRANDS)).path("content"), "brandName"))
-                .containsExactly("동률B", "동률A", "글로우랩", "가입이른");
+        for (String query : List.of("", "?sort=TODO_FIRST", "?sort=RECENT_JOINED")) {
+            assertThat(textsAt(json(adminGet(BRANDS + query)).path("content"), "brandName")).as(query)
+                    .containsExactly("동률B", "동률A", "글로우랩", "가입이른");
+        }
         assertThat(textsAt(json(adminGet(BRANDS + "?sort=BRAND_NO")).path("content"), "brandName"))
                 .containsExactly("글로우랩", "가입이른", "동률A", "동률B");
     }
@@ -133,7 +135,7 @@ class AdminBrandListIntegrationTest extends AdminBrandTestSupport {
     }
 
     @Test
-    @DisplayName("LS-08 · LS-10 · 55 M2 탈퇴 승인 대기 탭 — 건수는 서로 겹치지 않는다 · 요약은 검색어 범위 · 정지 중 신청도 대기 · 전체 탭 상단 고정 · "
+    @DisplayName("LS-08 · LS-10 · 55 M2 탈퇴 승인 대기 탭 — 건수는 서로 겹치지 않는다 · 요약은 검색어 범위 · 정지 중 신청도 대기 · 확인할 일 먼저라 상단 · "
             + "최장 대기 일수(대기 탭만)")
     void withdrawalPendingTab() throws Exception {
         BrandFixture.Brand a = cleanBrand("대기하나");
@@ -148,7 +150,7 @@ class AdminBrandListIntegrationTest extends AdminBrandTestSupport {
         assertThat(all.at("/summary/suspended").asLong()).isZero();
         assertThat(all.at("/summary/withdrawalPending").asLong()).isEqualTo(2);
         assertThat(all.at("/summary/longestPendingDays").isNull()).isTrue();
-        // 전체 탭은 대기 행이 맨 위 — 고정 행끼리는 가입 최신순
+        // 탈퇴 승인은 기한 있는 할 일이라 맨 위 — 기한이 이른 순
         assertThat(textsAt(all.path("content"), "listStatus")).containsExactly("WITHDRAWAL_PENDING", "WITHDRAWAL_PENDING", "ACTIVE");
         assertThat(textsAt(all.path("content"), "listStatusTone")).containsExactly("WARNING", "WARNING", "SUCCESS");
 

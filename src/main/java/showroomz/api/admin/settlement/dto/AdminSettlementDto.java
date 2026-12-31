@@ -27,7 +27,7 @@ import java.util.Map;
 
 /**
  * 어드민 정산 관리(07a · 07b) 응답 — 44 어드민 설계서 7절. 숫자는 정산 행의 스냅샷이고 파트너센터 · 스튜디오와 <b>같은 행</b>을 읽는다.
- * 어드민만 보는 값 — 계좌 전체 · 처리 이력 · 수취자 행 전량 · 재분배 횟수.
+ * 어드민만 보는 값 — 계좌 전체 · 처리 이력 · 수취자 행 전량 · 재지급 횟수.
  */
 public final class AdminSettlementDto {
 
@@ -41,9 +41,9 @@ public final class AdminSettlementDto {
     public record ListResponse<T>(
             List<T> content,
             PaginationInfo pageInfo,
-            @Schema(description = "합계 행 — 전체 탭만 · 지급 예정 · 지급 완료 · 분배 실패만 합산(정산 확인 중 · 조정 협의 제외)",
+            @Schema(description = "합계 행 — 전체 탭만 · 지급 예정 · 지급 완료 · 지급 실패만 합산(정산 확인 중 · 조정 협의 제외)",
                     nullable = true) Footer footer,
-            @Schema(description = "탭 툴바 — 조정 협의 · 분배 실패 · 증빙 · 현금영수증 미제출 · 차감 탭", nullable = true) Toolbar toolbar) {
+            @Schema(description = "탭 툴바 — 조정 협의 · 지급 실패 · 증빙 · 현금영수증 미제출 · 차감 탭", nullable = true) Toolbar toolbar) {
     }
 
     @Schema(name = "AdminSettlementListItem")
@@ -62,7 +62,7 @@ public final class AdminSettlementDto {
             long confirmedSalesAmount,
             long brandPayoutAmount,
             long creatorPayoutAmount,
-            @Schema(description = "어드민은 분배 실패(PAYOUT_FAILED)를 접지 않는다") SettlementStatus status,
+            @Schema(description = "어드민은 지급 실패(PAYOUT_FAILED)를 접지 않는다") SettlementStatus status,
             String statusLabel,
             SettlementTone statusTone,
             @Schema(description = "「일정」 열 — 상태별 다음 날짜", nullable = true) LocalDateTime scheduleAt,
@@ -81,19 +81,19 @@ public final class AdminSettlementDto {
     public record Toolbar(
             @Schema(description = "[조정 협의] 보류 합계 = 확정 거래액 합") Long heldAmount,
             @Schema(description = "[조정 협의] 가장 이른 합의 기한") LocalDateTime earliestDeadlineAt,
-            @Schema(description = "[분배 실패] 미지급 합계") Long undeliveredAmount,
-            @Schema(description = "[분배 실패] 실패 수취자 — 「인플루언서 2 · 브랜드 1」") String failedPayeeLabel,
-            @Schema(description = "[분배 실패] 최장 경과일") Long elapsedDays,
+            @Schema(description = "[지급 실패] 미지급 합계") Long undeliveredAmount,
+            @Schema(description = "[지급 실패] 실패 수취자 — 「인플루언서 2 · 브랜드 1」") String failedPayeeLabel,
+            @Schema(description = "[지급 실패] 최장 경과일") Long elapsedDays,
             @Schema(description = "[증빙 · 현금영수증 미제출 · 차감] 건수") Long count,
             @Schema(description = "[증빙] 운영자 조치 필요(확인 대기 + 발행 대기)") Long operatorActionCount,
             @Schema(description = "[증빙] 지급을 막는 문서 수") Long payoutBlockedCount,
             @Schema(description = "[차감] 미회수 건수") Long unrecoverableCount,
             @Schema(description = "[차감] 미회수 금액") Long unrecoverableAmount,
-            @Schema(description = "[분배 실패] 수취자별 실패 건수(통합 요청 C11) — failedPayeeLabel 의 구조값. 실패가 없는 수취자는 빠진다",
+            @Schema(description = "[지급 실패] 수취자별 실패 건수(통합 요청 C11) — failedPayeeLabel 의 구조값. 실패가 없는 수취자는 빠진다",
                     example = "{\"CREATOR\": 2, \"BRAND\": 1}") Map<SettlementPayee, Long> failedPayeeCounts,
             @Schema(description = "[증빙] 대조 대기 — 인플루언서 세금계산서 확인 대기(어-24 · operatorActionCount 의 한 부분)")
             Long verifyPendingCount,
-            @Schema(description = "[증빙] 발행 대기 — 브랜드 세금계산서 발행 대기(어-24 · operatorActionCount 의 나머지)")
+            @Schema(description = "[증빙] 발행 대기 — 수수료 세금계산서 발행 대기(어-24 · operatorActionCount 의 나머지)")
             Long issuePendingCount) {
     }
 
@@ -102,7 +102,7 @@ public final class AdminSettlementDto {
             @Schema(description = "탭 숫자 — ALL · REVIEWING · ADJUSTING · PAYOUT_FAILED · EVIDENCE · CASH_RECEIPT_OVERDUE · CLAWBACK",
                     example = "{\"ALL\": 12, \"REVIEWING\": 3, \"ADJUSTING\": 1, \"PAYOUT_FAILED\": 1, \"EVIDENCE\": 0, \"CASH_RECEIPT_OVERDUE\": 0, \"CLAWBACK\": 0}")
             Map<String, Long> tabCounts,
-            @Schema(description = "GNB 배지 = 운영자 조치만 — 분배 실패 + 차감 미회수 + 증빙 확인 대기 · 발행 대기. 조정 협의 · 주민번호 미등록 · 현금영수증 미제출은 세지 않는다",
+            @Schema(description = "GNB 배지 = 운영자 조치만 — 지급 실패 + 차감 미회수 + 증빙 확인 대기 · 발행 대기. 조정 협의 · 주민번호 미등록 · 현금영수증 미제출은 세지 않는다",
                     example = "1") long gnbBadge) {
     }
 
@@ -121,12 +121,29 @@ public final class AdminSettlementDto {
             @Schema(description = "차감 반영(D3) — 이 정산에서 회수한 이전 회차 환불(없으면 [])") List<AppliedClawback> clawbacksApplied,
             @Schema(description = "조정 내역(D4) — 없으면 null", nullable = true) Adjustment adjustment,
             @Schema(description = "3자 분배 — 확정 전(REVIEWING · ADJUSTING) null(「확정 후 표시」)", nullable = true) Payouts payouts,
+            @Schema(description = "계좌번호 마스킹 해제 상태(AF-2)") Unmask unmask,
             @Schema(description = "증빙 — 확정 시 생긴다(없으면 [])") List<TaxDocument> taxDocuments,
             @Schema(description = "고정 지급비 — 계약 읽기 전용 · 정산 대상 아님", nullable = true) FixedFee fixedFee,
             Items items,
             Rail rail,
             Actions actions,
             @Schema(description = "처리 이력 — 최신순") List<History> history) {
+    }
+
+    @Schema(name = "AdminSettlementUnmask", description = "계좌번호 [마스킹 해제] 상태 — 「해제됨 · 처리자 · 시각 · N 후 잠금」")
+    public record Unmask(@Schema(description = "해제 버튼 활성") boolean allowed, boolean unmasked, String operatorName,
+                         java.time.LocalDateTime unmaskedAt, java.time.LocalDateTime expiresAt, Long remainingSeconds) {
+
+        public static Unmask of(showroomz.api.admin.common.AdminPrivacySessions.View view) {
+            return new Unmask(view.allowed(), view.unmasked(), view.operatorName(), view.unmaskedAt(), view.expiresAt(),
+                    view.remainingSeconds());
+        }
+    }
+
+    @Schema(name = "AdminSettlementUnmaskRequest")
+    public record UnmaskRequest(
+            @jakarta.validation.constraints.NotNull
+            showroomz.domain.member.creator.type.CreatorPrivacyAccessReason reason) {
     }
 
     @Schema(name = "AdminSettlementOverview")
@@ -299,7 +316,7 @@ public final class AdminSettlementDto {
             @Schema(example = "벨라코스") String payeeName,
             long amount,
             @Schema(nullable = true) String bankName,
-            @Schema(description = "계좌 전체 — 어드민 기본정보 정책. 스냅샷(브랜드는 확정 시점 · 인플루언서는 지시 시점)이 있으면 그것, 없으면 회원 정보의 현재 계좌", nullable = true)
+            @Schema(description = "계좌 — 뒤 4자리만(AF-2) · [마스킹 해제] 중에는 전체. 스냅샷(브랜드는 확정 시점 · 인플루언서는 지시 시점)이 있으면 그것, 없으면 회원 정보의 현재 계좌", nullable = true)
             String accountNumber,
             @Schema(nullable = true) String accountHolder,
             @Schema(description = "SNAPSHOT(브랜드 확정 시점 · 인플루언서 지시 시점 스냅샷) · CURRENT_PROFILE(회원 정보 현재 값) · NONE", example = "SNAPSHOT")
@@ -314,7 +331,7 @@ public final class AdminSettlementDto {
             @Schema(nullable = true) String failCode,
             @Schema(nullable = true) String failReason,
             @Schema(nullable = true) String pgReference,
-            @Schema(description = "재분배 횟수") int attempt,
+            @Schema(description = "재지급 횟수") int attempt,
             @Schema(description = "지시한 PG — TOSS · INICIS(시뮬레이터는 null · 60 이니시스 전환 계획서 D-12)", nullable = true, example = "INICIS")
             String pgProvider,
             @Schema(description = "PG 지급일 — 「{날짜} 지급 예정」(이니시스는 예정일 전 영업일에 지시하고 이 날 송금)", nullable = true)
@@ -322,12 +339,12 @@ public final class AdminSettlementDto {
             @Schema(description = "같은 지급 묶음으로 나간 정산 수(이 정산 포함) — 이니시스는 수취자 · 지급일마다 합계 1건으로 보낸다. 묶음 실패는 이 정산들을 "
                     + "함께 실패시킨다(60 이니시스 전환 계획서 6절). 묶음이 없으면 null", nullable = true, example = "2")
             Integer groupSettlementCount,
-            @Schema(description = "회원 정보의 현재 계좌(어-21) — 재분배 모달 「현재 계좌로 다시 지급」의 대상. 스냅샷과 비교해 바뀌었는지 본다. "
+            @Schema(description = "회원 정보의 현재 계좌(어-21) — 재지급 모달 「현재 계좌로 다시 지급」의 대상. 스냅샷과 비교해 바뀌었는지 본다. "
                     + "플랫폼 행 · 등록 계좌 없음이면 null", nullable = true)
             ProfileAccount currentProfileAccount) {
     }
 
-    @Schema(name = "AdminSettlementProfileAccount", description = "회원 정보의 현재 정산 계좌 — 어드민은 전체 노출(기본정보 정책)")
+    @Schema(name = "AdminSettlementProfileAccount", description = "회원 정보의 현재 정산 계좌 — 계좌번호는 payouts 와 같은 규칙으로 가린다")
     public record ProfileAccount(String bankName, String accountNumber, String accountHolder) {
     }
 
@@ -346,10 +363,10 @@ public final class AdminSettlementDto {
                                       + "이후 반려는 null 이고 rejectReasonLabel 에 사유 텍스트", nullable = true) String rejectReason,
                               @Schema(description = "반려 사유 — 운영자가 입력한 텍스트(이전 반려는 3종 라벨)", nullable = true)
                               String rejectReasonLabel, String fileName, TaxDocumentActions actions,
-                              @Schema(description = "공급받는자 — 인플루언서 세금계산서 · 현금영수증 = 공구 브랜드(2026-12-08) · 브랜드 세금계산서 = 운영사"
+                              @Schema(description = "공급받는자 — 인플루언서 세금계산서 · 현금영수증 = 공구 브랜드(2026-12-08) · 수수료 세금계산서 = 운영사"
                                       + "(company.*). 원천징수영수증은 null", nullable = true) Recipient recipient,
                               @Schema(description = "발행 방식(통합 요청 C10) — SYSTEM: 시스템이 만든다(원천징수영수증) · MANUAL: 사람이 발행하고 "
-                                      + "승인번호 · 파일을 등록한다(인플루언서 세금계산서 = 인플루언서 · 브랜드 세금계산서 = 운영자)",
+                                      + "승인번호 · 파일을 등록한다(인플루언서 세금계산서 = 인플루언서 · 수수료 세금계산서 = 운영자)",
                                       example = "MANUAL") String issueMethod,
                               @Schema(description = "확인 처리자 이름(어-23) — 확인 전 · 시스템 처리면 null", nullable = true)
                               String verifiedByName,
@@ -410,7 +427,7 @@ public final class AdminSettlementDto {
             long rewardAmount) {
     }
 
-    @Schema(name = "AdminSettlementRail", description = "우 레일 — 상태 · 금액 · 날짜 · 보류 사유 · 분배 실패")
+    @Schema(name = "AdminSettlementRail", description = "우 레일 — 상태 · 금액 · 날짜 · 보류 사유 · 지급 실패")
     public record Rail(
             SettlementStatus status,
             String statusLabel,
@@ -428,7 +445,7 @@ public final class AdminSettlementDto {
             String payoutBasis,
             @Schema(nullable = true) LocalDateTime paidAt,
             @Schema(description = "지급 보류 사유(인플루언서 행) — 확정 전 · 보류 없음이면 []") List<BlockReason> blockReasons,
-            @Schema(description = "분배 실패 행 — PAYOUT_FAILED 일 때 첫 실패 행", nullable = true) FailedPayout failedPayout,
+            @Schema(description = "지급 실패 행 — PAYOUT_FAILED 일 때 첫 실패 행", nullable = true) FailedPayout failedPayout,
             @Schema(description = "계정 이용 정지로 지급이 보류된 수취자(통합 요청 C9) — BRAND · CREATOR. 둘 다면 브랜드. 정지 보류가 없으면 null",
                     nullable = true, example = "BRAND") SettlementPayee suspensionPayee,
             @Schema(description = "그 정지의 사유 라벨 — 브랜드 상세 sanction.reasonLabel 과 같다", nullable = true, example = "정산 정보 불일치")
@@ -446,14 +463,14 @@ public final class AdminSettlementDto {
     public record FailedPayout(Long payoutId, SettlementPayee payee, String payeeLabel, long amount,
                                LocalDateTime failedAt, @Schema(nullable = true) String failCode,
                                @Schema(nullable = true) String failReason, int attempt,
-                               @Schema(description = "재분배 상한") int retryLimit) {
+                               @Schema(description = "재지급 상한") int retryLimit) {
     }
 
     @Schema(name = "AdminSettlementActions", description = "버튼 — 판정은 서버 한 곳 · 커맨드가 다시 검사한다")
     public record Actions(
-            @Schema(description = "PAYOUT_FAILED ∧ 실패 행 재분배 횟수 < 상한") boolean canRedistribute,
+            @Schema(description = "PAYOUT_FAILED ∧ 실패 행 재지급 횟수 < 상한") boolean canRedistribute,
             @Schema(description = "인플루언서 세금계산서 확인 대기(SUBMITTED) — 증빙 단계 전까지 false") boolean canVerifyInvoice,
-            @Schema(description = "브랜드 세금계산서 발행 대기(PENDING_ISSUE) — 증빙 단계 전까지 false") boolean canRegisterBrandInvoice,
+            @Schema(description = "수수료 세금계산서 발행 대기(PENDING_ISSUE) — 증빙 단계 전까지 false") boolean canRegisterBrandInvoice,
             @Schema(description = "확정 후(REVIEWING · ADJUSTING 아님)") boolean canDownloadStatement) {
     }
 
@@ -500,11 +517,14 @@ public final class AdminSettlementDto {
             String typeLabel,
             @Schema(example = "인플루언서 → 플랫폼") String direction,
             @Schema(description = "인플루언서 입력 시각", nullable = true) LocalDateTime inputAt,
-            @Schema(description = "기한 — 브랜드 세금계산서 발행 기한 · 인플루언서 현금영수증 제출 기한", nullable = true) LocalDate dueAt,
+            @Schema(description = "기한 — 수수료 세금계산서 발행 기한 · 인플루언서 현금영수증 제출 기한", nullable = true) LocalDate dueAt,
             @Schema(description = "문서 상태 · 가상 행은 WAITING_CREATOR") String status,
             String statusLabel,
             @Schema(description = "BLOCKING(인플루언서 몫 지급을 막는다) · NONE") String payoutImpact,
-            @Schema(description = "현금영수증 미제출 — 기한이 지나도록 한 번도 올리지 않았다(statusLabel 「미제출」)") boolean submitOverdue) {
+            @Schema(description = "현금영수증 미제출 — 기한이 지나도록 한 번도 올리지 않았다(statusLabel 「미제출」)") boolean submitOverdue,
+            @Schema(description = "인플루언서 세금계산서 확인 기한 — 제출 + 3영업일 23:59:59. 확인 대기가 아니면 null", nullable = true)
+            java.time.LocalDateTime verifyDueAt,
+            @Schema(description = "확인 기한이 지났는가", example = "false") boolean verifyOverdue) {
     }
 
     @Schema(name = "AdminSettlementCashReceiptOverdueItem", description = "현금영수증 미제출 탭 행 = 미제출 1건(1222 S-4 ⑦) — 오래 지난 순. "

@@ -26,9 +26,10 @@ public class AdminContractController implements AdminContractControllerDocs {
     @GetMapping
     public PageResponse<ListItem> list(@RequestParam(defaultValue = "ALL") AdminContractTab tab,
             @RequestParam(required = false) AdminContractQueue queue, @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) Long marketId, @RequestParam(required = false) Long creatorId,
             @RequestParam(defaultValue = "REVIEW_REQUESTED_ASC") AdminContractSort sort, @ModelAttribute PagingRequest paging) {
         if (paging.getSize() != 20 && paging.getSize() != 50) throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE);
-        return queries.list(tab, queue, keyword, sort, paging.toPageable(Sort.unsorted()));
+        return queries.list(tab, queue, keyword, marketId, creatorId, sort, paging.toPageable(Sort.unsorted()));
     }
     @GetMapping("/summary")
     public Summary summary() { return queries.summary(); }

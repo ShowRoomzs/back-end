@@ -79,6 +79,9 @@ public record MessageCardPayload(
     public record ThreadEvent(String eventCode, String eventNumber, boolean actionable, String text,
                               String linkType, Long linkId, String linkNumber, String todoFor, String sellerText) {
 
+        /** 변경 요청 안내의 {@code linkType} — 어드민 응답에만 나간다. 1226 이전 안내에는 없다. */
+        public static final String CHANGE_REQUEST = "CHANGE_REQUEST";
+
         /** 보는 쪽의 문장 — 브랜드 쪽 문장이 따로 있으면 그것. */
         public String textFor(showroomz.domain.message.type.ParticipantType viewer) {
             return viewer == showroomz.domain.message.type.ParticipantType.SELLER && sellerText != null ? sellerText : text;

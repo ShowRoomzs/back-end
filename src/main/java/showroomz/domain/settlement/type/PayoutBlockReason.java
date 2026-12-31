@@ -42,11 +42,11 @@ public enum PayoutBlockReason {
     ACCOUNT_INVALID("계좌 형식 오류", "계좌 변경 후 지급"),
     /** PG 미지원 은행(HSBC 054). */
     UNSUPPORTED_BANK("미지원 은행", "계좌 변경 후 지급"),
-    /** 토스 셀러 {@code APPROVAL_REQUIRED} — 지난 행 표시용. 이니시스는 승인 단계가 없어 더 이상 만들지 않는다. 재분배 대상이 아니다. */
+    /** 토스 셀러 {@code APPROVAL_REQUIRED} — 지난 행 표시용. 이니시스는 승인 단계가 없어 더 이상 만들지 않는다. 재지급 대상이 아니다. */
     IDENTITY_VERIFICATION_REQUIRED("본인인증 대기", "본인인증 후 지급"),
     /**
      * 고객확인(AML · KYC) — 이니시스 {@code amlstatus} 가 「이행 필요 · 만료」라고 말할 때(60 전환 계획서 D-6) · 토스 {@code KYC_REQUIRED} · 주당 한도
-     * 선보류. 해제는 AML 상태가 「이행 완료 · 유효」일 때만. 재분배 대상이 아니다.
+     * 선보류. 해제는 AML 상태가 「이행 완료 · 유효」일 때만. 재지급 대상이 아니다.
      */
     KYC_REQUIRED("KYC 심사 대기", "고객확인(AML) 완료 후 지급"),
     /** 지급대행 계약 없음 · 이용료 미납 · 계정 이용 정지 — 운영자. */
@@ -68,7 +68,7 @@ public enum PayoutBlockReason {
             UNSUPPORTED_BANK.name(), IDENTITY_VERIFICATION_REQUIRED.name(), KYC_REQUIRED.name(),
             PAYOUT_CONTRACT_BLOCKED.name());
 
-    /** 수취자 본인이 풀어야 하는 사유 — 운영자 알림 대신 수취자 알림(4-3). 재분배(M3) 대상이 아니다. */
+    /** 수취자 본인이 풀어야 하는 사유 — 운영자 알림 대신 수취자 알림(4-3). 재지급(M3) 대상이 아니다. */
     public static final Set<String> PAYEE_ACTION_CODES = Set.of(IDENTITY_VERIFICATION_REQUIRED.name(),
             KYC_REQUIRED.name(), PARTNER_PROFILE_INCOMPLETE.name());
 

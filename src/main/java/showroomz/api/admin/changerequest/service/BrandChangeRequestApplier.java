@@ -68,6 +68,13 @@ public class BrandChangeRequestApplier implements ChangeRequestApplier {
         for (ChangeRequestItem item : request.getItems()) {
             applyField(item.getFieldKey(), item.getRequestedValue(), seller, market);
         }
+        // 과세유형이 바뀌면 등록증도 새 것이다(1226 AF-22) · 통신판매업 신고증은 받은 요청에서만 바꾼다.
+        if (request.changes(ChangeRequestField.BUSINESS_TYPE)) {
+            seller.setBusinessLicenseImageUrl(request.getEvidenceFileUrl());
+        }
+        if (request.getExtraEvidenceFileUrl() != null) {
+            seller.setMailOrderRegImageUrl(request.getExtraEvidenceFileUrl());
+        }
         if (request.getRepresentativeBirthdateEnc() != null) {
             // 항목 값은 마스킹이다 — 원문 암호문을 옮긴다(요청 행은 승인 직후 비워진다). 대표자 정보는 PG 서브몰 등록값이라 다시 등록한다.
             seller.updateRepresentativeBirthdateEnc(request.getRepresentativeBirthdateEnc());
@@ -122,6 +129,7 @@ public class BrandChangeRequestApplier implements ChangeRequestApplier {
 
     private void applyField(ChangeRequestField field, String requestedValue, Seller seller, Market market) {
         switch (field) {
+            case BUSINESS_TYPE -> seller.setBusinessType(requestedValue);
             case MARKET_NAME -> market.setMarketName(requestedValue);
             case REPRESENTATIVE_NAME -> seller.setRepresentativeName(requestedValue);
             case REPRESENTATIVE_BIRTHDATE -> {

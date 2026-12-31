@@ -34,6 +34,11 @@ public final class AdminMemberMasker {
         return MaskingUtils.maskNameMiddle(name);
     }
 
+    /** 주문 · 문의의 작성자 — 실명은 가운데를 가리고, 실명이 없으면 닉네임을 그대로 쓴다(닉네임은 소비자가 공개한 이름이다 · AF-2). */
+    public static String maskWriterName(String name, String nickname) {
+        return name == null || name.isBlank() ? nickname : maskName(name);
+    }
+
     /** 01012341234 · 010-1234-1234 → 010-****-1234 · 값이 없거나 자릿수가 모자라면 null. */
     public static String maskPhone(String phoneNumber) {
         return MaskingUtils.maskPhoneNumber(phoneNumber);
@@ -105,6 +110,21 @@ public final class AdminMemberMasker {
             }
             masked.append(index < head || index >= tailStart ? ch : '*');
             index++;
+        }
+        return masked.toString();
+    }
+
+    /** 정산 상세(AF-2) — 뒤 4자리만. 110-123-456789 → ***-***-**6789. */
+    public static String maskAccountNumberTail(String accountNumber) {
+        if (accountNumber == null || accountNumber.isBlank()) {
+            return null;
+        }
+        String trimmed = accountNumber.trim();
+        long tailStart = trimmed.chars().filter(Character::isDigit).count() - ACCOUNT_TAIL;
+        StringBuilder masked = new StringBuilder(trimmed.length());
+        int index = 0;
+        for (char ch : trimmed.toCharArray()) {
+            masked.append(!Character.isDigit(ch) || index++ >= tailStart ? ch : '*');
         }
         return masked.toString();
     }

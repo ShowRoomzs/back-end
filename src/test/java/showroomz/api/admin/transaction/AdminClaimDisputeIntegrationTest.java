@@ -141,6 +141,21 @@ class AdminClaimDisputeIntegrationTest extends ClaimTestSupport {
     }
 
     @Test
+    @DisplayName("[1226 AJ-2] 인용하면 연결된 1:1 문의도 결과 안내로 답변 완료가 된다")
+    void acceptAnswersInquiry() throws Exception {
+        Long claimId = rejectedClaim(returnClaim(deliveredGroup(creamVariant, 1)));
+        long inquiryId = json(dispute(claimId, null).andExpect(status().isCreated())).get("inquiryId").asLong();
+
+        adminPost(ADMIN_CLAIMS + "/" + claimId + "/dispute-acceptance", Map.of("detail", "배송 중 오염으로 판단"))
+                .andExpect(status().isOk());
+
+        userGet(INQUIRIES + "/" + inquiryId).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ANSWERED"))
+                .andExpect(jsonPath("$.answerContent", org.hamcrest.Matchers.containsString("반품 반려를 취소했어요")));
+        adminGet(ADMIN_CLAIMS + "/summary").andExpect(jsonPath("$.disputeCount").value(0));
+    }
+
+    @Test
     @DisplayName("[F-B02] 요약 브랜드 한정 — disputeCount 는 그 브랜드의 이의만 센다 · 전체는 합")
     void disputeCountByMarket() throws Exception {
         Long mine = rejectedClaim(returnClaim(deliveredGroup(creamVariant, 1)));

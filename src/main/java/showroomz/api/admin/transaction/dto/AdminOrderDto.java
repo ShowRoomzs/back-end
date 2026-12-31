@@ -45,7 +45,7 @@ public final class AdminOrderDto {
             Long orderId,
             @Schema(example = "20261003-000123") String orderNumber,
             @Schema(description = "결제완료 시각") LocalDateTime paidAt,
-            @Schema(example = "김민지") String recipientName,
+            @Schema(description = "받는 사람 — 가운데 가림(AF-2)", example = "김*지") String recipientName,
             @Schema(description = "결제 금액", example = "54800") Integer totalAmount,
             @Schema(description = "하위주문(브랜드) — 행 확장(A2)") List<GroupSummary> groups,
             @Schema(description = "운영자가 볼 것이 있는 하위주문 수 — 배송 이상 · 발송 기한 경과 · 검토 중 취소 요청", example = "1")
@@ -122,26 +122,27 @@ public final class AdminOrderDto {
      * 목록 · 요약 조건(37 설계서 2-1 · 8절 #1 · #2). 요약은 탭 · 상태 · 정렬을 무시한다.
      *
      * @param cancelRequested 검토 중 취소 요청이 있는 하위주문만(56 C1) — 요약은 이 값도 무시한다
+     * @param shipOverdue     발송 기한이 지났는데 아직 보내지 않은 하위주문만(1226 AF-30) — 요약은 이 값도 무시한다
      */
     public record SearchParams(AdminOrderTab tab, FulfillmentStatus status, Long marketId, Long groupBuyId,
                                Long creatorId, Long userId, PaymentMethod paymentMethod, TrackingAlert trackingAlert,
                                AdminOrderSearchType searchType, String keyword, AdminOrderSort sort,
-                               boolean cancelRequested) {
+                               boolean cancelRequested, boolean shipOverdue) {
 
         public SearchParams(AdminOrderTab tab, FulfillmentStatus status, Long marketId, String keyword) {
-            this(tab, status, marketId, null, null, null, null, null, null, keyword, null, false);
+            this(tab, status, marketId, null, null, null, null, null, null, keyword, null, false, false);
         }
 
         /** 요약용 — 탭만 바꾼 같은 조건(상태 · 정렬 · 취소 요청 좁히기는 뺀다). */
         public SearchParams forTab(AdminOrderTab tab) {
             return new SearchParams(tab, null, marketId, groupBuyId, creatorId, userId, paymentMethod, trackingAlert,
-                    searchType, keyword, null, false);
+                    searchType, keyword, null, false, false);
         }
 
         /** 요약용 — 상태 셀렉트 하나를 고른 같은 조건. */
         public SearchParams withStatus(FulfillmentStatus status) {
             return new SearchParams(tab, status, marketId, groupBuyId, creatorId, userId, paymentMethod, trackingAlert,
-                    searchType, keyword, null, cancelRequested);
+                    searchType, keyword, null, cancelRequested, shipOverdue);
         }
     }
 
@@ -195,12 +196,13 @@ public final class AdminOrderDto {
     ) {
     }
 
-    @Schema(name = "AdminOrderConsumer")
-    public record Consumer(Long userId, @Schema(nullable = true) String name, @Schema(nullable = true) String email) {
+    @Schema(name = "AdminOrderConsumer", description = "주문한 소비자 — 이름은 가린 값이다. 전체 값은 소비자 상세의 [마스킹 해제]에서만(AF-2)")
+    public record Consumer(Long userId, @Schema(example = "조*현", nullable = true) String name) {
     }
 
-    @Schema(name = "AdminOrderRecipient")
-    public record Recipient(String name, String phone, String zipCode, String address, String detailAddress,
+    @Schema(name = "AdminOrderRecipient", description = "받는 사람 — 가린 값(AF-2). 우편번호 · 상세 주소는 내리지 않는다")
+    public record Recipient(@Schema(example = "김*지") String name, @Schema(example = "010-****-8842") String phone,
+                            @Schema(description = "시 · 군 · 구까지", example = "서울특별시 마포구") String address,
                             @Schema(nullable = true) String memo) {
     }
 

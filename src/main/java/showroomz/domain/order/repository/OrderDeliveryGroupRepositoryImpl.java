@@ -178,6 +178,10 @@ public class OrderDeliveryGroupRepositoryImpl implements OrderDeliveryGroupRepos
             where.and(JPAExpressions.selectOne().from(r)
                     .where(r.deliveryGroup.eq(g).and(r.status.eq(CancelRequestStatus.PENDING))).exists());
         }
+        if (condition.shipOverdue()) {
+            where.and(g.fulfillmentStatus.in(FulfillmentStatus.NEW, FulfillmentStatus.PREPARING))
+                    .and(g.shipDueAt.lt(LocalDateTime.now())).and(g.shipDuePausedAt.isNull());
+        }
         if (condition.from() != null) {
             where.and(o.paidAt.goe(condition.from()));
         }

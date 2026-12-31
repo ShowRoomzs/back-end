@@ -30,7 +30,7 @@ public class AdminInquiryDto {
         private String typeName;
         @Schema(description = "문의 내용 — 목록은 한 줄 말줄임으로 표시한다(제목 필드 없음)")
         private String content;
-        @Schema(description = "작성자(소비자) 이름", example = "오세아")
+        @Schema(description = "작성자 — 실명은 가운데 가림(AF-2) · 실명이 없으면 닉네임", example = "오*아")
         private String writerName;
         @Schema(description = "접수일시", example = "2026-07-15T11:20:00")
         private LocalDateTime createdAt;
@@ -38,8 +38,12 @@ public class AdminInquiryDto {
         private LocalDateTime answeredAt;
         @Schema(description = "경과 — 모든 행에 값이 있다. 미답변이면 현재까지, 답변 건이면 접수→답변 소요", example = "3일 2h")
         private String elapsedText;
-        @Schema(description = "미답변 && 경과 3일 초과 — true면 상태 배지를 'SLA 초과'로 교체한다", example = "true")
+        @Schema(description = "`overdue`와 같은 값 — 아직 다시 만들지 않은 화면용", example = "true")
         private boolean slaExceeded;
+        @Schema(description = "답변 기한 — 보통 문의는 영업일 24시간(금 12:20 접수 → 월 12:20), 반려 이의 · 정지 소명은 접수 + 3영업일 23:59:59")
+        private LocalDateTime dueAt;
+        @Schema(description = "미답변인데 기한이 지났는가", example = "false")
+        private boolean overdue;
         @Schema(description = "처리 결과 통지 기한 — 접수 + 10영업일(수정요청 C). 소명 문의는 null", nullable = true)
         private LocalDateTime resultDueAt;
         @Schema(description = "상태", example = "WAITING")
@@ -130,15 +134,19 @@ public class AdminInquiryDto {
         private String typeName;
         @Schema(example = "WAITING")
         private InquiryStatus status;
-        @Schema(description = "미답변 && 경과 3일 초과", example = "false")
+        @Schema(description = "`overdue`와 같은 값 — 아직 다시 만들지 않은 화면용", example = "false")
         private boolean slaExceeded;
+        @Schema(description = "답변 기한 — 보통 문의는 영업일 24시간(금 12:20 접수 → 월 12:20), 반려 이의 · 정지 소명은 접수 + 3영업일 23:59:59")
+        private LocalDateTime dueAt;
+        @Schema(description = "미답변인데 기한이 지났는가", example = "false")
+        private boolean overdue;
         @Schema(description = "처리 결과 통지 기한 — 접수 + 10영업일(수정요청 C · 소비자 불만 · 분쟁 처리 기한)", nullable = true)
         private LocalDateTime resultDueAt;
         @Schema(description = "처리 경과 통지 시각 — 접수 + 3영업일 미답변이면 시스템이 소비자에게 1회 알린다", nullable = true)
         private LocalDateTime progressNoticedAt;
         @Schema(description = "소비자 회원 ID — 회원 상세 링크용", example = "108")
         private Long userId;
-        @Schema(example = "김민서")
+        @Schema(description = "작성자 — 실명은 가운데 가림(AF-2) · 실명이 없으면 닉네임", example = "오*아")
         private String userName;
         @Schema(description = "참조 주문 ID — 선택값이라 없으면 null (화면에서는 `—`)", example = "456")
         private Long orderId;

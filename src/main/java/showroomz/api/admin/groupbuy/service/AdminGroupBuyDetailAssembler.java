@@ -87,6 +87,7 @@ public class AdminGroupBuyDetailAssembler {
     private static final DateTimeFormatter POST_NUMBER_DATE = DateTimeFormatter.BASIC_ISO_DATE;
     private static final String DEFAULT_OPERATOR_NAME = "운영자";
 
+    private final showroomz.domain.common.AdminDuePolicy duePolicy;
     private final GroupBuyFactsLoader factsLoader;
     private final GroupBuyHistoryRepository historyRepository;
     private final GroupBuyPostRevisionRepository revisionRepository;
@@ -273,9 +274,12 @@ public class AdminGroupBuyDetailAssembler {
             // 포트가 비면 null — 거짓 0은 「숨김이 판매를 멈췄다」는 사실 주장이 된다(0-7).
             Long ordersSinceHidden = groupBuy.getStatus().isSelling()
                     ? salesReader.countOrdersSince(groupBuy.getId(), post.getHiddenAt()).orElse(null) : null;
+            LocalDateTime fixedAt = post.isFixPending(latestRevisionNo) ? post.getLastEditedAt() : null;
+            LocalDateTime fixDueAt = duePolicy.reviewDueAt(fixedAt);
             hidden = new Hidden(post.getHiddenReasonCode(), reason == null ? null : reason.getLabel(),
                     post.getHiddenReasonDetail(), post.getHiddenAt(), names.of(post.getHiddenBy()),
-                    GroupBuy.daysInclusive(post.getHiddenAt(), now), post.getHiddenRevisionNo(), ordersSinceHidden);
+                    GroupBuy.daysInclusive(post.getHiddenAt(), now), post.getHiddenRevisionNo(), ordersSinceHidden,
+                    fixedAt, fixDueAt, showroomz.domain.common.AdminDuePolicy.isOverdue(fixDueAt, now));
         }
 
         return new Post(status, status.getLabel(), status.getTone(),
@@ -329,6 +333,9 @@ public class AdminGroupBuyDetailAssembler {
                 request.getStatusAtRequest(),
                 request.getRequestedAt(),
                 ChangeRequestElapsedFormatter.format(request.getRequestedAt()),
+                duePolicy.reviewDueAt(request.getRequestedAt()),
+                showroomz.domain.common.AdminDuePolicy.isOverdue(duePolicy.reviewDueAt(request.getRequestedAt()),
+                        LocalDateTime.now()),
                 request.getRequestType() == ChangeRequestType.SUSPEND
                         ? suspendBasis(groupBuy, request, sales)
                         : earlyCloseBasis(groupBuy, request, sales));

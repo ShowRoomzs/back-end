@@ -42,4 +42,13 @@ public class CreateChangeRequestRequest {
     @NotNull(message = "증빙 파일 크기는 필수입니다.")
     @Schema(description = "증빙 파일 크기(byte)", example = "1258291")
     private Long evidenceFileSize;
+
+    @Schema(description = "통신판매업 신고증 URL — 간이과세자 → 일반과세자로 바꾸는데 등록된 신고번호가 없으면 필수. 통신판매업 신고번호 항목이 있을 때만 보낸다", nullable = true)
+    private String mailOrderFileUrl;
+
+    @Schema(description = "통신판매업 신고증 원본 파일명", example = "통신판매업신고증.pdf", nullable = true)
+    private String mailOrderFileName;
+
+    @Schema(description = "통신판매업 신고증 크기(byte)", example = "845120", nullable = true)
+    private Long mailOrderFileSize;
 }

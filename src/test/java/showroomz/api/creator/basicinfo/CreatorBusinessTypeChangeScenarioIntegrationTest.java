@@ -404,13 +404,14 @@ class CreatorBusinessTypeChangeScenarioIntegrationTest extends SettlementTestSup
             approve(creatorApproved).andExpect(status().isOk());
 
             LocalDateTime now = LocalDateTime.now();
-            fixture.backdateRequestedAt(brandInfo, now.minusHours(72));
-            fixture.backdateRequestedAt(creatorPending, now.minusHours(49));
+            // 기한은 접수일 + 3영업일 23:59:59(1226 AF-3) — 연휴가 끼어도 확실히 지나게 넉넉히 소급한다.
+            fixture.backdateRequestedAt(brandInfo, now.minusDays(21));
+            fixture.backdateRequestedAt(creatorPending, now.minusDays(20));
             fixture.backdateRequestedAt(brandAccount, now.minusHours(24));
         }
 
         @Test
-        @DisplayName("[AL-01 · AL-02 · AL-03] 대기 건은 요청자 무관 하나의 정렬(오래 기다린 순) · 행 모양 · SLA 48h")
+        @DisplayName("[AL-01 · AL-02 · AL-03] 대기 건은 요청자 무관 하나의 정렬(오래 기다린 순) · 행 모양 · 기한 3영업일")
         void orderingAndRows() throws Exception {
             JsonNode pending = json(adminGet(QUEUE + "?status=PENDING").andExpect(status().isOk()));
             assertThat(ids(pending)).containsExactly(brandInfo, creatorPending, brandAccount);
@@ -420,7 +421,7 @@ class CreatorBusinessTypeChangeScenarioIntegrationTest extends SettlementTestSup
             assertThat(creatorRow.at("/requester/name").asText()).isEqualTo("글로우_지민");
             assertThat(creatorRow.has("brandName") && !creatorRow.get("brandName").isNull()).isFalse();
             assertThat(creatorRow.at("/slaExceeded").asBoolean())
-                    .as("49h 소급한 인플루언서 요청은 SLA 초과여야 한다 — requestedAt=%s · now=%s",
+                    .as("20일 소급한 인플루언서 요청은 기한 초과여야 한다 — requestedAt=%s · now=%s",
                             creatorRow.at("/requestedAt").asText(), java.time.Instant.now())
                     .isTrue();
             assertThat(creatorRow.at("/elapsedText").asText()).isNotBlank();
@@ -472,32 +473,41 @@ class CreatorBusinessTypeChangeScenarioIntegrationTest extends SettlementTestSup
     }
 
     @Test
-    @DisplayName("[AL-08 · AL-09] 반려 사유 — 두 방향 공통 6종 + 사업자 전환은 과세유형 2종(12-10) · 시안 C8b 표기 · 기타만 상세 필수 · 브랜드 목록은 그대로")
+    @DisplayName("[AL-08 · AL-09] 반려 사유 — 요청이 받는 서류에 맞춘 목록(1226 AF-23 ⑤) · 기타만 상세 필수")
     void rejectReasons() throws Exception {
-        for (String type : List.of("TO_BUSINESS", "TO_INDIVIDUAL")) {
-            JsonNode reasons = json(adminGet(QUEUE + "/reject-reasons?type=" + type).andExpect(status().isOk()));
-            List<String> expected = new java.util.ArrayList<>(List.of(
-                    "LICENSE_UNREADABLE|사업자등록증 판독 불가 (흐림·잘림)|false",
-                    "LICENSE_OWNER_NAME_MISMATCH|등록증의 대표자명이 본인 실명과 다름|false",
-                    "BUSINESS_NUMBER_MISMATCH|사업자등록번호가 등록증과 다름|false",
-                    "BUSINESS_SUSPENDED_OR_CLOSED|휴업 · 폐업 상태의 사업자|false"));
-            if (type.equals("TO_BUSINESS")) {
-                // 사업자 전환은 과세유형을 같이 받는다(12-10 2-1).
-                expected.add("TAX_TYPE_MISMATCH|홈택스 조회 과세유형과 다름|false");
-                expected.add("TAX_EXEMPT_NOT_ACCEPTED|면세사업자는 등록할 수 없음|false");
-            }
-            expected.add("CLOSURE_NOT_CONFIRMED|폐업 사실이 확인되지 않음 (비사업자 전환)|false");
-            expected.add("OTHER|기타|true");
-            assertThat(StreamSupport.stream(reasons.spliterator(), false)
-                    .map(r -> r.get("code").asText() + "|" + r.get("label").asText() + "|" + r.get("detailRequired").asBoolean())
-                    .toList()).as(type).containsExactlyElementsOf(expected);
-        }
-        adminGet(QUEUE + "/reject-reasons?type=CREATOR_TAX_TYPE").andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(5))
-                .andExpect(jsonPath("$[0].code").value("LICENSE_UNREADABLE"));
-        adminGet(QUEUE + "/reject-reasons?type=BUSINESS_INFO").andExpect(jsonPath("$.length()").value(6))
-                .andExpect(jsonPath("$[0].code").value("EVIDENCE_MISSING"));
-        adminGet(QUEUE + "/reject-reasons?type=SETTLEMENT_ACCOUNT").andExpect(jsonPath("$.length()").value(5));
+        assertThat(reasonRows("TO_BUSINESS")).containsExactly(
+                "LICENSE_UNREADABLE|사업자등록증 판독 불가 (흐림·잘림)|false",
+                "LICENSE_OWNER_NAME_MISMATCH|등록증의 대표자명이 본인 실명과 다름|false",
+                "BUSINESS_NUMBER_MISMATCH|사업자등록번호가 등록증과 다름|false",
+                "BUSINESS_SUSPENDED_OR_CLOSED|휴업 · 폐업 상태의 사업자|false",
+                "TAX_TYPE_MISMATCH|홈택스 조회 과세유형과 다름|false",
+                "TAX_EXEMPT_NOT_ACCEPTED|면세사업자는 등록할 수 없음|false",
+                "OTHER|기타|true");
+        assertThat(reasonRows("TO_INDIVIDUAL")).containsExactly(
+                "CLOSURE_NOT_CONFIRMED|폐업 사실이 확인되지 않음|false",
+                "CLOSURE_PERSON_MISMATCH|증명원의 성명 · 생년월일이 본인과 다름|false",
+                "CLOSURE_DOCUMENT_UNREADABLE|폐업사실증명원 판독 불가|false",
+                "OTHER|기타|true");
+        assertThat(reasonRows("CREATOR_TAX_TYPE")).containsExactly(
+                "BUSINESS_SUSPENDED_OR_CLOSED|휴업 · 폐업 상태의 사업자|false",
+                "TAX_TYPE_MISMATCH|홈택스 조회 과세유형과 다름|false",
+                "TAX_EXEMPT_NOT_ACCEPTED|면세사업자는 등록할 수 없음|false",
+                "OTHER|기타|true");
+        assertThat(reasonRows("CREATOR_ACCOUNT")).contains("HOLDER_NAME_MISMATCH|예금주가 본인 명의와 일치하지 않음|false");
+        assertThat(reasonRows("SETTLEMENT_ACCOUNT")).hasSize(5)
+                .contains("HOLDER_NAME_MISMATCH|예금주와 사업자 명의 불일치|false");
+        assertThat(reasonRows("BUSINESS_INFO")).hasSize(7).contains("TAX_TYPE_MISMATCH|홈택스 조회 과세유형과 다름|false");
+        // 방향이 다른 사유는 저장하지 않는다.
+        long id = created(toBusiness(creatorToken, "214-37-55120"));
+        reject(id, "CLOSURE_NOT_CONFIRMED").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("CHANGE_REQUEST_REJECT_REASON_TYPE_MISMATCH"));
+    }
+
+    private List<String> reasonRows(String type) throws Exception {
+        JsonNode reasons = json(adminGet(QUEUE + "/reject-reasons?type=" + type).andExpect(status().isOk()));
+        return StreamSupport.stream(reasons.spliterator(), false)
+                .map(r -> r.get("code").asText() + "|" + r.get("label").asText() + "|" + r.get("detailRequired").asBoolean())
+                .toList();
     }
 
     @Test
@@ -540,7 +550,7 @@ class CreatorBusinessTypeChangeScenarioIntegrationTest extends SettlementTestSup
                     "CREATOR_BUSINESS_REG_NUMBER|null|214-37-55120|true|false|REQUEST",
                     "LICENSE_COMPANY_REPRESENTATIVE|null|null|false|false|DOCUMENT",
                     "CREATOR_TAX_TYPE|null|일반과세자|true|false|REQUEST",
-                    "PAYOUT_METHOD|원천징수 3.3%|세금계산서 · 리워드 + 부가세 10%|true|false|DERIVED",
+                    "PAYOUT_METHOD|원천징수 3.3%|세금계산서 · 리워드 전액(부가세 포함)|true|false|DERIVED",
                     "ACCOUNT_HOLDER|김지민|null|false|false|CHECK",
                     "SETTLEMENT_ACCOUNT|" + d.at("/diff/6/currentValue").asText() + "|null|false|false|LIVE");
             assertThat(d.at("/diff/6/currentValue").asText()).startsWith("국민은행 ");
@@ -580,7 +590,7 @@ class CreatorBusinessTypeChangeScenarioIntegrationTest extends SettlementTestSup
                     "CREATOR_BUSINESS_TYPE|개인사업자|개인 (비사업자)|true|false|REQUEST",
                     "CREATOR_BUSINESS_REG_NUMBER|312-81-40177|폐업|true|false|DERIVED",
                     "CREATOR_RESIDENT_NUMBER|null|950812-*******|true|false|REQUEST",
-                    "PAYOUT_METHOD|세금계산서 · 리워드 + 부가세 10%|원천징수 3.3%|true|false|DERIVED",
+                    "PAYOUT_METHOD|세금계산서 · 리워드 전액(부가세 포함)|원천징수 3.3%|true|false|DERIVED",
                     "ACCOUNT_HOLDER|김지민|null|false|false|CHECK",
                     "SETTLEMENT_ACCOUNT|" + d.at("/diff/5/currentValue").asText() + "|null|false|false|LIVE");
             assertThat(d.at("/holderCheck/rule").asText()).isEqualTo("REAL_NAME");
@@ -858,10 +868,10 @@ class CreatorBusinessTypeChangeScenarioIntegrationTest extends SettlementTestSup
         }
 
         @Test
-        @DisplayName("[RJ-02 · RJ-03 · RJ-04] 방향 공통 사유 · 비사업자 전환 반려는 암호문을 지운다 · 상세 사유는 응답 · 배너에 가공 없이")
+        @DisplayName("[RJ-03 · RJ-04] 비사업자 전환 반려는 암호문을 지운다 · 상세 사유는 응답 · 배너에 가공 없이")
         void rejectToIndividual() throws Exception {
             long toBusiness = created(toBusiness(creatorToken, "214-37-55120"));
-            reject(toBusiness, "CLOSURE_NOT_CONFIRMED").andExpect(status().isOk());
+            reject(toBusiness, "BUSINESS_NUMBER_MISMATCH").andExpect(status().isOk());
 
             makeBusinessCreator();
             long id = created(toIndividual(creatorToken, RESIDENT));

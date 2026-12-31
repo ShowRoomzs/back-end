@@ -13,6 +13,7 @@ import lombok.Getter;
                 "PRODUCT_INFO_UPDATED",
                 "STOCK_UPDATED",
                 "HIDDEN",
+                "HIDE_KEPT",
                 "REDISPLAYED",
                 "HIDE_REQUESTED",
                 "PENDING_REVIEW",
@@ -31,6 +32,9 @@ public enum ProductProcessingHistoryType {
 
     @Schema(description = "미진열 처리")
     HIDDEN("미진열 처리"),
+
+    @Schema(description = "재검토 뒤 미진열 유지")
+    HIDE_KEPT("미진열 유지"),
 
     @Schema(description = "다시 진열")
     REDISPLAYED("다시 진열"),

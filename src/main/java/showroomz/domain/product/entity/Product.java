@@ -105,6 +105,10 @@ public class Product {
     @Column(name = "modified_at")
     private Instant modifiedAt;
 
+    /** 재검토 대기 중 브랜드가 마지막으로 고친 시각(1226 AG-2) — 재검토 기한의 기준. 재검토 대기가 아니면 null. */
+    @Column(name = "brand_edited_at")
+    private Instant brandEditedAt;
+
     /** 브랜드가 삭제한 시각(1220 수정계획 6-1). 주문 · 계약이 옵션을 참조해 행은 남기고 숨긴다. 삭제 전이면 null. */
     @Column(name = "deleted_at")
     private Instant deletedAt;

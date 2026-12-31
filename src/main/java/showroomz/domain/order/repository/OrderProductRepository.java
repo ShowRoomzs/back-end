@@ -182,6 +182,32 @@ public interface OrderProductRepository extends JpaRepository<OrderProduct, Long
     List<Object[]> sumQuantityByProductForGroupBuy(@Param("groupBuyId") Long groupBuyId,
                                                    @Param("orderStatuses") Collection<showroomz.domain.order.type.OrderStatus> orderStatuses);
 
+    /** 쇼룸 현황 「팔로워 구매 경험」(1226 AK-13) — 이 인플루언서의 공구 주문 수. 판매 실적과 같은 조건. */
+    @Query("SELECT COUNT(DISTINCT o.id) FROM OrderProduct op JOIN op.order o "
+            + "WHERE op.groupBuy.creator.id = :creatorId AND o.status IN :orderStatuses "
+            + "AND op.status NOT IN (showroomz.domain.order.type.OrderProductStatus.CANCELLED, "
+            + "showroomz.domain.order.type.OrderProductStatus.RETURNED)")
+    long countGroupBuyOrdersForCreator(@Param("creatorId") Long creatorId,
+            @Param("orderStatuses") Collection<showroomz.domain.order.type.OrderStatus> orderStatuses);
+
+    /** 그중 지금 팔로워의 주문 수. */
+    @Query("SELECT COUNT(DISTINCT o.id) FROM OrderProduct op JOIN op.order o "
+            + "WHERE op.groupBuy.creator.id = :creatorId AND o.status IN :orderStatuses "
+            + "AND op.status NOT IN (showroomz.domain.order.type.OrderProductStatus.CANCELLED, "
+            + "showroomz.domain.order.type.OrderProductStatus.RETURNED) "
+            + "AND EXISTS (SELECT f.id FROM CreatorFollow f WHERE f.creator.id = :creatorId AND f.user.id = o.user.id)")
+    long countFollowerOrdersForCreator(@Param("creatorId") Long creatorId,
+            @Param("orderStatuses") Collection<showroomz.domain.order.type.OrderStatus> orderStatuses);
+
+    /** 이 인플루언서의 공구에서 한 번이라도 산 지금 팔로워 수. */
+    @Query("SELECT COUNT(DISTINCT o.user.id) FROM OrderProduct op JOIN op.order o "
+            + "WHERE op.groupBuy.creator.id = :creatorId AND o.status IN :orderStatuses "
+            + "AND op.status NOT IN (showroomz.domain.order.type.OrderProductStatus.CANCELLED, "
+            + "showroomz.domain.order.type.OrderProductStatus.RETURNED) "
+            + "AND EXISTS (SELECT f.id FROM CreatorFollow f WHERE f.creator.id = :creatorId AND f.user.id = o.user.id)")
+    long countPurchasedFollowersForCreator(@Param("creatorId") Long creatorId,
+            @Param("orderStatuses") Collection<showroomz.domain.order.type.OrderStatus> orderStatuses);
+
     /** 상품 · 주문 단가별 판매 수량 — [productId, price, quantity]. 유효 수량 기준 · 리워드 합계용(옵션가 포함 단가). */
     @Query("SELECT op.variant.product.productId, op.price, COALESCE(SUM(op.quantity - op.returnedQuantity), 0) "
             + "FROM OrderProduct op JOIN op.order o "

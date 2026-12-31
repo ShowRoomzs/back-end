@@ -597,6 +597,16 @@ public interface OrderDeliveryGroupRepository extends JpaRepository<OrderDeliver
             + "AND g.shipDueAt IS NOT NULL AND g.shipDueAt < :now AND g.shipDuePausedAt IS NULL")
     long countShipOverdue(@Param("marketId") Long marketId, @Param("now") LocalDateTime now);
 
+    /** 파트너 홈 「급한 일」 기한 지난 송장(1226 AK-28) — [공구 id(없으면 null), 공구명, 발송 기한, 건수]. {@link #countShipOverdue} 와 같은 조건. */
+    @Query("SELECT gb.id, c.title, g.shipDueAt, COUNT(g) FROM OrderDeliveryGroup g LEFT JOIN g.groupBuy gb "
+            + "LEFT JOIN gb.contract c WHERE g.market.id = :marketId AND g.order.paidAt IS NOT NULL "
+            + "AND g.fulfillmentStatus IN (showroomz.domain.order.type.FulfillmentStatus.NEW, "
+            + "    showroomz.domain.order.type.FulfillmentStatus.PREPARING) "
+            + "AND g.shipDueAt IS NOT NULL AND g.shipDueAt < :now AND g.shipDuePausedAt IS NULL "
+            + "GROUP BY gb.id, c.title, g.shipDueAt ORDER BY g.shipDueAt ASC")
+    List<Object[]> findShipOverdueByGroupBuy(@Param("marketId") Long marketId, @Param("now") LocalDateTime now,
+                                             org.springframework.data.domain.Pageable pageable);
+
     /**
      * 미종결 하위주문 — 탈퇴 조건 ③(§51-5). 정의는 공구 정산 게이트와 같다({@code FulfillmentStatus#isSettlementOpen}) — 반송중은
      * 반송 완료 환불이 집행돼야 종결이다.

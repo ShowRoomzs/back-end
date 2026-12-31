@@ -85,18 +85,21 @@ class AdminUserServiceTest {
     @Mock
     private AdminUserDetailAssembler detailAssembler;
 
+    @Mock
+    private AdminUserTodoReader todoReader;
+
     @InjectMocks
     private AdminUserService adminUserService;
 
     @org.junit.jupiter.api.BeforeEach
     void givenNoTrade() {
         given(tradeReader.read(any(), any())).willReturn(
-                new AdminUserTradeReader.Trade(0, 0, 0, 0, 0, null, null, 0, null));
+                new AdminUserTradeReader.Trade(0, 0, 0, 0, 0, null, 0, null));
         // 시안 필드 보강(55 계획서 M3-2)은 AdminConsumerDetailIntegrationTest 가 본다 — 여기서는 빈 값으로 둔다
-        given(detailAssembler.assemble(any(), any(), anyLong(), any(), any())).willReturn(
+        given(detailAssembler.assemble(any(), any(), anyLong(), anyLong(), any(), any())).willReturn(
                 new AdminUserDetailAssembler.Extras(null, null, null, null, null,
                         new AdminUserDto.Identity(false, false, null, null, null, null, null, null, null, null, null, null),
-                        null, null, null, null, List.of(), null));
+                        null, null, null, null, List.of(), List.of(), null));
     }
 
     private Users user(UserStatus status) {
@@ -182,7 +185,7 @@ class AdminUserServiceTest {
         private final Pageable pageable = PageRequest.of(0, 20);
 
         private void givenRows(AdminUserQueryRepository.Row... rows) {
-            given(adminUserQueryRepository.search(any(), any(), any(), any(), any()))
+            given(adminUserQueryRepository.search(any(), any(), any(), any(), any(), any()))
                     .willReturn(new PageImpl<>(List.of(rows), pageable, rows.length));
             Map<UserStatus, Long> counts = new EnumMap<>(UserStatus.class);
             counts.put(UserStatus.NORMAL, 7L);
@@ -194,7 +197,7 @@ class AdminUserServiceTest {
         private AdminUserQueryRepository.Row row(String name, String phone) {
             return new AdminUserQueryRepository.Row(
                     USER_ID, "미아", name, phone, ProviderType.LOCAL,
-                    LocalDateTime.now(), UserStatus.NORMAL, 4L);
+                    LocalDateTime.now(), UserStatus.NORMAL, 4L, 1L, null);
         }
 
         /** 목록에는 해제 경로가 없으므로 원본이 응답 페이로드에 실릴 이유가 없다 (§25-1). */
@@ -229,7 +232,7 @@ class AdminUserServiceTest {
             adminUserService.getUsers(null, null, null, null, pageable);
 
             verify(adminUserQueryRepository).search(
-                    org.mockito.ArgumentMatchers.eq(AdminUserTab.ALL), any(), any(), any(), any());
+                    org.mockito.ArgumentMatchers.eq(AdminUserTab.ALL), any(), any(), any(), any(), any());
         }
 
         /** 탭 숫자가 지금 보고 있는 범위와 같은 모집단을 세야 탭을 눌렀을 때 그 수만큼 나온다. */

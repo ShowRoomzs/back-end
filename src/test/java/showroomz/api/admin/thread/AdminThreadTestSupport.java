@@ -64,7 +64,7 @@ public abstract class AdminThreadTestSupport extends AdminContractTestSupport {
     protected static final String ADMIN_SUMMARY = "/v1/admin/connections/summary";
     protected static final String ADMIN_THREADS = "/v1/admin/threads/";
     protected static final String OTHER_OPERATOR_NAME = "박운영";
-    protected static final String NOTICE = "모두싸인에서 서명 안내를 다시 보내드렸습니다. 메일함(스팸함 포함)을 확인해 주세요.";
+    protected static final String NOTICE = "서명 안내를 다시 보냈어요. 메일함(스팸함 포함)과 문자를 확인해 주세요.";
     protected static final String RESEND_CARD_TITLE = "요청 · 서명 안내 다시 받기";
     protected static final String CANCEL_CARD_TITLE = "계약 직권 취소 처리됨";
     protected static final String CREATOR_WELCOME = "안녕하세요, 뷰티_하윤님. 아직 연결된 브랜드가 없네요. "

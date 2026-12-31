@@ -93,10 +93,11 @@ public class ThreadEventPublisher {
 
     static MessageCardPayload payload(ThreadEventCode code, ParticipantType todoFor, Long linkId, String linkNumber,
                                       String text, String sellerText) {
+        String linkType = code.isChangeRequest() ? MessageCardPayload.ThreadEvent.CHANGE_REQUEST
+                : code.getLinkType() == null ? null : code.getLinkType().name();
         return MessageCardPayload.threadEvent(new MessageCardPayload.ThreadEvent(code.name(), code.getEventNumber(),
-                todoFor != null, text, code.getLinkType() == null ? null : code.getLinkType().name(),
-                code.getLinkType() == null ? null : linkId, linkNumber, todoFor == null ? null : todoFor.name(),
-                sellerText));
+                todoFor != null, text, linkType, linkType == null ? null : linkId, linkNumber,
+                todoFor == null ? null : todoFor.name(), sellerText));
     }
 
     /** 실제 쓰기 — 커밋 뒤에 새 트랜잭션으로 연다(호출자의 트랜잭션은 이미 끝났다). */

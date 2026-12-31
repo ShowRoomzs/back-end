@@ -25,7 +25,7 @@ public interface AdminContractControllerDocs {
 
             - `REVIEW`: 검토 대기, 검토 요청이 오래된 순
             - `CONCLUSION`: 공구 생성 대기, 서명 확인 기준 시각이 오래된 순
-            - `EXPIRY`: 서명 기한이 지난 서명 진행중 계약, 기한이 오래된 순
+            - `SIGNATURE`: 서명 확인 — 서명 기한이 24시간 안으로 남았거나 지난 서명 진행중 계약(정지로 기한이 멈춘 계약 제외), 기한이 이른 순
             - `RESEND`: 미처리 재발송 요청이 있는 서명 진행중 계약, 최초 미처리 요청이 오래된 순
             - `TERMINATION`: 처리 대기 해지 요청이 있는 계약(1021 설계서 1-4). 정렬은 `sort`를 따릅니다
 
@@ -47,6 +47,8 @@ public interface AdminContractControllerDocs {
             @Parameter(description = "상태 탭. 기본 ALL", example = "ALL") AdminContractTab tab,
             @Parameter(description = "조치 큐. 지정 시 tab·sort 무시", example = "REVIEW") AdminContractQueue queue,
             @Parameter(description = "계약명·번호·브랜드명·쇼룸명 부분 검색", example = "글로우랩") String keyword,
+            @Parameter(description = "브랜드(마켓) ID — 그 브랜드의 계약만", example = "7") Long marketId,
+            @Parameter(description = "인플루언서 ID — 그 인플루언서의 계약만", example = "12") Long creatorId,
             @Parameter(description = "일반 목록 정렬. 기본 REVIEW_REQUESTED_ASC", example = "REVIEW_REQUESTED_ASC") AdminContractSort sort,
             PagingRequest paging);
 
@@ -54,7 +56,7 @@ public interface AdminContractControllerDocs {
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "큐·탭별 건수",
                     content = @Content(schema = @Schema(implementation = Summary.class), examples = @ExampleObject(value = """
-                            {"queues":{"REVIEW":3,"CONCLUSION":2,"EXPIRY":1,"RESEND":1,"TERMINATION":1},"tabCounts":{"ALL":18,"REVIEW_PENDING":3,"SIGNING":5,"CONCLUSION_PENDING":2,"CONCLUDED":4,"CLOSED":4},"actionRequiredCount":7}
+                            {"queues":{"REVIEW":3,"SIGNATURE":1,"CONCLUSION":2,"RESEND":1,"TERMINATION":1},"tabCounts":{"ALL":18,"REVIEW_PENDING":3,"SIGNING":5,"CONCLUSION_PENDING":2,"CONCLUDED":4,"CLOSED":4},"actionRequiredCount":7}
                             """))),
             @ApiResponse(responseCode = "401", description = "인증 실패", content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
             @ApiResponse(responseCode = "403", description = "관리자 권한 없음", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))

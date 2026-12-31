@@ -95,7 +95,8 @@ public interface SellerHomeControllerDocs {
                     `month`(yyyy-MM · 생략 시 이번 달) 앞뒤 7일까지 넉넉히 내립니다(그리드의 앞뒤 달 칸).
 
                     - `groupBuys` — 기간이 구간과 겹치는 공구 · `status` = IN_PROGRESS(진행중 · 중단 예정) · UPCOMING(준비중 · 준비완료) · ENDED(종결)
-                    - `deadlines` — `SHIP_DUE`(발송 기한 · 공구별 날짜) · `SIGN_DUE`(서명 진행중 계약의 서명 기한 · 정지 보류 중이면 기한이 멈춰 빠진다)
+                    - `deadlines` — `SHIP_DUE`(발송 기한 · 공구별 날짜) · `SIGN_DUE`(서명 진행중 계약의 서명 기한 · 정지 보류 중이면 기한이 멈춰 빠진다) ·
+                      `CANCEL_RESPOND_DUE`(취소 요청 응답 기한 · 공구와 날짜별 건수) · `CASH_RECEIPT_CONFIRM_DUE`(현금영수증 확인 기한 · 지나면 자동 확인)
                     - `holidays` — `GET /v1/common/business-holidays` 와 같은 값(따로 부르지 않아도 된다)
 
                     +N · 주말 회색 · 오늘 테두리는 FE 가 그립니다.

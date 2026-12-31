@@ -18,7 +18,7 @@ public record ChangeRequestDetailParts(
         String requesterName,
         List<AdminChangeRequestDto.DiffRow> diff,
         List<String> changedFieldLabels,
-        AdminChangeRequestDto.Evidence evidence,
+        List<AdminChangeRequestDto.Evidence> evidences,
         List<AdminChangeRequestDto.ReferenceItem> referenceItems,
         AdminChangeRequestDto.HolderCheck holderCheck,
         List<AdminChangeRequestDto.CompareItem> compareItems,

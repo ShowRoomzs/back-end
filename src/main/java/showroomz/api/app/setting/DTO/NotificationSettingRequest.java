@@ -23,4 +23,7 @@ public class NotificationSettingRequest {
 
     @Schema(description = "혜택 · 이벤트 — 가입 시 [선택] 광고성 정보 수신 동의와 같은 값", example = "false")
     private Boolean marketingAgree;
+
+    @Schema(description = "마케팅 목적의 개인정보 수집 및 이용 동의 · 철회 — 보내지 않으면 그대로 둔다", example = "false", nullable = true)
+    private Boolean marketingPrivacyAgree;
 }

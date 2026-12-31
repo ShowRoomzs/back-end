@@ -8,6 +8,6 @@ public enum PerformanceTone {
     NEUTRAL,
     WARNING,
     SUCCESS,
-    /** 분배 실패(2026-11-10). */
+    /** 지급 실패(2026-11-10). */
     DANGER
 }

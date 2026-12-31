@@ -59,7 +59,11 @@ public interface SellerApplicationRepository extends JpaRepository<SellerApplica
             value = "SELECT sa FROM SellerApplication sa JOIN FETCH sa.seller s " +
                     "WHERE s.roleType = :roleType " +
                     "AND (:status IS NULL OR sa.status = :status) " +
-                    "AND (:keyword IS NULL OR :keyword = '' OR sa.marketName LIKE CONCAT('%', :keyword, '%'))",
+                    "AND (:keyword IS NULL OR :keyword = '' OR sa.marketName LIKE CONCAT('%', :keyword, '%')) " +
+                    // 심사 대기가 먼저 · 기한이 가까운 순(= 신청이 오래된 순), 처리한 건은 처리일 최신순(1226 AF-21)
+                    "ORDER BY CASE WHEN sa.status = showroomz.api.seller.auth.type.SellerStatus.PENDING THEN 0 ELSE 1 END, " +
+                    "CASE WHEN sa.status = showroomz.api.seller.auth.type.SellerStatus.PENDING THEN sa.createdAt END ASC, " +
+                    "sa.processedAt DESC, sa.id DESC",
             countQuery = "SELECT COUNT(sa) FROM SellerApplication sa JOIN sa.seller s " +
                     "WHERE s.roleType = :roleType " +
                     "AND (:status IS NULL OR sa.status = :status) " +

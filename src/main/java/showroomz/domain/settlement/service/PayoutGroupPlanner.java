@@ -74,7 +74,7 @@ public class PayoutGroupPlanner {
     }
 
     /**
-     * 지금 바로 묶음에 넣고 올릴 수 있는 시간인가 — 영업일 마감 전(D-2′). 마감 뒤 · 비영업일의 재분배는 {@code SCHEDULED} 로만 두고 다음 틱 · 배치가
+     * 지금 바로 묶음에 넣고 올릴 수 있는 시간인가 — 영업일 마감 전(D-2′). 마감 뒤 · 비영업일의 재지급은 {@code SCHEDULED} 로만 두고 다음 틱 · 배치가
      * 집는다. 마감이 없는 모드는 언제나 true.
      */
     public boolean isUploadWindow(LocalDateTime now) {

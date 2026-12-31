@@ -131,7 +131,7 @@ public interface SettlementPayoutGateway {
     /**
      * {@code DEFERRED} — 잔액 부족 · 지시를 되돌려 다음 지급일로(D-9). attempt 를 소모하지 않는다.
      * {@code RETRY} — PG 가 이번 요청을 처리하지 못했다고 답했다(서버 일시 오류 · 요청 id 중복 등 — 접수되지 않은 것은 확실하다).
-     * 행을 그대로 두고 마감 전 틱이 같은 합계로 다시 올린다. 마감이 지나면 받은 적 없는 행은 다음 지급일로 넘어간다(attempt 불변 · 운영자 재분배 불필요).
+     * 행을 그대로 두고 마감 전 틱이 같은 합계로 다시 올린다. 마감이 지나면 받은 적 없는 행은 다음 지급일로 넘어간다(attempt 불변 · 운영자 재지급 불필요).
      */
     enum Outcome { PAID, REQUESTED, FAILED, DEFERRED, RETRY }
 }

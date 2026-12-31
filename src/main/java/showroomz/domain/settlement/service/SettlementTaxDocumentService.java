@@ -75,7 +75,7 @@ public class SettlementTaxDocumentService implements SettlementTaxDocumentHook {
     // ------------------------------------------------------------------ 훅(확정 · 지급 완료)
 
     /**
-     * 확정(3-2 #3) — 브랜드 세금계산서 발행 대기(공급가 = 리워드 · 부가세 = 리워드 부가세 · 기한 = 확정일이 속한 달의 다음 달 N일) ·
+     * 확정(3-2 #3) — 수수료 세금계산서 발행 대기(플랫폼 수수료 + 결제 수수료 · 부가세 포함 금액에서 공급가를 나눈다 · AI-6 · 기한 = 확정일이 속한 달의 다음 달 N일) ·
      * 사업자면 인플루언서 세금계산서 입력 대기(공급가 = 차감 후 리워드 · 부가세 · 「발행할 내용」). 0원이면 행을 만들지 않는다.
      */
     @Override
@@ -85,24 +85,21 @@ public class SettlementTaxDocumentService implements SettlementTaxDocumentHook {
         // 확정은 수취자 행 UPDATE 로 영속성 컨텍스트를 비운 뒤 부른다 — 마켓 · 판매자 · 인플루언서를 다시 읽는다.
         Settlement settlement = settlementRepository.findDetailById(settlementId).orElse(confirmed);
         StringBuilder detail = new StringBuilder();
-        if (settlement.getRewardAmount() > 0
+        // SHOWROOMZ 가 브랜드에게 받는 돈은 수수료뿐이다 — 리워드의 세금계산서는 인플루언서가 브랜드에 끊는다(AI-6).
+        long feeTotal = settlement.getPlatformFeeAmount() + settlement.getPgFeeAmount();
+        if (feeTotal > 0
                 && documentRepository.findBySettlementIdAndTypeAndClawbackIdIsNull(settlementId,
                 TaxDocumentType.BRAND_TAX_INVOICE).isEmpty()) {
             Seller seller = settlement.getMarket().getSeller();
             LocalDate dueDate = brandInvoiceDueDate(KstDates.toKstDate(confirmedAt));
-            // 리워드 = 부가세 포함(2026-11-10)이면 리워드 안에서 공급가 · 부가세를 나눈다. 그 전 정산은 리워드 + 별도 부가세.
-            long brandVat = settlement.isRewardVatInclusive()
-                    ? SettlementCalculator.includedVat(settlement.getRewardAmount(), settlement.getRewardVatRate())
-                    : settlement.getRewardVatAmount();
-            long brandSupply = settlement.isRewardVatInclusive() ? settlement.getRewardAmount() - brandVat
-                    : settlement.getRewardAmount();
+            long feeSupply = SettlementCalculator.supplyOfVatInclusive(feeTotal);
             documentRepository.save(SettlementTaxDocument.create(settlementId, TaxDocumentType.BRAND_TAX_INVOICE,
-                    TaxDocumentStatus.PENDING_ISSUE, brandSupply, brandVat,
+                    TaxDocumentStatus.PENDING_ISSUE, feeSupply, feeTotal - feeSupply,
                     seller == null || seller.getCompanyName() == null ? settlement.getMarket().getMarketName()
                             : seller.getCompanyName(),
                     seller == null ? null : seller.getBusinessRegistrationNumber(),
                     seller == null ? null : seller.getTaxEmail(), dueDate, confirmedAt));
-            detail.append("브랜드 세금계산서 발행 대기 · 기한 ").append(DAY.format(dueDate));
+            detail.append("수수료 세금계산서 발행 대기 · 기한 ").append(DAY.format(dueDate));
         }
         if (settlement.requiresTaxInvoice() && settlement.getRewardAfterClawback() > 0
                 && documentRepository.findBySettlementIdAndTypeAndClawbackIdIsNull(settlementId,
@@ -456,7 +453,7 @@ public class SettlementTaxDocumentService implements SettlementTaxDocumentHook {
         return document.hasFile() ? storage.read(document.getFileKey()) : null;
     }
 
-    /** 브랜드 세금계산서 기한 — 공급일(확정일)이 속한 달의 다음 달 N일. */
+    /** 수수료 세금계산서 기한 — 공급일(확정일)이 속한 달의 다음 달 N일. */
     public LocalDate brandInvoiceDueDate(LocalDate suppliedOn) {
         LocalDate nextMonth = suppliedOn.withDayOfMonth(1).plusMonths(1);
         return nextMonth.withDayOfMonth(Math.min(properties.getBrandInvoiceDueDay(), nextMonth.lengthOfMonth()));

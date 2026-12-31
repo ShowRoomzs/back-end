@@ -7,7 +7,7 @@ package showroomz.domain.post.type;
  * 게시물 상태를 건드려야 하고, 그 순간 스튜디오 상태 탭이 어드민 사정으로 흔들린다. 그래서 대기 신고 수로 계산한다.
  * 신고 종결이 "게시중으로 되돌린다"는 것도 상태 전이가 아니라 대기 신고가 0이 되는 것이다.
  *
- * <p>색 — 게시중=성공 / 신고 접수 · 이의 신청 심사 중=경고 / 노출 중지=위험 / 영구 삭제=중립.
+ * <p>색 — 게시중=성공 / 신고 접수 · 이의 신청 심사 중=경고 / 노출 중지=위험 / 비공개 · 영구 삭제=중립.
  */
 public enum PostMonitoringStatus {
     /** 게시중 · 대기 신고 없음 */
@@ -18,6 +18,8 @@ public enum PostMonitoringStatus {
     SUSPENDED("노출 중지"),
     /** 이의 신청 심사 중 — 운영자가 지금 판단할 상태 */
     UNDER_REVIEW("이의 신청 심사 중"),
+    /** 비공개 — 탈퇴한 인플루언서의 게시물(AF-16). 할 일이 아니다 */
+    PRIVATE("비공개"),
     /** 영구 삭제 · 비공개 보관 — 운영자 콘솔 전용 조회 */
     CLOSED("영구 삭제"),
     /** 작성중 — 노출된 적이 없어 목록 · 요약에는 나오지 않는다. 상세를 직접 열었을 때만 */
@@ -38,6 +40,7 @@ public enum PostMonitoringStatus {
             case PUBLISHED -> pendingReportCount > 0 ? REPORTED : PUBLISHED;
             case SUSPENDED -> SUSPENDED;
             case UNDER_REVIEW -> UNDER_REVIEW;
+            case PRIVATE -> PRIVATE;
             case DELETED -> CLOSED;
             case DRAFT -> DRAFT;
         };

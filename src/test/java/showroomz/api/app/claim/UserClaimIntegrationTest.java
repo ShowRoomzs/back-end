@@ -76,7 +76,7 @@ class UserClaimIntegrationTest extends SellerOrderTestSupport {
                 .andExpect(jsonPath("$.reasons[2].photoAllowed").value(true))
                 // 추적 연동 업체 목록 하나를 출고 · 회수 · 재발송이 같이 쓴다(1009 기획 수정본 4절).
                 .andExpect(jsonPath("$.carriers[*].code", contains("CJ", "EPOST", "HANJIN", "LOTTE", "LOGEN",
-                        "KYUNGDONG", "DAESIN", "CU", "GS25", "HAPDONG", "WOORI")))
+                        "KYUNGDONG", "DAESIN", "ILYANG", "CU", "GS25", "HAPDONG", "WOORI")))
                 // 배송비를 내고 받은 주문 — 반품 배송비만 뺀다. 회수는 사유와 상관없이 착불이다.
                 .andExpect(jsonPath("$.fees.consumerFault").value(RETURN_FEE))
                 .andExpect(jsonPath("$.fees.sellerFault").value(0))

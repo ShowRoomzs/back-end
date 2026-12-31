@@ -41,6 +41,8 @@ public class BrandChangeRequestService {
 
     private static final Set<ChangeRequestField> SETTLEMENT_ACCOUNT_FIELDS =
             Set.of(ChangeRequestField.BANK_CODE, ChangeRequestField.ACCOUNT_NUMBER, ChangeRequestField.ACCOUNT_HOLDER);
+    private static final String GENERAL_TAXPAYER = "일반과세자";
+    private static final Set<String> SELECTABLE_BUSINESS_TYPES = Set.of(GENERAL_TAXPAYER, "간이과세자");
     private static final String ACCOUNT_NUMBER_PATTERN = "^\\d{10,16}$";
     /**
      * 브랜드가 더는 변경 요청으로 낼 수 없는 항목 — 브랜드명은 브랜드 프로필에서 바로 바꾼다(Y-15 · 12.15 대표 결정).
@@ -60,6 +62,7 @@ public class BrandChangeRequestService {
         Market market = getMyMarket(sellerEmail);
         Seller seller = market.getSeller();
         return submittableFields(type).stream()
+                .filter(field -> field != ChangeRequestField.BUSINESS_TYPE || canChangeBusinessType(seller))
                 .map(field -> ChangeRequestFieldOption.builder()
                         .fieldKey(field)
                         .label(field.getLabel())
@@ -90,6 +93,7 @@ public class BrandChangeRequestService {
         requireBrandType(type);
 
         validateCreateRequest(type, request);
+        validateBusinessType(request, seller);
 
         if (changeRequestRepository.findByMarket_IdAndTypeAndStatus(market.getId(), type, ChangeRequestStatus.PENDING).isPresent()) {
             throw new BusinessException(ErrorCode.CHANGE_REQUEST_ALREADY_PENDING);
@@ -99,6 +103,10 @@ public class BrandChangeRequestService {
         ChangeRequest changeRequest = ChangeRequest.create(
                 requestCode, market, type, request.getReason(), seller.getName(),
                 request.getEvidenceFileUrl(), request.getEvidenceFileName(), request.getEvidenceFileSize());
+
+        if (findItem(request.getItems(), ChangeRequestField.MAIL_ORDER_REG_NUMBER) != null && !isBlank(request.getMailOrderFileUrl())) {
+            changeRequest.attachExtraEvidence(request.getMailOrderFileUrl(), request.getMailOrderFileName(), request.getMailOrderFileSize());
+        }
 
         int sortOrder = 0;
         for (ChangeRequestField field : submittableFields(type)) {
@@ -239,6 +247,35 @@ public class BrandChangeRequestService {
 
         if (isBlank(request.getEvidenceFileUrl()) || isBlank(request.getEvidenceFileName()) || request.getEvidenceFileSize() == null) {
             throw new BusinessException(ErrorCode.CHANGE_REQUEST_EVIDENCE_REQUIRED);
+        }
+    }
+
+    /** 법인사업자는 과세유형을 바꿀 수 없다(1226 AF-22). */
+    private static boolean canChangeBusinessType(Seller seller) {
+        return seller.getBusinessType() != null && !seller.getBusinessType().contains("법인");
+    }
+
+    /**
+     * 사업자 유형 변경(1226 AF-22) — 일반과세자 ↔ 간이과세자만. 간이과세자는 통신판매업 신고가 면제라 신고번호 없이 입점할 수 있어, 일반과세자로
+     * 바꿀 때 등록된 번호가 없으면 신고번호와 신고증을 함께 받는다.
+     */
+    private void validateBusinessType(CreateChangeRequestRequest request, Seller seller) {
+        ChangeRequestItemRequest item = findItem(request.getItems(), ChangeRequestField.BUSINESS_TYPE);
+        if (item == null) {
+            return;
+        }
+        if (!SELECTABLE_BUSINESS_TYPES.contains(item.getRequestedValue())) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE, "사업자 유형은 일반과세자 · 간이과세자 중에서 선택해 주세요.");
+        }
+        if (!canChangeBusinessType(seller)) {
+            throw new BusinessException(ErrorCode.CHANGE_REQUEST_FIELD_NOT_ALLOWED, "법인사업자는 사업자 유형을 바꿀 수 없습니다.");
+        }
+        if (GENERAL_TAXPAYER.equals(item.getRequestedValue()) && isBlank(seller.getMailOrderRegNumber())
+                && (findItem(request.getItems(), ChangeRequestField.MAIL_ORDER_REG_NUMBER) == null
+                || isBlank(request.getMailOrderFileUrl()) || isBlank(request.getMailOrderFileName())
+                || request.getMailOrderFileSize() == null)) {
+            throw new BusinessException(ErrorCode.CHANGE_REQUEST_ITEMS_REQUIRED,
+                    "일반과세자로 바꾸려면 통신판매업 신고번호와 신고증을 함께 등록해 주세요.");
         }
     }
 

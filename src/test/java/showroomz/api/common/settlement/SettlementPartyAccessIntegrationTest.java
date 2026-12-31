@@ -76,7 +76,7 @@ class SettlementPartyAccessIntegrationTest extends SettlementTestSupport {
     // ------------------------------------------------------------------ PA-01 · PA-02 남의 정산
 
     @Test
-    @DisplayName("PA-01 다른 브랜드 — 상세 · 명세 · 명세 다운로드 · 브랜드 세금계산서 다운로드 모두 404 SETTLEMENT_NOT_FOUND · 본인은 명세 다운로드 200")
+    @DisplayName("PA-01 다른 브랜드 — 상세 · 명세 · 명세 다운로드 · 수수료 세금계산서 다운로드 모두 404 SETTLEMENT_NOT_FOUND · 본인은 명세 다운로드 200")
     void otherBrandCannotReachAnySubPath() throws Exception {
         Settlement s = confirm(generated());
         Long brandInvoiceId = documentId(s, "BRAND_TAX_INVOICE");

@@ -145,19 +145,19 @@ class AdminUserHistoryReaderTest {
     }
 
     @Test
-    @DisplayName("요약은 전체 건수와 최신 N건이다")
+    @DisplayName("요약은 전체 건수와 최신 N건이다 — 메모 기록은 세지 않는다(1226 AF-37)")
     void summaryKeepsTotal() {
         given(histories.findByUserIdOrderByCreatedAtDescIdDesc(USER_ID)).willReturn(List.of(
-                stored(3, UserAdminEventType.MEMO_CREATED, "김운영", null, JOINED.plusDays(3)),
-                stored(2, UserAdminEventType.MEMO_UPDATED, "김운영", null, JOINED.plusDays(2)),
-                stored(1, UserAdminEventType.MEMO_DELETED, "김운영", null, JOINED.plusDays(1))));
+                stored(3, UserAdminEventType.SUSPENSION_RELEASED, "김운영", null, JOINED.plusDays(3)),
+                stored(2, UserAdminEventType.MEMO_CREATED, "김운영", null, JOINED.plusDays(2)),
+                stored(1, UserAdminEventType.SUSPENDED, "김운영", null, JOINED.plusDays(1))));
         given(statusHistories.findByUser_IdOrderByCreatedAtDesc(USER_ID)).willReturn(List.of());
         given(inquiries.findByUser_IdAndSanctionIdIsNotNull(USER_ID)).willReturn(List.of());
 
         HistorySummary summary = reader.summary(user, 2);
 
-        assertThat(summary.total()).isEqualTo(4);
+        assertThat(summary.total()).isEqualTo(3);
         assertThat(summary.content()).extracting(HistoryItem::eventType)
-                .containsExactly(UserAdminEventType.MEMO_CREATED, UserAdminEventType.MEMO_UPDATED);
+                .containsExactly(UserAdminEventType.SUSPENSION_RELEASED, UserAdminEventType.SUSPENDED);
     }
 }

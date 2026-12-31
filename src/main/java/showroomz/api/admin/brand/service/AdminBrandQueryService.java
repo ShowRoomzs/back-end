@@ -1,5 +1,8 @@
 package showroomz.api.admin.brand.service;
 
+import showroomz.api.admin.common.AdminMemberTodoQueries.Side;
+import showroomz.api.admin.common.AdminMemberTodos;
+import showroomz.api.admin.common.AdminMemberListPager;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -31,7 +34,6 @@ import showroomz.domain.contract.repository.ContractRepository;
 import showroomz.domain.contract.type.ContractStatus;
 import showroomz.domain.groupbuy.repository.GroupBuyRepository;
 import showroomz.domain.groupbuy.type.GroupBuyStatus;
-import showroomz.domain.inquiry.repository.ProductInquiryRepository;
 import showroomz.domain.market.entity.Market;
 import showroomz.domain.market.repository.MarketRepository;
 import showroomz.domain.market.type.MarketStatus;
@@ -45,7 +47,6 @@ import showroomz.domain.member.brand.repository.MarketShipLeadHistoryRepository;
 import showroomz.domain.member.brand.service.BrandAdminHistoryReader;
 import showroomz.domain.member.brand.service.BrandWithdrawalEligibility;
 import showroomz.domain.member.brand.type.BrandMemberStatus;
-import showroomz.domain.member.brand.type.BrandPendingChip;
 import showroomz.domain.member.brand.type.BrandSuspensionReason;
 import showroomz.domain.member.brand.type.BrandWithdrawalCondition;
 import showroomz.domain.member.brand.type.BrandWithdrawalRejectReason;
@@ -56,19 +57,12 @@ import showroomz.domain.message.entity.MessageThread;
 import showroomz.domain.message.repository.MessageThreadRepository;
 import showroomz.domain.message.service.MessageThreadService;
 import showroomz.domain.message.type.ThreadKind;
-import showroomz.domain.order.repository.OrderClaimRepository;
-import showroomz.domain.order.repository.OrderDeliveryGroupRepository;
 import showroomz.domain.order.service.FreeShippingPolicy;
 import showroomz.domain.order.service.ShipDuePolicy;
-import showroomz.domain.order.type.ClaimStatus;
-import showroomz.domain.order.type.ClaimTab;
 import showroomz.domain.product.repository.ProductRepository;
 import showroomz.domain.settlement.repository.SettlementPayoutRepository;
-import showroomz.domain.settlement.repository.SettlementRepository;
-import showroomz.domain.settlement.repository.SettlementTaxDocumentRepository;
 import showroomz.domain.settlement.type.PayoutStatus;
 import showroomz.domain.settlement.type.SettlementPayee;
-import showroomz.domain.settlement.type.SettlementStatus;
 import showroomz.global.dto.PaginationInfo;
 import showroomz.global.dto.PagingRequest;
 import showroomz.global.error.exception.BusinessException;
@@ -76,14 +70,11 @@ import showroomz.global.error.exception.ErrorCode;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 
 /**
  * 어드민 브랜드 상세 · 목록 조회(52 설계서 2절). 숫자는 전부 다른 화면이 이미 세는 식을 쓴다 — 「두 화면 숫자가 다르다」를 만들지 않는다.
@@ -95,9 +86,10 @@ import java.util.Set;
 public class AdminBrandQueryService {
 
     static final int RAIL_HISTORY_LIMIT = 3;
-    static final int RAIL_HISTORY_LIMIT_WITH_REVIEW = 2;
+    private static final String MEMBER_PARAM = "marketId";
     static final int CONNECTED_CREATOR_PREVIEW = 3;
 
+    private final showroomz.domain.common.AdminDuePolicy duePolicy;
     private final MarketRepository marketRepository;
     private final BrandSanctionRepository sanctionRepository;
     private final BrandWithdrawalRequestRepository withdrawalRepository;
@@ -111,15 +103,15 @@ public class AdminBrandQueryService {
     private final GroupBuyRepository groupBuyRepository;
     private final ContractRepository contractRepository;
     private final ProductRepository productRepository;
-    private final ProductInquiryRepository productInquiryRepository;
-    private final OrderDeliveryGroupRepository deliveryGroupRepository;
-    private final OrderClaimRepository claimRepository;
-    private final SettlementRepository settlementRepository;
     private final SettlementPayoutRepository payoutRepository;
-    private final SettlementTaxDocumentRepository taxDocumentRepository;
     private final BrandWithdrawalEligibility withdrawalEligibility;
     private final AdminBrandListQueryRepository listQueries;
+    private final AdminMemberListPager listPager;
+    private final AdminBrandTodoReader todoReader;
+    private final showroomz.api.admin.common.AdminMemberRowReader rowReader;
+    private final showroomz.global.utils.PersonalDataCipher personalDataCipher;
     private final showroomz.domain.member.common.service.SanctionTermPolicy termPolicy;
+    private final showroomz.domain.member.common.repository.WithdrawnMemberArchiveRepository archiveRepository;
 
     /** 모달 셀렉트 사유 목록(정합 계획서 R1-9) — enum 단일 소스. 인플루언서 상세와 같은 조립식이다. */
     public AdminBrandDto.ReasonOptions reasonOptions() {
@@ -133,28 +125,28 @@ public class AdminBrandQueryService {
     // ------------------------------------------------------------------ 목록
 
     /**
-     * 브랜드 회원 목록(ui-admin-14 rev.7 · 55 계획서 M2) — 탭 5종(겹치지 않는 건수) · 전체 탭은 탈퇴 승인 대기 상단 고정 · 연락처 · 연결 인플루언서.
+     * 브랜드 회원 목록(ui-admin-14 rev.7 · 55 계획서 M2) — 탭 5종(겹치지 않는 건수) · 확인할 일 먼저(1226 AF-31) · 연락처 · 연결 인플루언서.
      * 요약 건수는 모두 검색어 범위다(D13-2).
      */
     public AdminBrandDto.ListResponse list(AdminMemberListTab tab, String keyword, AdminMemberListSort sort,
                                            PagingRequest paging) {
         AdminMemberListTab resolvedTab = tab == null ? AdminMemberListTab.ALL : tab;
-        AdminMemberListSort resolvedSort = sort == null ? AdminMemberListSort.RECENT_JOINED : sort;
+        AdminMemberListSort resolvedSort = sort == null ? AdminMemberListSort.TODO_FIRST : sort;
         PagingRequest page = paging == null ? new PagingRequest() : paging;
         Pageable pageable = page.toPageable(org.springframework.data.domain.Sort.unsorted());
         AdminMemberListKeyword k = AdminMemberListKeyword.of(MemberType.BRAND, keyword);
 
-        Page<AdminBrandListQueryRepository.Row> rows = k.noMatch() ? Page.empty(pageable)
-                : listQueries.search(resolvedTab, k, resolvedSort, pageable);
+        LocalDateTime now = LocalDateTime.now();
+        AdminMemberListPager.Slice slice = listPager.slice(Side.BRAND, k.noMatch() ? List.of() : listQueries.findKeys(resolvedTab, k),
+                resolvedSort, pageable, ids -> todoReader.read(ids, now));
         Map<Long, Long> connected = new HashMap<>();
-        if (!rows.isEmpty()) {
-            for (Object[] row : connectionRepository.countConnectedPairsByMarketIn(
-                    rows.map(r -> r.market().getId()).getContent())) {
+        if (!slice.ids().isEmpty()) {
+            for (Object[] row : connectionRepository.countConnectedPairsByMarketIn(slice.ids())) {
                 connected.put((Long) row[0], ((Number) row[1]).longValue());
             }
         }
-        List<AdminBrandDto.ListItem> content = rows.getContent().stream()
-                .map(r -> toListItem(r, connected.getOrDefault(r.market().getId(), 0L)))
+        List<AdminBrandDto.ListItem> content = listQueries.findRows(slice.ids()).stream()
+                .map(r -> toListItem(r, connected.getOrDefault(r.market().getId(), 0L), slice))
                 .toList();
 
         Map<AdminMemberListTab, Long> counts = k.noMatch() ? new EnumMap<>(AdminMemberListTab.class)
@@ -165,7 +157,7 @@ public class AdminBrandQueryService {
             // 상세 심사 카드 경과일과 같은 식 — 24시간 단위(D13-7 · DT-21)
             longestPendingDays = oldest == null ? null : Math.max(0, Duration.between(oldest, LocalDateTime.now()).toDays());
         }
-        return new AdminBrandDto.ListResponse(content, new PaginationInfo(rows),
+        return new AdminBrandDto.ListResponse(content, new PaginationInfo(new PageImpl<>(content, pageable, slice.total())),
                 new AdminMemberListSummary(counts.getOrDefault(AdminMemberListTab.ALL, 0L),
                         counts.getOrDefault(AdminMemberListTab.ACTIVE, 0L),
                         counts.getOrDefault(AdminMemberListTab.SUSPENDED, 0L),
@@ -173,18 +165,21 @@ public class AdminBrandQueryService {
                         counts.getOrDefault(AdminMemberListTab.WITHDRAWN, 0L), longestPendingDays));
     }
 
-    private static AdminBrandDto.ListItem toListItem(AdminBrandListQueryRepository.Row row, long connectedCreators) {
+    private static AdminBrandDto.ListItem toListItem(AdminBrandListQueryRepository.Row row, long connectedCreators,
+                                                     AdminMemberListPager.Slice slice) {
         Market m = row.market();
         Seller s = row.seller();
         BrandMemberStatus status = BrandMemberStatus.of(m.getStatus());
         boolean withdrawn = status == BrandMemberStatus.WITHDRAWN;
         boolean waiting = row.withdrawalRequestedAt() != null;
+        AdminMemberTodos todos = withdrawn ? AdminMemberTodos.NONE : slice.todos().getOrDefault(m.getId(), AdminMemberTodos.NONE);
         AdminMemberListStatus listStatus = AdminMemberListStatus.of(withdrawn, status == BrandMemberStatus.SUSPENDED, waiting);
         return new AdminBrandDto.ListItem(m.getId(), MemberNumber.format(MemberType.BRAND, m.getId()), m.getMarketName(),
                 withdrawn ? null : s.getName(), withdrawn ? null : AdminMemberMasker.formatPhone(s.getPhoneNumber()),
                 withdrawn ? null : s.getBusinessType(), status.name(), status.getLabel(), waiting,
                 row.withdrawalRequestedAt(), listStatus.name(), listStatus.getLabel(), listStatus.getTone(),
-                connectedCreators, s.getCreatedAt(), s.getLastLoginAt());
+                connectedCreators, s.getCreatedAt(), s.getLastLoginAt(), todos.top(MEMBER_PARAM, m.getId()), todos.otherCount(),
+                slice.ongoing().getOrDefault(m.getId(), 0L), slice.unpaid().getOrDefault(m.getId(), 0L));
     }
 
     // ------------------------------------------------------------------ 상세
@@ -203,20 +198,22 @@ public class AdminBrandQueryService {
 
         AdminBrandDto.BasicInfo basic = new AdminBrandDto.BasicInfo(
                 purged ? null : seller.getName(), seller.getPhoneNumber(), purged ? null : seller.getEmail(),
-                market.getBrandSiteUrl(), seller.getCreatedAt(), approvedAt);
+                market.getBrandSiteUrl(), seller.getCreatedAt(), approvedAt, market.getMarketDescription());
         AdminBrandDto.BusinessInfo business = new AdminBrandDto.BusinessInfo(seller.getBusinessType(),
                 seller.getCompanyName(), seller.getRepresentativeName(),
                 purged ? null : seller.getBusinessRegistrationNumber(), seller.getMailOrderRegNumber(),
-                ChangeRequestFieldResolver.combineAddress(seller.getBusinessAddress(), seller.getDetailAddress()));
+                ChangeRequestFieldResolver.combineAddress(seller.getBusinessAddress(), seller.getDetailAddress()),
+                AdminMemberMasker.formatBirthday(personalDataCipher.decryptOrNull(seller.getRepresentativeBirthdateEnc())));
         AdminBrandDto.SettlementInfo settlementInfo = new AdminBrandDto.SettlementInfo(seller.getBankName(),
                 seller.getAccountHolder(), AdminMemberMasker.maskAccountNumber(seller.getAccountNumber()),
                 seller.getTaxEmail(), purged ? List.of() : pendingChangeRequests(marketId));
 
+        List<showroomz.api.admin.common.AdminMemberRows.PreContract> preContracts = rowReader.preContracts(marketId);
         Long threadId = thread.map(MessageThread::getId).orElse(null);
         AdminBrandDto.Rail rail = new AdminBrandDto.Rail(currentStatus(market, approvedAt, threadId),
-                purged ? List.of() : pendingChips(marketId, thread.orElse(null), now),
+                purged ? List.of() : todos(marketId, now),
                 pending.map(r -> withdrawalReview(r, now)).orElse(null),
-                histories(market, pending.isPresent() ? RAIL_HISTORY_LIMIT_WITH_REVIEW : RAIL_HISTORY_LIMIT));
+                histories(market, RAIL_HISTORY_LIMIT));
 
         Page<BrandAdminMemo> latestMemo = memoRepository.findByMarketIdAndDeletedAtIsNullOrderByCreatedAtDescIdDesc(
                 marketId, PageRequest.of(0, 1));
@@ -226,9 +223,12 @@ public class AdminBrandQueryService {
 
         return new AdminBrandDto.Detail(marketId, MemberNumber.format(MemberType.BRAND, marketId), market.getMarketName(),
                 status.name(), status.getLabel(), pending.isPresent(), purged,
+                purged ? showroomz.api.admin.common.AdminMemberRetention.of(archiveRepository
+                        .findFirstByMemberTypeAndMemberIdOrderByIdDesc(MemberType.BRAND, marketId).orElse(null)) : null,
                 new AdminBrandDto.Navigation(marketRepository.findPreviousBrandMemberId(marketId),
                         marketRepository.findNextBrandMemberId(marketId)),
-                basic, business, settlementInfo, deliveryPolicy(market), operations(marketId),
+                basic, business, settlementInfo, deliveryPolicy(market), operations(marketId, preContracts.size()),
+                rowReader.ongoingGroupBuys(Side.BRAND, marketId), preContracts, rowReader.unpaidSettlements(marketId),
                 connectedCreatorsPreview(marketId),
                 thread.map(t -> new AdminBrandDto.OperatorThread(t.getId(), unread(t), t.getLastMessageAt())).orElse(null),
                 rail, memos);
@@ -251,9 +251,9 @@ public class AdminBrandQueryService {
         LocalDateTime now = LocalDateTime.now();
         return new AdminBrandDto.Rail(
                 currentStatus(market, historyReader.approvedAt(market.getSeller()), thread.map(MessageThread::getId).orElse(null)),
-                purged ? List.of() : pendingChips(marketId, thread.orElse(null), now),
+                purged ? List.of() : todos(marketId, now),
                 pending.map(r -> withdrawalReview(r, now)).orElse(null),
-                histories(market, pending.isPresent() ? RAIL_HISTORY_LIMIT_WITH_REVIEW : RAIL_HISTORY_LIMIT));
+                histories(market, RAIL_HISTORY_LIMIT));
     }
 
     public AdminBrandDto.HistoryPage historyPage(Long marketId, PagingRequest paging) {
@@ -322,7 +322,7 @@ public class AdminBrandQueryService {
                         market.getShippingAddress(), market.getShippingDetailAddress()));
     }
 
-    private AdminBrandDto.Operations operations(Long marketId) {
+    private AdminBrandDto.Operations operations(Long marketId, long beforeConclusion) {
         long activeGroupBuys = 0;
         for (Object[] row : groupBuyRepository.countByStatus(marketId)) {
             if (GroupBuyStatus.SELLING.contains((GroupBuyStatus) row[0])) {
@@ -352,7 +352,7 @@ public class AdminBrandQueryService {
         }
         return new AdminBrandDto.Operations(connectionRepository.countConnectedPairsByMarket(marketId), activeGroupBuys,
                 settled, unsettled, sanctionRepository.existsOpenPayoutHold(marketId),
-                new AdminBrandDto.ContractCounts(signing, concluded),
+                new AdminBrandDto.ContractCounts(signing, concluded, beforeConclusion),
                 new AdminBrandDto.ProductCounts(productRepository.countSellingByMarket(marketId),
                         productRepository.countSoldOutByMarket(marketId)));
     }
@@ -423,48 +423,9 @@ public class AdminBrandQueryService {
                         s.getAppealDeadlineAt(), termPolicy));
     }
 
-    /** 진행 중 칩 8종 — 1건 이상만(§52-3). */
-    private List<AdminBrandDto.PendingChip> pendingChips(Long marketId, MessageThread thread, LocalDateTime now) {
-        Map<BrandPendingChip, Long> counts = new EnumMap<>(BrandPendingChip.class);
-        counts.put(BrandPendingChip.SHIP_OVERDUE, deliveryGroupRepository.countShipOverdue(marketId, now));
-        long cancelPending = 0;
-        for (Object[] row : deliveryGroupRepository.countPendingCancelByStatus(marketId)) {
-            cancelPending += ((Number) row[1]).longValue();
-        }
-        counts.put(BrandPendingChip.CANCEL_RESPONSE_PENDING, cancelPending);
-        long inspection = 0;
-        long reship = 0;
-        for (Object[] row : claimRepository.countByStatusAndType(marketId)) {
-            ClaimStatus claimStatus = (ClaimStatus) row[0];
-            long count = ((Number) row[2]).longValue();
-            if (ClaimTab.INSPECTION.getStatuses().contains(claimStatus)) {
-                inspection += count;
-            } else if (ClaimTab.RESHIP.getStatuses().contains(claimStatus)) {
-                reship += count;
-            }
-        }
-        counts.put(BrandPendingChip.INSPECTION_PENDING, inspection);
-        counts.put(BrandPendingChip.RESHIP_PENDING, reship);
-        counts.put(BrandPendingChip.PRODUCT_INQUIRY_UNANSWERED, productInquiryRepository.countUnansweredByMarket(marketId));
-        counts.put(BrandPendingChip.OPERATOR_THREAD_UNREAD, thread == null ? 0L : unread(thread));
-        long adjusting = 0;
-        for (Object[] row : settlementRepository.countByStatusForMarket(marketId)) {
-            if (row[0] == SettlementStatus.ADJUSTING) {
-                adjusting += ((Number) row[1]).longValue();
-            }
-        }
-        counts.put(BrandPendingChip.SETTLEMENT_ADJUSTING, adjusting);
-        counts.put(BrandPendingChip.BRAND_TAX_INVOICE_PENDING, taxDocumentRepository.countBrandInvoicesPendingIssue(marketId));
-
-        List<AdminBrandDto.PendingChip> chips = new ArrayList<>();
-        counts.forEach((chip, count) -> {
-            if (count > 0) {
-                chips.add(new AdminBrandDto.PendingChip(chip.name(), chip.getLabel(), chip.getTone(), count,
-                        chip.getTarget(), chip == BrandPendingChip.OPERATOR_THREAD_UNREAD && thread != null
-                        ? thread.getId() : null));
-            }
-        });
-        return chips;
+    /** 할 일 전부(1226 AF-33) — 목록 줄과 같은 집계다. */
+    private List<showroomz.api.admin.common.AdminMemberTodo> todos(Long marketId, LocalDateTime now) {
+        return todoReader.read(List.of(marketId), now).getOrDefault(marketId, AdminMemberTodos.NONE).all(MEMBER_PARAM, marketId);
     }
 
     /** 심사 카드 · 승인 모달(M2) — 조건 건수는 대기 중일 때만 판정식을 돌려 싣는다(55 계획서 M6). */
@@ -477,7 +438,9 @@ public class AdminBrandQueryService {
                         counts.getOrDefault(BrandWithdrawalCondition.ACTIVE_GROUP_BUYS, 0L),
                         counts.getOrDefault(BrandWithdrawalCondition.CONTRACTS_BEFORE_CONCLUSION, 0L),
                         counts.getOrDefault(BrandWithdrawalCondition.UNCLOSED_ORDERS, 0L),
-                        counts.getOrDefault(BrandWithdrawalCondition.UNSETTLED, 0L)));
+                        counts.getOrDefault(BrandWithdrawalCondition.UNSETTLED, 0L)),
+                duePolicy.reviewDueAt(r.getRequestedAt()),
+                showroomz.domain.common.AdminDuePolicy.isOverdue(duePolicy.reviewDueAt(r.getRequestedAt()), now));
     }
 
     private AdminBrandDto.Histories histories(Market market, int limit) {

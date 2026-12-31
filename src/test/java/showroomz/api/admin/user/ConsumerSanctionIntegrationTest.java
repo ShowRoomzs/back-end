@@ -462,7 +462,7 @@ class ConsumerSanctionIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("[56 B4 · 2026-11-29] 사유 목록의 정지 모달 미리보기 — 소비자 이의 신청은 통지 후 7일(달력일) · 소명 검토 미정 null(설정하면 그 값) · "
+    @DisplayName("[56 B4 · 2026-11-29] 사유 목록의 정지 모달 미리보기 — 소비자 이의 신청은 통지 후 7일(달력일) · 소명 검토 기한은 싣지 않는다 · "
             + "미리보기 기한 = 지금 정지하면 저장되는 기한")
     void reasonOptionsSuspensionTermPreview() throws Exception {
         JsonNode term = fetchReasonOptions().path("suspensionTerm");
@@ -470,21 +470,13 @@ class ConsumerSanctionIntegrationTest extends IntegrationTestSupport {
         assertThat(term.path("appealDays").asInt()).isEqualTo(7);
         assertThat(term.path("appealDayUnit").asText()).isEqualTo("CALENDAR_DAY");
         assertThat(term.path("appealPeriodLabel").asText()).isEqualTo("통지 후 7일");
-        assertThat(term.path("appealReviewBusinessDays").isNull() || term.path("appealReviewBusinessDays").isMissingNode())
-                .isTrue();
+        assertThat(term.has("appealReviewBusinessDays")).isFalse();
         String preview = term.path("appealDeadlineAt").asText();
         assertThat(preview).contains("T23:59:59");
 
         JsonNode suspended = objectMapper.readTree(suspend(mia, "RETURN_ABUSE", null).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString());
         assertThat(suspended.at("/statusCard/sanction/term/appealDeadlineAt").asText()).isEqualTo(preview);
-
-        memberProperties.getSanction().setAppealReviewBusinessDays(5);
-        try {
-            assertThat(fetchReasonOptions().at("/suspensionTerm/appealReviewBusinessDays").asInt()).isEqualTo(5);
-        } finally {
-            memberProperties.getSanction().setAppealReviewBusinessDays(null);
-        }
     }
 
     /**
@@ -581,7 +573,7 @@ class ConsumerSanctionIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("처리 이력은 정지 · 소명 접수 · 해제 · 메모 · 가입을 한 목록 최신순으로 합치고, 정지 · 해제를 두 줄로 세지 않는다")
+    @DisplayName("처리 이력은 정지 · 소명 접수 · 해제 · 가입을 한 목록 최신순으로 합치고(메모는 빠진다 · 1226 AF-37), 정지 · 해제를 두 줄로 세지 않는다")
     void historiesMergeStoredAndDerivedEvents() throws Exception {
         suspend(mia, "ABUSIVE_LANGUAGE", null).andExpect(status().isOk());
         appeal(miaToken, "{\"type\":\"ACCOUNT\",\"content\":\"정지 사유를 확인하고 싶어요\",\"sanctionAppeal\":true}")
@@ -591,13 +583,12 @@ class ConsumerSanctionIntegrationTest extends IntegrationTestSupport {
 
         mockMvc.perform(get(ADMIN + "/" + mia.getId() + "/histories").header(HttpHeaders.AUTHORIZATION, adminToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.total").value(5))
-                .andExpect(jsonPath("$.content[0].eventType").value("MEMO_CREATED"))
-                .andExpect(jsonPath("$.content[1].eventType").value("SUSPENSION_RELEASED"))
-                .andExpect(jsonPath("$.content[2].eventType").value("APPEAL_RECEIVED"))
-                .andExpect(jsonPath("$.content[2].refType").value("INQUIRY"))
-                .andExpect(jsonPath("$.content[3].eventType").value("SUSPENDED"))
-                .andExpect(jsonPath("$.content[4].eventType").value("SIGNED_UP"));
+                .andExpect(jsonPath("$.total").value(4))
+                .andExpect(jsonPath("$.content[0].eventType").value("SUSPENSION_RELEASED"))
+                .andExpect(jsonPath("$.content[1].eventType").value("APPEAL_RECEIVED"))
+                .andExpect(jsonPath("$.content[1].refType").value("INQUIRY"))
+                .andExpect(jsonPath("$.content[2].eventType").value("SUSPENDED"))
+                .andExpect(jsonPath("$.content[3].eventType").value("SIGNED_UP"));
     }
 
     // ------------------------------------------------------------------ 헬퍼

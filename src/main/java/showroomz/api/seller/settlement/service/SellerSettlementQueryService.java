@@ -60,7 +60,7 @@ import java.util.Set;
 @Transactional(readOnly = true)
 public class SellerSettlementQueryService {
 
-    /** 분배 실패 행 문구 — 파트너 · 스튜디오 공통(2026-11-10 · 실패를 「지급 완료」로 보이지 않는다). 운영팀이 재분배한다. */
+    /** 지급 실패 행 문구 — 파트너 · 스튜디오 공통(2026-11-10 · 실패를 「지급 완료」로 보이지 않는다). 운영팀이 재지급한다. */
     public static final String FAILED_LABEL = "지급 실패 · 재지급 예정";
 
     private static final int MAX_PAGE_SIZE = 100;
@@ -146,7 +146,7 @@ public class SellerSettlementQueryService {
                 paidCount += count;
                 paidAmount += amount;
             } else if (status == PayoutStatus.FAILED) {
-                // 지급 실패 = 다시 보낼 돈 — 지급 예정에 넣는다(재지급 예정 · Z-8 ①과 같은 규칙). 날짜는 운영팀 재분배 때 정해진다.
+                // 지급 실패 = 다시 보낼 돈 — 지급 예정에 넣는다(재지급 예정 · Z-8 ①과 같은 규칙). 날짜는 운영팀 재지급 때 정해진다.
                 scheduledCount += count;
                 scheduledAmount += amount;
                 retryCount += count;
@@ -214,7 +214,7 @@ public class SellerSettlementQueryService {
                 hold, SettlementPartyViews.payoutFailure(brand), views.payoutForecast(s, brand));
     }
 
-    /** 3자 분배 — 브랜드 첫 행. 분배 실패는 행마다 「지급 실패 · 재지급 예정」으로 보인다(2026-11-10). */
+    /** 3자 분배 — 브랜드 첫 행. 지급 실패는 행마다 「지급 실패 · 재지급 예정」으로 보인다(2026-11-10). */
     private List<SellerSettlementDto.Payout> payouts(Settlement s, Map<SettlementPayee, SettlementPayout> payouts,
                                                      PayoutHoldView myHold) {
         String withholdingRate = SettlementPartyViews.percent(
@@ -224,7 +224,7 @@ public class SellerSettlementQueryService {
                 .map(payee -> {
                     SettlementPayout payout = payouts.get(payee);
                     boolean mine = payee == SettlementPayee.BRAND;
-                    // 분배 실패는 누구 행이든 그대로 보인다(2026-11-10 — 이전에는 남의 행을 「지급 예정」으로 접었다).
+                    // 지급 실패는 누구 행이든 그대로 보인다(2026-11-10 — 이전에는 남의 행을 「지급 예정」으로 접었다).
                     PayoutStatus shown = payout.getStatus();
                     String label = switch (payee) {
                         case BRAND -> "우리";

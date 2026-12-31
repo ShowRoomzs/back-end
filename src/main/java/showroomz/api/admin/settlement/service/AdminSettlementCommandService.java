@@ -34,7 +34,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
- * 어드민 07b 쓰기 — M3 재분배(44 어드민 설계서 7-5). 운영자 조치는 전부 조건부 UPDATE + 이력 {@code ADMIN}(0-11).
+ * 어드민 07b 쓰기 — M3 재지급(44 어드민 설계서 7-5). 운영자 조치는 전부 조건부 UPDATE + 이력 {@code ADMIN}(0-11).
  *
  * <p>금액을 다시 계산하지 않는다 — 실패한 행을 같은 금액으로 다시 지시할 뿐이다. 운영자는 계좌를 입력하지 않는다(출처만 고른다).
  */
@@ -54,8 +54,8 @@ public class AdminSettlementCommandService {
     private final SettlementTaxDocumentService taxDocumentService;
 
     /**
-     * M3 재분배 — FAILED 행을 오늘 예정으로 되돌리고(횟수 + 1 · 계좌 재스냅샷) 정산을 지급 예정으로 재파생한다. 지시는 커밋 뒤 바로
-     * 보낸다(배치를 기다리지 않는다). 결과가 다시 실패면 정산은 분배 실패로 돌아간다. 묶음 지급(이니시스)은 영업일 수정 마감 전이면 바로 다음
+     * M3 재지급 — FAILED 행을 오늘 예정으로 되돌리고(횟수 + 1 · 계좌 재스냅샷) 정산을 지급 예정으로 재파생한다. 지시는 커밋 뒤 바로
+     * 보낸다(배치를 기다리지 않는다). 결과가 다시 실패면 정산은 지급 실패로 돌아간다. 묶음 지급(이니시스)은 영업일 수정 마감 전이면 바로 다음
      * 지급일 묶음에 넣어 올리고, 마감 뒤 · 비영업일이면 {@code SCHEDULED} 로만 둔다 — 다음 마감 전 틱 · 배치가 집는다(60 전환 계획서 D-2′).
      */
     @Transactional
@@ -111,7 +111,7 @@ public class AdminSettlementCommandService {
                 payoutService.distribute(settlementId, today, LocalDateTime.now());
             } catch (Exception e) {
                 // 지시는 지급 배치가 다시 집는다(예정일 = 오늘) — 운영자 응답을 실패로 만들지 않는다.
-                log.error("재분배 즉시 지시 실패 - settlementId: {}, payoutId: {}", settlementId, payoutId, e);
+                log.error("재지급 즉시 지시 실패 - settlementId: {}, payoutId: {}", settlementId, payoutId, e);
             }
         });
     }
@@ -128,7 +128,7 @@ public class AdminSettlementCommandService {
                 reject ? null : request.approvalNumber(), operatorId, LocalDateTime.now());
     }
 
-    /** M5 브랜드 세금계산서 발행본 등록(7-7) — 정상 등록 뒤에는 버튼이 사라진다. */
+    /** M5 수수료 세금계산서 발행본 등록(7-7) — 정상 등록 뒤에는 버튼이 사라진다. */
     public void issueBrandInvoice(Long settlementId, Long documentId, MultipartFile file, String approvalNumber,
                                   LocalDate issuedDate, Long operatorId) {
         operators.operatorName(operatorId);

@@ -49,7 +49,7 @@ public class AdminThreadCommandService {
      * 문구 확정 · 관리 위치(고정 / 설정에서 수정)는 §36-9 B-11 미결이라 상수로 둔다.
      */
     static final String RESEND_NOTICE_MESSAGE =
-            "모두싸인에서 서명 안내를 다시 보내드렸습니다. 메일함(스팸함 포함)을 확인해 주세요.";
+            "서명 안내를 다시 보냈어요. 메일함(스팸함 포함)과 문자를 확인해 주세요.";
     private static final String RESEND_NOTICE_KEY = "resend-notice-%d";
 
     private final AdminThreadAccess access;

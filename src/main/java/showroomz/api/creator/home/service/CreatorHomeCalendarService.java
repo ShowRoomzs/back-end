@@ -1,5 +1,8 @@
 package showroomz.api.creator.home.service;
 
+import showroomz.domain.groupbuy.service.GroupBuyPostDeadline;
+import showroomz.domain.groupbuy.type.GroupBuyStatus;
+import java.util.EnumSet;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,8 +32,8 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * 스튜디오 홈 월 달력(1017 설계서 5-3) — 파트너 달력(4-3)과 같은 모양. 기한은 내 서명 기한 · 연장 응답 기한(공구 종료일)만이다 —
- * 게시물 작성 · 재등록은 제출 마감 규칙이 없어 달력에 넣지 않는다.
+ * 스튜디오 홈 월 달력(1017 설계서 5-3) — 파트너 달력(4-3)과 같은 모양. 기한은 내 서명 기한 · 연장 응답 기한(공구 종료일) · 게시물 등록
+ * 마감일(1226 AK-7)이다. 할 일 목록과 같은 판정이라 마감이 지난 게시물은 빠진다.
  */
 @Service
 @RequiredArgsConstructor
@@ -39,6 +42,7 @@ public class CreatorHomeCalendarService {
 
     static final String SIGN_DUE = "SIGN_DUE";
     static final String EXTENSION_RESPOND_DUE = "EXTENSION_RESPOND_DUE";
+    static final String POST_DUE = "POST_DUE";
     static final String GROUP_BUY_OPEN = "GROUP_BUY_OPEN";
     static final String GROUP_BUY_END = "GROUP_BUY_END";
 
@@ -47,6 +51,7 @@ public class CreatorHomeCalendarService {
     private final ContractRepository contractRepository;
     private final GroupBuyExtensionRequestRepository extensionRequestRepository;
     private final GroupBuyPostRepository groupBuyPostRepository;
+    private final GroupBuyPostDeadline postDeadline;
 
     public CreatorHomeDto.Calendar read(Long creatorId, String month) {
         YearMonth yearMonth = HomeCalendarRules.parseMonth(month);
@@ -71,9 +76,7 @@ public class CreatorHomeCalendarService {
         List<GroupBuy> groupBuys = groupBuyRepository.findOverlappingForCreator(creatorId, now, now.plusDays(90)).stream()
                 .filter(groupBuy -> !groupBuy.getStatus().isTerminal())
                 .toList();
-        Map<Long, GroupBuyPost> posts = groupBuys.isEmpty() ? Map.of() : groupBuyPostRepository
-                .findByGroupBuyIds(groupBuys.stream().map(GroupBuy::getId).toList()).stream()
-                .collect(Collectors.toMap(p -> p.getGroupBuy().getId(), Function.identity(), (a, b) -> a));
+        Map<Long, GroupBuyPost> posts = postsOf(groupBuys);
         List<CreatorHomeDto.Upcoming> events = new ArrayList<>();
         for (GroupBuy groupBuy : groupBuys) {
             String name = groupBuy.getContract().getTitle();
@@ -113,10 +116,35 @@ public class CreatorHomeCalendarService {
                         "연장 응답 · " + groupBuy.getContract().getTitle(), "GROUP_BUY", groupBuy.getId()));
             }
         }
+        postDeadlines(creatorId, fromAt, toAt, deadlines);
         deadlines.sort(Comparator.comparing(CreatorHomeDto.Deadline::date)
                 .thenComparing(CreatorHomeDto.Deadline::kind)
                 .thenComparing(CreatorHomeDto.Deadline::targetId));
         return deadlines;
+    }
+
+    private void postDeadlines(Long creatorId, LocalDateTime fromAt, LocalDateTime toAt, List<CreatorHomeDto.Deadline> deadlines) {
+        LocalDateTime now = LocalDateTime.now();
+        List<GroupBuy> preparing = groupBuyRepository.findByCreatorAndStatuses(creatorId, EnumSet.of(GroupBuyStatus.PREPARING));
+        Map<Long, GroupBuyPost> posts = postsOf(preparing);
+        for (GroupBuy groupBuy : preparing) {
+            GroupBuyPostStatus postStatus = GroupBuyPostStatus.of(posts.get(groupBuy.getId()), groupBuy);
+            if (!CreatorHomeTodoBuilder.needsPost(groupBuy, postStatus)) {
+                continue;
+            }
+            LocalDateTime due = postDeadline.dueAt(groupBuy);
+            if (!due.isBefore(now) && !due.isBefore(fromAt) && due.isBefore(toAt)) {
+                deadlines.add(new CreatorHomeDto.Deadline(KstDates.toKstDate(due), POST_DUE,
+                        (postStatus == GroupBuyPostStatus.REJECTED ? "게시물 재등록 · " : "게시물 작성 · ")
+                                + groupBuy.getContract().getTitle(), "GROUP_BUY", groupBuy.getId()));
+            }
+        }
+    }
+
+    private Map<Long, GroupBuyPost> postsOf(List<GroupBuy> groupBuys) {
+        return groupBuys.isEmpty() ? Map.of() : groupBuyPostRepository
+                .findByGroupBuyIds(groupBuys.stream().map(GroupBuy::getId).toList()).stream()
+                .collect(Collectors.toMap(p -> p.getGroupBuy().getId(), Function.identity(), (a, b) -> a));
     }
 
     private static CreatorHomeDto.CalendarGroupBuy bar(GroupBuy groupBuy) {

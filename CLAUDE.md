@@ -56,6 +56,8 @@ Showroomz 백엔드 — Spring Boot 3.5 / Java 21 / Gradle / JPA + QueryDSL / My
 - **인증 · 권한**: JWT(`api.app.auth.token.AuthTokenProvider` + `TokenAuthenticationFilter`). URL 접두사 ↔ 권한 매핑은 `global/config/SecurityConfig` 한 곳에 있다 — `/v1/admin/**`=ADMIN, `/v1/seller/**`=SELLER·CREATOR, `/v1/creator/**`=CREATOR, `/v1/user/**`=USER·CREATOR(패키지 `api.app` ↔ 경로 `/v1/user`). 새 경로는 여기 규칙에 맞춰 넣는다.
 - **예외**: `throw new BusinessException(ErrorCode.XXX)` → `GlobalExceptionHandler`. 새 오류는 `global/error/exception/ErrorCode` 에 추가한다.
 - **시간**: Jackson 은 UTC ISO-8601(`2026-01-19T12:54:03Z`)로 직렬화한다.
+- **운영자 처리 기한**: 어드민 할 일 · 목록 · 홈의 기한은 `domain.common.AdminDuePolicy` 한 곳에서 계산한다(접수일 + 3영업일 23:59:59 등). 화면별로 다시 계산하지 않는다. 회원에게 걸린 할 일 종류는 `domain.member.common.type.MemberTodoType`.
+- **개인정보 접근 기록**: 개인정보가 보이는 어드민 엔드포인트에는 `@PrivacyAccess`(`global.privacy`)를 붙인다.
 - **스케줄러**: `global/scheduler/*` 는 각각 `@ConditionalOnProperty(...-enabled)` 로 켜고 끈다. **새 스케줄러를 만들면 `@IntegrationTest` 의 `properties`(또는 `application-test.yml`)에 끄는 플래그를 추가**하고, 테스트는 서비스를 직접 부른다.
 - **외부 연동**: 포트원(결제 · 본인인증, 테스트는 `portone.enabled=false` → Fake 게이트웨이), 정산 지급대행 — KG이니시스(`settlement.payout.mode` SIMULATED|PG_TEST|PG · `dev/60_KG이니시스_지급대행_전환_계획서.md` · 토스는 2026-11 삭제). 지급은 전부 수취자 · 지급일 **지급 묶음** 경로(`SettlementPayoutGroupService`). 테스트는 `settlement.payout.mode=SIMULATED` + `FakeSettlementPayoutGateway`(기본 시뮬레이터 · `inicisMode()`), S3, FCM, 메일, 스마트택배, Playwright(계약서 PDF).
 - **설계 문서**: 코드 주석의 "44 설계서 3-1", "1021 기-17" 같은 참조는 `dev/` 의 번호 붙은 문서(완료분은 `dev/완료`)를 가리킨다. 동작의 근거를 찾을 때 먼저 본다.

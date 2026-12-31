@@ -109,7 +109,7 @@ public class AdminUserDto {
     @Schema(name = "AdminUserUnmask",
             description = "마스킹 해제 상태 — 본인확인 카드 헤더 「해제됨 · 처리자 · 시각 · mm:ss 후 잠금」 + [지금 잠금]. 세션은 이 소비자 1건 · 이 운영자 · 10분 고정 만료")
     public record Unmask(
-            @Schema(description = "해제 버튼 활성 — 최고관리자 한정(등급 모델이 없어 지금은 ADMIN 이면 통과) · 탈퇴(파기) 회원은 false") boolean allowed,
+            @Schema(description = "해제 버튼 활성 — 탈퇴(파기) 회원은 false") boolean allowed,
             @Schema(description = "이 운영자의 유효한 세션이 있어 실값으로 열렸는가") boolean unmasked,
             @Schema(example = "김운영", nullable = true) String operatorName,
             @Schema(nullable = true) LocalDateTime unmaskedAt,
@@ -164,9 +164,11 @@ public class AdminUserDto {
     }
 
     @Schema(name = "AdminUserRecentInquiries",
-            description = "최근 문의 3건 — 1:1 문의와 상품 문의(삭제 집행 제외)를 접수일 최신순으로 합친다. total 은 두 문의 합(inquiryCount 와 같다). "
+            description = "최근 문의 5건 — 1:1 문의와 상품 문의(삭제 집행 제외)를 접수일 최신순으로 합친다. total 은 두 문의 합(inquiryCount 와 같다). "
                     + "탈퇴 후에도 문의 기록은 보존이라 그대로 내린다")
-    public record RecentInquiries(@Schema(example = "3") long total, List<RecentInquiry> content) {
+    public record RecentInquiries(@Schema(example = "3") long total, List<RecentInquiry> content,
+                                  @Schema(description = "1:1 문의 건수", example = "2") long oneToOneCount,
+                                  @Schema(description = "상품 문의 건수(삭제 집행 제외)", example = "1") long productCount) {
     }
 
     @Schema(name = "AdminUserRecentInquiry")
@@ -178,27 +180,23 @@ public class AdminUserDto {
             @Schema(description = "유형 — 1:1 은 FAQ 분류 · 상품 문의는 문의 유형", example = "배송") String typeLabel,
             @Schema(description = "제목 — 제목 열이 없어 본문 앞부분(40자 · 줄바꿈 접음)을 쓴다", example = "세럼 배송이 언제 오나요?") String title,
             InquiryStatus status,
-            @Schema(example = "답변 대기") String statusLabel,
+            @Schema(description = "접수 · 답변완료", example = "접수") String statusLabel,
             LocalDateTime createdAt) {
     }
 
-    @Schema(name = "AdminUserAddresses",
-            description = "배송지 — 기본 배송지 먼저 · 나머지는 최근 수정순(최근 사용 순서는 주문에 배송지 id 가 없어 낼 수 없다). 마스킹 중에는 시 · 군 · 구까지만 · "
-                    + "상세주소 · 우편번호는 null · 수령인 · 연락처는 마스킹(「해제 후 조회」 · 본인확인 정보와 같은 열람 통제). 운영자는 수정 · 삭제하지 않는다. "
-                    + "탈퇴는 파기라 destroyed = true · 목록은 빈 배열")
-    public record Addresses(boolean destroyed, @Schema(example = "3") int total, List<Address> content) {
+    @Schema(name = "AdminUserRecentClaims", description = "최근 반품 · 교환 5건 — 접수일 최신순. 재발송비 결제 대기와 요청 취소는 뺀다. 탈퇴 회원도 보존 기록이라 그대로 내린다")
+    public record RecentClaims(@Schema(description = "반품 · 교환이 접수된 주문 수 — judgement.claimOrderCount 와 같은 식", example = "2") long orderCount,
+                               List<RecentClaim> content) {
     }
 
-    @Schema(name = "AdminUserAddress")
-    public record Address(
-            Long addressId,
-            @Schema(description = "기본 배송지 여부") boolean defaultAddress,
-            @Schema(description = "주소 — 마스킹 중 시 · 군 · 구까지", example = "서울특별시 마포구") String address,
-            @Schema(description = "상세주소 — 해제 상태에서만", nullable = true) String detailAddress,
-            @Schema(description = "우편번호 — 해제 상태에서만", nullable = true) String zipCode,
-            @Schema(example = "홍*동") String recipientName,
-            @Schema(example = "010-****-1234") String phoneNumber,
-            @Schema(description = "최근 사용 주문일 — 주문에 배송지 id 가 없어 낼 수 없다(보류 · 항상 null)", nullable = true) LocalDateTime lastUsedOrderAt) {
+    @Schema(name = "AdminUserRecentClaim")
+    public record RecentClaim(@Schema(description = "반품 · 교환 상세로 갈 id") Long claimId, Long orderId,
+                              @Schema(example = "라이스 브라이트닝 크림 50ml") String productName,
+                              showroomz.domain.order.type.ClaimType type, @Schema(example = "반품") String typeLabel,
+                              @Schema(example = "단순 변심") String reasonLabel,
+                              @Schema(description = "진행 상태", example = "COMPLETED") showroomz.domain.order.type.ClaimStatus status,
+                              @Schema(description = "진행 중이면 상태 이름, 끝났으면 결과 이름", example = "환불 완료") String statusLabel,
+                              LocalDateTime requestedAt) {
     }
 
     @Schema(name = "AdminUserPendingChip", description = "레일 「진행 중」 칩 — 1건 이상만 내린다. 나머지는 FE 가 「그 외 0건」으로 접는다")
@@ -291,7 +289,7 @@ public class AdminUserDto {
 
     @Schema(description = "약관 동의 한 줄(58 계획 5-29) — 소비자 동의 대상 약관 3종")
     public record ConsentRow(
-            @Schema(description = "TERMS_OF_SERVICE · PRIVACY_POLICY · MARKETING_CONSENT", example = "TERMS_OF_SERVICE")
+            @Schema(description = "TERMS_OF_SERVICE · PRIVACY_POLICY · ADVERTISING_CONSENT · MARKETING_CONSENT", example = "TERMS_OF_SERVICE")
             showroomz.domain.terms.type.TermsType termsType,
             @Schema(description = "약관 문서 이름 — 동의 시각에 시행 중이던 문서. 문서가 없으면 유형 이름", example = "이용 약관")
             String termsName,
@@ -343,6 +341,18 @@ public class AdminUserDto {
 
         @Schema(description = "상태 — 활성(성공)/정지(위험)/탈퇴(중립)", example = "NORMAL")
         private UserStatus status;
+
+        @Schema(description = "가장 급한 할 일 하나 — 없으면 null", nullable = true)
+        private showroomz.api.admin.common.AdminMemberTodo topTodo;
+
+        @Schema(description = "나머지 할 일의 건수 합 — 「외 N건」", example = "1")
+        private long otherTodoCount;
+
+        @Schema(description = "반품 · 교환이 접수된 주문 수", example = "2")
+        private long claimOrderCount;
+
+        @Schema(description = "마지막 결제 시각 — 주문이 없으면 null", example = "2026-08-01T10:12:00", nullable = true)
+        private LocalDateTime lastOrderAt;
     }
 
     @Getter
@@ -413,9 +423,6 @@ public class AdminUserDto {
         @Schema(description = "성별", example = "MALE")
         private String gender;
 
-        @Schema(description = "기본 배송지 — 시 · 군 · 구까지만(상세주소는 열람 통제 대상). 없거나 탈퇴로 파기됐으면 null", example = "서울특별시 마포구")
-        private String defaultAddress;
-
         @Schema(description = "최초 로그인 시간(가입일)", example = "2024-01-01T10:00:00")
         private LocalDateTime createdAt;
 
@@ -435,7 +442,7 @@ public class AdminUserDto {
         @Schema(description = "마스킹 해제 상태 — 해제 버튼 활성 · 해제됨 · 처리자 · 남은 시간 · 직전 사유")
         private Unmask unmask;
 
-        @Schema(description = "마케팅 동의 여부", example = "true")
+        @Schema(description = "광고성 정보 수신 동의 여부", example = "true")
         private boolean marketingAgree;
 
         @Schema(description = "프로필 사진 URL", example = "https://example.com/profile.jpg")
@@ -483,11 +490,14 @@ public class AdminUserDto {
         @Schema(description = "최근 주문 5건")
         private RecentOrders recentOrders;
 
-        @Schema(description = "최근 문의 3건(1:1 · 상품 문의 합산)")
+        @Schema(description = "최근 문의 5건(1:1 · 상품 문의 합산)")
         private RecentInquiries recentInquiries;
 
-        @Schema(description = "배송지 목록")
-        private Addresses addresses;
+        @Schema(description = "최근 반품 · 교환 5건")
+        private RecentClaims recentClaims;
+
+        @Schema(description = "할 일 전부 — 운영팀이 할 일(기한 이른 순) 다음에 브랜드가 할 일. 목록 줄과 같은 집계")
+        private List<showroomz.api.admin.common.AdminMemberTodo> todos;
 
         @Schema(description = "레일 「진행 중」 칩 — 1건 이상만. 빈 배열이면 「진행 중인 건 없음」")
         private List<PendingChip> pendingChips;
@@ -516,7 +526,6 @@ public class AdminUserDto {
                     .status(user.getStatus())
                     .birthday(extras.identity().birthday())
                     .gender(user.getGender())
-                    .defaultAddress(trade.defaultAddress())
                     .createdAt(user.getCreatedAt())
                     .lastLoginAt(extras.lastLoginAt())
                     .lastLoginDevice(extras.lastLoginDevice())
@@ -540,7 +549,8 @@ public class AdminUserDto {
                     .inquiryCount(inquiryCount)
                     .recentOrders(extras.recentOrders())
                     .recentInquiries(extras.recentInquiries())
-                    .addresses(extras.addresses())
+                    .recentClaims(extras.recentClaims())
+                    .todos(extras.todos())
                     .pendingChips(extras.pendingChips())
                     .judgement(extras.judgement())
                     .build();

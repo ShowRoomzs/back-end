@@ -91,7 +91,7 @@ class SettlementPayoutSafetyIntegrationTest extends SettlementTestSupport {
         assertThat(settlementEvents(s.getId())).filteredOn(SettlementEventType.PAYOUT_PAID::equals).hasSize(1);   // 플랫폼 몫
         assertThat(settlementEvents(s.getId())).doesNotContain(SettlementEventType.PAYOUT_FAILED);
         assertThat(payoutService.findSettlementIdsDue(PAYOUT_DUE, 200)).doesNotContain(s.getId());
-        // 운영자 화면 — 분배 실패가 아니므로 재분배 대상도 아니다(결과는 PG 결과 조회가 닫는다).
+        // 운영자 화면 — 지급 실패가 아니므로 재지급 대상도 아니다(결과는 PG 결과 조회가 닫는다).
         adminGet("/v1/admin/settlements/" + s.getId()).andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("PAYOUT_SCHEDULED"))
                 .andExpect(jsonPath("$.payouts.rows[0].status").value("REQUESTED"))

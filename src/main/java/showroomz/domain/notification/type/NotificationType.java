@@ -129,7 +129,7 @@ public enum NotificationType {
     SETTLEMENT_RECALCULATED("정산", false),
     SETTLEMENT_CONFIRMED("정산", false),
     SETTLEMENT_PAID("정산", false),
-    /** 브랜드 몫 지급 실패(1220 Y-23) — 정산 계좌를 확인할 차례. */
+    /** 내 몫 지급 실패(브랜드 1220 Y-23 · 인플루언서 AI-3) — 정산 계좌를 확인할 차례. */
     SETTLEMENT_PAYOUT_FAILED("정산", false),
     REWARD_PAID("정산", false),
     CLAWBACK_APPLIED("정산", false),
@@ -162,9 +162,10 @@ public enum NotificationType {
     ACCOUNT_VERIFICATION_FAILED("기본정보", false),
     BUSINESS_TYPE_CHANGE_APPROVED("기본정보", false),
     BUSINESS_TYPE_CHANGE_REJECTED("기본정보", false),
-    /** 과세유형 변경 요청 승인 · 반려 · 온보딩 과세유형 확인 · 반려(개편정리 12-10 2-1). */
+    /** 과세유형 변경 요청 승인 · 반려 · 온보딩 과세유형을 운영팀이 바꿈(1226 AF-46 · 확인 · 반려 알림은 없앴고 예전 행만 읽는다). */
     TAX_TYPE_CHANGE_APPROVED("기본정보", false),
     TAX_TYPE_CHANGE_REJECTED("기본정보", false),
+    TAX_TYPE_CORRECTED("기본정보", false),
     TAX_TYPE_VERIFIED("기본정보", false),
     TAX_TYPE_REJECTED("기본정보", false),
     /** 정산 계좌 변경 요청 승인 · 반려(1021 기-22). */

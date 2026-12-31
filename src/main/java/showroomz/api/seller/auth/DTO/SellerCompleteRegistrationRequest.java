@@ -1,5 +1,6 @@
 package showroomz.api.seller.auth.DTO;
 
+import jakarta.validation.constraints.Size;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -68,5 +69,25 @@ public class SellerCompleteRegistrationRequest {
             + "bthDt 필수 · 사업자 구분 필드 없음). `yyyy-MM-dd` 또는 `yyyyMMdd` · 암호화해 저장하고 조회 응답에는 값 대신 등록 여부만 내린다",
             example = "1985-03-14")
     private String representativeBirthdate;
+
+    // 브랜드 프로필(1226 AK-20) — 검증은 PUT /v1/seller/basic-info/profile 과 같다. 저장은 BrandProfileWriter 한 곳에서 한다.
+    @Schema(description = "브랜드명 — 2~20자 · 한글 · 영문 · 숫자 · 공백 · 중복 불가. 프로필을 보낼 때 필수. "
+            + "값이 없으면(null) 프로필을 보내지 않은 것으로 보고 가입할 때 적은 브랜드명을 그대로 둔다",
+            example = "코코브라운", nullable = true)
+    private String marketName;
+
+    @Size(max = 512)
+    @Schema(description = "프로필 이미지 URL(선택) — `POST /v1/seller/images?type=MARKET` 이 돌려준 값(registerToken 으로 올릴 수 있다)",
+            example = "https://cdn.showroomz.co.kr/market/12.jpg", nullable = true)
+    private String marketImageUrl;
+
+    @Size(max = 1000, message = "브랜드 소개는 1,000자까지 쓸 수 있어요.")
+    @Schema(description = "브랜드 소개(선택) — 최대 1,000자 · 줄바꿈 가능", example = "건성·민감 피부를 위한 보습 스킨케어 브랜드예요.", nullable = true)
+    private String marketDescription;
+
+    @Size(max = 512)
+    @Pattern(regexp = "^$|^https?://.+$", message = "http:// 또는 https://로 시작하는 주소를 넣어 주세요.")
+    @Schema(description = "브랜드 사이트 링크(선택) — http:// · https:// 로 시작", example = "https://cocobrown.example", nullable = true)
+    private String brandSiteUrl;
     // 반품비 · 교환비 입력은 1021 결정 노트 기-18 로 폐기 — 반품 · 교환 배송비는 상품 배송비로 자동 계산한다. 구 FE 가 보내도 무시된다.
 }

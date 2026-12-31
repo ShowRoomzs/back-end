@@ -72,6 +72,13 @@ public interface ShowroomVisitRepository extends JpaRepository<ShowroomVisit, Lo
            "WHERE v.attributedPostId IS NOT NULL AND v.visitedAt >= :from AND v.visitedAt < :to GROUP BY v.attributedPostId")
     List<Object[]> countAttributedByPostInRange(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 
+    /** 쇼룸 현황 「방문 많은 시간대」(1226 AK-13) — [방문 날짜, 시, 방문 수]. 서버 시각 기준이라 호출하는 쪽이 한국 시각으로 옮긴다. */
+    @Query("SELECT CAST(v.visitedAt AS LocalDate), EXTRACT(HOUR FROM v.visitedAt), COUNT(v) FROM ShowroomVisit v "
+            + "WHERE v.creator.id = :creatorId AND v.visitedAt >= :from AND v.visitedAt < :to "
+            + "GROUP BY CAST(v.visitedAt AS LocalDate), EXTRACT(HOUR FROM v.visitedAt)")
+    List<Object[]> countVisitsByDateAndHour(@Param("creatorId") Long creatorId, @Param("from") LocalDateTime from,
+                                            @Param("to") LocalDateTime to);
+
     @Query("SELECT MIN(v.visitedAt) FROM ShowroomVisit v")
     LocalDateTime findEarliestVisitedAt();
 

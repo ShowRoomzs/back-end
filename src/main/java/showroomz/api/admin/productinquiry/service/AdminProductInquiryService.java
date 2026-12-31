@@ -1,5 +1,6 @@
 package showroomz.api.admin.productinquiry.service;
 
+import showroomz.domain.common.AdminDuePolicy;
 import showroomz.domain.notification.type.NotificationType;
 import showroomz.domain.notification.type.NotificationTargetType;
 import showroomz.domain.notification.type.NotificationActorType;
@@ -32,6 +33,7 @@ import showroomz.global.dto.PaginationInfo;
 import showroomz.global.error.exception.BusinessException;
 import showroomz.global.error.exception.ErrorCode;
 
+import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -52,6 +54,7 @@ public class AdminProductInquiryService {
     private final AdminProductInquiryQueryRepository adminProductInquiryQueryRepository;
     private final SellerRepository sellerRepository;
     private final NotificationPublisher notificationPublisher;
+    private final AdminDuePolicy duePolicy;
 
     /**
      * @param userId 작성한 소비자로 좁힌다(56 C1) — 탭 건수도 같은 소비자 기준. 툴바 「삭제 요청 N건」은 지금처럼 전체다
@@ -172,6 +175,11 @@ public class AdminProductInquiryService {
                 .targetType(NotificationTargetType.INQUIRY).targetId(inquiry.getId()).targetSub("PRODUCT").build());
     }
 
+    /** 삭제 요청 검토 기한 — 요청 + 3영업일 23:59:59(1226 AJ-4). 검토 대기가 아니면 null. */
+    private LocalDateTime deleteDueAt(ProductInquiry inquiry) {
+        return inquiry.isDeleteRequested() ? duePolicy.reviewDueAt(inquiry.getDeleteRequestedAt()) : null;
+    }
+
     private AdminProductInquiryDto.ListItem toListItem(ProductInquiry inquiry) {
         return AdminProductInquiryDto.ListItem.builder()
                 .inquiryId(inquiry.getId())
@@ -185,6 +193,8 @@ public class AdminProductInquiryService {
                 .status(inquiry.getStatus())
                 .exposureStatus(inquiry.getExposureStatus())
                 .statusLabel(ProductInquiryStatusLabel.of(inquiry.getStatus(), inquiry.getExposureStatus()))
+                .dueAt(deleteDueAt(inquiry))
+                .overdue(AdminDuePolicy.isOverdue(deleteDueAt(inquiry), LocalDateTime.now()))
                 .build();
     }
 
@@ -257,6 +267,8 @@ public class AdminProductInquiryService {
                 .detail(inquiry.getDeleteRequestDetail())
                 .requesterBrandName(brandName)
                 .requestedAt(inquiry.getDeleteRequestedAt())
+                .dueAt(deleteDueAt(inquiry))
+                .overdue(AdminDuePolicy.isOverdue(deleteDueAt(inquiry), LocalDateTime.now()))
                 .underReview(underReview)
                 .rejected(rejected)
                 .rejectReasonType(rejected ? inquiry.getDeleteRejectReasonType() : null)
@@ -342,10 +354,7 @@ public class AdminProductInquiryService {
     }
 
     private String writerName(Users user) {
-        if (user.getName() != null && !user.getName().isBlank()) {
-            return user.getName();
-        }
-        return user.getNickname();
+        return showroomz.api.admin.common.AdminMemberMasker.maskWriterName(user.getName(), user.getNickname());
     }
 
     private String normalize(String text) {

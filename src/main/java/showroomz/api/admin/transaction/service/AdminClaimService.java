@@ -1,5 +1,6 @@
 package showroomz.api.admin.transaction.service;
 
+import showroomz.domain.common.AdminDuePolicy;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -56,12 +57,14 @@ public class AdminClaimService {
     private static final Set<ClaimStatus> BEFORE_INSPECTION = EnumSet.of(ClaimStatus.REQUESTED, ClaimStatus.COLLECTING,
             ClaimStatus.ARRIVED, ClaimStatus.RECEIVED);
 
+    private final AdminDisputeAcceptor disputeAcceptor;
     private final SellerClaimQueryService claimQueryService;
     private final OrderClaimRepository claimRepository;
     private final OrderClaimService claimService;
     private final OneToOneInquiryRepository inquiryRepository;
     private final ClaimPaymentService claimPaymentService;
     private final BusinessCalendar businessCalendar;
+    private final AdminDuePolicy duePolicy;
     private final ActOnBehalfPolicy actOnBehalfPolicy;
     private final OrderSettlementReader settlementReader;
     private final showroomz.domain.order.repository.OrderRefundTaskRepository refundTaskRepository;
@@ -110,7 +113,7 @@ public class AdminClaimService {
         OrderClaim claim = claimRepository.findById(claimId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.CLAIM_NOT_FOUND));
         AdminTransactionDto.Dispute dispute = claim.getDisputeInquiryId() == null ? null
-                : inquiryRepository.findById(claim.getDisputeInquiryId()).map(AdminClaimService::toDispute).orElse(null);
+                : inquiryRepository.findById(claim.getDisputeInquiryId()).map(this::toDispute).orElse(null);
         boolean acceptable = OrderClaimService.isDisputeAcceptable(claim);
         LocalDateTime now = LocalDateTime.now();
         Integer inspectOverdue = claim.getStatus() == ClaimStatus.RECEIVED && claim.getInspectDueAt() != null
@@ -212,10 +215,12 @@ public class AdminClaimService {
         return claim.getStatus() == ClaimStatus.REJECT_HOLD && inquiry != null && !inquiry.isAnswered();
     }
 
-    private static AdminTransactionDto.Dispute toDispute(OneToOneInquiry inquiry) {
+    private AdminTransactionDto.Dispute toDispute(OneToOneInquiry inquiry) {
+        LocalDateTime dueAt = inquiry.isAnswered() ? null : duePolicy.inquiryDueAt(inquiry);
         // 지연 로딩 컬렉션이라 트랜잭션 안에서 복사한다.
         return new AdminTransactionDto.Dispute(inquiry.getId(), inquiry.getContent(), List.copyOf(inquiry.getImageUrls()),
-                inquiry.getCreatedAt(), inquiry.isAnswered(), inquiry.getAnsweredAt());
+                inquiry.getCreatedAt(), inquiry.isAnswered(), inquiry.getAnsweredAt(), dueAt,
+                AdminDuePolicy.isOverdue(dueAt, LocalDateTime.now()));
     }
 
     /**
@@ -224,8 +229,7 @@ public class AdminClaimService {
      */
     public AdminTransactionDto.DisputeAcceptResponse acceptDispute(Long adminId, Long claimId,
                                                                    AdminTransactionDto.DisputeAcceptRequest request) {
-        OrderClaimService.DisputeAcceptance accepted = claimService.acceptRejectionDispute(claimId, adminId,
-                request.detail(), LocalDateTime.now());
+        OrderClaimService.DisputeAcceptance accepted = disputeAcceptor.accept(claimId, adminId, request.detail());
         claimPaymentService.cancelRequested();
         return new AdminTransactionDto.DisputeAcceptResponse(accepted.refundTaskId(),
                 AdminRefundNumber.format(accepted.refundTaskId()), accepted.amount());

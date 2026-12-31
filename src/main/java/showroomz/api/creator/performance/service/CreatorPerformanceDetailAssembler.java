@@ -1,5 +1,10 @@
 package showroomz.api.creator.performance.service;
 
+import showroomz.domain.settlement.type.SettlementPayee;
+import showroomz.domain.settlement.type.PayoutStatus;
+import showroomz.domain.settlement.repository.SettlementPayoutRepository;
+import showroomz.domain.settlement.entity.SettlementPayout;
+import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import showroomz.api.common.performance.service.PerformanceDailyViews;
@@ -49,6 +54,7 @@ public class CreatorPerformanceDetailAssembler {
 
     private final SettlementAdjustmentReader adjustmentReader;
     private final GroupBuyThreadGateway threadGateway;
+    private final SettlementPayoutRepository payoutRepository;
 
     public CreatorPerformanceDto.Detail assemble(GroupBuy groupBuy, Creator creator, PerformanceDetailFacts d) {
         PerformanceFacts f = d.facts();
@@ -108,7 +114,7 @@ public class CreatorPerformanceDetailAssembler {
                                 KstDates.toKstDate(f.periodEnd())),
                         Percent.oneDecimal(buyers - repeat, buyers)),
                 followers(f, estimated),
-                reward(f, stage, status, s, adjustment, agreed, originalReward, finalReward, totalReward, creator),
+                reward(f, stage, status, s, adjustment, agreed, originalReward, finalReward, totalReward, creator, paidAt(s)),
                 new CreatorPerformanceDto.Recollaboration(groupBuy.getMarket().getId(),
                         threadGateway.findPairThreadId(groupBuy).orElse(null)),
                 PerformanceDailyViews.daily(d), d.ordersClosedAt(), d.settlementConfirmedAt(),
@@ -221,7 +227,8 @@ public class CreatorPerformanceDetailAssembler {
     private static CreatorPerformanceDto.Reward reward(PerformanceFacts f, RewardStage stage,
                                                       CreatorPerformanceStatus status, Settlement s,
                                                       AdjustmentSummary adjustment, boolean agreed, long originalReward,
-                                                      Long finalReward, Long totalReward, Creator creator) {
+                                                      Long finalReward, Long totalReward, Creator creator,
+                                                      LocalDateTime paidAt) {
         CreatorPerformanceDto.Offer mine = null;
         CreatorPerformanceDto.Offer theirs = null;
         if (status == CreatorPerformanceStatus.ADJUSTING && adjustment != null) {
@@ -239,7 +246,7 @@ public class CreatorPerformanceDetailAssembler {
         String note = type == CreatorBusinessType.BUSINESS ? "사업자 · 부가세 포함 금액"
                 : "비사업자 · 3.3% 원천징수는 SHOWROOMZ가 신고";
         CreatorPerformanceDto.Payout payout = new CreatorPerformanceDto.Payout(type,
-                stage == RewardStage.CONFIRMED ? s.getCreatorPayoutAmount() : null, note);
+                stage == RewardStage.CONFIRMED ? s.getCreatorPayoutAmount() : null, note, paidAt);
 
         return new CreatorPerformanceDto.Reward(stage, f.orders().confirmedSalesAmount(), originalReward, mine, theirs,
                 applied, finalReward, f.fixedFeeAmount(), totalReward, payout,
@@ -247,6 +254,13 @@ public class CreatorPerformanceDetailAssembler {
                 s == null ? null : s.getStatus().toPartyStatus().getLabel(),
                 adjustment == null ? null : adjustment.threadId(),
                 status == CreatorPerformanceStatus.ADJUSTING && adjustment != null ? adjustment.deadlineAt() : null);
+    }
+
+    /** 내 몫의 지급 완료 시각 — 정산 관리 화면과 같은 기준(인플루언서 지급 행이 PAID). */
+    private LocalDateTime paidAt(Settlement s) {
+        return s == null ? null : payoutRepository.findBySettlementIdAndPayee(s.getId(), SettlementPayee.CREATOR)
+                .filter(payout -> payout.getStatus() == PayoutStatus.PAID)
+                .map(SettlementPayout::getPaidAt).orElse(null);
     }
 
     /** 합의된 제안을 낸 쪽 — 「브랜드 제안」 · 「내 요청」. 찾지 못하면 「합의」. */

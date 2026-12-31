@@ -31,8 +31,4 @@ public class AnswerTemplateUpdateRequest {
     @Size(max = 1000, message = "답변 내용은 최대 1000자까지 입력 가능합니다.")
     @Schema(description = "답변 내용 (최대 1000자)", requiredMode = Schema.RequiredMode.REQUIRED, maxLength = 1000, example = "안녕하세요, 해당 상품은 이번 주 내로 재입고 예정입니다.")
     private String content;
-
-    @NotNull(message = "사용 여부를 입력해주세요.")
-    @Schema(description = "사용 여부", requiredMode = Schema.RequiredMode.REQUIRED, example = "true")
-    private Boolean isActive;
 }

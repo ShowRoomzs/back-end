@@ -13,7 +13,7 @@ import showroomz.domain.member.common.type.ReasonType;
 public enum CreatorWithdrawalRejectReason implements ReasonType {
     GROUP_BUY_REMAINING("끝나지 않은 공구 남음"),
     UNFINISHED_CONTRACTS("끝나지 않은 계약 남음"),
-    SETTLEMENT_IN_PROGRESS("미정산 남음"),
+    SETTLEMENT_IN_PROGRESS("지급이 끝나지 않은 정산 남음"),
     DISPUTE_IN_PROGRESS("분쟁·신고 처리 중"),
     OTHER("기타(직접 입력)");
 

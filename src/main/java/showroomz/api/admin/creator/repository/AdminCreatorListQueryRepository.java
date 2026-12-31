@@ -1,19 +1,15 @@
 package showroomz.api.admin.creator.repository;
 
+import java.util.HashMap;
+import showroomz.api.admin.common.AdminMemberListPager;
 import com.querydsl.core.BooleanBuilder;
 import com.querydsl.core.Tuple;
-import com.querydsl.core.types.OrderSpecifier;
 import com.querydsl.core.types.dsl.BooleanExpression;
-import com.querydsl.core.types.dsl.CaseBuilder;
 import com.querydsl.jpa.impl.JPAQuery;
 import com.querydsl.jpa.impl.JPAQueryFactory;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Repository;
 import showroomz.api.admin.common.AdminMemberListKeyword;
-import showroomz.api.admin.common.AdminMemberListSort;
 import showroomz.api.admin.common.AdminMemberListTab;
 import showroomz.domain.member.common.type.MemberWithdrawalStatus;
 import showroomz.domain.member.creator.entity.Creator;
@@ -22,7 +18,6 @@ import showroomz.domain.member.creator.entity.QCreatorWithdrawalRequest;
 import showroomz.domain.member.creator.type.CreatorStatus;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -47,21 +42,28 @@ public class AdminCreatorListQueryRepository {
     public record Row(Creator creator, LocalDateTime withdrawalRequestedAt) {
     }
 
-    public Page<Row> search(AdminMemberListTab tab, AdminMemberListKeyword keyword, AdminMemberListSort sort,
-                            Pageable pageable) {
-        BooleanBuilder where = base(keyword).and(tabCondition(tab));
-        List<Tuple> tuples = joined(queryFactory.select(creator, pending.requestedAt))
-                .where(where)
-                .orderBy(order(tab, sort))
-                .offset(pageable.getOffset())
-                .limit(pageable.getPageSize())
-                .fetch();
-        List<Row> rows = new ArrayList<>(tuples.size());
-        for (Tuple t : tuples) {
-            rows.add(new Row(t.get(creator), t.get(pending.requestedAt)));
+    /** 조건에 맞는 인플루언서 전부의 정렬 키 — 정렬은 {@code AdminMemberListPager}가 한다. */
+    public List<AdminMemberListPager.Key> findKeys(AdminMemberListTab tab, AdminMemberListKeyword keyword) {
+        return joined(queryFactory.select(creator.id, creator.status, creator.withdrawnAt, creator.showroomName, creator.createdAt,
+                creator.user.lastLoginAt))
+                .where(base(keyword).and(tabCondition(tab))).fetch().stream()
+                .map(t -> new AdminMemberListPager.Key(t.get(creator.id), t.get(creator.status) == CreatorStatus.WITHDRAWN,
+                        t.get(creator.withdrawnAt), t.get(creator.createdAt), t.get(creator.user.lastLoginAt),
+                        t.get(creator.showroomName)))
+                .toList();
+    }
+
+    /** 이 인플루언서들의 행 — 받은 순서 그대로. */
+    public List<Row> findRows(List<Long> ids) {
+        if (ids.isEmpty()) {
+            return List.of();
         }
-        Long total = joined(queryFactory.select(creator.count())).where(where).fetchOne();
-        return new PageImpl<>(rows, pageable, total == null ? 0 : total);
+        Map<Long, Row> rows = new HashMap<>();
+        for (Tuple t : joined(queryFactory.select(creator, pending.requestedAt)).join(creator.user).fetchJoin()
+                .where(creator.id.in(ids)).fetch()) {
+            rows.put(t.get(creator).getId(), new Row(t.get(creator), t.get(pending.requestedAt)));
+        }
+        return ids.stream().map(rows::get).toList();
     }
 
     /** 탭별 건수 — 상태 조건만 빼고 검색어는 그대로(D13-2). 대기 행은 대기에만 센다. */
@@ -105,8 +107,12 @@ public class AdminCreatorListQueryRepository {
         if (keyword.memberId() != null) {
             where.and(creator.id.eq(keyword.memberId()));
         } else if (keyword.text() != null) {
-            where.and(creator.showroomName.containsIgnoreCase(keyword.text())
-                    .or(creator.businessEmail.containsIgnoreCase(keyword.text())));
+            // 탈퇴한 인플루언서는 본인 정보를 파기했다 — 쇼룸명으로만 찾는다(1226 AF-40). 인스타그램은 주소 안의 아이디로 찾는다.
+            String handle = keyword.compact().replaceFirst("^@", "");
+            where.and(keyword.matchesName(creator.showroomName).or(creator.status.ne(CreatorStatus.WITHDRAWN)
+                    .and(creator.businessEmail.containsIgnoreCase(keyword.text()).or(keyword.matchesName(creator.realName))
+                            .or(keyword.matchesDigits(creator.phoneNumber))
+                            .or(handle.isEmpty() ? null : creator.instagramUrl.containsIgnoreCase("instagram.com/" + handle)))));
         }
         return where;
     }
@@ -127,19 +133,5 @@ public class AdminCreatorListQueryRepository {
             case WITHDRAWN -> AdminMemberListTab.WITHDRAWN;
             case ACTIVE -> AdminMemberListTab.ACTIVE;
         };
-    }
-
-    private static OrderSpecifier<?>[] order(AdminMemberListTab tab, AdminMemberListSort sort) {
-        List<OrderSpecifier<?>> orders = new ArrayList<>();
-        if (tab == AdminMemberListTab.ALL) {
-            orders.add(new CaseBuilder().when(pending.id.isNotNull()).then(0).otherwise(1).asc());
-        }
-        if (sort.byMemberNo()) {
-            orders.add(creator.id.asc());
-        } else {
-            orders.add(creator.createdAt.desc());
-            orders.add(creator.id.desc());
-        }
-        return orders.toArray(OrderSpecifier[]::new);
     }
 }

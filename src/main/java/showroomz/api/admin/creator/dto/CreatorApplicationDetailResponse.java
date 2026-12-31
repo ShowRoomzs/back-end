@@ -53,6 +53,11 @@ public class CreatorApplicationDetailResponse {
     @Schema(description = "신청일", example = "2026-07-13T18:04:00")
     private LocalDateTime appliedAt;
 
+    @Schema(description = "심사 기한 — 신청 + 3영업일 23:59:59. 처리한 신청은 null", example = "2026-08-12T23:59:59", nullable = true)
+    private LocalDateTime dueAt;
+    @Schema(description = "기한이 지났는가", example = "false")
+    private boolean overdue;
+
     @Schema(description = "승인/반려 처리 일시", example = "2026-07-15T10:00:00")
     private LocalDateTime processedAt;
 

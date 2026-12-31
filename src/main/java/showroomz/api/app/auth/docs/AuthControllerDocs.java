@@ -417,7 +417,8 @@ public interface AuthControllerDocs {
                                             "  \"ageAgree\": true,\n" +
                                             "  \"serviceAgree\": true,\n" +
                                             "  \"privacyAgree\": true,\n" +
-                                            "  \"marketingAgree\": true\n" +
+                                            "  \"marketingAgree\": true,\n" +
+                                            "  \"marketingPrivacyAgree\": true\n" +
                                             "}"
                             )
                     }

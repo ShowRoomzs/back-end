@@ -390,7 +390,7 @@ public interface SellerAuthControllerDocs {
                                                     "  \"registerToken\": \"eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ...\",\n" +
                                                     "  \"role\": \"SELLER\"\n" +
                                                     "}",
-                                            description = "관리자 승인 직후 첫 로그인 시 registerToken(5분 유효)이 반환됩니다."
+                                            description = "관리자 승인 직후 첫 로그인 시 registerToken(30분 유효)이 반환됩니다."
                                     )
                             }
                     )

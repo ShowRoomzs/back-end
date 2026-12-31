@@ -1,5 +1,8 @@
 package showroomz.api.admin.home.controller;
 
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.format.annotation.DateTimeFormat;
+import java.time.LocalDate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -20,6 +23,14 @@ public class AdminHomeController implements AdminHomeControllerDocs {
     @GetMapping("/home")
     public ResponseEntity<AdminHomeDto.Home> getHome() {
         return ResponseEntity.ok(homeAssembler.getHome());
+    }
+
+    @Override
+    @GetMapping("/home/schedule")
+    public ResponseEntity<AdminHomeDto.Schedule> getSchedule(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return ResponseEntity.ok(homeAssembler.getSchedule(from, to));
     }
 
     @Override

@@ -25,10 +25,13 @@ import showroomz.api.app.auth.entity.UserPrincipal;
 import showroomz.global.dto.PagingRequest;
 import showroomz.global.error.exception.BusinessException;
 import showroomz.global.error.exception.ErrorCode;
+import showroomz.global.privacy.PrivacyAccess;
+import showroomz.global.privacy.PrivacyTarget;
 
 @RestController
 @RequestMapping("/v1/admin/brands")
 @RequiredArgsConstructor
+@PrivacyAccess(value = PrivacyTarget.BRAND, id = "marketId")
 public class AdminBrandController implements AdminBrandControllerDocs {
 
     private final AdminBrandQueryService queries;

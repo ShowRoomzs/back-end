@@ -128,6 +128,7 @@ public enum ErrorCode {
     PRODUCT_DELETE_NOT_ALLOWED(HttpStatus.CONFLICT, "PRODUCT_DELETE_NOT_ALLOWED", "공구에 연결된 상품은 삭제할 수 없어요"),
     PRODUCT_ALREADY_DELETED(HttpStatus.CONFLICT, "PRODUCT_ALREADY_DELETED", "브랜드가 삭제한 상품이라 진열 상태를 바꿀 수 없습니다."),
     PRODUCT_DISPLAY_LOCKED(HttpStatus.CONFLICT, "PRODUCT_DISPLAY_LOCKED", "운영팀이 미진열한 상품이라 진열 상태를 바꿀 수 없습니다. 상품 정보를 고치면 운영팀이 다시 검토합니다."),
+    PRODUCT_NOT_PENDING_REVIEW(HttpStatus.CONFLICT, "PRODUCT_NOT_PENDING_REVIEW", "재검토를 기다리는 상품만 미진열을 유지할 수 있습니다."),
     PRODUCT_EDIT_RESTRICTED(HttpStatus.BAD_REQUEST, "PRODUCT_EDIT_RESTRICTED",
             "진열 중이며 공구 진행 중인 상품은 옵션·재고만 수정할 수 있습니다."),
     CART_ITEM_NOT_FOUND(HttpStatus.NOT_FOUND, "CART_ITEM_NOT_FOUND", "장바구니 항목을 찾을 수 없습니다."),
@@ -165,6 +166,8 @@ public enum ErrorCode {
     INQUIRY_DELETE_ALREADY_REQUESTED(HttpStatus.BAD_REQUEST, "INQUIRY_DELETE_ALREADY_REQUESTED", "이미 삭제를 요청한 문의입니다. 요청은 취소할 수 없습니다."),
     INQUIRY_DELETE_NOT_REQUESTED(HttpStatus.BAD_REQUEST, "INQUIRY_DELETE_NOT_REQUESTED", "삭제 요청이 없는 문의입니다."),
     INQUIRY_DELETE_REASON_DETAIL_REQUIRED(HttpStatus.BAD_REQUEST, "INVALID_INPUT", "기타(직접 입력) 사유는 상세 설명이 필요합니다."),
+    ANSWER_TEMPLATE_LIMIT_EXCEEDED(HttpStatus.CONFLICT, "ANSWER_TEMPLATE_LIMIT_EXCEEDED", "답변 템플릿은 50개까지 저장할 수 있어요. 안 쓰는 템플릿을 지우고 다시 등록해 주세요."),
+    ANSWER_TEMPLATE_TITLE_DUPLICATED(HttpStatus.CONFLICT, "ANSWER_TEMPLATE_TITLE_DUPLICATED", "같은 제목의 템플릿이 있어요. 다른 제목을 입력해 주세요."),
     INQUIRY_ALREADY_DELETED(HttpStatus.BAD_REQUEST, "INQUIRY_ALREADY_DELETED", "이미 삭제된 문의입니다."),
     // 1017 알림함
     NOTIFICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "NOTIFICATION_NOT_FOUND", "존재하지 않는 알림입니다."),
@@ -512,7 +515,7 @@ public enum ErrorCode {
     /** 생성 검산(2-6) 실패 — 내부 오류다. 생성을 롤백하고 다음 회차가 다시 시도한다. */
     SETTLEMENT_GENERATION_INCONSISTENT(HttpStatus.INTERNAL_SERVER_ERROR, "SETTLEMENT_GENERATION_INCONSISTENT", "정산 금액 검산이 맞지 않습니다."),
     SETTLEMENT_STATEMENT_NOT_READY(HttpStatus.CONFLICT, "SETTLEMENT_STATEMENT_NOT_READY", "정산이 확정된 뒤에 명세를 내려받을 수 있습니다."),
-    SETTLEMENT_PAYOUT_RETRY_EXCEEDED(HttpStatus.CONFLICT, "SETTLEMENT_PAYOUT_RETRY_EXCEEDED", "재분배 횟수를 넘었습니다. 수동 이체 절차로 처리해 주세요."),
+    SETTLEMENT_PAYOUT_RETRY_EXCEEDED(HttpStatus.CONFLICT, "SETTLEMENT_PAYOUT_RETRY_EXCEEDED", "재지급 횟수를 넘었습니다. 수동 이체 절차로 처리해 주세요."),
     SETTLEMENT_ACCOUNT_MISSING(HttpStatus.BAD_REQUEST, "SETTLEMENT_ACCOUNT_MISSING", "수취자의 등록 계좌가 없습니다."),
 
     // 정산 증빙(44 어드민 정산관리 설계서 5절 · 9-2)

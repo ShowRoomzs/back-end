@@ -452,6 +452,13 @@ public interface OrderClaimRepository extends JpaRepository<OrderClaim, Long>, O
             + "AND c.status = showroomz.domain.order.type.ClaimStatus.RECEIVED AND c.inspectDueAt < :now")
     long countInspectOverdueByMarket(@Param("marketId") Long marketId, @Param("now") LocalDateTime now);
 
+    /** 파트너 홈 「급한 일」 기한 지난 검수(1226 AK-28) — {@link #countInspectOverdueByMarket} 과 같은 조건. */
+    @Query("SELECT c FROM OrderClaim c WHERE c.marketId = :marketId "
+            + "AND c.status = showroomz.domain.order.type.ClaimStatus.RECEIVED AND c.inspectDueAt < :now "
+            + "ORDER BY c.inspectDueAt ASC, c.id ASC")
+    List<OrderClaim> findInspectOverdueByMarket(@Param("marketId") Long marketId, @Param("now") LocalDateTime now,
+                                                org.springframework.data.domain.Pageable pageable);
+
     /**
      * 소비자 탈퇴 차단(1021 기-31) — 끝나지 않은 반품 · 교환 요청(박스) 수. 결제 대기(접수 전)는 세지 않는다. 구매확정 뒤 운영자가 연 하자
      * 반품도 들어간다.

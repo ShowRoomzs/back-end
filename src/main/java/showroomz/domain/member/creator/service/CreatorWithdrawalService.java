@@ -27,7 +27,6 @@ import showroomz.domain.message.type.ThreadKind;
 import showroomz.domain.settlement.service.AfterCommit;
 import showroomz.global.error.exception.BusinessException;
 import showroomz.global.error.exception.ErrorCode;
-import showroomz.global.utils.BusinessCalendar;
 import showroomz.global.utils.KstDates;
 
 import java.time.LocalDateTime;
@@ -42,15 +41,15 @@ import java.time.LocalDateTime;
 @RequiredArgsConstructor
 public class CreatorWithdrawalService {
 
-    /** 승인 기한 안내 — 스튜디오 「영업일 5일 이내」(§51-5 · 무응답 자동 승인은 없다 · §55 B-7). */
-    public static final int APPROVAL_DUE_BUSINESS_DAYS = 5;
+    /** 승인 기한 안내 — 스튜디오 「영업일 3일 이내」(1226 AF-3 · 무응답 자동 승인은 없다 · §55 B-7). */
+    public static final int APPROVAL_DUE_BUSINESS_DAYS = showroomz.domain.common.AdminDuePolicy.REVIEW_BUSINESS_DAYS;
     private static final int REASON_MAX = 500;
 
     private final CreatorRepository creators;
     private final CreatorWithdrawalRequestRepository requests;
     private final CreatorWithdrawalEligibility eligibility;
     private final CreatorAdminHistoryRecorder history;
-    private final BusinessCalendar businessCalendar;
+    private final showroomz.domain.common.AdminDuePolicy duePolicy;
     private final CreatorSanctionService sanctionService;
     private final CreatorMemberQueryRepository queries;
     private final MessageThreadRepository threads;
@@ -59,6 +58,10 @@ public class CreatorWithdrawalService {
     private final SuspendedWithdrawalPolicy suspendedWithdrawal;
     private final showroomz.domain.connection.service.ConnectionRequestService connectionRequestService;
     private final showroomz.domain.proposal.service.ProposalSendService proposalSendService;
+    private final showroomz.domain.member.common.service.WithdrawnMemberArchiver archiver;
+    private final showroomz.domain.member.creator.repository.CreatorApplicationRepository applications;
+    private final showroomz.domain.post.repository.PostRepository posts;
+    private final showroomz.global.service.StoredFileRemover fileRemover;
 
     @Transactional
     public CreatorWithdrawalRequest request(Long creatorId, String reasonText, LocalDateTime now) {
@@ -87,7 +90,7 @@ public class CreatorWithdrawalService {
                 .filter(CreatorWithdrawalRequest::isUnacknowledgedRejection)
                 .ifPresent(rejected -> rejected.acknowledgeResult(now));
         CreatorWithdrawalRequest saved = requests.save(CreatorWithdrawalRequest.request(creatorId, reason, now,
-                businessCalendar.addBusinessDays(KstDates.today(now), APPROVAL_DUE_BUSINESS_DAYS)));
+                KstDates.toKstDate(duePolicy.reviewDueAt(now))));
         history.byCreator(creatorId, CreatorAdminEventType.WITHDRAWAL_REQUESTED, reason,
                 CreatorAdminHistoryRecorder.REF_WITHDRAWAL_REQUEST, saved.getId(), now);
         return saved;
@@ -116,7 +119,7 @@ public class CreatorWithdrawalService {
 
     /**
      * 승인(어드민 M2 · 53 설계서 4-4) — 순서가 곧 규칙이다: 잠금 → 신청 상태 → <b>조건 재검증</b>(미충족이면 전체 롤백 · 409) → 신청 승인 →
-     * 열린 정지 종결 → 연결 일괄 종료 → 즉시 파기 → 스튜디오 자격 해지(소비자 계정 유지) → 이력. 알림 수신처는 파기 전에 읽는다.
+     * 열린 정지 종결 → 연결 일괄 종료 → 게시물 비공개(AF-16) → 사업자 · 정산 정보 분리 보관(AF-1) → 즉시 파기 → 스튜디오 자격 해지(소비자 계정 유지) → 이력. 알림 수신처는 파기 전에 읽는다.
      */
     @Transactional
     public Creator approve(Long creatorId, Long requestId, Long operatorId, String operatorName, LocalDateTime now) {
@@ -149,7 +152,15 @@ public class CreatorWithdrawalService {
 
         String businessEmail = creator.getBusinessEmail();
         String showroomName = creator.getShowroomName();
+        String profileImageUrl = creator.getProfileImageUrl();
+        posts.hideAllOfWithdrawnCreator(creatorId);
+        archiver.archiveCreator(creator, now);
         creator.purgeOnWithdrawal(operatorId, now);
+        // 승인된 신청서에도 실명 · 연락처 · 업무 이메일이 남아 있다.
+        applications.findByUser_IdOrderByCreatedAtAscIdAsc(creator.getUser().getId()).stream()
+                .filter(a -> a.getStatus() == showroomz.domain.member.creator.type.CreatorApplicationStatus.APPROVED
+                        && !a.isPersonalDataPurged())
+                .forEach(a -> a.purgePersonalData(null, now));
         // 스튜디오 자격만 해지 — 소비자 계정(users.status)은 그대로다(§51-5). 쇼룸 노출 · 스튜디오 로그인이 이 값과 creator.status 를 본다.
         if (creator.getUser().getRoleType() == RoleType.CREATOR) {
             creator.getUser().updateRoleType(RoleType.USER);
@@ -158,6 +169,9 @@ public class CreatorWithdrawalService {
                 request.getReasonText(), CreatorAdminHistoryRecorder.REF_WITHDRAWAL_REQUEST, requestId, now);
         AfterCommit.run(() -> notifier.withdrawalApproved(MemberType.CREATOR, creatorId, businessEmail, showroomName,
                 now));
+        if (profileImageUrl != null) {
+            AfterCommit.run(() -> fileRemover.removeAll(java.util.List.of(profileImageUrl)));
+        }
         log.info("인플루언서 탈퇴 승인 - creatorId: {}, requestId: {}, connectionsEnded: {}", creatorId, requestId, ended);
         return creator;
     }

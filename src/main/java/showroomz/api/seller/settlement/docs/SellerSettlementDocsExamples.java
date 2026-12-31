@@ -148,8 +148,8 @@ final class SellerSettlementDocsExamples {
               },
               "taxDocuments": [
                 {
-                  "documentId": 64, "type": "BRAND_TAX_INVOICE", "typeLabel": "브랜드 세금계산서",
-                  "supplyAmount": 548000, "vatAmount": 54800, "totalAmount": 602800,
+                  "documentId": 64, "type": "BRAND_TAX_INVOICE", "typeLabel": "수수료 세금계산서",
+                  "supplyAmount": 149454, "vatAmount": 14946, "totalAmount": 164400,
                   "status": "PENDING_ISSUE", "statusLabel": "발행 대기 · 운영팀이 11.10까지 발행합니다",
                   "dueDate": "2026-11-10", "issuedDate": null, "approvalNumber": null, "downloadable": false
                 }

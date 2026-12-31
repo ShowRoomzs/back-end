@@ -19,7 +19,9 @@ public class TokenResponse {
     private Long accessTokenExpiresIn;
     private Long refreshTokenExpiresIn;
     private Boolean isNewMember;
-    private String registerToken; // 신규 회원(GUEST)일 때만 제공 (5분 유효)
+    private String registerToken; // 신규 회원(GUEST)일 때만 제공 — 소비자 5분 · 브랜드와 인플루언서 온보딩 30분 유효(1226 AK-20)
+    @Schema(description = "가입할 때 적은 브랜드명 — 브랜드 승인 뒤 첫 로그인(registerToken 응답)에서만", example = "코코브라운", nullable = true)
+    private String brandName;
     private String role; // 권한 정보 (예: "SELLER", "CREATOR", "ADMIN", "GUEST", "USER")
 
     @Schema(description = "크리에이터 로그인 시 크리에이터 권한이 아닌 경우의 사유 코드 (예: ACCOUNT_ROLE_MISMATCH, ACCOUNT_REJECTED)")

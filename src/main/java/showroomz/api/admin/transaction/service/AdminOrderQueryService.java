@@ -7,6 +7,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import showroomz.api.admin.common.AdminMemberMasker;
 import showroomz.api.admin.transaction.dto.AdminOrderDto;
 import showroomz.domain.groupbuy.entity.GroupBuy;
 import showroomz.domain.groupbuy.repository.GroupBuyRepository;
@@ -135,7 +136,7 @@ public class AdminOrderQueryService {
             int attention = (int) entities.stream()
                     .filter(group -> needsAttention(group, pendingGroupIds.contains(group.getId()), now)).count();
             return new AdminOrderDto.ListItem(order.getId(), order.getOrderNumber(), order.getPaidAt(),
-                    order.getRecipientName(), order.getTotalAmount(), groups, attention);
+                    AdminMemberMasker.maskName(order.getRecipientName()), order.getTotalAmount(), groups, attention);
         }).toList();
         return PageResponse.of(new PageImpl<>(rows, pageable, ids.getTotalElements()));
     }
@@ -202,10 +203,10 @@ public class AdminOrderQueryService {
         return new AdminOrderDto.DetailResponse(
                 order.getId(), order.getOrderNumber(), order.getStatus().name(), order.getPaidAt(),
                 new AdminOrderDto.Consumer(user == null ? null : user.getId(),
-                        user == null ? null : (user.getName() != null ? user.getName() : user.getNickname()),
-                        user == null ? null : user.getEmail()),
-                new AdminOrderDto.Recipient(order.getRecipientName(), order.getRecipientPhone(), order.getZipCode(),
-                        order.getAddress(), order.getDetailAddress(), order.getDeliveryMemo()),
+                        user == null ? null : AdminMemberMasker.maskWriterName(user.getName(), user.getNickname())),
+                new AdminOrderDto.Recipient(AdminMemberMasker.maskName(order.getRecipientName()),
+                        AdminMemberMasker.maskPhone(order.getRecipientPhone()),
+                        AdminMemberMasker.maskAddressToDistrict(order.getAddress()), order.getDeliveryMemo()),
                 payment,
                 inquiries.size(),
                 inquiries,
@@ -506,6 +507,6 @@ public class AdminOrderQueryService {
                 params.marketId(), params.groupBuyId(), params.creatorId(), params.userId(), params.paymentMethod(),
                 params.trackingAlert(), params.searchType(), params.keyword(), params.sort(),
                 from == null ? null : KstDates.startOfDay(from), to == null ? null : KstDates.endOfDay(to),
-                params.cancelRequested());
+                params.cancelRequested(), params.shipOverdue());
     }
 }

@@ -55,6 +55,9 @@ import java.lang.annotation.Target;
                 "aws.s3.secret-key=integration-test-secret-key",
                 "aws.s3.cloud-front-domain=",
                 "sentry.enabled=false",
+                // H2 에는 GET_LOCK 이 없다 — 스케줄러 리더 잠금 · 지급 수취자 DB 잠금을 끈다(66 매뉴얼 3-5).
+                "app.scheduling.leader-lock-enabled=false",
+                "settlement.payout.db-lock-enabled=false",
                 // 공구 수명주기 스케줄러는 매분 돈다 — 테스트 중간에 오픈·종료가 끼어들지 않게 끄고 서비스를 직접 부른다.
                 "groupbuy.scheduler-enabled=false",
                 // 알림 배치(지연 푸시 · 보관 · D-1 안내) — 서비스를 직접 부른다(1017 설계서 1-6).

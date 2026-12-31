@@ -79,6 +79,10 @@ public abstract class IntegrationTestSupport {
     @MockitoBean
     protected ContractPdfRenderer renderer;
 
+    /** 파기 대상 파일의 S3 원본 삭제(AF-1) — 테스트가 실제 버킷에 닿지 않게 막고, 무엇을 지웠는지만 본다. */
+    @MockitoBean
+    protected showroomz.global.service.StoredFileRemover fileRemover;
+
     protected BrandFixture fixture;
     private DatabaseCleaner databaseCleaner;
     protected ChangeRequestSteps changeRequests;

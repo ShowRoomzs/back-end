@@ -127,15 +127,10 @@ public class InboxMemberNotifier implements MemberNotifier {
     }
 
     @Override
-    public void taxTypeVerified(Long creatorId, String taxTypeLabel) {
-        publish(MemberType.CREATOR, creatorId, NotificationType.TAX_TYPE_VERIFIED,
-                "과세유형 확인이 끝났어요 · " + taxTypeLabel, NotificationTargetType.BASIC_INFO_TAB, null, "settlement");
-    }
-
-    @Override
-    public void taxTypeRejected(Long creatorId, String note) {
-        publish(MemberType.CREATOR, creatorId, NotificationType.TAX_TYPE_REJECTED,
-                "선택한 과세유형이 확인되지 않았어요 · " + note + " · 기본정보에서 과세유형 변경을 요청해 주세요",
+    public void taxTypeCorrected(Long creatorId, String taxTypeLabel, boolean issuesTaxInvoice) {
+        publish(MemberType.CREATOR, creatorId, NotificationType.TAX_TYPE_CORRECTED,
+                "과세유형을 홈택스에 등록된 내용에 맞춰 「" + taxTypeLabel + "」로 바꿨어요. "
+                        + (issuesTaxInvoice ? "정산이 확정되면 세금계산서를 발행해 주세요." : "리워드를 받은 뒤 현금영수증을 발급해 주세요."),
                 NotificationTargetType.BASIC_INFO_TAB, null, "settlement");
     }
 

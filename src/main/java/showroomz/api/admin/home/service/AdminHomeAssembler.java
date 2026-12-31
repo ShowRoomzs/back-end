@@ -1,5 +1,6 @@
 package showroomz.api.admin.home.service;
 
+import java.time.LocalDate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,7 +26,7 @@ import java.util.List;
 @Transactional(readOnly = true)
 public class AdminHomeAssembler {
 
-    static final String PROCESSED_NOTE = "처리 시각이 기록되는 큐만 합산 — 배송 예외 · 차감 미회수는 빠진다";
+    static final String PROCESSED_NOTE = "처리 시각이 기록되는 큐만 합산 — 배송 예외 · 반환 청구는 빠진다";
     private static final List<ConnectionType> OPERATOR_CHANNEL_TYPES =
             List.of(ConnectionType.OPERATOR_MARKET, ConnectionType.OPERATOR_CREATOR);
 
@@ -48,7 +49,12 @@ public class AdminHomeAssembler {
                 Math.max(0, total - failed - overdue - dueSoon),
                 opsRepository.countProcessed(KstDates.startOfDay(KstDates.today(now)), now), PROCESSED_NOTE, snapshot.rows());
         return new AdminHomeDto.Home(now, integrationReader.read(now), todo, scheduleReader.read(now),
-                metricsReader.read(now));
+                metricsReader.read(now), metricsReader.readPaidSales(now), metricsReader.readSellingGroupBuys(now));
+    }
+
+    /** 기간 일정(1226 AI-18) — 달력 한 화면(최대 6주)을 한 번에. */
+    public AdminHomeDto.Schedule getSchedule(LocalDate from, LocalDate to) {
+        return new AdminHomeDto.Schedule(from, to, scheduleReader.read(from, to, LocalDateTime.now()));
     }
 
     public AdminHomeDto.Badges getBadges() {
@@ -62,14 +68,16 @@ public class AdminHomeAssembler {
         return new AdminHomeDto.Badges(
                 new AdminHomeDto.Onboarding(brand + creator + changeRequests, brand, creator, changeRequests),
                 new AdminHomeDto.Members(snapshot.menuTotal(AdminHomeQueueReader.MEMBERS), brandMembers(),
-                        opsRepository.countCreatorMembers(), opsRepository.countUserMembers()),
+                        opsRepository.countCreatorMembers(), opsRepository.countUserMembers(),
+                        opsRepository.findPendingBrandWithdrawals().size(), opsRepository.findPendingCreatorWithdrawals().size()),
                 snapshot.menuTotal(AdminHomeQueueReader.CONTRACTS),
                 snapshot.menuTotal(AdminHomeQueueReader.GROUP_BUYS),
                 snapshot.menuTotal(AdminHomeQueueReader.TRANSACTIONS),
                 snapshot.menuTotal(AdminHomeQueueReader.SETTLEMENTS),
                 new AdminHomeDto.Cs(snapshot.menuTotal(AdminHomeQueueReader.CS), inquiries,
-                        snapshot.productInquiryDeleteRequests()),
-                new AdminHomeDto.Posts(posts, posts, operatorThreadUnread()));
+                        snapshot.count("PRODUCT_INQUIRY_DELETE")),
+                new AdminHomeDto.Posts(posts, posts, operatorThreadUnread()),
+                snapshot.menuTotal(AdminHomeQueueReader.PRODUCTS), snapshot.urgentByMenu());
     }
 
     /**

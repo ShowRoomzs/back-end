@@ -68,7 +68,7 @@ class AdminPostActionScenarioIntegrationTest extends AdminPostScenarioSupport {
                     .containsEntry("resolution", null);
             LocalDateTime suspendedAt = ((java.sql.Timestamp) suspension.get("suspended_at")).toLocalDateTime();
             LocalDateTime deadline = ((java.sql.Timestamp) suspension.get("appeal_deadline")).toLocalDateTime();
-            assertThat(deadline).isEqualTo(suspendedAt.plusDays(7));
+            assertThat(deadline).isEqualTo(suspendedAt.toLocalDate().plusDays(7).atTime(23, 59, 59));
             // 조치 응답은 초 단위로 직렬화된다
             assertThat(at(response.get("appealDeadline"))).isEqualTo(deadline.truncatedTo(java.time.temporal.ChronoUnit.SECONDS));
 

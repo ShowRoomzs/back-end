@@ -80,11 +80,11 @@ public class AdminGroupBuyQueryService {
      * 목록(A1~A3). 행마다 게시물 상태·조치 여부가 필요하다 — 페이지의 공구 id로 <b>테이블당 IN 쿼리 1번씩</b> 모은다.
      * 조치 여부는 배지와 같은 판정식({@code AdminGroupBuyQueuePredicate})을 쿼리로 태운다.
      */
-    public PageResponse<AdminGroupBuyListItem> getGroupBuys(AdminGroupBuyTab tab, String keyword, Long marketId,
+    public PageResponse<AdminGroupBuyListItem> getGroupBuys(AdminGroupBuyTab tab, String keyword, Long marketId, Long creatorId, AdminGroupBuyQueue queue,
                                                             AdminGroupBuySortType sort, PagingRequest pagingRequest) {
         LocalDateTime now = LocalDateTime.now();
         Pageable pageable = PageRequest.of(Math.max(pagingRequest.getPage() - 1, 0), pagingRequest.getSize());
-        Page<GroupBuy> page = groupBuyRepository.searchForAdmin(tabOrAll(tab), patternOf(keyword), marketId,
+        Page<GroupBuy> page = groupBuyRepository.searchForAdmin(tabOrAll(tab), patternOf(keyword), marketId, creatorId, queue,
                 sortOrDefault(sort), now, pageable);
         List<GroupBuy> groupBuys = page.getContent();
         if (groupBuys.isEmpty()) {
@@ -120,8 +120,8 @@ public class AdminGroupBuyQueryService {
     }
 
     /**
-     * 요약(3-3) — 큐 4개는 COUNT 4회, 탭 카운트는 GROUP BY 1회 + 큐 합. 판매 포트를 부르지 않는다 — GNB가 폴링한다.
-     * {@code actionRequiredCount}는 큐 합이고, 큐가 배타적이라 조치 필요 탭의 행 수와 같다.
+     * 요약(3-3) — 큐마다 COUNT 1회, 탭 카운트는 GROUP BY 1회 + 조치 필요 COUNT 1회. 판매 포트를 부르지 않는다 — GNB가 폴링한다.
+     * {@code actionRequiredCount}는 큐 합(할 일 수 = 메뉴 숫자)이다. 한 공구가 두 큐에 있으면 조치 필요 탭의 행 수보다 클 수 있다.
      */
     public AdminGroupBuySummaryResponse getSummary() {
         LocalDateTime now = LocalDateTime.now();
@@ -137,7 +137,7 @@ public class AdminGroupBuyQueryService {
         }
         Map<String, Long> tabCounts = new LinkedHashMap<>();
         for (AdminGroupBuyTab tab : AdminGroupBuyTab.values()) {
-            tabCounts.put(tab.name(), tab.isActionRequiredOnly() ? actionRequired
+            tabCounts.put(tab.name(), tab.isActionRequiredOnly() ? groupBuyRepository.countAdminActionRequired(now)
                     : tab.getStatuses().stream().mapToLong(s -> byStatus.getOrDefault(s, 0L)).sum());
         }
 
@@ -177,9 +177,9 @@ public class AdminGroupBuyQueryService {
 
     /** 상세. 목록 조건(tab · keyword · marketId · sort)이 오면 같은 정렬로 앞뒤 1건씩 이웃을 고른다. */
     public AdminGroupBuyDetailResponse getGroupBuy(Long groupBuyId, AdminGroupBuyTab tab, String keyword,
-                                                   Long marketId, AdminGroupBuySortType sort) {
+                                                   Long marketId, Long creatorId, AdminGroupBuyQueue queue, AdminGroupBuySortType sort) {
         GroupBuy groupBuy = access.read(groupBuyId);
-        return detailAssembler.assemble(groupBuy, navigation(groupBuyId, tab, keyword, marketId, sort));
+        return detailAssembler.assemble(groupBuy, navigation(groupBuyId, tab, keyword, marketId, creatorId, queue, sort));
     }
 
     /** 인플루언서 셀렉트(46 수정계획 2-3) — 공구를 연 인플루언서만. 페이지 없음. */
@@ -190,13 +190,13 @@ public class AdminGroupBuyQueryService {
     }
 
     private AdminGroupBuyDetailResponse.Navigation navigation(Long groupBuyId, AdminGroupBuyTab tab, String keyword,
-                                                              Long marketId, AdminGroupBuySortType sort) {
-        boolean hasListContext = tab != null || sort != null || marketId != null
+                                                              Long marketId, Long creatorId, AdminGroupBuyQueue queue, AdminGroupBuySortType sort) {
+        boolean hasListContext = tab != null || sort != null || marketId != null || creatorId != null || queue != null
                 || (keyword != null && !keyword.isBlank());
         if (!hasListContext) {
             return new AdminGroupBuyDetailResponse.Navigation(null, null);
         }
-        List<Long> ids = groupBuyRepository.findOrderedIdsForAdmin(tabOrAll(tab), patternOf(keyword), marketId,
+        List<Long> ids = groupBuyRepository.findOrderedIdsForAdmin(tabOrAll(tab), patternOf(keyword), marketId, creatorId, queue,
                 sortOrDefault(sort), LocalDateTime.now());
         int index = ids.indexOf(groupBuyId);
         if (index < 0) {

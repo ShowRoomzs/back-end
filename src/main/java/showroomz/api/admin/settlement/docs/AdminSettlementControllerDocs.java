@@ -48,7 +48,7 @@ public interface AdminSettlementControllerDocs {
                     `toolbar` 는 **값이 있는 칸만** 내려갑니다(탭마다 칸이 다르다). 툴바가 없는 탭은 `toolbar = null`, 전체 탭이 아니면 `footer = null`.
 
                     **정산 행**
-                    - **어드민은 분배 실패(`PAYOUT_FAILED`)를 접지 않습니다**(파트너 · 스튜디오는 지급 완료로 접는다).
+                    - **어드민은 지급 실패(`PAYOUT_FAILED`)를 접지 않습니다**(파트너 · 스튜디오는 지급 완료로 접는다).
                     - `scheduleAt` · `scheduleKind` — 「일정」 열. 상태별로 다음 날짜 하나:
 
                     | `scheduleKind` | 상태 | 값 |
@@ -57,7 +57,7 @@ public interface AdminSettlementControllerDocs {
                     | `AGREEMENT_DUE` | 조정 협의 | 합의 기한(23:59:59) |
                     | `PAYOUT_DUE` | 지급 예정 | 지급 예정일 00:00 |
                     | `PAID_AT` | 지급 완료 | 지급 완료 시각 |
-                    | `FAILED_AT` | 분배 실패 | 가장 최근 실패 시각 |
+                    | `FAILED_AT` | 지급 실패 | 가장 최근 실패 시각 |
 
                     **증빙 행** — 처리 끝(확인 · 발행 · 생성 완료)은 빠집니다. 비사업자 **주민번호 미등록**은 문서가 아니라 보류 사유지만
                     `type = RESIDENT_NUMBER_MISSING` · `documentId = null` · `status = WAITING_CREATOR` 가상 행으로 함께 내립니다.
@@ -77,7 +77,7 @@ public interface AdminSettlementControllerDocs {
                     - 차감 탭 — `CLW-` 번호 · 원 정산번호 · 주문번호 · 브랜드명 · 쇼룸명 부분 일치
                     - 증빙 탭은 검색을 받지 않습니다
 
-                    **합계 행 `footer`(ALL 탭)** — 지급 예정 · 지급 완료 · 분배 실패만 합산합니다. 정산 확인 중 · 조정 협의는 금액이 확정 전이라 뺍니다.
+                    **합계 행 `footer`(ALL 탭)** — 지급 예정 · 지급 완료 · 지급 실패만 합산합니다. 정산 확인 중 · 조정 협의는 금액이 확정 전이라 뺍니다.
                     검색어가 있으면 같은 조건으로 합산합니다(페이지와 무관하게 조건 전체).
 
                     기간 필터는 없습니다(07a 「기간 프리셋 삭제」). 페이징 `page`(1부터) · `size`(기본 20 · **1~100**, 벗어나면 400).
@@ -87,7 +87,7 @@ public interface AdminSettlementControllerDocs {
                     content = @Content(schema = @Schema(implementation = AdminSettlementDto.ListResponse.class), examples = {
                             @ExampleObject(name = "전체", summary = "tab=ALL&size=5 — 일정 최신순 · 합계 행", value = LIST_ALL),
                             @ExampleObject(name = "조정 협의", summary = "tab=ADJUSTING — 보류 합계 · 가장 이른 합의 기한", value = LIST_ADJUSTING),
-                            @ExampleObject(name = "분배 실패", summary = "tab=PAYOUT_FAILED — 미지급 합계 · 실패 수취자 · 경과일", value = LIST_PAYOUT_FAILED),
+                            @ExampleObject(name = "지급 실패", summary = "tab=PAYOUT_FAILED — 미지급 합계 · 실패 수취자 · 경과일", value = LIST_PAYOUT_FAILED),
                             @ExampleObject(name = "증빙", summary = "tab=EVIDENCE — 문서 1건 = 1행 · 주민번호 미등록 가상 행", value = LIST_EVIDENCE),
                             @ExampleObject(name = "현금영수증 미제출", summary = "tab=CASH_RECEIPT_OVERDUE — 10.19 기한을 하루 넘긴 건", value = LIST_CASH_RECEIPT_OVERDUE),
                             @ExampleObject(name = "차감", summary = "tab=CLAWBACK — 차감 번호 1건 = 1행 · 인플루언서 측 미회수", value = LIST_CLAWBACK)
@@ -126,14 +126,14 @@ public interface AdminSettlementControllerDocs {
                     | 필드 | 내용 |
                     |---|---|
                     | `tabCounts` | 탭별 건수 — `ALL` · `REVIEWING` · `ADJUSTING` · `PAYOUT_FAILED` · `EVIDENCE`(열린 증빙 + 주민번호 미등록) · `CASH_RECEIPT_OVERDUE`(현금영수증 미제출) · `CLAWBACK`(차감 번호 수) |
-                    | `gnbBadge` | **운영자 조치만** — 분배 실패 + 차감 미회수(번호 수) + 인플루언서 세금계산서 확인 대기 + 브랜드 세금계산서(수정 포함) 발행 대기 |
+                    | `gnbBadge` | **운영자 조치만** — 지급 실패 + 차감 미회수(번호 수) + 인플루언서 세금계산서 확인 대기 + 수수료 세금계산서(수정 포함) 발행 대기 |
 
                     조정 협의 · 주민번호 미등록 · 현금영수증 미제출은 다음 차례가 당사자라 배지에 세지 않습니다.
                     """)
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "탭 숫자 · 배지",
                     content = @Content(schema = @Schema(implementation = AdminSettlementDto.Summary.class),
-                            examples = @ExampleObject(summary = "배지 5 = 분배 실패 1 + 증빙 조치 3 + 미회수 1", value = SUMMARY))),
+                            examples = @ExampleObject(summary = "배지 5 = 지급 실패 1 + 증빙 조치 3 + 미회수 1", value = SUMMARY))),
             @ApiResponse(responseCode = "401", description = "인증 실패",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_UNAUTHORIZED))),
             @ApiResponse(responseCode = "403", description = "관리자 권한 없음",
@@ -199,7 +199,7 @@ public interface AdminSettlementControllerDocs {
 
                     | 블록 | 필드 | 규칙 |
                     |---|---|---|
-                    | 개요 · 단계 줄 | `overview` · `stage` | `stage.current` — `REVIEW` · `ADJUSTMENT` · `CONFIRMED`(지급 예정 · 분배 실패) · `PAID`. `adjustmentSkipped` = 조정 없이 확정 |
+                    | 개요 · 단계 줄 | `overview` · `stage` | `stage.current` — `REVIEW` · `ADJUSTMENT` · `CONFIRMED`(지급 예정 · 지급 실패) · `PAID`. `adjustmentSkipped` = 조정 없이 확정 |
                     | 금액 분해 | `breakdown.brand` · `breakdown.creator` · `platformShareAmount` | 요율은 정산 행의 스냅샷. `originalRewardAmount ≠ rewardAmount` 면 합의로 바뀐 것. 사업자는 `creator.withholding = null` · `creator.vatAmount` 가 있다 |
                     | 차감 반영 | `clawbacksApplied` | 이 정산에서 회수한 이전 회차 환불 — 번호별 브랜드 · 인플루언서 측 금액. 분해의 `brand.clawbackAmount` · `creator.clawbackAmount` 와 합이 같다 |
                     | 조정 내역 | `adjustment` | 없으면 null. 제안마다 `preview`(그 금액으로 확정했다면의 실지급 · 브랜드 수취액). `threadId` 로 20b 이슈 스레드를 연다 |
@@ -207,33 +207,33 @@ public interface AdminSettlementControllerDocs {
                     | 증빙 | `taxDocuments` | 확정 시 생긴다 — 아래 「증빙」 |
                     | 고정 지급비 | `fixedFee` | 계약 읽기 전용 · 정산 대상 아님. 계약에 없으면 `amount` · `trigger` 가 null |
                     | 명세 | `items` | 최근 5건(주문번호 내림차순) + 합계(`itemRewardTotal` vs 정산 `rewardAmount`) — 전체는 `GET …/items` |
-                    | 우 레일 | `rail` · `actions` | `blockReasons` — 인플루언서 행 보류 사유(`TAX_INVOICE_UNVERIFIED` · `RESIDENT_NUMBER_MISSING`). `failedPayout` — 분배 실패일 때 첫 실패 행 · 재분배 횟수/상한 |
+                    | 우 레일 | `rail` · `actions` | `blockReasons` — 인플루언서 행 보류 사유(`TAX_INVOICE_UNVERIFIED` · `RESIDENT_NUMBER_MISSING`). `failedPayout` — 지급 실패일 때 첫 실패 행 · 재지급 횟수/상한 |
                     | 처리 이력 | `history` | 최신순 · `actorLabel` = 시스템 · PG · 운영자 이름 · 브랜드명 · 쇼룸명 |
 
                     **분배 행 `payouts.rows[]`** — 브랜드 · 인플루언서 · 플랫폼 순.
                     - 계좌는 **전체 노출**(기본정보 정책). `accountSource` — `SNAPSHOT`(지급 지시 때 찍은 값) · `CURRENT_PROFILE`(지시 전 — 회원 정보의 현재 계좌) · `NONE`(플랫폼 · 계좌 없음)
-                    - `status` — `SCHEDULED`(지급 예정) · `REQUESTED`(지급 처리 중) · `PAID` · `FAILED`(분배 실패) · `BLOCKED`(증빙 · 주민번호 보류) · `NOT_APPLICABLE`(0원 행 「—」)
-                    - 재분배 뒤에도 지난 실패 기록(`failedAt` · `failCode` · `failReason`)은 남고 `attempt` 가 늘어납니다
+                    - `status` — `SCHEDULED`(지급 예정) · `REQUESTED`(지급 처리 중) · `PAID` · `FAILED`(지급 실패) · `BLOCKED`(증빙 · 주민번호 보류) · `NOT_APPLICABLE`(0원 행 「—」)
+                    - 재지급 뒤에도 지난 실패 기록(`failedAt` · `failCode` · `failReason`)은 남고 `attempt` 가 늘어납니다
                     - `check` — tfoot 검산: 수취자 합 + PG 수수료 + 원천징수(`total`) = 확정 거래액 + 재발송비 + 소비자 배송비 + 반품 시 차감한 배송비 ± 운임 정산(`inflowAmount`) → `balanced`
 
-                    **증빙 `taxDocuments[]`** — 브랜드 세금계산서(기한 = 확정 다음 달 10일) · 사업자면 인플루언서 세금계산서 · 지급 완료 뒤 원천징수영수증(비사업자) · 인플루언서 현금영수증(간이과세 · 발급 불가 — `dueDate` = 제출 기한 · `submitOverdue` 면 「미제출」).
+                    **증빙 `taxDocuments[]`** — 수수료 세금계산서(기한 = 확정 다음 달 10일) · 사업자면 인플루언서 세금계산서 · 지급 완료 뒤 원천징수영수증(비사업자) · 인플루언서 현금영수증(간이과세 · 발급 불가 — `dueDate` = 제출 기한 · `submitOverdue` 면 「미제출」).
                     승인번호는 앞 8 · 뒤 4 만 보입니다. 문서별 `actions.canVerify`(M4) · `canRegister`(M5)가 버튼입니다.
 
                     **버튼 `actions`**
 
                     | 필드 | 조건 |
                     |---|---|
-                    | `canRedistribute` | 분배 실패 ∧ 실패 행 재분배 횟수 < 상한 |
+                    | `canRedistribute` | 지급 실패 ∧ 실패 행 재지급 횟수 < 상한 |
                     | `canVerifyInvoice` | 인플루언서 세금계산서 확인 대기(`SUBMITTED`) |
-                    | `canRegisterBrandInvoice` | 브랜드 세금계산서(수정 포함) 발행 대기(`PENDING_ISSUE`) |
+                    | `canRegisterBrandInvoice` | 수수료 세금계산서(수정 포함) 발행 대기(`PENDING_ISSUE`) |
                     | `canDownloadStatement` | 확정 후(정산 확인 중 · 조정 협의 아님) |
                     """)
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "정산 상세",
                     content = @Content(schema = @Schema(implementation = AdminSettlementDto.Detail.class), examples = {
-                            @ExampleObject(name = "지급 예정 · 비사업자", summary = "자동 확정 → 10.12 지급 예정 · 브랜드 세금계산서 발행 대기", value = DETAIL_SCHEDULED),
+                            @ExampleObject(name = "지급 예정 · 비사업자", summary = "자동 확정 → 10.12 지급 예정 · 수수료 세금계산서 발행 대기", value = DETAIL_SCHEDULED),
                             @ExampleObject(name = "조정 협의 · 사업자", summary = "브랜드 요청 270,000 → 인플루언서 282,000 응답 대기 · 분배 null", value = DETAIL_ADJUSTING),
-                            @ExampleObject(name = "분배 실패", summary = "브랜드 행 예금주 불일치 · 재분배 가능 · 원천징수영수증 생성", value = DETAIL_PAYOUT_FAILED),
+                            @ExampleObject(name = "지급 실패", summary = "브랜드 행 예금주 불일치 · 재지급 가능 · 원천징수영수증 생성", value = DETAIL_PAYOUT_FAILED),
                             @ExampleObject(name = "세금계산서 확인 대기 · 사업자", summary = "인플루언서 몫 지급 보류 · 대조(M4) 가능", value = DETAIL_INVOICE_SUBMITTED)
                     })),
             @ApiResponse(responseCode = "401", description = "인증 실패",
@@ -243,7 +243,39 @@ public interface AdminSettlementControllerDocs {
             @ApiResponse(responseCode = "404", description = "없는 정산 (`SETTLEMENT_NOT_FOUND`)",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_SETTLEMENT_NOT_FOUND)))
     })
-    AdminSettlementDto.Detail detail(@Parameter(description = "정산 id", example = "26", required = true) Long settlementId);
+    AdminSettlementDto.Detail detail(@Parameter(description = "정산 id", example = "26", required = true) Long settlementId,
+                                     @Parameter(hidden = true) UserPrincipal principal);
+
+    @Operation(summary = "계좌번호 마스킹 해제 (07b · AF-2)",
+            description = """
+                    `payouts.rows[].accountNumber` · `currentProfileAccount.accountNumber` 는 평소 **뒤 4자리만** 내려간다. 사유를 고르면 이 정산 1건을
+                    이 운영자에게 10분 동안 전체 값으로 내린다(연장 없음 · 다른 운영자 화면은 그대로).
+
+                    `reason` — `CS_RESPONSE`(CS 응대) · `SETTLEMENT_WITHHOLDING_CHECK`(정산 · 원천징수 확인) · `CONTRACT_DISPUTE`(계약 · 분쟁 대응) ·
+                    `INVESTIGATION_COOPERATION`(수사기관 협조)
+
+                    - 응답은 해제된 상세 전체(`unmask.unmasked = true` · `expiresAt` · `remainingSeconds`)
+                    - 이미 해제 중이면 새로 기록하지 않는다
+
+                    **권한:** ADMIN
+                    """)
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "해제된 상세"),
+            @ApiResponse(responseCode = "400", description = "사유 없음 (`INVALID_INPUT`)", content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "404", description = "없는 정산 (`SETTLEMENT_NOT_FOUND`)",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_SETTLEMENT_NOT_FOUND)))
+    })
+    AdminSettlementDto.Detail unmask(@Parameter(description = "정산 id", example = "26", required = true) Long settlementId,
+                                     AdminSettlementDto.UnmaskRequest request, @Parameter(hidden = true) UserPrincipal principal);
+
+    @Operation(summary = "계좌번호 다시 가리기 — [지금 잠금] (07b · AF-2)",
+            description = "이 운영자의 해제를 바로 끝낸다. 해제 중이 아니어도 성공한다. **권한:** ADMIN")
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "잠금"),
+            @ApiResponse(responseCode = "404", description = "없는 정산 (`SETTLEMENT_NOT_FOUND`)", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    ResponseEntity<Void> lock(@Parameter(description = "정산 id", example = "26", required = true) Long settlementId,
+                              @Parameter(hidden = true) UserPrincipal principal);
 
     @Operation(summary = "정산 명세 (07b)",
             description = """
@@ -273,7 +305,7 @@ public interface AdminSettlementControllerDocs {
 
     @Operation(summary = "증빙 파일 다운로드 (07b 증빙 [보기])",
             description = """
-                    정산 상세 `taxDocuments[]` 한 건의 파일 스트림(어-23) — 유형 무관(인플루언서 세금계산서 · 브랜드 세금계산서 · 원천징수영수증).
+                    정산 상세 `taxDocuments[]` 한 건의 파일 스트림(어-23) — 유형 무관(인플루언서 세금계산서 · 수수료 세금계산서 · 원천징수영수증).
                     파일명은 등록 파일명, 없으면 `{유형}_{settlementNumber}.pdf`(`Content-Disposition: attachment`).
 
                     **권한:** ADMIN
@@ -317,9 +349,9 @@ public interface AdminSettlementControllerDocs {
     })
     ResponseEntity<byte[]> statement(@Parameter(description = "정산 id", example = "26", required = true) Long settlementId);
 
-    @Operation(summary = "재분배 (07b M3)",
+    @Operation(summary = "재지급 (07b M3)",
             description = """
-                    분배 실패 행을 **같은 금액**으로 다시 지시합니다. 운영자는 계좌를 입력하지 않고 출처만 고릅니다.
+                    지급 실패 행을 **같은 금액**으로 다시 지시합니다. 운영자는 계좌를 입력하지 않고 출처만 고릅니다.
 
                     **권한:** ADMIN
 
@@ -328,18 +360,18 @@ public interface AdminSettlementControllerDocs {
                     - `PREVIOUS` — 지난 지시 계좌 그대로. PG 일시 장애 등 계좌와 무관한 실패
 
                     **처리** — 행을 오늘 예정으로 되돌리고(`attempt + 1`) 정산은 지급 예정으로 재파생되며, 지시는 **커밋 뒤 바로** 나갑니다(배치를 기다리지 않는다).
-                    응답은 그 뒤의 상세라 보통 그 행이 `REQUESTED`(지급 처리 중)로 보입니다. 다시 실패하면 정산은 분배 실패로 돌아갑니다.
+                    응답은 그 뒤의 상세라 보통 그 행이 `REQUESTED`(지급 처리 중)로 보입니다. 다시 실패하면 정산은 지급 실패로 돌아갑니다.
                     지난 실패 기록(`failedAt` · `failCode`)은 지우지 않습니다. 이력 `PAYOUT_RETRIED`(「브랜드 · 1회차 · 회원 정보 현재 계좌 · 확정 금액 그대로」).
 
                     | 검사 | 실패 |
                     |---|---|
                     | 없는 정산 · 다른 정산의 행 | 404 `SETTLEMENT_NOT_FOUND` |
-                    | 정산이 분배 실패가 아님 · 행이 `FAILED` 가 아님(그 사이 처리됨) | 409 `SETTLEMENT_STATE_CHANGED` |
-                    | 재분배 상한(`settlement.payout-retry-limit` · 기본 3회) 도달 | 409 `SETTLEMENT_PAYOUT_RETRY_EXCEEDED` — 수동 이체 절차로 |
+                    | 정산이 지급 실패가 아님 · 행이 `FAILED` 가 아님(그 사이 처리됨) | 409 `SETTLEMENT_STATE_CHANGED` |
+                    | 재지급 상한(`settlement.payout-retry-limit` · 기본 3회) 도달 | 409 `SETTLEMENT_PAYOUT_RETRY_EXCEEDED` — 수동 이체 절차로 |
                     | `CURRENT_PROFILE` 인데 회원 정보에 계좌 없음 · `PREVIOUS` 인데 지난 지시 계좌 없음 | 400 `SETTLEMENT_ACCOUNT_MISSING` |
                     """)
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "재분배 지시 — 갱신된 상세",
+            @ApiResponse(responseCode = "200", description = "재지급 지시 — 갱신된 상세",
                     content = @Content(schema = @Schema(implementation = AdminSettlementDto.Detail.class),
                             examples = @ExampleObject(summary = "브랜드 행 REQUESTED · attempt 1 · 정산 지급 예정 · 이력 PAYOUT_RETRIED", value = DETAIL_REDISTRIBUTED))),
             @ApiResponse(responseCode = "400", description = "계좌 없음 (`SETTLEMENT_ACCOUNT_MISSING`) · accountSource 누락 (`INVALID_INPUT`)",
@@ -353,7 +385,7 @@ public interface AdminSettlementControllerDocs {
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_FORBIDDEN))),
             @ApiResponse(responseCode = "404", description = "없는 정산 · 다른 정산의 행 (`SETTLEMENT_NOT_FOUND`)",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_SETTLEMENT_NOT_FOUND))),
-            @ApiResponse(responseCode = "409", description = "분배 실패 행이 아님 (`SETTLEMENT_STATE_CHANGED`) · 상한 도달 (`SETTLEMENT_PAYOUT_RETRY_EXCEEDED`)",
+            @ApiResponse(responseCode = "409", description = "지급 실패 행이 아님 (`SETTLEMENT_STATE_CHANGED`) · 상한 도달 (`SETTLEMENT_PAYOUT_RETRY_EXCEEDED`)",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = {
                             @ExampleObject(name = "상태 변경", value = ERR_STATE_CHANGED),
                             @ExampleObject(name = "상한 도달", value = ERR_PAYOUT_RETRY_EXCEEDED)
@@ -417,9 +449,9 @@ public interface AdminSettlementControllerDocs {
             AdminSettlementDto.VerifyRequest request,
             @Parameter(hidden = true) UserPrincipal principal);
 
-    @Operation(summary = "브랜드 세금계산서 발행본 등록 (07b M5)",
+    @Operation(summary = "수수료 세금계산서 발행본 등록 (07b M5)",
             description = """
-                    운영팀이 홈택스에서 발행한 브랜드 세금계산서(수정 포함)의 발행본을 등록합니다. 등록하면 파트너센터 `[다운로드]`가 열립니다.
+                    운영팀이 홈택스에서 발행한 수수료 세금계산서(수정 포함)의 발행본을 등록합니다. 등록하면 파트너센터 `[다운로드]`가 열립니다.
 
                     **권한:** ADMIN
 
@@ -451,7 +483,7 @@ public interface AdminSettlementControllerDocs {
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_FORBIDDEN))),
             @ApiResponse(responseCode = "404", description = "없는 정산 · 다른 정산의 문서 (`SETTLEMENT_NOT_FOUND`)",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_SETTLEMENT_NOT_FOUND))),
-            @ApiResponse(responseCode = "409", description = "발행 대기가 아님 — 이미 등록 · 브랜드 세금계산서 아님 (`SETTLEMENT_TAX_DOCUMENT_STATE_CHANGED`)",
+            @ApiResponse(responseCode = "409", description = "발행 대기가 아님 — 이미 등록 · 수수료 세금계산서 아님 (`SETTLEMENT_TAX_DOCUMENT_STATE_CHANGED`)",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_TAX_DOCUMENT_STATE_CHANGED)))
     })
     AdminSettlementDto.Detail issueBrandInvoice(

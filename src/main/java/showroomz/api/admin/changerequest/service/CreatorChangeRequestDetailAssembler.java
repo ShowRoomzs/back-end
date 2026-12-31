@@ -33,7 +33,7 @@ import java.util.List;
 public class CreatorChangeRequestDetailAssembler implements ChangeRequestDetailAssembler {
 
     private static final String PAYOUT_INDIVIDUAL = "원천징수 3.3%";
-    private static final String PAYOUT_BUSINESS = "세금계산서 · 리워드 + 부가세 10%";
+    private static final String PAYOUT_BUSINESS = "세금계산서 · 리워드 전액(부가세 포함)";
 
     private final SettlementRepository settlementRepository;
     private final PersonalDataCipher cipher;
@@ -134,20 +134,12 @@ public class CreatorChangeRequestDetailAssembler implements ChangeRequestDetailA
                 .appliesFrom("NEXT_CONFIRMATION")
                 .payoutMethodBefore(WithholdingType.from(request.getType().sourceBusinessType()).name())
                 .payoutMethodAfter(WithholdingType.from(request.getType().targetBusinessType()).name())
-                .retainedSettlements(creator.getBusinessType() == null ? List.of()
-                        : settlementRepository.findRetainedForBusinessTypeChange(creator.getId(), creator.getBusinessType())
-                        .stream()
-                        .map(s -> AdminChangeRequestDto.RetainedSettlement.builder()
-                                .settlementId(s.getId())
-                                .settlementNumber(s.getSettlementNumber())
-                                .status(s.getStatus().name())
-                                .build())
-                        .toList())
+                .retainedSettlements(retained(creator, creator.getBusinessType()))
                 .accountChangeRequired(false)
                 .accountHolderRuleAfter(ruleAfter)
                 .build() : null;
 
-        return new ChangeRequestDetailParts(null, null, null, diff, changedFieldLabels, evidence, references, holderCheck,
+        return new ChangeRequestDetailParts(null, null, null, diff, changedFieldLabels, List.of(evidence), references, holderCheck,
                 compare, impact);
     }
 
@@ -183,8 +175,27 @@ public class CreatorChangeRequestDetailAssembler implements ChangeRequestDetailA
         List<AdminChangeRequestDto.CompareItem> compare = new ArrayList<>();
         compare.add(compare("HOMETAX_TAX_TYPE", "홈택스 과세유형", taxTypeLabel(requested), null));
         compare.add(compare("BUSINESS_REG_NUMBER", "사업자등록번호", creator.getBusinessRegistrationNumber(), null));
-        return new ChangeRequestDetailParts(null, null, null, diff, changedFieldLabels, evidence, references, null,
-                compare, null);
+        // 이미 확정됐고 아직 지급하지 않은 정산은 확정 때의 과세유형으로 끝난다(1226 AF-6).
+        AdminChangeRequestDto.ApprovalImpact impact = request.isPending() ? AdminChangeRequestDto.ApprovalImpact.builder()
+                .appliesFrom("NEXT_CONFIRMATION")
+                .retainedSettlements(retained(creator, creator.getBusinessType()))
+                .accountChangeRequired(false)
+                .build() : null;
+        return new ChangeRequestDetailParts(null, null, null, diff, changedFieldLabels, List.of(evidence), references, null,
+                compare, impact);
+    }
+
+    private List<AdminChangeRequestDto.RetainedSettlement> retained(Creator creator, CreatorBusinessType businessType) {
+        if (businessType == null) {
+            return List.of();
+        }
+        return settlementRepository.findRetainedForBusinessTypeChange(creator.getId(), businessType).stream()
+                .map(s -> AdminChangeRequestDto.RetainedSettlement.builder()
+                        .settlementId(s.getId())
+                        .settlementNumber(s.getSettlementNumber())
+                        .status(s.getStatus().name())
+                        .build())
+                .toList();
     }
 
     private static String taxTypeLabel(String code) {
@@ -256,7 +267,7 @@ public class CreatorChangeRequestDetailAssembler implements ChangeRequestDetailA
         compare.add(compare("HOLDER", "예금주(통장 사본) = 본인 실명", realName, null));
         compare.add(compare("BANK", "은행", bank == null ? null : bank.getRequestedValue(), null));
         compare.add(compare("ACCOUNT_NUMBER", "계좌번호", requestedNumber, null));
-        return new ChangeRequestDetailParts(null, null, null, diff, changedFieldLabels, evidence, references, holderCheck,
+        return new ChangeRequestDetailParts(null, null, null, diff, changedFieldLabels, List.of(evidence), references, holderCheck,
                 compare, null);
     }
 

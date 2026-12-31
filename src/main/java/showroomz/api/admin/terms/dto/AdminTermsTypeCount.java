@@ -7,7 +7,7 @@ import showroomz.api.admin.terms.type.AdminTermsTypeFilter;
 
 @Getter
 @AllArgsConstructor
-@Schema(description = "유형 탭 건수 (기획 §21-3) — 전체 · 이용 약관 · 개인정보처리방침 · 마케팅 동의 4종")
+@Schema(description = "유형 탭 건수 (기획 §21-3) — 전체 · 이용 약관 · 개인정보처리방침 · 광고성 정보 수신 동의 · 마케팅 목적의 개인정보 수집 및 이용 동의 · 운영정책")
 public class AdminTermsTypeCount {
 
     @Schema(description = "탭 코드", example = "TERMS_OF_SERVICE")

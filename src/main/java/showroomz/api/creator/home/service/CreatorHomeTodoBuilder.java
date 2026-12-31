@@ -1,5 +1,6 @@
 package showroomz.api.creator.home.service;
 
+import showroomz.domain.groupbuy.service.GroupBuyPostDeadline;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -87,8 +88,10 @@ public class CreatorHomeTodoBuilder {
     private final GroupBuyExtensionRequestRepository extensionRequestRepository;
     private final GroupBuyRepository groupBuyRepository;
     private final GroupBuyPostRepository groupBuyPostRepository;
+    private final showroomz.domain.groupbuy.repository.GroupBuyPostRevisionRepository groupBuyPostRevisionRepository;
     private final ConnectionRepository connectionRepository;
     private final MemberProperties memberProperties;
+    private final GroupBuyPostDeadline postDeadline;
     private final SettlementAdjustmentReader adjustmentReader;
     private final ConnectionRequestRepository connectionRequestRepository;
     private final ProposalSendRepository proposalSendRepository;
@@ -107,7 +110,7 @@ public class CreatorHomeTodoBuilder {
         for (GroupBuyExtensionRequest request : extensionRequestRepository.findPendingForCreator(creator.getId(), now)) {
             dated.add(new Dated(request.getGroupBuy().getEndAt(), extensionRespond(request, suspended)));
         }
-        postTodos(creator.getId(), suspended && memberProperties.getSanction().isBlockGroupBuyPost(), dated, undated);
+        postTodos(creator.getId(), suspended && memberProperties.getSanction().isBlockGroupBuyPost(), now, dated, undated);
         for (Dated adjustment : adjustmentResponds(creator.getId())) {
             dated.add(adjustment);
         }
@@ -243,7 +246,15 @@ public class CreatorHomeTodoBuilder {
 
     // ------------------------------------------------------------------ 공구 게시물
 
-    private void postTodos(Long creatorId, boolean postBlocked, List<Dated> dated, List<CreatorHomeDto.Todo> undated) {
+    /** 게시물을 쓰거나 다시 올려야 하는 준비중 공구인가 — 홈 달력도 이 판정을 쓴다. */
+    static boolean needsPost(GroupBuy groupBuy, GroupBuyPostStatus postStatus) {
+        return groupBuy.getStatus() == GroupBuyStatus.PREPARING && (postStatus == GroupBuyPostStatus.NOT_WRITTEN
+                || postStatus == GroupBuyPostStatus.WRITING || postStatus == GroupBuyPostStatus.REJECTED);
+    }
+
+    /** 작성 · 재등록의 기한은 등록 마감일 23:59 — 마감이 지나면 할 일에서 뺀다(1226 AK-7). */
+    private void postTodos(Long creatorId, boolean postBlocked, LocalDateTime now, List<Dated> dated,
+                           List<CreatorHomeDto.Todo> undated) {
         List<GroupBuy> groupBuys = groupBuyRepository.findByCreatorAndStatuses(creatorId, POST_TODO_STATUSES);
         if (groupBuys.isEmpty()) {
             return;
@@ -255,20 +266,24 @@ public class CreatorHomeTodoBuilder {
             GroupBuyPostStatus postStatus = GroupBuyPostStatus.of(posts.get(groupBuy.getId()), groupBuy);
             String name = groupBuy.getContract().getTitle();
             CreatorHomeDto.Target target = new CreatorHomeDto.Target("GROUP_BUY", groupBuy.getId());
-            String openLabel = "오픈 " + KstDates.toKst(groupBuy.getStartAt()).format(MONTH_DAY);
-            if (groupBuy.getStatus() == GroupBuyStatus.PREPARING
-                    && (postStatus == GroupBuyPostStatus.NOT_WRITTEN || postStatus == GroupBuyPostStatus.WRITING)) {
-                // dueAt = 오픈일 — 재등록 카드와 같다. 제출 마감 규칙은 없어 달력에는 넣지 않는다(55 계획서 S10 · 시안 「카드에는 오픈일」).
-                dated.add(new Dated(groupBuy.getStartAt(), new CreatorHomeDto.Todo(GROUP_BUY_POST_WRITE,
-                        groupBuy.getStartAt(), openLabel,
+            if (needsPost(groupBuy, postStatus)) {
+                LocalDateTime dueAt = postDeadline.dueAt(groupBuy);
+                if (dueAt.isBefore(now)) {
+                    continue;
+                }
+                String dueLabel = "등록 마감 " + KstDates.toKst(dueAt).format(MONTH_DAY);
+                boolean rejected = postStatus == GroupBuyPostStatus.REJECTED;
+                dated.add(new Dated(dueAt, rejected ? new CreatorHomeDto.Todo(GROUP_BUY_POST_RESUBMIT,
+                        dueAt, dueLabel, "게시물 재등록 · " + name,
+                        "운영팀이 게시물을 반려했어요 · 사유를 확인하고 다시 등록해 주세요", "수정하기", target,
+                        postBlocked ? new CreatorHomeDto.Blocked("정지 해제 후 재등록할 수 있어요") : null, null)
+                        : new CreatorHomeDto.Todo(GROUP_BUY_POST_WRITE, dueAt, dueLabel,
                         "공구 게시물 작성 · " + name, "오픈 전에 게시물을 등록하면 운영팀 검토 후 공개돼요", "작성하기", target,
                         postBlocked ? new CreatorHomeDto.Blocked("정지 해제 후 등록할 수 있어요") : null, null)));
-            } else if (groupBuy.getStatus() == GroupBuyStatus.PREPARING && postStatus == GroupBuyPostStatus.REJECTED) {
-                dated.add(new Dated(groupBuy.getStartAt(), new CreatorHomeDto.Todo(GROUP_BUY_POST_RESUBMIT,
-                        groupBuy.getStartAt(), openLabel, "게시물 재등록 · " + name,
-                        "운영팀이 게시물을 반려했어요 · 사유를 확인하고 다시 등록해 주세요", "수정하기", target,
-                        postBlocked ? new CreatorHomeDto.Blocked("정지 해제 후 재등록할 수 있어요") : null, null)));
-            } else if (groupBuy.getStatus() != GroupBuyStatus.PREPARING && postStatus == GroupBuyPostStatus.EXPOSURE_SUSPENDED) {
+            } else if (groupBuy.getStatus() != GroupBuyStatus.PREPARING && postStatus == GroupBuyPostStatus.EXPOSURE_SUSPENDED
+                    && !posts.get(groupBuy.getId()).isFixPending(groupBuyPostRevisionRepository.findLastRevisionNo(
+                    posts.get(groupBuy.getId()).getPostId()))) {
+                // 고친 뒤 운영팀 확인을 기다리는 동안은 할 일이 아니다 — 노출 중지가 유지되면 다시 올라온다(1226 AG-7).
                 undated.add(new CreatorHomeDto.Todo(GROUP_BUY_POST_HIDDEN_FIX, null, null, "노출 중지 게시물 수정 · " + name,
                         "운영팀이 게시물을 숨겼어요 · 사유를 확인하고 수정해 주세요", "수정하기", target, null, null));
             }

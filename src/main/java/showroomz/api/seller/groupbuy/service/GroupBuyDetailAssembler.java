@@ -350,6 +350,7 @@ public class GroupBuyDetailAssembler {
                 suspension.getWithdrawnAt(),
                 suspension.getWithdrawDetail(),
                 suspension.getExecutedAt(),
+                suspension.getExecutionNote(),
                 appeal);
     }
 

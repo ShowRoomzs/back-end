@@ -279,19 +279,19 @@ class SellerChangeRequestIntegrationTest extends IntegrationTestSupport {
     class Fields {
 
         @Test
-        @DisplayName("M1은 6개 항목 — 변경 불가 항목과 브랜드명(Y-15 · 브랜드 프로필에서 바로 수정)은 목록에 없다")
+        @DisplayName("M1은 7개 항목(사업자 유형은 1226 AF-22 추가) — 변경 불가 항목과 브랜드명(Y-15 · 브랜드 프로필에서 바로 수정)은 목록에 없다")
         void businessInfoFields() throws Exception {
             mockMvc.perform(get("/v1/seller/change-requests/fields")
                             .param("type", "BUSINESS_INFO")
                             .header(HttpHeaders.AUTHORIZATION, token))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$", hasSize(6)))
+                    .andExpect(jsonPath("$", hasSize(7)))
                     .andExpect(jsonPath("$[*].fieldKey", contains(
-                            "REPRESENTATIVE_NAME", "REPRESENTATIVE_BIRTHDATE", "COMPANY_NAME",
+                            "BUSINESS_TYPE", "REPRESENTATIVE_NAME", "REPRESENTATIVE_BIRTHDATE", "COMPANY_NAME",
                             "BUSINESS_CONDITION", "BUSINESS_ADDRESS", "MAIL_ORDER_REG_NUMBER")))
-                    .andExpect(jsonPath("$[0].label").value("대표자명"))
-                    .andExpect(jsonPath("$[0].currentValue").value("김대표"))
-                    .andExpect(jsonPath("$[4].currentValue").value("서울특별시 강남구 테헤란로 123, 4층 401호"));
+                    .andExpect(jsonPath("$[1].label").value("대표자명"))
+                    .andExpect(jsonPath("$[1].currentValue").value("김대표"))
+                    .andExpect(jsonPath("$[5].currentValue").value("서울특별시 강남구 테헤란로 123, 4층 401호"));
         }
 
         @Test

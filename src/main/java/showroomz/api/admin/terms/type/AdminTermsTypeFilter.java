@@ -12,7 +12,8 @@ public enum AdminTermsTypeFilter {
     ALL("전체", null),
     TERMS_OF_SERVICE("이용 약관", TermsType.TERMS_OF_SERVICE),
     PRIVACY_POLICY("개인정보처리방침", TermsType.PRIVACY_POLICY),
-    MARKETING_CONSENT("마케팅 동의", TermsType.MARKETING_CONSENT),
+    ADVERTISING_CONSENT("광고성 정보 수신 동의", TermsType.ADVERTISING_CONSENT),
+    MARKETING_CONSENT("마케팅 목적의 개인정보 수집 및 이용 동의", TermsType.MARKETING_CONSENT),
     OPERATION_POLICY("운영정책", TermsType.OPERATION_POLICY);
 
     private final String description;

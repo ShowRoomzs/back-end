@@ -1,5 +1,6 @@
 package showroomz.domain.member.brand.service;
 
+import java.util.EnumSet;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -50,11 +51,18 @@ public class BrandAdminHistoryReader {
                        String refType, Long refId, LocalDateTime occurredAt) {
     }
 
+    /** 화면에 내려 주지 않는 저장 이력 — 메모 기입 · 수정 · 삭제(1226 AF-37). 저장은 계속한다. */
+    private static final Set<BrandAdminEventType> HIDDEN = EnumSet.of(BrandAdminEventType.MEMO_CREATED,
+            BrandAdminEventType.MEMO_UPDATED, BrandAdminEventType.MEMO_DELETED);
+
     /** 최신순 전체. */
     public List<Item> read(Market market) {
         Seller seller = market.getSeller();
         List<Item> items = new ArrayList<>();
         for (BrandAdminHistory h : historyRepository.findByMarketIdOrderByCreatedAtDescIdDesc(market.getId())) {
+            if (HIDDEN.contains(h.getEventType())) {
+                continue;
+            }
             items.add(new Item(h.getEventType(), h.getActorType(), actorName(h.getActorType(), h.getActorName()),
                     h.getDetail(), h.getRefType(), h.getRefId(), h.getCreatedAt()));
         }

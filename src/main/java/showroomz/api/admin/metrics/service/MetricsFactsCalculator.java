@@ -54,6 +54,7 @@ public class MetricsFactsCalculator {
     private final AdminOperationsQueryRepository operationsRepository;
     private final BusinessCalendar businessCalendar;
     private final AdminProperties adminProperties;
+    private final showroomz.domain.common.AdminDuePolicy duePolicy;
     private final GroupBuyProperties groupBuyProperties;
     private final SettlementProperties settlementProperties;
 
@@ -287,7 +288,7 @@ public class MetricsFactsCalculator {
         for (String queue : SLA_QUEUES) {
             List<LocalDateTime[]> pairs = f.pairs.computeIfAbsent(queue, q -> repository.processedPairs(q, f.from, f.to));
             if ("POST_REPORT".equals(queue)) {
-                continue; // 신고 검토는 기한 규칙이 없다 — 분해 표에만 쓴다
+                continue; // 지표 정의에 신고 검토가 없다 — 분해 표에만 쓴다
             }
             for (LocalDateTime[] p : pairs) {
                 total++;
@@ -335,11 +336,10 @@ public class MetricsFactsCalculator {
 
     boolean withinSla(String queue, LocalDateTime[] pair) {
         return switch (queue) {
-            case "INQUIRY" -> Duration.between(pair[0], pair[1]).toMinutes() <= adminProperties.getInquirySlaHours() * 60L;
+            case "INQUIRY" -> !pair[1].isAfter(duePolicy.inquiryDueAt(pair[0], pair.length > 2 && pair[2] != null));
             case "OPEN_REVIEW" -> !pair[1].isAfter(dueAt(pair[0], groupBuyProperties.getOpenReview().getSlaBusinessDays()));
-            case "SELLER_APPLICATION", "CREATOR_APPLICATION" ->
-                    !pair[1].isAfter(dueAt(pair[0], adminProperties.getOnboardingSlaBusinessDays()));
-            case "CHANGE_REQUEST" -> Duration.between(pair[0], pair[1]).toMinutes() <= adminProperties.getChangeRequestSlaHours() * 60L;
+            case "SELLER_APPLICATION", "CREATOR_APPLICATION", "CHANGE_REQUEST" ->
+                    !pair[1].isAfter(duePolicy.reviewDueAt(pair[0]));
             default -> true;
         };
     }

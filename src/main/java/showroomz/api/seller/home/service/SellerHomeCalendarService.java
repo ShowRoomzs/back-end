@@ -1,5 +1,7 @@
 package showroomz.api.seller.home.service;
 
+import showroomz.domain.settlement.repository.SettlementTaxDocumentRepository;
+import showroomz.domain.order.repository.OrderCancelRequestRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,11 +39,15 @@ public class SellerHomeCalendarService {
 
     static final String SHIP_DUE = "SHIP_DUE";
     static final String SIGN_DUE = "SIGN_DUE";
+    static final String CANCEL_RESPOND_DUE = "CANCEL_RESPOND_DUE";
+    static final String CASH_RECEIPT_CONFIRM_DUE = "CASH_RECEIPT_CONFIRM_DUE";
 
     private final CommonBusinessHolidayService holidayService;
     private final GroupBuyRepository groupBuyRepository;
     private final OrderDeliveryGroupRepository deliveryGroupRepository;
     private final ContractRepository contractRepository;
+    private final OrderCancelRequestRepository cancelRequestRepository;
+    private final SettlementTaxDocumentRepository taxDocumentRepository;
 
     public SellerHomeDto.Calendar read(Long marketId, String month) {
         YearMonth yearMonth = HomeCalendarRules.parseMonth(month);
@@ -60,13 +66,41 @@ public class SellerHomeCalendarService {
         List<SellerHomeDto.Deadline> deadlines = new ArrayList<>(shipDeadlines(marketId, fromAt, toAt, groupBuys));
         for (Contract contract : contractRepository.findSignatureDeadlinesForMarket(marketId, fromAt, toAt)) {
             deadlines.add(new SellerHomeDto.Deadline(KstDates.toKstDate(contract.getSignatureDeadlineAt()), SIGN_DUE,
-                    "서명 기한 · " + contract.getTitle(), "CONTRACT", contract.getId()));
+                    "서명 기한 · " + contract.getTitle(), "CONTRACT", contract.getId(), contract.getTitle(),
+                    contract.getCreator() == null ? null : contract.getCreator().getShowroomName(), null,
+                    contract.getBrandSignedAt() == null));
+        }
+        deadlines.addAll(cancelRespondDeadlines(marketId, fromAt, toAt));
+        for (Object[] row : taxDocumentRepository.findCashReceiptConfirmDueForMarket(marketId, fromAt, toAt)) {
+            deadlines.add(new SellerHomeDto.Deadline(KstDates.toKstDate((LocalDateTime) row[3]), CASH_RECEIPT_CONFIRM_DUE,
+                    label("현금영수증 확인", (String) row[1]), "SETTLEMENT", (Long) row[0], (String) row[1], (String) row[2],
+                    null, null));
         }
         deadlines.sort(Comparator.comparing(SellerHomeDto.Deadline::date)
                 .thenComparing(SellerHomeDto.Deadline::kind)
-                .thenComparing(SellerHomeDto.Deadline::targetId));
+                .thenComparing(SellerHomeDto.Deadline::targetId, Comparator.nullsLast(Comparator.naturalOrder())));
         return new SellerHomeDto.Calendar(yearMonth.toString(), from, to, holidayService.getHolidays(from, to), bars,
                 deadlines);
+    }
+
+    /** 취소 요청 응답 기한(1226 AK-28) — 같은 공구 · 같은 날의 요청을 한 줄로 묶는다. */
+    private List<SellerHomeDto.Deadline> cancelRespondDeadlines(Long marketId, LocalDateTime fromAt, LocalDateTime toAt) {
+        Map<CancelKey, Long> counts = new LinkedHashMap<>();
+        for (Object[] row : cancelRequestRepository.findRespondDueForMarket(marketId, fromAt, toAt)) {
+            counts.merge(new CancelKey(KstDates.toKstDate((LocalDateTime) row[2]), (Long) row[0], (String) row[1]), 1L, Long::sum);
+        }
+        return counts.entrySet().stream()
+                .map(e -> new SellerHomeDto.Deadline(e.getKey().date(), CANCEL_RESPOND_DUE,
+                        label("취소 요청 응답", e.getKey().groupBuyName()), "GROUP_BUY", e.getKey().groupBuyId(),
+                        e.getKey().groupBuyName(), null, e.getValue(), null))
+                .toList();
+    }
+
+    private record CancelKey(LocalDate date, Long groupBuyId, String groupBuyName) {
+    }
+
+    private static String label(String title, String groupBuyName) {
+        return groupBuyName == null ? title : title + " · " + groupBuyName;
     }
 
     /** 발송 기한 — 공구별 DISTINCT 날짜. 기간이 구간과 겹치지 않는 공구(종료 뒤 발송 기한만 걸친 것)는 이름을 따로 읽는다. */
@@ -89,7 +123,8 @@ public class SellerHomeCalendarService {
         }
         List<SellerHomeDto.Deadline> deadlines = new ArrayList<>();
         datesByGroupBuy.forEach((groupBuyId, dates) -> dates.forEach(date -> deadlines.add(new SellerHomeDto.Deadline(
-                date, SHIP_DUE, "발송 기한 · " + names.getOrDefault(groupBuyId, ""), "GROUP_BUY", groupBuyId))));
+                date, SHIP_DUE, "발송 기한 · " + names.getOrDefault(groupBuyId, ""), "GROUP_BUY", groupBuyId,
+                names.get(groupBuyId), null, null, null))));
         return deadlines;
     }
 }

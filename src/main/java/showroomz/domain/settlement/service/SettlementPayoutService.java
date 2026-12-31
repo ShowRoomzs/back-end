@@ -119,7 +119,7 @@ public class SettlementPayoutService {
     }
 
     /**
-     * 마감 전 틱(영업일 {@code settlement.payout-cutoff-hour}시 · D-2′) — ① 10:00 뒤 보류가 풀린 행 · 대기 중인 재분배 행 지시(「해제 다음 영업일
+     * 마감 전 틱(영업일 {@code settlement.payout-cutoff-hour}시 · D-2′) — ① 10:00 뒤 보류가 풀린 행 · 대기 중인 재지급 행 지시(「해제 다음 영업일
      * 지급」 약속) ② 수렴(확정 합계 ≠ 현재 합계인 묶음을 다시 올린다 · D-1 ④) ③ 잔액 재검사(아직 모자라면 큰 묶음부터 남기고 정리 · D-9).
      * 마감이 없는 모드(시뮬레이터)는 하지 않는다.
      */
@@ -141,7 +141,7 @@ public class SettlementPayoutService {
     }
 
     /**
-     * 정산 1건의 예정일 도래 행 지급(재분배 즉시 지시 · 테스트) — 영업일 마감 전에만 즉시 묶음에 넣어 올리고, 그 밖에는 {@code SCHEDULED} 로 둔다
+     * 정산 1건의 예정일 도래 행 지급(재지급 즉시 지시 · 테스트) — 영업일 마감 전에만 즉시 묶음에 넣어 올리고, 그 밖에는 {@code SCHEDULED} 로 둔다
      * (다음 틱 · 배치가 집는다 · D-2′).
      *
      * @param today 호출자 호환용 — 대상일은 {@code now} 로 정한다

@@ -49,7 +49,7 @@ public interface AdminInquiryControllerDocs {
                                     "      \"type\": \"DELIVERY\",\n" +
                                     "      \"typeName\": \"배송\",\n" +
                                     "      \"content\": \"주문한 지 일주일이 됐는데 배송 조회가 계속 준비중으로만 떠요.\",\n" +
-                                    "      \"writerName\": \"오세아\",\n" +
+                                    "      \"writerName\": \"오*아\",\n" +
                                     "      \"createdAt\": \"2026-07-15T11:20:00\",\n" +
                                     "      \"answeredAt\": null,\n" +
                                     "      \"elapsedText\": \"3일 2h\",\n" +
@@ -127,7 +127,7 @@ public interface AdminInquiryControllerDocs {
                                     "  \"status\": \"WAITING\",\n" +
                                     "  \"slaExceeded\": false,\n" +
                                     "  \"userId\": 108,\n" +
-                                    "  \"userName\": \"김민서\",\n" +
+                                    "  \"userName\": \"김*서\",\n" +
                                     "  \"orderId\": null,\n" +
                                     "  \"createdAt\": \"2026-07-16T10:12:00\",\n" +
                                     "  \"answeredAt\": null,\n" +
@@ -137,7 +137,7 @@ public interface AdminInquiryControllerDocs {
                                     "  \"thread\": [\n" +
                                     "    {\n" +
                                     "      \"role\": \"USER\",\n" +
-                                    "      \"authorName\": \"김민서\",\n" +
+                                    "      \"authorName\": \"김*서\",\n" +
                                     "      \"sentAt\": \"2026-07-16T10:12:00\",\n" +
                                     "      \"content\": \"반품 신청한 지 일주일이 넘었는데 아직도 환불이 안 됐어요.\",\n" +
                                     "      \"imageUrls\": [\"https://example.com/inquiries/img1.jpg\"]\n" +
@@ -147,7 +147,7 @@ public interface AdminInquiryControllerDocs {
                                     "    {\n" +
                                     "      \"event\": \"RECEIVED\",\n" +
                                     "      \"occurredAt\": \"2026-07-16T10:12:00\",\n" +
-                                    "      \"actorLabel\": \"소비자(김민서)\"\n" +
+                                    "      \"actorLabel\": \"소비자(김*서)\"\n" +
                                     "    }\n" +
                                     "  ],\n" +
                                     "  \"prevInquiryId\": 22,\n" +

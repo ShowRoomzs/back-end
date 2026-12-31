@@ -148,7 +148,7 @@ class SettingServiceTest {
             assertThat(user.isMarketingAgree()).isFalse();
             verify(termsConsentRecorder).record(org.mockito.ArgumentMatchers.eq(showroomz.domain.terms.type.TermsTarget.USER),
                     org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq(showroomz.domain.terms.type.TermsConsentContext.MARKETING_SETTING),
-                    org.mockito.ArgumentMatchers.isNull(), org.mockito.ArgumentMatchers.eq(java.util.Map.of(showroomz.domain.terms.type.TermsType.MARKETING_CONSENT, false)),
+                    org.mockito.ArgumentMatchers.isNull(), org.mockito.ArgumentMatchers.eq(java.util.Map.of(showroomz.domain.terms.type.TermsType.ADVERTISING_CONSENT, false)),
                     org.mockito.ArgumentMatchers.any());
         }
 

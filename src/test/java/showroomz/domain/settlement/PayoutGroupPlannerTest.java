@@ -51,7 +51,7 @@ class PayoutGroupPlannerTest {
     }
 
     @Test
-    @DisplayName("지시 창 — 영업일 15:00 전만(재분배 즉시 전송) · 토요일 · 15:00 뒤는 SCHEDULED 로만 · 시뮬레이터는 언제나")
+    @DisplayName("지시 창 — 영업일 15:00 전만(재지급 즉시 전송) · 토요일 · 15:00 뒤는 SCHEDULED 로만 · 시뮬레이터는 언제나")
     void uploadWindow() {
         assertThat(inicis.isUploadWindow(FRIDAY.atTime(14, 0))).isTrue();
         assertThat(inicis.isUploadWindow(FRIDAY.atTime(15, 0))).isFalse();

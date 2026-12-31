@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * 지급 묶음(60 이니시스 전환 계획서 D-1). 같은 묶음에 대한 동시 전송(배치 · 마감 전 틱 · 재분배 · 보류)은 {@link #findForUpdate} 행 잠금으로
+ * 지급 묶음(60 이니시스 전환 계획서 D-1). 같은 묶음에 대한 동시 전송(배치 · 마감 전 틱 · 재지급 · 보류)은 {@link #findForUpdate} 행 잠금으로
  * 직렬화한다.
  */
 public interface SettlementPayoutGroupRepository extends JpaRepository<SettlementPayoutGroup, Long> {

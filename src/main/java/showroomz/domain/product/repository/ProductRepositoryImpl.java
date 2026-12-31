@@ -255,7 +255,7 @@ public class ProductRepositoryImpl implements ProductRepositoryCustom {
         OrderSpecifier<?> primaryOrder = switch (resolvedSort) {
             case MODIFIED_AT -> product.modifiedAt.desc().nullsLast();
             case STOCK_ASC -> new OrderSpecifier<>(Order.ASC, totalStock);
-            case CREATED_AT -> product.createdAt.desc();
+            case CREATED_AT, REVIEW_FIRST -> product.createdAt.desc();
         };
 
         List<Product> content = queryFactory
@@ -352,6 +352,7 @@ public class ProductRepositoryImpl implements ProductRepositoryCustom {
             ProductDisplayStatus displayStatus,
             ProductGroupBuyStatus groupBuyStatus,
             String keyword,
+            Long marketId,
             ProductListSortType sortType,
             Pageable pageable
     ) {
@@ -359,7 +360,7 @@ public class ProductRepositoryImpl implements ProductRepositoryCustom {
         QMarket market = QMarket.market;
         QProductVariant variant = QProductVariant.productVariant;
 
-        BooleanBuilder where = buildAdminProductWhere(product, market, displayStatus, groupBuyStatus, keyword);
+        BooleanBuilder where = buildAdminProductWhere(product, market, displayStatus, groupBuyStatus, keyword, marketId);
 
         Expression<Integer> totalStock = JPAExpressions
                 .select(variant.stock.sum().coalesce(0))
@@ -371,13 +372,17 @@ public class ProductRepositoryImpl implements ProductRepositoryCustom {
             case MODIFIED_AT -> product.modifiedAt.desc().nullsLast();
             case STOCK_ASC -> new OrderSpecifier<>(Order.ASC, totalStock);
             case CREATED_AT -> product.createdAt.desc();
+            case REVIEW_FIRST -> reviewRank(product).asc();
         };
+        // 재검토 대기는 고친 지 오래된 순(= 기한이 이른 순), 나머지는 최근 등록순.
+        OrderSpecifier<?> reviewOrder = resolvedSort == ProductListSortType.REVIEW_FIRST
+                ? product.brandEditedAt.asc().nullsLast() : product.createdAt.desc();
 
         List<Product> content = queryFactory
                 .selectFrom(product)
                 .leftJoin(product.market, market).fetchJoin()
                 .where(where)
-                .orderBy(primaryOrder, product.productId.desc())
+                .orderBy(primaryOrder, reviewOrder, product.createdAt.desc(), product.productId.desc())
                 .offset(pageable.getOffset())
                 .limit(pageable.getPageSize())
                 .fetch();
@@ -395,11 +400,12 @@ public class ProductRepositoryImpl implements ProductRepositoryCustom {
     @Override
     public List<Object[]> countAdminProductsByDisplayStatus(
             ProductGroupBuyStatus groupBuyStatus,
-            String keyword
+            String keyword,
+            Long marketId
     ) {
         QProduct product = QProduct.product;
         QMarket market = QMarket.market;
-        BooleanBuilder where = buildAdminProductWhere(product, market, null, groupBuyStatus, keyword);
+        BooleanBuilder where = buildAdminProductWhere(product, market, null, groupBuyStatus, keyword, marketId);
 
         return queryFactory
                 .select(product.displayStatus, product.count())
@@ -416,12 +422,13 @@ public class ProductRepositoryImpl implements ProductRepositoryCustom {
     @Override
     public List<Object[]> countAdminProductsByGroupBuyStatus(
             ProductDisplayStatus displayStatus,
-            String keyword
+            String keyword,
+            Long marketId
     ) {
         QProduct product = QProduct.product;
         QMarket market = QMarket.market;
         // 공구상태 필터는 미반영
-        BooleanBuilder where = buildAdminProductWhere(product, market, displayStatus, null, keyword);
+        BooleanBuilder where = buildAdminProductWhere(product, market, displayStatus, null, keyword, marketId);
 
         return queryFactory
                 .select(product.groupBuyStatus, product.count())
@@ -440,9 +447,14 @@ public class ProductRepositoryImpl implements ProductRepositoryCustom {
             QMarket market,
             ProductDisplayStatus displayStatus,
             ProductGroupBuyStatus groupBuyStatus,
-            String keyword
+            String keyword,
+            Long marketId
     ) {
         BooleanBuilder where = new BooleanBuilder();
+
+        if (marketId != null) {
+            where.and(product.market.id.eq(marketId));
+        }
 
         if (displayStatus != null) {
             where.and(product.displayStatus.eq(displayStatus));
@@ -463,5 +475,14 @@ public class ProductRepositoryImpl implements ProductRepositoryCustom {
         }
 
         return where;
+    }
+
+    /** 「확인할 일 먼저」 — 재검토 대기 0 · 미진열 1 · 진열 2 · 삭제됨 3. */
+    private static com.querydsl.core.types.dsl.NumberExpression<Integer> reviewRank(QProduct product) {
+        return new com.querydsl.core.types.dsl.CaseBuilder()
+                .when(product.deletedAt.isNotNull()).then(3)
+                .when(product.displayStatus.eq(ProductDisplayStatus.PENDING_REVIEW)).then(0)
+                .when(product.displayStatus.in(ProductDisplayStatus.HIDDEN, ProductDisplayStatus.HIDE_REQUEST)).then(1)
+                .otherwise(2);
     }
 }

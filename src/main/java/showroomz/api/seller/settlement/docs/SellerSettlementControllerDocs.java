@@ -129,7 +129,7 @@ public interface SellerSettlementControllerDocs {
                     | `breakdown` | 브랜드 축 분해(계산 순서). `originalRewardAmount ≠ rewardAmount` 면 조정 합의로 바뀐 것. `platformFee.normalRate` — 베타 종료 후 정상 요율. `consumerDeliveryFee`(소비자 결제 배송비 — 브랜드 가산)는 §46 B-6 미결 행. `clawbacks` — 이전 회차 환불의 회수(없으면 []) |
                     | `payouts` | 3자 분배(브랜드 첫 행 · `label` 「우리」) · **확정 전(REVIEWING · ADJUSTING) null**. 아래 「분배 행 상태」 |
                     | `payment` | 지급 정보 — 확정 전 null. 지시 후엔 지급 시점 계좌 스냅샷 · 지시 전엔 현재 등록 계좌(**뒤 6자리 노출**). `pgReference` 는 브랜드 행 지급 완료 뒤에만 |
-                    | `taxDocuments` | SHOWROOMZ 발행 세금계산서(브랜드 세금계산서 · 수정세금계산서) — 확정 시 생긴다 · 확정 전 null. 비사업자 인플루언서면 원천징수영수증(`WITHHOLDING_RECEIPT`) 줄도 있다 — 지급 완료 뒤 발급 전에는 `documentId = null`. `downloadable = true` 면 `[다운로드]` |
+                    | `taxDocuments` | SHOWROOMZ 발행 세금계산서(수수료 세금계산서 · 수정세금계산서) — 확정 시 생긴다 · 확정 전 null. 비사업자 인플루언서면 원천징수영수증(`WITHHOLDING_RECEIPT`) 줄도 있다 — 지급 완료 뒤 발급 전에는 `documentId = null`. `downloadable = true` 면 `[다운로드]` |
                     | `payoutFailure` | 내 몫 지급 실패 — 실패 시각 · 금액 · 사유 코드 · 라벨. 실패가 아니면 null |
                     | `payoutForecast` | 지급 예정일과 기준 문장(「자동 확정일 + 3영업일」). 날짜를 모르면 `date = null` · 지급 완료 · 실패면 null |
                     | `influencerTax` | 인플루언서 세무 표시값 — 「브랜드가 챙길 인플루언서 증빙은 없습니다」 |
@@ -139,7 +139,7 @@ public interface SellerSettlementControllerDocs {
                     | `actions` | 아래 |
 
                     **분배 행 상태(`payouts[].status` · `statusLabel`)**
-                    - 분배 실패는 누구 행이든 `FAILED`(「지급 실패 · 재지급 예정」)로 보인다 — 정산 상태는 **내 몫이 실패일 때만** `PAYOUT_FAILED`(2026-12-20) · 사유는 `payoutFailure`
+                    - 지급 실패는 누구 행이든 `FAILED`(「지급 실패 · 재지급 예정」)로 보인다 — 정산 상태는 **내 몫이 실패일 때만** `PAYOUT_FAILED`(2026-12-20) · 사유는 `payoutFailure`
                     - 지급 처리 중(`REQUESTED`)도 「지급 예정」으로 보인다
                     - 인플루언서 행 보류(`BLOCKED`) — 사업자는 「발행 확인 후 지급」, 비사업자는 「지급 예정」
 
@@ -150,7 +150,7 @@ public interface SellerSettlementControllerDocs {
                     | `canRequestAdjustment` | 정산 확인 중 ∧ 마감 전 ∧ 협의 없음 — [정산 조정 요청] |
                     | `canRespondAdjustment` | 조정 협의의 내 차례(`MY_TURN` · `OPEN_FLOOR`) — [연결·소통에서 응답] |
                     | `canDownloadStatement` | 확정 후 — [전체 명세 다운로드] |
-                    | `canDownloadTaxInvoice` | 브랜드 세금계산서 발행본 등록 후 |
+                    | `canDownloadTaxInvoice` | 수수료 세금계산서 발행본 등록 후 |
                     """)
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "정산 상세",
@@ -221,12 +221,12 @@ public interface SellerSettlementControllerDocs {
 
     @Operation(summary = "SHOWROOMZ 발행 세금계산서 다운로드 (PDF)",
             description = """
-                    상세 `taxDocuments[].downloadable = true` 인 문서(브랜드 세금계산서 · 수정세금계산서 — 운영팀이 발행본을 등록한 뒤)의 PDF 바이트 스트림입니다.
+                    상세 `taxDocuments[].downloadable = true` 인 문서(수수료 세금계산서 · 수정세금계산서 — 운영팀이 발행본을 등록한 뒤)의 PDF 바이트 스트림입니다.
 
                     **권한:** SELLER
 
                     - 발행 전(`PENDING_ISSUE`)이면 409 `SETTLEMENT_TAX_INVOICE_NOT_ISSUED`
-                    - 다른 정산의 문서 · 브랜드 세금계산서가 아닌 문서면 404
+                    - 다른 정산의 문서 · 수수료 세금계산서가 아닌 문서면 404
                     """)
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "PDF", content = @Content(mediaType = "application/pdf")),

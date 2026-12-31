@@ -1,5 +1,8 @@
 package showroomz.api.admin.creator.service;
 
+import showroomz.api.admin.common.AdminMemberTodoQueries.Side;
+import showroomz.api.admin.common.AdminMemberTodos;
+import showroomz.api.admin.common.AdminMemberListPager;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -15,7 +18,6 @@ import showroomz.domain.changerequest.repository.ChangeRequestRepository;
 import showroomz.domain.connection.entity.Connection;
 import showroomz.domain.connection.type.ConnectionStatus;
 import showroomz.domain.contract.entity.Contract;
-import showroomz.domain.contract.type.FixedFeeTrigger;
 import showroomz.domain.contract.type.WithholdingType;
 import showroomz.domain.groupbuy.type.GroupBuyEventType;
 import showroomz.domain.history.type.DeviceType;
@@ -59,7 +61,6 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -72,10 +73,11 @@ import java.util.stream.Collectors;
 @Transactional(readOnly = true)
 public class AdminCreatorQueryService {
 
-    /** 레일 처리 이력 — 최신 3건(탈퇴 심사 카드가 붙으면 2건 · 시안 B1-b). */
+    /** 레일 처리 이력 — 상태와 관계없이 최신 3건(1226 AF-37 · 44). */
     private static final int RAIL_HISTORY_SIZE = 3;
-    private static final int RAIL_HISTORY_SIZE_WITH_REVIEW = 2;
+    private static final String MEMBER_PARAM = "creatorId";
 
+    private final showroomz.domain.common.AdminDuePolicy duePolicy;
     private final CreatorRepository creators;
     private final CreatorSanctionRepository sanctions;
     private final CreatorWithdrawalRequestRepository withdrawalRequests;
@@ -84,6 +86,7 @@ public class AdminCreatorQueryService {
     private final CreatorFollowRepository follows;
     private final CreatorWithdrawalEligibility eligibility;
     private final AdminCreatorQueryRepository queries;
+    private final showroomz.domain.contract.service.FixedFeeDueReader fixedFeeDueReader;
     private final showroomz.api.admin.common.AdminLoginDeviceReader loginDevices;
     private final CreatorAdminHistoryReader historyReader;
     private final SettlementPayoutRepository payouts;
@@ -93,7 +96,11 @@ public class AdminCreatorQueryService {
     private final ChangeRequestRepository changeRequests;
     private final showroomz.domain.member.common.service.SanctionTermPolicy termPolicy;
     private final AdminCreatorListQueryRepository listQueries;
+    private final AdminMemberListPager listPager;
+    private final AdminCreatorTodoReader todoReader;
+    private final showroomz.api.admin.common.AdminMemberRowReader rowReader;
     private final showroomz.domain.connection.repository.ConnectionRepository connections;
+    private final showroomz.domain.member.common.repository.WithdrawnMemberArchiveRepository archiveRepository;
 
     /** 쇼룸 주소 규칙 — 크리에이터 내 쇼룸 · 홈 화면과 같은 {@code app.base-url + "/@" + 주소}. */
     @Value("${app.base-url:https://showroomz.co.kr}")
@@ -102,28 +109,29 @@ public class AdminCreatorQueryService {
     // ------------------------------------------------------------------ 목록(ui-admin-16 rev.7 · 55 계획서 M1)
 
     /**
-     * 인플루언서 회원 목록 — 브랜드 목록과 같은 골격(탭 5종 · 겹치지 않는 건수 · 전체 탭은 탈퇴 승인 대기 상단 고정 · 요약은 검색어 범위).
+     * 인플루언서 회원 목록 — 브랜드 목록과 같은 골격(탭 5종 · 겹치지 않는 건수 · 확인할 일 먼저 · 요약은 검색어 범위).
      * 「최장 대기」는 상세 심사 카드와 같은 날짜 차다(D13-7).
      */
     @Transactional(readOnly = true)
     public ListResponse list(showroomz.api.admin.common.AdminMemberListTab tab, String keyword,
                              showroomz.api.admin.common.AdminMemberListSort sort, showroomz.global.dto.PagingRequest paging) {
         var resolvedTab = tab == null ? showroomz.api.admin.common.AdminMemberListTab.ALL : tab;
-        var resolvedSort = sort == null ? showroomz.api.admin.common.AdminMemberListSort.RECENT_JOINED : sort;
+        var resolvedSort = sort == null ? showroomz.api.admin.common.AdminMemberListSort.TODO_FIRST : sort;
         var page = paging == null ? new showroomz.global.dto.PagingRequest() : paging;
         var pageable = page.toPageable(org.springframework.data.domain.Sort.unsorted());
         var k = showroomz.api.admin.common.AdminMemberListKeyword.of(MemberType.CREATOR, keyword);
 
-        org.springframework.data.domain.Page<AdminCreatorListQueryRepository.Row> rows = k.noMatch()
-                ? org.springframework.data.domain.Page.empty(pageable) : listQueries.search(resolvedTab, k, resolvedSort, pageable);
+        LocalDateTime now = LocalDateTime.now();
+        AdminMemberListPager.Slice slice = listPager.slice(Side.CREATOR, k.noMatch() ? List.of() : listQueries.findKeys(resolvedTab, k),
+                resolvedSort, pageable, ids -> todoReader.read(ids, now));
         java.util.Map<Long, Long> connected = new java.util.HashMap<>();
-        if (!rows.isEmpty()) {
-            for (Object[] row : connections.countConnectedPairsByCreatorIn(rows.map(r -> r.creator().getId()).getContent())) {
+        if (!slice.ids().isEmpty()) {
+            for (Object[] row : connections.countConnectedPairsByCreatorIn(slice.ids())) {
                 connected.put((Long) row[0], ((Number) row[1]).longValue());
             }
         }
-        List<ListItem> content = rows.getContent().stream()
-                .map(r -> toListItem(r, connected.getOrDefault(r.creator().getId(), 0L)))
+        List<ListItem> content = listQueries.findRows(slice.ids()).stream()
+                .map(r -> toListItem(r, connected.getOrDefault(r.creator().getId(), 0L), slice))
                 .toList();
 
         java.util.Map<showroomz.api.admin.common.AdminMemberListTab, Long> counts = k.noMatch()
@@ -134,7 +142,8 @@ public class AdminCreatorQueryService {
             longestPendingDays = oldest == null ? null
                     : Math.max(0, ChronoUnit.DAYS.between(KstDates.toKstDate(oldest), KstDates.toKstDate(LocalDateTime.now())));
         }
-        return new ListResponse(content, new showroomz.global.dto.PaginationInfo(rows),
+        return new ListResponse(content, new showroomz.global.dto.PaginationInfo(
+                new org.springframework.data.domain.PageImpl<>(content, pageable, slice.total())),
                 new showroomz.api.admin.common.AdminMemberListSummary(
                         counts.getOrDefault(showroomz.api.admin.common.AdminMemberListTab.ALL, 0L),
                         counts.getOrDefault(showroomz.api.admin.common.AdminMemberListTab.ACTIVE, 0L),
@@ -144,17 +153,23 @@ public class AdminCreatorQueryService {
                         longestPendingDays));
     }
 
-    private static ListItem toListItem(AdminCreatorListQueryRepository.Row row, long connectedBrands) {
+    private static ListItem toListItem(AdminCreatorListQueryRepository.Row row, long connectedBrands,
+                                       AdminMemberListPager.Slice slice) {
         Creator c = row.creator();
         boolean waiting = row.withdrawalRequestedAt() != null;
+        AdminMemberTodos todos = c.isWithdrawn() ? AdminMemberTodos.NONE
+                : slice.todos().getOrDefault(c.getId(), AdminMemberTodos.NONE);
         var listStatus = showroomz.api.admin.common.AdminMemberListStatus.of(c.isWithdrawn(),
                 c.getStatus() == CreatorStatus.SUSPENDED, waiting);
         String businessTypeLabel = c.getBusinessType() == null ? null
                 : c.getBusinessType() == CreatorBusinessType.BUSINESS ? "사업자" : "비사업자";
         return new ListItem(c.getId(), MemberNumber.format(MemberType.CREATOR, c.getId()), c.getShowroomName(),
+                c.getRealName(), AdminMemberMasker.formatPhone(c.getPhoneNumber()),
                 c.isWithdrawn() ? null : c.getInstagramUrl(), c.getBusinessEmail(), c.getBusinessType(), businessTypeLabel,
                 c.getCreatedAt(), connectedBrands, c.getStatus(), c.getStatus().getLabel(), listStatus.name(),
-                listStatus.getLabel(), listStatus.getTone(), waiting, row.withdrawalRequestedAt());
+                listStatus.getLabel(), listStatus.getTone(), waiting, row.withdrawalRequestedAt(), c.getUser().getLastLoginAt(),
+                todos.top(MEMBER_PARAM, c.getId()), todos.otherCount(), slice.ongoing().getOrDefault(c.getId(), 0L),
+                slice.unpaid().getOrDefault(c.getId(), 0L));
     }
 
     // ------------------------------------------------------------------ 3-1 상세
@@ -189,6 +204,8 @@ public class AdminCreatorQueryService {
                 basic,
                 identity(creator, user, unmasked, purged, now), unmask(creator, operatorId, session, purged, now),
                 business(creator, purged), settlementAccount(creator, purged),
+                purged ? showroomz.api.admin.common.AdminMemberRetention.of(archiveRepository
+                        .findFirstByMemberTypeAndMemberIdOrderByIdDesc(MemberType.CREATOR, creator.getId()).orElse(null)) : null,
                 rail(creator, user, approvedAt, now));
     }
 
@@ -196,14 +213,12 @@ public class AdminCreatorQueryService {
         if (purged) {
             return new Identity(true, false, null, null, null, null, null, null, null);
         }
-        if (unmasked) {
-            return new Identity(false, true, creator.getRealName(), AdminMemberMasker.formatBirthday(creator.getBirthday()),
-                    AdminMemberMasker.age(creator.getBirthday(), KstDates.today(now)), AdminMemberMasker.formatPhone(creator.getPhoneNumber()),
-                    null, user.getIdentityVerifiedAt(), null);
-        }
-        return new Identity(false, false, AdminMemberMasker.maskName(creator.getRealName()),
-                AdminMemberMasker.maskBirthdayYearOnly(creator.getBirthday()), null,
-                AdminMemberMasker.maskPhone(creator.getPhoneNumber()), null, user.getIdentityVerifiedAt(), null);
+        // 이름 · 휴대폰은 가리지 않는다(AF-41) — [마스킹 해제]는 생년월일에만 남는다.
+        return new Identity(false, unmasked, creator.getRealName(),
+                unmasked ? AdminMemberMasker.formatBirthday(creator.getBirthday())
+                        : AdminMemberMasker.maskBirthdayYearOnly(creator.getBirthday()),
+                unmasked ? AdminMemberMasker.age(creator.getBirthday(), KstDates.today(now)) : null,
+                AdminMemberMasker.formatPhone(creator.getPhoneNumber()), null, user.getIdentityVerifiedAt(), null);
     }
 
     private Unmask unmask(Creator creator, Long operatorId, CreatorPrivacyAccessLog session, boolean purged,
@@ -221,7 +236,7 @@ public class AdminCreatorQueryService {
         WithholdingType withholding = WithholdingType.from(type);
         // 사업자 여부 · 등록번호는 세무 보존(53 설계서 0-10) — 탈퇴 뒤에는 내리지 않는다.
         if (purged) {
-            return new Business(true, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+            return new Business(true, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
         }
         boolean business = type == CreatorBusinessType.BUSINESS;
         return new Business(false, type, type == null ? null : type.getDescription(),
@@ -234,8 +249,6 @@ public class AdminCreatorQueryService {
                 business ? creator.getTaxTypeStatus() : null,
                 business && creator.getTaxTypeStatus() != null ? creator.getTaxTypeStatus().getLabel() : null,
                 business ? creator.getTaxTypeVerifiedAt() : null,
-                business && creator.getTaxTypeStatus() == showroomz.domain.member.creator.type.CreatorTaxTypeStatus.REJECTED
-                        ? creator.getTaxTypeRejectNote() : null,
                 business ? creator.getTaxTypeEffectiveFrom() : null,
                 type == null ? null : showroomz.domain.settlement.type.SettlementEvidenceType.of(type, creator.getTaxType()));
     }
@@ -253,7 +266,7 @@ public class AdminCreatorQueryService {
                 .map(r -> new PendingBusinessTypeChange(r.getId(), r.getRequestCode(), r.getType().name(),
                         r.getRequestedAt()))
                 .orElse(null);
-        return new SettlementAccount(false, creator.getBankName(), AdminMemberMasker.maskName(creator.getRealName()),
+        return new SettlementAccount(false, creator.getBankName(), creator.getRealName(),
                 AdminMemberMasker.maskAccountNumber(creator.getAccountNumber()), change, pending);
     }
 
@@ -283,18 +296,23 @@ public class AdminCreatorQueryService {
         List<OpenAdjustment> openAdjustments = creator.isWithdrawn() ? List.of()
                 : queries.findOpenAdjustments(creator.getId()).stream().map(AdminCreatorQueryService::adjustmentOf).toList();
         List<HistoryItem> histories = histories(creator);
-        int railSize = review == null ? RAIL_HISTORY_SIZE : RAIL_HISTORY_SIZE_WITH_REVIEW;
+        List<showroomz.api.admin.common.AdminMemberTodo> todos = creator.isWithdrawn() ? List.of()
+                : todoReader.read(List.of(creator.getId()), now).getOrDefault(creator.getId(), AdminMemberTodos.NONE)
+                .all(MEMBER_PARAM, creator.getId());
         return new Rail(current, queries.findOperatorChannelThreadId(creator.getId()).orElse(null), openAdjustments,
-                review, histories.stream().limit(railSize).toList(), histories.size());
+                review, histories.stream().limit(RAIL_HISTORY_SIZE).toList(), histories.size(), todos);
     }
 
     private WithdrawalReview review(CreatorWithdrawalRequest request, LocalDateTime now) {
         CreatorWithdrawalEligibility.Result result = eligibility.evaluate(request.getCreatorId());
         return new WithdrawalReview(request.getId(), request.getRequestedAt(),
-                ChronoUnit.DAYS.between(KstDates.toKstDate(request.getRequestedAt()), KstDates.today(now)), request.getDueDate(),
+                ChronoUnit.DAYS.between(KstDates.toKstDate(request.getRequestedAt()), KstDates.today(now)),
+                KstDates.toKstDate(duePolicy.reviewDueAt(request.getRequestedAt())),
                 request.getReasonText(), new Conditions(result.count(CreatorWithdrawalCondition.UNFINISHED_GROUP_BUYS),
                 result.count(CreatorWithdrawalCondition.UNFINISHED_CONTRACTS),
-                result.count(CreatorWithdrawalCondition.UNSETTLED)));
+                result.count(CreatorWithdrawalCondition.UNSETTLED)),
+                duePolicy.reviewDueAt(request.getRequestedAt()),
+                showroomz.domain.common.AdminDuePolicy.isOverdue(duePolicy.reviewDueAt(request.getRequestedAt()), now));
     }
 
     static Suspension suspensionOf(CreatorSanction sanction,
@@ -317,14 +335,14 @@ public class AdminCreatorQueryService {
         Creator creator = load(creatorId);
         Long id = creator.getId();
         Operations operations = new Operations(queries.countConnectedBrands(id), queries.countSellingGroupBuys(id),
-                queries.sumRewardInProgress(id), queries.findOpenAdjustments(id).size());
+                queries.sumRewardInProgress(id), queries.findOpenAdjustments(id).size(), queries.sumPaidReward(id));
         long[] threads = queries.countPairThreads(id);
         long generalSuspensions = postNotificationLogs.countSanctionEventsByCreator(id).suspensionCount();
         Activity activity = new Activity(queries.countGroupBuyPosts(id),
                 queries.countGroupBuyEvents(id, GroupBuyEventType.OPEN_REJECTED),
                 queries.countGroupBuyEvents(id, GroupBuyEventType.POST_HIDDEN) + generalSuspensions,
                 queries.countGeneralPosts(id), follows.countByCreator_Id(id), threads[0], threads[1]);
-        return new Overview(operations, activity);
+        return new Overview(operations, activity, rowReader.ongoingGroupBuys(Side.CREATOR, id));
     }
 
     // ------------------------------------------------------------------ 3-3 최근 정산
@@ -332,7 +350,9 @@ public class AdminCreatorQueryService {
     public SettlementList settlements(Long creatorId, int size) {
         Creator creator = load(creatorId);
         int limit = Math.min(Math.max(size, 1), 50);
-        List<Settlement> rows = queries.findRecentSettlements(creator.getId(), limit);
+        // 아직 지급하지 않은 것 먼저(지급 예정일 순) · 그 아래 최근 지급한 것(1226 AF-44). size 는 지급한 것의 수다.
+        List<Settlement> rows = new java.util.ArrayList<>(queries.findUnpaidSettlements(creator.getId()));
+        rows.addAll(queries.findRecentPaidSettlements(creator.getId(), limit));
         List<Long> ids = rows.stream().map(Settlement::getId).toList();
         Map<Long, SettlementPayout> creatorPayouts = ids.isEmpty() ? Map.of() : payouts.findBySettlementIdIn(ids).stream()
                 .filter(p -> p.getPayee() == SettlementPayee.CREATOR)
@@ -359,37 +379,23 @@ public class AdminCreatorQueryService {
 
     // ------------------------------------------------------------------ 3-4 계약
 
-    public showroomz.global.dto.PageResponse<ContractRow> contracts(Long creatorId, int page, int size) {
+    public showroomz.global.dto.PageResponse<ContractRow> contracts(Long creatorId, boolean unfinishedOnly, int page, int size) {
         Creator creator = load(creatorId);
         int safeSize = Math.min(Math.max(size, 1), 50);
         int safePage = Math.max(page, 1);
-        List<Contract> rows = queries.findReceivedContracts(creator.getId(), (safePage - 1) * safeSize, safeSize);
-        List<Long> groupBuyIds = rows.stream().map(Contract::getGroupBuyId).filter(Objects::nonNull).toList();
-        Map<Long, LocalDateTime> endedAt = queries.findGroupBuyEndedAt(groupBuyIds);
-        Map<Long, LocalDateTime> postApprovedAt = queries.findPostApprovedAt(groupBuyIds);
-        Map<Long, LocalDateTime> paidAt = queries.findSettlementPaidAt(groupBuyIds);
+        List<Contract> rows = queries.findReceivedContracts(creator.getId(), unfinishedOnly, (safePage - 1) * safeSize, safeSize);
+        Map<Long, LocalDateTime> reachedAt = fixedFeeDueReader.reachedAt(rows);
         List<ContractRow> content = rows.stream().map(c -> {
-            LocalDateTime reached = null;
-            if (c.getFixedFeeTrigger() == FixedFeeTrigger.CONTRACT_SIGNED) {
-                reached = c.getEstablishedAt();
-            } else if (c.getFixedFeeTrigger() != null && c.getGroupBuyId() != null) {
-                reached = switch (c.getFixedFeeTrigger()) {
-                    case CONTRACT_SIGNED -> c.getEstablishedAt();
-                    case POST_REGISTERED -> postApprovedAt.get(c.getGroupBuyId());
-                    case GROUP_BUY_ENDED -> endedAt.get(c.getGroupBuyId());
-                    case SETTLEMENT_COMPLETED -> paidAt.get(c.getGroupBuyId());
-                };
-            }
             boolean hasFee = c.hasFixedFee();
             return new ContractRow(c.getId(), c.getContractNumber(), c.getMarket().getMarketName(), c.getTitle(), c.getStatus(),
                     c.getStatus().getLabel(), c.getStatus().getTone().name(), hasFee ? c.getFixedFeeAmount() : null,
                     hasFee ? c.getFixedFeeTrigger() : null,
                     hasFee && c.getFixedFeeTrigger() != null ? c.getFixedFeeTrigger().getLabel() : null,
-                    hasFee ? reached : null);
+                    reachedAt.get(c.getId()));
         }).toList();
         org.springframework.data.domain.Page<ContractRow> pageResult = new org.springframework.data.domain.PageImpl<>(
                 content, org.springframework.data.domain.PageRequest.of(safePage - 1, safeSize),
-                queries.countReceivedContracts(creator.getId()));
+                queries.countReceivedContracts(creator.getId(), unfinishedOnly));
         return showroomz.global.dto.PageResponse.of(pageResult);
     }
 

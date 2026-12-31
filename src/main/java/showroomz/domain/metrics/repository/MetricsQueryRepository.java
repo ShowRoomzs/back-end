@@ -288,7 +288,9 @@ public class MetricsQueryRepository {
     /** 처리 쌍 — [진입 시각, 처리 시각]. 큐별 평균 소요 · 기한 준수. */
     public List<LocalDateTime[]> processedPairs(String queue, LocalDateTime from, LocalDateTime to) {
         String jpql = switch (queue) {
-            case "INQUIRY" -> "SELECT x.createdAt, x.answeredAt FROM OneToOneInquiry x WHERE x.answeredAt >= :from AND x.answeredAt < :to";
+            // 셋째 값 — 반려 이의 · 정지 소명이면 접수 시각, 보통 문의면 null. 기한 규칙이 다르다(1226 AJ-1).
+            case "INQUIRY" -> "SELECT x.createdAt, x.answeredAt, CASE WHEN x.claimId IS NOT NULL OR x.sanctionId IS NOT NULL "
+                    + "THEN x.createdAt ELSE NULL END FROM OneToOneInquiry x WHERE x.answeredAt >= :from AND x.answeredAt < :to";
             case "SELLER_APPLICATION" -> "SELECT x.createdAt, x.processedAt FROM SellerApplication x "
                     + "WHERE x.processedAt >= :from AND x.processedAt < :to";
             case "CREATOR_APPLICATION" -> "SELECT x.createdAt, x.processedAt FROM CreatorApplication x "
@@ -303,7 +305,8 @@ public class MetricsQueryRepository {
         List<LocalDateTime[]> pairs = new ArrayList<>();
         for (Object[] r : query(jpql, Object[].class).setParameter("from", from).setParameter("to", to)
                 .getResultList()) {
-            pairs.add(new LocalDateTime[]{(LocalDateTime) r[0], (LocalDateTime) r[1]});
+            pairs.add(new LocalDateTime[]{(LocalDateTime) r[0], (LocalDateTime) r[1],
+                    r.length > 2 ? (LocalDateTime) r[2] : null});
         }
         return pairs;
     }

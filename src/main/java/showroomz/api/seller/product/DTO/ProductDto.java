@@ -351,6 +351,9 @@ public class ProductDto {
 
         @Schema(description = "재고 수량 (옵션 재고 합계)", example = "100")
         private Integer stock;
+
+        @Schema(description = "소분류 카테고리 id — 대 › 중 › 소는 카테고리 목록으로 그린다", example = "31", nullable = true)
+        private Long categoryId;
     }
 
     @Getter
@@ -419,7 +422,7 @@ public class ProductDto {
                 allowableValues = {"PREPARING", "READY", "IN_PROGRESS", "NOT_CONNECTED"})
         private ProductGroupBuyStatus groupBuyStatus;
 
-        @Schema(description = "최근 미진열 정보 (displayStatus=HIDDEN · HIDE_REQUEST일 때만, 가장 최근 미진열 이력 기준)")
+        @Schema(description = "최근 미진열 정보 (displayStatus=HIDDEN · HIDE_REQUEST · PENDING_REVIEW일 때만, 가장 최근 미진열 이력 기준)")
         private ProductProcessingHistoryDto.LatestHideInfo latestHideInfo;
 
         @Schema(description = "추천 상품 여부", example = "false")
@@ -452,6 +455,15 @@ public class ProductDto {
         @Schema(description = "등록일", example = "2025-12-28T14:30:00Z")
         private String createdAt;
 
+        @Schema(description = "재검토 기한 — 브랜드가 마지막으로 고친 날 + 7일. 어드민 상세의 재검토 대기에서만", example = "2026-12-29T23:59:59", nullable = true)
+        private java.time.LocalDateTime reviewDueAt;
+
+        @Schema(description = "재검토 기한이 지났는가 — 어드민 상세의 재검토 대기에서만", example = "false")
+        private boolean reviewOverdue;
+
+        @Schema(description = "미진열한 때와 달라진 칸 — 어드민 상세의 재검토 대기에서만. 저장해 둔 정보가 없으면 null(비교를 그리지 않는다)", nullable = true)
+        private List<showroomz.api.admin.product.DTO.ProductChangeDto.Change> changes;
+
         @Schema(description = "브랜드가 삭제한 시각 — 어드민 상세에서만 값이 있을 수 있다(브랜드는 삭제한 상품을 볼 수 없다)", nullable = true)
         private String deletedAt;
 
@@ -463,7 +475,7 @@ public class ProductDto {
 
         @Schema(description = "처리 이력 (브랜드/어드민 공유, 최신순). "
                 + "historyType: PRODUCT_CREATED(상품 등록), PRODUCT_INFO_UPDATED(브랜드가 상품 정보 수정), "
-                + "STOCK_UPDATED(재고 수량 수정), HIDDEN(미진열 처리), REDISPLAYED(다시 진열), "
+                + "STOCK_UPDATED(재고 수량 수정), HIDDEN(미진열 처리), HIDE_KEPT(미진열 유지), REDISPLAYED(다시 진열), "
                 + "HIDE_REQUESTED(미진열 요청), PENDING_REVIEW(재검토 대기)")
         private List<ProductProcessingHistoryDto.HistoryItem> processingHistory;
     }

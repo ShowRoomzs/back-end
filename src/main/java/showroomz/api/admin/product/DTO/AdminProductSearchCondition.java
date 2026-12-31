@@ -28,13 +28,16 @@ public class AdminProductSearchCondition {
     )
     private ProductGroupBuyStatus groupBuyStatus;
 
-    @Schema(description = "검색어 (상품명, 상품번호, 브랜드명 부분 일치)", example = "쇼룸즈")
+    @Schema(description = "검색어 (상품명, 상품번호, 브랜드상품코드, 브랜드명 부분 일치)", example = "쇼룸즈")
     private String keyword;
 
+    @Schema(description = "브랜드(마켓) ID — 그 브랜드의 상품만", example = "7")
+    private Long marketId;
+
     @Schema(
-            description = "정렬 (CREATED_AT: 등록일순, MODIFIED_AT: 수정일순, STOCK_ASC: 재고 적은순, 미입력 시 CREATED_AT)",
+            description = "정렬 (REVIEW_FIRST: 확인할 일 먼저 — 재검토 기한이 이른 순 → 미진열 → 진열(최근 등록순) → 삭제됨, CREATED_AT: 등록일순, MODIFIED_AT: 수정일순, STOCK_ASC: 재고 적은순, 미입력 시 CREATED_AT)",
             example = "CREATED_AT",
-            allowableValues = {"CREATED_AT", "MODIFIED_AT", "STOCK_ASC"}
+            allowableValues = {"REVIEW_FIRST", "CREATED_AT", "MODIFIED_AT", "STOCK_ASC"}
     )
     private ProductListSortType sortType;
 }

@@ -58,7 +58,7 @@ class Design1021P7SanctionWithdrawalIntegrationTest extends SettlementTestSuppor
         assertThat(account.at("/sanction/term/periodDays").asInt()).isEqualTo(7);
         assertThat(account.at("/sanction/term/autoReleaseAt").asText()).startsWith(today.plusDays(7).toString());
         assertThat(account.at("/sanction/term/appealDeadlineAt").isNull()).isFalse();
-        assertThat(account.at("/sanction/term/appealReviewBusinessDays").isNull()).isTrue();
+        assertThat(account.at("/sanction/term/appealReviewBusinessDays").isMissingNode()).isTrue();
 
         // 운영자는 「정지 기간 종료」를 고를 수 없다.
         adminPost("/v1/admin/brands/" + brand.marketId() + "/release", Map.of("reason", "TERM_ENDED"))
@@ -83,13 +83,13 @@ class Design1021P7SanctionWithdrawalIntegrationTest extends SettlementTestSuppor
     }
 
     @Test
-    @DisplayName("기-03 — 정지 중인 인플루언서도 탈퇴 신청이 정지로 막히지 않는다 · 「허위 기재」 사유는 지급 정지 아님")
+    @DisplayName("기-03 — 정지 중인 인플루언서도 탈퇴 신청이 정지로 막히지 않는다 · 「허위 기재」 사유는 지급도 정지한다(1226 AF-10)")
     void suspendedCreatorMayRequestWithdrawal() {
         LocalDateTime now = LocalDateTime.now();
         var sanction = inTransaction(() -> creatorSanctionService.suspend(creator.getId(),
                 CreatorSuspensionReason.FALSE_INFORMATION, null, now.toLocalDate().plusDays(3), operator.getId(),
                 "운영자", now));
-        assertThat(sanction.isPayoutHeld()).isFalse();
+        assertThat(sanction.isPayoutHeld()).isTrue();
         assertThat(sanction.getEndsOn()).isEqualTo(now.toLocalDate().plusDays(3));
 
         try {

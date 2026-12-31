@@ -123,6 +123,11 @@ public class AdminSellerDetailResponse {
     @Schema(description = "신청 접수일", example = "2024-05-01T10:00:00")
     private LocalDateTime applicationDate;
 
+    @Schema(description = "심사 기한 — 신청 + 3영업일 23:59:59. 처리한 신청은 null", example = "2026-08-12T23:59:59", nullable = true)
+    private LocalDateTime dueAt;
+    @Schema(description = "기한이 지났는가", example = "false")
+    private boolean overdue;
+
     @Schema(description = "신청 처리일", example = "2024-05-02T15:30:00")
     private LocalDateTime processedDate;
 

@@ -10,7 +10,7 @@ import java.time.LocalDateTime;
  */
 public interface SettlementTaxDocumentHook {
 
-    /** 확정(3-2 #3) — 브랜드 세금계산서 발행 대기 · 사업자면 인플루언서 세금계산서 입력 대기 · 이력. 확정 트랜잭션 안에서. */
+    /** 확정(3-2 #3) — 수수료 세금계산서 발행 대기 · 사업자면 인플루언서 세금계산서 입력 대기 · 이력. 확정 트랜잭션 안에서. */
     void onConfirmed(Settlement settlement, LocalDateTime confirmedAt);
 
     /**

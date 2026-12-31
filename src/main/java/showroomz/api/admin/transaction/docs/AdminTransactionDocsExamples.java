@@ -19,7 +19,7 @@ final class AdminTransactionDocsExamples {
               "content": [
                 {
                   "orderId": 5012, "orderNumber": "20261003-000123", "paidAt": "2026-10-03T10:12:00",
-                  "recipientName": "김민지", "totalAmount": 54800,
+                  "recipientName": "김*지", "totalAmount": 54800,
                   "groups": [
                     {
                       "deliveryGroupId": 1024, "subOrderNumber": "20261003-000123-01", "brandName": "데일리랩",
@@ -44,7 +44,7 @@ final class AdminTransactionDocsExamples {
                 },
                 {
                   "orderId": 5009, "orderNumber": "20261002-000098", "paidAt": "2026-10-02T21:40:00",
-                  "recipientName": "박서윤", "totalAmount": 27200,
+                  "recipientName": "박*윤", "totalAmount": 27200,
                   "groups": [
                     {
                       "deliveryGroupId": 1019, "subOrderNumber": "20261002-000098-01", "brandName": "데일리랩",
@@ -72,7 +72,7 @@ final class AdminTransactionDocsExamples {
               "content": [
                 {
                   "orderId": 4877, "orderNumber": "20260905-000311", "paidAt": "2026-09-05T13:02:00",
-                  "recipientName": "이도윤", "totalAmount": 31900,
+                  "recipientName": "이*윤", "totalAmount": 31900,
                   "groups": [
                     {
                       "deliveryGroupId": 960, "subOrderNumber": "20260905-000311-01", "brandName": "오브제뷰티",
@@ -111,10 +111,10 @@ final class AdminTransactionDocsExamples {
     private static final String O_HEAD = """
             {
               "orderId": 5012, "orderNumber": "20261003-000123", "orderStatus": "PAID", "paidAt": "2026-10-03T10:12:00",
-              "consumer": {"userId": 881, "name": "김민지", "email": "minji@example.com"},
+              "consumer": {"userId": 881, "name": "김*지"},
               "recipient": {
-                "name": "김민지", "phone": "010-2231-4412", "zipCode": "04524",
-                "address": "서울 중구 세종대로 110", "detailAddress": "3층", "memo": "문 앞에 놓아 주세요"
+                "name": "김*지", "phone": "010-****-4412",
+                "address": "서울 중구", "memo": "문 앞에 놓아 주세요"
               },
             """;
 

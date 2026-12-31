@@ -33,7 +33,7 @@ public interface SettlementRepository extends JpaRepository<Settlement, Long>, S
             + "WHERE s.id = :settlementId")
     Optional<Settlement> findDetailById(@Param("settlementId") Long settlementId);
 
-    /** 정산 · 수취자 행을 함께 바꾸는 쓰기(확정 · 지급 결과 · 재분배)의 행 잠금 — 조건부 UPDATE 앞의 선검사를 직렬화한다. */
+    /** 정산 · 수취자 행을 함께 바꾸는 쓰기(확정 · 지급 결과 · 재지급)의 행 잠금 — 조건부 UPDATE 앞의 선검사를 직렬화한다. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT s FROM Settlement s WHERE s.id = :settlementId")
     Optional<Settlement> findForUpdate(@Param("settlementId") Long settlementId);
@@ -165,12 +165,15 @@ public interface SettlementRepository extends JpaRepository<Settlement, Long>, S
 
     /**
      * 사업자 구분 변경 「승인하면」 카드(16 설계서 3-5 · 구현 계획서 2-2 #21) — 기존 구분으로 끝나는 정산: 그 인플루언서 · 지금 구분으로
-     * <b>이미 확정된</b> 정산 · 지급 완료가 아님(분배 실패 포함 — 기존 구분으로 다시 나간다). 확정 전 정산은 확정일에 승인된 값으로 바뀐다
+     * <b>이미 확정된</b> 정산 · 인플루언서 몫을 아직 지급하지 않음(지급 실패 포함 — 기존 구분으로 다시 나간다). 확정 전 정산은 확정일에 승인된 값으로 바뀐다
      * (개편정리 12-10 2-3 · 소급 없음).
      */
     @Query("SELECT s FROM Settlement s WHERE s.creator.id = :creatorId AND s.creatorBusinessType = :businessType "
             + "AND s.confirmedAt IS NOT NULL "
-            + "AND s.status <> showroomz.domain.settlement.type.SettlementStatus.PAID ORDER BY s.settlementNumber ASC")
+            + "AND s.status <> showroomz.domain.settlement.type.SettlementStatus.PAID "
+            + "AND NOT EXISTS (SELECT 1 FROM SettlementPayout p WHERE p.settlementId = s.id "
+            + "    AND p.payee = showroomz.domain.settlement.type.SettlementPayee.CREATOR "
+            + "    AND p.status IN (showroomz.domain.settlement.type.PayoutStatus.PAID, showroomz.domain.settlement.type.PayoutStatus.NOT_APPLICABLE)) ORDER BY s.settlementNumber ASC")
     List<Settlement> findRetainedForBusinessTypeChange(@Param("creatorId") Long creatorId,
                                                        @Param("businessType") showroomz.domain.member.creator.type.CreatorBusinessType businessType);
 

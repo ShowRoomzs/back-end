@@ -55,6 +55,7 @@ class AdminChangeRequestServiceTest {
         market = new Market(seller, "코코브라운", "02-1234-5678");
 
         adminChangeRequestService = new AdminChangeRequestService(changeRequestRepository, sellerRepository,
+                org.mockito.Mockito.mock(showroomz.domain.common.AdminDuePolicy.class),
                 List.of(new BrandChangeRequestDetailAssembler()),
                 // PG 파트너 동기화 빈 없음 — 승인 뒤 훅은 ifAvailable 로 조용히 건너뛴다. 인플루언서 전략은 통합 테스트가 본다.
                 List.of(new BrandChangeRequestApplier(new org.springframework.beans.factory.support.DefaultListableBeanFactory()

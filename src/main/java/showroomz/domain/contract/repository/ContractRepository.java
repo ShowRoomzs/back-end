@@ -289,6 +289,15 @@ public interface ContractRepository extends JpaRepository<Contract, Long>, Contr
     int narrowHold(@Param("contractId") Long contractId,
                    @Param("party") showroomz.domain.contract.type.SanctionHoldParty party);
 
+    /** 파트너 계약 목록 「내 서명이 필요한 계약 N건」(1226 AK-21) — 상대 서명 여부와 무관하게 내 서명이 남은 서명 진행중. */
+    @Query("SELECT COUNT(c) FROM Contract c WHERE c.market.id = :marketId AND c.deletedAt IS NULL "
+            + "AND c.status = showroomz.domain.contract.type.ContractStatus.SIGNING AND c.brandSignedAt IS NULL")
+    long countMySignatureRequired(@Param("marketId") Long marketId);
+
+    /** 기한순 목록 — 상대 이름까지 한 번에 읽는다. */
+    @Query("SELECT c FROM Contract c LEFT JOIN FETCH c.creator WHERE c.id IN :ids")
+    List<Contract> findWithCreatorByIds(@Param("ids") java.util.Collection<Long> ids);
+
     /** 파트너 홈 「내 서명 필요」(1017 설계서 4-1) — 상대만 서명을 마친 서명 진행중. {@link #countActionRequired}의 서명 쪽 절반. */
     @Query("SELECT COUNT(c) FROM Contract c WHERE c.market.id = :marketId AND c.deletedAt IS NULL "
             + "AND c.status = showroomz.domain.contract.type.ContractStatus.SIGNING "

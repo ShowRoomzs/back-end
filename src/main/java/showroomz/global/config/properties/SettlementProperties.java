@@ -27,7 +27,7 @@ public class SettlementProperties {
      * 한다. 크론은 {@code ${settlement.payout-cutoff-hour}}로 읽는다.
      */
     private int payoutCutoffHour = 14;
-    /** 재분배 상한 — M3 「2회 더 실패 시 수동 이체」(임의 · 13절 B-9). */
+    /** 재지급 상한 — M3 「2회 더 실패 시 수동 이체」(임의 · 13절 B-9). */
     private int payoutRetryLimit = 3;
 
     private BigDecimal pgFeeRate = new BigDecimal("0.03");
@@ -48,7 +48,7 @@ public class SettlementProperties {
     private BigDecimal withholdingIncomeRate = new BigDecimal("0.03");
     private BigDecimal withholdingLocalRate = new BigDecimal("0.003");
 
-    /** 브랜드 세금계산서 발행 기한 — 공급일이 속한 달의 다음 달 N일. */
+    /** 수수료 세금계산서 발행 기한 — 공급일이 속한 달의 다음 달 N일. */
     private int brandInvoiceDueDay = 10;
     /** 인플루언서 세금계산서 첨부 · M5 발행본 상한. */
     private long taxInvoiceAttachmentMaxBytes = 10L * 1024 * 1024;

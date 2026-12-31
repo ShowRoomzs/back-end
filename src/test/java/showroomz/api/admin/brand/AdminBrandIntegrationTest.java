@@ -417,8 +417,7 @@ class AdminBrandIntegrationTest extends SettlementTestSupport {
     void reasonOptionsSuspensionTermPreview() throws Exception {
         JsonNode term = json(adminGet(BRANDS + "/reason-options").andExpect(status().isOk())).get("suspensionTerm");
         assertThat(term.get("appealBusinessDays").asInt()).isEqualTo(3);
-        assertThat(term.path("appealReviewBusinessDays").isNull() || term.path("appealReviewBusinessDays").isMissingNode())
-                .isTrue();
+        assertThat(term.has("appealReviewBusinessDays")).isFalse();
         String preview = term.get("appealDeadlineAt").asText();
         assertThat(preview).contains("T23:59:59");
 
@@ -472,7 +471,7 @@ class AdminBrandIntegrationTest extends SettlementTestSupport {
     }
 
     @Test
-    @DisplayName("BD-17 이력 병합 — 가입 · 정지 · 메모가 한 목록 최신순 · 레일은 3건 · 전체 건수")
+    @DisplayName("BD-17 이력 병합 — 가입 · 정지 · 해제가 한 목록 최신순 · 메모는 남기지 않는다(1226) · 전체 건수")
     void historyMerge() throws Exception {
         suspend("REPEATED_SHIPPING_DELAY", null).andExpect(status().isOk());
         adminPost(base() + "/memos", Map.of("content", "지연 3회 확인")).andExpect(status().isOk());
@@ -480,7 +479,7 @@ class AdminBrandIntegrationTest extends SettlementTestSupport {
 
         JsonNode page = json(adminGet(base() + "/histories").andExpect(status().isOk()));
         List<String> types = page.path("content").findValuesAsText("type");
-        assertThat(types).containsSubsequence("SUSPENSION_RELEASED", "MEMO_CREATED", "SUSPENDED");
+        assertThat(types).containsSubsequence("SUSPENSION_RELEASED", "SUSPENDED").doesNotContain("MEMO_CREATED");
         assertThat(types).contains("SIGNED_UP");
         adminGet(base()).andExpect(jsonPath("$.rail.histories.items.length()").value(3))
                 .andExpect(jsonPath("$.rail.histories.total").value(types.size()));

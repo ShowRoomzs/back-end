@@ -336,7 +336,7 @@ class AdminContractSigningIntegrationTest extends AdminContractTestSupport {
     }
 
     @Test
-    @DisplayName("C5: 기한이 지났는데 아직 배치가 돌지 않았으면 만료 확인 큐에 뜨고 경과일을 보여 준다 · 배치가 불성립(EXPIRED · SYSTEM)으로 닫는다")
+    @DisplayName("C5: 기한이 지났는데 아직 배치가 돌지 않았으면 서명 확인 큐에 뜨고 경과일을 보여 준다 · 배치가 불성립(EXPIRED · SYSTEM)으로 닫는다")
     void overdueContractExpiredBySystem() throws Exception {
         Contract c = seed(ContractStatus.SIGNING, s -> s.title("수분 크림 겨울 공구").sentAt(now.minusDays(27))
                 .deadlineAt(now.minusDays(23).minusMinutes(5)).brandSignedAt(now.minusDays(25)).asOf(now.minusDays(24)));
@@ -345,7 +345,7 @@ class AdminContractSigningIntegrationTest extends AdminContractTestSupport {
                 .andExpect(jsonPath("$.permissions.canExpire").value(true))
                 .andExpect(jsonPath("$.signature.deadlinePassedDays").value(23))
                 .andExpect(jsonPath("$.signature.creatorSignedAt").doesNotExist());
-        summary().andExpect(jsonPath("$.queues.EXPIRY").value(1));
+        summary().andExpect(jsonPath("$.queues.SIGNATURE").value(1));
 
         // 서명 기한 경과 불성립 배치(2026-11-10) — 정지 보류가 아니면 시스템이 만료로 닫는다.
         assertThat(expiryService.findIdsToExpire(now, 100)).contains(c.getId());
@@ -354,7 +354,7 @@ class AdminContractSigningIntegrationTest extends AdminContractTestSupport {
         Contract expired = reload(c);
         assertThat(expired.getStatus()).isEqualTo(ContractStatus.EXPIRED);
         assertThat(expired.getCloseActorType()).isEqualTo(ContractActorType.SYSTEM);
-        summary().andExpect(jsonPath("$.queues.EXPIRY").value(0));
+        summary().andExpect(jsonPath("$.queues.SIGNATURE").value(0));
 
         Contract future = seed(ContractStatus.SIGNING, s -> s.deadlineAt(now.plusHours(1)));
         assertThat(expiryService.expireIfOverdue(future.getId(), now)).isFalse();
@@ -397,7 +397,7 @@ class AdminContractSigningIntegrationTest extends AdminContractTestSupport {
         assertThat(expired.getEventType()).isEqualTo(ContractEventType.EXPIRED);
         assertThat(expired.getActorDisplayName()).isEqualTo(OPERATOR_NAME);
 
-        summary().andExpect(jsonPath("$.queues.EXPIRY").value(0)).andExpect(jsonPath("$.tabCounts.CLOSED").value(1));
+        summary().andExpect(jsonPath("$.queues.SIGNATURE").value(0)).andExpect(jsonPath("$.tabCounts.CLOSED").value(1));
         sellerDetail(c).andExpect(jsonPath("$.status").value("EXPIRED"));
         creatorDetail(c).andExpect(jsonPath("$.status").value("EXPIRED"));
         verify(notifier).notifyBothParties(argThat(x -> x.getId().equals(c.getId())), eq("EXPIRED"));
@@ -415,7 +415,7 @@ class AdminContractSigningIntegrationTest extends AdminContractTestSupport {
 
         detail(c).andExpect(jsonPath("$.permissions.canExpire").value(false));
         expire(c, true).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CONTRACT_STATUS_CONFLICT"));
-        summary().andExpect(jsonPath("$.queues.EXPIRY").value(0));
+        summary().andExpect(jsonPath("$.queues.SIGNATURE").value(0));
         assertThat(reload(c).getStatus()).isEqualTo(ContractStatus.CONCLUSION_PENDING);
     }
 }

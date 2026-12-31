@@ -210,7 +210,12 @@ public record AdminGroupBuyDetailResponse(
             @Schema(nullable = true) String hiddenByName,
             @Schema(description = "노출 중지 경과일 — 양끝 포함") int hiddenDays,
             @Schema(description = "노출 중지 당시 판본", nullable = true) Integer revisionNo,
-            @Schema(description = "노출 중지 이후 주문 — 판매 포트가 비면 null(0이 아니다)", nullable = true) Long ordersSinceHidden
+            @Schema(description = "노출 중지 이후 주문 — 판매 포트가 비면 null(0이 아니다)", nullable = true) Long ordersSinceHidden,
+            @Schema(description = "노출 중지 뒤 고친 시각 — 고치지 않았거나 유지로 끝났으면 null", example = "2026-08-17T10:05:00", nullable = true)
+            LocalDateTime fixedAt,
+            @Schema(description = "운영자 확인 기한 — 고친 날 + 3영업일 23:59:59", example = "2026-08-20T23:59:59", nullable = true)
+            LocalDateTime dueAt,
+            @Schema(description = "확인 기한이 지났는가", example = "false") boolean overdue
     ) {
     }
 
@@ -242,6 +247,8 @@ public record AdminGroupBuyDetailResponse(
             @Schema(description = "요청 시점 상태 — M2 경고문 분기") GroupBuyStatus statusAtRequest,
             LocalDateTime requestedAt,
             @Schema(description = "검토 경과 — 변경 요청 화면과 같은 표기(18h · 2일 3h)", example = "5일 2h") String elapsed,
+            @Schema(description = "검토 기한 — 요청 + 3영업일 23:59:59") LocalDateTime dueAt,
+            @Schema(description = "기한이 지났는가", example = "false") boolean overdue,
             DecisionBasis decisionBasis
     ) {
     }
@@ -392,7 +399,7 @@ public record AdminGroupBuyDetailResponse(
             Long settlementId,
             @Schema(description = "정산번호 — 정산이 아직 없으면 null", example = "STL-2609-006", nullable = true)
             String settlementNumber,
-            @Schema(description = "단계 라벨 — 정산이 있으면 정산 상태(정산 확인 중 · 조정 협의 · 지급 예정 · 지급 완료 · 분배 실패), "
+            @Schema(description = "단계 라벨 — 정산이 있으면 정산 상태(정산 확인 중 · 조정 협의 · 지급 예정 · 지급 완료 · 지급 실패), "
                     + "없으면 「정산 대기」", example = "정산 확인 중") String stageLabel,
             @Schema(description = "단계 톤 — 정산이 있으면 정산 상태의 톤(정산 목록과 같은 값), 없으면 NEUTRAL", example = "INFO")
             SettlementTone stageTone

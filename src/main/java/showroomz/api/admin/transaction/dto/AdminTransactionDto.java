@@ -147,7 +147,10 @@ public final class AdminTransactionDto {
             List<String> imageUrls,
             LocalDateTime createdAt,
             @Schema(description = "문의 답변 등록 여부 — 기각 · 안내가 끝났다") boolean answered,
-            @Schema(nullable = true) LocalDateTime answeredAt
+            @Schema(nullable = true) LocalDateTime answeredAt,
+            @Schema(description = "판단 기한 — 접수 + 3영업일 23:59:59. 답변이 끝났으면 null", example = "2026-10-23T23:59:59", nullable = true)
+            LocalDateTime dueAt,
+            @Schema(description = "기한이 지났는가", example = "false") boolean overdue
     ) {
     }
 

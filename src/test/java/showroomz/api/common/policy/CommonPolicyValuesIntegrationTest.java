@@ -33,7 +33,7 @@ class CommonPolicyValuesIntegrationTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.adjustmentDeadlineBusinessDays").value(10))
                 .andExpect(jsonPath("$.fixedFeePaymentBusinessDays").value(nullValue()))
                 .andExpect(jsonPath("$.sanctionAppealBusinessDays").value(3))
-                .andExpect(jsonPath("$.sanctionAppealReviewBusinessDays").value(nullValue()))
+                .andExpect(jsonPath("$.sanctionAppealReviewBusinessDays").doesNotHaveJsonPath())
                 .andExpect(jsonPath("$.cancelRequestRespondBusinessDays").value(2))
                 .andExpect(jsonPath("$.creatorAccountReviewBusinessDays").value(nullValue()))
                 .andExpect(jsonPath("$.groupBuySuspensionAppealBusinessDays").value(3));
@@ -43,16 +43,12 @@ class CommonPolicyValuesIntegrationTest extends IntegrationTestSupport {
     @DisplayName("설정이 바뀌면 응답도 바뀐다")
     void followsProperties() throws Exception {
         int inspectDue = orderProperties.getClaim().getInspectDueBusinessDays();
-        Integer review = memberProperties.getSanction().getAppealReviewBusinessDays();
         try {
             orderProperties.getClaim().setInspectDueBusinessDays(5);
-            memberProperties.getSanction().setAppealReviewBusinessDays(4);
             mockMvc.perform(get("/v1/common/policy-values")).andExpect(status().isOk())
-                    .andExpect(jsonPath("$.claimInspectDueBusinessDays").value(5))
-                    .andExpect(jsonPath("$.sanctionAppealReviewBusinessDays").value(4));
+                    .andExpect(jsonPath("$.claimInspectDueBusinessDays").value(5));
         } finally {
             orderProperties.getClaim().setInspectDueBusinessDays(inspectDue);
-            memberProperties.getSanction().setAppealReviewBusinessDays(review);
         }
     }
 }

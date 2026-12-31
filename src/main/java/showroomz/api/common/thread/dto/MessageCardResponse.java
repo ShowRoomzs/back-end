@@ -115,15 +115,18 @@ public record MessageCardResponse(
             @Schema(description = "기획 표 번호(E1 ~ E16) — 운영팀 채널 안내는 null", nullable = true) String eventNumber,
             @Schema(description = "보는 쪽에 할 일이 남은 안내 — true 만 안 읽음 수에 든다. 상대의 할 일이면 false") boolean actionable,
             @Schema(description = "안내 문장(보는 쪽 기준)", example = "「겨울 보습 라인」 정산이 확정됐어요") String text,
-            @Schema(description = "링크 대상 — CONTRACT · GROUP_BUY · SETTLEMENT · 운영팀 채널 안내는 null", nullable = true) String linkType,
+            @Schema(description = "링크 대상 — CONTRACT · GROUP_BUY · SETTLEMENT · CHANGE_REQUEST(어드민 응답만 — 변경 요청 id). 그 밖의 운영팀 채널 안내는 null", nullable = true) String linkType,
             @Schema(description = "링크 대상 id", nullable = true) Long linkId,
             @Schema(description = "링크 대상 표기 번호(계약번호 · 공구번호 · 정산번호)", nullable = true) String linkNumber) {
 
         /** @param viewer 보는 쪽 — 어드민은 null(공통 문장 · 어느 쪽이든 할 일이면 true) */
         public static EventDetail of(MessageCardPayload.ThreadEvent event, ParticipantType viewer) {
-            return event == null ? null : new EventDetail(event.eventCode(), event.eventNumber(),
-                    event.actionableFor(viewer), event.textFor(viewer), event.linkType(), event.linkId(),
-                    event.linkNumber());
+            if (event == null) {
+                return null;
+            }
+            boolean adminOnlyLink = viewer != null && MessageCardPayload.ThreadEvent.CHANGE_REQUEST.equals(event.linkType());
+            return new EventDetail(event.eventCode(), event.eventNumber(), event.actionableFor(viewer), event.textFor(viewer),
+                    adminOnlyLink ? null : event.linkType(), adminOnlyLink ? null : event.linkId(), event.linkNumber());
         }
     }
 

@@ -276,7 +276,69 @@ class SellerCompleteRegistrationIntegrationTest extends IntegrationTestSupport {
         assertThat(market.getRemoteAreaSurcharge()).isEqualTo(4000);
     }
 
+    @Test
+    @DisplayName("[1226 AK-20] 첫 로그인 응답에 브랜드명 · 온보딩 제출에 브랜드 프로필 — 검증은 기본정보 프로필과 같다")
+    void brandProfileAtOnboarding() throws Exception {
+        mockMvc.perform(post(AUTH + "/login").contentType(MediaType.APPLICATION_JSON)
+                        .content(toJson(Map.of("email", brand.email(), "password", RAW_PASSWORD))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.registerToken").isNotEmpty())
+                .andExpect(jsonPath("$.brandName").value("온보딩브랜드"));
+
+        fixture.createBrand("taken@brand.com", "이미있는이름");
+        String token = registerToken();
+        for (Map<String, Object> invalid : java.util.List.<Map<String, Object>>of(
+                Map.of("marketName", ""), Map.of("marketName", "!"), Map.of("marketName", "이미있는이름"),
+                Map.of("marketName", "새이름", "brandSiteUrl", "ftp://brand.example"))) {
+            Map<String, Object> request = fullRequest();
+            request.putAll(invalid);
+            complete(token, request).andExpect(status().is4xxClientError());
+        }
+        assertThat(sellerRepository.findByEmail(brand.email()).orElseThrow().getIsNewMember()).isTrue();
+
+        Map<String, Object> request = fullRequest();
+        request.putAll(Map.of("marketName", " 새이름 ", "marketDescription", "보습 스킨케어", "brandSiteUrl", "https://brand.example",
+                "marketImageUrl", "https://cdn.test/market/1.jpg"));
+        complete(token, request).andExpect(status().isCreated());
+        Market market = reloadMarket();
+        assertThat(market.getMarketName()).isEqualTo("새이름");
+        assertThat(market.getMarketDescription()).isEqualTo("보습 스킨케어");
+        assertThat(market.getBrandSiteUrl()).isEqualTo("https://brand.example");
+        assertThat(market.getMarketImageUrl()).isEqualTo("https://cdn.test/market/1.jpg");
+    }
+
+    @Test
+    @DisplayName("[1226 AK-20] 프로필 칸이 없는 예전 화면 — 브랜드명을 보내지 않으면 가입 때 이름 그대로")
+    void withoutProfileKeepsBrandName() throws Exception {
+        complete(registerToken(), fullRequest()).andExpect(status().isCreated());
+        assertThat(reloadMarket().getMarketName()).isEqualTo("온보딩브랜드");
+    }
+
+    @Test
+    @DisplayName("[1226 AK-20] registerToken 으로 이미지 올리기 — MARKET 만 · 토큰이 없거나 온보딩을 마친 토큰은 401")
+    void imageUploadWithRegisterToken() throws Exception {
+        String token = registerToken();
+        // 빈 파일이라 업로드 규칙에서 멈춘다 — 접근 판정은 통과했다는 뜻이다.
+        upload(token, "MARKET").andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("EMPTY_FILE"));
+        String productCode = objectMapper.readTree(upload(token, "PRODUCT").andExpect(status().isBadRequest())
+                .andReturn().getResponse().getContentAsString()).path("code").asText();
+        assertThat(productCode).isNotEqualTo("EMPTY_FILE");
+        upload("not-a-jwt", "MARKET").andExpect(status().isUnauthorized());
+        // 다른 파트너센터 API 는 registerToken 으로 열리지 않는다.
+        mockMvc.perform(get("/v1/seller/basic-info/business").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isUnauthorized());
+
+        complete(token, fullRequest()).andExpect(status().isCreated());
+        upload(token, "MARKET").andExpect(status().isUnauthorized());
+    }
+
     // ------------------------------------------------------------------ helpers
+
+    private ResultActions upload(String token, String type) throws Exception {
+        return mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/v1/seller/images")
+                .file(new org.springframework.mock.web.MockMultipartFile("file", "a.jpg", "image/jpeg", new byte[0]))
+                .param("type", type).header(HttpHeaders.AUTHORIZATION, "Bearer " + token));
+    }
 
     private String registerToken() throws Exception {
         JsonNode body = objectMapper.readTree(mockMvc.perform(post(AUTH + "/login")

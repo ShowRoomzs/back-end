@@ -56,9 +56,11 @@ public interface AdminBrandControllerDocs {
 
                     - `tab`: `ALL`(기본) · `ACTIVE`(휴면 포함) · `SUSPENDED` · `WITHDRAWAL_PENDING` · `WITHDRAWN` — **건수가 서로 겹치지 않습니다**.
                       탈퇴 승인 대기 행은 활성 · 정지 탭에서 빠지고(정지 중에 신청했어도 대기 탭), 원래 상태는 `memberStatus` 에 그대로 있습니다.
-                    - **전체 탭은 탈퇴 승인 대기 행이 맨 위에 고정**되고(고정 행끼리는 아래 정렬), 그 밖은 `sort` 를 따릅니다.
-                    - `keyword`: `BRD-`로 시작하면 회원번호 정확 일치(접두사 뒤가 숫자가 아니면 0건) · 그 외 브랜드명 부분 일치
-                    - `sort`: `RECENT_JOINED`(기본 · 가입 최신순) · `MEMBER_NO`(회원번호순 · 옛 값 `BRAND_NO` 도 받는다)
+                    - 순서는 쪽을 나누기 전에 전체를 정렬합니다. 탈퇴한 회원은 어떤 정렬에서도 맨 아래이고, 값이 같으면 최근 가입 순입니다.
+                    - `keyword`: 회원번호는 정확 일치(접두사 뒤가 숫자가 아니면 0건), 그 밖은 아래 파라미터 설명의 여러 축을 한꺼번에 부분 일치로 찾습니다.
+                    - `sort`: `TODO_FIRST`(기본) — 기한이 지난 운영팀 할 일 → 기한이 남은 운영팀 할 일 → 기한 없는 운영팀 할 일(지급 실패 먼저) → 브랜드가 할 일만 → 할 일 없음.
+                    - 행의 할 일: `topTodo`(가장 급한 하나) · `otherTodoCount`(나머지 건수 합 — 「외 N건」) · 진행 중 공구 수 · `unsettledAmount`(미정산액). 상세의 할 일과 같은 집계입니다.
+                      `topTodo.target` 화면의 목록 API 에 `query` 를 그대로 붙이면 그 회원의 건으로 좁혀지고, 1건이면 `targetId` 가 그 건입니다.
                     - 행: `managerContact`(마스킹하지 않음) · `connectedCreatorCount`(연결중 쌍) · 표시 상태 `listStatus` · `listStatusLabel` · `listStatusTone`
                     - `summary` 는 탭 5종 건수(모두 검색어 범위)이고, 대기 탭에서만 `longestPendingDays`(「최장 대기 N일」 · 24시간 단위)가 있습니다.
 
@@ -82,7 +84,11 @@ public interface AdminBrandControllerDocs {
                                           "memberStatus": "ACTIVE", "memberStatusLabel": "활성", "withdrawalPending": false,
                                           "withdrawalRequestedAt": null,
                                           "listStatus": "ACTIVE", "listStatusLabel": "활성", "listStatusTone": "SUCCESS",
-                                          "connectedCreatorCount": 14, "joinedAt": "2026-07-28T15:20:00", "lastLoginAt": "2026-10-01T18:40:00" }
+                                          "connectedCreatorCount": 14, "joinedAt": "2026-07-28T15:20:00", "lastLoginAt": "2026-10-01T18:40:00",
+                                          "topTodo": { "key": "GROUP_BUY_OPEN_REVIEW", "label": "공구 오픈 승인", "actor": "OPERATOR", "tone": "WARNING",
+                                                       "count": 1, "dueAt": "2026-10-20T23:59:59", "overdue": false, "target": "GROUP_BUYS",
+                                                       "targetId": 512, "query": { "queue": "OPEN_REVIEW", "marketId": "39" }, "threadId": null },
+                                          "otherTodoCount": 2, "ongoingGroupBuyCount": 1, "unsettledAmount": 1240000 }
                                       ],
                                       "pageInfo": { "currentPage": 1, "totalPages": 1, "totalResults": 2, "limit": 20, "hasNext": false },
                                       "summary": { "total": 8, "active": 4, "suspended": 1, "withdrawalPending": 2, "withdrawn": 1,
@@ -97,10 +103,12 @@ public interface AdminBrandControllerDocs {
     AdminBrandDto.ListResponse list(@Parameter(description = "탭 — ALL(기본) · ACTIVE(휴면 포함) · SUSPENDED · WITHDRAWAL_PENDING · WITHDRAWN",
                                             example = "ALL")
                                     AdminMemberListTab tab,
-                                    @Parameter(description = "`BRD-1042`(회원번호 정확 일치) 또는 브랜드명(부분 일치)", example = "코코")
+                                    @Parameter(description = "`BRD-1042`(회원번호 정확 일치) 또는 브랜드명 · 담당자 이름 · 담당자 연락처 · 사업자등록번호(부분 일치 · 하이픈과 띄어쓰기 무시). 탈퇴한 브랜드는 브랜드명과 번호로만", example = "코코")
                                     String keyword,
-                                    @Parameter(description = "정렬 — RECENT_JOINED(기본) · MEMBER_NO(옛 값 BRAND_NO 도 받는다)",
-                                            example = "RECENT_JOINED")
+                                    @Parameter(description = "정렬 — TODO_FIRST(기본 · 확인할 일 먼저) · ACTIVE_GROUP_BUYS(진행 중 공구 많은 순) · UNSETTLED_AMOUNT(미정산액 많은 순) · "
+                              + "LEAST_RECENT_LOGIN(오래 미접속 순) · RECENT_JOINED(최근 가입 순) · NAME(브랜드 이름 순). 탈퇴한 회원은 항상 맨 아래. "
+                              + "MEMBER_NO 는 옛 값",
+                                            example = "TODO_FIRST")
                                     AdminMemberListSort sort,
                                     @ParameterObject PagingRequest paging);
 
@@ -567,7 +575,7 @@ public interface AdminBrandControllerDocs {
                     `detailRequired=true` 인 항목(기타)을 고르면 상세 · 안내 입력란이 필수가 됩니다. 인플루언서 상세의 같은 API 와 같은 모양입니다.
 
                     `suspensionTerm` — 정지 모달 미리보기(1021 7-2): 「이의 신청 기한 · 통지 후 `appealBusinessDays`영업일 이상 · `appealDeadlineAt`까지」
-                    (응답 시각 기준 · 공휴일 반영) · 「소명 검토 · 접수 후 `appealReviewBusinessDays`영업일」(미정이면 null → 「[정책값 미정]」).
+                    (응답 시각 기준 · 공휴일 반영).
                     저장 값은 정지 응답의 `term.appealDeadlineAt` 입니다.
 
                     **권한:** ADMIN
@@ -596,7 +604,7 @@ public interface AdminBrandControllerDocs {
                                         { "code": "UNSETTLED", "label": "진행 중 정산 잔존", "detailRequired": false, "holdsPayout": null },
                                         { "code": "OTHER", "label": "기타(직접 입력)", "detailRequired": true, "holdsPayout": null }
                                       ],
-                                      "suspensionTerm": { "appealBusinessDays": 3, "appealDeadlineAt": "2026-10-22T23:59:59", "appealReviewBusinessDays": null }
+                                      "suspensionTerm": { "appealBusinessDays": 3, "appealDeadlineAt": "2026-10-22T23:59:59" }
                                     }
                                     """))),
             @ApiResponse(responseCode = "401", description = "인증 실패",

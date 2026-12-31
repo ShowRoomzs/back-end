@@ -57,12 +57,12 @@ class OrderFulfillmentTypesTest {
     }
 
     @Test
-    @DisplayName("택배사 11종 — 한글명·코드명(대소문자 무시)·앞뒤 공백 허용 · 그 밖은 null(자유 입력 없음)")
+    @DisplayName("택배사 12종 — 한글명·코드명(대소문자 무시)·앞뒤 공백 허용 · 그 밖은 null(자유 입력 없음)")
     void carrierFromLabel() {
         // 일양로지스 · GS25 편의점택배 추가(1009 기획 수정본 4절) — 쿠팡택배는 기존 행을 읽으려고 enum 에만 남는다.
         assertThat(DeliveryCarrier.values()).hasSize(13);
-        assertThat(DeliveryCarrier.selectable()).hasSize(11)
-                .doesNotContain(DeliveryCarrier.COUPANG, DeliveryCarrier.ILYANG);
+        assertThat(DeliveryCarrier.selectable()).hasSize(12)
+                .doesNotContain(DeliveryCarrier.COUPANG);
         assertThat(DeliveryCarrier.fromLabel("CJ대한통운")).isEqualTo(DeliveryCarrier.CJ);
         assertThat(DeliveryCarrier.fromLabel(" 우체국택배 ")).isEqualTo(DeliveryCarrier.EPOST);
         assertThat(DeliveryCarrier.fromLabel("hanjin")).isEqualTo(DeliveryCarrier.HANJIN);

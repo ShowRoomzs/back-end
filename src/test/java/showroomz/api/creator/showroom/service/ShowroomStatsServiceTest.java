@@ -50,6 +50,9 @@ class ShowroomStatsServiceTest {
     @Mock
     private PostRepository postRepository;
 
+    @Mock
+    private showroomz.domain.order.repository.OrderProductRepository orderProductRepository;
+
     @InjectMocks
     private ShowroomStatsService showroomStatsService;
 

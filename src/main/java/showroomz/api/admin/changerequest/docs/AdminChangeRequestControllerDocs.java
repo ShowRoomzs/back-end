@@ -30,13 +30,14 @@ public interface AdminChangeRequestControllerDocs {
             summary = "목록 조회",
             description = "회원정보 변경 요청 목록이다 — 브랜드(사업자 정보 · 정산 계좌) + 인플루언서(사업자 구분 변경 · rev.7 §16-2a).\n\n" +
                     "- 1열 「요청자」는 `requester { type: BRAND | CREATOR, id, name }` — 브랜드명 / 쇼룸명. `brandName` 은 브랜드 행만(deprecated)\n" +
-                    "- `type`: `BUSINESS_INFO` · `SETTLEMENT_ACCOUNT` · `TO_BUSINESS`(사업자 전환) · `TO_INDIVIDUAL`(비사업자 전환). 유형 필터는 두지 않는다(§16-1)\n" +
+                    "- `type`: `BUSINESS_INFO` · `SETTLEMENT_ACCOUNT` · `TO_BUSINESS`(개인사업자로 변경) · `TO_INDIVIDUAL`(비사업자로 변경) · `CREATOR_ACCOUNT`(정산 계좌 변경) · `CREATOR_TAX_TYPE`(과세유형 변경). 이름은 `typeLabel`\n" +
+                    "- `requesterCounts`: 지금 탭의 브랜드 · 인플루언서 건수 · `statusCounts`는 `requesterType`을 반영합니다\n" +
                     "- 검토 대기(`PENDING`)가 항상 위, 그 안에서 경과 내림차순(SLA 초과 건이 최상단) — 요청자가 섞여도 한 정렬. 정렬 셀렉트는 두지 않는다(§16-1)\n" +
                     "- `CANCELED`는 `status=ALL`에서만 노출\n" +
                     "- `keyword`는 브랜드명 · 쇼룸명 부분 일치\n" +
                     "- `statusCounts`로 탭 배지 건수를 함께 내려준다(`all`은 CANCELED 포함 합)\n" +
                     "- `elapsedText`: 24h 미만 → `18h`, 24h 이상 → `2일 3h` / 처리 완료 건은 `null`\n" +
-                    "- `slaExceeded`: PENDING && 경과 > 48h\n\n" +
+                    "- `dueAt` · `overdue`: 요청 + 3영업일 23:59:59 와 초과 여부(`slaExceeded` 는 `overdue` 와 같은 값)\n\n" +
                     "**권한:** ADMIN"
     )
     @ApiResponses({
@@ -133,6 +134,10 @@ public interface AdminChangeRequestControllerDocs {
             @Parameter(description = "요청 유형 — BUSINESS_INFO · SETTLEMENT_ACCOUNT · TO_BUSINESS · TO_INDIVIDUAL · CREATOR_ACCOUNT · 비우면 전체",
                     example = "CREATOR_ACCOUNT")
             @RequestParam(value = "type", required = false) showroomz.domain.changerequest.type.ChangeRequestType type,
+            @Parameter(description = "브랜드(마켓) ID — 그 브랜드가 낸 요청만", example = "7")
+            @RequestParam(value = "marketId", required = false) Long marketId,
+            @Parameter(description = "인플루언서 ID — 그 인플루언서가 낸 요청만", example = "12")
+            @RequestParam(value = "creatorId", required = false) Long creatorId,
             @ModelAttribute PagingRequest pagingRequest);
 
     @Operation(
@@ -175,9 +180,10 @@ public interface AdminChangeRequestControllerDocs {
     @Operation(
             summary = "반려 사유 드롭다운",
             description = "유형별 정형 반려 사유를 내려준다(§16-5).\n\n" +
-                    "- `BUSINESS_INFO`: 6종(증빙 미첨부·값 불일치·판독 불가·유효기간 경과·사유 불충분·기타)\n" +
+                    "- `BUSINESS_INFO`: 7종(증빙 미첨부·값 불일치·판독 불가·유효기간 경과·사유 불충분·홈택스 과세유형과 다름·기타)\n" +
                     "- `SETTLEMENT_ACCOUNT`: 5종(통장 미첨부·예금주 불일치·계좌 오류·통장 판독 불가·기타)\n" +
-                    "- `TO_BUSINESS` · `TO_INDIVIDUAL`: 6종 공통(C8b — 등록증 판독 불가 · 대표자명 불일치 · 등록번호 불일치 · 휴·폐업 · 폐업 미확인 · 기타)\n" +
+                    "- `TO_BUSINESS`: 7종 — 등록증 판독 불가 · 대표자명 불일치 · 등록번호 불일치 · 휴·폐업 · 과세유형 불일치 · 면세 · 기타\n" +
+                    "- `TO_INDIVIDUAL`: 4종 — 폐업 미확인 · 증명원의 성명·생년월일 불일치 · 증명원 판독 불가 · 기타\n" +
                     "- `detailRequired`는 `OTHER`만 `true` — 선택 시 `reasonDetail` 필수\n\n" +
                     "**권한:** ADMIN"
     )
@@ -196,6 +202,7 @@ public interface AdminChangeRequestControllerDocs {
                                                     "  { \"code\": \"EVIDENCE_UNREADABLE\", \"label\": \"서류 판독 불가 (흐림·잘림)\", \"detailRequired\": false },\n" +
                                                     "  { \"code\": \"EVIDENCE_EXPIRED\", \"label\": \"서류 유효기간 경과\", \"detailRequired\": false },\n" +
                                                     "  { \"code\": \"REASON_INSUFFICIENT\", \"label\": \"변경 사유 불충분\", \"detailRequired\": false },\n" +
+                                                    "  { \"code\": \"TAX_TYPE_MISMATCH\", \"label\": \"홈택스 조회 과세유형과 다름\", \"detailRequired\": false },\n" +
                                                     "  { \"code\": \"OTHER\", \"label\": \"기타\", \"detailRequired\": true }\n" +
                                                     "]"
                                     ),
@@ -210,13 +217,14 @@ public interface AdminChangeRequestControllerDocs {
                                                     "]"
                                     ),
                                     @ExampleObject(
-                                            name = "사업자 구분 변경(TO_BUSINESS · TO_INDIVIDUAL)",
+                                            name = "개인사업자로 변경(TO_BUSINESS)",
                                             value = "[\n" +
                                                     "  { \"code\": \"LICENSE_UNREADABLE\", \"label\": \"사업자등록증 판독 불가 (흐림·잘림)\", \"detailRequired\": false },\n" +
                                                     "  { \"code\": \"LICENSE_OWNER_NAME_MISMATCH\", \"label\": \"등록증의 대표자명이 본인 실명과 다름\", \"detailRequired\": false },\n" +
                                                     "  { \"code\": \"BUSINESS_NUMBER_MISMATCH\", \"label\": \"사업자등록번호가 등록증과 다름\", \"detailRequired\": false },\n" +
                                                     "  { \"code\": \"BUSINESS_SUSPENDED_OR_CLOSED\", \"label\": \"휴업 · 폐업 상태의 사업자\", \"detailRequired\": false },\n" +
-                                                    "  { \"code\": \"CLOSURE_NOT_CONFIRMED\", \"label\": \"폐업 사실이 확인되지 않음 (비사업자 전환)\", \"detailRequired\": false },\n" +
+                                                    "  { \"code\": \"TAX_TYPE_MISMATCH\", \"label\": \"홈택스 조회 과세유형과 다름\", \"detailRequired\": false },\n" +
+                                                    "  { \"code\": \"TAX_EXEMPT_NOT_ACCEPTED\", \"label\": \"면세사업자는 등록할 수 없음\", \"detailRequired\": false },\n" +
                                                     "  { \"code\": \"OTHER\", \"label\": \"기타\", \"detailRequired\": true }\n" +
                                                     "]"
                                     )
@@ -282,7 +290,6 @@ public interface AdminChangeRequestControllerDocs {
                                             "  \"reason\": \"대표자 변경 및 사업장 이전\",\n" +
                                             "  \"diff\": [\n" +
                                             "    { \"fieldKey\": \"BUSINESS_TYPE\", \"label\": \"사업자 유형\", \"currentValue\": \"법인\", \"requestedValue\": \"법인\", \"changed\": false, \"locked\": false },\n" +
-                                            "    { \"fieldKey\": \"MARKET_NAME\", \"label\": \"브랜드명\", \"currentValue\": \"코코브라운\", \"requestedValue\": \"코코브라운\", \"changed\": false, \"locked\": false },\n" +
                                             "    { \"fieldKey\": \"REPRESENTATIVE_NAME\", \"label\": \"대표자명\", \"currentValue\": \"김대표\", \"requestedValue\": \"이대표\", \"changed\": true, \"locked\": false },\n" +
                                             "    { \"fieldKey\": \"COMPANY_NAME\", \"label\": \"사업자등록증 상호\", \"currentValue\": \"(주)코코브라운\", \"requestedValue\": \"(주)코코브라운\", \"changed\": false, \"locked\": false },\n" +
                                             "    { \"fieldKey\": \"BUSINESS_REG_NUMBER\", \"label\": \"사업자등록번호\", \"currentValue\": \"123-45-67890\", \"requestedValue\": \"123-45-67890\", \"changed\": false, \"locked\": true },\n" +
@@ -330,7 +337,7 @@ public interface AdminChangeRequestControllerDocs {
                                             "    { \"fieldKey\": \"CREATOR_BUSINESS_TYPE\", \"label\": \"사업자 구분\", \"currentValue\": \"개인 (비사업자)\", \"requestedValue\": \"개인사업자\", \"changed\": true, \"locked\": false, \"source\": \"REQUEST\" },\n" +
                                             "    { \"fieldKey\": \"CREATOR_BUSINESS_REG_NUMBER\", \"label\": \"사업자등록번호\", \"currentValue\": null, \"requestedValue\": \"123-45-67890\", \"changed\": true, \"locked\": false, \"source\": \"REQUEST\" },\n" +
                                             "    { \"fieldKey\": \"LICENSE_COMPANY_REPRESENTATIVE\", \"label\": \"상호 · 대표자 (등록증)\", \"currentValue\": null, \"requestedValue\": null, \"changed\": false, \"locked\": false, \"source\": \"DOCUMENT\" },\n" +
-                                            "    { \"fieldKey\": \"PAYOUT_METHOD\", \"label\": \"지급 방식\", \"currentValue\": \"원천징수 3.3%\", \"requestedValue\": \"세금계산서 · 리워드 + 부가세 10%\", \"changed\": true, \"locked\": false, \"source\": \"DERIVED\" },\n" +
+                                            "    { \"fieldKey\": \"PAYOUT_METHOD\", \"label\": \"지급 방식\", \"currentValue\": \"원천징수 3.3%\", \"requestedValue\": \"세금계산서 · 리워드 전액(부가세 포함)\", \"changed\": true, \"locked\": false, \"source\": \"DERIVED\" },\n" +
                                             "    { \"fieldKey\": \"ACCOUNT_HOLDER\", \"label\": \"정산 계좌 예금주\", \"currentValue\": \"오예린\", \"requestedValue\": null, \"changed\": false, \"locked\": false, \"source\": \"CHECK\" },\n" +
                                             "    { \"fieldKey\": \"SETTLEMENT_ACCOUNT\", \"label\": \"정산 계좌\", \"currentValue\": \"신한은행 110***4567\", \"requestedValue\": null, \"changed\": false, \"locked\": false, \"source\": \"LIVE\" }\n" +
                                             "  ],\n" +
@@ -379,7 +386,7 @@ public interface AdminChangeRequestControllerDocs {
                                             "    { \"fieldKey\": \"CREATOR_BUSINESS_TYPE\", \"label\": \"사업자 구분\", \"currentValue\": \"개인사업자\", \"requestedValue\": \"개인 (비사업자)\", \"changed\": true, \"locked\": false, \"source\": \"REQUEST\" },\n" +
                                             "    { \"fieldKey\": \"CREATOR_BUSINESS_REG_NUMBER\", \"label\": \"사업자등록번호\", \"currentValue\": \"123-45-67890\", \"requestedValue\": \"폐업\", \"changed\": true, \"locked\": false, \"source\": \"DERIVED\" },\n" +
                                             "    { \"fieldKey\": \"CREATOR_RESIDENT_NUMBER\", \"label\": \"주민등록번호\", \"currentValue\": null, \"requestedValue\": \"950812-*******\", \"changed\": true, \"locked\": false, \"source\": \"REQUEST\" },\n" +
-                                            "    { \"fieldKey\": \"PAYOUT_METHOD\", \"label\": \"지급 방식\", \"currentValue\": \"세금계산서 · 리워드 + 부가세 10%\", \"requestedValue\": \"원천징수 3.3%\", \"changed\": true, \"locked\": false, \"source\": \"DERIVED\" },\n" +
+                                            "    { \"fieldKey\": \"PAYOUT_METHOD\", \"label\": \"지급 방식\", \"currentValue\": \"세금계산서 · 리워드 전액(부가세 포함)\", \"requestedValue\": \"원천징수 3.3%\", \"changed\": true, \"locked\": false, \"source\": \"DERIVED\" },\n" +
                                             "    { \"fieldKey\": \"ACCOUNT_HOLDER\", \"label\": \"정산 계좌 예금주\", \"currentValue\": \"김지민\", \"requestedValue\": null, \"changed\": false, \"locked\": false, \"source\": \"CHECK\" },\n" +
                                             "    { \"fieldKey\": \"SETTLEMENT_ACCOUNT\", \"label\": \"정산 계좌\", \"currentValue\": \"국민은행 604***-**-2218\", \"requestedValue\": null, \"changed\": false, \"locked\": false, \"source\": \"LIVE\" }\n" +
                                             "  ],\n" +
@@ -537,7 +544,7 @@ public interface AdminChangeRequestControllerDocs {
                     "- `reasonType`이 요청 유형에 맞지 않으면 400(`CHANGE_REQUEST_REJECT_REASON_TYPE_MISMATCH`)\n" +
                     "- `OTHER` 선택 시에만 `reasonDetail` 필수(`CHANGE_REQUEST_REJECT_DETAIL_REQUIRED`)\n" +
                     "- 정형 사유 문구는 브랜드 배너·통지 메일에 그대로 노출된다\n" +
-                    "- **인플루언서 건** — 사유는 `GET /reject-reasons?type=TO_BUSINESS`(C8b 6종). 정형 사유 · 상세가 스튜디오 정산 정보 탭 배너(T4a · T9a)에 " +
+                    "- **인플루언서 건** — 사유는 `GET /reject-reasons?type={요청 유형}`. 정형 사유 · 상세가 스튜디오 정산 정보 탭 배너(T4a · T9a)에 " +
                     "그대로 실린다. 주민등록번호 원문(TO_INDIVIDUAL)은 반려 즉시 지운다. 반려 뒤 인플루언서는 바로 다시 요청할 수 있다\n\n" +
                     "**권한:** ADMIN"
     )

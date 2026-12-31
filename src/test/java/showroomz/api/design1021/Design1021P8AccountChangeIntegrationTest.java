@@ -91,7 +91,7 @@ class Design1021P8AccountChangeIntegrationTest extends SettlementTestSupport {
         JsonNode list = json(adminGet("/v1/admin/change-requests?status=PENDING&requesterType=CREATOR&type=CREATOR_ACCOUNT")
                 .andExpect(status().isOk()));
         assertThat(list.at("/content/0/requestId").asLong()).isEqualTo(requestId);
-        assertThat(list.at("/content/0/typeLabel").asText()).isEqualTo("계좌 변경 (인플루언서)");
+        assertThat(list.at("/content/0/typeLabel").asText()).isEqualTo("정산 계좌 변경");
         assertThat(json(adminGet("/v1/admin/change-requests?status=PENDING&requesterType=BRAND"))
                 .at("/content").size()).isZero();
 
@@ -101,7 +101,7 @@ class Design1021P8AccountChangeIntegrationTest extends SettlementTestSupport {
                 .andExpect(jsonPath("$.evidence.documentLabel").value("통장 사본"))
                 .andExpect(jsonPath("$.holderCheck.rule").value("REAL_NAME"));
         JsonNode reasons = json(adminGet("/v1/admin/change-requests/reject-reasons?type=CREATOR_ACCOUNT"));
-        assertThat(reasons.findValuesAsText("label")).contains("예금주가 본인 실명과 일치하지 않음", "통장 사본 미첨부");
+        assertThat(reasons.findValuesAsText("label")).contains("예금주가 본인 명의와 일치하지 않음", "통장 사본 미첨부");
 
         adminPost("/v1/admin/change-requests/" + requestId + "/reject",
                 Map.of("reasonType", "HOLDER_NAME_MISMATCH")).andExpect(status().isOk());

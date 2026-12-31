@@ -78,7 +78,11 @@ public interface CreatorApplicationRepository extends JpaRepository<CreatorAppli
                     "WHERE (:status IS NULL OR ca.status = :status) " +
                     "AND (:keyword IS NULL OR :keyword = '' " +
                     "     OR u.nickname LIKE CONCAT('%', :keyword, '%') " +
-                    "     OR ca.accountId LIKE CONCAT('%', :keyword, '%'))",
+                    "     OR ca.accountId LIKE CONCAT('%', :keyword, '%')) " +
+                    // 심사 대기가 먼저 · 기한이 가까운 순(= 신청이 오래된 순), 처리한 건은 처리일 최신순(1226 AF-21)
+                    "ORDER BY CASE WHEN ca.status = showroomz.domain.member.creator.type.CreatorApplicationStatus.PENDING THEN 0 ELSE 1 END, " +
+                    "CASE WHEN ca.status = showroomz.domain.member.creator.type.CreatorApplicationStatus.PENDING THEN ca.createdAt END ASC, " +
+                    "ca.processedAt DESC, ca.id DESC",
             countQuery = "SELECT COUNT(ca) FROM CreatorApplication ca JOIN ca.user u " +
                     "WHERE (:status IS NULL OR ca.status = :status) " +
                     "AND (:keyword IS NULL OR :keyword = '' " +

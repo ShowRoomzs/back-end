@@ -18,10 +18,13 @@ import showroomz.api.creator.auth.service.CreatorApplicationService;
 import showroomz.global.dto.PagingRequest;
 import showroomz.global.error.exception.BusinessException;
 import showroomz.global.error.exception.ErrorCode;
+import showroomz.global.privacy.PrivacyAccess;
+import showroomz.global.privacy.PrivacyTarget;
 
 @RestController
 @RequestMapping("/v1/admin/creator/applications")
 @RequiredArgsConstructor
+@PrivacyAccess(value = PrivacyTarget.CREATOR_APPLICATION, id = "applicationId")
 public class AdminCreatorApplicationController implements AdminCreatorApplicationControllerDocs {
 
     private final CreatorApplicationService creatorApplicationService;

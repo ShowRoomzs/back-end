@@ -144,9 +144,10 @@ public class GroupBuyRepositoryImpl implements GroupBuyRepositoryCustom {
     // ── 어드민(32 설계) ──────────────────────────────────────────────────────
 
     @Override
-    public Page<GroupBuy> searchForAdmin(AdminGroupBuyTab tab, String pattern, Long marketId,
+    public Page<GroupBuy> searchForAdmin(AdminGroupBuyTab tab, String pattern, Long marketId, Long creatorId, AdminGroupBuyQueue queue,
                                          AdminGroupBuySortType sort, LocalDateTime now, Pageable pageable) {
-        BooleanBuilder where = adminFilter(tab, pattern, marketId, now);
+        BooleanBuilder where = adminFilter(tab, pattern, marketId, now).and(creatorId == null ? null : groupBuy.creator.id.eq(creatorId))
+                .and(queue == null ? null : AdminGroupBuyQueuePredicate.of(queue, groupBuy, now));
 
         List<GroupBuy> content = queryFactory
                 .selectFrom(groupBuy)
@@ -171,7 +172,7 @@ public class GroupBuyRepositoryImpl implements GroupBuyRepositoryCustom {
     }
 
     @Override
-    public List<Long> findOrderedIdsForAdmin(AdminGroupBuyTab tab, String pattern, Long marketId,
+    public List<Long> findOrderedIdsForAdmin(AdminGroupBuyTab tab, String pattern, Long marketId, Long creatorId, AdminGroupBuyQueue queue,
                                              AdminGroupBuySortType sort, LocalDateTime now) {
         return queryFactory
                 .select(groupBuy.id)
@@ -179,7 +180,8 @@ public class GroupBuyRepositoryImpl implements GroupBuyRepositoryCustom {
                 .join(groupBuy.contract, contract)
                 .join(groupBuy.market, market)
                 .join(groupBuy.creator, creator)
-                .where(adminFilter(tab, pattern, marketId, now))
+                .where(adminFilter(tab, pattern, marketId, now).and(creatorId == null ? null : groupBuy.creator.id.eq(creatorId))
+                .and(queue == null ? null : AdminGroupBuyQueuePredicate.of(queue, groupBuy, now)))
                 .orderBy(adminOrderOf(sort, now))
                 .fetch();
     }
@@ -206,6 +208,13 @@ public class GroupBuyRepositoryImpl implements GroupBuyRepositoryCustom {
                 .from(groupBuy)
                 .where(AdminGroupBuyQueuePredicate.of(queue, groupBuy, now))
                 .fetchOne();
+        return count == null ? 0L : count;
+    }
+
+    @Override
+    public long countAdminActionRequired(LocalDateTime now) {
+        Long count = queryFactory.select(groupBuy.count()).from(groupBuy)
+                .where(AdminGroupBuyQueuePredicate.any(groupBuy, now)).fetchOne();
         return count == null ? 0L : count;
     }
 

@@ -1,5 +1,7 @@
 package showroomz.api.admin.market.service;
 
+import org.springframework.data.domain.PageRequest;
+import showroomz.domain.common.AdminDuePolicy;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -51,6 +53,7 @@ public class AdminService {
     private static final LocalDate DUMMY_LAST_SETTLEMENT_DATE = LocalDate.of(2026, 4, 25);
     private static final long DUMMY_UNSETTLED_AMOUNT = 340_000L;
 
+    private final AdminDuePolicy duePolicy;
     private final SellerRepository sellerRepository;
     private final MarketRepository marketRepository;
     private final ProductRepository productRepository;
@@ -204,9 +207,10 @@ public class AdminService {
                 RoleType.SELLER,
                 condition.getStatus(),
                 keyword,
-                pageable
+                PageRequest.of(pageable.getPageNumber(), pageable.getPageSize())
         );
 
+        LocalDateTime now = LocalDateTime.now();
         List<Long> sellerIds = applicationPage.getContent().stream()
                 .map(app -> app.getSeller().getId())
                 .distinct()
@@ -230,6 +234,9 @@ public class AdminService {
                         .businessType(app.getBusinessType())
                         .businessNumber(app.getBusinessRegistrationNumber())
                         .processedAt(app.getProcessedAt())
+                        .dueAt(app.getStatus() == SellerStatus.PENDING ? duePolicy.reviewDueAt(app.getCreatedAt()) : null)
+                        .overdue(app.getStatus() == SellerStatus.PENDING
+                                && AdminDuePolicy.isOverdue(duePolicy.reviewDueAt(app.getCreatedAt()), now))
                         .build())
                 .collect(Collectors.toList());
 

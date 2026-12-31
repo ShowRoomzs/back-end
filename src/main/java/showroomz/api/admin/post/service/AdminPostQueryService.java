@@ -95,6 +95,7 @@ public class AdminPostQueryService {
     private final CreatorFollowRepository creatorFollowRepository;
     private final PostMetricsService postMetricsService;
     private final PostAppealReviewDue appealReviewDue;
+    private final showroomz.domain.common.AdminDuePolicy duePolicy;
     private final AdminOperatorResolver adminOperatorResolver;
     private final ObjectMapper objectMapper;
     private final PostProperties postProperties;
@@ -148,9 +149,18 @@ public class AdminPostQueryService {
                 .build();
     }
 
-    /** 조치 필요 중 가장 오래 기다린 시각 — 어드민 홈 「신고 게시물 검토」 경과(56 E1). 없으면 null. */
-    public LocalDateTime oldestActionRequiredSince() {
-        return monitoringQueryRepository.findOldestActionRequiredSince();
+    /** 조치 필요 게시물과 기한 — 어드민 홈 「신고 게시물 검토」. 기한 계산은 목록 · 상세와 같다. */
+    public List<ActionItem> actionRequiredItems() {
+        return monitoringQueryRepository.findActionRequired().stream().map(row -> {
+            boolean appeal = row.monitoringStatus() == PostMonitoringStatus.UNDER_REVIEW;
+            LocalDateTime receivedAt = appeal ? row.appealSubmittedAt() : row.firstPendingReportAt();
+            return new ActionItem(row.postId(), appeal, receivedAt, receivedAt == null ? null
+                    : appeal ? appealReviewDue.of(receivedAt) : duePolicy.reviewDueAt(receivedAt));
+        }).toList();
+    }
+
+    /** @param appeal 이의 신청 심사(false 면 신고 접수) */
+    public record ActionItem(Long postId, boolean appeal, LocalDateTime receivedAt, LocalDateTime dueAt) {
     }
 
     // ------------------------------------------------------------------ 상세
@@ -250,6 +260,8 @@ public class AdminPostQueryService {
                 .appealDeadline(monitoringStatus == PostMonitoringStatus.SUSPENDED ? row.openAppealDeadline() : null)
                 .reviewDueAt(monitoringStatus == PostMonitoringStatus.UNDER_REVIEW
                         ? appealReviewDue.of(row.appealSubmittedAt()) : null)
+                .reportDueAt(monitoringStatus == PostMonitoringStatus.REPORTED
+                        ? duePolicy.reviewDueAt(row.firstPendingReportAt()) : null)
                 .deletedAt(post.getDeletedAt())
                 .deleteReason(post.getDeleteReason())
                 .purgeAt(post.getPurgeAt())
@@ -290,13 +302,15 @@ public class AdminPostQueryService {
     }
 
     /**
-     * 지표 상한 — 게시중이면 지금, 노출 중지 · 심사 중이면 조치 시각(「중지 시점까지 누적」), 삭제면 삭제 시각(「동결」).
+     * 지표 상한 — 게시중이면 지금, 노출 중지 · 심사 중이면 조치 시각(「중지 시점까지 누적」), 삭제면 삭제 시각(「동결」) · 비공개면 탈퇴 시각.
      * 스튜디오 인사이트가 열린 조치의 시각으로 상한을 자르는 것과 같은 규칙이다.
      */
     private AdminPostMonitoringDto.Metrics toMetrics(Post post, List<PostSuspension> suspensions) {
         LocalDateTime frozenAt = null;
         if (post.getStatus() == PostStatus.DELETED) {
             frozenAt = post.getDeletedAt();
+        } else if (post.getStatus() == PostStatus.PRIVATE) {
+            frozenAt = post.getCreator().getWithdrawnAt();
         } else if (post.getStatus() == PostStatus.SUSPENDED || post.getStatus() == PostStatus.UNDER_REVIEW) {
             frozenAt = suspensions.stream().filter(PostSuspension::isOpen)
                     .map(PostSuspension::getSuspendedAt).findFirst().orElse(null);

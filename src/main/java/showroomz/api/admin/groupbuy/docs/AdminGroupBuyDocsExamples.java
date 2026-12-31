@@ -549,59 +549,59 @@ final class AdminGroupBuyDocsExamples {
     // ── 판정 결과(ActionResponse) ────────────────────────────────────────────
 
     static final String ACTION_APPROVE_READY = """
-            {"groupBuyId": 41, "status": "READY", "statusLabel": "준비완료", "postStatus": "SCHEDULED", "postStatusLabel": "예약", "openAt": "2026-08-14T10:00:00", "revisionAdvanced": null, "clauseCaution": null}
+            {"groupBuyId": 41, "status": "READY", "statusLabel": "준비완료", "postStatus": "SCHEDULED", "postStatusLabel": "예약", "openAt": "2026-08-14T10:00:00", "revisionAdvanced": null}
             """;
 
     static final String ACTION_APPROVE_WAITING_STOCK = """
-            {"groupBuyId": 41, "status": "PREPARING", "statusLabel": "준비중", "postStatus": "SCHEDULED", "postStatusLabel": "예약", "openAt": null, "revisionAdvanced": null, "clauseCaution": null}
+            {"groupBuyId": 41, "status": "PREPARING", "statusLabel": "준비중", "postStatus": "SCHEDULED", "postStatusLabel": "예약", "openAt": null, "revisionAdvanced": null}
             """;
 
     static final String ACTION_REJECT_OPEN = """
-            {"groupBuyId": 41, "status": "PREPARING", "statusLabel": "준비중", "postStatus": "REJECTED", "postStatusLabel": "반려", "openAt": null, "revisionAdvanced": null, "clauseCaution": null}
+            {"groupBuyId": 41, "status": "PREPARING", "statusLabel": "준비중", "postStatus": "REJECTED", "postStatusLabel": "반려", "openAt": null, "revisionAdvanced": null}
             """;
 
     static final String ACTION_HIDE = """
-            {"groupBuyId": 41, "status": "IN_PROGRESS", "statusLabel": "진행중", "postStatus": "EXPOSURE_SUSPENDED", "postStatusLabel": "노출 중지", "openAt": null, "revisionAdvanced": false, "clauseCaution": null}
+            {"groupBuyId": 41, "status": "IN_PROGRESS", "statusLabel": "진행중", "postStatus": "EXPOSURE_SUSPENDED", "postStatusLabel": "노출 중지", "openAt": null, "revisionAdvanced": false}
             """;
 
     static final String ACTION_HIDE_REVISION_ADVANCED = """
-            {"groupBuyId": 41, "status": "IN_PROGRESS", "statusLabel": "진행중", "postStatus": "EXPOSURE_SUSPENDED", "postStatusLabel": "노출 중지", "openAt": null, "revisionAdvanced": true, "clauseCaution": null}
+            {"groupBuyId": 41, "status": "IN_PROGRESS", "statusLabel": "진행중", "postStatus": "EXPOSURE_SUSPENDED", "postStatusLabel": "노출 중지", "openAt": null, "revisionAdvanced": true}
             """;
 
     static final String ACTION_HIDE_READY = """
-            {"groupBuyId": 48, "status": "READY", "statusLabel": "준비완료", "postStatus": "EXPOSURE_SUSPENDED", "postStatusLabel": "노출 중지", "openAt": "2026-09-12T10:00:00", "revisionAdvanced": false, "clauseCaution": null}
+            {"groupBuyId": 48, "status": "READY", "statusLabel": "준비완료", "postStatus": "EXPOSURE_SUSPENDED", "postStatusLabel": "노출 중지", "openAt": "2026-09-12T10:00:00", "revisionAdvanced": false}
             """;
 
     static final String ACTION_UNHIDE = """
-            {"groupBuyId": 41, "status": "IN_PROGRESS", "statusLabel": "진행중", "postStatus": "EXPOSED", "postStatusLabel": "노출중", "openAt": null, "revisionAdvanced": null, "clauseCaution": null}
+            {"groupBuyId": 41, "status": "IN_PROGRESS", "statusLabel": "진행중", "postStatus": "EXPOSED", "postStatusLabel": "노출중", "openAt": null, "revisionAdvanced": null}
             """;
 
     static final String ACTION_NOTICE = """
-            {"groupBuyId": 45, "status": "SUSPENSION_SCHEDULED", "statusLabel": "중단 예정", "postStatus": "EXPOSED", "postStatusLabel": "노출중", "openAt": null, "revisionAdvanced": null, "clauseCaution": null}
+            {"groupBuyId": 45, "status": "SUSPENSION_SCHEDULED", "statusLabel": "중단 예정", "postStatus": "EXPOSED", "postStatusLabel": "노출중", "openAt": null, "revisionAdvanced": null}
             """;
 
     static final String ACTION_NOTICE_CLAUSE3 = """
-            {"groupBuyId": 45, "status": "SUSPENSION_SCHEDULED", "statusLabel": "중단 예정", "postStatus": "EXPOSED", "postStatusLabel": "노출중", "openAt": null, "revisionAdvanced": null, "clauseCaution": "C2_POST_ALTERATION"}
+            {"groupBuyId": 45, "status": "SUSPENSION_SCHEDULED", "statusLabel": "중단 예정", "postStatus": "EXPOSED", "postStatusLabel": "노출중", "openAt": null, "revisionAdvanced": null}
             """;
 
     static final String ACTION_SUSPENDED_45 = """
-            {"groupBuyId": 45, "status": "SUSPENDED", "statusLabel": "중단", "postStatus": "CLOSED", "postStatusLabel": "종료", "openAt": null, "revisionAdvanced": null, "clauseCaution": null}
+            {"groupBuyId": 45, "status": "SUSPENDED", "statusLabel": "중단", "postStatus": "CLOSED", "postStatusLabel": "종료", "openAt": null, "revisionAdvanced": null}
             """;
 
     static final String ACTION_WITHDRAW = """
-            {"groupBuyId": 45, "status": "IN_PROGRESS", "statusLabel": "진행중", "postStatus": "EXPOSED", "postStatusLabel": "노출중", "openAt": null, "revisionAdvanced": null, "clauseCaution": null}
+            {"groupBuyId": 45, "status": "IN_PROGRESS", "statusLabel": "진행중", "postStatus": "EXPOSED", "postStatusLabel": "노출중", "openAt": null, "revisionAdvanced": null}
             """;
 
     static final String ACTION_APPROVE_SUSPEND = """
-            {"groupBuyId": 41, "status": "SUSPENDED", "statusLabel": "중단", "postStatus": "CLOSED", "postStatusLabel": "종료", "openAt": null, "revisionAdvanced": null, "clauseCaution": null}
+            {"groupBuyId": 41, "status": "SUSPENDED", "statusLabel": "중단", "postStatus": "CLOSED", "postStatusLabel": "종료", "openAt": null, "revisionAdvanced": null}
             """;
 
     static final String ACTION_APPROVE_EARLY_CLOSE = """
-            {"groupBuyId": 41, "status": "ENDED", "statusLabel": "종료", "postStatus": "CLOSED", "postStatusLabel": "종료", "openAt": null, "revisionAdvanced": null, "clauseCaution": null}
+            {"groupBuyId": 41, "status": "ENDED", "statusLabel": "종료", "postStatus": "CLOSED", "postStatusLabel": "종료", "openAt": null, "revisionAdvanced": null}
             """;
 
     static final String ACTION_REJECT_REQUEST = """
-            {"groupBuyId": 41, "status": "IN_PROGRESS", "statusLabel": "진행중", "postStatus": "EXPOSED", "postStatusLabel": "노출중", "openAt": null, "revisionAdvanced": null, "clauseCaution": null}
+            {"groupBuyId": 41, "status": "IN_PROGRESS", "statusLabel": "진행중", "postStatus": "EXPOSED", "postStatusLabel": "노출중", "openAt": null, "revisionAdvanced": null}
             """;
 
     static final String ISSUE_OPENED = """

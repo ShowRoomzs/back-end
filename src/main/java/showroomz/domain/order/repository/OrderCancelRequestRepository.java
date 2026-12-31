@@ -66,6 +66,14 @@ public interface OrderCancelRequestRepository extends JpaRepository<OrderCancelR
     List<OrderCancelRequest> findOverdueForAdmin(@Param("now") LocalDateTime now,
                                                  org.springframework.data.domain.Pageable pageable);
 
+    /** 파트너 홈 달력 「취소 요청 응답 기한」(1226 AK-28) — [공구 id(없으면 null), 공구명, 응답 기한]. 검토 중인 요청만. */
+    @Query("SELECT gb.id, c.title, r.respondDueAt FROM OrderCancelRequest r JOIN r.deliveryGroup g LEFT JOIN g.groupBuy gb "
+            + "LEFT JOIN gb.contract c WHERE g.market.id = :marketId "
+            + "AND r.status = showroomz.domain.order.type.CancelRequestStatus.PENDING "
+            + "AND r.respondDueAt >= :from AND r.respondDueAt < :to ORDER BY r.respondDueAt ASC, r.id ASC")
+    List<Object[]> findRespondDueForMarket(@Param("marketId") Long marketId, @Param("from") LocalDateTime from,
+                                           @Param("to") LocalDateTime to);
+
     /** 하위주문당 검토 중 1건 — DB 생성 컬럼 UNIQUE 의 앞단 검사(H2 · 정확한 오류 코드). */
     @Query("SELECT COUNT(r) > 0 FROM OrderCancelRequest r WHERE r.deliveryGroup.id = :deliveryGroupId "
             + "AND r.status = showroomz.domain.order.type.CancelRequestStatus.PENDING")

@@ -44,7 +44,7 @@ import java.util.Date;
 @Transactional(readOnly = true)
 public class CreatorAuthService {
 
-    private static final long REGISTER_TOKEN_EXPIRY_MSEC = 5 * 60 * 1000;
+    private static final long REGISTER_TOKEN_EXPIRY_MSEC = 30 * 60 * 1000;
 
     private final CreatorRepository creatorRepository;
     private final CreatorApplicationRepository creatorApplicationRepository;

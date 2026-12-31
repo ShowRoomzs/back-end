@@ -130,6 +130,16 @@ public interface SettlementTaxDocumentRepository extends JpaRepository<Settlemen
             + "AND d.autoConfirmAt IS NOT NULL AND d.autoConfirmAt < :now ORDER BY d.autoConfirmAt ASC, d.id ASC")
     List<Long> findCashReceiptIdsToAutoConfirm(@Param("now") LocalDateTime now, Pageable pageable);
 
+    /** 파트너 홈 달력 「현금영수증 확인」(1226 AK-28) — [정산 id, 공구명, 쇼룸명, 자동 확인 시각]. 확인 대기만. */
+    @Query("SELECT s.id, c.title, cr.showroomName, d.autoConfirmAt FROM SettlementTaxDocument d "
+            + "JOIN Settlement s ON s.id = d.settlementId LEFT JOIN s.groupBuy gb LEFT JOIN gb.contract c LEFT JOIN s.creator cr "
+            + "WHERE s.market.id = :marketId "
+            + "AND d.type = showroomz.domain.settlement.type.TaxDocumentType.CREATOR_CASH_RECEIPT "
+            + "AND d.status = showroomz.domain.settlement.type.TaxDocumentStatus.SUBMITTED "
+            + "AND d.autoConfirmAt >= :from AND d.autoConfirmAt < :to ORDER BY d.autoConfirmAt ASC, d.id ASC")
+    List<Object[]> findCashReceiptConfirmDueForMarket(@Param("marketId") Long marketId, @Param("from") LocalDateTime from,
+                                                      @Param("to") LocalDateTime to);
+
     /** 파트너센터 할 일 — 브랜드가 확인할 현금영수증(확인 대기) 건수. */
     @Query("SELECT COUNT(d) FROM SettlementTaxDocument d, Settlement s WHERE s.id = d.settlementId "
             + "AND s.market.id = :marketId "
@@ -137,7 +147,7 @@ public interface SettlementTaxDocumentRepository extends JpaRepository<Settlemen
             + "AND d.status = showroomz.domain.settlement.type.TaxDocumentStatus.SUBMITTED")
     long countCashReceiptsToConfirm(@Param("marketId") Long marketId);
 
-    /** M5 브랜드 세금계산서 발행본 등록(7-7) — 정상 등록 뒤에는 다시 호출되지 않는다(정정은 수정세금계산서 새 행). */
+    /** M5 수수료 세금계산서 발행본 등록(7-7) — 정상 등록 뒤에는 다시 호출되지 않는다(정정은 수정세금계산서 새 행). */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE SettlementTaxDocument d SET d.status = showroomz.domain.settlement.type.TaxDocumentStatus.ISSUED, "
             + "d.approvalNumber = :approvalNumber, d.issuedDate = :issuedDate, d.fileKey = :fileKey, "
@@ -179,7 +189,7 @@ public interface SettlementTaxDocumentRepository extends JpaRepository<Settlemen
             + "    showroomz.domain.settlement.type.TaxDocumentStatus.REJECTED)")
     long countCreatorInvoicesToInput(@Param("creatorId") Long creatorId);
 
-    /** 브랜드 세금계산서 발행 대기(차감 수정분 제외) — 어드민 브랜드 상세 「진행 중」 칩(52 설계서 2-5). */
+    /** 수수료 세금계산서 발행 대기(차감 수정분 제외) — 어드민 브랜드 상세 「진행 중」 칩(52 설계서 2-5). */
     @Query("SELECT COUNT(d) FROM SettlementTaxDocument d, Settlement s WHERE d.settlementId = s.id "
             + "AND s.market.id = :marketId "
             + "AND d.type = showroomz.domain.settlement.type.TaxDocumentType.BRAND_TAX_INVOICE "

@@ -29,6 +29,7 @@ import java.util.List;
 @Transactional(readOnly = true)
 public class AdminSellerService {
 
+    private final showroomz.domain.common.AdminDuePolicy duePolicy;
     private final SellerRepository sellerRepository;
     private final SellerApplicationRepository sellerApplicationRepository;
     private final SellerApplicationHistoryRepository sellerApplicationHistoryRepository;
@@ -74,6 +75,9 @@ public class AdminSellerService {
                 .bankBookImageUrl(application.getBankbookImageUrl())
                 .applicationDate(application.getCreatedAt())
                 .processedDate(application.getProcessedAt())
+                .dueAt(application.getStatus() == SellerStatus.PENDING ? duePolicy.reviewDueAt(application.getCreatedAt()) : null)
+                .overdue(application.getStatus() == SellerStatus.PENDING && showroomz.domain.common.AdminDuePolicy.isOverdue(
+                        duePolicy.reviewDueAt(application.getCreatedAt()), java.time.LocalDateTime.now()))
                 .processorLoginId(resolveProcessorLoginId(application))
                 .processingHistory(buildProcessingHistory(seller.getId()))
                 .reviewMemo(seller.getReviewMemo())

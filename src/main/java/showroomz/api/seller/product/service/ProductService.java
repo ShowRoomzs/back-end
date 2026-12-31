@@ -901,6 +901,7 @@ public class ProductService {
                 .displayStatus(displayStatus)
                 .groupBuyStatus(groupBuyStatus)
                 .stock(stock)
+                .categoryId(product.getCategory() == null ? null : product.getCategory().getCategoryId())
                 .build();
     }
     

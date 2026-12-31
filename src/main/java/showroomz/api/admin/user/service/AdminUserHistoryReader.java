@@ -41,6 +41,10 @@ public class AdminUserHistoryReader {
     public List<HistoryItem> read(Users user) {
         List<HistoryItem> items = new ArrayList<>();
         for (UserAdminHistory h : histories.findByUserIdOrderByCreatedAtDescIdDesc(user.getId())) {
+            // 메모를 쓰고 고친 기록은 내려 주지 않는다 — 지운 기록만 남긴다(1226 AF-51).
+            if (h.getEventType() == UserAdminEventType.MEMO_CREATED || h.getEventType() == UserAdminEventType.MEMO_UPDATED) {
+                continue;
+            }
             items.add(new HistoryItem(h.getId(), h.getEventType(), h.getEventType().getLabel(), h.getEventType().getTone(),
                     h.getDetail(), h.getActorType(), actorName(h.getActorType(), h.getActorName()), h.getRefType(),
                     h.getRefId(), h.getCreatedAt()));

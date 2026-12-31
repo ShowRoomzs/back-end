@@ -330,7 +330,7 @@ class Delivery1222CashReceiptDeadlineIntegrationTest extends SettlementTestSuppo
         adminGet(OVERDUE_TAB + "&creatorId=999999").andExpect(jsonPath("$.content.length()").value(0));
         adminGet(OVERDUE_TAB + "&marketId=999999").andExpect(jsonPath("$.content.length()").value(0));
 
-        // 배지에는 브랜드 세금계산서 발행 대기만 더해진다 — 두 번째 정산은 확정을 거치지 않아 그 문서도 없다.
+        // 배지에는 수수료 세금계산서 발행 대기만 더해진다 — 두 번째 정산은 확정을 거치지 않아 그 문서도 없다.
         adminGet(ADMIN + "/summary").andExpect(jsonPath("$.tabCounts.CASH_RECEIPT_OVERDUE").value(2))
                 .andExpect(jsonPath("$.gnbBadge").value(badgeAfterFirst));
         assertThat(badgeAfterFirst).isEqualTo(badgeBefore + 1);

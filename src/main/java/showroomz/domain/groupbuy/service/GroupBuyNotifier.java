@@ -104,6 +104,13 @@ public class GroupBuyNotifier {
         }
     }
 
+    /** 노출 중지 유지(1226 AG-7) — 인플루언서에게만. 보조 줄은 새 사유다. */
+    public void notifyPostHideKept(GroupBuy groupBuy, String reason) {
+        publisher.publish(NotificationCommand.toCreator(groupBuy.getCreator().getId(), NotificationType.GROUP_BUY_POST_HIDDEN)
+                .actorType(NotificationActorType.OPERATOR).title(title(groupBuy) + " 공구 게시물 노출 중지가 이어져요").body(reason)
+                .targetType(NotificationTargetType.GROUP_BUY).targetId(groupBuy.getId()).build());
+    }
+
     public void notifyAdmin(GroupBuy groupBuy, String event) {
         log.info("[group-buy-notify] to=ADMIN event={} groupBuyId={} number={}",
                 event, groupBuy.getId(), groupBuy.getGroupBuyNumber());

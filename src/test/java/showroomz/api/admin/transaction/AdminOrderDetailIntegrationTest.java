@@ -59,7 +59,8 @@ class AdminOrderDetailIntegrationTest extends OrderFlowTestSupport {
 
         JsonNode row = rowOf(group);
         assertThat(row.get("orderNumber").asText()).isEqualTo(order.get("order_number"));
-        assertThat(row.get("recipientName").asText()).isEqualTo(order.get("recipient_name"));
+        assertThat(row.get("recipientName").asText()).isEqualTo(
+                showroomz.api.admin.common.AdminMemberMasker.maskName((String) order.get("recipient_name")));
         assertThat(row.get("totalAmount").asInt()).isEqualTo(CREAM_PRICE + DELIVERY_FEE);
         assertThat(row.get("paidAt").isNull()).isFalse();
         assertThat(row.get("attentionCount").asInt()).isZero();
@@ -166,7 +167,7 @@ class AdminOrderDetailIntegrationTest extends OrderFlowTestSupport {
     // ------------------------------------------------------------------ 상세 블록
 
     @Test
-    @DisplayName("[OA-D01] B1 배송중 — 결제 블록 · 소비자 · 수취인(마스킹 없음) · 배송 블록 · 항목 · 이력 오래된순 · 레일은 사유 환불만")
+    @DisplayName("[OA-D01] B1 배송중 — 결제 블록 · 소비자 · 수취인(가린 값) · 배송 블록 · 항목 · 이력 오래된순 · 레일은 사유 환불만")
     void shippingDetailBlocks() throws Exception {
         OrderDeliveryGroup group = shippingGroup("400070001001");
         Map<String, Object> order = orderRow(group);
@@ -178,8 +179,9 @@ class AdminOrderDetailIntegrationTest extends OrderFlowTestSupport {
         assertThat(detail.at("/payment/amount").asInt()).isEqualTo(CREAM_PRICE + DELIVERY_FEE);
         assertThat(detail.at("/payment/cancelledAmount").asInt()).isZero();
         assertThat(detail.at("/consumer/userId").asLong()).isEqualTo(consumer.getId());
-        assertThat(detail.at("/recipient/name").asText()).isEqualTo(order.get("recipient_name")).doesNotContain("*");
-        assertThat(detail.at("/recipient/phone").asText()).doesNotContain("*");
+        assertThat(detail.at("/recipient/name").asText()).isEqualTo(
+                showroomz.api.admin.common.AdminMemberMasker.maskName((String) order.get("recipient_name"))).contains("*");
+        assertThat(detail.at("/recipient/phone").asText()).contains("*");
         assertThat(detail.at("/recipient/address").asText()).isNotBlank();
 
         JsonNode g = detail.get("groups").get(0);

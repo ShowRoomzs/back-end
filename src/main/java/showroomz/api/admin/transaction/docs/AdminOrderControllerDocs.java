@@ -115,6 +115,7 @@ public interface AdminOrderControllerDocs {
             @Parameter(description = "결제일 시작(포함) — yyyy-MM-dd", example = "2026-10-01") LocalDate from,
             @Parameter(description = "결제일 끝(포함) — yyyy-MM-dd", example = "2026-10-10") LocalDate to,
             @Parameter(description = "검토 중 취소 요청이 있는 하위주문만 — 기본 false", example = "true") boolean cancelRequested,
+            @Parameter(description = "발송 기한이 지난 미발송 하위주문만 — 기본 false", example = "true") boolean shipOverdue,
             PagingRequest pagingRequest);
 
     @Operation(summary = "주문 탭 건수", description = """

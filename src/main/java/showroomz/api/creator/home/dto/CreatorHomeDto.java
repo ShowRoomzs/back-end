@@ -61,7 +61,7 @@ public final class CreatorHomeDto {
                     + "CONNECTION_REQUESTS — extra = count · withProposalCount · earliestProposalDeadlineAt(제안서가 붙은 요청의 가장 이른 기한 · dueLabel 에도) · 정렬은 맨 아래 그대로",
                     example = "CONTRACT_SIGN")
             String kind,
-            @Schema(description = "기한 — 게시물 작성 · 재등록은 오픈일(제출 마감 규칙 없음 · 달력에는 넣지 않는다). 없으면 null", nullable = true)
+            @Schema(description = "기한 — 게시물 작성 · 재등록은 등록 마감일 23:59:59(공구 상세의 `registrationDeadline` 과 같은 날 · 지나면 목록에서 빠진다). 없으면 null", nullable = true)
             LocalDateTime dueAt,
             @Schema(description = "기한 칩 문구", example = "서명 기한 10.24", nullable = true) String dueLabel,
             @Schema(example = "계약 서명 · 밤 리페어 크림 공구") String title,
@@ -171,7 +171,7 @@ public final class CreatorHomeDto {
     @Schema(name = "CreatorHomeCalendarDeadline")
     public record Deadline(
             LocalDate date,
-            @Schema(description = "SIGN_DUE(내 서명 기한) · EXTENSION_RESPOND_DUE(연장 응답 — 공구 종료일)", example = "SIGN_DUE") String kind,
+            @Schema(description = "SIGN_DUE(내 서명 기한) · EXTENSION_RESPOND_DUE(연장 응답 — 공구 종료일) · POST_DUE(게시물 작성 · 재등록 — 등록 마감일)", example = "SIGN_DUE") String kind,
             @Schema(example = "서명 기한 · 밤 리페어 크림 공구") String label,
             @Schema(description = "CONTRACT · GROUP_BUY", example = "CONTRACT") String targetType,
             Long targetId

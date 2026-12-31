@@ -39,7 +39,6 @@ public record MemberAccountStatusResponse(
             @Schema(description = "이의 신청 기한 — 브랜드 · 인플루언서는 통지 + N영업일 23:59:59 · 소비자는 통지일 + 7일 23:59:59"
                     + "(기한 뒤에도 접수한다)", nullable = true)
             LocalDateTime appealDeadlineAt,
-            @Schema(description = "소명 검토 N영업일 — [정책값 미정]이면 null", nullable = true) Integer appealReviewBusinessDays,
             @Schema(description = "이의 신청 기한 영업일 수 — 브랜드 · 인플루언서 「통지 후 N영업일 이내」(member.sanction.appeal-business-days). "
                     + "소비자는 달력일이라 null — appealDays · appealPeriodLabel 을 쓴다", example = "3", nullable = true)
             Integer appealBusinessDays,
@@ -55,7 +54,7 @@ public record MemberAccountStatusResponse(
             int days = policy.appealBusinessDays();
             return new Term(endsOn, showroomz.domain.member.common.service.SanctionTermPolicy.autoReleaseAt(endsOn),
                     showroomz.domain.member.common.service.SanctionTermPolicy.periodDays(suspendedAt, endsOn),
-                    appealDeadlineAt, policy.appealReviewBusinessDays(), days, days, BUSINESS_DAY,
+                    appealDeadlineAt, days, days, BUSINESS_DAY,
                     "통지 후 " + days + "영업일");
         }
 
@@ -65,7 +64,7 @@ public record MemberAccountStatusResponse(
             int days = policy.userAppealDays();
             return new Term(endsOn, showroomz.domain.member.common.service.SanctionTermPolicy.autoReleaseAt(endsOn),
                     showroomz.domain.member.common.service.SanctionTermPolicy.periodDays(suspendedAt, endsOn),
-                    appealDeadlineAt, policy.appealReviewBusinessDays(), null, days, CALENDAR_DAY, "통지 후 " + days + "일");
+                    appealDeadlineAt, null, days, CALENDAR_DAY, "통지 후 " + days + "일");
         }
     }
 

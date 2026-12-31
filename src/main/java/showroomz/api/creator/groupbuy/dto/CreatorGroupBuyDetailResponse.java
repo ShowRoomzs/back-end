@@ -52,6 +52,8 @@ public record CreatorGroupBuyDetailResponse(
         ActiveRequest activeRequest,
         @Schema(description = "진행 중인 직권 중단 통지 — 중단 예정(SUSPENSION_SCHEDULED)에서만", nullable = true)
         AdminSuspension adminSuspension,
+        @Schema(description = "철회된 직권 중단 통지 — 가장 최근 통지가 철회됐고 공구가 끝나지 않았을 때만(1226 AG-11)", nullable = true)
+        WithdrawnSuspension withdrawnSuspension,
         @Schema(description = "종결 정보 — 종결 4종(ENDED·SETTLED·SUSPENDED·TERMINATED)에서만", nullable = true) Closure closure,
         @Schema(description = "정산 — 정산이 생긴 뒤(종료 ENDED · 정산완료 SETTLED). 정산 생성 전이면 null", nullable = true) Settlement settlement,
         @Schema(description = "종료 후 이행 확인 — 종료·정산완료에서만(중단은 null)", nullable = true) AfterEnd afterEnd,
@@ -249,7 +251,11 @@ public record CreatorGroupBuyDetailResponse(
             @Schema(description = "노출 중지 시각", example = "2026-08-16T15:20:00") LocalDateTime hiddenAt,
             @Schema(description = "노출 중지 N일차 — 양끝 포함", example = "2") int hiddenDays,
             @Schema(description = "소명 · 문의를 남길 내 운영팀 채널(B5a [운영팀에 문의] · 58 계획 5-7) — 채널이 없으면 null",
-                    example = "44", nullable = true) Long operatorChannelThreadId
+                    example = "44", nullable = true) Long operatorChannelThreadId,
+            @Schema(description = "노출 중지 뒤 고친 시각 — 고치지 않았거나 유지로 끝났으면 null", example = "2026-08-17T10:05:00", nullable = true)
+            LocalDateTime fixedAt,
+            @Schema(description = "운영자 확인 기한 — 고친 날 + 3영업일 23:59:59", example = "2026-08-20T23:59:59", nullable = true)
+            LocalDateTime dueAt
     ) {
     }
 
@@ -262,7 +268,7 @@ public record CreatorGroupBuyDetailResponse(
             @Schema(description = "종결 중 환불(결제 후 취소) — B8 「환불 4건 반영」. 판매 모듈이 모르면 null",
                     example = "4", nullable = true)
             Integer refundedCount,
-            @Schema(description = "상품별 판매 수량") List<ItemQuantity> itemQuantities,
+            @Schema(description = "상품별 판매 — 수량 · 금액 · 내 리워드") List<ItemQuantity> itemQuantities,
             @Schema(description = "판매액(원)") long amount,
             @Schema(description = "내 리워드(원) — Σ ⌊주문 단가(공구가 + 옵션가) × 리워드율⌋ × 수량. 정산과 같은 계산") long myReward,
             @Schema(description = "노출 중지 이후 주문 수 — 노출 중지 중일 때만. 판매 모듈이 모르면 null(0이 아니다)", nullable = true)
@@ -272,7 +278,12 @@ public record CreatorGroupBuyDetailResponse(
 
     public enum SalesBasis { LIVE, PROVISIONAL, SETTLED, AT_SUSPENSION }
 
-    public record ItemQuantity(Long productId, int quantity) {
+    @Schema(description = "상품별 판매 — 금액 · 리워드는 `sales.amount` · `sales.myReward` 와 같은 계산이라 더하면 전체와 같다(1226 AK-19)")
+    public record ItemQuantity(
+            Long productId,
+            @Schema(description = "판매 수량(취소 · 반품 제외)", example = "12") int quantity,
+            @Schema(description = "판매액(원) — 옵션가 포함", example = "396000") long amount,
+            @Schema(description = "내 리워드(원)", example = "39600") long myReward) {
     }
 
     public record OrderClosure(
@@ -341,6 +352,15 @@ public record CreatorGroupBuyDetailResponse(
     ) {
     }
 
+    @Schema(name = "CreatorGroupBuyWithdrawnSuspension", description = "철회된 직권 중단 통지")
+    public record WithdrawnSuspension(
+            @Schema(description = "통지 때의 제17조① 호수", nullable = true) SuspensionReasonClause reasonClause,
+            LocalDateTime noticedAt,
+            LocalDateTime withdrawnAt,
+            @Schema(description = "철회 설명 — 운영자가 양쪽에 전달하는 글", nullable = true) String withdrawReason
+    ) {
+    }
+
     public record Closure(
             @Schema(description = "COMPLETED(기간 종료) · EARLY_CLOSED(조기 마감) · SUSPENDED(중단)", example = "COMPLETED")
             GroupBuyCloseType closeType,
@@ -373,7 +393,8 @@ public record CreatorGroupBuyDetailResponse(
             @Schema(description = "긴급(EMERGENCY) 사유 — CONSUMER_HARM(소비자 위해 방지) · AUTHORITY_ORDER(행정·사법기관의 명령) · "
                     + "DAMAGE_SURGE(피해 급증 우려)", nullable = true)
             EmergencySuspensionReason emergencyReason,
-            @Schema(description = "통지 본문") String body
+            @Schema(description = "통지 본문") String body,
+            @Schema(description = "집행 사유 — 운영자가 양쪽에 전달하는 글(사전 통지 집행만)", nullable = true) String executionNote
     ) {
     }
 

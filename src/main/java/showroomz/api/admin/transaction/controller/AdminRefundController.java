@@ -18,10 +18,13 @@ import showroomz.api.admin.transaction.service.AdminRefundService;
 import showroomz.api.app.auth.entity.UserPrincipal;
 import showroomz.global.dto.PageResponse;
 import showroomz.global.dto.PagingRequest;
+import showroomz.global.privacy.PrivacyAccess;
+import showroomz.global.privacy.PrivacyTarget;
 
 @RestController
 @RequestMapping("/v1/admin/refunds")
 @RequiredArgsConstructor
+@PrivacyAccess(value = PrivacyTarget.REFUND, id = "refundTaskId")
 public class AdminRefundController implements AdminRefundControllerDocs {
 
     private final AdminRefundService refundService;

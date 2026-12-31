@@ -318,6 +318,9 @@ class AdminBrandWithdrawalIntegrationTest extends AdminBrandTestSupport {
                 purged.getBusinessLicenseImageUrl(), purged.getMailOrderRegImageUrl(), purged.getMailOrderRegNumber(),
                 purged.getBankName(), purged.getAccountHolder(), purged.getAccountNumber(), purged.getBankbookImageUrl()))
                 .containsOnlyNulls();
+        // 사업자 · 정산 정보는 분리 보관소에 있다(AF-1) — 응답에는 값 없이 보관 기한만.
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM withdrawn_member_archive WHERE member_type = 'BRAND' AND member_id = ? "
+                + "AND payload_enc IS NOT NULL", Long.class, owner.marketId())).isEqualTo(1L);
         assertThat(purged.getCreatedAt()).isEqualTo(createdAt);
         assertThat(purged.getLastLoginAt()).isNotNull();
         assertThat(purged.getPgPartnerId()).isEqualTo("pg-partner-1");

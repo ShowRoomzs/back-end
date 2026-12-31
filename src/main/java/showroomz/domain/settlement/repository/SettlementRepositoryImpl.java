@@ -225,7 +225,7 @@ public class SettlementRepositoryImpl implements SettlementRepositoryCustom {
     }
 
     /**
-     * 「일정」 열 = 상태별 다음 날짜(7-1) — 확인 마감 · 합의 기한 · 지급 예정일 · 지급 완료 · 분배 실패 시각. 같은 식으로 정렬한다.
+     * 「일정」 열 = 상태별 다음 날짜(7-1) — 확인 마감 · 합의 기한 · 지급 예정일 · 지급 완료 · 지급 실패 시각. 같은 식으로 정렬한다.
      */
     private static OrderSpecifier<?>[] adminOrder(SettlementAdminSort sort) {
         QSettlementAdjustment adjustment = new QSettlementAdjustment("orderAdjustment");

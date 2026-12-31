@@ -160,7 +160,9 @@ public class SellerClaimQueryService {
         }
         return new SellerClaimSummaryResponse(
                 new SellerClaimSummaryResponse.Kpi(tabCounts.get(ClaimTab.COLLECT_WAIT.name()),
-                        tabCounts.get(ClaimTab.INSPECTION.name()), tabCounts.get(ClaimTab.RESHIP.name()),
+                        tabCounts.get(ClaimTab.INSPECTION.name()),
+                        byStatus.getOrDefault(ClaimStatus.ARRIVED, 0L), byStatus.getOrDefault(ClaimStatus.RECEIVED, 0L),
+                        tabCounts.get(ClaimTab.RESHIP.name()),
                         claimRepository.countOverdue(marketId, LocalDateTime.now())),
                 tabCounts, typeCounts);
     }

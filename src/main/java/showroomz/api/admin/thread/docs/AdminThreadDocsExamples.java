@@ -278,7 +278,7 @@ final class AdminThreadDocsExamples {
                 {
                   "messageId": 9013, "messageType": "TEXT", "senderType": "ADMIN",
                   "mine": true, "senderName": null, "operatorName": "김운영", "autoNotice": true,
-                  "content": "모두싸인에서 서명 안내를 다시 보내드렸습니다. 메일함(스팸함 포함)을 확인해 주세요.",
+                  "content": "서명 안내를 다시 보냈어요. 메일함(스팸함 포함)과 문자를 확인해 주세요.",
                   "attachments": [], "card": null, "createdAt": "2026-08-14T08:55:00"
                 },
                 {
@@ -446,7 +446,7 @@ final class AdminThreadDocsExamples {
               "notice": {
                 "messageId": 9013, "messageType": "TEXT", "senderType": "ADMIN",
                 "mine": true, "senderName": null, "operatorName": "김운영", "autoNotice": true,
-                "content": "모두싸인에서 서명 안내를 다시 보내드렸습니다. 메일함(스팸함 포함)을 확인해 주세요.",
+                "content": "서명 안내를 다시 보냈어요. 메일함(스팸함 포함)과 문자를 확인해 주세요.",
                 "attachments": [], "card": null, "createdAt": "2026-08-14T08:55:00"
               }
             }
@@ -472,7 +472,7 @@ final class AdminThreadDocsExamples {
               "notice": {
                 "messageId": 9013, "messageType": "TEXT", "senderType": "ADMIN",
                 "mine": true, "senderName": null, "operatorName": "김운영", "autoNotice": true,
-                "content": "모두싸인에서 서명 안내를 다시 보내드렸습니다. 메일함(스팸함 포함)을 확인해 주세요.",
+                "content": "서명 안내를 다시 보냈어요. 메일함(스팸함 포함)과 문자를 확인해 주세요.",
                 "attachments": [], "card": null, "createdAt": "2026-08-14T08:55:00"
               }
             }

@@ -183,6 +183,11 @@ public class GroupBuyPost extends BaseTimeEntity {
         return hiddenAt != null && (unhiddenAt == null || unhiddenAt.isBefore(hiddenAt));
     }
 
+    /** 노출 중지 뒤 고쳐 운영자 확인을 기다리는가(1226 AG-7) — 최신 판본이 숨긴 판본보다 뒤다. */
+    public boolean isFixPending(Integer latestRevisionNo) {
+        return isHidden() && latestRevisionNo != null && latestRevisionNo > (hiddenRevisionNo == null ? 0 : hiddenRevisionNo);
+    }
+
     public boolean isApproved() {
         return reviewStatus == GroupBuyPostReviewStatus.APPROVED;
     }
