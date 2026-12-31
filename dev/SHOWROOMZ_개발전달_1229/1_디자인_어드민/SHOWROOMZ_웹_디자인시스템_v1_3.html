@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>SHOWROOMZ 웹 디자인시스템 v1.3 (어드민)</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css">
+<style>
+/* ══════════════════════════════════════════════════════════════════
+   SHOWROOMZ 웹 디자인시스템 v1.3 : 어드민
+   이 <style> 블록의 ① ~ ⑩이 화면 공통 스타일이다. 클래스 이름은 실제 화면과 같다.
+   새 ui-admin-*.html은 ① ~ ⑩과 아래 sz-shell 블록을 통째로 복사한 뒤 화면 전용 CSS만 덧붙인다.
+   ══════════════════════════════════════════════════════════════════ */
+
+/* ── ① 토큰 ── */
+:root{
+  --n-50:#FAFAFB; --n-100:#F1F2F4; --n-200:#E4E5E9; --n-300:#C7C9D1;
+  --n-400:#A8ACB4; --n-500:#7B7F89; --n-600:#5B5F68; --n-700:#3A3D45; --n-900:#1A1B1F;
+  --accent-50:#EEF1FC; --accent-100:#DCE2F8; --accent-500:#3B5BDB; --accent-600:#2E48B0;
+  --info-bg:#E9EAF6; --info-text:#3B5BDB;
+  --success-bg:#E4F1EA; --success-text:#1F7A54;
+  --warning-bg:#F3E7D2; --warning-text:#8F6620;
+  --danger-bg:#FBE6E6; --danger-text:#B23434;
+  --neutral-bg:#F1F2F4; --neutral-text:#5B5F68;
+  --fs-h1:20px; --fs-h2:16px; --fs-h3:13px; --fs-body:13px; --fs-caption:12px; --fs-micro:11px;
+  --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:20px; --sp-6:24px;
+  --r-sm:6px; --r-md:8px; --r-pill:10px;
+  --shadow-popover:0 8px 24px rgba(26,27,31,0.12), 0 2px 6px rgba(26,27,31,0.08);
+  --logo-dark:#1A1B1F;
+  --adm-sidebar-w:240px; --adm-topbar-h:56px; --adm-pad:24px;
+}
+*{box-sizing:border-box;}
+body{font-family:'Pretendard',-apple-system,BlinkMacSystemFont,'Malgun Gothic','맑은 고딕',sans-serif;
+  margin:0;padding:32px;background:var(--n-200);color:var(--n-900);font-size:var(--fs-body);line-height:1.6;}
+[hidden]{display:none!important;}
+
+/* ── ② 시안 파일 골격 ── */
+.doc-head{max-width:1440px;margin:0 auto 24px;}
+.doc-head h1{font-size:var(--fs-h1);font-weight:600;margin:0 0 4px;}
+.doc-head .meta{font-size:var(--fs-caption);color:var(--n-600);margin:0;}
+.rule{font-size:var(--fs-micro);color:var(--n-600);background:#fff;border:1px solid var(--n-300);border-radius:var(--r-sm);padding:10px 12px;line-height:1.8;}
+.doc-head .rule{margin-top:12px;} .rule b{color:var(--n-900);} .rule code{font-family:ui-monospace,monospace;background:var(--n-100);padding:1px 5px;border-radius:4px;}
+.state{max-width:1440px;margin:0 auto 32px;}
+.state-bar{display:flex;align-items:center;gap:8px;padding:0 0 8px;flex-wrap:wrap;}
+.state-id{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 5px;background:var(--n-900);color:#fff;border-radius:var(--r-sm);font-size:var(--fs-micro);font-weight:600;}
+.state-label{font-size:var(--fs-h3);font-weight:600;} .state-spec{font-size:var(--fs-micro);color:var(--n-600);} .state-spec b{color:var(--n-900);}
+.stage{position:relative;width:1440px;height:1024px;background:var(--n-50);border:1px solid var(--n-300);border-radius:var(--r-md);overflow:hidden;}
+
+/* ── ③ 셸(왼쪽 메뉴 안쪽과 운영자 메뉴는 sz-shell) ── */
+.side{position:absolute;left:0;top:0;bottom:0;width:var(--adm-sidebar-w);background:var(--n-100);border-right:1px solid var(--n-200);display:flex;flex-direction:column;}
+.side-brand{height:var(--adm-topbar-h);display:flex;align-items:center;gap:8px;padding:0 var(--sp-4);border-bottom:1px solid var(--n-200);flex-shrink:0;}
+.side-brand .sfx{font-size:var(--fs-micro);color:var(--n-500);font-weight:500;border-left:1px solid var(--n-300);padding-left:8px;margin-left:2px;white-space:nowrap;flex-shrink:0;}
+.top{position:absolute;left:var(--adm-sidebar-w);right:0;top:0;height:var(--adm-topbar-h);background:#fff;border-bottom:1px solid var(--n-200);display:flex;align-items:center;justify-content:space-between;padding:0 var(--adm-pad);}
+.main{position:absolute;left:var(--adm-sidebar-w);right:0;top:var(--adm-topbar-h);bottom:0;overflow-y:auto;padding:var(--adm-pad);}
+
+/* ── ④ 제목 줄 ── */
+.ti0{display:flex;align-items:center;justify-content:space-between;height:32px;margin-bottom:14px;}
+.ti0>b,.ti0 h2{margin:0;font-size:20px;line-height:32px;font-weight:600;letter-spacing:-.01em;}
+.ti0 .r{display:flex;gap:8px;align-items:center;}
+.ti0 .l{display:flex;align-items:center;gap:12px;} .ti0 .l small{font-size:13px;color:var(--n-600);}
+.bk{flex:none;width:36px;height:36px;display:grid;place-items:center;border:1px solid var(--n-300);border-radius:8px;background:#fff;color:var(--n-700);cursor:pointer;padding:0;}
+.bk:hover{background:var(--n-100);border-color:var(--n-400);color:var(--n-900);} .bk svg{width:18px;height:18px;display:block;}
+.stpx{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--n-500);} .stpx b{font-weight:600;color:var(--accent-600);} .stpx b.z{color:var(--n-900);} .stpx .d{color:var(--n-700);} .stpx i{font-style:normal;color:var(--n-400);}
+
+/* ── ⑤ 버튼 · 입력 ── */
+.bt{display:inline-flex;align-items:center;justify-content:center;height:34px;padding:0 14px;border:1px solid var(--n-300);border-radius:6px;background:#fff;color:var(--n-900);font-family:inherit;font-size:13px;font-weight:500;white-space:nowrap;cursor:pointer;}
+.bt:hover{background:var(--n-50);}
+.bt.p{background:var(--accent-500);border-color:var(--accent-500);color:#fff;} .bt.p:hover{background:var(--accent-600);}
+.bt.r0{background:var(--danger-text);border-color:var(--danger-text);color:#fff;} .bt.r0:hover{filter:brightness(.92);}
+.bt.s{height:28px;padding:0 10px;font-size:12px;}
+.bt[disabled]{background:var(--n-100);border-color:var(--n-200);color:var(--n-500);cursor:default;filter:none;}
+.lk{border:0;background:none;padding:0;font:inherit;color:var(--accent-600);cursor:pointer;} .lk:hover{text-decoration:underline;text-underline-offset:3px;}
+.ip{height:34px;padding:0 10px;border:1px solid var(--n-300);border-radius:6px;background:#fff;color:var(--n-900);font-family:inherit;font-size:13px;outline:0;} .ti0 .ip{width:360px;}
+.ip::placeholder,.mta::placeholder{color:var(--n-500);} .ip:focus,.msel:focus,.mta:focus{outline:0;border-color:var(--accent-500);}
+.srt{height:28px;padding:0 6px;border:0;border-radius:6px;background:none;font-family:inherit;font-size:12px;color:var(--n-700);field-sizing:content;cursor:pointer;} .srt:hover{background:var(--n-100);}
+.mlabel{display:flex;align-items:center;font-size:12px;font-weight:500;line-height:20px;color:var(--n-600);margin:16px 0 4px;} .mlabel .req{color:var(--danger-text);margin-left:2px;} .mlabel .opt{color:var(--n-500);margin-left:4px;font-weight:400;} .mlabel .ct1{margin-left:auto;font-weight:400;}
+.msel{width:100%;height:32px;padding:0 32px 0 10px;border:1px solid var(--n-300);border-radius:6px;font-family:inherit;font-size:13px;color:var(--n-900);cursor:pointer;appearance:none;-webkit-appearance:none;
+  background:#fff url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6' fill='none'%3E%3Cpath d='M1 1L5 5L9 1' stroke='%235B5F68' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 11px center;} .msel:hover{border-color:var(--n-400);}
+.mta{display:block;width:100%;min-height:88px;padding:7px 10px 6px;border:1px solid var(--n-300);border-radius:6px;background:#fff;font-family:inherit;font-size:13px;line-height:1.6;color:var(--n-900);resize:vertical;}
+.mhint{font-size:11px;color:var(--n-500);margin:6px 0 0;} .merr{font-size:11px;color:var(--danger-text);margin:6px 0 0;}
+:is(.bt,.lk,.bk,.cp0):focus-visible{outline:2px solid var(--accent-500);outline-offset:2px;}
+
+/* ── ⑥ 글자 줄(목록 맨 위) ── */
+.tb0{flex:none;display:flex;align-items:center;gap:4px;height:46px;padding:0 12px;border-bottom:1px solid var(--n-200);font-size:13px;}
+.tb0 [role=tab]{height:28px;padding:0 8px;border:0;border-radius:6px;background:none;font:inherit;line-height:28px;color:var(--n-600);white-space:nowrap;cursor:pointer;}
+.tb0 [role=tab] b{margin-left:4px;font-weight:600;color:var(--n-900);font-variant-numeric:tabular-nums;} .tb0 [role=tab] b.red{color:var(--danger-text);}
+.tb0 [role=tab]:hover{background:var(--n-100);} .tb0 .on,.tb0 .on b{color:var(--accent-600);font-weight:600;} .tb0 .srt:first-of-type{margin-left:auto;}
+.tb0 [role=tab]:focus-visible,.srt:focus-visible{outline:2px solid var(--accent-500);outline-offset:-2px;}
+
+/* ── ⑦ 판(본문 칸)과 나누기 ── */
+.pn{width:1150px;height:850px;background:#fff;border:1px solid var(--n-200);border-radius:8px;overflow:hidden;display:grid;}
+.pn.t1{display:flex;flex-direction:column;}                         /* 표 하나 */
+.pn.m1{grid-template-columns:minmax(0,1fr) 360px;}                  /* 표 + 요약 */
+.pn.v3{grid-template-columns:320px minmax(0,1fr) 360px;}            /* 목록 + 내용 + 확인할 것 */
+.pn.f2{grid-template-columns:520px minmax(0,1fr);}                  /* 공지 · FAQ */
+.pn.d1{grid-template-columns:minmax(0,1fr) 400px;}                  /* 상세 */
+.pn>*+*{border-left:1px solid var(--n-200);} .pn.t1>*{border-left:0;}
+.tl0,.ls,.sd{display:flex;flex-direction:column;min-width:0;min-height:0;}
+.ls .sc,.tw{flex:1;min-height:0;overflow-y:auto;}
+.li0{padding:12px 20px;border-bottom:1px solid var(--n-200);cursor:pointer;} .li0:hover{background:var(--n-50);} .li0.on{background:var(--accent-50);}
+.li0 p{margin:0;display:flex;justify-content:space-between;gap:8px;font-size:13px;line-height:20px;} .li0 p b{font-weight:600;} .li0 p+p{font-size:12px;color:var(--n-600);} .li0 p:first-child span{font-size:12px;}
+
+/* ── ⑧ 표 · 쪽 번호 · 빈 목록 ── */
+.mt{width:100%;border-collapse:collapse;table-layout:fixed;}
+.mt th{position:sticky;top:0;height:36px;padding:0 10px;background:var(--n-50);border-bottom:1px solid var(--n-200);font-size:12px;font-weight:500;color:var(--n-600);text-align:left;white-space:nowrap;}
+.mt td{height:48px;padding:0 10px;border-bottom:1px solid var(--n-100);font-size:12px;color:var(--n-900);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums;}
+.mt :is(th,td):first-child{padding-left:20px;} .mt :is(th,td):last-child{padding-right:20px;} .mt .r{text-align:right;} .mt td b{font-weight:600;}
+.mt tbody tr{cursor:pointer;} .mt tbody tr:hover td{background:var(--n-50);} .mt tbody tr.on td{background:var(--accent-50);} .mt tr.on td:first-child b{color:var(--accent-600);}
+.mt tbody tr:focus-visible,.li0:focus-visible{outline:2px solid var(--accent-500);outline-offset:-2px;}
+.mt mark{background:none;color:var(--accent-600);}
+.s-a{color:var(--n-600);font-weight:400;} .s-w{color:var(--warning-text);font-weight:600;} .s-o{color:var(--danger-text);font-weight:600;}
+.pg{flex:none;display:flex;justify-content:center;align-items:center;height:48px;border-top:1px solid var(--n-200);} .pg nav{display:flex;gap:4px;}
+.pg button{min-width:28px;height:28px;padding:0 6px;border:0;border-radius:6px;background:none;font:inherit;color:var(--n-900);cursor:pointer;} .pg button:hover:not(:disabled):not(.on){background:var(--n-100);} .pg button.on{font-weight:600;color:var(--accent-600);background:var(--accent-50);} .pg button:disabled{color:var(--n-400);cursor:default;}
+.em0{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;font-size:13px;color:var(--n-600);} .em0 b{font-size:15px;font-weight:600;color:var(--n-900);}
+
+/* ── ⑨ 오른쪽 칸 · 상세 ── */
+.hd{padding:14px 20px;border-bottom:1px solid var(--n-200);} .hd .t{display:flex;align-items:center;justify-content:space-between;} .hd .t b{font-size:17px;line-height:27px;font-weight:600;} .hd p{margin:2px 0 0;font-size:12px;line-height:18px;color:var(--n-600);}
+.bd{flex:1;min-height:0;overflow-y:auto;padding:4px 20px 20px;} .bd section{padding:12px 0 14px;} .bd section+section{border-top:1px solid var(--n-200);}
+.bd h4{display:flex;align-items:center;justify-content:space-between;margin:0 0 4px;font-size:13px;line-height:24px;font-weight:600;} .bd h4 .lk{font-weight:400;font-size:12px;}
+.onw{margin:0 0 6px;font-size:16px;line-height:24px;font-weight:600;word-break:keep-all;}
+.kv0{display:grid;grid-template-columns:92px minmax(0,1fr);gap:0 12px;margin:0;font-size:13px;line-height:20px;} .kv0>*{margin:0;padding:4px 0;word-break:keep-all;} .kv0 dt{color:var(--n-600);} .d1 .sd .kv0{grid-template-columns:116px minmax(0,1fr);}
+.hs p{margin:0 0 6px;display:flex;justify-content:space-between;gap:10px;font-size:13px;line-height:20px;} .hs p span{flex:none;font-size:12px;color:var(--n-600);font-variant-numeric:tabular-nums;}
+.mm p{margin:0 0 8px;font-size:13px;line-height:20px;color:var(--n-700);word-break:keep-all;} .mm p small{display:block;font-size:12px;color:var(--n-600);}
+.cp0{border:0;background:none;padding:0 4px;margin-left:4px;font:inherit;font-size:12px;color:var(--accent-600);cursor:pointer;} .cp0:hover{text-decoration:underline;text-underline-offset:3px;}
+.oal{margin-top:6px;border:1px solid var(--n-300);border-radius:8px;overflow:hidden;} .oal button{display:grid;grid-template-columns:132px minmax(0,1fr) 8px;align-items:center;width:100%;height:44px;padding:0 14px 0 12px;border:0;background:#fff;font:inherit;text-align:left;color:var(--n-900);cursor:pointer;} .oal button+button{border-top:1px solid var(--n-200);} .oal button:hover{background:var(--n-50);} .oal button:focus-visible{outline:2px solid var(--accent-500);outline-offset:-2px;} .oal b{font-weight:600;} .oal span{color:var(--n-600);} .oal i{width:7px;height:7px;border:solid var(--n-500);border-width:1.5px 1.5px 0 0;transform:rotate(45deg);}
+.cqt{margin:4px 0 0;padding:12px 14px;border:1px solid var(--n-200);border-radius:6px;background:var(--n-50);font-size:14px;line-height:22px;word-break:keep-all;}
+.odl{min-width:0;min-height:0;overflow-y:auto;padding:0 24px 24px;} .odl>section{padding:18px 0 20px;} .odl>section+section{border-top:1px solid var(--n-200);} .odl h5{margin:0 0 6px;font-size:13px;line-height:20px;font-weight:600;} .odl .kv0{grid-template-columns:128px minmax(0,1fr);}
+.ac{flex:none;display:flex;align-items:center;justify-content:flex-end;gap:8px;height:60px;padding:0 20px;border-top:1px solid var(--n-200);} .ac .bt{min-width:92px;} .ac .lf0{margin-right:auto;}
+
+/* ── ⑩ 확인 창 ── */
+.overlay{position:absolute;inset:0;z-index:10;background:rgba(26,27,31,.4);display:flex;align-items:center;justify-content:center;}
+.modal{width:520px;background:#fff;border-radius:8px;box-shadow:var(--shadow-popover);overflow:hidden;}
+.modal-h{display:flex;align-items:center;justify-content:space-between;padding:14px 20px;border-bottom:1px solid var(--n-200);font-size:13px;font-weight:600;}
+.modal-x{border:0;background:none;padding:0;width:20px;height:20px;display:grid;place-items:center;color:var(--n-500);cursor:pointer;} .modal-x:hover{color:var(--n-900);} .modal-x svg{width:14px;height:14px;}
+.modal-b{padding:20px;font-size:12px;line-height:1.7;color:var(--n-700);} .modal-b b{color:var(--n-900);font-weight:600;}
+.modal-f{display:flex;justify-content:flex-end;gap:8px;padding:12px 20px;border-top:1px solid var(--n-200);}
+.mwarn{margin-top:12px;padding:10px 12px;border-radius:6px;background:var(--danger-bg);font-size:11px;line-height:1.6;font-weight:500;color:var(--danger-text);} .mwarn.i{background:var(--n-100);color:var(--n-700);}
+
+/* ══════════════════════════════════════════════════════════════════
+   아래는 이 시트에서만 쓴다. 화면 파일로 복사하지 않는다.
+   ══════════════════════════════════════════════════════════════════ */
+.ds{max-width:1440px;margin:0 auto;}
+.ds-sec{background:#fff;border:1px solid var(--n-300);border-radius:var(--r-md);padding:20px 24px 24px;margin-bottom:20px;}
+.ds-h{font-size:var(--fs-h2);font-weight:600;margin:0 0 2px;display:flex;align-items:baseline;gap:8px;} .ds-h span{font-size:var(--fs-micro);color:var(--n-500);font-weight:400;}
+.ds-d{font-size:var(--fs-caption);color:var(--n-600);margin:0 0 16px;}
+.ds-sub{font-size:var(--fs-h3);font-weight:600;margin:22px 0 8px;padding-top:16px;border-top:1px solid var(--n-200);} .ds-d+.ds-sub,.ds-h+.ds-sub{border-top:0;padding-top:0;margin-top:14px;} .ds-sub span{font-weight:400;font-size:var(--fs-caption);color:var(--n-600);}
+.ds-h+:is(.ds-tb,.ds-two){margin-top:14px;} .ds-demo+.ds-tb{margin-top:12px;} .ds-tb+.ds-d,.ds-two+.ds-d{margin:14px 0 0;}
+.ds-row{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;}
+.ds-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;}
+.sw{border:1px solid var(--n-200);border-radius:var(--r-sm);overflow:hidden;} .sw-c{height:44px;} .sw-m{padding:7px 9px;font-size:var(--fs-micro);line-height:1.5;color:var(--n-600);} .sw-m b{display:block;color:var(--n-900);font-family:ui-monospace,monospace;font-weight:600;}
+.ds-tb{width:100%;border-collapse:collapse;font-size:var(--fs-caption);} .ds-tb th{text-align:left;background:var(--n-50);color:var(--n-600);font-size:var(--fs-micro);font-weight:500;padding:8px 12px;border:1px solid var(--n-200);white-space:nowrap;} .ds-tb td{padding:9px 12px;border:1px solid var(--n-200);vertical-align:top;}
+.ds-tb code,.ds-d code{font-family:ui-monospace,monospace;font-size:var(--fs-micro);background:var(--n-100);padding:1px 5px;border-radius:4px;color:var(--n-700);}
+.ds-tb td>small{display:block;font-size:var(--fs-micro);color:var(--n-500);}
+.ds-demo{background:var(--n-50);border:1px solid var(--n-200);border-radius:var(--r-sm);padding:18px;}
+.ds-cap{font-size:var(--fs-micro);color:var(--n-500);font-family:ui-monospace,monospace;margin:0 0 6px;}
+.ds-two{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start;}
+
+.ds-shell{position:relative;height:985px;border:1px solid var(--n-200);border-radius:var(--r-sm);overflow:hidden;background:var(--n-50);}
+.ds-shell .pn{width:auto;height:auto;}
+.ds-w{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;}
+.ds-n{margin:4px 0 0;font-size:var(--fs-micro);color:var(--n-600);}
+</style>
+<style id="sz-shell">
+/* 어드민 공통(결정 7-56) : 왼쪽 메뉴 · 운영자 메뉴 · 토스트 */
+.sznav{flex:1;overflow-y:auto;padding:6px 8px 12px;}
+.sznav h6{margin:8px 2px 0;padding:10px 8px 4px;border-top:1px solid var(--n-300);font-size:12px;line-height:18px;font-weight:600;color:var(--n-900);}
+
+.sznav a{display:flex;align-items:center;gap:10px;height:28px;padding:0 10px 0 20px;border-radius:6px;font-size:13px;line-height:28px;color:var(--n-600);cursor:pointer;text-decoration:none;}
+.sznav a:first-child{padding-left:10px;font-weight:600;color:var(--n-900);}
+.sznav a span{flex:1;}
+.sznav a i{font-style:normal;font-size:12px;font-weight:500;color:var(--n-600);}
+.sznav a i.red{min-width:18px;height:18px;line-height:18px;text-align:center;padding:0 5px;border-radius:9px;background:var(--danger-text);color:#fff;font-size:11px;font-weight:600;margin-right:-5px;}
+.sznav a:hover{background:var(--n-200);}
+.sznav a:focus-visible,.szopb:focus-visible,.szopm button:focus-visible,.sztst button:focus-visible{outline:2px solid var(--accent-500);outline-offset:-2px;}
+.sznav a.on,.sznav a.on:first-child{background:var(--accent-500);color:#fff;}
+.sznav a.on{font-weight:500;}
+.sznav a.on i{color:#fff;} .sznav a.on i.red{background:#fff;color:var(--accent-600);}
+.szopw{position:relative;margin-right:-8px;}
+.szopb{display:flex;align-items:center;gap:8px;height:36px;padding:0 8px;border:0;border-radius:6px;background:none;font:500 13px/1 inherit;font-family:inherit;color:var(--n-900);cursor:pointer;}
+.szopb:hover,.szopb[aria-expanded=true]{background:var(--n-100);}
+.szopb span{width:26px;height:26px;border-radius:50%;background:var(--n-200);color:var(--n-600);font-size:11px;font-weight:600;display:flex;align-items:center;justify-content:center;flex-shrink:0;} .szopb svg{width:12px;height:12px;color:var(--n-500);} .szopb[aria-expanded=true] svg{transform:rotate(180deg);}
+.szopm{position:absolute;right:0;top:42px;width:232px;background:#fff;border:1px solid var(--n-200);border-radius:8px;box-shadow:var(--shadow-popover);z-index:30;padding:6px;}
+.szopm[hidden]{display:none;}
+.szopm .wh{padding:10px 10px 12px;border-bottom:1px solid var(--n-200);margin-bottom:6px;font-size:12px;line-height:18px;color:var(--n-600);}
+.szopm .wh b{display:block;font-size:14px;line-height:20px;font-weight:600;color:var(--n-900);margin-bottom:2px;} .szopm .wh b small{font-size:12px;font-weight:400;color:var(--n-600);margin-left:6px;}
+.szopm button{display:block;width:100%;height:34px;padding:0 10px;border:0;border-radius:6px;background:none;text-align:left;font-family:inherit;font-size:13px;color:var(--n-900);cursor:pointer;}
+.szopm button:hover{background:var(--n-100);}
+.sztsw{position:absolute;top:72px;right:24px;width:360px;display:flex;flex-direction:column;gap:8px;z-index:20;}
+.sztst{display:flex;align-items:flex-start;gap:10px;background:#fff;border:1px solid var(--n-200);border-radius:8px;box-shadow:0 4px 16px rgba(26,27,31,.1);padding:12px 10px 12px 14px;font-size:13px;line-height:20px;color:var(--n-900);}
+.sztst>svg{width:18px;height:18px;flex-shrink:0;margin-top:1px;}
+.sztst .tx{flex:1;min-width:0;font-weight:500;word-break:keep-all;} .sztst .tx small{display:block;font-size:12px;line-height:18px;font-weight:400;color:var(--n-600);margin-top:2px;}
+.sztst .go{border:0;background:none;padding:0 4px;height:20px;font-family:inherit;font-size:13px;font-weight:500;line-height:20px;color:var(--accent-600);cursor:pointer;white-space:nowrap;border-radius:4px;} .sztst .go:hover{text-decoration:underline;text-underline-offset:2px;}
+.sztst .cx{border:0;background:none;width:20px;height:20px;padding:4px;color:var(--n-500);cursor:pointer;border-radius:4px;flex-shrink:0;} .sztst .cx:hover{background:var(--n-100);color:var(--n-900);} .sztst .cx svg{display:block;width:12px;height:12px;}
+.sztst .sp{animation:tsp .9s linear infinite;transform-origin:50% 50%;} @keyframes tsp{to{transform:rotate(360deg)}} @media (prefers-reduced-motion:reduce){.sztst .sp{animation:none}}
+.sznav a i:empty{display:none;}
+</style>
+<script id="sz-shell-js">(function(){
+var I={"ok": "<svg viewBox=\"0 0 18 18\" aria-hidden=\"true\"><circle cx=\"9\" cy=\"9\" r=\"9\" fill=\"var(--success-text)\"/><path d=\"m5.4 9.3 2.4 2.4 4.8-5\" fill=\"none\" stroke=\"#fff\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>", "er": "<svg viewBox=\"0 0 18 18\" aria-hidden=\"true\"><circle cx=\"9\" cy=\"9\" r=\"9\" fill=\"var(--danger-text)\"/><path d=\"M9 4.8v4.9M9 12.7v.1\" fill=\"none\" stroke=\"#fff\" stroke-width=\"1.9\" stroke-linecap=\"round\"/></svg>", "in": "<svg viewBox=\"0 0 18 18\" aria-hidden=\"true\"><circle cx=\"9\" cy=\"9\" r=\"9\" fill=\"var(--n-500)\"/><path d=\"M9 8.3v4.6M9 5.3v.1\" fill=\"none\" stroke=\"#fff\" stroke-width=\"1.9\" stroke-linecap=\"round\"/></svg>", "ld": "<svg class=\"sp\" viewBox=\"0 0 18 18\" aria-hidden=\"true\"><circle cx=\"9\" cy=\"9\" r=\"7.5\" fill=\"none\" stroke=\"var(--n-200)\" stroke-width=\"2.4\"/><path d=\"M9 1.5A7.5 7.5 0 0 1 16.5 9\" fill=\"none\" stroke=\"var(--accent-500)\" stroke-width=\"2.4\" stroke-linecap=\"round\"/></svg>"},CX="<button type=\"button\" class=\"cx\" aria-label=\"닫기\"><svg viewBox=\"0 0 12 12\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"m2 2 8 8M10 2l-8 8\"/></svg></button>";
+/* 토스트: szToast(화면, 문구, 종류, 설명, 버튼 이름, 눌렀을 때). 종류 ok 완료 · in 안내 · er 실패 · ld 진행 중 */
+window.szToast=function(stage,t,k,d,b,fn,at){
+  if(!/[.?!]$/.test(t))t+='.';
+  k=k||(/먼저/.test(t)?'in':/주세요|못했습니다/.test(t)?'er':'ok');
+  var w=stage.querySelector('.sztsw');if(!w){w=document.createElement('div');w.className='sztsw';stage.appendChild(w);}
+  var o=document.createElement('div'),x;o.className='sztst';o.dataset.k=k;o.setAttribute('role',k=='er'?'alert':'status');
+  o.innerHTML=I[k]+'<div class="tx"></div>'+(b?'<button type="button" class="go"></button>':'')+(k=='ld'?'':CX);
+  x=o.querySelector('.tx');x.textContent=t;if(d){var s=document.createElement('small');s.textContent=d;x.appendChild(s);}
+  if(b){o.querySelector('.go').textContent=b;o.querySelector('.go').onclick=function(){if(fn)fn();};}
+  [].slice.call(w.children).forEach(function(y){if(y!==at&&y.dataset.k==k&&y.querySelector('.tx').textContent==x.textContent)y.remove();});
+  if(at&&at.isConnected)at.replaceWith(o);else w.insertBefore(o,w.firstChild);
+  for(var a=[].slice.call(w.children);a.length>3;a=[].slice.call(w.children)){(a.slice().reverse().filter(function(y){return y.dataset.k=='ok'||y.dataset.k=='in';})[0]||a[a.length-1]).remove();}
+  if(k=='ok'||k=='in'){var ms=b?6000:4000,go=function(){o._t=setTimeout(function(){o.remove();},ms);};go();o.onmouseenter=o.onfocusin=function(){clearTimeout(o._t);};o.onmouseleave=go;}
+  return o;};
+/* 처리한 뒤 왼쪽 메뉴 숫자를 바꾼다 */
+window.szCount=function(stage,m,n){var a=stage.querySelector('.sznav a[data-m="'+m+'"]');if(a)a.querySelector('i').textContent=n||'';};
+function shut(){[].forEach.call(document.querySelectorAll('.szopb[aria-expanded=true]'),function(b){if(!b.closest('[data-keep]')){b.setAttribute('aria-expanded','false');b.nextElementSibling.hidden=true;}});}
+function out(stage){var o=document.createElement('div');o.className='overlay';o.innerHTML='<div class="modal sm" role="dialog" aria-label="로그아웃"><div class="modal-h">로그아웃<span class="modal-x" role="button" tabindex="0" data-q>✕</span></div><div class="modal-b">쓰던 글이 저장되지 않았습니다. 로그아웃하면 사라집니다.</div><div class="modal-f"><button type="button" class="bt" data-q>취소</button><button type="button" class="bt p" data-q>로그아웃</button></div></div>';
+  o.addEventListener('click',function(e){if(e.target.closest('[data-q]'))o.remove();});stage.appendChild(o);o.querySelector('.bt').focus();}
+document.addEventListener('click',function(e){
+  var c=e.target.closest('.sztst .cx,.sztst .go');if(c){c.closest('.sztst').remove();return;}
+  var b=e.target.closest('.szopb');if(b){var o=b.getAttribute('aria-expanded')=='true';shut();b.setAttribute('aria-expanded',o?'false':'true');b.nextElementSibling.hidden=o;return;}
+  var l=e.target.closest('[data-lo]');
+  if(l){var st=l.closest('.stage'),w=[].some.call(st.querySelectorAll('textarea'),function(x){return x.offsetParent&&x.value.trim()&&x.value!=x.defaultValue;});shut();if(w)out(st);return;}
+  if(!e.target.closest('.szopm'))shut();});
+document.addEventListener('keydown',function(e){
+  var w=e.target.closest&&e.target.closest('.szopw');if(!w)return;var b=w.querySelector('.szopb'),m=b.nextElementSibling,i=[].slice.call(m.querySelectorAll('button')),n;
+  if(e.key=='Escape'){shut();b.focus();return;}
+  if(e.key!='ArrowDown'&&e.key!='ArrowUp')return;e.preventDefault();if(m.hidden)b.click();n=i.indexOf(document.activeElement);i[(n+(e.key=='ArrowDown'?1:n<0?0:-1)+i.length)%i.length].focus();});
+})();
+</script>
+</head>
+<body>
+
+<div class="doc-head">
+  <h1>SHOWROOMZ 웹 디자인시스템 v1.3 <span style="font-weight:400;color:var(--n-600);font-size:var(--fs-caption)">어드민 · SHOWROOMZ_웹_디자인시스템_v1_3.html</span></h1>
+  <p class="meta">어드민 화면의 색 · 글자 · 부품 · 규칙 · 기준 화면 1440 × 1024 · 다크모드 없음 · 2026.12.29</p>
+  <div class="rule">
+    <b>[v1.3]</b> 5 ~ 10장과 공통 스타일을 지금 화면에서 쓰는 부품과 값으로 모두 바꿨다. 쓰지 않는 배지 · 카드 · 예전 표와 상세는 뺐다. 14장 「통일 규칙」은 그대로다(대표 결정 7-56 · 7-57).<br>
+    <b>[쓰는 법]</b> 새 <code>ui-admin-번호-화면이름.html</code>은 이 파일의 스타일 ① ~ ⑩과 <code>sz-shell</code> 블록을 복사한 뒤 화면 전용 CSS만 덧붙인다. <code>.ds-*</code>는 이 시트에서만 쓴다.<br>
+    <b>[이미 있는 화면]</b> 화면 파일에는 고쳐 온 스타일이 겹쳐 있어, 값이 헷갈리면 이 파일의 값이 기준이다.
+  </div>
+</div>
+
+<div class="ds">
+
+<!-- 1장 -->
+<section class="ds-sec">
+<h2 class="ds-h">1. 색상 <span>블록 ①</span></h2>
+<p class="ds-d">강조색은 인디고 #3B5BDB 하나다. 로그인 · 가입 화면의 검정 버튼은 어드민에 쓰지 않는다.</p>
+<div class="ds-sub">회색 9단계</div>
+<div class="ds-grid"><div class="sw"><div class="sw-c" style="background:var(--n-50)"></div><div class="sw-m"><b>--n-50</b>#FAFAFB<br>화면 바탕 · 표 머리 줄 · 마우스 올린 줄</div></div><div class="sw"><div class="sw-c" style="background:var(--n-100)"></div><div class="sw-m"><b>--n-100</b>#F1F2F4<br>왼쪽 메뉴 바탕 · 마우스 올린 글자 버튼 · 못 누르는 버튼</div></div><div class="sw"><div class="sw-c" style="background:var(--n-200)"></div><div class="sw-m"><b>--n-200</b>#E4E5E9<br>칸 테두리 · 나누는 선</div></div><div class="sw"><div class="sw-c" style="background:var(--n-300)"></div><div class="sw-m"><b>--n-300</b>#C7C9D1<br>버튼 · 입력 칸 테두리</div></div><div class="sw"><div class="sw-c" style="background:var(--n-400)"></div><div class="sw-m"><b>--n-400</b>#A8ACB4<br>못 누르는 쪽 번호 · 단계 사이 화살표</div></div><div class="sw"><div class="sw-c" style="background:var(--n-500)"></div><div class="sw-m"><b>--n-500</b>#7B7F89<br>아직 안 온 단계 · 입력 안내 글</div></div><div class="sw"><div class="sw-c" style="background:var(--n-600)"></div><div class="sw-m"><b>--n-600</b>#5B5F68<br>보조 글자 · 이름 칸 · 표 머리</div></div><div class="sw"><div class="sw-c" style="background:var(--n-700)"></div><div class="sw-m"><b>--n-700</b>#3A3D45<br>정렬 선택 · 메모 글 · 창 본문</div></div><div class="sw"><div class="sw-c" style="background:var(--n-900)"></div><div class="sw-m"><b>--n-900</b>#1A1B1F<br>기본 글자</div></div></div>
+<div class="ds-sub">강조색 4단계</div>
+<div class="ds-grid"><div class="sw"><div class="sw-c" style="background:var(--accent-50)"></div><div class="sw-m"><b>--accent-50</b>#EEF1FC<br>고른 줄 · 지금 쪽 번호의 바탕</div></div><div class="sw"><div class="sw-c" style="background:var(--accent-100)"></div><div class="sw-m"><b>--accent-100</b>#DCE2F8<br>연한 강조 테두리</div></div><div class="sw"><div class="sw-c" style="background:var(--accent-500)"></div><div class="sw-m"><b>--accent-500</b>#3B5BDB<br>주 버튼 · 고른 메뉴 · 키보드 테두리</div></div><div class="sw"><div class="sw-c" style="background:var(--accent-600)"></div><div class="sw-m"><b>--accent-600</b>#2E48B0<br>누르는 글자 · 고른 이름 · 지금 단계</div></div></div>
+<div class="ds-sub">상태색 <span>바탕 / 글자. 어드민 목록과 상세는 글자색만 쓴다</span></div>
+<div class="ds-grid"><div class="sw"><div class="sw-c" style="background:var(--success-bg)"></div><div class="sw-m"><b>success</b>#E4F1EA / #1F7A54<br>승인 표시 · 완료 토스트</div></div><div class="sw"><div class="sw-c" style="background:var(--warning-bg)"></div><div class="sw-m"><b>warning</b>#F3E7D2 / #8F6620<br>오늘이나 다음 영업일까지인 기한</div></div><div class="sw"><div class="sw-c" style="background:var(--danger-bg)"></div><div class="sw-m"><b>danger</b>#FBE6E6 / #B23434<br>기한 지남 · 실패 · 멈추거나 반려하는 창 버튼</div></div><div class="sw"><div class="sw-c" style="background:var(--neutral-bg)"></div><div class="sw-m"><b>neutral</b>#F1F2F4 / #5B5F68<br>반려 표시</div></div><div class="sw"><div class="sw-c" style="background:var(--info-bg)"></div><div class="sw-m"><b>info</b>#E9EAF6 / #3B5BDB<br>파트너센터 · 쇼룸 스튜디오 배지와 맞추려고 남긴 값</div></div></div>
+</section>
+
+<!-- 2장 -->
+<section class="ds-sec">
+<h2 class="ds-h">2. 상태색 4원칙</h2>
+<p class="ds-d">세 서비스가 함께 쓰는 원칙이다. 어드민은 배지 대신 글자로 적으므로 대부분 기본 글자색이고, 색은 아래 경우에만 쓴다.</p>
+<table class="ds-tb"><thead><tr><th style=width:50px>원칙</th><th style=width:460px>내용</th><th>어드민에서</th></tr></thead><tbody><tr><td>1</td><td>운영자가 조치할 상태만 경고 · 위험색. 정상 진행과 대기는 정보 · 성공색</td><td>기한만 색을 바꾼다: 09.23까지 → <span class="s-w">오늘까지</span> → <span class="s-o">2일 지남</span>. 실패는 <span class="s-o">지급 실패</span></td></tr><tr><td>2</td><td>취소 · 종료 · 해지는 회색</td><td>빨강을 쓰지 않는다. <span class="s-a">탈퇴</span> · <span class="s-a">등록 취소</span>처럼 더 할 일이 없으면 회색, 나머지는 기본 글자색</td></tr><tr><td>3</td><td>하나의 뜻은 하나의 색</td><td>기한이 지난 것과 실패만 빨강. 같은 말은 어느 화면에서나 같은 색</td></tr><tr><td>4</td><td>기획 문서의 태그와 화면의 상태색은 별개</td><td>태그는 화면 밖 메모(<code>.rule</code>)에만 적는다</td></tr></tbody></table>
+</section>
+
+<!-- 3장 -->
+<section class="ds-sec">
+<h2 class="ds-h">3. 글자 크기 <span>Pretendard · 줄 높이는 본문 1.6</span></h2>
+<table class="ds-tb"><thead><tr><th style=width:60px>크기</th><th style=width:130px>굵기</th><th style=width:440px>쓰는 곳</th><th>예</th></tr></thead><tbody><tr><td>20</td><td>600</td><td>화면 제목 · 상세의 이름</td><td><span style="font-size:20px;font-weight:600">주문 관리</span></td></tr><tr><td>17</td><td>600</td><td>칸 위의 이름</td><td><span style="font-size:17px;font-weight:600">글로우랩</span></td></tr><tr><td>16</td><td>600</td><td>「지금」 제목 · 전화번호처럼 먼저 볼 값</td><td><span style="font-size:16px;font-weight:600">해지 요청</span></td></tr><tr><td>15</td><td>600</td><td>빈 목록 제목</td><td><span style="font-size:15px;font-weight:600">처리할 일이 없습니다</span></td></tr><tr><td>14</td><td>400</td><td>소비자 · 브랜드 · 인플루언서가 쓴 글</td><td><span style="font-size:14px">배송이 언제 되는지 궁금해요.</span></td></tr><tr><td>13</td><td>400 · 500 · 600</td><td><b>기본.</b> 글자 줄 · 소제목 · 정보 칸 · 버튼</td><td><span style="font-size:13px">사업자등록번호</span></td></tr><tr><td>12</td><td>400 · 500 · 600</td><td>표 · 보조 글 · 정렬 · 날짜</td><td><span style="font-size:12px">2026.09.18 14:20</span></td></tr><tr><td>11</td><td>400 · 500 · 600</td><td>창의 안내 상자 · 입력 칸 아래 도움말 · 메뉴의 빨간 숫자</td><td><span style="font-size:11px">최대 500자</span></td></tr></tbody></table>
+<p class="ds-d">숫자는 자릿수가 흔들리지 않게 <code>font-variant-numeric:tabular-nums</code>를 쓴다. 이보다 큰 글자(22 ~ 28)는 홈과 운영 지표, 브랜드 · 인플루언서 · 소비자 상세의 숫자 칸에만 있다.</p>
+</section>
+
+<!-- 4장 -->
+<section class="ds-sec">
+<h2 class="ds-h">4. 간격 · 모서리 · 그림자</h2>
+<div class="ds-two"><table class="ds-tb"><thead><tr><th style=width:90px>이름</th><th style=width:60px>값</th><th>쓰는 곳</th></tr></thead><tbody><tr><td><code>--sp-1</code></td><td>4</td><td>글자 줄의 이름 사이</td></tr><tr><td><code>--sp-2</code></td><td>8</td><td>버튼 사이</td></tr><tr><td><code>--sp-3</code></td><td>12</td><td>이름 칸과 값 사이 · 정보 묶음 위아래</td></tr><tr><td><code>--sp-4</code></td><td>16</td><td>창 안의 입력 칸 사이</td></tr><tr><td><code>--sp-5</code></td><td>20</td><td>칸 안쪽 좌우 · 표의 양 끝 · 창 안쪽</td></tr><tr><td><code>--sp-6</code></td><td>24</td><td>화면 안쪽 · 상세 왼쪽 칸 안쪽</td></tr></tbody></table><table class="ds-tb"><thead><tr><th style=width:140px>이름</th><th style=width:60px>값</th><th>쓰는 곳</th></tr></thead><tbody><tr><td><code>--r-sm</code></td><td>6</td><td>버튼 · 입력 칸 · 글자 줄의 이름 · 안내 상자</td></tr><tr><td><code>--r-md</code></td><td>8</td><td>본문 칸 · 창 · 토스트 · ← 버튼</td></tr><tr><td><code>--r-pill</code></td><td>10</td><td>승인 · 반려 표시</td></tr><tr><td><code>--shadow-popover</code></td><td></td><td>확인 창. 토스트는 이보다 옅게. 본문 칸과 표에는 그림자를 쓰지 않는다</td></tr></tbody></table></div>
+<p class="ds-d">칸은 1px 선으로 나눈다. 칸 안에 상자를 다시 넣지 않고 선과 여백으로 묶는다.</p>
+</section>
+
+<!-- 5장 -->
+<section class="ds-sec">
+<h2 class="ds-h">5. 셸 <span>블록 ③ · sz-shell · 새로 만들지 않고 복사한다</span></h2>
+<table class="ds-tb"><thead><tr><th style=width:130px>항목</th><th style=width:190px>값</th><th>설명</th></tr></thead><tbody><tr><td>왼쪽 메뉴</td><td>240 · 23줄 · 한 줄 28</td><td>접는 메뉴 · 앞 번호 · 아이콘이 없다. 묶음마다 위에 선을 긋고 이름을 진하게(12px 600), 그 아래 메뉴는 들여서 모두 보인다. 화면이 작으면 메뉴만 따로 내려간다. 메뉴 이름 = 화면 제목</td></tr><tr><td>메뉴 숫자</td><td>회색 글자 / 빨간 동그라미</td><td>운영자가 처리할 건수. 실패나 기한을 넘긴 일이 있는 메뉴만 빨강. 묶음 이름에는 달지 않는다</td></tr><tr><td>위쪽 줄</td><td>56</td><td>오른쪽 끝에 운영자 이름만. 누르면 이름 · 권한 · 이메일 · [로그아웃]. 쓰던 글이 있을 때만 한 번 묻는다</td></tr><tr><td>화면 안쪽</td><td>24</td><td>본문이 쓰는 너비 1150. 바탕은 <code>--n-50</code>, 본문 칸은 흰색</td></tr></tbody></table>
+<div class="ds-sub">실물 <span>높이만 줄인 미리보기</span></div>
+<div class="ds-shell"><div class="side"><div class="side-brand"><svg viewBox="0 0 1863.4 200" width="130" height="14" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="var(--logo-dark)"/></svg><span class="sfx">어드민</span></div><nav class="sznav" aria-label="메뉴"><a tabindex="0" role="link" data-m="홈"><span>홈</span><i></i></a><h6>회원</h6><a tabindex="0" role="link" data-m="브랜드 입점 신청"><span>브랜드 입점 신청</span><i>4</i></a><a tabindex="0" role="link" data-m="인플루언서 입점 신청"><span>인플루언서 입점 신청</span><i>3</i></a><a tabindex="0" role="link" data-m="정보 변경 요청"><span>정보 변경 요청</span><i>6</i></a><a tabindex="0" role="link" data-m="브랜드"><span>브랜드</span><i>2</i></a><a tabindex="0" role="link" data-m="인플루언서"><span>인플루언서</span><i>2</i></a><a tabindex="0" role="link" data-m="소비자"><span>소비자</span><i></i></a><h6>공구</h6><a tabindex="0" role="link" data-m="상품 관리"><span>상품 관리</span><i>2</i></a><a tabindex="0" role="link" data-m="계약 관리" class="on" aria-current="page"><span>계약 관리</span><i>6</i></a><a tabindex="0" role="link" data-m="공구 관리"><span>공구 관리</span><i>6</i></a><h6>거래</h6><a tabindex="0" role="link" data-m="주문 관리"><span>주문 관리</span><i class=red>3</i></a><a tabindex="0" role="link" data-m="반품·교환"><span>반품·교환</span><i>1</i></a><a tabindex="0" role="link" data-m="환불 관리"><span>환불 관리</span><i class=red>2</i></a><a tabindex="0" role="link" data-m="정산 관리"><span>정산 관리</span><i class=red>7</i></a><h6>문의·소통</h6><a tabindex="0" role="link" data-m="1:1 문의"><span>1:1 문의</span><i class=red>2</i></a><a tabindex="0" role="link" data-m="상품 문의"><span>상품 문의</span><i>1</i></a><a tabindex="0" role="link" data-m="운영팀 채널"><span>운영팀 채널</span><i>4</i></a><a tabindex="0" role="link" data-m="이슈·스레드"><span>이슈·스레드</span><i></i></a><h6>콘텐츠</h6><a tabindex="0" role="link" data-m="게시물"><span>게시물</span><i>3</i></a><a tabindex="0" role="link" data-m="공지 관리"><span>공지 관리</span><i></i></a><a tabindex="0" role="link" data-m="FAQ 관리"><span>FAQ 관리</span><i></i></a><h6>운영</h6><a tabindex="0" role="link" data-m="운영 지표"><span>운영 지표</span><i></i></a><a tabindex="0" role="link" data-m="약관·정책 관리"><span>약관·정책 관리</span><i></i></a></nav></div><div class="top"><div></div><div class="szopw"><button type="button" class="szopb" aria-haspopup="menu" aria-expanded="false"><span>김</span>김운영<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg></button><div class="szopm" role="menu" hidden><div class="wh"><b>김운영<small>최고관리자</small></b>kim.ops@showroomz.co.kr</div><button type="button" role="menuitem" data-lo>로그아웃</button></div></div></div><div class="main"><div class="ti0"><b>계약 관리</b><div class="r"><input class="ip" aria-label="계약 관리 검색" placeholder="상품명 · 브랜드명 · 인플루언서명 · 계약번호"><button type="button" class="bt">검색</button></div></div><div class="pn t1"><div class="tb0" role="tablist"><button type="button" role="tab" aria-selected="true" class=on>처리할 일<b>6</b></button><button type="button" role="tab" aria-selected="false">기다리는 중<b>4</b></button><button type="button" role="tab" aria-selected="false">계약 성립<b>9</b></button><button type="button" role="tab" aria-selected="false">종료<b>5</b></button><select class="srt" aria-label="정렬"><option>기한 가까운 순</option></select><select class="srt" aria-label="한 쪽에 보이는 개수"><option>20개씩</option></select></div><table class="mt"><colgroup><col style="width:20%"><col style="width:34%"><col style="width:26%"><col></colgroup><thead><tr><th>할 일</th><th>계약</th><th>브랜드</th><th>기한</th></tr></thead><tbody><tr tabindex="0"><td><b>해지 요청</b></td><td>여름 쿨링 미스트</td><td>무드코스메틱</td><td><span class="s-o">2일 지남</span></td></tr><tr tabindex="0"><td><b>검토</b></td><td>가을 리페어 크림</td><td>글로우랩</td><td><span class="s-w">오늘까지</span></td></tr><tr tabindex="0"><td><b>서명 확인</b></td><td>데일리 토너</td><td>퓨어랩</td><td>08.19까지</td></tr></tbody></table></div></div></div>
+</section>
+
+<!-- 6장 -->
+<section class="ds-sec">
+<h2 class="ds-h">6. 버튼 · 입력 · 글자 줄 <span>블록 ⑤ ⑥</span></h2>
+<div class="ds-sub">버튼</div>
+<div class="ds-demo"><div class="ds-row"><div><p class="ds-cap">.bt.p</p><button type="button" class="bt p">승인</button></div><div><p class="ds-cap">.bt</p><button type="button" class="bt">반려</button></div><div><p class="ds-cap">.bt.r0 · 창 안에서만</p><button type="button" class="bt r0">이용 정지</button></div><div><p class="ds-cap">disabled</p><button type="button" class="bt p" disabled>등록</button></div><div><p class="ds-cap">.bt.s · 28</p><button type="button" class="bt s">화면에 맞추기</button></div><div><p class="ds-cap">.lk</p><button type="button" class="lk">브랜드 상세 ↗</button></div><div><p class="ds-cap">.cp0</p>010-2284-5510<button type="button" class="cp0">복사</button></div><div><p class="ds-cap">.bk</p><button type="button" class="bk" aria-label="목록으로"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 9h-11M8 4.5 3.5 9 8 13.5"/></svg></button></div></div></div>
+<table class="ds-tb"><thead><tr><th style=width:130px>항목</th><th>규칙</th></tr></thead><tbody><tr><td>높이</td><td>34. 문서 보기 도구처럼 작은 자리만 28. ← 버튼은 36 정사각형</td></tr><tr><td>이름</td><td>누르면 되는 일을 짧게 적는다: 승인 · 반려 · 환불 거절 · 환불 완료 처리. 「~하지 않기」 같은 긴 부정형이나 설명하는 이름은 쓰지 않는다. 버튼 · 창 제목 · 창의 마지막 버튼 · 목록 이름 · 결과가 같은 말이다</td></tr><tr><td>반대되는 결정</td><td>나란히 둔다. 하려는 일은 파랑, 반대는 회색 테두리. 빨간 글자는 쓰지 않는다</td></tr><tr><td>열고 닫기</td><td>같은 자리에서 글자만 바뀐다(펼치기 / 접기). 글자가 이어지는 줄 사이에 상자 버튼을 끼우지 않는다</td></tr><tr><td>다른 화면으로</td><td>파란 글자 + ↗. 표의 줄마다 「상세」 버튼을 두지 않고 줄을 누른다</td></tr></tbody></table>
+<div class="ds-sub">입력</div>
+<div class="ds-demo"><div class="ds-two"><div><p class="ds-cap">.ip</p><input class="ip" style="width:100%" aria-label="예시" placeholder="브랜드명 · 쇼룸명"><label class="mlabel" for="x1">반려 사유<span class="req">*</span></label><select class="msel" id="x1"><option>예금주와 사업자 명의 불일치</option></select></div><div><label class="mlabel" for="x2" style="margin-top:0">상세 사유<span class="opt">(선택)</span></label><textarea class="mta" id="x2" placeholder="브랜드에게 그대로 보입니다."></textarea><p class="mhint">최대 500자. 적은 내용이 브랜드에게 그대로 보입니다.</p></div></div></div>
+<table class="ds-tb"><thead><tr><th style=width:130px>항목</th><th>규칙</th></tr></thead><tbody><tr><td>검색</td><td>화면 제목과 같은 줄 오른쪽 끝, 360 + [검색]. Enter나 [검색]을 누르면 찾고, 다 지우면 전체로 돌아온다</td></tr><tr><td>필수 칸</td><td>비어 있으면 버튼을 누를 수 없게만 한다. 「필수 항목입니다」 같은 글은 띄우지 않는다</td></tr><tr><td>오류 글</td><td>형식이 틀림 · 겹침 · 파일 종류나 용량이 맞지 않을 때만 칸 아래에 빨간 글(<code>.merr</code>)</td></tr><tr><td>글자 수</td><td>칸 이름 줄의 오른쪽 끝이나 칸 아래에 「0 / 100」</td></tr></tbody></table>
+<div class="ds-sub">글자 줄 <span>목록 맨 위 · .tb0 · 높이 46</span></div>
+<div class="ds-demo" style="padding:0;background:#fff"><div class="tb0" role="tablist"><button type="button" role="tab" aria-selected="true" class=on>처리할 일<b>7</b></button><button type="button" role="tab" aria-selected="false">지급할 정산<b>5</b></button><button type="button" role="tab" aria-selected="false">지급 내역<b>12</b></button><button type="button" role="tab" aria-selected="false">지급 뒤 환불<b class=red>2</b></button><select class="srt" aria-label="정렬"><option>기한 가까운 순</option></select><select class="srt" aria-label="한 쪽에 보이는 개수"><option>20개씩</option></select></div></div>
+<table class="ds-tb"><thead><tr><th style=width:130px>항목</th><th>규칙</th></tr></thead><tbody><tr><td>모양</td><td>「이름 숫자」를 13px로 나란히. 고른 것은 파란 글자, 밑줄이나 바탕은 없다. 마우스를 올리면 연한 회색 바탕</td></tr><tr><td>숫자</td><td>실패나 기한 지남이 들어 있을 때만 빨강. 메뉴 숫자와 같은 기준이다</td></tr><tr><td>정렬 · 조건 · 개수</td><td>같은 줄 오른쪽 끝. 테두리 없는 글자(12px)</td></tr><tr><td>쓰지 않는 것</td><td>큰 숫자 칸 · 폭을 꽉 채운 숫자 칸 · 카드 묶음 · 검은 탭</td></tr></tbody></table>
+</section>
+
+<!-- 7장 -->
+<section class="ds-sec">
+<h2 class="ds-h">7. 상태 글자 사전 <span>지금 화면의 말과 색</span></h2>
+<p class="ds-d">어드민은 배지를 쓰지 않고 글자로 적는다. 할 일이 없는 상태는 회색, 나머지는 기본 글자색이다. 말을 바꿀 때는 화면을 먼저 고치고 이 표를 따라 고친다. 파트너센터 · 쇼룸 스튜디오는 각 디자인 시스템의 배지 사전을 따른다.</p>
+<table class="ds-tb"><thead><tr><th style=width:240px>무엇</th><th>글자</th></tr></thead><tbody><tr><td><b>기한</b><small>모든 화면</small></td><td><div class="ds-w"><span>09.23까지</span><span><span class="s-w">오늘까지</span></span><span><span class="s-o">2일 지남</span></span><span><span class="s-o">4영업일 지남</span></span></div><p class="ds-n">오늘이나 다음 영업일이면 노랑, 지나면 빨강. 모든 화면이 같다. 상세의 기한 칸은 「08.12까지 · 2일 지남」처럼 함께 적는다</p></td></tr><tr><td><b>입점 신청 · 정보 변경 요청</b><small>02 · 03 · 05</small></td><td><div class="ds-w"><span>처리할 일</span><span><span style="font-size:12px;font-weight:500;line-height:20px;padding:0 8px;border-radius:10px;background:var(--success-bg);color:var(--success-text)">승인</span></span><span><span style="font-size:12px;font-weight:500;line-height:20px;padding:0 8px;border-radius:10px;background:var(--neutral-bg);color:var(--neutral-text)">반려</span></span><span><span class="s-a">취소</span></span></div><p class="ds-n">처리한 신청의 이름 옆에만 작은 바탕을 넣는다. 어드민에서 바탕이 있는 상태는 이 둘뿐이다</p></td></tr><tr><td><b>회원</b><small>12 ~ 16 · 18</small></td><td><div class="ds-w"><span><span class="s-a">활성</span></span><span>탈퇴 대기</span><span>정지</span><span><span class="s-a">탈퇴</span></span></div><p class="ds-n">소비자는 탈퇴 대기가 없다</p></td></tr><tr><td><b>상품</b><small>04</small></td><td><div class="ds-w"><span><span class="s-a">진열</span></span><span>재검토 대기</span><span>미진열</span><span><span class="s-a">미진열(요청)</span></span><span><span class="s-a">삭제됨</span></span></div><p class="ds-n">미진열(요청) = 브랜드가 내려 달라고 한 것</p></td></tr><tr><td><b>계약</b><small>01</small></td><td><div class="ds-w"><span>검토</span><span>서명</span><span>공구 생성</span><span>계약 성립</span><span>검토 반려</span><span>해지 요청</span><span>거절</span><span>만료</span><span>취소</span><span>해지</span></div><p class="ds-n">할 일 = 검토 · 서명 확인 · 공구 생성 · 해지 요청. 세 서비스가 같은 이름을 쓴다</p></td></tr><tr><td><b>공구</b><small>17</small></td><td><div class="ds-w"><span>오픈 승인 대기</span><span>시작 전</span><span><span class="s-a">판매 중</span></span><span>중단 예정</span><span>중단</span><span>종료</span><span><span class="s-a">정산 완료</span></span><span>해지</span></div><p class="ds-n">할 일 = 오픈 승인 · 의견 검토 · 중단 요청 · 조기 마감 요청 · 게시물 수정 확인. 상세의 단계 = 시작 전 › 판매 중 › 주문 완료 › 정산</p></td></tr><tr><td><b>주문</b><small>06a</small></td><td><div class="ds-w"><span>신규</span><span>상품준비중</span><span>배송중</span><span>배송완료</span><span>구매확정</span><span>취소</span></div><p class="ds-n">할 일 = 발송 기한 지남 · 취소 요청 미응답 · 환불 기한 지남</p></td></tr><tr><td><b>배송 이상</b><small>06a</small></td><td><div class="ds-w"><span>배송 조회 멈춤</span><span>반송 중</span><span>택배 수거 확인 필요</span></div><p class="ds-n">얼마나 됐는지를 옆에 적는다(8일째 기록 없음)</p></td></tr><tr><td><b>반품·교환</b><small>06b</small></td><td><div class="ds-w"><span>회수 대기</span><span>회수 중</span><span>검수 대기</span><span>검수 기한 지남</span><span>재발송 대기</span><span>반려 보류</span><span>환불 완료</span><span>교환 완료</span><span>반려 확정</span></div><p class="ds-n">할 일 = 반려 이의 · 교환 검수 무응답 · 배송비 이의</p></td></tr><tr><td><b>환불</b><small>06c</small></td><td><div class="ds-w"><span>환불 대기</span><span>환불 실패</span><span>PG 결과 확인 중</span><span>계좌 등록 기다림</span><span>송금 대기</span><span>환불 완료</span><span>송금 완료</span><span>환불 거절</span></div><p class="ds-n">할 일 = 환불하기 · 다시 보내기 · 계좌로 보내기</p></td></tr><tr><td><b>정산</b><small>07a</small></td><td><div class="ds-w"><span>정산 확인 중</span><span>조정 협의</span><span>지급 예정</span><span><span class="s-o">지급 실패</span></span><span>지급 완료</span></div><p class="ds-n">지급 뒤 환불 = 차감 대기 · 차감 완료, 돌려받을 돈 = 청구 전 · 입금 대기 · 입금 완료</p></td></tr><tr><td><b>증빙</b><small>07a</small></td><td><div class="ds-w"><span>세금계산서 제출 전</span><span>세금계산서 확인 전</span><span>현금영수증 미제출</span><span>발행 전</span></div><p class="ds-n">처리한 뒤에는 날짜로 적는다(09.18 발급 · 09.11 등록)</p></td></tr><tr><td><b>1:1 문의</b><small>06</small></td><td><div class="ds-w"><span>답변 대기</span><span>답변 완료</span></div></td></tr><tr><td><b>상품 문의</b><small>07</small></td><td><div class="ds-w"><span>답변 대기</span><span>답변 완료</span><span>삭제 요청</span><span>삭제됨</span></div><p class="ds-n">답변은 브랜드가 한다. 기한을 넘기면 상태와 기한을 함께 빨강으로 적는다</p></td></tr><tr><td><b>운영팀 채널 · 이슈 · 스레드</b><small>20a · 20b</small></td><td><div class="ds-w"><span>안 읽음</span><span><span class="s-a">읽음</span></span><span>판매 중</span><span>종료</span><span>연결 중</span><span>연결 종료</span></div></td></tr><tr><td><b>게시물</b><small>11</small></td><td><div class="ds-w"><span>게시 중</span><span>비공개</span><span><span class="s-w">신고 3</span></span><span><span class="s-w">이의 신청</span></span><span>신고 종료</span><span>노출 중지</span><span>다시 노출</span><span>삭제됨</span><span>종료</span></div><p class="ds-n">신고와 이의 신청은 운영자가 판정할 일이라 노랑</p></td></tr><tr><td><b>공지</b><small>09</small></td><td><div class="ds-w"><span><span style="color:var(--accent-600)">게시 중</span></span><span><span class="s-a">게시 종료</span></span></div></td></tr><tr><td><b>약관</b><small>10</small></td><td><div class="ds-w"><span>시행중</span><span><span style="color:var(--accent-600)">시행 예정</span></span><span><span class="s-a">등록 취소</span></span><span><span class="s-w">등록된 버전 없음</span></span></div></td></tr></tbody></table>
+</section>
+
+<!-- 8장 -->
+<section class="ds-sec">
+<h2 class="ds-h">8. 목록 화면 <span>블록 ⑦ ⑧ · 본문 칸 1150 × 850(아래 실물은 높이만 줄임)</span></h2>
+<div class="ds-sub">표 하나 <span>.pn.t1 · 계약 · 공구 · 주문 · 반품·교환 · 환불 · 정산</span></div>
+<div class="pn t1" style="height:246px"><div class="tb0" role="tablist"><button type="button" role="tab" aria-selected="true" class=on>처리할 일<b>6</b></button><button type="button" role="tab" aria-selected="false">시작 전<b>3</b></button><button type="button" role="tab" aria-selected="false">판매 중<b>8</b></button><button type="button" role="tab" aria-selected="false">종료<b>7</b></button><select class="srt" aria-label="정렬"><option>기한 가까운 순</option></select><select class="srt" aria-label="한 쪽에 보이는 개수"><option>20개씩</option></select></div><div class="tw"><table class="mt"><colgroup><col style="width:15%"><col style="width:25%"><col style="width:15%"><col style="width:16%"><col style="width:14%"><col></colgroup><thead><tr><th>할 일</th><th>공구</th><th>브랜드</th><th>인플루언서</th><th>기한</th><th>지금</th></tr></thead><tbody><tr tabindex="0"><td><b>오픈 승인</b></td><td>가을 톤업 크림 공구</td><td>무드코스메틱</td><td>다은의 화장대</td><td><span class="s-w">오늘까지</span></td><td>08.20 시작</td></tr><tr tabindex="0"><td><b>중단 요청</b></td><td>비타민 C 세럼 공구</td><td>데일리랩</td><td>하린 뷰티랩</td><td>08.19까지</td><td>163 / 300 판매</td></tr><tr tabindex="0"><td><b>게시물 수정 확인</b></td><td>클렌징 오일 공구</td><td>퓨어랩</td><td>다은의 화장대</td><td>08.20까지</td><td>48 / 300 판매</td></tr></tbody></table></div></div>
+<div class="ds-sub">표 + 요약 <span>.pn.m1 · 오른쪽 360 · 상품 · 브랜드 · 인플루언서 · 소비자</span></div>
+<div class="pn m1" style="height:384px"><div class="tl0"><div class="tb0" role="tablist"><button type="button" role="tab" aria-selected="true" class=on>전체<b>32</b></button><button type="button" role="tab" aria-selected="false">탈퇴 대기<b>2</b></button><button type="button" role="tab" aria-selected="false">정지<b>1</b></button><button type="button" role="tab" aria-selected="false">활성<b>28</b></button><button type="button" role="tab" aria-selected="false">탈퇴<b>1</b></button><select class="srt" aria-label="정렬"><option>처리할 일 먼저</option></select><select class="srt" aria-label="한 쪽에 보이는 개수"><option>20개씩</option></select></div><div class="tw"><table class="mt"><colgroup><col style="width:112px"><col style="width:168px"><col style="width:76px"><col><col style="width:82px"><col style="width:112px"></colgroup><thead><tr><th>브랜드</th><th>담당자</th><th>상태</th><th>처리할 일</th><th>기한</th><th class=r>판매 중인 공구</th></tr></thead><tbody><tr tabindex="0" class=on><td><b>데일리랩</b></td><td>오세림 <span class="s-a">010-5542-1180</span></td><td><span class="s-a">활성</span></td><td>상품 재검토 <span class="s-a">외 2건</span></td><td><span class="s-o">2일 지남</span></td><td class="r">1건</td></tr><tr tabindex="0"><td><b>담은주방</b></td><td>박지훈 <span class="s-a">010-5127-3348</span></td><td>탈퇴 대기</td><td>탈퇴 승인</td><td><span class="s-o">2일 지남</span></td><td class="r">0건</td></tr><tr tabindex="0"><td><b>글로우랩</b></td><td>이서연 <span class="s-a">010-2284-5510</span></td><td><span class="s-a">활성</span></td><td>계약 서명 확인 <span class="s-a">외 12건</span></td><td><span class="s-w">08.15까지</span></td><td class="r">2건</td></tr><tr tabindex="0"><td><b>노바랩스</b></td><td><span class="s-a">파기됨</span></td><td><span class="s-a">탈퇴</span></td><td><span class="s-a">없음</span></td><td></td><td class="r">0건</td></tr></tbody></table></div><div class="pg"><nav aria-label="쪽 넘기기"><button type="button" aria-label="이전 쪽" disabled>‹</button><button type="button" class="on" aria-current="page">1</button><button type="button">2</button><button type="button" aria-label="다음 쪽">›</button></nav></div></div><div class="sd"><div class="hd"><div class="t"><b>데일리랩</b><button type="button" class="lk">상세 보기 ↗</button></div><p>활성 · BRD-1051 · 간이과세자</p></div><div class="bd"><section><h4>담당자</h4><dl class="kv0"><dt>이름</dt><dd>오세림</dd><dt>휴대폰</dt><dd>010-5542-1180<button type="button" class="cp0">복사</button></dd></dl></section><section class="mm"><h4>운영자 메모<button type="button" class="lk">메모 쓰기</button></h4><p>통화함. 상품 문구를 고쳐 다시 올리기로 함.<small>08.13 16:20 · 김운영</small></p></section></div><div class="ac"><button type="button" class="bt">이용 정지</button></div></div></div>
+<div class="ds-sub">목록 + 내용 + 확인할 것 <span>.pn.v3 · 320 · 나머지 · 360 · 입점 신청 · 정보 변경 요청</span></div>
+<div class="pn v3" style="height:330px"><div class="ls"><div class="tb0" role="tablist"><button type="button" role="tab" aria-selected="true" class=on>처리할 일<b>6</b></button><button type="button" role="tab" aria-selected="false">승인<b>14</b></button><button type="button" role="tab" aria-selected="false">반려<b>3</b></button><button type="button" role="tab" aria-selected="false">전체<b>23</b></button></div><div class="sc"><div class="li0 on" role="button" tabindex="0"><p><b>글로우랩</b><span class="s-w">09.21까지</span></p><p><span>브랜드 · 사업자 정보 변경</span><span>09.16 요청</span></p></div><div class="li0" role="button" tabindex="0"><p><b>예린 뷰티</b><span class="s-a">09.22까지</span></p><p><span>인플루언서 · 개인사업자로 변경</span><span>09.17 요청</span></p></div><div class="li0" role="button" tabindex="0"><p><b>데일리랩</b><span class="s-a">09.23까지</span></p><p><span>브랜드 · 사업자 정보 변경</span><span>09.18 요청</span></p></div></div></div><div class="tl0"><div class="hd"><div class="t"><b>글로우랩</b></div><p>사업자 정보 변경 · CHG-2026-0098 · <span class="s-w">09.21까지</span></p></div><div class="em0" style="background:var(--n-200)">올린 서류</div></div><div class="sd"><div class="bd"><section><h4>바뀌는 값</h4><dl class="kv0"><dt>대표자명</dt><dd><b>이도윤</b><br><span class="s-a">지금 이서연</span></dd></dl></section><section><h4>브랜드가 적은 사유</h4>본점을 성수동으로 옮겼습니다.</section></div><div class="ac"><button type="button" class="bt">반려</button><button type="button" class="bt p">승인</button></div></div></div>
+<div class="ds-sub">빈 목록</div>
+<div class="ds-two"><div class="pn t1" style="width:auto;height:180px"><div class="em0"><b>처리할 일이 없습니다</b></div></div><div class="pn t1" style="width:auto;height:180px"><div class="em0"><b>목록을 불러오지 못했습니다</b><span>잠시 뒤 다시 시도해 주세요</span><button type="button" class="bt">다시 불러오기</button></div></div></div>
+<div class="ds-sub">표 규칙</div>
+<table class="ds-tb"><thead><tr><th style=width:130px>항목</th><th>규칙</th></tr></thead><tbody><tr><td>높이</td><td>머리 줄 36, 한 줄 48. 한 건은 한 줄이고 넘치는 글은 …으로 줄인다</td></tr><tr><td>첫 칸</td><td>처리할 일 표는 「할 일」, 다른 표는 이름. 굵게(600)</td></tr><tr><td>맞춤</td><td>글자는 왼쪽, 금액 · 수량은 오른쪽. 양 끝 여백 20</td></tr><tr><td>줄</td><td>어디를 눌러도 열린다. 마우스를 올리면 <code>--n-50</code>, 고른 줄은 <code>--accent-50</code> + 첫 칸 파란 글자</td></tr><tr><td>쪽 번호</td><td>아래 가운데. 한 쪽에 20개, 50 · 100개로 바꿀 수 있다. 한 쪽뿐이면 숨긴다</td></tr><tr><td>표가 길면</td><td>머리 줄은 그대로 두고 표 안에서만 내려간다</td></tr><tr><td>빈 목록</td><td>아이콘과 그림 없이 한 문장. 검색 결과가 없으면 찾은 말을 함께 적는다</td></tr></tbody></table>
+</section>
+
+<!-- 9장 -->
+<section class="ds-sec">
+<h2 class="ds-h">9. 상세 화면 <span>블록 ④ ⑨ · .pn.d1 · 오른쪽 400(아래 실물은 높이만 줄임)</span></h2>
+<div style="width:1150px;margin-top:14px"><div class="ti0" style="height:36px"><div class="l"><button type="button" class="bk" aria-label="목록으로"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 9h-11M8 4.5 3.5 9 8 13.5"/></svg></button><h2>RFD-918</h2><small>위해성 리콜</small></div><div class="stpx"><b>환불 대기</b><i>›</i><span>환불 완료</span></div></div><div class="pn d1" style="height:560px"><div class="odl"><section><h5>환불 사유</h5><p class="cqt">제조사가 09.17 자진 회수를 알렸습니다. 같은 제조번호(A2608)를 받은 주문입니다.</p></section><section><h5>주문</h5><dl class="kv0"><dt>주문번호</dt><dd><button type="button" class="lk">ORD-24167 ↗</button></dd><dt>소비자</dt><dd>민지선</dd><dt>상품</dt><dd>가을 톤업 크림 · 50ml · 1개</dd></dl></section><section><h5>환불 금액</h5><dl class="kv0"><dt>상품 금액</dt><dd>28,000원</dd><dt>환불 금액</dt><dd><b>28,000원</b></dd></dl></section></div><div class="sd"><div class="bd"><section><h4>지금</h4><p class="onw">환불 대기</p><dl class="kv0"><dt>환불 기한</dt><dd>09.23까지</dd><dt>보낼 곳</dt><dd>카드 · 현대</dd></dl></section><section><h4>운영자 처리</h4><div class="oal"><button type="button"><b>환불 완료 처리</b><span>PG에서 직접 환불했을 때</span><i></i></button></div></section><section class="mm"><h4>운영자 메모<button type="button" class="lk">메모 쓰기</button></h4><p>브랜드와 통화함. 같은 제조번호 주문이 더 있는지 확인 중.<small>09.18 15:02 · 김운영</small></p></section><section class="hs"><h4>처리 이력</h4><p>운영자 환불 요청<span>09.18 14:20 · 김운영</span></p><p>배송완료<span>09.13 14:05 · 배송 추적</span></p><p>결제 완료<span>09.08 21:12 · 민지선</span></p></section></div><div class="ac"><button type="button" class="bt">환불 거절</button><button type="button" class="bt p">28,000원 환불하기</button></div></div></div></div>
+<div class="ds-sub">상세 규칙</div>
+<table class="ds-tb"><thead><tr><th style=width:130px>항목</th><th>규칙</th></tr></thead><tbody><tr><td>제목 줄</td><td>← + 이름(20px) + 짧은 정보. 단계가 있으면 오른쪽 끝에: 지금은 파랑 굵게, 지난 단계는 진한 회색, 남은 단계는 옅은 회색. 취소 · 해지 · 중단으로 종료되면 검정 굵게</td></tr><tr><td>오른쪽 칸 순서</td><td>지금 → 운영자 처리 → 연락처 → 운영자 메모 → 처리 이력. 없는 것은 넣지 않는다</td></tr><tr><td>지금</td><td>처리할 일이 있을 때만. 16px 짧은 이름 + 기한 등 값. 설명하는 문장은 붙이지 않는다</td></tr><tr><td>운영자 처리</td><td>드물게 쓰는 처리만 한 줄에 하나씩. 자주 하는 결정은 아래 버튼 줄에 둔다</td></tr><tr><td>버튼 줄</td><td>높이 60, 버튼 너비 92부터. [이용 정지]는 평소 오른쪽, 결정할 일이 있으면 왼쪽. 정지 중이면 그 자리에 [정지 해제]</td></tr><tr><td>정보 칸</td><td>이름 칸 92, 상세의 오른쪽 칸은 116, 상세의 왼쪽 칸은 128. 한 줄 28</td></tr><tr><td>받은 글</td><td>소비자 · 브랜드 · 인플루언서가 쓴 글은 줄이지 않고 그대로 옅은 바탕 상자에 넣는다</td></tr><tr><td>처리 이력</td><td>최신이 위. 날짜 · 사람 순서로 적는다. 3건까지 보이고 나머지는 [이전 이력 N건 보기]</td></tr></tbody></table>
+</section>
+
+<!-- 10장 -->
+<section class="ds-sec">
+<h2 class="ds-h">10. 확인 창 · 토스트 <span>블록 ⑩ · sz-shell</span></h2>
+<div class="ds-two" style="margin-top:14px"><div><p class="ds-cap">.modal · 너비 520</p><div class="ds-demo"><div class="modal"><div class="modal-h">환불하기<button type="button" class="modal-x" aria-label="닫기"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8"/></svg></button></div><div class="modal-b"><b>RFD-918</b> 민지선 소비자에게 <b>28,000원</b>을 환불합니다. <b>카드 · 현대</b> 결제를 취소하며, 되돌릴 수 없습니다.</div><div class="modal-f"><button type="button" class="bt">닫기</button><button type="button" class="bt p">28,000원 환불하기</button></div></div><div class="modal" style="margin-top:16px"><div class="modal-h">이용 정지<button type="button" class="modal-x" aria-label="닫기"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8"/></svg></button></div><div class="modal-b"><b>벨라코스</b>의 이용을 정지합니다.<label class="mlabel" for="x3">정지 사유<span class="req">*</span></label><select class="msel" id="x3"><option>표시·광고 위반 반복</option></select><div class="mwarn">판매 중인 공구 1건이 바로 멈춥니다.</div></div><div class="modal-f"><button type="button" class="bt">취소</button><button type="button" class="bt r0">이용 정지</button></div></div></div></div><div><p class="ds-cap">.sztst · 오른쪽 위(위 72 · 오른쪽 24) · 너비 360</p><div class="ds-demo" style="background:#fff;display:flex;flex-direction:column;gap:8px"><div class="sztst" data-k="ok" role="status"><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="9" fill="var(--success-text)"/><path d="m5.4 9.3 2.4 2.4 4.8-5" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="tx">글로우랩 정산 계좌 변경 요청을 승인했습니다.</div><button type="button" class="go">보기</button><button type="button" class="cx" aria-label="닫기"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="m2 2 8 8M10 2l-8 8"/></svg></button></div><div class="sztst" data-k="in" role="status"><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="9" fill="var(--n-500)"/><path d="M9 8.3v4.6M9 5.3v.1" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round"/></svg><div class="tx">이지원 운영자가 먼저 답변했습니다.</div><button type="button" class="go">보기</button><button type="button" class="cx" aria-label="닫기"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="m2 2 8 8M10 2l-8 8"/></svg></button></div><div class="sztst" data-k="er" role="alert"><svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="9" fill="var(--danger-text)"/><path d="M9 4.8v4.9M9 12.7v.1" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round"/></svg><div class="tx">답변을 등록하지 못했습니다.<small>인터넷 연결을 확인해 주세요. 쓴 글은 그대로 있습니다.</small></div><button type="button" class="go">다시 시도</button><button type="button" class="cx" aria-label="닫기"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="m2 2 8 8M10 2l-8 8"/></svg></button></div><div class="sztst" data-k="ld" role="status"><svg class="sp" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7.5" fill="none" stroke="var(--n-200)" stroke-width="2.4"/><path d="M9 1.5A7.5 7.5 0 0 1 16.5 9" fill="none" stroke="var(--accent-500)" stroke-width="2.4" stroke-linecap="round"/></svg><div class="tx">사진 3장을 올리고 있습니다.</div></div></div></div></div>
+<br><table class="ds-tb"><thead><tr><th style=width:130px>항목</th><th>규칙</th></tr></thead><tbody><tr><td>창을 띄우는 때</td><td>승인 · 반려 · 탈퇴 · 이용 정지 · 환불 · 지급처럼 되돌리기 어려운 일. 다시 진열이나 메모처럼 되돌릴 수 있는 일은 바로 처리한다</td></tr><tr><td>창의 글</td><td>누구에게 무엇을 하는지 한두 문장. 되돌릴 수 없으면 그 말을 넣는다</td></tr><tr><td>창의 버튼</td><td>오른쪽 아래. 마지막 버튼은 창 제목과 같은 말. 거절하거나 멈추거나 지우는 결정(입점 신청 반려 · 이용 정지 · 탈퇴 승인 · 해지 처리 · 운영자 중단 · 노출 중지 · 삭제 · 환불 거절)은 빨강, 나머지는 파랑</td></tr><tr><td>안내 상자</td><td>꼭 알아야 할 결과만. 피해가 생기면 붉은 바탕, 알려 주는 말이면 회색 바탕(<code>.mwarn.i</code>)</td></tr><tr><td>토스트 종류</td><td>완료 · 안내는 4초([보기]가 있으면 6초), 실패는 닫을 때까지, 진행 중은 2초 넘게 걸릴 때만. 3개까지 쌓인다</td></tr><tr><td>토스트의 글</td><td>「~했습니다.」로 끝맺는다. 색은 아이콘에만 쓴다. 돈이 나가는 일에는 [다시 시도]를 두지 않는다</td></tr><tr><td>복사</td><td>토스트를 띄우지 않는다. 「복사」 자리에 체크가 1.2초 보였다가 돌아온다</td></tr><tr><td>불러오는 코드</td><td><code>szToast(화면, 문구, 종류, 설명, 버튼, 눌렀을 때)</code></td></tr></tbody></table>
+</section>
+
+<!-- 11장 -->
+<section class="ds-sec">
+<h2 class="ds-h">11. 용어 <span>화면 글과 메모 모두</span></h2>
+<table class="ds-tb"><thead><tr><th style=width:320px>쓰지 않는 말</th><th>쓰는 말</th></tr></thead><tbody><tr><td>마켓 · 판매자</td><td>브랜드</td></tr><tr><td>크리에이터</td><td>인플루언서</td></tr><tr><td>구매자</td><td>소비자</td></tr><tr><td>크리에이터 스튜디오</td><td>쇼룸 스튜디오</td></tr><tr><td>앱 내 인플루언서 페이지</td><td>쇼룸</td></tr><tr><td>SLA · SLA 초과</td><td>기한 · N일 지남</td></tr><tr><td>끝남 · 끝난 · 끝</td><td>종료 · 완료</td></tr><tr><td>대화방 · 소통 스레드</td><td>스레드(브랜드와 인플루언서의 1:1 대화) · 운영팀 스레드(파트너센터)</td></tr><tr><td>이슈 스레드</td><td>이슈</td></tr><tr><td>공구 진행중</td><td>공구 판매 중</td></tr><tr><td>체결완료</td><td>계약 성립</td></tr><tr><td>서명 진행중</td><td>서명 대기</td></tr><tr><td>답변 전 · 미답변</td><td>답변 대기</td></tr><tr><td>공구 마감 뒤</td><td>공구 종료 후</td></tr><tr><td>확인할 일 · 처리 대기</td><td>처리할 일</td></tr><tr><td>승인대기(공구 게시물)</td><td>오픈 승인 대기</td></tr><tr><td>노출중</td><td>게시 중</td></tr><tr><td>준비 수량</td><td>준비 물량</td></tr><tr><td>기한 경과 · 초과 · 지연</td><td>기한 지남 · N일 지남</td></tr><tr><td>내려받기 · 받기</td><td>다운로드</td></tr><tr><td>수취인 · 받는 분</td><td>받는 사람</td></tr><tr><td>운송장번호 · PG 참조번호</td><td>송장번호 · PG 거래번호</td></tr><tr><td>~한 이유(칸 이름)</td><td>반려 사유 · 환불 사유 · 열람 사유</td></tr><tr><td>관리자 메모</td><td>운영자 메모</td></tr><tr><td>승인하기 · 반려 처리 · 계정 이용 정지</td><td>승인 · 반려 · 이용 정지</td></tr><tr><td>고치기 · 수정하기</td><td>수정</td></tr><tr><td>창 왼쪽 버튼 「취소」</td><td>닫기. 화면 안에서 고치다 그만둘 때는 「취소」</td></tr><tr><td>직권 취소 · 직권 중단</td><td>운영자 취소 · 운영자 중단(어드민), 운영팀 취소 · 운영팀 중단(파트너센터 · 쇼룸 스튜디오)</td></tr><tr><td>이용 정지 소명 · 공구 소명</td><td>이용 정지 이의 신청 · 공구 중단 의견</td></tr><tr><td>중단 사전 통지</td><td>중단 예고</td></tr><tr><td>종결</td><td>종료 · 완료</td></tr><tr><td>귀책</td><td>책임</td></tr><tr><td>집화 확인 필요 · 추적 정지</td><td>택배 수거 확인 필요 · 배송 조회 멈춤</td></tr></tbody></table>
+<br><table class="ds-tb"><thead><tr><th style=width:200px>항목</th><th>규칙</th></tr></thead><tbody><tr><td>상태 띄어쓰기</td><td>상태는 띄어 쓴다(답변 완료 · 정산 완료 · 반송 중). 주문 상태 네 가지만 약관대로 붙인다(상품준비중 · 배송중 · 배송완료 · 구매확정)</td></tr><tr><td>그대로 쓰는 법정 표기</td><td>판매자 정보(소비자 앱) · 브랜드(판매자) 약관 · 판매자 / 추천인 분리 표기</td></tr><tr><td>말투</td><td>어드민 화면은 합니다체와 「운영자」. 브랜드 · 인플루언서 · 소비자에게 보내는 글은 해요체와 「운영팀」</td></tr><tr><td>대화 이름</td><td>운영팀 채널 = 운영팀과 브랜드 · 인플루언서의 대화(파트너센터에서는 「운영팀 스레드」). 스레드 = 브랜드와 인플루언서의 1:1 대화</td></tr></tbody></table>
+</section>
+
+<!-- 12장 -->
+<section class="ds-sec">
+<h2 class="ds-h">12. 시안 파일 규격 <span>블록 ②</span></h2>
+<table class="ds-tb"><thead><tr><th style=width:130px>항목</th><th>규칙</th></tr></thead><tbody><tr><td>파일 이름</td><td><code>ui-admin-번호-화면이름.html</code></td></tr><tr><td>형식</td><td>HTML 하나 · 인라인 CSS · 1440 × 1024. Pretendard 글꼴만 밖에서 부른다. 실제 화면은 <code>npm install pretendard</code>로 직접 올려 쓴다</td></tr><tr><td>구성</td><td>상태마다 한 장씩 세로로 늘어놓는다. 줄 · 버튼 · 글자 줄은 눌러 볼 수 있게 만든다</td></tr><tr><td>한 장</td><td><code>.state</code> 안에 <code>.state-bar</code>(번호 + 이름 + 짧은 설명)와 <code>.stage</code></td></tr><tr><td>꼭 넣는 상태</td><td>기본 · 다른 목록 · 검색 결과 없음 · 할 일 없음 · 불러오지 못함 · 확인 창 · 처리한 뒤</td></tr><tr><td>메모</td><td><code>.stage</code> 안에는 실제로 보이는 글만. 근거와 설명은 맨 위 <code>.doc-head</code>와 <code>.state-spec</code>에</td></tr></tbody></table>
+<div class="ds-sub">상태 줄 실물</div>
+<div class="ds-demo" style="background:#fff"><div class="state-bar" style="padding:0"><span class="state-id">A1</span><span class="state-label">처리할 일(기본)</span><span class="state-spec">기한 가까운 순 · 줄을 누르면 상세</span></div></div>
+</section>
+
+<!-- 13장 -->
+<section class="ds-sec">
+<h2 class="ds-h">13. 넘기기 전 확인</h2>
+<table class="ds-tb"><thead><tr><th style=width:90px>구분</th><th>확인할 것</th></tr></thead><tbody><tr><td>색</td><td>모든 색이 토큰인가 · 빨강이 기한 지남 · 실패 · 창의 마지막 버튼에만 있는가 · 오늘이나 다음 영업일이 아닌 기한에 노랑을 쓰지 않았는가</td></tr><tr><td>셸</td><td>메뉴 이름과 화면 제목이 같은가 · 메뉴 숫자와 「처리할 일」 숫자가 같은가</td></tr><tr><td>목록</td><td>글자 줄 46 · 표 한 줄 48 · 본문 칸 1150 × 850 · 누른 목록 하나만 보이는가 · 같은 건이 두 번 나오지 않는가 · 한 쪽뿐인데 쪽 번호가 보이지 않는가</td></tr><tr><td>상세</td><td>오른쪽 400 · 「지금」에 설명 문장이 없는가 · 결정 버튼이 모두 아래 줄에 있는가</td></tr><tr><td>버튼</td><td>버튼 · 창 제목 · 결과가 같은 말인가 · 필수 칸이 비면 못 누르는가 · 열고 닫는 버튼의 자리가 그대로인가</td></tr><tr><td>기한</td><td>「MM.DD까지 · 오늘까지 · N일 지남」만 썼는가. 요일과 남은 날이 없는가</td></tr><tr><td>움직임</td><td>누를 수 있는 것이 모두 마우스에 반응하는가 · 키보드로 옮겨 갈 때 파란 테두리가 보이는가 · 처리하면 다음 할 일이 열리는가</td></tr><tr><td>글</td><td>11장의 말을 지켰는가 · <code>.stage</code> 안에 메모가 없는가</td></tr><tr><td>파일</td><td>태그 짝이 맞는가 · 넘치거나 겹치는 글이 없는가 · 눌렀을 때 오류가 없는가</td></tr></tbody></table>
+</section>
+
+<!-- 14장 -->
+<section class="ds-sec">
+<h2 class="ds-h">14. 화면 규칙 <span>새 화면을 만들 때 여기부터 읽는다</span></h2>
+<p class="ds-d">어드민 모든 화면(로그인 제외)이 따른다. 크기와 부품의 자세한 값은 5 ~ 10장에 있다.</p>
+<table class="ds-tb"><thead><tr><th style=width:150px>항목</th><th>규칙</th></tr></thead><tbody><tr><td>정하는 순서</td><td>운영팀이 그 화면에서 하는 일부터 보고 모양을 정한다. 모든 화면을 한 틀에 억지로 넣지 않는다. 대신 아래 「통일 규칙」은 모든 화면이 같다</td></tr><tr><td>목록 화면</td><td>표 하나, 표 + 요약, 목록 + 내용 + 확인할 것 가운데 하는 일에 맞는 것을 고른다(8장)</td></tr><tr><td>처리한 뒤</td><td>목록으로 돌아가지 않고 다음 할 일을 바로 연다. 더 없으면 「처리할 일이 없습니다」</td></tr><tr><td>처리한 건</td><td>짧게 줄여 보여 주고, 원문은 처리할 것에만 펼친다. 반려 · 취소 · 무효가 된 기록도 목록에서 볼 수 있다</td></tr><tr><td>운영자 메모</td><td>쓸 때마다 쌓이고 최신이 위. 하나에 300자. 저장하면 고치거나 지울 수 없다</td></tr><tr><td>마우스 · 키보드</td><td>누를 수 있는 것은 모두 반응한다. 줄과 글자 버튼은 연한 회색 바탕, 파란 글자는 밑줄, 버튼은 바탕이나 테두리가 진해진다. 파란 테두리(2px)는 키보드로 옮길 때만 보인다</td></tr><tr><td>쓰지 않는 것</td><td>배지 · 색 타일 · 왼쪽 색 선 · 고른 칸 위의 색 선 · 그러데이션 · 이모지 · 화면을 설명하는 문장 · 상태로 이미 알 수 있는 말 · 빈 상자</td></tr></tbody></table>
+<div class="ds-sub">통일 규칙 <span>대표 결정 7-57(2026.12.28) · 홈과 운영 지표는 모양을 그대로 두고 기한 글자만 따른다</span></div>
+<table class="ds-tb"><thead><tr><th style=width:190px>항목</th><th>모든 화면이 같은 것</th></tr></thead><tbody><tr><td>자리와 크기</td><td>제목 줄은 위 80에서 시작, 검색은 오른쪽 끝(360 + [검색]). 본문 칸은 왼쪽 265 · 위 127 · 너비 1150 · 높이 850</td></tr><tr><td>맨 위 글자 줄</td><td>높이 46. 「이름 숫자」, 고른 것만 파란 글자, 숫자는 실패 · 기한이 지난 것만 빨강. 정렬 · 조건 · 개수는 오른쪽 끝. 왼쪽 목록이 있으면 그 목록 위에 둔다</td></tr><tr><td>한 번에 한 목록</td><td>누른 것의 목록 하나만. 주문 관리의 「공구별 발송 현황」만 처리할 일 아래에 둔다</td></tr><tr><td>처리할 일<small>02 · 03 · 05 · 01 · 17 · 06a · 06b · 06c · 07a</small></td><td>첫 이름은 「처리할 일」이고 숫자는 왼쪽 메뉴와 같다</td></tr><tr><td>칸 너비</td><td>왼쪽 목록 320 · 오른쪽 칸 360 · 공지와 FAQ의 목록 520 · 상세의 오른쪽 칸 400</td></tr><tr><td>표</td><td>한 줄 48. 한 쪽뿐이면 쪽 번호를 숨긴다</td></tr><tr><td>결정 버튼</td><td>오른쪽 아래 줄(높이 60, 너비 92부터). 반대되는 결정은 회색 테두리로 나란히</td></tr><tr><td>기한</td><td>「09.21까지 · 오늘까지 · N일 지남」, 영업일로 정한 기한은 「N영업일 지남」. 요일과 남은 날은 적지 않는다</td></tr><tr><td>상세</td><td>← 와 20px 이름을 한 줄에. 처리할 일이 있으면 오른쪽 맨 위에 「지금」. 처리 이력은 날짜가 먼저</td></tr></tbody></table>
+</section>
+
+</div>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <path id="sz-wm" d="M69 200Q54 200 43 196.5Q32 193 24.5 188.0Q17 183 12.5 178.0Q8 173 6 170Q1 164 0 159.5Q-1 155 1.5 150.0Q4 145 10 140Q16 135 21 134.5Q26 134 31 137.0Q36 140 41 146Q47 154 53.5 157.0Q60 160 68 160Q77 160 83.5 158.0Q90 156 93 151.0Q96 146 96 138Q96 132 91.5 128.5Q87 125 79.5 122.0Q72 119 62.5 116.5Q53 114 44 110Q38 108 32 104.5Q26 101 20.5 97.0Q15 93 11.5 87.0Q8 81 6 73.5Q4 66 4 57Q4 40 12 27.5Q20 15 34 7.5Q48 0 67 0Q80 0 89 2.0Q98 4 104.5 7.5Q111 11 114.5 13.5Q118 16 120 18Q128 25 128.5 30.5Q129 36 123 45Q116 54 109 55.5Q102 57 93 51Q90 48 86.5 45.5Q83 43 78.5 41.5Q74 40 67 40Q62 40 58.5 41.0Q55 42 52 44.5Q49 47 47.5 50.0Q46 53 46 57Q46 63 50 67.0Q54 71 61 73.5Q68 76 77 78.0Q86 80 95 83Q103 86 111 90.0Q119 94 125 100.0Q131 106 135 115.0Q139 124 139 138Q139 154 132.5 166.0Q126 178 115.5 185.5Q105 193 92.5 196.5Q80 200 69 200ZM310 197Q300 197 295.5 194.0Q291 191 290 186.0Q289 181 289 176V24Q289 19 290 14.0Q291 9 295.5 6.0Q300 3 310 3Q320 3 324.5 6.0Q329 9 330 14.0Q331 19 331 24V176Q331 181 330 186.0Q329 191 324.5 194.0Q320 197 310 197ZM192 197Q182 197 177.5 194.0Q173 191 172 186.0Q171 181 171 176V24Q171 19 172 14.0Q173 9 177.5 6.0Q182 3 192 3Q203 3 207 6.0Q211 9 212 14.0Q213 19 213 24V176Q213 181 212 186.0Q211 191 206.5 194.0Q202 197 192 197ZM206 118V81H293V118ZM459 200Q439 200 421 192.5Q403 185 390 171.5Q377 158 369.5 140.0Q362 122 362 102Q362 81 369 62.5Q376 44 389 30.5Q402 17 419.5 9.0Q437 1 456 1Q476 1 494 8.5Q512 16 525 30.0Q538 44 545.5 62.0Q553 80 553 101Q553 121 545.5 139.0Q538 157 525 170.5Q512 184 495 192.0Q478 200 459 200ZM457 158Q468 158 478 153.5Q488 149 495.5 141.5Q503 134 507 123.5Q511 113 511 101Q511 89 506.5 78.5Q502 68 495 60.0Q488 52 478 47.5Q468 43 457 43Q446 43 436.5 47.5Q427 52 420 60.0Q413 68 408.5 78.5Q404 89 404 101Q404 113 408.5 123.0Q413 133 420 141.0Q427 149 436.5 153.5Q446 158 457 158ZM652 197Q645 197 640.5 194.0Q636 191 634.5 187.5Q633 184 632 183L580 31Q576 19 578.5 13.5Q581 8 593 4Q601 2 606 2.0Q611 2 614 5.5Q617 9 620 17L654 120L683 19Q684 16 686 12.5Q688 9 692 6.0Q696 3 704 3Q712 3 716.5 6.0Q721 9 722.5 12.5Q724 16 725 18L755 121L789 18Q791 10 794.5 6.0Q798 2 803 1.5Q808 1 816 4Q824 7 827.5 10.5Q831 14 831 18.5Q831 23 829 31L777 183Q776 184 774.5 187.5Q773 191 769 194.0Q765 197 757 197Q749 197 744.5 193.5Q740 190 738.5 186.5Q737 183 736 181L704 78L672 181Q672 183 670 186.5Q668 190 664 193.5Q660 197 652 197ZM885 197Q875 197 870.5 194.0Q866 191 865 186.0Q864 181 864 176V24Q864 19 865 14.0Q866 9 870.5 6.0Q875 3 885 3H943Q955 3 966.5 7.0Q978 11 988 20.0Q998 29 1004.5 41.5Q1011 54 1011 72Q1011 83 1007.5 94.0Q1004 105 997 114.0Q990 123 979.5 129.5Q969 136 956 139H906V176Q906 181 905 186.0Q904 191 899.5 194.0Q895 197 885 197ZM1002 192Q992 199 986 197.5Q980 196 973 187L924 117L972 111L1008 162Q1012 169 1013.5 173.5Q1015 178 1012.5 182.0Q1010 186 1002 192ZM906 98H945Q949 98 953 96.0Q957 94 960.5 91.0Q964 88 966 83.0Q968 78 968 71Q968 63 965 57.5Q962 52 956 48.5Q950 45 943 45H906ZM1136 200Q1116 200 1098.5 192.5Q1081 185 1068 171.5Q1055 158 1047 140.0Q1039 122 1039 102Q1039 81 1046.5 62.5Q1054 44 1067 30.5Q1080 17 1097 9.0Q1114 1 1134 1Q1154 1 1171.5 8.5Q1189 16 1202 30.0Q1215 44 1223 62.0Q1231 80 1231 101Q1231 121 1223.5 139.0Q1216 157 1203 170.5Q1190 184 1173 192.0Q1156 200 1136 200ZM1135 158Q1146 158 1155.5 153.5Q1165 149 1172.5 141.5Q1180 134 1184 123.5Q1188 113 1188 101Q1188 89 1184 78.5Q1180 68 1172.5 60.0Q1165 52 1155.5 47.5Q1146 43 1135 43Q1124 43 1114.5 47.5Q1105 52 1097.5 60.0Q1090 68 1085.5 78.5Q1081 89 1081 101Q1081 113 1085.5 123.0Q1090 133 1097.5 141.0Q1105 149 1114.5 153.5Q1124 158 1135 158ZM1351 200Q1331 200 1313.5 192.5Q1296 185 1283 171.5Q1270 158 1262.5 140.0Q1255 122 1255 102Q1255 81 1262 62.5Q1269 44 1282 30.5Q1295 17 1312.5 9.0Q1330 1 1349 1Q1369 1 1387 8.5Q1405 16 1418 30.0Q1431 44 1438.5 62.0Q1446 80 1446 101Q1446 121 1438.5 139.0Q1431 157 1418 170.5Q1405 184 1388 192.0Q1371 200 1351 200ZM1350 158Q1361 158 1371 153.5Q1381 149 1388 141.5Q1395 134 1399 123.5Q1403 113 1403 101Q1403 89 1399 78.5Q1395 68 1387.5 60.0Q1380 52 1370.5 47.5Q1361 43 1350 43Q1339 43 1329.5 47.5Q1320 52 1312.5 60.0Q1305 68 1301 78.5Q1297 89 1297 101Q1297 113 1301 123.0Q1305 133 1312.5 141.0Q1320 149 1329.5 153.5Q1339 158 1350 158ZM1497 197Q1487 197 1483 194.0Q1479 191 1477.5 186.0Q1476 181 1476 176V24Q1476 19 1477.5 14.0Q1479 9 1483.5 6.0Q1488 3 1498 3Q1505 3 1508.5 4.0Q1512 5 1513.5 6.5Q1515 8 1517 10L1580 94H1576L1638 10Q1641 7 1643 5.5Q1645 4 1648.5 3.5Q1652 3 1658 3Q1668 3 1672.5 6.0Q1677 9 1678.5 14.0Q1680 19 1680 24V176Q1680 182 1678.5 186.5Q1677 191 1672.5 194.0Q1668 197 1658 197Q1648 197 1643.5 194.0Q1639 191 1638 186.0Q1637 181 1637 176V77L1596 135Q1595 137 1593 139.0Q1591 141 1587.5 143.0Q1584 145 1578 145Q1572 145 1568.5 143.0Q1565 141 1563 139.0Q1561 137 1560 135L1518 77V176Q1518 182 1517 186.5Q1516 191 1512 194.0Q1508 197 1497 197ZM1731 198Q1722 198 1716 192.0Q1710 186 1710 176Q1710 173 1711 170.5Q1712 168 1713 166L1799 44H1732Q1727 44 1722 43.5Q1717 43 1713.5 38.5Q1710 34 1710 24Q1710 14 1713 9.5Q1716 5 1721 4.0Q1726 3 1731 3H1839Q1848 3 1854 9.0Q1860 15 1860 24Q1860 28 1859 31.0Q1858 34 1856 36L1771 157H1843Q1848 157 1853 158.0Q1858 159 1860.5 163.0Q1863 167 1863 177Q1863 187 1860 191.5Q1857 196 1852.5 197.0Q1848 198 1842 198Z"/>
+  </defs>
+</svg>
+
+</body>
+</html>
