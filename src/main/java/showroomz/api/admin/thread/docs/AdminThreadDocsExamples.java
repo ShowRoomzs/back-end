@@ -28,7 +28,7 @@ final class AdminThreadDocsExamples {
                   "imageUrl": null,
                   "memberNo": "BRD-1022", "memberId": 1022,
                   "managerName": "박서윤", "businessType": null, "memberStatus": "SUSPENDED",
-                  "lastMessagePreview": "계약 직권 취소 처리됨",
+                  "lastMessagePreview": "계약 취소 처리됨",
                   "lastMessageByOperator": true, "lastMessageAt": "2026-08-13T17:40:00",
                   "unreadCount": 0, "writable": true, "appealUnconfirmed": false
                 },
@@ -86,7 +86,8 @@ final class AdminThreadDocsExamples {
                     "subtitle": "벨라코스 × 소연 쇼룸 · 정산 조정 요청",
                     "settlementId": 1206, "settlementNumber": "STL-2609-006", "groupBuyId": 88,
                     "marketId": 12, "brandName": "벨라코스", "creatorId": 7, "showroomName": "소연 쇼룸",
-                    "deadlineAt": "2026-09-17T23:59:59", "remainingBusinessDays": 7
+                    "deadlineAt": "2026-09-17T23:59:59", "remainingBusinessDays": 7,
+                    "responderName": "소연 쇼룸", "agreedRewardAmount": null, "closedAt": null
                   }
                 }
               ],
@@ -131,6 +132,12 @@ final class AdminThreadDocsExamples {
                   "holdLabel": "정산 보류 · 전액", "holdTone": "WARNING", "originalRewardAmount": 150528,
                   "currentProposal": {"proposalId": 301, "seq": 2, "rewardAmount": 165528, "proposerType": "SELLER",
                                       "proposerName": "벨라코스", "responderName": "소연 쇼룸", "status": "PENDING"},
+                  "proposals": [
+                    {"proposalId": 300, "seq": 1, "kind": "REQUEST", "proposerType": "CREATOR", "proposerName": "소연 쇼룸", "rewardAmount": 180528,
+                     "difference": 30000, "reason": "체험용 샘플을 직접 샀습니다.", "proposedAt": "2026-09-04T14:10:00", "status": "COUNTERED"},
+                    {"proposalId": 301, "seq": 2, "kind": "PROPOSAL", "proposerType": "SELLER", "proposerName": "벨라코스", "rewardAmount": 165528,
+                     "difference": 15000, "reason": "나머지 6개 값을 보전합니다.", "proposedAt": "2026-09-07T10:30:00", "status": "PENDING"}
+                  ],
                   "agreedRewardAmount": null, "finalRewardAmount": null, "finalCreatorNetAmount": null
                 },
                 "groupBuy": {"groupBuyId": 88, "groupBuyNumber": "GB-20260814-041", "title": "여름 수분 세럼 공구"},
@@ -142,9 +149,13 @@ final class AdminThreadDocsExamples {
                   {"key": "REQUESTED", "label": "요청", "state": "DONE", "note": "09.03 · 소연 쇼룸"},
                   {"key": "OPEN", "label": "협의", "state": "CURRENT", "note": "양측 직접"},
                   {"key": "AGREED", "label": "합의 · 반영", "state": "TODO", "note": "동의 시 자동"},
-                  {"key": "CLOSED", "label": "종결", "state": "TODO", "note": "합의 또는 09.17"}
+                  {"key": "CLOSED", "label": "종료", "state": "TODO", "note": "합의 또는 09.17"}
                 ],
-                "links": {"pairThreadId": 455, "settlementId": 1206, "marketId": 12, "creatorId": 7}
+                "links": {"pairThreadId": 455, "settlementId": 1206, "marketId": 12, "creatorId": 7,
+                          "brandChannelThreadId": 55, "creatorChannelThreadId": 71},
+                "threadViews": [
+                  {"operatorName": "김운영", "reason": "AMOUNT_CHECK", "reasonLabel": "금액 사실 확인", "viewedAt": "2026-09-08T10:00:00"}
+                ]
               }
             }
             """;
@@ -307,9 +318,9 @@ final class AdminThreadDocsExamples {
                 {
                   "messageId": 9101, "messageType": "SYSTEM", "senderType": "ADMIN",
                   "mine": false, "senderName": null, "operatorName": null, "autoNotice": false,
-                  "content": "계약 직권 취소 처리됨", "attachments": [],
+                  "content": "계약 취소 처리됨", "attachments": [],
                   "card": {
-                    "cardType": "CONTRACT_ADMIN_CANCELED", "title": "계약 직권 취소 처리됨", "tone": "NEUTRAL",
+                    "cardType": "CONTRACT_ADMIN_CANCELED", "title": "계약 취소 처리됨", "tone": "NEUTRAL",
                     "contractId": 44, "contractNumber": "CTR-20260810-044", "groupBuyTitle": "여름 수분 세럼 공구",
                     "detail": {"reasonLabel": "상품 재고 부족 — 브랜드 측 생산 일정 지연", "processedAt": "2026-08-13T17:40:00",
                                "processedByName": "김운영", "notifiedBothParties": true},
@@ -496,6 +507,10 @@ final class AdminThreadDocsExamples {
             {"code": "THREAD_NOT_FOUND", "message": "존재하지 않는 스레드입니다."}
             """;
 
+    static final String ERR_THREAD_VIEW_REASON_REQUIRED = """
+            {"code": "THREAD_VIEW_REASON_REQUIRED", "message": "스레드 열람 사유를 선택해 주세요."}
+            """;
+
     static final String ERR_THREAD_ACCESS_DENIED = """
             {"code": "THREAD_ACCESS_DENIED", "message": "해당 스레드에 대한 권한이 없습니다."}
             """;
@@ -505,7 +520,7 @@ final class AdminThreadDocsExamples {
             """;
 
     static final String ERR_THREAD_OPERATOR_READ_ONLY = """
-            {"code": "THREAD_OPERATOR_READ_ONLY", "message": "운영팀은 이슈 스레드를 열람만 합니다."}
+            {"code": "THREAD_OPERATOR_READ_ONLY", "message": "운영팀은 이슈를 열람만 합니다."}
             """;
 
     static final String ERR_MESSAGE_EMPTY = """

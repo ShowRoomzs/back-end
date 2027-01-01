@@ -40,7 +40,7 @@ public interface AdminOrderControllerDocs {
             | 값 | 화면 | 들어오는 주문 |
             |---|---|---|
             | `ALL` | 전체 | 결제된 주문 전부 |
-            | `DELIVERY_ISSUE` | 배송 이상 | 하위주문 하나라도 집화 확인 필요 · 추적 정지 · 반송 중. **반송 완료가 감지된 건은 빠진다**(PG 자동 환불로 넘어감) |
+            | `DELIVERY_ISSUE` | 배송 이상 | 하위주문 하나라도 택배 수거 확인 필요 · 배송 조회 멈춤 · 반송 중. **반송 완료가 감지된 건은 빠진다**(PG 자동 환불로 넘어감) |
             | `CANCEL` | 취소 | 취소된 하위주문 · 검토 중 취소 요청이 있는 주문 |
 
             **조건** — 모두 AND 이고, 하위주문 조건은 **하위주문 하나라도 맞으면** 그 주문이 나옵니다.
@@ -49,7 +49,7 @@ public interface AdminOrderControllerDocs {
             - `userId` — 소비자 상세의 「최근 주문」 · 「전체 주문 내역 보기」 진입(주문한 소비자 · 55 계획서 M3-2)
             - `cancelRequested` — `true`면 **검토 중 취소 요청**이 있는 하위주문만(기본 `false`). 취소 탭은 취소된 하위주문까지 담아서, 소비자 상세
               「취소 요청」 칩은 `tab=CANCEL&cancelRequested=true&userId=`로 들어옵니다(`pendingChips[].links[].query` 그대로 · 건수 = 칩 건수)
-            - `trackingAlert` — 배송 이상 탭의 「이상 유형」(`PICKUP_UNCONFIRMED` 집화 확인 필요 · `STALLED` 추적 정지)
+            - `trackingAlert` — 배송 이상 탭의 「이상 유형」(`PICKUP_UNCONFIRMED` 택배 수거 확인 필요 · `STALLED` 배송 조회 멈춤)
             - `from` · `to` — **결제일** 기준(양 끝 포함, `yyyy-MM-dd`)
 
             **검색 `searchType` + `keyword`**
@@ -58,7 +58,7 @@ public interface AdminOrderControllerDocs {
             |---|---|
             | `ALL`(기본) | 아래 전부 OR |
             | `ORDER_NUMBER` · `SUB_ORDER_NUMBER` | 부분 일치 |
-            | `RECIPIENT` | 수취인명 부분 일치 |
+            | `RECIPIENT` | 받는 사람명 부분 일치 |
             | `BRAND` | 브랜드명 부분 일치 |
             | `TRACKING_NUMBER` | 송장번호 — **숫자만** 비교(하이픈 무시) |
             | `PG_TX_ID` | PG 거래번호 **정확 일치** |
@@ -69,8 +69,8 @@ public interface AdminOrderControllerDocs {
             **페이징** — `page`(1부터, 기본 1) · `size`(기본 20 · **1~100**, 벗어나면 400)
 
             **행 그리기**
-            - `attentionCount` — 운영자가 볼 것이 있는 하위주문 수(배송 이상 · 발송 기한 경과 · 검토 중 취소 요청). 0 이면 표시를 뺍니다.
-            - `groups[].shipOverdue` — 발송 전인데 발송 기한이 지났다(브랜드 귀책). `shipDueAt`이 null 이면 공구 진행 중이라 기한이 아직 없습니다.
+            - `attentionCount` — 운영자가 볼 것이 있는 하위주문 수(배송 이상 · 발송 기한 지남 · 검토 중 취소 요청). 0 이면 표시를 뺍니다.
+            - `groups[].shipOverdue` — 발송 전인데 발송 기한이 지났다(브랜드 책임). `shipDueAt`이 null 이면 공구 진행 중이라 기한이 아직 없습니다.
             - `groups[].statusTone` — 배지 색(`NEUTRAL` · `INFO` · `WARNING` · `SUCCESS` · `DANGER`). 상태 문구는 `statusLabel`을 그대로 씁니다.
             - `groups[].claim` — 반품 · 교환 요약(56 C2 · 추가 필드). 그 하위주문에 접수된 클레임 중 **가장 최근에 신청한 것** 1건(결제 대기 · 요청 취소 제외)과
               접수 건수 `count`. 없으면 null. `label`은 「반품완료」 · 「교환완료」 · 「환불완료」(교환을 환불로 닫음) · 「반품 반려」 · 「반품 진행중」 등.
@@ -84,7 +84,7 @@ public interface AdminOrderControllerDocs {
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "주문 목록과 페이지 정보",
                     content = @Content(schema = @Schema(implementation = PageResponse.class), examples = {
-                            @ExampleObject(name = "전체 탭", summary = "하위주문 2개 중 1개가 발송 기한 경과(attentionCount 1)", value = ORDER_LIST),
+                            @ExampleObject(name = "전체 탭", summary = "하위주문 2개 중 1개가 발송 기한 지남(attentionCount 1)", value = ORDER_LIST),
                             @ExampleObject(name = "배송 이상 탭", summary = "tab=DELIVERY_ISSUE&trackingAlert=STALLED&sort=ISSUE_OLDEST", value = ORDER_LIST_DELIVERY_ISSUE),
                             @ExampleObject(name = "결과 없음", value = ORDER_LIST_EMPTY)
                     })),
@@ -116,7 +116,7 @@ public interface AdminOrderControllerDocs {
             @Parameter(description = "결제일 끝(포함) — yyyy-MM-dd", example = "2026-10-10") LocalDate to,
             @Parameter(description = "검토 중 취소 요청이 있는 하위주문만 — 기본 false", example = "true") boolean cancelRequested,
             @Parameter(description = "발송 기한이 지난 미발송 하위주문만 — 기본 false", example = "true") boolean shipOverdue,
-            @Parameter(description = "취소 종류(68 계획 · AH-21 ②) — CONSUMER 소비자 취소 · REQUEST_APPROVED 취소 요청 승인 · SELLER_DIRECT 직권 취소(운영자 대행 포함)",
+            @Parameter(description = "취소 종류(68 계획 · AH-21 ②) — CONSUMER 소비자 취소 · REQUEST_APPROVED 취소 요청 승인 · SELLER_DIRECT 운영자 취소(운영자 대행 포함)",
                     example = "REQUEST_APPROVED") showroomz.domain.order.type.OrderCancelType cancelType,
             @Parameter(description = "한 칸 검색(68 계획 · AH-21 ①) — 주문번호 · 하위주문번호 · 받는 사람 · 연락처 뒤 4자리 · 송장번호(숫자 4자리부터) · PG 거래번호. "
                     + "**값이 있으면 탭 · 기간 · 다른 조건을 모두 무시하고 전체에서** 찾는다. 두 글자보다 짧으면 0건. 바로 보기는 `size=6` 으로 부른다",
@@ -163,7 +163,7 @@ public interface AdminOrderControllerDocs {
 
             | `kind` | 들어오는 때 | 운영자가 할 일 |
             |---|---|---|
-            | `SHIP_OVERDUE` 발송 기한 지남 | 발송 기한이 지났고 자동 알림 3회에 답이 없다 | 송장 대행 등록 · 직권 취소 |
+            | `SHIP_OVERDUE` 발송 기한 지남 | 발송 기한이 지났고 자동 알림 3회에 답이 없다 | 송장 대행 등록 · 운영자 취소 |
             | `CANCEL_REQUEST_OVERDUE` 취소 요청 미응답 | 취소 요청 + 2영업일이 지났다 | 취소 요청 승인(`cancelRequestId`) |
             | `STALL_CHOICE_OVERDUE` 환불 기한 지남 | 소비자가 재발송 · 환불을 고르고 3영업일이 지났다 | 상품 미수령 환불 |
 
@@ -214,7 +214,7 @@ public interface AdminOrderControllerDocs {
                               @Parameter(description = "주문 ID", example = "5012", required = true) Long orderId);
 
     @Operation(summary = "공구별 발송 현황(68 계획 · AH-19)", description = """
-            발송 기한이 남았고 보내지 않은 주문이 있는 공구만, 기한 가까운 순. 보낸 주문 = 배송중 · 반송중 · 배송완료 · 구매확정 하위주문,
+            발송 기한이 남았고 보내지 않은 주문이 있는 공구만, 기한 가까운 순. 보낸 주문 = 배송중 · 반송 중 · 배송완료 · 구매확정 하위주문,
             남은 주문 = 신규 · 상품준비중(취소는 세지 않는다). 발송 기한은 남은 하위주문 가운데 가장 이른 것.
 
             **권한:** ADMIN
@@ -223,7 +223,7 @@ public interface AdminOrderControllerDocs {
     ResponseEntity<java.util.List<AdminOrderDto.GroupBuyShippingProgress>> groupBuyShipping();
 
     @Operation(summary = "주문 상세 (06a B1 ~ B8)", description = """
-            주문 모달 전체입니다. 주문 · 결제 · 소비자 · 수취인 머리에 **하위주문(브랜드)별 블록 `groups[]`**가 붙습니다.
+            주문 모달 전체입니다. 주문 · 결제 · 소비자 · 받는 사람 머리에 **하위주문(브랜드)별 블록 `groups[]`**가 붙습니다.
 
             **권한:** ADMIN · 열람 시 운영자 ID · 주문 ID 가 서버 로그에 남습니다(개인정보 열람 기록). 받는 사람의 연락처 · 주소 · 배송 메모는 가린 값이고 `POST /{orderId}/privacy-unmask` 로 연다.
 
@@ -239,11 +239,11 @@ public interface AdminOrderControllerDocs {
             |---|---|
             | `shipping.shipDueAt` | 발송 기한 = 공구 마감 + `shipDueBusinessDays`영업일(**주문 시점 N** · 주말 · 공휴일 제외). 공구 진행 중이면 null |
             | `groupBuyTitle` · `creatorName` | ② 「글로우 크림 공구 · 인플루언서 소연 쇼룸」 — 공구 밖 하위주문이면 null |
-            | `shipping.shipOverdue` · `overdueNoticeCount` · `lastOverdueNoticeAt` | 발송 기한 경과 · **시스템 자동 알림** 횟수 · 마지막 알림 시각(독촉 버튼은 없다) |
+            | `shipping.shipOverdue` · `overdueNoticeCount` · `lastOverdueNoticeAt` | 발송 기한 지남 · **시스템 자동 알림** 횟수 · 마지막 알림 시각(독촉 버튼은 없다) |
             | `shipping.invoiceSourceLabel` | 송장 출처 — 「브랜드 등록」 · 「운영자 대행」(마지막 송장 등록 · 수정 이력의 행위자) |
             | `shipping.lastTrackingLabel` | 마지막 스캔 문구(「간선 상차」) — 연동 업체 원문 · 스캔 전이면 null |
-            | `shipping.trackingAlert` | `PICKUP_UNCONFIRMED` 집화 확인 필요 · `STALLED` 추적 정지 · null |
-            | `shipping.deliveredSourceLabel` | 배송완료 출처 — 「자동 확인」 · 「운영자 정정」 · 「운영자 처리 · 추적 정지」 |
+            | `shipping.trackingAlert` | `PICKUP_UNCONFIRMED` 택배 수거 확인 필요 · `STALLED` 배송 조회 멈춤 · null |
+            | `shipping.deliveredSourceLabel` | 배송완료 출처 — 「자동 확인」 · 「운영자 수정」 · 「운영자 처리 · 배송 조회 멈춤」 |
             | `purchaseConfirm` | 배송완료 뒤에만. 반품·교환 진행 중이면 `paused = true` · `dueAt = null` |
             | `cancel` | 취소된 하위주문만 — 유형(`cancelTypeLabel`) · 사유 · 소비자 전달 문구 |
             | `cancelRequest` | 검토 중 취소 요청(B7). 브랜드 응답 마감 `respondDueAt` = 요청 + 2영업일. **자동 승인은 없다**(2026-11-10) — 지나면(`respondOverdue`) 운영자가 브랜드 확인 후 승인한다 |
@@ -251,15 +251,15 @@ public interface AdminOrderControllerDocs {
             | `refunds[]` | 이 하위주문의 환불 큐 전부 — 출처(`PG_AUTO` · `OPERATOR`) · 상태(`PENDING` · `EXECUTING` · `DONE` · `FAILED` · `VOID`). `refundNo`로 06c 검색 |
             | `activeClaims[]` | 진행 중 반품·교환(B8) — `claimId`로 06b 상세(`GET /v1/admin/claims/{claimId}`) |
             | `history[]` | 처리 이력 **오래된순** — 준비 시작 사유(발주서 다운로드 · 개별 · 일괄) · 자동 승인 · 운영자 대행 · 정정 · 환불 |
-            | `settlement` | ④ 정산 반영 — 정산 번호 · 상태 · 반영액 · 리워드(항목 기준) · 정산 후 환불로 생긴 차감(`clawbacks[]`). **정산 생성 전이면 null**(공구 주문이 전부 종결된 뒤 10분 안에 생긴다) |
+            | `settlement` | ④ 정산 반영 — 정산 번호 · 상태 · 반영액 · 리워드(항목 기준) · 정산 후 환불로 생긴 차감(`clawbacks[]`). **정산 생성 전이면 null**(공구 주문이 전부 종료된 뒤 10분 안에 생긴다) |
 
             **우 레일 조치 `groups[].actions`** — 버튼 노출의 정본은 서버입니다. 거짓이면 버튼을 그리지 않습니다.
 
             | 필드 | 버튼 | 조건 |
             |---|---|---|
-            | `canCorrectDeliveredAt` | B3 배송완료일 정정 | 배송완료 |
-            | `canRegisterShipment` | B4 대행 송장 등록 | 상품준비중 ∧ 발송 기한 경과 ∧ 자동 알림 3회 무응답 ∧ 검토 중 취소 요청 없음 |
-            | `canCancel` | B4 · B5 대행 직권 취소 | 신규 · 상품준비중 ∧ 검토 중 취소 요청 없음. **사유가 `DEFECT`가 아니면 대행 조건을 서버가 다시 본다**(미충족 409) |
+            | `canCorrectDeliveredAt` | B3 배송완료일 수정 | 배송완료 |
+            | `canRegisterShipment` | B4 대행 송장 등록 | 상품준비중 ∧ 발송 기한 지남 ∧ 자동 알림 3회 무응답 ∧ 검토 중 취소 요청 없음 |
+            | `canCancel` | B4 · B5 대행 운영자 취소 | 신규 · 상품준비중 ∧ 검토 중 취소 요청 없음. **사유가 `DEFECT`가 아니면 대행 조건을 서버가 다시 본다**(미충족 409) |
             | `canApproveCancelRequest` | 취소 요청 운영자 승인 | 신규 · 상품준비중 ∧ 검토 중 취소 요청 ∧ 브랜드 응답 마감 경과(`POST /cancel-requests/{id}/approve`) |
             | `canEnqueueRefund` | B5 운영자 사유 환불 편입 | 배송중 · 배송완료 · 구매확정(반송 중 제외) ∧ `payment.operatorRefundableAmount` > 0(결제가 없는 주문은 상한 없음) |
             | `canOpenDefectClaim` | B6 하자 반품 대신 열기 | 구매확정(AH-22) ∧ 배송완료 3개월 안 |
@@ -267,9 +267,9 @@ public interface AdminOrderControllerDocs {
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "주문 상세",
                     content = @Content(schema = @Schema(implementation = AdminOrderDto.DetailResponse.class), examples = {
-                            @ExampleObject(name = "발송 기한 경과 · 대행 가능", summary = "-01 상품준비중 · 알림 3회 → canRegisterShipment · canCancel / -02 정상 배송중",
+                            @ExampleObject(name = "발송 기한 지남 · 대행 가능", summary = "-01 상품준비중 · 알림 3회 → canRegisterShipment · canCancel / -02 정상 배송중",
                                     value = ORDER_DETAIL_OVERDUE),
-                            @ExampleObject(name = "추적 정지 28일 경과", summary = "추적 정지 — 운영자 분실 · 배송완료 판정은 없앴다(68 AH-7)", value = ORDER_DETAIL_STALLED),
+                            @ExampleObject(name = "배송 조회 멈춤 28일 지남", summary = "배송 조회 멈춤 — 운영자 분실 · 배송완료 판정은 없앴다(68 AH-7)", value = ORDER_DETAIL_STALLED),
                             @ExampleObject(name = "구매확정 · 정산 반영", summary = "settlement 블록 · 운영자 사유 환불 편입(PENDING)", value = ORDER_DETAIL_CONFIRMED)
                     })),
             @ApiResponse(responseCode = "401", description = "인증 실패", content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
@@ -285,14 +285,14 @@ public interface AdminOrderControllerDocs {
 
     // ── B3 ~ B6 조치 ─────────────────────────────────────────────────────────
 
-    @Operation(summary = "B3 배송완료일 정정", description = """
+    @Operation(summary = "B3 배송완료일 수정", description = """
             소비자가 수령일에 이의를 제기했을 때 배송완료일을 고칩니다. **배송완료 상태에서만** 됩니다 — 「직권 배송완료」는 없습니다.
 
             **권한:** ADMIN
 
             - `deliveredAt` — 실제 수령일시. **발송 이후 · 지금 이전**(아니면 400)
             - 구매확정 예정도 **같은 만큼** 옮깁니다(정지 뒤 재개 기산점이 있으면 그것도)
-            - 출처는 「운영자 정정」, 이력 「배송완료일 정정」에 `구 → 신 · 사유`가 남습니다
+            - 출처는 「운영자 수정」, 이력 「배송완료일 수정」에 `구 → 신 · 사유`가 남습니다
             """)
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "정정 후 주문 상세",
@@ -325,7 +325,7 @@ public interface AdminOrderControllerDocs {
 
             **권한:** ADMIN
 
-            **대행 조건** — 상세 `actions.canRegisterShipment = true`: 상품준비중 ∧ 발송 기한 경과 ∧ 자동 알림 **3회**
+            **대행 조건** — 상세 `actions.canRegisterShipment = true`: 상품준비중 ∧ 발송 기한 지남 ∧ 자동 알림 **3회**
             (`order.act-on-behalf-notice-threshold`) 무응답. 06d 예외 관리 「대행 가능」과 같은 판정입니다. 신규(준비 시작 전)는 대상이 아닙니다.
 
             **입력**
@@ -363,7 +363,7 @@ public interface AdminOrderControllerDocs {
                     content = @Content(schema = @Schema(implementation = AdminOrderDto.ShipmentRequest.class), examples = @ExampleObject(value = REQ_SHIPMENT)))
             AdminOrderDto.ShipmentRequest request);
 
-    @Operation(summary = "B4 · B5 운영자 대행 직권 취소(미발송분)", description = """
+    @Operation(summary = "B4 · B5 운영자 취소(미발송분)", description = """
             발송 전 하위주문을 운영자가 대신 취소합니다. 하위주문 **전체**가 취소되고 재고가 돌아오며, **PG 즉시 자동 환불**(항목 + 배송비 전액)됩니다.
 
             **권한:** ADMIN
@@ -373,15 +373,15 @@ public interface AdminOrderControllerDocs {
             | `reasonCode` | 추가 조건 |
             |---|---|
             | `DEFECT`(상품 하자 · 위해성) | 없음 — 대행 조건 없이 바로 취소할 수 있다(B5) |
-            | `SOLD_OUT` · `UNDELIVERABLE_AREA` · `ETC` | 대행 조건(발송 기한 경과 ∧ 자동 알림 3회 무응답) 충족(B4). 아니면 409 |
+            | `SOLD_OUT` · `UNDELIVERABLE_AREA` · `ETC` | 대행 조건(발송 기한 지남 ∧ 자동 알림 3회 무응답) 충족(B4). 아니면 409 |
 
             - `consumerMessage` — **소비자에게 그대로 전달**됩니다(최대 300자). 이력에도 남습니다
-            - 환불은 06c 를 거치지 않습니다(`source = SELLER_DIRECT_CANCEL` · 경로 「운영자 대행 직권 취소」 · PG 자동)
+            - 환불은 06c 를 거치지 않습니다(`source = SELLER_DIRECT_CANCEL` · 경로 「운영자 취소」 · PG 자동)
             """)
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "취소 후 주문 상세",
                     content = @Content(schema = @Schema(implementation = AdminOrderDto.DetailResponse.class),
-                            examples = @ExampleObject(name = "대행 직권 취소 후", summary = "취소 · 재고 원복 · PG 자동 환불 완료(RFD-922)", value = ORDER_AFTER_CANCEL))),
+                            examples = @ExampleObject(name = "대행 운영자 취소 후", summary = "취소 · 재고 원복 · PG 자동 환불 완료(RFD-922)", value = ORDER_AFTER_CANCEL))),
             @ApiResponse(responseCode = "400", description = "필드 누락 · 없는 사유 코드 (`INVALID_INPUT`)",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_NOT_BLANK))),
             @ApiResponse(responseCode = "401", description = "인증 실패", content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
@@ -406,7 +406,7 @@ public interface AdminOrderControllerDocs {
             AdminOrderDto.CancelCommand request);
 
     @Operation(summary = "취소 요청 운영자 승인(브랜드 응답 마감 경과)", description = """
-            브랜드가 응답 마감(요청 + 2영업일)까지 승인 · 거부하지 않은 취소 요청을 **운영자가 브랜드에 확인한 뒤** 승인합니다.
+            브랜드가 응답 마감(요청 + 2영업일)까지 승인 · 거절하지 않은 취소 요청을 **운영자가 브랜드에 확인한 뒤** 승인합니다.
             자동 승인은 없습니다(대표 결정 2026-11-10). 마감이 지난 요청은 예외 관리 처리 지연 「취소 요청 미응답」에 올라옵니다.
 
             **권한:** ADMIN
@@ -455,7 +455,7 @@ public interface AdminOrderControllerDocs {
             | `INSPECTION_UNANSWERED` 검수 무응답 | **400** — 06b `POST /v1/admin/claims/{id}/refund-tasks`(서버 계산 금액) |
 
             **상태** — 배송중 · 배송완료 · 구매확정만(상세 `actions.canEnqueueRefund`).
-            - 발송 전(신규 · 상품준비중) · 취소 → 409 「직권 취소로 환불」
+            - 발송 전(신규 · 상품준비중) · 취소 → 409 「운영자 취소로 환불」
             - 반송 중 → 409 — 반송 완료 감지 때 PG 자동 환불되므로 두 길로 돈이 나가지 않게 막습니다
 
             **금액 `amount`** — 운영자가 입력합니다(1 이상). **결제의 취소 가능 잔액 − 아직 나가지 않은 환불**을 넘으면 409 이고, 메시지에 남은 잔액이 들어갑니다.
@@ -501,7 +501,7 @@ public interface AdminOrderControllerDocs {
             **조건**
             - 하위주문이 구매확정(AH-22) ∧ **배송완료 3개월 안**(상세 `actions.canOpenDefectClaim`). 「안 날부터 30일」은 운영자가 문의로 판단합니다
             - 항목은 구매확정 상태여야 하고, 수량은 1 이상 · 남은 수량 이하. 같은 `orderProductId`를 두 번 넣으면 400
-            - `reasonCode` — **브랜드 귀책만**: `DAMAGED_OR_DEFECTIVE`(파손 · 불량) · `WRONG_OR_LATE_DELIVERY`(오배송). 단순 변심 등은 400
+            - `reasonCode` — **브랜드 책임만**: `DAMAGED_OR_DEFECTIVE`(파손 · 불량) · `WRONG_OR_LATE_DELIVERY`(오배송). 단순 변심 등은 400
             - `detail`(하자 내용 · 최대 1000자)과 `evidenceImageUrls`(증빙 1장 이상 — 문의에 첨부된 사진 URL) **필수**
 
             **연 뒤** — 일반 반품과 같습니다. 회수 송장은 소비자 · 검수는 브랜드 · 통과 시 PG 자동 환불.
@@ -512,7 +512,7 @@ public interface AdminOrderControllerDocs {
             @ApiResponse(responseCode = "200", description = "개설 — 요청(박스) id · 클레임 id 목록(항목마다 1건)",
                     content = @Content(schema = @Schema(implementation = AdminOrderDto.DefectClaimResponse.class),
                             examples = @ExampleObject(value = DEFECT_CLAIM_RESPONSE))),
-            @ApiResponse(responseCode = "400", description = "브랜드 귀책 사유가 아님 · 같은 상품 중복 · 하자 내용 · 증빙 누락",
+            @ApiResponse(responseCode = "400", description = "브랜드 책임 사유가 아님 · 같은 상품 중복 · 하자 내용 · 증빙 누락",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = {
                             @ExampleObject(name = "사유", value = ERR_DEFECT_REASON),
                             @ExampleObject(name = "같은 상품 중복", value = ERR_DEFECT_DUPLICATE_ITEM),

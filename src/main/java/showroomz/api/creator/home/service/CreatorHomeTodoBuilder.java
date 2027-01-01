@@ -275,7 +275,7 @@ public class CreatorHomeTodoBuilder {
                 boolean rejected = postStatus == GroupBuyPostStatus.REJECTED;
                 dated.add(new Dated(dueAt, rejected ? new CreatorHomeDto.Todo(GROUP_BUY_POST_RESUBMIT,
                         dueAt, dueLabel, "게시물 재등록 · " + name,
-                        "운영팀이 게시물을 반려했어요 · 사유를 확인하고 다시 등록해 주세요", "수정하기", target,
+                        "운영팀이 게시물을 반려했어요 · 사유를 확인하고 다시 등록해 주세요", "수정", target,
                         postBlocked ? new CreatorHomeDto.Blocked("정지 해제 후 재등록할 수 있어요") : null, null)
                         : new CreatorHomeDto.Todo(GROUP_BUY_POST_WRITE, dueAt, dueLabel,
                         "공구 게시물 작성 · " + name, "오픈 전에 게시물을 등록하면 운영팀 검토 후 공개돼요", "작성하기", target,
@@ -285,7 +285,7 @@ public class CreatorHomeTodoBuilder {
                     posts.get(groupBuy.getId()).getPostId()))) {
                 // 고친 뒤 운영팀 확인을 기다리는 동안은 할 일이 아니다 — 노출 중지가 유지되면 다시 올라온다(1226 AG-7).
                 undated.add(new CreatorHomeDto.Todo(GROUP_BUY_POST_HIDDEN_FIX, null, null, "노출 중지 게시물 수정 · " + name,
-                        "운영팀이 게시물을 숨겼어요 · 사유를 확인하고 수정해 주세요", "수정하기", target, null, null));
+                        "운영팀이 게시물을 숨겼어요 · 사유를 확인하고 수정해 주세요", "수정", target, null, null));
             }
         }
     }

@@ -13,7 +13,7 @@ final class CreatorContractDocsExamples {
                 "title": "여름 수분 세럼 공구", "brandName": "퓨어랩", "itemCount": 2,
                 "startAt": "2026-09-01T00:00:00", "endAt": "2026-09-17T23:59:59",
                 "receivedAt": "2026-08-13T10:00:00", "status": "SIGNING",
-                "statusLabel": "서명 진행중", "statusTone": "INFO",
+                "statusLabel": "서명 대기", "statusTone": "INFO",
                 "deadline": {"type": "DEADLINE", "deadlineAt": "2026-08-20T23:59:59", "tone": "WARNING"}
               }],
               "pageInfo": {"currentPage": 1, "totalPages": 1, "totalResults": 1, "limit": 20, "hasNext": false}
@@ -37,7 +37,7 @@ final class CreatorContractDocsExamples {
     static final String DETAIL = """
             {
               "contractId": 128, "contractNumber": "CTR-20260813-001", "title": "여름 수분 세럼 공구",
-              "status": "SIGNING", "statusLabel": "서명 진행중", "statusTone": "INFO",
+              "status": "SIGNING", "statusLabel": "서명 대기", "statusTone": "INFO",
               "receivedAt": "2026-08-13T10:00:00",
               "brand": {"marketId": 31, "name": "퓨어랩", "threadId": 4012, "connected": true},
               "period": {"startAt": "2026-09-01T00:00:00", "endAt": "2026-09-17T23:59:59", "days": 17},

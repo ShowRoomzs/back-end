@@ -73,8 +73,8 @@ public class UserSanctionNotifier {
 
     public void released(Long userId) {
         inbox(userId, NotificationType.USER_ACCOUNT_RELEASED,
-                "계정 이용 정지가 해제되었어요 · 지금부터 모든 기능을 다시 이용할 수 있어요", "계정 이용 정지");
-        send(userId, "RELEASED", PushMessage.of("계정 이용 정지가 해제되었어요", "지금부터 모든 기능을 다시 이용할 수 있어요", null,
+                "이용 정지가 해제되었어요 · 지금부터 모든 기능을 다시 이용할 수 있어요", "이용 정지");
+        send(userId, "RELEASED", PushMessage.of("이용 정지가 해제되었어요", "지금부터 모든 기능을 다시 이용할 수 있어요", null,
                 "type", DATA_TYPE, "event", "RELEASED"));
     }
 

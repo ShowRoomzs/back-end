@@ -77,7 +77,7 @@ final class AdminTransactionDocsExamples {
                     {
                       "deliveryGroupId": 960, "subOrderNumber": "20260905-000311-01", "brandName": "오브제뷰티",
                       "status": "SHIPPING", "statusLabel": "배송중", "statusTone": "INFO",
-                      "trackingAlert": "STALLED", "trackingAlertLabel": "추적 정지",
+                      "trackingAlert": "STALLED", "trackingAlertLabel": "배송 조회 멈춤",
                       "shipDueAt": "2026-09-10T23:59:59", "shipOverdue": false, "cancelRequested": false,
                       "itemSummary": "톤업 쿠션 21호", "itemQuantity": 1, "amount": 31900,
                       "carrier": "HANJIN", "carrierLabel": "한진택배", "trackingNumber": "512398760099", "groupBuyTitle": "톤업 쿠션 공구",
@@ -183,7 +183,7 @@ final class AdminTransactionDocsExamples {
             """ + NO_CLAIM_NO_SETTLEMENT + """
                   "history": [
                     {"eventType": "PAID", "label": "결제완료 · 신규 진입", "actorType": "SYSTEM", "detail": null, "occurredAt": "2026-10-03T10:12:00"},
-                    {"eventType": "PREPARE_STARTED", "label": "준비 시작 · 소비자 취소권 종료", "actorType": "SELLER", "detail": "발주서 다운로드", "occurredAt": "2026-10-04T09:30:00"}
+                    {"eventType": "PREPARE_STARTED", "label": "준비 시작 · 소비자 취소 불가", "actorType": "SELLER", "detail": "발주서 다운로드", "occurredAt": "2026-10-04T09:30:00"}
                   ],
                   "settlement": null,
                   "actions": {
@@ -215,7 +215,7 @@ final class AdminTransactionDocsExamples {
             """ + NO_CLAIM_NO_SETTLEMENT + """
                   "history": [
                     {"eventType": "PAID", "label": "결제완료 · 신규 진입", "actorType": "SYSTEM", "detail": null, "occurredAt": "2026-10-03T10:12:00"},
-                    {"eventType": "PREPARE_STARTED", "label": "준비 시작 · 소비자 취소권 종료", "actorType": "SELLER", "detail": "개별", "occurredAt": "2026-10-05T10:00:00"},
+                    {"eventType": "PREPARE_STARTED", "label": "준비 시작 · 소비자 취소 불가", "actorType": "SELLER", "detail": "개별", "occurredAt": "2026-10-05T10:00:00"},
                     {"eventType": "INVOICE_REGISTERED", "label": "송장 등록", "actorType": "SELLER", "detail": "CJ대한통운 640012345678", "occurredAt": "2026-10-06T16:20:00"}
                   ],
                   "settlement": null,
@@ -236,7 +236,7 @@ final class AdminTransactionDocsExamples {
                   "shipping": {
                     "shipDueAt": "2026-09-07T23:59:59", "shipDueBusinessDays": 3, "shipOverdue": false, "overdueNoticeCount": 0, "lastOverdueNoticeAt": null,
                     "prepareStartedAt": "2026-09-04T09:30:00", "shippedAt": "2026-09-05T15:00:00", "carrier": "HANJIN", "carrierLabel": "한진택배",
-                    "trackingNumber": "512398760012", "invoiceSource": "SELLER", "invoiceSourceLabel": "브랜드 등록", "trackingAlert": "STALLED", "trackingAlertLabel": "추적 정지",
+                    "trackingNumber": "512398760012", "invoiceSource": "SELLER", "invoiceSourceLabel": "브랜드 등록", "trackingAlert": "STALLED", "trackingAlertLabel": "배송 조회 멈춤",
                     "lastTrackingAt": "2026-09-08T07:40:00", "lastTrackingLabel": "간선 상차",
                     "returnDetectedAt": null, "returnCompletedAt": null, "deliveredAt": null, "deliveredSourceLabel": null
                   },
@@ -249,7 +249,7 @@ final class AdminTransactionDocsExamples {
             """ + NO_CLAIM_NO_SETTLEMENT + """
                   "history": [
                     {"eventType": "INVOICE_REGISTERED", "label": "송장 등록", "actorType": "SELLER", "detail": "한진택배 512398760012", "occurredAt": "2026-09-05T15:00:00"},
-                    {"eventType": "TRACKING_STALLED", "label": "추적 정지 감지", "actorType": "TRACKER", "detail": null, "occurredAt": "2026-09-15T07:40:00"}
+                    {"eventType": "TRACKING_STALLED", "label": "배송 조회 멈춤 감지", "actorType": "TRACKER", "detail": null, "occurredAt": "2026-09-15T07:40:00"}
                   ],
                   "settlement": null,
                   "actions": {
@@ -329,9 +329,9 @@ final class AdminTransactionDocsExamples {
                   ],
             """ + NO_CLAIM_NO_SETTLEMENT + """
                   "history": [
-                    {"eventType": "TRACKING_STALLED", "label": "추적 정지 감지", "actorType": "TRACKER", "detail": null, "occurredAt": "2026-09-15T07:40:00"},
+                    {"eventType": "TRACKING_STALLED", "label": "배송 조회 멈춤 감지", "actorType": "TRACKER", "detail": null, "occurredAt": "2026-09-15T07:40:00"},
                     {"eventType": "LOST_RESOLVED", "label": "배송 분실 처리 · PG 자동 환불", "actorType": "ADMIN",
-                     "detail": "추적 정지 28일 경과 · 항목 1건 · 한진택배 조회 결과 분실 확인(접수번호 HJ-7731)", "occurredAt": "2026-10-10T11:00:00"},
+                     "detail": "배송 조회 멈춤 28일 지남 · 항목 1건 · 한진택배 조회 결과 분실 확인(접수번호 HJ-7731)", "occurredAt": "2026-10-10T11:00:00"},
                     {"eventType": "REFUND_EXECUTED", "label": "환불 완료", "actorType": "SYSTEM", "detail": "RFD-921 30,200원", "occurredAt": "2026-10-10T11:00:02"}
                   ],
                   "settlement": null,
@@ -376,23 +376,23 @@ final class AdminTransactionDocsExamples {
             """;
 
     private static final String G_MARK_DELIVERED = G_DELIVERED_HEAD + """
-                    "deliveredAt": "2026-10-08T15:00:00", "deliveredSourceLabel": "운영자 처리 · 추적 정지"
+                    "deliveredAt": "2026-10-08T15:00:00", "deliveredSourceLabel": "운영자 처리 · 배송 조회 멈춤"
                   },
             """ + G_DELIVERED_BODY + """
                   "history": [
-                    {"eventType": "TRACKING_STALLED", "label": "추적 정지 감지", "actorType": "TRACKER", "detail": null, "occurredAt": "2026-09-15T07:40:00"},
+                    {"eventType": "TRACKING_STALLED", "label": "배송 조회 멈춤 감지", "actorType": "TRACKER", "detail": null, "occurredAt": "2026-09-15T07:40:00"},
                     {"eventType": "DELIVERED", "label": "배송완료", "actorType": "ADMIN",
-                     "detail": "운영자 처리 · 추적 정지 28일 경과 · 소비자 1:1 문의로 수령 확인", "occurredAt": "2026-10-10T11:00:00"}
+                     "detail": "운영자 처리 · 배송 조회 멈춤 28일 지남 · 소비자 1:1 문의로 수령 확인", "occurredAt": "2026-10-10T11:00:00"}
                   ],
             """ + G_DELIVERED_ACTIONS;
 
     private static final String G_CORRECTED = G_DELIVERED_HEAD + """
-                    "deliveredAt": "2026-10-08T15:00:00", "deliveredSourceLabel": "운영자 정정"
+                    "deliveredAt": "2026-10-08T15:00:00", "deliveredSourceLabel": "운영자 수정"
                   },
             """ + G_DELIVERED_BODY + """
                   "history": [
                     {"eventType": "DELIVERED", "label": "배송완료", "actorType": "TRACKER", "detail": null, "occurredAt": "2026-10-07T09:10:00"},
-                    {"eventType": "DELIVERED_AT_CORRECTED", "label": "배송완료일 정정", "actorType": "ADMIN",
+                    {"eventType": "DELIVERED_AT_CORRECTED", "label": "배송완료일 수정", "actorType": "ADMIN",
                      "detail": "2026-10-07 → 2026-10-08 · 소비자 수령일 이의 · 택배사 확인", "occurredAt": "2026-10-10T11:00:00"}
                   ],
             """ + G_DELIVERED_ACTIONS;
@@ -418,7 +418,7 @@ final class AdminTransactionDocsExamples {
                   "refunds": [],
             """ + NO_CLAIM_NO_SETTLEMENT + """
                   "history": [
-                    {"eventType": "PREPARE_STARTED", "label": "준비 시작 · 소비자 취소권 종료", "actorType": "SELLER", "detail": "발주서 다운로드", "occurredAt": "2026-10-04T09:30:00"},
+                    {"eventType": "PREPARE_STARTED", "label": "준비 시작 · 소비자 취소 불가", "actorType": "SELLER", "detail": "발주서 다운로드", "occurredAt": "2026-10-04T09:30:00"},
                     {"eventType": "INVOICE_REGISTERED", "label": "송장 등록", "actorType": "ADMIN",
                      "detail": "운영자 대행 · CJ대한통운 640012345690 · 자동 알림 3회 무응답 · 브랜드 유선 확인 후 송장 수령", "occurredAt": "2026-10-10T11:00:00"}
                   ],
@@ -444,12 +444,12 @@ final class AdminTransactionDocsExamples {
                     "returnDetectedAt": null, "returnCompletedAt": null, "deliveredAt": null, "deliveredSourceLabel": null
                   },
                   "purchaseConfirm": null,
-                  "cancel": {"cancelledAt": "2026-10-10T11:00:00", "cancelTypeLabel": "브랜드 직권 취소", "reasonLabel": "품절",
+                  "cancel": {"cancelledAt": "2026-10-10T11:00:00", "cancelTypeLabel": "브랜드 취소", "reasonLabel": "품절",
                              "reasonDetail": "브랜드 재고 소진으로 발송이 어려워 주문을 취소했습니다. 결제 금액은 전액 환불됩니다."},
                   "cancelRequest": null,
                   "items": [
                     {"orderProductId": 70211, "productName": "데일리 선크림", "optionName": "50ml", "quantity": 1,
-                     "returnedQuantity": 0, "price": 27200, "status": "CANCELLED", "cancelTypeLabel": "브랜드 직권 취소"}
+                     "returnedQuantity": 0, "price": 27200, "status": "CANCELLED", "cancelTypeLabel": "브랜드 취소"}
                   ],
                   "refunds": [
                     {"refundTaskId": 922, "refundNo": "RFD-922", "source": "SELLER_DIRECT_CANCEL", "origin": "PG_AUTO", "originLabel": "PG 자동",
@@ -457,8 +457,8 @@ final class AdminTransactionDocsExamples {
                   ],
             """ + NO_CLAIM_NO_SETTLEMENT + """
                   "history": [
-                    {"eventType": "PREPARE_STARTED", "label": "준비 시작 · 소비자 취소권 종료", "actorType": "SELLER", "detail": "발주서 다운로드", "occurredAt": "2026-10-04T09:30:00"},
-                    {"eventType": "CANCELLED_BY_SELLER", "label": "브랜드 직권 취소", "actorType": "ADMIN",
+                    {"eventType": "PREPARE_STARTED", "label": "준비 시작 · 소비자 취소 불가", "actorType": "SELLER", "detail": "발주서 다운로드", "occurredAt": "2026-10-04T09:30:00"},
+                    {"eventType": "CANCELLED_BY_SELLER", "label": "브랜드 취소", "actorType": "ADMIN",
                      "detail": "운영자 대행 · 품절 · 브랜드 재고 소진으로 발송이 어려워 주문을 취소했습니다. 결제 금액은 전액 환불됩니다.", "occurredAt": "2026-10-10T11:00:00"},
                     {"eventType": "REFUND_EXECUTED", "label": "환불 완료", "actorType": "SYSTEM", "detail": "RFD-922 30,200원", "occurredAt": "2026-10-10T11:00:02"}
                   ],
@@ -545,7 +545,7 @@ final class AdminTransactionDocsExamples {
                                     "price": 27200, "itemStatusLabel": "반품 신청"}],
                     "orderSummary": "1개 항목 중 1개 신청"
                   },
-                  "brandName": "데일리랩", "feeBearer": "SELLER", "feeBearerLabel": "브랜드 귀책",
+                  "brandName": "데일리랩", "feeBearer": "SELLER", "feeBearerLabel": "브랜드 책임",
                   "faultChangedToSeller": false, "disputeOpen": false, "disputedAt": null, "elapsedBusinessDays": 6
                 },
                 {
@@ -572,7 +572,7 @@ final class AdminTransactionDocsExamples {
                                     "price": 24600, "itemStatusLabel": "반품 신청"}],
                     "orderSummary": "1개 항목 중 1개 신청"
                   },
-                  "brandName": "글로우코스", "feeBearer": "CONSUMER", "feeBearerLabel": "소비자 귀책",
+                  "brandName": "글로우코스", "feeBearer": "CONSUMER", "feeBearerLabel": "소비자 책임",
                   "faultChangedToSeller": false, "disputeOpen": true, "disputedAt": "2026-10-03T19:12:00", "elapsedBusinessDays": 7
                 }
               ],
@@ -622,7 +622,7 @@ final class AdminTransactionDocsExamples {
                             "canUpdateReshipment": false}
               },
               "orderId": 4950, "deliveryGroupId": 988,
-              "brandName": "글로우코스", "feeBearer": "CONSUMER", "feeBearerLabel": "소비자 귀책",
+              "brandName": "글로우코스", "feeBearer": "CONSUMER", "feeBearerLabel": "소비자 책임",
               "canAcceptDispute": true, "disputeRefundAmount": 24600,
               "canRefundUnanswered": false, "unansweredRefundAmount": null,
               "dispute": {
@@ -650,7 +650,7 @@ final class AdminTransactionDocsExamples {
                 },
                 "orderNumber": "20260925-000204", "deliveryGroupId": 1002, "consumerPhone": "010-****-4412",
                 "reasonDetail": "받자마자 용기 뚜껑이 깨져 있었습니다.", "exchangeFeeCharged": null,
-                "refund": {"itemAmount": 27200, "requestDeduction": 0, "requestExpectedAmount": 27200, "basisLabel": "상품 금액(브랜드 귀책 · 차감 없음)"},
+                "refund": {"itemAmount": 27200, "requestDeduction": 0, "requestExpectedAmount": 27200, "basisLabel": "상품 금액(브랜드 책임 · 차감 없음)"},
                 "consumerAttachments": ["https://cdn.example.com/claims/3021/c1.jpg", "https://cdn.example.com/claims/3021/c2.jpg"],
                 "sellerEvidences": [], "rejectDetail": null, "rejection": null,
                 "purchaseConfirm": {"paused": true, "remainingDays": 6, "dueAt": null},
@@ -663,7 +663,7 @@ final class AdminTransactionDocsExamples {
                             "canUpdateReshipment": false}
               },
               "orderId": 4990, "deliveryGroupId": 1002,
-              "brandName": "데일리랩", "feeBearer": "SELLER", "feeBearerLabel": "브랜드 귀책",
+              "brandName": "데일리랩", "feeBearer": "SELLER", "feeBearerLabel": "브랜드 책임",
               "canAcceptDispute": false, "disputeRefundAmount": null,
               "canRefundUnanswered": true, "unansweredRefundAmount": 27200,
               "dispute": null,
@@ -748,7 +748,7 @@ final class AdminTransactionDocsExamples {
                 {
                   "refundTaskId": 922, "refundNo": "RFD-922", "orderId": 5012, "orderNumber": "20261003-000123",
                   "deliveryGroupId": 1024, "subOrderNumber": "20261003-000123-01", "brandName": "데일리랩",
-                  "source": "SELLER_DIRECT_CANCEL", "route": "CANCEL", "sourceLabel": "운영자 대행 직권 취소", "sourceRef": null,
+                  "source": "SELLER_DIRECT_CANCEL", "route": "CANCEL", "sourceLabel": "운영자 취소", "sourceRef": null,
                   "origin": "PG_AUTO", "originLabel": "PG 자동",
                   "reasonLabel": null, "reasonDetail": null,
                   "paymentKind": "ORIGINAL", "partial": true, "paymentMethodLabel": "신한카드", "paymentLabel": "카드 · 원래 부분",
@@ -934,7 +934,7 @@ final class AdminTransactionDocsExamples {
               "page": {
                 "content": [
                   {
-                    "tab": "DELAY", "kind": "SHIP_OVERDUE", "kindLabel": "발송 기한 경과",
+                    "tab": "DELAY", "kind": "SHIP_OVERDUE", "kindLabel": "발송 기한 지남",
                     "targetNumber": "20261003-000123", "subOrderNumber": "20261003-000123-01",
                     "orderId": 5012, "deliveryGroupId": 1024, "claimId": null, "marketId": 17, "brandName": "데일리랩",
                     "dueAt": "2026-10-07T23:59:59", "dueBasisLabel": "공구 마감 + 3영업일(주문 시점 값)",
@@ -942,7 +942,7 @@ final class AdminTransactionDocsExamples {
                     "elapsedHours": 59, "elapsedBusinessDays": 3, "elapsedLabel": "3영업일", "overdue": true,
                     "noticeCount": 3, "lastNoticeAt": "2026-10-10T10:00:00", "nextNoticeAt": null,
                     "actOnBehalfAvailable": true,
-                    "nextStepLabel": "자동 알림 3회 무응답 · 대행 가능", "nextStepNote": "송장 대행 · 직권 취소 — 주문 상세",
+                    "nextStepLabel": "자동 알림 3회 무응답 · 대행 가능", "nextStepNote": "송장 대행 · 운영자 취소 — 주문 상세",
                     "invoice": null, "handlerLabel": null,
                     "link": {"type": "ORDER", "orderId": 5012, "deliveryGroupId": 1024, "claimId": null}
                   },
@@ -960,7 +960,7 @@ final class AdminTransactionDocsExamples {
                     "link": {"type": "CLAIM", "orderId": 4931, "deliveryGroupId": 1002, "claimId": 3021}
                   },
                   {
-                    "tab": "DELAY", "kind": "SHIP_OVERDUE", "kindLabel": "발송 기한 경과",
+                    "tab": "DELAY", "kind": "SHIP_OVERDUE", "kindLabel": "발송 기한 지남",
                     "targetNumber": "20261004-000140", "subOrderNumber": "20261004-000140-02",
                     "orderId": 5020, "deliveryGroupId": 1033, "claimId": null, "marketId": 31, "brandName": "오브제뷰티",
                     "dueAt": "2026-10-08T23:59:59", "dueBasisLabel": "공구 마감 + 3영업일(주문 시점 값)",
@@ -984,21 +984,21 @@ final class AdminTransactionDocsExamples {
               "page": {
                 "content": [
                   {
-                    "tab": "DELIVERY", "kind": "TRACKING_STALLED", "kindLabel": "추적 정지",
+                    "tab": "DELIVERY", "kind": "TRACKING_STALLED", "kindLabel": "배송 조회 멈춤",
                     "targetNumber": "20260905-000311", "subOrderNumber": "20260905-000311-01",
                     "orderId": 4877, "deliveryGroupId": 960, "claimId": null, "marketId": 31, "brandName": "오브제뷰티",
                     "dueAt": null, "dueBasisLabel": null,
-                    "basisAt": "2026-09-08T07:40:00", "basisLabel": "집화 후 7일",
+                    "basisAt": "2026-09-08T07:40:00", "basisLabel": "택배 수거 후 7일",
                     "elapsedHours": 771, "elapsedBusinessDays": null, "elapsedLabel": "32일 무갱신", "overdue": true,
                     "noticeCount": null, "lastNoticeAt": null, "nextNoticeAt": null,
                     "actOnBehalfAvailable": true,
                     "nextStepLabel": null, "nextStepNote": null,
                     "invoice": {"carrier": "HANJIN", "carrierLabel": "한진택배", "trackingNumber": "512398760012"},
-                    "handlerLabel": "소비자·브랜드가 택배사 조회 · 28일 경과 — 운영자 판정(분실 · 배송완료) 주문 상세",
+                    "handlerLabel": "소비자·브랜드가 택배사 조회 · 28일 지남 — 운영자 판정(분실 · 배송완료) 주문 상세",
                     "link": {"type": "ORDER", "orderId": 4877, "deliveryGroupId": 960, "claimId": null}
                   },
                   {
-                    "tab": "DELIVERY", "kind": "PICKUP_UNCONFIRMED", "kindLabel": "집화 확인 필요",
+                    "tab": "DELIVERY", "kind": "PICKUP_UNCONFIRMED", "kindLabel": "택배 수거 확인 필요",
                     "targetNumber": "20261006-000188", "subOrderNumber": "20261006-000188-01",
                     "orderId": 5041, "deliveryGroupId": 1050, "claimId": null, "marketId": 17, "brandName": "데일리랩",
                     "dueAt": null, "dueBasisLabel": null,
@@ -1114,15 +1114,15 @@ final class AdminTransactionDocsExamples {
             """;
 
     static final String ERR_STALLED_NOT_RESOLVABLE_LOST = """
-            {"code": "ORDER_STATE_CHANGED", "message": "추적 정지 28일이 지난 배송중 건만 분실로 판정할 수 있습니다."}
+            {"code": "ORDER_STATE_CHANGED", "message": "배송 조회 멈춤 28일이 지난 배송중 건만 분실로 판정할 수 있습니다."}
             """;
 
     static final String ERR_STALLED_NOT_RESOLVABLE_DELIVERED = """
-            {"code": "ORDER_STATE_CHANGED", "message": "추적 정지 28일이 지난 배송중 건만 배송완료로 판정할 수 있습니다."}
+            {"code": "ORDER_STATE_CHANGED", "message": "배송 조회 멈춤 28일이 지난 배송중 건만 배송완료로 판정할 수 있습니다."}
             """;
 
     static final String ERR_REFUND_BEFORE_SHIPMENT = """
-            {"code": "ORDER_STATE_CHANGED", "message": "발송 전 주문은 직권 취소로 환불합니다."}
+            {"code": "ORDER_STATE_CHANGED", "message": "발송 전 주문은 운영자 취소로 환불합니다."}
             """;
 
     static final String ERR_REFUND_RETURNING = """
@@ -1130,7 +1130,7 @@ final class AdminTransactionDocsExamples {
             """;
 
     static final String ERR_ACT_ON_BEHALF_NOT_ALLOWED = """
-            {"code": "ORDER_ACT_ON_BEHALF_NOT_ALLOWED", "message": "대행 조건(발송 기한 경과 · 자동 알림 무응답)을 충족하지 않았습니다."}
+            {"code": "ORDER_ACT_ON_BEHALF_NOT_ALLOWED", "message": "대행 조건(발송 기한 지남 · 자동 알림 무응답)을 충족하지 않았습니다."}
             """;
 
     static final String ERR_INVOICE_DUPLICATE = """

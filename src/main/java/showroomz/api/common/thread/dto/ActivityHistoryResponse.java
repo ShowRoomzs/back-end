@@ -13,7 +13,7 @@ public record ActivityHistoryResponse(
         @Schema(description = "[스튜디오] 브랜드 입점 시각(「2026.05」) — 파트너센터 응답은 null", nullable = true) LocalDateTime joinedAt,
         @Schema(description = "정산 조정 협의") Entry settlementAdjustment,
         @Schema(description = "운영팀 중재 이슈 — 정산 조정과 별개로 운영팀이 중재한 이슈") Entry operatorMediation,
-        @Schema(description = "공구 중단 이력 — 요청 중단 · 직권 중단. 조기 마감 · 계약 해지는 세지 않는다") Entry groupBuySuspension) {
+        @Schema(description = "공구 중단 이력 — 요청 중단 · 운영팀 중단. 조기 마감 · 계약 해지는 세지 않는다") Entry groupBuySuspension) {
 
     @Schema(name = "ThreadActivityHistoryEntry", description = "0건이면 「없음」으로 그린다")
     public record Entry(

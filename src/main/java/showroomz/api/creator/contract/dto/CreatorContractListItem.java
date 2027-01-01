@@ -55,7 +55,7 @@ public record CreatorContractListItem(
         @Schema(description = "상태 — 6종 중 하나. 탭 묶음이 아니라 개별 값이다", example = "SIGNING")
         ContractStatus status,
 
-        @Schema(description = "상태 라벨", example = "서명 진행중")
+        @Schema(description = "상태 라벨", example = "서명 대기")
         String statusLabel,
 
         @Schema(description = "상태 배지 색", example = "INFO")
@@ -84,7 +84,7 @@ public record CreatorContractListItem(
 
             @Schema(description = "경고색 여부. **type=DEADLINE일 때만 WARNING이 될 수 있다** — "
                     + "기한 임박은 내 서명이 남아 있을 때만 의미가 있다. "
-                    + "기한이 지나면 만료(중립 종결)이지 부정 결과 확정이 아니므로 "
+                    + "기한이 지나면 만료(중립 종료)이지 부정 결과 확정이 아니므로 "
                     + "**이 열에 DANGER는 존재하지 않는다**",
                     example = "WARNING")
             ContractStatusTone tone

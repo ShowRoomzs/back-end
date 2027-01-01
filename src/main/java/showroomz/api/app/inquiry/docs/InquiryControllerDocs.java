@@ -37,12 +37,12 @@ public interface InquiryControllerDocs {
                     "- `imageUrls`: 첨부 이미지 URL 리스트 (최대 5장)\n" +
                     "- `orderId`: 참조 주문 ID — **모든 유형에서 선택값**입니다. 주문 없이도 문의할 수 있습니다. " +
                     "**본인 주문만** 연결할 수 있고, 남의 주문·없는 주문이면 403 `ORDER_ACCESS_DENIED`입니다(결제 대기·만료 주문도 연결 가능)\n" +
-                    "- `sanctionAppeal`: **계정 이용 정지 소명**(C20 1d) — 정지 안내 시트의 「1:1 문의로 이의 신청」 · 문의 유형 목록에 앱이 덧붙인 「계정 이용 정지」로 쓸 때만 `true`\n\n" +
-                    "**정지 소명(`sanctionAppeal: true`) 규칙**\n" +
+                    "- `sanctionAppeal`: **이용 정지 이의 신청**(C20 1d) — 정지 안내 시트의 「1:1 문의로 이의 신청」 · 문의 유형 목록에 앱이 덧붙인 「이용 정지」로 쓸 때만 `true`\n\n" +
+                    "**정지 이의 신청(`sanctionAppeal: true`) 규칙**\n" +
                     "- 이용 정지 중일 때만 — 아니면 409 `SANCTION_APPEAL_NOT_AVAILABLE`\n" +
                     "- `type` 은 `ACCOUNT` · `orderId` · `claimId` 는 비운다 — 어기면 400\n" +
-                    "- 정지 1건당 **답변 전 소명은 1건** — 이미 있으면 409 `SANCTION_APPEAL_ALREADY_EXISTS`(기존 문의를 수정한다 · `GET /v1/user/account-status` 의 `pendingAppealInquiryId`)\n" +
-                    "- 접수된 소명은 어드민 소비자 상세의 소명 문의 · 처리 이력(「정지 소명 문의 접수」)에 잡힌다. 정지 중에도 1:1 문의는 막히지 않는다\n\n" +
+                    "- 정지 1건당 **답변 전 이의 신청은 1건** — 이미 있으면 409 `SANCTION_APPEAL_ALREADY_EXISTS`(기존 문의를 수정한다 · `GET /v1/user/account-status` 의 `pendingAppealInquiryId`)\n" +
+                    "- 접수된 이의 신청은 어드민 소비자 상세의 이의 신청 문의 · 처리 이력(「정지 이의 신청 문의 접수」)에 잡힌다. 정지 중에도 1:1 문의는 막히지 않는다\n\n" +
                     "**권한:** USER\n" +
                     "**요청 헤더:** Authorization: Bearer {accessToken}"
     )
@@ -134,8 +134,8 @@ public interface InquiryControllerDocs {
             @ApiResponse(
                     responseCode = "409",
                     description = "반려 이의(`claimId`) — 이의를 낼 수 없는 단계(`CLAIM_STATE_CHANGED`) · 답변 전인 이의가 이미 있음"
-                            + "(`CLAIM_DISPUTE_ALREADY_EXISTS` — 기존 문의를 수정한다) / 정지 소명(`sanctionAppeal`) — 정지 중이 아님"
-                            + "(`SANCTION_APPEAL_NOT_AVAILABLE`) · 답변 전 소명이 이미 있음(`SANCTION_APPEAL_ALREADY_EXISTS`) - Status: 409 Conflict",
+                            + "(`CLAIM_DISPUTE_ALREADY_EXISTS` — 기존 문의를 수정한다) / 정지 이의 신청(`sanctionAppeal`) — 정지 중이 아님"
+                            + "(`SANCTION_APPEAL_NOT_AVAILABLE`) · 답변 전 이의 신청이 이미 있음(`SANCTION_APPEAL_ALREADY_EXISTS`) - Status: 409 Conflict",
                     content = @Content(
                             mediaType = "application/json",
                             schema = @Schema(implementation = ErrorResponse.class),
@@ -148,14 +148,14 @@ public interface InquiryControllerDocs {
                                                     "}"
                                     ),
                                     @ExampleObject(
-                                            name = "정지 소명 — 정지 중 아님",
+                                            name = "정지 이의 신청 — 정지 중 아님",
                                             value = "{\n" +
                                                     "  \"code\": \"SANCTION_APPEAL_NOT_AVAILABLE\",\n" +
                                                     "  \"message\": \"이용 정지 중일 때만 정지에 대한 문의를 남길 수 있어요.\"\n" +
                                                     "}"
                                     ),
                                     @ExampleObject(
-                                            name = "정지 소명 — 중복",
+                                            name = "정지 이의 신청 — 중복",
                                             value = "{\n" +
                                                     "  \"code\": \"SANCTION_APPEAL_ALREADY_EXISTS\",\n" +
                                                     "  \"message\": \"이미 접수된 정지 문의가 있어요. 답변 전에는 기존 문의를 수정해 주세요.\"\n" +
@@ -207,7 +207,7 @@ public interface InquiryControllerDocs {
                                             "}"
                             ),
                             @ExampleObject(
-                                    name = "계정 이용 정지 소명",
+                                    name = "이용 정지 이의 신청",
                                     value = "{\n" +
                                             "  \"type\": \"ACCOUNT\",\n" +
                                             "  \"content\": \"욕설을 한 적이 없습니다. 문의 내용을 다시 확인 부탁드립니다.\",\n" +
@@ -230,11 +230,11 @@ public interface InquiryControllerDocs {
                     "**필터 (`status` 쿼리 파라미터, 선택):**\n" +
                     "- 생략: 전체\n" +
                     "- `WAITING`: 답변 대기만 — 화면의 [답변 대기만] 체크에 대응합니다\n" +
-                    "- `ANSWERED`: 답변완료만\n\n" +
+                    "- `ANSWERED`: 답변 완료만\n\n" +
                     "필터를 반영한 건수는 `pageInfo.totalResults`로 내려가며, 화면 상단의 `전체 N건` / `답변 대기 N건` 표기에 사용합니다.\n\n" +
                     "**status 값:**\n" +
                     "- `WAITING`: 접수(답변 대기)\n" +
-                    "- `ANSWERED`: 답변완료\n\n" +
+                    "- `ANSWERED`: 답변 완료\n\n" +
                     "**주문 카드(`order`):** 주문을 연결한 문의만 값이 있고, 연결하지 않았으면 `null`입니다.\n" +
                     "`orderNumber`(주문번호) · `orderDate`(주문일) · `productName`(대표 상품명) · `productImageUrl`(썸네일)로 목록의 주문 카드를 그립니다.\n\n" +
                     "**권한:** USER\n" +
@@ -389,7 +389,7 @@ public interface InquiryControllerDocs {
                     "**답변자(`answererName`):** 1:1 문의 답변 주체는 항상 운영팀(`쇼룸즈 고객센터`)이며, 답변 대기 상태이면 `null`입니다.\n\n" +
                     "**status 값:**\n" +
                     "- `WAITING`: 접수(답변 대기)\n" +
-                    "- `ANSWERED`: 답변완료\n\n" +
+                    "- `ANSWERED`: 답변 완료\n\n" +
                     "**권한:** USER\n" +
                     "**요청 헤더:** Authorization: Bearer {accessToken}"
     )

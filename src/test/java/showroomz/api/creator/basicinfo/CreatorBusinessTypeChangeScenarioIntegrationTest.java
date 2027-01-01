@@ -421,7 +421,7 @@ class CreatorBusinessTypeChangeScenarioIntegrationTest extends SettlementTestSup
             assertThat(creatorRow.at("/requester/name").asText()).isEqualTo("글로우_지민");
             assertThat(creatorRow.has("brandName") && !creatorRow.get("brandName").isNull()).isFalse();
             assertThat(creatorRow.at("/slaExceeded").asBoolean())
-                    .as("20일 소급한 인플루언서 요청은 기한 초과여야 한다 — requestedAt=%s · now=%s",
+                    .as("20일 소급한 인플루언서 요청은 기한 지남이어야 한다 — requestedAt=%s · now=%s",
                             creatorRow.at("/requestedAt").asText(), java.time.Instant.now())
                     .isTrue();
             assertThat(creatorRow.at("/elapsedText").asText()).isNotBlank();

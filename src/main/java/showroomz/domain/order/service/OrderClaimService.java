@@ -740,7 +740,7 @@ public class OrderClaimService {
             claim = claimRepository.findById(claimId).orElseThrow();
         }
         passInternal(claim, marketId, null, ClaimEventType.INSPECTION_AUTO_APPROVED, FulfillmentActorType.SYSTEM,
-                "검수 기한(돌려받은 날 + " + orderProperties.getClaim().getInspectDueBusinessDays() + "영업일) 경과 · 자동 승인",
+                "검수 기한(돌려받은 날 + " + orderProperties.getClaim().getInspectDueBusinessDays() + "영업일) 지남 · 자동 승인",
                 now);
         collectionRepository.findById(collectionId).ifPresent(c -> c.recordInspectionResult(ClaimInspectionResult.PASSED));
         finalizeCollection(collectionId, now);
@@ -779,9 +779,9 @@ public class OrderClaimService {
                     refundPaidExchangeCharge(collectionId, now);
                 }
                 appendHistory(claimId, ClaimEventType.FAULT_ACCEPTED_ON_PASS, FulfillmentActorType.SELLER, sellerId,
-                        !fixedFee ? "브랜드 귀책 인정 · 선불 운임 · 최초 배송비 환급"
-                                : collection.getType() == ClaimType.EXCHANGE ? "브랜드 귀책 인정 · 교환 배송비 환급"
-                                : "브랜드 귀책 인정 · 배송비 차감 취소", now);
+                        !fixedFee ? "브랜드 책임 인정 · 선불 운임 · 최초 배송비 환급"
+                                : collection.getType() == ClaimType.EXCHANGE ? "브랜드 책임 인정 · 교환 배송비 환급"
+                                : "브랜드 책임 인정 · 배송비 차감 취소", now);
             }
         }
         passInternal(claim, marketId, sellerId, ClaimEventType.INSPECTION_PASSED, FulfillmentActorType.SELLER, null, now);
@@ -955,7 +955,7 @@ public class OrderClaimService {
             }
             OrderFulfillmentService.SplitRefund split = fulfillmentService.enqueueRefundSplit(group,
                     RefundTaskSource.FREIGHT_REFUND, collection.getId(), refund,
-                    "귀책 변경 운임 환급 — 원래 결제액 초과분 · 1:1 문의로 계좌 확인");
+                    "책임 변경 운임 환급 — 원래 결제액 초과분 · 1:1 문의로 계좌 확인");
             if (split.transfer() != null) {
                 row.settleVia(FreightSettledVia.BANK_TRANSFER, split.transfer().getId(), null);
             } else if (split.pg() != null) {
@@ -1118,7 +1118,7 @@ public class OrderClaimService {
         appendHistory(rejected, ClaimEventType.INSPECTION_REJECTED, FulfillmentActorType.SELLER, sellerId,
                 command.reasonCode().getLabel()
                         + (rejectedQuantity < quantity ? " · 일부 반려 " + rejectedQuantity + "개" : "")
-                        + (command.faultToSeller() ? " · 브랜드 귀책 인정" : ""), now);
+                        + (command.faultToSeller() ? " · 브랜드 책임 인정" : ""), now);
         // 교환은 무효다 — 받은 상품을 그대로 돌려보내므로 잡아 둔 새 옵션의 재고를 반려 수량만큼 되돌린다.
         if (exchangeVariantId != null) {
             productVariantRepository.restoreStock(exchangeVariantId, rejectedQuantity);
@@ -1200,7 +1200,7 @@ public class OrderClaimService {
         // 브랜드 귀책 인정(재발송비 0원) — 소비자가 결제할 것이 없다. 반려 상품은 바로 재발송 대기로 간다.
         if (rejectCharge != null && rejectCharge.isPending() && rejectCharge.getAmount() == 0) {
             rejectCharge.settle(ClaimChargeStatus.WAIVED, null, now);
-            settlement = "브랜드 귀책 · 재발송비 브랜드 부담";
+            settlement = "브랜드 책임 · 재발송비 브랜드 부담";
         }
         if (rejectCharge != null && rejectCharge.isPending()) {
             // 전체 반려이거나 환불액이 재발송비보다 작다 — 소비자가 결제해야 한다. 이 날이 지나면 미결제 고지가 시작된다.

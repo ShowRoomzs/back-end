@@ -25,7 +25,7 @@ public enum UserOrderItemStatus {
     PREPARING("상품준비중", UserOrderTone.MUTED, false),
     SHIPPING("배송중", UserOrderTone.ACTIVE, false),
     /** 택배 반송(배송 실패) — 소비자가 신청하는 반품과 다른 사건이다. 시안에 없어 라벨만 둔다(미결 U3). */
-    RETURNING("반송중", UserOrderTone.MUTED, false),
+    RETURNING("반송 중", UserOrderTone.MUTED, false),
     DELIVERED("배송완료", UserOrderTone.ACTIVE, false),
     CONFIRMED("구매확정", UserOrderTone.MUTED, false),
     /** 결제 전 — 목록은 결제된 주문만이라 상세에서만 도달한다. */

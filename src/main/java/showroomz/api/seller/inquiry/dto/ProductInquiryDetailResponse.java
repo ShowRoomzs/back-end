@@ -66,16 +66,16 @@ public class ProductInquiryDetailResponse {
     @Schema(description = "첨부 사진 URL — 최대 3장")
     private List<String> imageUrls;
 
-    @Schema(description = "브랜드 답변 — 미답변이면 null")
+    @Schema(description = "브랜드 답변 — 답변 대기이면 null")
     private String answerContent;
 
-    @Schema(description = "답변 등록 일시 — 미답변이면 null", example = "2026-08-10T16:05:00")
+    @Schema(description = "답변 등록 일시 — 답변 대기이면 null", example = "2026-08-10T16:05:00")
     private LocalDateTime answeredAt;
 
     @Schema(description = "답변 수정 일시 — 수정한 적 없으면 null. 등록 시각과 병기한다", example = "2026-08-11T09:30:00")
     private LocalDateTime answerModifiedAt;
 
-    @Schema(description = "답변 소요 — 등록→답변까지 실제 걸린 시간. 미답변이면 null", example = "1시간 43분")
+    @Schema(description = "답변 소요 — 등록→답변까지 실제 걸린 시간. 답변 대기이면 null", example = "1시간 43분")
     private String answerElapsedText;
 
     @Schema(description = "답변 기한 — 목록의 `dueAt`과 같은 값", nullable = true)
@@ -96,7 +96,7 @@ public class ProductInquiryDetailResponse {
     @Schema(description = "노출 축", example = "NORMAL")
     private InquiryExposureStatus exposureStatus;
 
-    @Schema(description = "두 축을 합친 표시 상태", example = "답변완료")
+    @Schema(description = "두 축을 합친 표시 상태", example = "답변 완료")
     private String statusLabel;
 
     @Schema(description = "삭제 요청 — 요청한 적 없으면 null")
@@ -105,7 +105,7 @@ public class ProductInquiryDetailResponse {
     @Schema(description = "처리 이력 — 최신순")
     private List<HistoryItem> history;
 
-    @Schema(description = "답변 등록 가능 여부 — 미답변이며 삭제 요청·삭제 상태가 아닐 때", example = "true")
+    @Schema(description = "답변 등록 가능 여부 — 답변 대기이며 삭제 요청·삭제 상태가 아닐 때", example = "true")
     private boolean canRegisterAnswer;
 
     @Schema(description = "답변 수정 가능 여부 (§23-4)", example = "false")

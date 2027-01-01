@@ -17,7 +17,7 @@ public record ProposalRecipientItem(
         @Schema(description = "상태 날짜(PENDING 은 null)", nullable = true) LocalDateTime statusAt,
         @Schema(description = "회신 기한 — 「링크를 닫을 때까지」면 null", nullable = true) LocalDateTime replyDeadlineAt,
         @Schema(description = "회신 기한이 「링크를 닫을 때까지」인가") boolean replyUntilClosed,
-        @Schema(description = "[수락만] 대화방", nullable = true) Long threadId) {
+        @Schema(description = "[수락만] 스레드", nullable = true) Long threadId) {
 
     @Schema(name = "ProposalRecipient")
     public record Recipient(

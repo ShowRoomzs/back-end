@@ -147,7 +147,7 @@ class UserOrderQueryIntegrationTest extends SellerOrderTestSupport {
                     .andExpect(jsonPath("$.content[0].items[0].statusTone").value("ACTIVE"))
                     // 공구 진행 중 — 발송 기한 대신 약정 문구(1009 기획 수정본 1-3)
                     .andExpect(jsonPath("$.content[0].items[0].statusSub")
-                            .value("공구 마감 후 2영업일 이내 발송 (주말·공휴일 제외)"))
+                            .value("공구 종료 후 2영업일 이내 발송 (주말·공휴일 제외)"))
                     .andExpect(jsonPath("$.content[0].items[0].brandName").value(group.getMarketName()))
                     .andExpect(jsonPath("$.content[0].items[0].amount").value(CREAM_PRICE))
                     .andExpect(jsonPath("$.content[0].items[0].amountLabel").value("27,200원"))

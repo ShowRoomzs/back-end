@@ -70,11 +70,11 @@ public final class UserCancelDto {
     public static class DetailResponse {
         private Long orderId;
         private String orderNumber;
-        @Schema(description = "취소 요청이면 그 id — 직접 · 직권 취소는 null", nullable = true)
+        @Schema(description = "취소 요청이면 그 id — 직접 · 운영팀 취소는 null", nullable = true)
         private Long cancelRequestId;
         private Kind kind;
         private Phase phase;
-        @Schema(description = "상태 라벨 — 확인 중 「취소 요청 · 브랜드 확인 중」 · 거부 「취소 반려」 · 완료 「취소 완료」 · 직권 「판매 취소」",
+        @Schema(description = "상태 라벨 — 확인 중 「취소 요청 · 브랜드 확인 중」 · 거절 「취소 반려」 · 완료 「취소 완료」 · 직권 「판매 취소」",
                 example = "취소 요청 · 브랜드 확인 중")
         private String phaseLabel;
         @Schema(description = "[취소 요청 철회] 노출 — 브랜드 확인 중인 취소 요청만. `POST /v1/user/orders/{orderId}/cancel-requests/{cancelRequestId}/withdraw`")
@@ -91,17 +91,17 @@ public final class UserCancelDto {
         @Schema(description = "브랜드 응답 기한 — 확인 중일 때만", nullable = true)
         @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = OrderDto.TIME_PATTERN)
         private LocalDateTime respondDueAt;
-        @Schema(description = "취소 · 거부 확정 시각", nullable = true)
+        @Schema(description = "취소 · 거절 확정 시각", nullable = true)
         @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = OrderDto.TIME_PATTERN)
         private LocalDateTime decidedAt;
         @Schema(example = "단순 변심")
         private String reasonLabel;
         @Schema(nullable = true)
         private String reasonDetail;
-        @Schema(description = "거부 사유 — 거부됐을 때만", nullable = true)
+        @Schema(description = "거절 사유 — 거절됐을 때만", nullable = true)
         private Rejection rejection;
         private List<Item> items;
-        @Schema(description = "환불 — 거부 · 확인 중이면 null", nullable = true)
+        @Schema(description = "환불 — 거절 · 확인 중이면 null", nullable = true)
         private Refund refund;
     }
 

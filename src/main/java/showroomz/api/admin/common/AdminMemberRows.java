@@ -16,13 +16,13 @@ public final class AdminMemberRows {
                                   @Schema(description = "상대 회원 — creatorId 또는 marketId") Long partnerId, String partnerName,
                                   LocalDateTime startAt, LocalDateTime endAt,
                                   @Schema(description = "IN_PROGRESS · SUSPENSION_SCHEDULED", example = "IN_PROGRESS") String status,
-                                  @Schema(example = "진행중") String statusLabel) {
+                                  @Schema(example = "판매 중") String statusLabel) {
     }
 
-    @Schema(name = "AdminMemberPreContract", description = "체결 전 계약 — 검토 대기 · 서명 진행중 · 검토 반려")
+    @Schema(name = "AdminMemberPreContract", description = "체결 전 계약 — 검토 대기 · 서명 대기 · 검토 반려")
     public record PreContract(Long contractId, String contractNumber, String title, Long partnerId, String partnerName,
-                              @Schema(example = "SIGNING") String status, @Schema(example = "서명 진행중") String statusLabel,
-                              @Schema(description = "검토 대기는 접수 + 3영업일 · 서명 진행중은 서명 기한 · 검토 반려는 null", nullable = true)
+                              @Schema(example = "SIGNING") String status, @Schema(example = "서명 대기") String statusLabel,
+                              @Schema(description = "검토 대기는 접수 + 3영업일 · 서명 대기는 서명 기한 · 검토 반려는 null", nullable = true)
                               LocalDateTime dueAt) {
     }
 

@@ -1,5 +1,6 @@
 package showroomz.api.admin.thread;
 
+import showroomz.api.common.attachment.service.MessageThreadRetentionPurgeService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -75,6 +76,8 @@ class AdminThreadInfoIntegrationTest extends AdminThreadTestSupport {
     @Autowired private CreatorSanctionService creatorSanctionService;
     @Autowired private SettlementClawbackRepository clawbacks;
     @Autowired private BrandWithdrawalEligibility withdrawalEligibility;
+
+    @Autowired private MessageThreadRetentionPurgeService purgeService;
 
     private int clawbackSeq;
 
@@ -391,12 +394,99 @@ class AdminThreadInfoIntegrationTest extends AdminThreadTestSupport {
         info(creatorChannel).andExpect(jsonPath("$.openIssueThreads", hasSize(0)));
     }
 
+    // ------------------------------------------------------------------ 진행 중인 일(68 계획 AJ-55) · 탈퇴 회원(AJ-17)
+
+    @Test
+    @DisplayName("[68 AJ-55] 진행 중인 일 — 요청 · 계약 · 공구 · 정산이 상대 · 단계 · 기한으로 나온다. 브랜드 채널은 쇼룸명, 인플루언서 채널은 브랜드명")
+    void ongoing() throws Exception {
+        seed(ContractStatus.DRAFT, s -> s.title("작성 중 공구"));
+        Contract review = seed(ContractStatus.REVIEW_PENDING, s -> s.title("검토 공구"));
+        Contract signing = seed(ContractStatus.SIGNING, s -> s.title("서명 공구"));
+        seed(ContractStatus.REVIEW_REJECTED, s -> s.title("반려 공구"));
+        seed(ContractStatus.CONCLUSION_PENDING, s -> s.title("생성 대기 공구"));
+        GroupBuy selling = concludedGroupBuy();
+        setStatus(selling, GroupBuyStatus.IN_PROGRESS);
+        GroupBuy preparing = concludedGroupBuy();
+        GroupBuy noticed = concludedGroupBuy();
+        setStatus(noticed, GroupBuyStatus.SUSPENSION_SCHEDULED);
+        LocalDateTime executeAt = notice(noticed, now.plusDays(2)).getExecuteScheduledAt();
+        GroupBuy ended = concludedGroupBuy();
+        setStatus(ended, GroupBuyStatus.ENDED);
+        Long reviewing = settlementOf(ended, SettlementStatus.REVIEWING);
+        GroupBuy settledGroupBuy = concludedGroupBuy();
+        setStatus(settledGroupBuy, GroupBuyStatus.ENDED);
+        Long scheduled = settlementOf(settledGroupBuy, SettlementStatus.PAYOUT_SCHEDULED);
+        jdbc.update("UPDATE settlement_payout SET due_date = '2027-03-02' WHERE settlement_id = ?", scheduled);
+        jdbc.update("UPDATE settlement_payout SET status = 'PAID' WHERE settlement_id = ? AND payee = 'CREATOR'", scheduled);
+        jdbc.update("INSERT INTO brand_withdrawal_request (market_id, status, reason, requester_name, requested_at) VALUES (?, 'PENDING', "
+                + "'OTHER', '오세림', ?)", brand.marketId(), now);
+
+        info(brandChannel)
+                .andExpect(jsonPath("$.ongoing.requests", hasSize(1)))
+                .andExpect(jsonPath("$.ongoing.requests[0].title").value("탈퇴 신청"))
+                .andExpect(jsonPath("$.ongoing.requests[0].dueAt").isNotEmpty())
+                .andExpect(jsonPath("$.ongoing.contracts[*].stageLabel").value(containsInAnyOrder("검토 대기", "서명 대기", "검토 반려", "공구 생성 대기")))
+                .andExpect(jsonPath("$.ongoing.contracts[?(@.id == " + review.getId() + ")].counterpart").value(creator.getShowroomName()))
+                .andExpect(jsonPath("$.ongoing.contracts[?(@.id == " + signing.getId() + ")].stageLabel").value("서명 대기"))
+                .andExpect(jsonPath("$.ongoing.groupBuys", hasSize(3)))
+                .andExpect(jsonPath("$.ongoing.groupBuys[?(@.id == " + selling.getId() + ")].stageLabel").value("판매 중"))
+                .andExpect(jsonPath("$.ongoing.groupBuys[?(@.id == " + preparing.getId() + ")].stageLabel").value("게시물 등록 대기"))
+                .andExpect(jsonPath("$.ongoing.groupBuys[?(@.id == " + noticed.getId() + ")].stageLabel").value("중단 예정"))
+                .andExpect(jsonPath("$.ongoing.settlements", hasSize(2)))
+                .andExpect(jsonPath("$.ongoing.settlements[?(@.id == " + reviewing + ")].stageLabel").value("정산 확인 중"))
+                .andExpect(jsonPath("$.ongoing.settlements[?(@.id == " + scheduled + ")].stageLabel").value("지급 예정"))
+                .andExpect(jsonPath("$.ongoing.settlements[?(@.id == " + scheduled + ")].payDate").value("2027-03-02"))
+                .andExpect(jsonPath("$.withdrawal").value(nullValue()));
+        assertThat(executeAt).isNotNull();
+
+        // 인플루언서 몫은 이미 지급했다 — 그 채널에는 남지 않는다. 이름 · 휴대폰은 가리지 않는다.
+        info(creatorChannel)
+                .andExpect(jsonPath("$.ongoing.requests", hasSize(0)))
+                .andExpect(jsonPath("$.ongoing.contracts[?(@.id == " + review.getId() + ")].counterpart").value(brand.market().getMarketName()))
+                .andExpect(jsonPath("$.ongoing.settlements", hasSize(1)))
+                .andExpect(jsonPath("$.ongoing.settlements[0].stageLabel").value("정산 확인 중"))
+                .andExpect(jsonPath("$.profile.name").value(creator.getUser().getName()))
+                .andExpect(jsonPath("$.profile.phoneNumber").value(creator.getUser().getPhoneNumber()));
+
+        setMarketStatus(brand, "SUSPENDED");
+        info(creatorChannel).andExpect(jsonPath("$.ongoing.contracts[?(@.id == " + signing.getId() + ")].note").value("브랜드 정지로 멈춤"));
+    }
+
+    @Test
+    @DisplayName("[68 AJ-17] 탈퇴한 회원의 운영팀 채널 — 삭제 예정일(탈퇴 + 1년)을 내려 주고 그날 대화를 지운다. 하루 전 · 이용 중 회원은 대상이 아니다")
+    void withdrawnChannels() throws Exception {
+        sellerSend(brandChannel, "남은 정산이 있나요?").andExpect(status().isCreated());
+        LocalDateTime today = LocalDateTime.now();
+        LocalDateTime almost = today.minusYears(1).plusDays(1);
+        setUserStatus(creator, "WITHDRAWN");
+        setMarketStatus(brand, "WITHDRAWN");
+        jdbc.update("UPDATE creator SET withdrawn_at = ? WHERE creator_id = ?", almost, creator.getId());
+        jdbc.update("INSERT INTO withdrawn_member_archive (member_type, member_id, withdrawn_at, purge_due_date) VALUES ('BRAND', ?, ?, ?)",
+                brand.marketId(), almost, LocalDate.now().plusYears(4));
+        info(brandChannel).andExpect(jsonPath("$.writable").value(false))
+                .andExpect(jsonPath("$.withdrawal.deletesOn").value(MessageThreadRetentionPurgeService.deletesOn(almost).toString()))
+                .andExpect(jsonPath("$.withdrawal.deletedAt").value(nullValue()));
+        info(creatorChannel).andExpect(jsonPath("$.withdrawal.deletesOn").isNotEmpty());
+        assertThat(purgeService.findIdsToPurge(today, 100)).isEmpty();
+
+        jdbc.update("UPDATE creator SET withdrawn_at = ? WHERE creator_id = ?", today.minusYears(1), creator.getId());
+        jdbc.update("UPDATE withdrawn_member_archive SET withdrawn_at = ?", today.minusYears(1));
+        assertThat(purgeService.findIdsToPurge(today, 100)).containsExactlyInAnyOrder(brandChannel.getId(), creatorChannel.getId());
+        assertThat(purgeService.purge(brandChannel.getId(), today)).isTrue();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM message WHERE thread_id = ?", Long.class, brandChannel.getId())).isZero();
+        assertThat(jdbc.queryForObject("SELECT awaiting_since FROM message_thread WHERE thread_id = ?", LocalDateTime.class,
+                brandChannel.getId())).isNull();
+        info(brandChannel).andExpect(jsonPath("$.withdrawal.deletedAt").isNotEmpty());
+        assertThat(purgeService.findIdsToPurge(today, 100)).containsExactly(creatorChannel.getId());
+    }
+
     // ------------------------------------------------------------------ 접근
 
     @Test
-    @DisplayName("운영팀 채널이 아닌 스레드는 403, 없는 스레드는 404, 운영자가 아니면 403이다")
+    @DisplayName("쌍 스레드는 머리글만 보이고 폐기된 3자 스레드는 403, 없는 스레드는 404, 운영자가 아니면 403이다")
     void access() throws Exception {
-        info(thread.getId()).andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("THREAD_ACCESS_DENIED"));
+        info(thread.getId()).andExpect(status().isOk()).andExpect(jsonPath("$.pair.connected").value(true))
+                .andExpect(jsonPath("$.pair.hadIssue").value(false));
         GroupBuy groupBuy = concludedGroupBuy();
         MessageThread issue = issueThread(groupBuy, thread.getConnection(), false);
         info(issue.getId()).andExpect(status().isForbidden());

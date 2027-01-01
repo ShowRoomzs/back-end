@@ -177,25 +177,25 @@ public class OrderStallChoiceService {
                 s -> s.getStallChoice() == StallChoice.REFUND && !s.isDelivered() && hasPaidItem(s));
         if (shipment != null) {
             if (shipment.getStallChoice() != StallChoice.REFUND || shipment.isDelivered()) {
-                throw new BusinessException(ErrorCode.ORDER_STATE_CHANGED, "소비자가 환불을 선택한 추적 정지 건만 처리할 수 있습니다.");
+                throw new BusinessException(ErrorCode.ORDER_STATE_CHANGED, "소비자가 환불을 선택한 배송 조회 멈춤 건만 처리할 수 있습니다.");
             }
             String invoice = shipment.getCarrier().getLabel() + " " + shipment.getTrackingNumber();
             Long id = shipment.getId();
             int amount = fulfillmentService.refundShipment(shipment, OrderCancelType.LOST,
-                    RefundTaskSource.STALL_REFUND_CHOSEN, "추적 정지 · 소비자 환불 선택", now);
+                    RefundTaskSource.STALL_REFUND_CHOSEN, "배송 조회 멈춤 · 소비자 환불 선택", now);
             if (amount == 0) {
                 throw new BusinessException(ErrorCode.ORDER_STATE_CHANGED);
             }
             fulfillmentService.appendShipmentHistory(deliveryGroupId, id, FulfillmentEventType.LOST_RESOLVED, actor, actorId,
-                    "추적 정지 · 소비자 환불 선택 · " + invoice + String.format(" · 환불 %,d원", amount), now);
+                    "배송 조회 멈춤 · 소비자 환불 선택 · " + invoice + String.format(" · 환불 %,d원", amount), now);
             return;
         }
         if (group.getStallChoice() != StallChoice.REFUND) {
-            throw new BusinessException(ErrorCode.ORDER_STATE_CHANGED, "소비자가 환불을 선택한 추적 정지 건만 처리할 수 있습니다.");
+            throw new BusinessException(ErrorCode.ORDER_STATE_CHANGED, "소비자가 환불을 선택한 배송 조회 멈춤 건만 처리할 수 있습니다.");
         }
         List<OrderProduct> paidItems = orderProductRepository.findByDeliveryGroupIds(List.of(deliveryGroupId)).stream()
                 .filter(item -> item.getStatus() == OrderProductStatus.PAID).toList();
-        if (deliveryGroupRepository.markLostByAdmin(deliveryGroupId, "추적 정지 · 소비자 환불 선택", now) != 1) {
+        if (deliveryGroupRepository.markLostByAdmin(deliveryGroupId, "배송 조회 멈춤 · 소비자 환불 선택", now) != 1) {
             throw new BusinessException(ErrorCode.ORDER_STATE_CHANGED);
         }
         int cancelled = orderProductRepository.cancelItemsByGroup(deliveryGroupId, OrderCancelType.LOST, now);
@@ -204,7 +204,7 @@ public class OrderStallChoiceService {
                 + fulfillmentService.lastRefundShippingFee(reloaded);
         fulfillmentService.enqueueRefund(reloaded, RefundTaskSource.STALL_REFUND_CHOSEN, null, refundAmount);
         fulfillmentService.appendHistory(deliveryGroupId, FulfillmentEventType.LOST_RESOLVED, actor, actorId,
-                "추적 정지 · 소비자 환불 선택 · 항목 " + cancelled + "건", now);
+                "배송 조회 멈춤 · 소비자 환불 선택 · 항목 " + cancelled + "건", now);
     }
 
     private boolean hasPaidItem(OrderShipment shipment) {

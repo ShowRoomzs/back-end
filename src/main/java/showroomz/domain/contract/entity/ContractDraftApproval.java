@@ -86,6 +86,6 @@ public class ContractDraftApproval {
         if (SOURCE_DEEMED.equals(source)) {
             return "초안 수령 후 3영업일 무회신 · 승인 간주";
         }
-        return SOURCE_THREAD.equals(source) ? "연결·소통 스레드에서 확인한 초안" : "직접 기록";
+        return SOURCE_THREAD.equals(source) ? "스레드에서 확인한 초안" : "직접 기록";
     }
 }

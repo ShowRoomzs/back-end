@@ -97,7 +97,7 @@ class AdminCreatorDetailScenarioIntegrationTest extends AdminCreatorTestSupport 
                 .andExpect(jsonPath("$.rail.recentHistories[0].eventType").value("WITHDRAWAL_REQUESTED"));
 
         adminPost(base + "/withdrawal-requests/" + first + "/reject",
-                Map.of("reason", "DISPUTE_IN_PROGRESS", "note", "분쟁 종결 후 다시 신청해 주세요")).andExpect(status().isOk())
+                Map.of("reason", "DISPUTE_IN_PROGRESS", "note", "분쟁 종료 후 다시 신청해 주세요")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("ACTIVE"))
                 .andExpect(jsonPath("$.rail.withdrawalReview").doesNotExist());
         creatorGet(STUDIO + "/account").andExpect(jsonPath("$.withdrawal.state").value("REJECTED"));

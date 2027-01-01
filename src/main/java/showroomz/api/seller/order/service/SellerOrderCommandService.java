@@ -134,7 +134,7 @@ public class SellerOrderCommandService {
             // 「다운로드만」은 없어졌다(34 설계서 3-1). 조용히 무시하면 그 옵션을 고른 브랜드의 주문이 준비 시작되고
             // 소비자 취소권이 닫힌다 — 되돌릴 수 없으므로 거절한다.
             throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE,
-                    "발주서를 내려받으면 준비 시작으로 처리됩니다. 다운로드만 하는 옵션은 지원하지 않습니다.");
+                    "발주서를 다운로드하면 준비 시작으로 처리됩니다. 다운로드만 하는 옵션은 지원하지 않습니다.");
         }
 
         List<SellerOrderRow> rows = collectTargets(scope, request, now);

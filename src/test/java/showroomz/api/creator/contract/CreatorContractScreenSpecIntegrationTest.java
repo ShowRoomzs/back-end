@@ -84,7 +84,7 @@ class CreatorContractScreenSpecIntegrationTest extends CreatorContractTestSuppor
                         "□□ 뷰티랩", "□□ 뷰티랩", "○○ 브랜드", "△△ 코스메틱")))
                 .andExpect(jsonPath("$.content[*].itemCount").value(contains(2, 1, 2, 1, 1, 1, 1, 1)))
                 .andExpect(jsonPath("$.content[*].statusLabel").value(contains(
-                        "서명 진행중", "서명 진행중", "공구 생성 대기", "계약 성립",
+                        "서명 대기", "서명 대기", "공구 생성 대기", "계약 성립",
                         "계약 성립", "거절", "만료", "취소")))
                 // 상태 색은 파트너센터와 같다(원칙②③) — 서명 진행중을 「내 몫」이라고 경고색으로 바꾸지 않는다.
                 .andExpect(jsonPath("$.content[*].statusTone").value(contains(
@@ -176,7 +176,7 @@ class CreatorContractScreenSpecIntegrationTest extends CreatorContractTestSuppor
                 .andExpect(jsonPath("$.brand.name").value("퓨어랩"))
                 .andExpect(jsonPath("$.receivedAt").value(iso(requestedAt)))
                 .andExpect(jsonPath("$.status").value("SIGNING"))
-                .andExpect(jsonPath("$.statusLabel").value("서명 진행중"))
+                .andExpect(jsonPath("$.statusLabel").value("서명 대기"))
                 .andExpect(jsonPath("$.statusTone").value("INFO"))
                 // 4단 스텝퍼 — 운영자 검토 통과 → 서명 요청 발송 → 양측 서명 0/2 → 운영자 체결 완료 처리
                 .andExpect(jsonPath("$.stepper.reviewApprovedAt").value(iso(requestedAt)))
@@ -398,7 +398,7 @@ class CreatorContractScreenSpecIntegrationTest extends CreatorContractTestSuppor
     @DisplayName("S5 — 사유 구분 5종이 시안 문구 그대로 저장·전달된다")
     void s5AcceptsTheFiveReasonsOfTheModal() throws Exception {
         String[][] reasons = {
-                {"CONDITION_RENEGOTIATION", "조건 재협의 필요"},
+                {"CONDITION_RENEGOTIATION", "조건 다시 협의"},
                 {"SCHEDULE_MISMATCH", "일정이 맞지 않음"},
                 {"NOT_FIT_SHOWROOM", "상품이 내 쇼룸과 맞지 않음"},
                 {"CONTENT_BURDEN", "콘텐츠 의무가 과함"},
@@ -587,7 +587,7 @@ class CreatorContractScreenSpecIntegrationTest extends CreatorContractTestSuppor
                 // 거절 사유 카드 — 「내가 입력한 사유 · 일시」
                 .andExpect(jsonPath("$.closure.actorType").value("CREATOR"))
                 .andExpect(jsonPath("$.closure.closedAt").exists())
-                .andExpect(jsonPath("$.closure.reasonLabel").value("조건 재협의 필요"))
+                .andExpect(jsonPath("$.closure.reasonLabel").value("조건 다시 협의"))
                 .andExpect(jsonPath("$.closure.memo").value(memo))
                 // 금액 카드는 없고, 상태 카드는 「지급 없음」, 계약 조건의 금액은 남는다.
                 .andExpect(jsonPath("$.payout").doesNotExist())
@@ -607,7 +607,7 @@ class CreatorContractScreenSpecIntegrationTest extends CreatorContractTestSuppor
                 .andExpect(jsonPath("$.history[0].eventType").value("DECLINED"))
                 .andExpect(jsonPath("$.history[0].actorType").value("CREATOR"))
                 .andExpect(jsonPath("$.history[0].actorDisplayName").value("뷰티_소연"))
-                .andExpect(jsonPath("$.history[0].detail").value("조건 재협의 필요"));
+                .andExpect(jsonPath("$.history[0].detail").value("조건 다시 협의"));
 
         list("tab", "CLOSED")
                 .andExpect(jsonPath("$.content[0].contractId").value(contractId))

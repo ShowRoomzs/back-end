@@ -40,7 +40,7 @@ public class ShowroomDetailResponse {
             example = "https://instagram.com/jenny_beautyroom", nullable = true)
     private final String instagramUrl;
 
-    @Schema(description = "게시물 수 — 게시중인 게시물만 센다", example = "48")
+    @Schema(description = "게시물 수 — 게시 중인 게시물만 센다", example = "48")
     private final Long postCount;
 
     @Schema(description = "팔로워 수 — 이 쇼룸을 팔로우한 사용자 수", example = "1204")

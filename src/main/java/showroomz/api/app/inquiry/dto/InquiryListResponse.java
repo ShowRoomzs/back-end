@@ -35,13 +35,13 @@ public class InquiryListResponse {
     @Schema(description = "반려 이의 대상 클레임 ID — 「이의 제기」로 쓴 문의만, 아니면 null")
     private Long claimId;
 
-    @Schema(description = "계정 이용 정지 소명 문의인가 — true 면 typeName 이 「계정 이용 정지」이고 유형 · 주문은 고칠 수 없다(C20 1d)")
+    @Schema(description = "이용 정지 이의 신청 문의인가 — true 면 typeName 이 「이용 정지」이고 유형 · 주문은 고칠 수 없다(C20 1d)")
     private boolean sanctionAppeal;
 
     @Schema(description = "연결된 주문 요약 — 목록의 주문 카드(주문번호·상품명·썸네일)용. 주문을 연결하지 않았으면 null")
     private InquiryOrderSummary order;
 
-    @Schema(description = "답변 상태 (WAITING: 접수, ANSWERED: 답변완료)", allowableValues = {"WAITING", "ANSWERED"})
+    @Schema(description = "답변 상태 (WAITING: 접수, ANSWERED: 답변 완료)", allowableValues = {"WAITING", "ANSWERED"})
     private InquiryStatus status;
 
     @Schema(description = "답변 내용 (접수 상태이면 null)")

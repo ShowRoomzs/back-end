@@ -150,7 +150,12 @@ public class SettlementRepositoryImpl implements SettlementRepositoryCustom {
 
     @Override
     public List<Settlement> findUnpaidForAdmin(Long marketId) {
-        return page(adminWhere(EnumSet.complementOf(EnumSet.of(SettlementStatus.PAID)), null, marketId, null),
+        return findUnpaidOf(marketId, null);
+    }
+
+    @Override
+    public List<Settlement> findUnpaidOf(Long marketId, Long creatorId) {
+        return page(adminWhere(EnumSet.complementOf(EnumSet.of(SettlementStatus.PAID)), null, marketId, creatorId),
                 new OrderSpecifier<?>[]{settlement.id.asc()}, Pageable.unpaged()).getContent();
     }
 

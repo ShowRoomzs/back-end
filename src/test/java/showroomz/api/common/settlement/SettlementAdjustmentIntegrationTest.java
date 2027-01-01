@@ -339,7 +339,7 @@ class SettlementAdjustmentIntegrationTest extends SettlementTestSupport {
         creatorSend(threadId, "근거 자료 보내드려요").andExpect(status().isCreated());
         accept(SELLER, brandToken, requested);
 
-        creatorSend(threadId, "종결 뒤 메시지").andExpect(status().isConflict())
+        creatorSend(threadId, "종료 뒤 메시지").andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("SETTLEMENT_ADJUSTMENT_CLOSED"));
         mockMvc.perform(post(SELLER + "/threads/" + threadId + "/attachments/presign")
                         .header(HttpHeaders.AUTHORIZATION, brandToken).contentType(MediaType.APPLICATION_JSON)
@@ -561,12 +561,25 @@ class SettlementAdjustmentIntegrationTest extends SettlementTestSupport {
     }
 
     @Test
-    @DisplayName("SA-18 어드민 쌍 스레드 열람 — 협의 없는 쌍 403 · 있는 쌍 200(읽기 전용) · read 는 참가자 행 없이 no-op")
-    void adminPairThreadIsReadableOnlyForIssuePair() throws Exception {
-        adminGet(ADMIN_THREADS + pairThreadId + "/info").andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("THREAD_ACCESS_DENIED"));
+    @DisplayName("SA-18 어드민 쌍 스레드 열람 — 대화는 사유를 골라야 열린다(68 계획 AJ-48) · 읽기 전용 · read 는 참가자 행 없이 no-op · 본 기록이 이슈 상세에 남는다")
+    void adminPairThreadNeedsReason() throws Exception {
+        // 이슈가 없었던 두 사람에게는 이슈 사유를 쓸 수 없다
+        adminPost(ADMIN_THREADS + pairThreadId + "/view-sessions", Map.of("reason", "AMOUNT_CHECK"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("THREAD_VIEW_REASON_INVALID"));
+        adminPost(ADMIN_THREADS + pairThreadId + "/view-sessions", Map.of()).andExpect(status().isBadRequest());
 
-        creatorRequest(settlement, 130_000).andExpect(status().isCreated());
+        long issueThreadId = json(creatorRequest(settlement, 130_000).andExpect(status().isCreated())).get("threadId").asLong();
+        adminGet(ADMIN_THREADS + pairThreadId + "/messages").andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("THREAD_VIEW_REASON_REQUIRED"));
+        adminPost(ADMIN_THREADS + issueThreadId + "/view-sessions", Map.of("reason", "AMOUNT_CHECK")).andExpect(status().isForbidden());
+        for (int i = 0; i < 2; i++) {       // 열려 있는 동안 같은 사유로 다시 불러도 기록은 하나다
+            adminPost(ADMIN_THREADS + pairThreadId + "/view-sessions", Map.of("reason", "AMOUNT_CHECK")).andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.expiresAt").isNotEmpty())
+                    .andExpect(jsonPath("$.threadViews.length()").value(1))
+                    .andExpect(jsonPath("$.threadViews[0].reasonLabel").value("금액 사실 확인"));
+        }
+        adminGet(ADMIN_THREADS + issueThreadId + "/info").andExpect(jsonPath("$.issue.threadViews.length()").value(1))
+                .andExpect(jsonPath("$.issue.threadViews[0].operatorName").isNotEmpty());
         adminGet(ADMIN_THREADS + pairThreadId + "/info").andExpect(status().isOk())
                 .andExpect(jsonPath("$.tab").doesNotExist())
                 .andExpect(jsonPath("$.writable").value(false))
@@ -581,6 +594,36 @@ class SettlementAdjustmentIntegrationTest extends SettlementTestSupport {
                 .andExpect(status().isNoContent());
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM thread_participant WHERE thread_id = ? "
                 + "AND participant_type = 'ADMIN'", Long.class, pairThreadId)).isZero();
+
+        // 10분이 지나면 다시 막힌다
+        jdbc.update("UPDATE thread_view_log SET expires_at = ?", LocalDateTime.now().minusSeconds(1));
+        adminGet(ADMIN_THREADS + pairThreadId + "/messages").andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("[68 AJ-47] 이슈 목록 — 답할 쪽 · 합의 금액 · 종료 시각 · 정산번호 검색 · 진행 중은 기한순, 상세는 요청과 제안을 모두 순서대로")
+    void issueListAndProposals() throws Exception {
+        JsonNode requested = json(creatorRequest(settlement, 130_000).andExpect(status().isCreated()));
+        Settlement winter = seedSettlement("겨울 리페어 크림 공구", 2_000_000, SettlementStatus.REVIEWING);
+        long winterId = json(creatorRequest(winter, 230_000).andExpect(status().isCreated())).get("adjustmentId").asLong();
+        jdbc.update("UPDATE settlement_adjustment SET deadline_at = ? WHERE adjustment_id = ?", LocalDateTime.now().plusDays(1), winterId);
+
+        adminGet("/v1/admin/connections/threads?tab=ISSUE").andExpect(jsonPath("$.content[0].name").value("겨울 리페어 크림 공구"))
+                .andExpect(jsonPath("$.content[1].name").value("여름 수분 세럼 공구"))
+                .andExpect(jsonPath("$.content[1].issue.responderName").value("글로우랩"));
+        adminGet("/v1/admin/connections/threads?tab=ISSUE&keyword=" + winter.getSettlementNumber())
+                .andExpect(jsonPath("$.pageInfo.totalResults").value(1)).andExpect(jsonPath("$.content[0].name").value("겨울 리페어 크림 공구"));
+
+        JsonNode rows = json(adminGet(ADMIN_THREADS + requested.get("threadId").asLong() + "/info")).at("/issue/settlement/proposals");
+        assertThat(rows).hasSize(1);
+        assertThat(rows.get(0).get("kind").asText()).isEqualTo("REQUEST");
+        assertThat(rows.get(0).get("difference").asLong()).isEqualTo(30_000);
+
+        accept(SELLER, brandToken, requested);
+        adminGet("/v1/admin/connections/threads?tab=ISSUE&state=CLOSED")
+                .andExpect(jsonPath("$.content[0].issue.agreedRewardAmount").value(130_000))
+                .andExpect(jsonPath("$.content[0].issue.closedAt").isNotEmpty())
+                .andExpect(jsonPath("$.content[0].issue.responderName").doesNotExist());
     }
 
     @Test

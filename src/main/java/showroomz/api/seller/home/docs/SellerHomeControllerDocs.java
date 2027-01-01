@@ -26,7 +26,7 @@ public interface SellerHomeControllerDocs {
                     | `pendingTasks` | 처리 대기 5묶음 — 메뉴 요약과 **같은 값**이다. `total = 0` 이면 H2 「처리할 일 없음」 |
                     | `live` | 진행 중 공구 실시간 첫 그리기 — 이후 `/home/live` |
                     | `contractsInProgress` | 체결 전 4상태 · 공구 시작일 순 5건 — `hold` 는 정지 보류 배지(체결 보류 · 검토 보류) |
-                    | `upcomingGroupBuys` | 준비중 · 준비완료 · 오픈일 순 5건 — `blockedReason` · `hold`(승인 보류) |
+                    | `upcomingGroupBuys` | 준비 중 · 준비 완료 · 오픈일 순 5건 — `blockedReason` · `hold`(승인 보류) |
                     | `settlement` | 다음 지급 예정 · 정산 확인 중 · 조정 협의 「내 응답 필요」 |
 
                     **처리 대기 숫자 → 진입**
@@ -39,7 +39,7 @@ public interface SellerHomeControllerDocs {
                     | `claims.collectWait` · `inspection` · `reship` | 반품·교환 `tab=COLLECT_WAIT` · `INSPECTION` · `RESHIP` | |
                     | `claims.inspectOverdue` | 반품·교환 `tab=INSPECTION` | ✔ |
                     | `inquiry.unansweredProductInquiries` | 문의 `status=WAITING` | |
-                    | `contract.mySignatureNeeded` · `reviewRejected` | 계약 서명 진행중 · 검토 반려 | |
+                    | `contract.mySignatureNeeded` · `reviewRejected` | 계약 서명 대기 · 검토 반려 | |
                     | `settlement.adjustmentMyTurn` | 연결·소통 조정 협의 스레드 | |
 
                     `shipOverdue` · `inspectOverdue` 는 이미 다른 칸에 든 건이라 `total` 에 더하지 않습니다. 0 건은 FE 가 흐리게 그립니다.
@@ -56,7 +56,7 @@ public interface SellerHomeControllerDocs {
     @Operation(
             summary = "진행 중 공구 실시간",
             description = """
-                    FE 가 1분마다 부릅니다(서버 캐시 없음). 대상은 진행중 · 중단 예정 공구 — 보통 1건이고 겹치면 시작일 순으로 쌓습니다.
+                    FE 가 1분마다 부릅니다(서버 캐시 없음). 대상은 판매 중 · 중단 예정 공구 — 보통 1건이고 겹치면 시작일 순으로 쌓습니다.
 
                     - **결제 기준 · 취소 전 포함** — 결제된 순간을 세며 뒤에 취소돼도 빠지지 않습니다. 확정 성과는 성과 관리 몫입니다.
                     - 「오늘」은 00:00 기준 · `ordersYesterdaySameTime` = 어제 00:00 ~ 어제 이 시각
@@ -94,8 +94,8 @@ public interface SellerHomeControllerDocs {
             description = """
                     `month`(yyyy-MM · 생략 시 이번 달) 앞뒤 7일까지 넉넉히 내립니다(그리드의 앞뒤 달 칸).
 
-                    - `groupBuys` — 기간이 구간과 겹치는 공구 · `status` = IN_PROGRESS(진행중 · 중단 예정) · UPCOMING(준비중 · 준비완료) · ENDED(종결)
-                    - `deadlines` — `SHIP_DUE`(발송 기한 · 공구별 날짜) · `SIGN_DUE`(서명 진행중 계약의 서명 기한 · 정지 보류 중이면 기한이 멈춰 빠진다) ·
+                    - `groupBuys` — 기간이 구간과 겹치는 공구 · `status` = IN_PROGRESS(판매 중 · 중단 예정) · UPCOMING(준비 중 · 준비 완료) · ENDED(종료)
+                    - `deadlines` — `SHIP_DUE`(발송 기한 · 공구별 날짜) · `SIGN_DUE`(서명 대기 계약의 서명 기한 · 정지 보류 중이면 기한이 멈춰 빠진다) ·
                       `CANCEL_RESPOND_DUE`(취소 요청 응답 기한 · 공구와 날짜별 건수) · `CASH_RECEIPT_CONFIRM_DUE`(현금영수증 확인 기한 · 지나면 자동 확인)
                     - `holidays` — `GET /v1/common/business-holidays` 와 같은 값(따로 부르지 않아도 된다)
 
@@ -136,8 +136,8 @@ public interface SellerHomeControllerDocs {
                     |---|---|
                     | `connections` | 안 읽은 메시지(`GET /v1/seller/connections/summary` 와 같다) |
                     | `contracts` | 내 서명 필요 + 검토 반려 |
-                    | `groupBuys` | 최소 물량 확인 대기 + 소명 가능한 운영자 중단(공구 요약 `actionRequiredCount` 와 같다) |
-                    | `sales` | 준비 시작 + 송장 등록 + 취소 요청 + 배송 이상 + 회수 대기 + 입고·검수 + 재발송·교환(기한 경과는 따로 더하지 않는다) |
+                    | `groupBuys` | 최소 물량 확인 대기 + 이의 신청 가능한 운영자 중단(공구 요약 `actionRequiredCount` 와 같다) |
+                    | `sales` | 준비 시작 + 송장 등록 + 취소 요청 + 배송 이상 + 회수 대기 + 입고·검수 + 재발송·교환(기한 지남은 따로 더하지 않는다) |
                     | `settlements` | 조정 협의 「내 응답 필요」 |
                     | `inquiries` | 답변 대기 상품 문의 |
 

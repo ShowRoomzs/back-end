@@ -45,6 +45,9 @@ public interface SettlementRepositoryCustom {
     /** 어드민 「지급할 정산」(68 계획 · AI-24 ②) — 한쪽이라도 지급하지 않은 정산. marketId 가 null 이면 전체. */
     java.util.List<Settlement> findUnpaidForAdmin(Long marketId);
 
+    /** 채널 정보의 「진행 중」 정산(68 계획 AJ-55) — 위와 같은 조건을 회원 하나로 좁힌다. 둘 중 하나는 null 이다. */
+    java.util.List<Settlement> findUnpaidOf(Long marketId, Long creatorId);
+
     /** 어드민 「지급 내역」(68 계획 · AI-24 ③) — 양쪽을 모두 지급한 정산, 최근에 지급한 순. {@code [from, to)} · 조건은 null 이면 전체. */
     Page<Settlement> searchPaid(java.time.LocalDateTime from, java.time.LocalDateTime to, Long marketId, Long creatorId,
                                 Pageable pageable);

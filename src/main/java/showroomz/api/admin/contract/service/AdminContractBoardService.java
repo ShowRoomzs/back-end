@@ -120,6 +120,24 @@ public class AdminContractBoardService {
         }).toList(), page, total);
     }
 
+    /** 채널 정보의 「진행 중」 계약 한 줄 — kind · 기한은 계약 관리와 같다. @param suspendedParty 멈춘 계약만 BRAND · CREATOR · BOTH */
+    public record Open(Contract contract, String kind, LocalDateTime dueAt, String suspendedParty) {
+    }
+
+    /** 회원 하나의 진행 중 계약 — 기한이 이른 순(68 계획 AJ-55). 둘 중 하나는 null 이다. */
+    public List<Open> openOf(Long marketId, Long creatorId, LocalDateTime now) {
+        List<Contract> open = contracts.findBoardOpenOf(marketId, creatorId);
+        Map<Long, ContractTerminationRequest> terminations =
+                terminationRequests.findPendingByContractIds(open.stream().map(Contract::getId).toList());
+        return open.stream().map(c -> place(c, terminations.get(c.getId()), false, now)).filter(Objects::nonNull)
+                .sorted(Comparator.comparing(Placed::dueAt, Comparator.nullsLast(Comparator.naturalOrder()))
+                        .thenComparing(p -> p.contract().getId()))
+                .map(p -> {
+                    SanctionHoldView hold = SanctionHoldView.forAdmin(p.contract());
+                    return new Open(p.contract(), p.kind(), p.dueAt(), hold == null ? null : hold.party());
+                }).toList();
+    }
+
     /** 진행 중 계약 하나의 자리 — 해지 요청이 먼저다(정지돼도 처리할 수 있다). 목록에서 뺄 계약은 null. */
     private Placed place(Contract c, ContractTerminationRequest termination, boolean searching, LocalDateTime now) {
         if (termination != null) {

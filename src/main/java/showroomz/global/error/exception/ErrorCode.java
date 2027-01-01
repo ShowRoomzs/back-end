@@ -218,7 +218,7 @@ public enum ErrorCode {
    POST_APPEAL_ALREADY_SUBMITTED(HttpStatus.CONFLICT, "POST_APPEAL_ALREADY_SUBMITTED", "이의 신청은 게시물당 1회만 가능합니다."),
    POST_APPEAL_DEADLINE_PASSED(HttpStatus.CONFLICT, "POST_APPEAL_DEADLINE_PASSED", "이의 신청 기한이 지났습니다."),
    POST_APPEAL_ALREADY_REVIEWED(HttpStatus.CONFLICT, "POST_APPEAL_ALREADY_REVIEWED", "이미 심사가 끝난 이의 신청입니다."),
-   POST_ORIGINAL_DOWNLOAD_UNAVAILABLE(HttpStatus.FORBIDDEN, "POST_ORIGINAL_DOWNLOAD_UNAVAILABLE", "원본을 내려받을 수 있는 기간이 아닙니다."),
+   POST_ORIGINAL_DOWNLOAD_UNAVAILABLE(HttpStatus.FORBIDDEN, "POST_ORIGINAL_DOWNLOAD_UNAVAILABLE", "원본을 다운로드할 수 있는 기간이 아닙니다."),
 
    /* 14-2. 게시물 신고 (C4 ⋯ 시트 · 하단 고지)
     * 조치(§24-5)의 입구다. 접수만 하고 자동 조치는 일어나지 않는다 — 반려가 곧 영구 삭제인 절차라
@@ -232,7 +232,7 @@ public enum ErrorCode {
    // 어드민 일반 게시물 모니터링 (§54 · 54 설계 2-5)
    POST_POLICY_CLAUSE_REQUIRED(HttpStatus.BAD_REQUEST, "POST_POLICY_CLAUSE_REQUIRED", "근거 규정을 선택해 주세요."),
    POST_APPEAL_REJECT_REASON_REQUIRED(HttpStatus.BAD_REQUEST, "POST_APPEAL_REJECT_REASON_REQUIRED", "반려 사유를 입력해 주세요."),
-   POST_REPORT_NOTHING_TO_CLOSE(HttpStatus.CONFLICT, "POST_REPORT_NOTHING_TO_CLOSE", "종결할 신고가 없습니다."),
+   POST_REPORT_NOTHING_TO_CLOSE(HttpStatus.CONFLICT, "POST_REPORT_NOTHING_TO_CLOSE", "종료할 신고가 없습니다."),
    POST_SUSPENSION_NOT_CANCELABLE(HttpStatus.CONFLICT, "POST_SUSPENSION_NOT_CANCELABLE", "노출 중지 상태인 게시물만 조치를 취소할 수 있습니다."),
    POST_IMAGE_NOT_FOUND(HttpStatus.NOT_FOUND, "POST_IMAGE_NOT_FOUND", "게시물에서 사진을 찾을 수 없습니다."),
 
@@ -256,7 +256,7 @@ public enum ErrorCode {
     CONNECTION_TARGET_REQUIRED(HttpStatus.BAD_REQUEST, "CONNECTION_TARGET_REQUIRED", "creatorId 또는 connectionCode 중 하나는 필수입니다."),
     CONNECTION_TARGET_AMBIGUOUS(HttpStatus.BAD_REQUEST, "CONNECTION_TARGET_AMBIGUOUS", "creatorId와 connectionCode는 동시에 지정할 수 없습니다."),
     CONNECTION_TARGET_NOT_CONNECTABLE(HttpStatus.BAD_REQUEST, "CONNECTION_TARGET_NOT_CONNECTABLE", "연결할 수 없는 상대입니다."),
-    CONNECTION_ALREADY_CONNECTED(HttpStatus.CONFLICT, "CONNECTION_ALREADY_CONNECTED", "이미 연결된 상대입니다. 대화방에서 이어가 주세요."),
+    CONNECTION_ALREADY_CONNECTED(HttpStatus.CONFLICT, "CONNECTION_ALREADY_CONNECTED", "이미 연결된 상대입니다. 스레드에서 이어가 주세요."),
     CONNECTION_REQUEST_NOT_FOUND(HttpStatus.NOT_FOUND, "CONNECTION_REQUEST_NOT_FOUND", "존재하지 않는 연결 요청입니다."),
     CONNECTION_REQUEST_CANCELED(HttpStatus.GONE, "CONNECTION_REQUEST_CANCELED", "브랜드가 요청을 취소했어요."),
     CONNECTION_REQUEST_EXPIRED(HttpStatus.CONFLICT, "CONNECTION_REQUEST_EXPIRED", "회신 기한이 지난 요청입니다."),
@@ -286,7 +286,7 @@ public enum ErrorCode {
     PROPOSAL_IMPORT_NOT_ALLOWED(HttpStatus.CONFLICT, "PROPOSAL_IMPORT_NOT_ALLOWED", "수락한 제안만 계약으로 가져올 수 있어요."),
     /** 공구 전용 링크로 파는 제안은 쇼룸에서 계약하지 않는다(AK-83). */
     PROPOSAL_CONTRACT_NOT_ALLOWED(HttpStatus.CONFLICT, "PROPOSAL_CONTRACT_NOT_ALLOWED", "공구 전용 링크로 판매하는 제안은 계약을 만들지 않아요."),
-    CONNECTION_NOT_CONNECTED(HttpStatus.CONFLICT, "CONNECTION_NOT_CONNECTED", "연결된 상대에게만 대화방으로 보낼 수 있어요."),
+    CONNECTION_NOT_CONNECTED(HttpStatus.CONFLICT, "CONNECTION_NOT_CONNECTED", "연결된 상대에게만 스레드로 보낼 수 있어요."),
 
     /* * 18. 소통 스레드 (Message)
      */
@@ -302,6 +302,9 @@ public enum ErrorCode {
     MESSAGE_REQUEST_ALREADY_ANSWERED(HttpStatus.CONFLICT, "MESSAGE_REQUEST_ALREADY_ANSWERED", "이미 답변한 요청입니다."),
     THREAD_NOTHING_TO_CONFIRM(HttpStatus.CONFLICT, "THREAD_NOTHING_TO_CONFIRM", "확인할 메시지가 없습니다."),
     THREAD_CONFIRM_NOT_FOUND(HttpStatus.CONFLICT, "THREAD_CONFIRM_NOT_FOUND", "취소할 확인 완료가 없습니다."),
+    BROADCAST_RECIPIENT_REQUIRED(HttpStatus.BAD_REQUEST, "BROADCAST_RECIPIENT_REQUIRED", "받을 수 있는 회원이 없습니다."),
+    BROADCAST_NOT_FOUND(HttpStatus.NOT_FOUND, "BROADCAST_NOT_FOUND", "전체 메시지를 찾을 수 없습니다."),
+    QUICK_REPLY_NOT_FOUND(HttpStatus.NOT_FOUND, "QUICK_REPLY_NOT_FOUND", "자주 쓰는 답변을 찾을 수 없습니다."),
     MESSAGE_EMPTY(HttpStatus.BAD_REQUEST, "MESSAGE_EMPTY", "메시지 내용 또는 첨부 중 하나는 필요합니다."),
     ATTACHMENT_COUNT_EXCEEDED(HttpStatus.BAD_REQUEST, "ATTACHMENT_COUNT_EXCEEDED", "첨부는 메시지 1건당 최대 20개까지 가능합니다."),
     ATTACHMENT_SIZE_EXCEEDED(HttpStatus.BAD_REQUEST, "ATTACHMENT_SIZE_EXCEEDED", "첨부 총 용량은 메시지 1건당 500MB를 초과할 수 없습니다."),
@@ -352,9 +355,9 @@ public enum ErrorCode {
     CONTRACT_SIGNATURE_TIME_INVALID(HttpStatus.BAD_REQUEST, "CONTRACT_SIGNATURE_TIME_INVALID", "발송 일시·서명 기한의 순서가 올바르지 않습니다."),
     CONTRACT_CHECKLIST_REQUIRED(HttpStatus.BAD_REQUEST, "CONTRACT_CHECKLIST_REQUIRED", "모두싸인 처리 확인이 필요합니다."),
     CONTRACT_REJECT_DETAIL_REQUIRED(HttpStatus.BAD_REQUEST, "CONTRACT_REJECT_DETAIL_REQUIRED", "브랜드에게 전달할 설명을 입력해 주세요."),
-    CONTRACT_SIGNATURE_UPDATE_LOCKED(HttpStatus.CONFLICT, "CONTRACT_SIGNATURE_UPDATE_LOCKED", "체결 완료된 계약의 서명 기록은 변경할 수 없습니다."),
+    CONTRACT_SIGNATURE_UPDATE_LOCKED(HttpStatus.CONFLICT, "CONTRACT_SIGNATURE_UPDATE_LOCKED", "성립된 계약의 서명 기록은 변경할 수 없습니다."),
     CONTRACT_DOCUMENT_REQUIRED(HttpStatus.CONFLICT, "CONTRACT_DOCUMENT_REQUIRED", "서명 PDF와 감사추적인증서가 모두 필요합니다."),
-    CONTRACT_DOCUMENT_LOCKED(HttpStatus.CONFLICT, "CONTRACT_DOCUMENT_LOCKED", "체결 완료된 계약의 문서는 변경할 수 없습니다."),
+    CONTRACT_DOCUMENT_LOCKED(HttpStatus.CONFLICT, "CONTRACT_DOCUMENT_LOCKED", "성립된 계약의 문서는 변경할 수 없습니다."),
     CONTRACT_EXPIRE_NOT_DUE(HttpStatus.CONFLICT, "CONTRACT_EXPIRE_NOT_DUE", "서명 기한이 지나지 않았습니다."),
     CONTRACT_SIGNATURE_DEADLINE_PASSED(HttpStatus.CONFLICT, "CONTRACT_SIGNATURE_DEADLINE_PASSED", "서명 기한이 지나 계약이 성립하지 않습니다. 기한 후 서명은 입력할 수 없습니다."),
     CONTRACT_DOCUMENT_INVALID(HttpStatus.BAD_REQUEST, "CONTRACT_DOCUMENT_INVALID", "업로드한 PDF 문서 정보를 확인해 주세요."),
@@ -406,11 +409,11 @@ public enum ErrorCode {
     GROUP_BUY_EXTENSION_EXCEEDS_LIMIT(HttpStatus.BAD_REQUEST, "GROUP_BUY_EXTENSION_EXCEEDS_LIMIT", "총 공구 기간은 30일을 넘을 수 없습니다."),
     GROUP_BUY_REQUEST_ALREADY_PENDING(HttpStatus.CONFLICT, "GROUP_BUY_REQUEST_ALREADY_PENDING", "검토 중인 요청이 있어 추가로 요청할 수 없습니다."),
     GROUP_BUY_REASON_MEMO_REQUIRED(HttpStatus.BAD_REQUEST, "GROUP_BUY_REASON_MEMO_REQUIRED", "기타 사유를 선택하면 메모를 입력해야 합니다."),
-    GROUP_BUY_APPEAL_NOT_OPEN(HttpStatus.CONFLICT, "GROUP_BUY_APPEAL_NOT_OPEN", "소명할 수 있는 직권 중단 통지가 없습니다."),
-    GROUP_BUY_APPEAL_ALREADY_SUBMITTED(HttpStatus.CONFLICT, "GROUP_BUY_APPEAL_ALREADY_SUBMITTED", "이미 소명 자료를 제출했습니다."),
-    GROUP_BUY_APPEAL_DEADLINE_PASSED(HttpStatus.CONFLICT, "GROUP_BUY_APPEAL_DEADLINE_PASSED", "소명 제출 기한이 지났습니다."),
+    GROUP_BUY_APPEAL_NOT_OPEN(HttpStatus.CONFLICT, "GROUP_BUY_APPEAL_NOT_OPEN", "의견을 낼 수 있는 중단 예고가 없습니다."),
+    GROUP_BUY_APPEAL_ALREADY_SUBMITTED(HttpStatus.CONFLICT, "GROUP_BUY_APPEAL_ALREADY_SUBMITTED", "이미 의견을 제출했습니다."),
+    GROUP_BUY_APPEAL_DEADLINE_PASSED(HttpStatus.CONFLICT, "GROUP_BUY_APPEAL_DEADLINE_PASSED", "의견 제출 기한이 지났습니다."),
     GROUP_BUY_APPEAL_ATTACHMENT_INVALID(HttpStatus.BAD_REQUEST, "GROUP_BUY_APPEAL_ATTACHMENT_INVALID", "PNG · JPG · PDF 10MB 이하 파일만 첨부할 수 있습니다."),
-    GROUP_BUY_ISSUE_ALREADY_OPEN(HttpStatus.CONFLICT, "GROUP_BUY_ISSUE_ALREADY_OPEN", "이미 진행 중인 이슈 스레드가 있습니다."),
+    GROUP_BUY_ISSUE_ALREADY_OPEN(HttpStatus.CONFLICT, "GROUP_BUY_ISSUE_ALREADY_OPEN", "이미 진행 중인 이슈가 있습니다."),
     GROUP_BUY_FULFILLMENT_ALREADY_CHECKED(HttpStatus.CONFLICT, "GROUP_BUY_FULFILLMENT_ALREADY_CHECKED", "이미 이행 확인을 제출했습니다."),
     GROUP_BUY_FULFILLMENT_REASON_REQUIRED(HttpStatus.BAD_REQUEST, "GROUP_BUY_FULFILLMENT_REASON_REQUIRED", "미이행 사유를 입력해 주세요."),
     // 이슈·미이행 3자 스레드는 연결·소통의 스레드 모델 변경이 선행돼야 한다(설계서 5-3). 그 전까지 이 코드로 막는다.
@@ -422,11 +425,11 @@ public enum ErrorCode {
     GROUP_BUY_POST_NOT_WRITABLE(HttpStatus.CONFLICT, "GROUP_BUY_POST_NOT_WRITABLE", "지금은 게시물을 작성할 수 없습니다."),
     GROUP_BUY_POST_UNDER_REVIEW(HttpStatus.CONFLICT, "GROUP_BUY_POST_UNDER_REVIEW", "검토 중에는 게시물을 수정할 수 없습니다."),
     GROUP_BUY_POST_NOT_EDITABLE(HttpStatus.CONFLICT, "GROUP_BUY_POST_NOT_EDITABLE", "지금 상태에서는 게시물을 수정할 수 없습니다."),
-    CLAIM_OVERTURN_NOT_APPLICABLE(HttpStatus.CONFLICT, "CLAIM_OVERTURN_NOT_APPLICABLE", "착불(브랜드 귀책)로 신청한 건만 사유를 번복할 수 있습니다."),
+    CLAIM_OVERTURN_NOT_APPLICABLE(HttpStatus.CONFLICT, "CLAIM_OVERTURN_NOT_APPLICABLE", "착불(브랜드 책임)로 신청한 건만 사유를 번복할 수 있습니다."),
     CLAIM_OVERTURN_EVIDENCE_REQUIRED(HttpStatus.BAD_REQUEST, "CLAIM_OVERTURN_EVIDENCE_REQUIRED", "판정 근거 설명과 증빙 사진을 입력해 주세요."),
     REFUND_TRANSFER_ACCOUNT_REQUIRED(HttpStatus.BAD_REQUEST, "REFUND_TRANSFER_ACCOUNT_REQUIRED", "송금한 계좌(은행 · 계좌번호 · 예금주)와 송금 완료 확인이 필요합니다."),
     REFUND_TRANSFER_NOT_PENDING(HttpStatus.CONFLICT, "REFUND_TRANSFER_NOT_PENDING", "송금 대기 중인 환급 항목이 아닙니다."),
-    GROUP_BUY_POST_TITLE_LOCKED(HttpStatus.BAD_REQUEST, "GROUP_BUY_POST_TITLE_LOCKED", "진행 중인 공구 게시물은 본문만 수정할 수 있습니다."),
+    GROUP_BUY_POST_TITLE_LOCKED(HttpStatus.BAD_REQUEST, "GROUP_BUY_POST_TITLE_LOCKED", "판매 중인 공구 게시물은 본문만 수정할 수 있습니다."),
     GROUP_BUY_POST_EMPTY_DRAFT(HttpStatus.BAD_REQUEST, "GROUP_BUY_POST_EMPTY_DRAFT", "제목이나 본문 중 하나는 입력해 주세요."),
     GROUP_BUY_POST_REQUIRED_FIELD(HttpStatus.BAD_REQUEST, "GROUP_BUY_POST_REQUIRED_FIELD", "제목과 본문을 모두 입력해 주세요."),
     GROUP_BUY_POST_TOO_LONG(HttpStatus.BAD_REQUEST, "GROUP_BUY_POST_TOO_LONG", "제목은 40자, 본문은 2,000자까지 입력할 수 있습니다."),
@@ -443,14 +446,14 @@ public enum ErrorCode {
     GROUP_BUY_POST_NOT_HIDDEN(HttpStatus.CONFLICT, "GROUP_BUY_POST_NOT_HIDDEN", "노출 중지 상태인 게시물이 아닙니다."),
     GROUP_BUY_POST_CHANGED_SINCE_VIEW(HttpStatus.CONFLICT, "GROUP_BUY_POST_CHANGED_SINCE_VIEW", "확인하신 뒤 게시물이 수정되었습니다. 최신 본문을 확인한 후 다시 시도해 주세요."),
     GROUP_BUY_REQUEST_DECIDE_FIRST(HttpStatus.CONFLICT, "GROUP_BUY_REQUEST_DECIDE_FIRST", "검토 중인 요청을 먼저 판정해 주세요."),
-    GROUP_BUY_SUSPENSION_ALREADY_NOTICED(HttpStatus.CONFLICT, "GROUP_BUY_SUSPENSION_ALREADY_NOTICED", "이미 진행 중인 직권 중단 통지가 있습니다."),
-    GROUP_BUY_SUSPENSION_SCHEDULE_INVALID(HttpStatus.BAD_REQUEST, "GROUP_BUY_SUSPENSION_SCHEDULE_INVALID", "집행 예정 일시·소명 기한이 규정을 충족하지 않습니다."),
-    GROUP_BUY_SUSPENSION_NOT_NOTICED(HttpStatus.CONFLICT, "GROUP_BUY_SUSPENSION_NOT_NOTICED", "진행 중인 직권 중단 통지가 없습니다."),
-    GROUP_BUY_SUSPENSION_EXECUTION_NOT_DUE(HttpStatus.CONFLICT, "GROUP_BUY_SUSPENSION_EXECUTION_NOT_DUE", "집행 예정 일시가 되지 않았습니다."),
+    GROUP_BUY_SUSPENSION_ALREADY_NOTICED(HttpStatus.CONFLICT, "GROUP_BUY_SUSPENSION_ALREADY_NOTICED", "이미 보낸 중단 예고가 있습니다."),
+    GROUP_BUY_SUSPENSION_SCHEDULE_INVALID(HttpStatus.BAD_REQUEST, "GROUP_BUY_SUSPENSION_SCHEDULE_INVALID", "중단 예정 일시·의견 제출 기한이 규정을 충족하지 않습니다."),
+    GROUP_BUY_SUSPENSION_NOT_NOTICED(HttpStatus.CONFLICT, "GROUP_BUY_SUSPENSION_NOT_NOTICED", "진행 중인 중단 예고가 없습니다."),
+    GROUP_BUY_SUSPENSION_EXECUTION_NOT_DUE(HttpStatus.CONFLICT, "GROUP_BUY_SUSPENSION_EXECUTION_NOT_DUE", "중단 예정 일시가 되지 않았습니다."),
     GROUP_BUY_CHANGE_REQUEST_NOT_PENDING(HttpStatus.CONFLICT, "GROUP_BUY_CHANGE_REQUEST_NOT_PENDING", "검토 중인 요청이 아닙니다."),
     GROUP_BUY_DECISION_REASON_REQUIRED(HttpStatus.BAD_REQUEST, "GROUP_BUY_DECISION_REASON_REQUIRED", "양측에 전달할 사유를 입력해 주세요."),
     GROUP_BUY_SETTLEMENT_NOT_READY(HttpStatus.CONFLICT, "GROUP_BUY_SETTLEMENT_NOT_READY", "정산 확인 조건이 충족되지 않았습니다."),
-    GROUP_BUY_APPEAL_ATTACHMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "GROUP_BUY_APPEAL_ATTACHMENT_NOT_FOUND", "존재하지 않는 소명 첨부입니다."),
+    GROUP_BUY_APPEAL_ATTACHMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "GROUP_BUY_APPEAL_ATTACHMENT_NOT_FOUND", "존재하지 않는 의견 첨부입니다."),
     GROUP_BUY_FULFILLMENT_NOT_AGREED(HttpStatus.CONFLICT, "GROUP_BUY_FULFILLMENT_NOT_AGREED", "양측 합의 전에는 정산 보류를 해제할 수 없습니다."),
 
     // 주문·결제 (결제 계획서 5-8). ORDER_ACCESS_DENIED는 문의 주문 소유 검증에서 앞당겨 만들었다(3절).
@@ -480,17 +483,17 @@ public enum ErrorCode {
     CANCEL_REQUEST_ALREADY_DECIDED(HttpStatus.CONFLICT, "CANCEL_REQUEST_ALREADY_DECIDED", "이미 처리된 취소 요청입니다."),
     CANCEL_REQUEST_PENDING_EXISTS(HttpStatus.CONFLICT, "CANCEL_REQUEST_PENDING_EXISTS", "검토 중인 취소 요청이 있습니다. 요청을 먼저 처리해 주세요."),
     CANCEL_REQUEST_NOT_OVERDUE(HttpStatus.CONFLICT, "CANCEL_REQUEST_NOT_OVERDUE", "브랜드 응답 기한이 지나지 않은 취소 요청입니다. 기한이 지난 뒤 운영자가 취소할 수 있습니다."),
-    CANCEL_REQUEST_REJECT_REASON_REQUIRED(HttpStatus.BAD_REQUEST, "CANCEL_REQUEST_REJECT_REASON_REQUIRED", "소비자에게 전달할 거부 사유를 입력해 주세요."),
+    CANCEL_REQUEST_REJECT_REASON_REQUIRED(HttpStatus.BAD_REQUEST, "CANCEL_REQUEST_REJECT_REASON_REQUIRED", "소비자에게 전달할 거절 사유를 입력해 주세요."),
     // 어드민 거래 관리(1009 기획 수정본 8절)
-    ORDER_ACT_ON_BEHALF_NOT_ALLOWED(HttpStatus.CONFLICT, "ORDER_ACT_ON_BEHALF_NOT_ALLOWED", "대행 조건(발송 기한 경과 · 자동 알림 무응답)을 충족하지 않았습니다."),
+    ORDER_ACT_ON_BEHALF_NOT_ALLOWED(HttpStatus.CONFLICT, "ORDER_ACT_ON_BEHALF_NOT_ALLOWED", "대행 조건(발송 기한 지남 · 자동 알림 무응답)을 충족하지 않았습니다."),
     REFUND_AMOUNT_EXCEEDED(HttpStatus.CONFLICT, "REFUND_AMOUNT_EXCEEDED", "환불액이 취소 가능 잔액보다 큽니다."),
     REFUND_TASK_NOT_FOUND(HttpStatus.NOT_FOUND, "REFUND_TASK_NOT_FOUND", "환불 건을 찾을 수 없습니다."),
-    REFUND_TASK_NOT_EXECUTABLE(HttpStatus.CONFLICT, "REFUND_TASK_NOT_EXECUTABLE", "집행할 수 없는 환불 건입니다. 새로고침 후 다시 확인해 주세요."),
-    REFUND_TASK_NOT_VOIDABLE(HttpStatus.CONFLICT, "REFUND_TASK_NOT_VOIDABLE", "철회할 수 없는 환불 건입니다. 집행 전 운영자 사유 환불만 철회할 수 있습니다."),
+    REFUND_TASK_NOT_EXECUTABLE(HttpStatus.CONFLICT, "REFUND_TASK_NOT_EXECUTABLE", "처리할 수 없는 환불 건입니다. 새로고침 후 다시 확인해 주세요."),
+    REFUND_TASK_NOT_VOIDABLE(HttpStatus.CONFLICT, "REFUND_TASK_NOT_VOIDABLE", "철회할 수 없는 환불 건입니다. 처리 전 운영자 사유 환불만 철회할 수 있습니다."),
     SELLER_CANCEL_REASON_REQUIRED(HttpStatus.BAD_REQUEST, "SELLER_CANCEL_REASON_REQUIRED", "기타 사유를 선택하면 설명을 입력해야 합니다."),
     PURCHASE_ORDER_COLUMNS_REQUIRED(HttpStatus.BAD_REQUEST, "PURCHASE_ORDER_COLUMNS_REQUIRED", "발주서 컬럼을 1개 이상 선택해 주세요."),
-    PURCHASE_ORDER_EMPTY(HttpStatus.BAD_REQUEST, "PURCHASE_ORDER_EMPTY", "발주서로 내려받을 주문이 없습니다."),
-    PURCHASE_ORDER_TOO_MANY(HttpStatus.BAD_REQUEST, "PURCHASE_ORDER_TOO_MANY", "발주서 대상이 너무 많습니다. 기간·검색 조건으로 나눠 내려받아 주세요."),
+    PURCHASE_ORDER_EMPTY(HttpStatus.BAD_REQUEST, "PURCHASE_ORDER_EMPTY", "발주서로 다운로드할 주문이 없습니다."),
+    PURCHASE_ORDER_TOO_MANY(HttpStatus.BAD_REQUEST, "PURCHASE_ORDER_TOO_MANY", "발주서 대상이 너무 많습니다. 기간·검색 조건으로 나눠 다운로드해 주세요."),
     SHIPMENT_FILE_INVALID(HttpStatus.BAD_REQUEST, "SHIPMENT_FILE_INVALID", "엑셀 파일을 읽을 수 없습니다. 양식을 확인해 주세요."),
     SHIPMENT_FILE_TOO_MANY_ROWS(HttpStatus.BAD_REQUEST, "SHIPMENT_FILE_TOO_MANY_ROWS", "엑셀 업로드는 최대 1,000행까지 가능합니다."),
     /** 소비자 앱 — 준비 시작 후에는 취소 요청 경로만 남는다(약관 제17조② · 제18조①). */
@@ -520,7 +523,7 @@ public enum ErrorCode {
     CLAIM_EXCHANGE_OUT_OF_STOCK(HttpStatus.CONFLICT, "CLAIM_EXCHANGE_OUT_OF_STOCK", "교환할 옵션의 재고가 없습니다."),
     CLAIM_ADDRESS_NOT_CHANGEABLE(HttpStatus.CONFLICT, "CLAIM_ADDRESS_NOT_CHANGEABLE", "검수가 끝나 배송지를 변경할 수 없습니다."),
     CLAIM_STORAGE_NOT_EXPIRED(HttpStatus.CONFLICT, "CLAIM_STORAGE_NOT_EXPIRED", "보관 기한이 지나지 않아 폐기 처리할 수 없습니다."),
-    CLAIM_EXPORT_EMPTY(HttpStatus.BAD_REQUEST, "CLAIM_EXPORT_EMPTY", "내려받을 재발송 대기 건이 없습니다."),
+    CLAIM_EXPORT_EMPTY(HttpStatus.BAD_REQUEST, "CLAIM_EXPORT_EMPTY", "다운로드할 재발송 대기 건이 없습니다."),
     CLAIM_EXPORT_COLUMNS_REQUIRED(HttpStatus.BAD_REQUEST, "INVALID_INPUT", "컬럼을 1개 이상 선택해 주세요."),
     CLAIM_UPLOAD_HEADER_MISSING(HttpStatus.BAD_REQUEST, "CLAIM_UPLOAD_HEADER_MISSING", "파일에 접수번호 · 택배사 · 송장번호 열이 있어야 합니다."),
     CLAIM_DISPUTE_ALREADY_EXISTS(HttpStatus.CONFLICT, "CLAIM_DISPUTE_ALREADY_EXISTS", "이미 접수된 이의가 있습니다. 답변 전에는 기존 문의를 수정해 주세요."),
@@ -530,6 +533,12 @@ public enum ErrorCode {
     /** 반려 이의가 붙은 1:1 문의는 판정 API 로만 답한다(68 계획 · AJ-24). */
     TERMS_VERSION_CANCEL_NOT_ALLOWED(HttpStatus.CONFLICT, "TERMS_VERSION_CANCEL_NOT_ALLOWED", "시행일 전의 시행 예정 버전만 등록을 취소할 수 있어요."),
     INQUIRY_CONTENT_CHANGED(HttpStatus.CONFLICT, "INQUIRY_CONTENT_CHANGED", "소비자가 문의를 고쳤습니다. 다시 읽고 답변해 주세요."),
+    INQUIRY_BRAND_CHECK_NOT_ALLOWED(HttpStatus.CONFLICT, "INQUIRY_BRAND_CHECK_NOT_ALLOWED", "주문이 연결된 답변 대기 문의만 브랜드에 확인할 수 있어요."),
+    INQUIRY_BRAND_CHECK_ALREADY_REQUESTED(HttpStatus.CONFLICT, "INQUIRY_BRAND_CHECK_ALREADY_REQUESTED", "이미 브랜드에 확인을 요청한 문의예요."),
+    INQUIRY_BRAND_CHECK_MARKET_INVALID(HttpStatus.BAD_REQUEST, "INQUIRY_BRAND_CHECK_MARKET_INVALID", "이 주문에 있는 브랜드를 골라 주세요."),
+    /** 브랜드 쪽 — 카드의 [답변 쓰기](AK-44 ② · ③). */
+    INQUIRY_BRAND_CHECK_ALREADY_ANSWERED(HttpStatus.CONFLICT, "INQUIRY_BRAND_CHECK_ALREADY_ANSWERED", "이미 답변했어요. 더 할 말은 메시지로 보내 주세요."),
+    INQUIRY_BRAND_CHECK_CLOSED(HttpStatus.CONFLICT, "INQUIRY_BRAND_CHECK_CLOSED", "운영팀이 소비자에게 답변했어요. 답변하지 않아도 돼요."),
     INQUIRY_DELETED_BY_USER(HttpStatus.NOT_FOUND, "INQUIRY_DELETED_BY_USER", "소비자가 문의를 지웠습니다."),
     PRODUCT_INQUIRY_DELETED_BY_USER(HttpStatus.NOT_FOUND, "PRODUCT_INQUIRY_DELETED_BY_USER", "소비자가 이미 지운 문의입니다."),
     INQUIRY_ANSWER_VIA_DISPUTE(HttpStatus.CONFLICT, "INQUIRY_ANSWER_VIA_DISPUTE", "반려 이의 문의는 반품·교환 화면에서 받아들이기 · 반려 유지로 답해 주세요."),
@@ -542,7 +551,7 @@ public enum ErrorCode {
     SETTLEMENT_STATE_CHANGED(HttpStatus.CONFLICT, "SETTLEMENT_STATE_CHANGED", "정산 상태가 변경되었습니다. 새로고침 후 다시 확인해 주세요."),
     /** 생성 검산(2-6) 실패 — 내부 오류다. 생성을 롤백하고 다음 회차가 다시 시도한다. */
     SETTLEMENT_GENERATION_INCONSISTENT(HttpStatus.INTERNAL_SERVER_ERROR, "SETTLEMENT_GENERATION_INCONSISTENT", "정산 금액 검산이 맞지 않습니다."),
-    SETTLEMENT_STATEMENT_NOT_READY(HttpStatus.CONFLICT, "SETTLEMENT_STATEMENT_NOT_READY", "정산이 확정된 뒤에 명세를 내려받을 수 있습니다."),
+    SETTLEMENT_STATEMENT_NOT_READY(HttpStatus.CONFLICT, "SETTLEMENT_STATEMENT_NOT_READY", "정산이 확정된 뒤에 명세를 다운로드할 수 있습니다."),
     SETTLEMENT_PAYOUT_RETRY_EXCEEDED(HttpStatus.CONFLICT, "SETTLEMENT_PAYOUT_RETRY_EXCEEDED", "재지급 횟수를 넘었습니다. 수동 이체 절차로 처리해 주세요."),
     SETTLEMENT_ACCOUNT_MISSING(HttpStatus.BAD_REQUEST, "SETTLEMENT_ACCOUNT_MISSING", "수취자의 등록 계좌가 없습니다."),
 
@@ -583,7 +592,7 @@ public enum ErrorCode {
     BRAND_ALREADY_SUSPENDED(HttpStatus.CONFLICT, "BRAND_ALREADY_SUSPENDED", "이미 정지된 브랜드입니다."),
     BRAND_NOT_SUSPENDED(HttpStatus.CONFLICT, "BRAND_NOT_SUSPENDED", "정지 상태가 아닌 브랜드입니다."),
     BRAND_SUSPEND_DETAIL_REQUIRED(HttpStatus.BAD_REQUEST, "BRAND_SUSPEND_DETAIL_REQUIRED", "기타 사유를 선택하면 상세 사유를 입력해야 합니다."),
-    BRAND_SUSPENDED(HttpStatus.CONFLICT, "BRAND_SUSPENDED", "계정 이용 정지 중에는 이용할 수 없는 기능입니다."),
+    BRAND_SUSPENDED(HttpStatus.CONFLICT, "BRAND_SUSPENDED", "이용 정지 중에는 이용할 수 없는 기능입니다."),
     BRAND_STATE_CHANGED(HttpStatus.CONFLICT, "BRAND_STATE_CHANGED", "브랜드 상태가 변경되었습니다. 새로고침 후 다시 확인해 주세요."),
     BRAND_WITHDRAWAL_NOT_FOUND(HttpStatus.NOT_FOUND, "BRAND_WITHDRAWAL_NOT_FOUND", "존재하지 않는 탈퇴 신청입니다."),
     BRAND_WITHDRAWAL_NOT_PENDING(HttpStatus.CONFLICT, "BRAND_WITHDRAWAL_NOT_PENDING", "승인 대기 중인 탈퇴 신청이 아닙니다."),
@@ -602,19 +611,19 @@ public enum ErrorCode {
     CREATOR_ALREADY_SUSPENDED(HttpStatus.CONFLICT, "CREATOR_ALREADY_SUSPENDED", "이미 정지된 인플루언서입니다."),
     CREATOR_NOT_SUSPENDED(HttpStatus.CONFLICT, "CREATOR_NOT_SUSPENDED", "정지 상태가 아닌 인플루언서입니다."),
     CREATOR_SUSPEND_DETAIL_REQUIRED(HttpStatus.BAD_REQUEST, "CREATOR_SUSPEND_DETAIL_REQUIRED", "기타 사유를 선택하면 상세 사유를 입력해야 합니다."),
-    CREATOR_SUSPENDED(HttpStatus.CONFLICT, "CREATOR_SUSPENDED", "계정 이용 정지 중에는 이용할 수 없는 기능입니다."),
+    CREATOR_SUSPENDED(HttpStatus.CONFLICT, "CREATOR_SUSPENDED", "이용 정지 중에는 이용할 수 없는 기능입니다."),
     CREATOR_WITHDRAWAL_PENDING(HttpStatus.CONFLICT, "CREATOR_WITHDRAWAL_PENDING", "탈퇴 신청 심사 중에는 이용할 수 없는 기능입니다."),
     CREATOR_COUNTERPARTY_SUSPENDED(HttpStatus.CONFLICT, "CREATOR_COUNTERPARTY_SUSPENDED", "이용이 정지된 인플루언서에게는 서명 요청을 보낼 수 없습니다."),
     CREATOR_COUNTERPARTY_WITHDRAWAL_PENDING(HttpStatus.CONFLICT, "CREATOR_COUNTERPARTY_WITHDRAWAL_PENDING", "탈퇴 신청 심사 중인 인플루언서에게는 서명 요청을 보낼 수 없습니다."),
     // 1017 설계서 8-3 · 8-6 — 당사자 정지 보류 · 상대 정지
     BRAND_COUNTERPARTY_SUSPENDED(HttpStatus.CONFLICT, "BRAND_COUNTERPARTY_SUSPENDED", "현재 수락할 수 없는 요청입니다."),
     CONTRACT_TERMINATION_NOT_ALLOWED(HttpStatus.CONFLICT, "CONTRACT_TERMINATION_NOT_ALLOWED", "계약 성립 후 공구 오픈 전에만 해지할 수 있습니다. 오픈한 공구는 공구 관리에서 중단을 요청해 주세요."),
-    CONTRACT_TERMINATION_ALREADY_PENDING(HttpStatus.CONFLICT, "CONTRACT_TERMINATION_ALREADY_PENDING", "처리 대기 중인 해지 요청이 있습니다."),
-    CONTRACT_TERMINATION_REQUEST_NOT_PENDING(HttpStatus.CONFLICT, "CONTRACT_TERMINATION_REQUEST_NOT_PENDING", "처리 대기 중인 해지 요청이 없습니다."),
+    CONTRACT_TERMINATION_ALREADY_PENDING(HttpStatus.CONFLICT, "CONTRACT_TERMINATION_ALREADY_PENDING", "검토 중인 해지 요청이 있습니다."),
+    CONTRACT_TERMINATION_REQUEST_NOT_PENDING(HttpStatus.CONFLICT, "CONTRACT_TERMINATION_REQUEST_NOT_PENDING", "검토 중인 해지 요청이 없습니다."),
     /** 해지 요청은 보낸 뒤 취소할 수 없다(수정요청 Y-8 · 디자인 08 C9) — 메서드 단위 기획 제외. */
     CONTRACT_TERMINATION_WITHDRAW_NOT_ALLOWED(HttpStatus.CONFLICT, "CONTRACT_TERMINATION_WITHDRAW_NOT_ALLOWED", "해지 요청은 보낸 뒤 취소할 수 없어요. 운영팀이 확인한 뒤 결과를 알려 드려요."),
-    CONTRACT_HELD_BY_SANCTION(HttpStatus.CONFLICT, "CONTRACT_HELD_BY_SANCTION", "계정 이용 정지 중인 당사자가 있어 계약을 진행할 수 없습니다. 정지가 해제되면 이어서 처리해 주세요."),
-    GROUP_BUY_HELD_BY_SANCTION(HttpStatus.CONFLICT, "GROUP_BUY_HELD_BY_SANCTION", "계정 이용 정지 중인 당사자가 있어 오픈을 승인할 수 없습니다. 정지가 해제되면 이어서 처리해 주세요."),
+    CONTRACT_HELD_BY_SANCTION(HttpStatus.CONFLICT, "CONTRACT_HELD_BY_SANCTION", "이용 정지 중인 당사자가 있어 계약을 진행할 수 없습니다. 정지가 해제되면 이어서 처리해 주세요."),
+    GROUP_BUY_HELD_BY_SANCTION(HttpStatus.CONFLICT, "GROUP_BUY_HELD_BY_SANCTION", "이용 정지 중인 당사자가 있어 오픈을 승인할 수 없습니다. 정지가 해제되면 이어서 처리해 주세요."),
     CREATOR_WITHDRAWAL_NOT_FOUND(HttpStatus.NOT_FOUND, "CREATOR_WITHDRAWAL_NOT_FOUND", "존재하지 않는 탈퇴 신청입니다."),
     CREATOR_WITHDRAWAL_NOT_PENDING(HttpStatus.CONFLICT, "CREATOR_WITHDRAWAL_NOT_PENDING", "이미 처리된 탈퇴 신청입니다."),
     CREATOR_WITHDRAWAL_ALREADY_PENDING(HttpStatus.CONFLICT, "CREATOR_WITHDRAWAL_ALREADY_PENDING", "처리 중인 탈퇴 신청이 있습니다."),
@@ -656,8 +665,11 @@ public enum ErrorCode {
     SETTLEMENT_ADJUSTMENT_NOT_YOUR_TURN(HttpStatus.CONFLICT, "SETTLEMENT_ADJUSTMENT_NOT_YOUR_TURN", "상대의 응답을 기다리는 중입니다."),
     SETTLEMENT_ADJUSTMENT_DEADLINE_PASSED(HttpStatus.CONFLICT, "SETTLEMENT_ADJUSTMENT_DEADLINE_PASSED", "합의 기한이 지났습니다."),
     SETTLEMENT_ADJUSTMENT_STATE_CHANGED(HttpStatus.CONFLICT, "SETTLEMENT_ADJUSTMENT_STATE_CHANGED", "협의 상태가 바뀌었습니다. 화면을 새로 고쳐 주세요."),
-    SETTLEMENT_ADJUSTMENT_CLOSED(HttpStatus.CONFLICT, "SETTLEMENT_ADJUSTMENT_CLOSED", "종결된 이슈 스레드입니다. 메시지를 보낼 수 없습니다."),
-    THREAD_OPERATOR_READ_ONLY(HttpStatus.FORBIDDEN, "THREAD_OPERATOR_READ_ONLY", "운영팀은 이슈 스레드를 열람만 합니다.");
+    SETTLEMENT_ADJUSTMENT_CLOSED(HttpStatus.CONFLICT, "SETTLEMENT_ADJUSTMENT_CLOSED", "종료된 이슈입니다. 메시지를 보낼 수 없습니다."),
+    THREAD_OPERATOR_READ_ONLY(HttpStatus.FORBIDDEN, "THREAD_OPERATOR_READ_ONLY", "운영팀은 이슈를 열람만 합니다."),
+    /** 68 계획 AJ-48 · AJ-56 — 브랜드 · 인플루언서 스레드는 사유를 골라 연 뒤 10분 동안만 읽는다. */
+    THREAD_VIEW_REASON_REQUIRED(HttpStatus.FORBIDDEN, "THREAD_VIEW_REASON_REQUIRED", "스레드 열람 사유를 선택해 주세요."),
+    THREAD_VIEW_REASON_INVALID(HttpStatus.BAD_REQUEST, "THREAD_VIEW_REASON_INVALID", "정산 이슈가 있었던 스레드에서만 고를 수 있는 사유입니다.");
 
     private final HttpStatus status;
     private final String code;

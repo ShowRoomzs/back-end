@@ -162,7 +162,7 @@ public class AdminRefundAssembler {
 
         List<AdminTransactionDto.RefundHistory> history = new ArrayList<>();
         groupHistory.forEach(h -> history.add(new AdminTransactionDto.RefundHistory(h.getOccurredAt(),
-                h.getEventType().name(), h.getEventType().getLabel(), h.getActorType().name(),
+                h.getEventType().name(), h.getEventType().labelOf(h.getActorType(), true), h.getActorType().name(),
                 h.getActorType() == FulfillmentActorType.ADMIN ? names.get(h.getActorId()) : null,
                 stripRefundNo(h.getDetail(), task))));
         claimHistory.stream().filter(h -> CLAIM_REFUND_EVENTS.contains(h.getEventType())).forEach(h ->
@@ -401,7 +401,7 @@ public class AdminRefundAssembler {
                         : request.isAutoApproved() ? "취소 요청 자동 승인" : "취소 요청 승인";
             }
             case SELLER_DIRECT_CANCEL -> context.adminCancelledGroups().contains(task.getDeliveryGroup().getId())
-                    ? "운영자 대행 직권 취소" : "브랜드 직권 취소";
+                    ? "운영자 취소" : "브랜드 취소";
             case USER_CANCEL_BEFORE_PREPARE -> "결제완료 소비자 취소";
             case LOST_IN_TRANSIT -> "배송 분실 처리";
             case RETURN_COMPLETED -> "반송 완료";
@@ -419,7 +419,7 @@ public class AdminRefundAssembler {
             }
             case OPERATOR_REASON -> task.getReasonCode() == null ? "운영자 사유 환불" : task.getReasonCode().getLabel();
             case FREIGHT_REFUND -> task.isBankTransfer() ? "운임 환급 · 계좌 송금" : "운임 환급";
-            case STALL_REFUND_CHOSEN -> "추적 정지 · 소비자 환불 선택";
+            case STALL_REFUND_CHOSEN -> "배송 조회 멈춤 · 소비자 환불 선택";
         };
     }
 
@@ -515,7 +515,7 @@ public class AdminRefundAssembler {
             }
         }
         return switch (task.getStatus()) {
-            case PENDING -> "집행 대기";
+            case PENDING -> "환불 대기";
             case EXECUTING -> "환불 처리 중";
             case DONE -> "환불 완료";
             case FAILED -> "환불 실패";
@@ -535,7 +535,7 @@ public class AdminRefundAssembler {
             }
             case DONE -> task.getExecutedBy() == null ? null : task.isBankTransfer()
                     ? "송금 기록 " + names.getOrDefault(task.getExecutedBy(), "운영자")
-                    : "집행 " + names.getOrDefault(task.getExecutedBy(), "운영자") + " · 재확인";
+                    : "처리 " + names.getOrDefault(task.getExecutedBy(), "운영자") + " · 재확인";
             case VOID -> "편입 철회";
         };
     }

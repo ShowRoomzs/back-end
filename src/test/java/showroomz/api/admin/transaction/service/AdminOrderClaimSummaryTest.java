@@ -32,7 +32,7 @@ class AdminOrderClaimSummaryTest {
         // 진행 중은 단계와 무관하게 유형 + 「진행중」 — 재발송 단계 · 반려 보류(이의 가능 · 종결 전)도 같다
         for (ClaimStatus open : List.of(ClaimStatus.REQUESTED, ClaimStatus.RECEIVED, ClaimStatus.RESHIP_READY,
                 ClaimStatus.RESHIPPING, ClaimStatus.REJECT_HOLD)) {
-            assertThat(label(claim(4L, ClaimType.EXCHANGE, open, null))).as(open.name()).isEqualTo("교환 진행중");
+            assertThat(label(claim(4L, ClaimType.EXCHANGE, open, null))).as(open.name()).isEqualTo("교환 진행 중");
         }
 
         // 기존 라벨과 갈린다 — 같은 결과(REFUNDED)라도 반품은 「반품완료」 · 교환 종결은 「교환완료」

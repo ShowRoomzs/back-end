@@ -139,7 +139,14 @@ public class AdminMessageAssembler {
                         MessageCardResponse.NoticeDetail.of(view.notice(), view.groupBuyState()))
                 : view.product() != null
                 ? new CardDetail(null, null, null, null, view.processedAt(), nameOf(view.processedBy(), operatorNames), null, null,
-                        null, null, MessageCardResponse.ProductDetail.of(view.product()))
+                        null, null, MessageCardResponse.ProductDetail.of(view.product()), null, null)
+                : view.inquiryCheck() != null
+                ? new CardDetail(null, null, null, null, null, null, null, null, null, null, null,
+                        MessageCardResponse.InquiryCheckDetail.of(view.inquiryCheck(), true), null)
+                : view.broadcast() != null
+                ? new CardDetail(null, null, null, null, view.processedAt(), nameOf(view.processedBy(), operatorNames), null, null,
+                        null, null, null, null, new MessageCardResponse.BroadcastDetail(view.broadcast().broadcastId(),
+                        view.broadcast().content()))
                 : new CardDetail(null, null, null, view.reasonLabel(), view.processedAt(),
                         nameOf(view.processedBy(), operatorNames), true, null,
                         MessageCardResponse.SanctionDetail.of(view.sanction(), view.processedAt()), null);

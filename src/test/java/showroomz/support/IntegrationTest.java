@@ -97,6 +97,7 @@ import java.lang.annotation.Target;
                 "member.creator-settlement-purge.scheduler-enabled=false",
                 "contract.draft-deemed-approval-scheduler-enabled=false",
                 "message.retention-purge-scheduler-enabled=false",
+                "message.broadcast-scheduler-enabled=false",
                 "member.marketing-reconfirm-scheduler-enabled=false",
                 "admin.inquiry-deadline-scheduler-enabled=false",
                 "admin.product-inquiry-due-notice-scheduler-enabled=false",

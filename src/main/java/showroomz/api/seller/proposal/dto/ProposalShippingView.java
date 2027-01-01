@@ -9,7 +9,7 @@ public record ProposalShippingView(
         @Schema(nullable = true) Integer freeShippingThreshold,
         @Schema(example = "3000") Integer jejuSurcharge,
         @Schema(example = "3000") Integer remoteAreaSurcharge,
-        @Schema(description = "발송 기한 — 공구 마감 후 N영업일 이내", example = "3", nullable = true) Integer shippingLeadDays) {
+        @Schema(description = "발송 기한 — 공구 종료 후 N영업일 이내", example = "3", nullable = true) Integer shippingLeadDays) {
 
     public static ProposalShippingView of(Market m) {
         return new ProposalShippingView(m.getDefaultDeliveryFee(), m.getFreeShippingThreshold(), m.getJejuSurcharge(),

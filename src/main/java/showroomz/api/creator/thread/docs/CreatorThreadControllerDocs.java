@@ -31,7 +31,7 @@ import showroomz.global.dto.PagingRequest;
 
 import java.util.List;
 
-@Tag(name = "Creator - Thread", description = "쇼룸 스튜디오 소통 스레드 API")
+@Tag(name = "Creator - Thread", description = "쇼룸 스튜디오 스레드 API")
 public interface CreatorThreadControllerDocs {
 
     @Operation(
@@ -602,7 +602,7 @@ public interface CreatorThreadControllerDocs {
             summary = "첨부 업로드 완료 통지",
             description = "S3 직접 PUT이 끝난 뒤 호출한다. 서버가 HeadObject로 실제 업로드 크기·Content-Type을 " +
                     "재확인해 UPLOADED로 전환한다(§4-1 ③). 선언 값과 실측이 어긋나면 400이 아니라 200 + " +
-                    "status=REJECTED로 응답한다 — FE는 응답의 status 필드로 성공/거부를 판정해야 한다.\n\n" +
+                    "status=REJECTED로 응답한다 — FE는 응답의 status 필드로 성공/거절을 판정해야 한다.\n\n" +
                     "**권한:** CREATOR(본인이 올린 첨부만)"
     )
     @ApiResponses(value = {
@@ -628,7 +628,7 @@ public interface CreatorThreadControllerDocs {
                                                     "}"
                                     ),
                                     @ExampleObject(
-                                            name = "검증 거부",
+                                            name = "검증 거절",
                                             value = "{\n" +
                                                     "  \"attachmentId\": 501,\n" +
                                                     "  \"status\": \"REJECTED\",\n" +
@@ -704,7 +704,7 @@ public interface CreatorThreadControllerDocs {
     @Operation(
             summary = "첨부 다운로드 URL 일괄 발급",
             description = """
-                    대화 첨부를 내려받을 presigned GET URL을 **한 번에** 발급한다(§13-8 · §13-9).
+                    대화 첨부를 다운로드할 presigned GET URL을 **한 번에** 발급한다(§13-8 · §13-9).
                     파일 하나를 누를 때도, 메시지의 **전체 다운로드**도 이 API 하나다 — 파일 하나면 ID 하나를 보낸다.
 
                     **FE 처리** — 응답 순서대로 URL마다 숨긴 `<a download>`를 클릭하거나 약간의 간격을 두고 차례로 연다.
@@ -756,8 +756,8 @@ public interface CreatorThreadControllerDocs {
                     | 필드 | 내용 |
                     |---|---|
                     | `brand` | 브랜드명 · 상호(사업자등록증 — 없으면 브랜드명) · 연결일(연결 수락 시각). 운영팀 채널이면 null |
-                    | `activeContractIds` | 이 브랜드와 **서명 진행중** 계약 id(최근 순) — 비면 [계약 보기]를 그리지 않는다. 1건이면 바로 상세, 여러 건이면 목록으로 |
-                    | `activeGroupBuyIds` | 이 브랜드와 **진행 중 공구** id(최근 순) — 준비중 · 준비완료 · 진행중 · 중단 예정, 그리고 종료 · 중단됐지만 아직 정산이 생기지 않은(주문 처리 중) 공구 |
+                    | `activeContractIds` | 이 브랜드와 **서명 대기** 계약 id(최근 순) — 비면 [계약 보기]를 그리지 않는다. 1건이면 바로 상세, 여러 건이면 목록으로 |
+                    | `activeGroupBuyIds` | 이 브랜드와 **진행 중 공구** id(최근 순) — 준비 중 · 준비 완료 · 판매 중 · 중단 예정, 그리고 종료 · 중단됐지만 아직 정산이 생기지 않은(주문 처리 중) 공구 |
 
                     정산 조정 · 공구 3자 스레드도 연결 쌍의 브랜드 기준으로 같은 값을 줍니다. 브랜드 활동 이력은 `GET /v1/creator/connections/threads/{threadId}/activity-history` 로 따로 받습니다.
                     """)

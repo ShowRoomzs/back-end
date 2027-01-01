@@ -245,7 +245,7 @@ class Design1021SanctionDetailIntegrationTest extends SettlementTestSupport {
         LocalDateTime now = LocalDateTime.now();
         inTransaction(() -> creatorSanctionService.suspend(fresh.getId(), CreatorSuspensionReason.FALSE_INFORMATION, null,
                 now.toLocalDate().plusDays(7), operator.getId(), "운영자", now));
-        String message = "계정 이용 정지 중에는 탈퇴를 신청할 수 없습니다.";
+        String message = "이용 정지 중에는 탈퇴를 신청할 수 없습니다.";
 
         memberProperties.getSanction().setAllowWithdrawalWhileSuspended(false);
         try {

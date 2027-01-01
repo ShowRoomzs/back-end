@@ -58,7 +58,7 @@ public final class AdminContractDto {
                                 Boolean counterpartyConsentConfirmed) {}
 
     /** 운영자 [해지 처리](1021 설계서 1-4 · 어드민 01 C7) — 성립 뒤 · 공구 오픈 전. 체크 2개 필수. */
-    @Schema(description = "계약 해지 처리 — 생성된 공구도 함께 종결되고 되돌릴 수 없다")
+    @Schema(description = "계약 해지 처리 — 생성된 공구도 함께 종료되고 되돌릴 수 없다")
     public record TerminateRequest(
             @Schema(description = "해지 사유 — TERMINATE_CANNOT_PROCEED · TERMINATE_RENEGOTIATION · TERMINATE_CONTENT_ERROR · TERMINATE_OTHER",
                     example = "TERMINATE_CANNOT_PROCEED", requiredMode = Schema.RequiredMode.REQUIRED)
@@ -113,7 +113,7 @@ public final class AdminContractDto {
             @Schema(description = "요청 사유 라벨(브랜드 요청) — B9 「사유 구분」", nullable = true) String requestReasonLabel,
             @Schema(description = "요청 메모", nullable = true) String requestMemo,
             @Schema(description = "처리 운영자 — 어드민에만", nullable = true) String operatorName,
-            @Schema(description = "생성된 공구가 함께 종결됐는가") boolean groupBuyClosed) {}
+            @Schema(description = "생성된 공구가 함께 종료됐는가") boolean groupBuyClosed) {}
     @Schema(description = "체결 문서 업로드 URL 발급 요청")
     public record PresignRequest(
             @Schema(description = "올릴 문서 종류 — GENERATED_DRAFT는 서버가 만드는 문서라 업로드할 수 없다",
@@ -163,7 +163,7 @@ public final class AdminContractDto {
             @Schema(description = "양식 버전", nullable = true, example = "v1.8") String templateVersion,
             @Schema(description = "어느 제출본의 글인가 — 검토 요청 시각", nullable = true) LocalDateTime sourceReviewRequestedAt) {}
     /** @param groupBuyNumber 체결 처리 응답에만 — 체결 트랜잭션이 함께 만든 공구의 번호(공구 설계서 2-4). 그 외 null */
-    @Schema(description = "관리자 조치 결과 — groupBuyNumber는 체결 완료 응답에서만 값이 있음")
+    @Schema(description = "관리자 조치 결과 — groupBuyNumber는 계약 성립 응답에서만 값이 있음")
     public record ProcessResponse(
             @Schema(description = "계약 ID", example = "12") Long contractId,
             @Schema(description = "조치 후 계약 상태", example = "SIGNING") ContractStatus status,
@@ -177,7 +177,7 @@ public final class AdminContractDto {
                            @Schema(description = "화면 표시용 상태명", example = "검토 대기") String statusLabel,
                            @Schema(description = "상태 배지 색", example = "INFO") ContractStatusTone statusTone,
             @Schema(description = "정지 보류 — 당사자 정지면 운영자가 검토 · 체결을 진행하지 않는다(1017 설계서 8-4)", nullable = true) SanctionHoldView sanctionHold,
-            @Schema(description = "할 일의 기한 — 해지 요청 · 검토 대기 · 서명 진행 중만. 나머지는 null", nullable = true) LocalDateTime dueAt,
+            @Schema(description = "할 일의 기한 — 해지 요청 · 검토 대기 · 서명 대기만. 나머지는 null", nullable = true) LocalDateTime dueAt,
             @Schema(description = "기한이 지났는가", example = "false") boolean overdue,
             @Schema(description = "공구 상태(68 계획 · AG-24) — 공구가 만들어진 계약만", nullable = true, example = "ONGOING") String groupBuyStatus,
             @Schema(description = "공구 상태 이름", nullable = true, example = "진행 중") String groupBuyStatusLabel,
@@ -190,7 +190,7 @@ public final class AdminContractDto {
     public record Summary(
             @Schema(description = "조치 큐별 건수: REVIEW·SIGNATURE·CONCLUSION·RESEND·TERMINATION") Map<AdminContractQueue, Long> queues,
             @Schema(description = "상태 탭별 건수: ALL·REVIEW_PENDING·SIGNING·CONCLUSION_PENDING·CONCLUDED·CLOSED") Map<AdminContractTab, Long> tabCounts,
-            @Schema(description = "조치 큐 건수의 합(재발송 요청 RESEND 제외 — 소통 스레드에서 끝난다 · rev.8 ②) = 사이드바 「계약 관리」 배지. 계약 중복 가능", example = "7") long actionRequiredCount) {}
+            @Schema(description = "조치 큐 건수의 합(재발송 요청 RESEND 제외 — 스레드에서 끝난다 · rev.8 ②) = 사이드바 「계약 관리」 배지. 계약 중복 가능", example = "7") long actionRequiredCount) {}
     /** @param email 모두싸인 수신자 등록용 — 브랜드 계정 이메일({@code Seller.email}). 계약서 PDF의 「브랜드_이메일」과 같은 값 */
     public record Brand(Long marketId, String name, String link,
                         @Schema(description = "모두싸인 수신자 등록용 브랜드 이메일(계정 이메일)", example = "contact@glowlab.kr")
@@ -219,7 +219,7 @@ public final class AdminContractDto {
                             @Schema(description = "C1 서명 기한 제안값 — 공구 시작 3일 전 23:59:59 KST(1021 기-07 · 수정요청 K-3 · 설정값). 운영자가 확인한 뒤 모두싸인에 "
                                     + "같은 값을 넣는다. 검토 대기에서만 · 제안값이 지금보다 이전이면 null", nullable = true)
                             LocalDateTime deadlineSuggestedAt,
-                            @Schema(description = "B3-s — 서명 진행중 ∧ 당사자 정지로 보류 중 ∧ 서명 기한 경과. 「모두싸인에서 기한 연장 · 재발송 뒤 "
+                            @Schema(description = "B3-s — 서명 대기 ∧ 당사자 정지로 보류 중 ∧ 서명 기한 지남. 「모두싸인에서 기한 연장 · 재발송 뒤 "
                                     + "서명 현황을 갱신하세요」 안내 근거(시스템은 모두싸인 쪽 기한을 모른다)")
                             boolean deadlineOverdueWhileHeld) {}
     @Schema(description = "문서 종류별 등록 상태 — 미등록 문서도 exists=false로 포함")
@@ -242,11 +242,11 @@ public final class AdminContractDto {
             @Schema(description = "브랜드면 마켓명, 인플루언서면 쇼룸명 — 현재 이름. 직권이면 null", example = "부트코스스테틱", nullable = true)
             String requesterName,
             @Schema(nullable = true) ContractCancelRequestChannel requestChannel,
-            @Schema(example = "소통 스레드", nullable = true) String requestChannelLabel,
+            @Schema(example = "스레드", nullable = true) String requestChannelLabel,
             @Schema(nullable = true) LocalDateTime requestedAt,
             @Schema(description = "처리 시각 — closure.closedAt과 같다") LocalDateTime processedAt,
             @Schema(description = "처리 운영자 — CANCELED 이력의 표시 이름", example = "김윤영") String processedByName) {}
-    public record Resend(@Schema(description = "서명 진행중일 때의 미처리 요청 건수. 다른 상태에서는 0") long pendingCount,
+    public record Resend(@Schema(description = "서명 대기일 때의 미처리 요청 건수. 다른 상태에서는 0") long pendingCount,
                          LocalDateTime lastRequestedAt, ContractActorType lastRequesterType) {}
     public record GroupBuy(@Schema(description = "체결과 함께 생성한 공구 ID. 체결 전 null", nullable = true) Long groupBuyId,
                            @Schema(description = "공구 번호. 체결 전 null", nullable = true) String groupBuyNumber,
@@ -259,7 +259,7 @@ public final class AdminContractDto {
                                boolean canUploadDocument, boolean canCancel,
                                @Schema(description = "[공구 생성](C4 · 1021 기-05) — 공구 생성 대기 ∧ 양측 서명 ∧ 체결 문서 2종")
                                boolean canCreateGroupBuy,
-                               @Schema(description = "[해지 처리](C7) — 성립 뒤(공구 생성 대기 · 체결완료) ∧ 공구 오픈 전")
+                               @Schema(description = "[해지 처리](C7) — 성립 뒤(공구 생성 대기 · 계약 성립) ∧ 공구 오픈 전")
                                boolean canTerminate) {}
     public record History(ContractEventType eventType, ContractActorType actorType, Long actorId,
                           String actorDisplayName, String detail, LocalDateTime occurredAt) {}
@@ -268,7 +268,7 @@ public final class AdminContractDto {
                          List<ContractDetailResponse.Item> items, ContractDetailResponse.Content content,
                          ContractDetailResponse.FixedFee fixedFee, ContractDetailResponse.Settlement settlement,
                          ContractDetailResponse.Closure closure,
-                         @Schema(description = "운영자 취소 요청·처리 정보. 다른 종결 상태에서는 null", nullable = true) CancelRequestInfo cancelRequest,
+                         @Schema(description = "운영자 취소 요청·처리 정보. 다른 종료 상태에서는 null", nullable = true) CancelRequestInfo cancelRequest,
                          @Schema(description = "처리 대기 중인 해지 요청(1021 기-05) — 없으면 null", nullable = true) TerminationRequestInfo terminationRequest,
                          @Schema(description = "해지 결과 — 해지된 계약만", nullable = true) TerminationInfo termination,
                          List<Document> documents, Resend resend,

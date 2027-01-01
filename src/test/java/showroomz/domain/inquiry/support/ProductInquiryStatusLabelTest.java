@@ -20,9 +20,9 @@ class ProductInquiryStatusLabelTest {
     @DisplayName("정상 노출이면 답변 축을 그대로 보여준다")
     void normalExposureShowsAnswerAxis() {
         assertThat(ProductInquiryStatusLabel.of(InquiryStatus.WAITING, InquiryExposureStatus.NORMAL))
-                .isEqualTo("답변대기");
+                .isEqualTo("답변 대기");
         assertThat(ProductInquiryStatusLabel.of(InquiryStatus.ANSWERED, InquiryExposureStatus.NORMAL))
-                .isEqualTo("답변완료");
+                .isEqualTo("답변 완료");
     }
 
     /** 답변이 달렸든 안 달렸든 검토 대기 중임이 먼저 보여야 운영자가 처리할 건을 놓치지 않는다. */
@@ -46,8 +46,8 @@ class ProductInquiryStatusLabelTest {
     @Test
     @DisplayName("노출 축이 비어 있으면 답변 축으로 판단한다")
     void nullExposureFallsBackToAnswerAxis() {
-        assertThat(ProductInquiryStatusLabel.of(InquiryStatus.ANSWERED, null)).isEqualTo("답변완료");
-        assertThat(ProductInquiryStatusLabel.of(InquiryStatus.WAITING, null)).isEqualTo("답변대기");
+        assertThat(ProductInquiryStatusLabel.of(InquiryStatus.ANSWERED, null)).isEqualTo("답변 완료");
+        assertThat(ProductInquiryStatusLabel.of(InquiryStatus.WAITING, null)).isEqualTo("답변 대기");
     }
 
     @Test

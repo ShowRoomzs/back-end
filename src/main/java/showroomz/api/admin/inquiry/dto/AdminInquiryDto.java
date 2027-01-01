@@ -8,6 +8,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import showroomz.domain.inquiry.type.InquiryBrandCheckState;
 import showroomz.domain.inquiry.type.InquiryStatus;
 import showroomz.domain.cs.type.CsCategory;
 import showroomz.global.dto.PaginationInfo;
@@ -34,27 +35,30 @@ public class AdminInquiryDto {
         private String writerName;
         @Schema(description = "접수일시", example = "2026-07-15T11:20:00")
         private LocalDateTime createdAt;
-        @Schema(description = "답변일시 — 미답변이면 null", example = "2026-07-16T10:12:00")
+        @Schema(description = "답변일시 — 답변 대기이면 null", example = "2026-07-16T10:12:00")
         private LocalDateTime answeredAt;
-        @Schema(description = "경과 — 모든 행에 값이 있다. 미답변이면 현재까지, 답변 건이면 접수→답변 소요", example = "3일 2h")
+        @Schema(description = "경과 — 모든 행에 값이 있다. 답변 대기이면 현재까지, 답변 건이면 접수→답변 소요", example = "3일 2h")
         private String elapsedText;
         @Schema(description = "`overdue`와 같은 값 — 아직 다시 만들지 않은 화면용", example = "true")
         private boolean slaExceeded;
-        @Schema(description = "답변 기한 — 보통 문의는 영업일 24시간(금 12:20 접수 → 월 12:20), 반려 이의 · 정지 소명은 접수 + 3영업일 23:59:59")
+        @Schema(description = "답변 기한 — 보통 문의는 영업일 24시간(금 12:20 접수 → 월 12:20), 반려 이의 · 정지 이의 신청은 접수 + 3영업일 23:59:59")
         private LocalDateTime dueAt;
-        @Schema(description = "미답변인데 기한이 지났는가", example = "false")
+        @Schema(description = "답변 대기인데 기한이 지났는가", example = "false")
         private boolean overdue;
-        @Schema(description = "처리 결과 통지 기한 — 접수 + 10영업일(수정요청 C). 소명 문의는 null", nullable = true)
+        @Schema(description = "처리 결과 통지 기한 — 접수 + 10영업일(수정요청 C). 이의 신청 문의는 null", nullable = true)
         private LocalDateTime resultDueAt;
         @Schema(description = "상태", example = "WAITING")
         private InquiryStatus status;
-        @Schema(description = "계정 이용 정지 소명 문의 — true 면 typeName 이 「계정 이용 정지」다. 유형 탭 집계는 계정(ACCOUNT)에 들어간다",
+        @Schema(description = "이용 정지 이의 신청 문의 — true 면 typeName 이 「이용 정지」다. 유형 탭 집계는 계정(ACCOUNT)에 들어간다",
                 example = "false")
         private boolean sanctionAppeal;
         @Schema(description = "연결된 반품·교환(68 계획 · AJ-3) — 반려 이의면 값이 있다", nullable = true, example = "88")
         private Long claimId;
         @Schema(description = "참조 주문번호(68 계획 · AJ-3)", nullable = true, example = "ORD-24147")
         private String orderNumber;
+        @Schema(description = "브랜드 확인(68 계획 · AJ-28) — REQUESTED(「브랜드 확인 중」) · ANSWERED(「브랜드 답변 도착」). 묻지 않았으면 null",
+                nullable = true, example = "REQUESTED")
+        private InquiryBrandCheckState brandCheckState;
         @Schema(description = "구분(68 계획 · AJ-26 ②) — CLAIM_DISPUTE(반품·교환 이의) · SANCTION_APPEAL(이용 정지 의견) · GENERAL", example = "GENERAL")
         private String kind;
     }
@@ -63,9 +67,9 @@ public class AdminInquiryDto {
     @Builder
     @Schema(description = "상태 탭 건수 — 유형·검색어 필터는 반영하고 상태 조건만 제외한 값")
     public static class StatusCounts {
-        @Schema(description = "접수(미답변)", example = "2")
+        @Schema(description = "접수(답변 대기)", example = "2")
         private long waiting;
-        @Schema(description = "답변완료", example = "4")
+        @Schema(description = "답변 완료", example = "4")
         private long answered;
         @Schema(description = "전체", example = "6")
         private long all;
@@ -77,15 +81,15 @@ public class AdminInquiryDto {
     public static class ListResponse {
         private List<ListItem> content;
         private PaginationInfo pageInfo;
-        @Schema(description = "상태 탭 건수 — 툴바의 `총 N건 · 미답변 N건`도 이 값으로 그린다")
+        @Schema(description = "상태 탭 건수 — 툴바의 `총 N건 · 답변 대기 N건`도 이 값으로 그린다")
         private StatusCounts statusCounts;
     }
 
     @Getter
     @Builder
-    @Schema(description = "GNB 배지용 미답변 건수 (§17-7)")
+    @Schema(description = "GNB 배지용 답변 대기 건수 (§17-7)")
     public static class SummaryResponse {
-        @Schema(description = "미답변(접수) 건수", example = "2")
+        @Schema(description = "답변 대기(접수) 건수", example = "2")
         private long unansweredCount;
     }
 
@@ -132,6 +136,11 @@ public class AdminInquiryDto {
     public static class DetailResponse {
         @Schema(description = "연결된 건의 요약(68 계획 · AJ-27) — 번호마다 화면에 보일 내용. 없는 건 null", nullable = true)
         private Linked linked;
+        @Schema(description = "브랜드 확인 요청과 답(68 계획 · AJ-28) — 운영자만 본다. 묻지 않았으면 null", nullable = true)
+        private BrandCheck brandCheck;
+        @Schema(description = "[브랜드 확인 요청]을 누를 수 있는가 — 주문이 연결된 답변 대기 문의에서 한 번. 물어볼 브랜드는 `linked.order.lines[].marketId`",
+                example = "true")
+        private boolean canRequestBrandCheck;
         @Schema(example = "21")
         private Long inquiryId;
         @Schema(description = "문의번호", example = "INQ-20260716-021")
@@ -144,13 +153,13 @@ public class AdminInquiryDto {
         private InquiryStatus status;
         @Schema(description = "`overdue`와 같은 값 — 아직 다시 만들지 않은 화면용", example = "false")
         private boolean slaExceeded;
-        @Schema(description = "답변 기한 — 보통 문의는 영업일 24시간(금 12:20 접수 → 월 12:20), 반려 이의 · 정지 소명은 접수 + 3영업일 23:59:59")
+        @Schema(description = "답변 기한 — 보통 문의는 영업일 24시간(금 12:20 접수 → 월 12:20), 반려 이의 · 정지 이의 신청은 접수 + 3영업일 23:59:59")
         private LocalDateTime dueAt;
-        @Schema(description = "미답변인데 기한이 지났는가", example = "false")
+        @Schema(description = "답변 대기인데 기한이 지났는가", example = "false")
         private boolean overdue;
         @Schema(description = "처리 결과 통지 기한 — 접수 + 10영업일(수정요청 C · 소비자 불만 · 분쟁 처리 기한)", nullable = true)
         private LocalDateTime resultDueAt;
-        @Schema(description = "처리 경과 통지 시각 — 접수 + 3영업일 미답변이면 시스템이 소비자에게 1회 알린다", nullable = true)
+        @Schema(description = "처리 경과 통지 시각 — 접수 + 3영업일 답변 대기이면 시스템이 소비자에게 1회 알린다", nullable = true)
         private LocalDateTime progressNoticedAt;
         @Schema(description = "소비자 회원 ID — 회원 상세 링크용", example = "108")
         private Long userId;
@@ -161,10 +170,10 @@ public class AdminInquiryDto {
         @Schema(description = "반려 이의 대상 클레임 ID — 앱 「이의 제기」로 쓴 문의만, 아니면 null. 반품·교환 상세(06b)로 가는 링크용",
                 example = "3008")
         private Long claimId;
-        @Schema(description = "계정 이용 정지 소명 문의 — 앱 정지 안내 시트의 「1:1 문의로 이의 신청」으로 쓴 문의. "
+        @Schema(description = "이용 정지 이의 신청 문의 — 앱 정지 안내 시트의 「1:1 문의로 이의 신청」으로 쓴 문의. "
                 + "정지 해제는 소비자 상세(userId)에서만 한다", example = "false")
         private boolean sanctionAppeal;
-        @Schema(description = "소명 대상 정지 id — 소명 문의만, 아니면 null", example = "12")
+        @Schema(description = "이의 신청 대상 정지 id — 이의 신청 문의만, 아니면 null", example = "12")
         private Long sanctionId;
         @Schema(description = "운임 환급 계좌 안내 대상 환불 건 — 「환불 계좌 안내」 문의만, 아니면 null. 환불 관리 송금 항목(06c M3) 바로가기용"
                 + "(1021 설계서 4-5)", example = "905")
@@ -175,13 +184,13 @@ public class AdminInquiryDto {
         private LocalDateTime contentModifiedAt;
         @Schema(description = "지금 내용의 판 — 답변 등록 때 `readVersionAt`으로 그대로 보낸다")
         private LocalDateTime versionAt;
-        @Schema(description = "답변일시 — 미답변이면 null")
+        @Schema(description = "답변일시 — 답변 대기이면 null")
         private LocalDateTime answeredAt;
         @Schema(description = "경과 값", example = "2일 4h")
         private String elapsedText;
-        @Schema(description = "경과 라벨 — 접수: 미답변 경과 / 답변완료: 응답 소요", example = "미답변 경과")
+        @Schema(description = "경과 라벨 — 접수: 답변 대기 / 답변 완료: 응답 소요", example = "답변 대기")
         private String elapsedLabel;
-        @Schema(description = "처리자 — 답변완료 상태에서만 값이 있다", example = "김운영")
+        @Schema(description = "처리자 — 답변 완료 상태에서만 값이 있다", example = "김운영")
         private String operatorName;
         private List<ThreadMessage> thread;
         private List<HistoryEvent> history;
@@ -224,8 +233,39 @@ public class AdminInquiryDto {
         private LocalDateTime answeredAt;
         @Schema(example = "김운영")
         private String operatorName;
-        @Schema(description = "답변 등록 후 남은 미답변 건수 — GNB 배지 갱신용", example = "1")
+        @Schema(description = "답변 등록 후 남은 답변 대기 건수 — GNB 배지 갱신용", example = "1")
         private long unansweredCount;
+    }
+
+    /** 브랜드 확인 요청과 답(68 계획 · AJ-28). */
+    @Schema(name = "AdminInquiryBrandCheck", description = "브랜드 확인 — 「{브랜드}에 확인 요청」과 브랜드의 답. 소비자에게 보이지 않는다")
+    public record BrandCheck(
+            Long marketId,
+            @Schema(example = "데일리랩") String brandName,
+            @Schema(description = "브랜드 담당자 이름", example = "오세림", nullable = true) String managerName,
+            @Schema(description = "브랜드에 보낸 글") String content,
+            @Schema(example = "김운영") String requestedByName,
+            LocalDateTime requestedAt,
+            @Schema(description = "REQUESTED(확인 중) · ANSWERED(답변 도착) · CLOSED(브랜드의 답 없이 소비자에게 답변함)", example = "ANSWERED")
+            InquiryBrandCheckState state,
+            @Schema(description = "브랜드의 답", nullable = true) String answerContent,
+            @Schema(nullable = true) LocalDateTime answeredAt,
+            @Schema(description = "그 브랜드의 운영팀 채널") Long threadId,
+            @Schema(description = "채널의 카드 메시지") Long messageId) {
+    }
+
+    @Schema(name = "AdminInquiryBrandCheckRequest", description = "브랜드 확인 요청")
+    public record BrandCheckRequest(
+            @Schema(description = "그 주문에 있는 브랜드 하나", example = "31", requiredMode = Schema.RequiredMode.REQUIRED)
+            @jakarta.validation.constraints.NotNull(message = "확인을 요청할 브랜드를 골라 주세요.") Long marketId,
+            @Schema(description = "브랜드에 보낼 글 — 소비자의 이름과 연락처는 넣지 않는다", requiredMode = Schema.RequiredMode.REQUIRED)
+            @NotBlank(message = "브랜드에 보낼 글을 입력해 주세요.") @Size(max = 1000, message = "1,000자까지 쓸 수 있어요.") String content) {
+    }
+
+    @Schema(name = "AdminInquiryBrandCheckResponse")
+    public record BrandCheckResponse(
+            @Schema(description = "늘어난 답변 기한 — 접수 + 3영업일 23:59:59") LocalDateTime dueAt,
+            BrandCheck brandCheck) {
     }
 
     /** 문의에 걸린 건의 요약(68 계획 · AJ-27). */
@@ -243,7 +283,8 @@ public class AdminInquiryDto {
                               @Schema(description = "브랜드 · 상품 · 옵션 · 수량 · 상태 · 발송 기한") List<LinkedOrderLine> lines) {
     }
 
-    public record LinkedOrderLine(Long orderProductId, String brandName, String productName,
+    public record LinkedOrderLine(Long orderProductId, @Schema(description = "브랜드 id — 브랜드 확인 요청의 `marketId`", nullable = true) Long marketId,
+                                  String brandName, String productName,
                                   @Schema(nullable = true) String optionName, Integer quantity,
                                   @Schema(example = "PREPARING") String status,
                                   @Schema(nullable = true) LocalDateTime shipDueAt) {

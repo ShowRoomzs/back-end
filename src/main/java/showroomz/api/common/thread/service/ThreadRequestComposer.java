@@ -98,7 +98,9 @@ public class ThreadRequestComposer {
             MessageCardReader.CardView card = cards.get(target.getId());
             String label = target.getRequestType() != null ? target.getRequestType().getLabel()
                     : card != null ? card.title() : null;
-            byTarget.put(target.getId(), new MessageRequestInfo.ReplyTo(target.getId(), label, target.getTargetName()));
+            byTarget.put(target.getId(), new MessageRequestInfo.ReplyTo(target.getId(), label,
+                    card != null && card.inquiryCheck() != null && card.inquiryCheck().snapshot() != null
+                            ? card.inquiryCheck().snapshot().orderNumber() : target.getTargetName()));
         }
         Map<Long, MessageRequestInfo.ReplyTo> result = new HashMap<>();
         for (Message m : page) {

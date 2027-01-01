@@ -1,5 +1,8 @@
 package showroomz.api.common.attachment.service;
 
+import java.time.LocalDate;
+import java.util.ArrayList;
+import showroomz.global.utils.KstDates;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
@@ -34,7 +37,19 @@ public class MessageThreadRetentionPurgeService {
 
     @Transactional(readOnly = true)
     public List<Long> findIdsToPurge(LocalDateTime now, int limit) {
-        return threadRepository.findIdsToPurge(now.minusYears(RETENTION_YEARS), PageRequest.of(0, limit));
+        // 화면에 알린 삭제 예정일(deletesOn) 당일에 지운다.
+        LocalDateTime before = KstDates.startOfDay(KstDates.toKstDate(now).minusYears(RETENTION_YEARS).plusDays(1));
+        List<Long> ids = new ArrayList<>(threadRepository.findIdsToPurge(before, PageRequest.of(0, limit)));
+        if (ids.size() < limit) {
+            // 탈퇴한 회원의 운영팀 채널(AJ-17)
+            ids.addAll(threadRepository.findWithdrawnIdsToPurge(before, PageRequest.of(0, limit - ids.size())));
+        }
+        return ids;
+    }
+
+    /** 대화 · 첨부를 지우는 날(한국 날짜) — 탈퇴일 + 1년. 채널 정보의 「2027.08.06에 지워집니다」. */
+    public static LocalDate deletesOn(LocalDateTime withdrawnAt) {
+        return KstDates.toKstDate(withdrawnAt).plusYears(RETENTION_YEARS);
     }
 
     @Transactional
@@ -45,7 +60,9 @@ public class MessageThreadRetentionPurgeService {
         }
         List<MessageAttachment> attachments = attachmentRepository.findByThread_Id(threadId);
         for (MessageAttachment attachment : attachments) {
-            if (!attachmentService.deleteObject(attachment.getS3Key())) {
+            // 전체 메시지의 첨부는 여러 채널이 객체 하나를 함께 쓴다 — 이 채널의 행만 지운다.
+            if (!showroomz.domain.message.entity.OperatorBroadcastAttachment.isShared(attachment.getS3Key())
+                    && !attachmentService.deleteObject(attachment.getS3Key())) {
                 log.warn("소통 스레드 파기 보류 — 첨부 객체 삭제 실패 - threadId: {}, attachmentId: {}", threadId,
                         attachment.getId());
                 return false;
@@ -56,6 +73,7 @@ public class MessageThreadRetentionPurgeService {
         int messages = messageRepository.deleteByThreadId(threadId);
         MessageThread reloaded = threadRepository.findById(threadId).orElseThrow();
         reloaded.markPurged(now);
+        threadRepository.refreshAwaiting(threadId);
         log.info("소통 스레드 파기 - threadId: {}, 메시지 {}건 · 첨부 {}건", threadId, messages, attachments.size());
         return true;
     }

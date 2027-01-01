@@ -277,7 +277,7 @@ class AdminBrandMemoHistoryIntegrationTest extends AdminBrandTestSupport {
         assertThat(textsAt(body.path("suspensionReasons"), "detailRequired"))
                 .containsExactly("false", "false", "false", "false", "false", "true");
         assertThat(textsAt(body.path("releaseReasons"), "code")).containsExactly("RESOLVED", "MISTAKE");
-        assertThat(textsAt(body.path("releaseReasons"), "label")).containsExactly("소명 · 시정 확인", "오정지");
+        assertThat(textsAt(body.path("releaseReasons"), "label")).containsExactly("이의 신청 · 시정 확인", "오정지");
         body.path("releaseReasons").forEach(r -> assertThat(r.path("holdsPayout").isNull()).isTrue());
         assertThat(textsAt(body.path("withdrawalRejectReasons"), "code")).containsExactly("ACTIVE_GROUP_BUYS",
                 "CONTRACT_IN_PROGRESS", "UNCLOSED_ORDERS", "UNSETTLED", "OTHER");

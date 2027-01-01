@@ -34,15 +34,31 @@ public interface MessageThreadRepository extends JpaRepository<MessageThread, Lo
     @org.springframework.data.jpa.repository.Query("SELECT t.id FROM MessageThread t JOIN t.connection c "
             + "WHERE t.kind = showroomz.domain.message.type.ThreadKind.CONNECTION AND t.purgedAt IS NULL "
             + "AND c.status = showroomz.domain.connection.type.ConnectionStatus.DISCONNECTED "
-            + "AND c.disconnectedAt IS NOT NULL AND c.disconnectedAt <= :disconnectedBefore ORDER BY t.id ASC")
+            + "AND c.disconnectedAt IS NOT NULL AND c.disconnectedAt < :disconnectedBefore ORDER BY t.id ASC")
     java.util.List<Long> findIdsToPurge(
             @org.springframework.data.repository.query.Param("disconnectedBefore") java.time.LocalDateTime disconnectedBefore,
             org.springframework.data.domain.Pageable pageable);
 
     /**
+     * 탈퇴한 회원의 운영팀 채널 파기 대상(68 계획 AJ-17) — 탈퇴한 지 1년 경과 ∧ 아직 파기 전. 브랜드의 탈퇴 시각은 탈퇴 승인 때 만드는 분리
+     * 보관 행에서 읽는다({@code WithdrawnMemberArchive} — 이전에 탈퇴한 브랜드도 행이 있다).
+     */
+    @Query("SELECT t.id FROM MessageThread t JOIN t.connection c LEFT JOIN c.market m LEFT JOIN c.creator cr "
+            + "WHERE t.kind = showroomz.domain.message.type.ThreadKind.CONNECTION AND t.purgedAt IS NULL AND ("
+            + "(c.type = showroomz.domain.connection.type.ConnectionType.OPERATOR_CREATOR "
+            + "  AND cr.status = showroomz.domain.member.creator.type.CreatorStatus.WITHDRAWN AND cr.withdrawnAt < :withdrawnBefore) "
+            + "OR (c.type = showroomz.domain.connection.type.ConnectionType.OPERATOR_MARKET "
+            + "  AND m.status = showroomz.domain.market.type.MarketStatus.WITHDRAWN "
+            + "  AND (SELECT MAX(a.withdrawnAt) FROM WithdrawnMemberArchive a "
+            + "        WHERE a.memberType = showroomz.domain.member.common.type.MemberType.BRAND AND a.memberId = m.id) < :withdrawnBefore)) "
+            + "ORDER BY t.id ASC")
+    java.util.List<Long> findWithdrawnIdsToPurge(@Param("withdrawnBefore") java.time.LocalDateTime withdrawnBefore,
+                                                 org.springframework.data.domain.Pageable pageable);
+
+    /**
      * 「답할 것」을 다시 정한다(68 계획 3-17 · AJ-50) — 완료되지 않은 요청이나 운영팀의 마지막 글 · [확인 완료] 뒤에 상대가 쓴 글 가운데 가장
      * 오래된 것의 시각. 없으면 NULL. 자동 카드 · 자동 안내는 보지 않는다. 운영팀 채널이 아닌 스레드는 건드리지 않는다. 한 문장이라 두 요청이
-     * 겹쳐도 마지막 상태로 남는다. V279 의 채워 넣기와 같은 식이다.
+     * 겹쳐도 마지막 상태로 남는다. 「소비자 문의 확인」 카드에 쓴 답은 1:1 문의에서 보므로 세지 않는다(AK-44).
      */
     @org.springframework.data.jpa.repository.Modifying(flushAutomatically = true)
     @Query(value = """
@@ -53,6 +69,8 @@ public interface MessageThreadRepository extends JpaRepository<MessageThread, Lo
                    AND m.request_completed_at IS NULL
                    AND (m.request_type IS NOT NULL
                         OR (m.message_type = 'TEXT'
+                            AND NOT EXISTS (SELECT 1 FROM message k WHERE k.message_id = m.reply_to_message_id
+                                               AND k.card_type = 'CONSUMER_INQUIRY_CHECK')
                             AND m.message_id > COALESCE(message_thread.operator_confirmed_message_id, 0)
                             AND m.message_id > COALESCE((SELECT MAX(o.message_id) FROM message o
                                                           WHERE o.thread_id = message_thread.thread_id
@@ -121,6 +139,51 @@ public interface MessageThreadRepository extends JpaRepository<MessageThread, Lo
     List<Long> findOpenThreadIdsForCreator(@Param("creator") Creator creator,
                                             @Param("status") ThreadStatus status);
 
+    /** 운영팀 채널 전부 — 전체 메시지의 받는 사람 고르기(68 계획 AJ-52). */
+    @Query("SELECT t FROM MessageThread t JOIN FETCH t.connection c LEFT JOIN FETCH c.market LEFT JOIN FETCH c.creator "
+            + "WHERE t.kind = showroomz.domain.message.type.ThreadKind.CONNECTION AND c.type IN ("
+            + "showroomz.domain.connection.type.ConnectionType.OPERATOR_MARKET, showroomz.domain.connection.type.ConnectionType.OPERATOR_CREATOR)")
+    List<MessageThread> findAllOperatorChannels();
+
+    @Query("SELECT t FROM MessageThread t JOIN FETCH t.connection c LEFT JOIN FETCH c.market LEFT JOIN FETCH c.creator "
+            + "WHERE t.id IN :threadIds AND t.kind = showroomz.domain.message.type.ThreadKind.CONNECTION AND c.type IN ("
+            + "showroomz.domain.connection.type.ConnectionType.OPERATOR_MARKET, showroomz.domain.connection.type.ConnectionType.OPERATOR_CREATOR)")
+    List<MessageThread> findOperatorChannelsByIdIn(@Param("threadIds") Collection<Long> threadIds);
+
+    /**
+     * 어드민 「스레드」 찾기(68 계획 AJ-56) — 브랜드 · 인플루언서 스레드를 브랜드명 · 쇼룸명 · 공구 이름 · 계약번호 · 공구번호로 찾는다. 연결된 적
+     * 없는 쌍과 대화가 지워진 쌍은 나오지 않는다. 작성 중인 계약으로는 찾지 않는다.
+     */
+    @Query(value = "SELECT t FROM MessageThread t JOIN FETCH t.connection c JOIN FETCH c.market m JOIN FETCH c.creator cr "
+            + "WHERE t.kind = showroomz.domain.message.type.ThreadKind.CONNECTION AND t.purgedAt IS NULL "
+            + "AND c.type = showroomz.domain.connection.type.ConnectionType.PAIR "
+            + "AND c.status IN (showroomz.domain.connection.type.ConnectionStatus.CONNECTED, "
+            + "                 showroomz.domain.connection.type.ConnectionStatus.DISCONNECTED) "
+            + "AND (:marketId IS NULL OR m.id = :marketId) AND (:creatorId IS NULL OR cr.id = :creatorId) "
+            + "AND (:term IS NULL OR m.marketName LIKE :term OR cr.showroomName LIKE :term "
+            + "  OR EXISTS (SELECT 1 FROM Contract k WHERE k.market = m AND k.creator = cr AND k.deletedAt IS NULL "
+            + "             AND k.status <> showroomz.domain.contract.type.ContractStatus.DRAFT "
+            + "             AND (k.title LIKE :term OR k.contractNumber LIKE :term)) "
+            + "  OR EXISTS (SELECT 1 FROM GroupBuy g WHERE g.market = m AND g.creator = cr AND g.groupBuyNumber LIKE :term)) "
+            + "ORDER BY CASE WHEN t.lastMessageAt IS NULL THEN 1 ELSE 0 END ASC, t.lastMessageAt DESC, t.id DESC",
+            countQuery = "SELECT COUNT(t) FROM MessageThread t JOIN t.connection c JOIN c.market m JOIN c.creator cr "
+            + "WHERE t.kind = showroomz.domain.message.type.ThreadKind.CONNECTION AND t.purgedAt IS NULL "
+            + "AND c.type = showroomz.domain.connection.type.ConnectionType.PAIR "
+            + "AND c.status IN (showroomz.domain.connection.type.ConnectionStatus.CONNECTED, "
+            + "                 showroomz.domain.connection.type.ConnectionStatus.DISCONNECTED) "
+            + "AND (:marketId IS NULL OR m.id = :marketId) AND (:creatorId IS NULL OR cr.id = :creatorId) "
+            + "AND (:term IS NULL OR m.marketName LIKE :term OR cr.showroomName LIKE :term "
+            + "  OR EXISTS (SELECT 1 FROM Contract k WHERE k.market = m AND k.creator = cr AND k.deletedAt IS NULL "
+            + "             AND k.status <> showroomz.domain.contract.type.ContractStatus.DRAFT "
+            + "             AND (k.title LIKE :term OR k.contractNumber LIKE :term)) "
+            + "  OR EXISTS (SELECT 1 FROM GroupBuy g WHERE g.market = m AND g.creator = cr AND g.groupBuyNumber LIKE :term))")
+    org.springframework.data.domain.Page<MessageThread> searchPairThreads(@Param("term") String term, @Param("marketId") Long marketId,
+                                                                         @Param("creatorId") Long creatorId,
+                                                                         org.springframework.data.domain.Pageable pageable);
+
+    @Query("SELECT t FROM MessageThread t JOIN FETCH t.connection c JOIN FETCH c.market JOIN FETCH c.creator WHERE t.id IN :ids")
+    java.util.List<MessageThread> findPairsByIdIn(@Param("ids") java.util.Collection<Long> ids);
+
     /** 어드민 접근 판정 · 헤더(36 설계 2-1) — 연결의 양쪽 당사자를 함께 읽는다. */
     @Query("SELECT t FROM MessageThread t JOIN FETCH t.connection c " +
            "LEFT JOIN FETCH c.market m LEFT JOIN FETCH m.seller " +
@@ -152,8 +215,9 @@ public interface MessageThreadRepository extends JpaRepository<MessageThread, Lo
 
     String OPEN_CREATOR_SANCTION = "LEFT JOIN CreatorSanction sx ON sx.creatorId = cr.id AND sx.releasedAt IS NULL ";
 
-    /** 메시지가 하나도 없는 채널은 검색할 때만(68 계획 AJ-50 ⑥). */
-    String NOT_EMPTY = "AND (:searching = true OR EXISTS (SELECT 1 FROM Message em WHERE em.thread = t)) ";
+    /** 메시지가 하나도 없는 채널은 검색할 때만(68 계획 AJ-50 ⑥) — 전체 메시지만 받은 채널도 나눈 대화가 없어 같다(AJ-52 ③). */
+    String NOT_EMPTY = "AND (:searching = true OR EXISTS (SELECT 1 FROM Message em WHERE em.thread = t "
+            + "AND (em.cardType IS NULL OR em.cardType <> showroomz.domain.message.type.MessageCardType.OPERATOR_BROADCAST))) ";
 
     /** 「답할 것」(오래 기다린 순) → 최근 메시지순(68 계획 AJ-50 ③). */
     String AWAITING_FIRST = "ORDER BY CASE WHEN t.awaitingSince IS NULL THEN 1 ELSE 0 END, t.awaitingSince ASC, "

@@ -29,7 +29,7 @@ public record SellerClaimDetailResponse(
         @Schema(description = "미결제 고지 회차 — 반려 보류만") List<Notice> notices,
         @Schema(description = "처리 이력 — 최신순") List<HistoryItem> history,
         Actions actions,
-        @Schema(description = "교환 재발송 배송비 청구 여부 — 교환만. 고객 귀책이면 요청 때 결제했다(1021 기-18 · 구 `exchangeFeeCharged`)",
+        @Schema(description = "교환 재발송 배송비 청구 여부 — 교환만. 고객 책임이면 요청 때 결제했다(1021 기-18 · 구 `exchangeFeeCharged`)",
                 nullable = true) Boolean reshipFeeCharged,
         @Schema(description = "검수 판정 · 운임 정산 — 판정이 기록됐거나 운임 정산 행이 있을 때만(1021 설계서 4-3 · 4-4)", nullable = true)
         Inspection inspection,
@@ -54,14 +54,14 @@ public record SellerClaimDetailResponse(
 
     @Schema(name = "SellerClaimFreightPreview")
     public record FreightPreview(
-            @Schema(description = "기본 배송비(편도 · 주문 시점) — 무료배송 주문의 최초 배송비 차감액. 착불 운임은 `collectFreight`, 귀책 변경 때 "
+            @Schema(description = "기본 배송비(편도 · 주문 시점) — 무료배송 주문의 최초 배송비 차감액. 착불 운임은 `collectFreight`, 책임 변경 때 "
                     + "돌려줄 선불 운임은 `prepaidFreight` 를 쓴다", example = "3000") int baseDeliveryFee,
             @Schema(description = "결제 시점 권역 추가비(제주 · 도서산간)", example = "0") int regionSurcharge,
             @Schema(description = "재발송 배송비(편도 + 권역 추가비) — 반려 · 교환 사유 번복 때 소비자가 낸다", example = "3000")
             int reshipFee,
             @Schema(description = "착불 회수 운임(정액 · 권역 추가비 포함) — 반품 사유 번복이면 환불액에서 빼고, 반려 · 교환 사유 번복이면 "
                     + "`reshipFee` 와 함께 소비자가 낸다(합 = 교환 배송비 6,000원)", example = "3000") int collectFreight,
-            @Schema(description = "통과하면서 브랜드 귀책으로 바꾸면 돌려줄 선불 운임 — 고정 금액 도입 전 주문만, 착불로 보낸 주문은 0", example = "0")
+            @Schema(description = "통과하면서 브랜드 책임으로 바꾸면 돌려줄 선불 운임 — 고정 금액 도입 전 주문만, 착불로 보낸 주문은 0", example = "0")
             int prepaidFreight,
             @Schema(description = "원래 결제액 — 결제가 없는 주문이면 null", example = "54400", nullable = true) Long originalPaidAmount,
             @Schema(description = "PG 로 더 돌려줄 수 있는 금액(취소 가능 잔액 − 집행 대기 환불) — 넘는 환급은 운영자 계좌 송금(1021 설계서 4-5). "
@@ -75,7 +75,7 @@ public record SellerClaimDetailResponse(
             showroomz.domain.order.type.ClaimInspectionResult result,
             @Schema(example = "사유 번복", nullable = true) String resultLabel,
             @Schema(description = "사유 번복 설명 — 소비자에게 그대로 보인다", nullable = true) String explanation,
-            @Schema(description = "자동 입고 — 2026-11-10 폐지 전 건만 true(이후는 검수 기한 경과 자동 승인)") boolean autoReceived,
+            @Schema(description = "자동 입고 — 2026-11-10 폐지 전 건만 true(이후는 검수 기한 지남 자동 승인)") boolean autoReceived,
             @Schema(description = "사유 번복 결제 금액(재발송 배송비 + 착불 운임) — 교환 사유 번복만", nullable = true, example = "6000")
             Integer overturnFee,
             @Schema(description = "운임 정산 — 브랜드 정산 「± 운임 정산」과 같은 행") List<FreightRow> freight
@@ -106,7 +106,7 @@ public record SellerClaimDetailResponse(
             @Schema(description = "법적 근거 문구", example = "전자상거래법 제17조②2호 · 사용·소비로 가치 현저히 감소", nullable = true)
             String legalBasisLabel,
             @Schema(description = "소비자에게 보낸 메시지", nullable = true) String consumerMessage,
-            @Schema(description = "브랜드 귀책으로 인정했다 — 반품 배송비 차감 환원 · 반려 재발송비 브랜드 부담", example = "false")
+            @Schema(description = "브랜드 책임으로 인정했다 — 반품 배송비 차감 환원 · 반려 재발송비 브랜드 부담", example = "false")
             boolean faultChangedToSeller,
             @Schema(description = "일부 반려로 갈라져 나온 행이면 원래 접수번호 — 원래 행은 통과 수량만 남았다", example = "CLM-3021",
                     nullable = true) String splitFromClaimNumber
@@ -126,8 +126,8 @@ public record SellerClaimDetailResponse(
     public record Refund(
             @Schema(description = "이 항목의 상품 금액(단가 × 신청 수량)", example = "27200") long itemAmount,
             @Schema(description = "요청의 배송비 차감 합계 = `returnFee` + `initialDeliveryFee` — 요청당 한 번", example = "6000") int requestDeduction,
-            @Schema(description = "반품 배송비 차감(고정 금액 + 권역 추가비) — 소비자 귀책만. 고정 금액 도입 전 주문은 0", example = "3000") int returnFee,
-            @Schema(description = "최초 배송비 차감 — 무료배송 주문의 소비자 귀책만", example = "3000") int initialDeliveryFee,
+            @Schema(description = "반품 배송비 차감(고정 금액 + 권역 추가비) — 소비자 책임만. 고정 금액 도입 전 주문은 0", example = "3000") int returnFee,
+            @Schema(description = "최초 배송비 차감 — 무료배송 주문의 소비자 책임만", example = "3000") int initialDeliveryFee,
             @Schema(description = "소비자에게 함께 돌려주는 최초 결제 배송비 — 주문의 모든 상품이 취소 · 반품될 때. 판정 전이면 전부 통과한다고 본 예정액이다. 없으면 0", example = "0")
             int paidDeliveryFeeRefund,
             @Schema(description = "요청의 환불 예정액 — 판정이 다 끝났으면 확정액", example = "24200") long requestExpectedAmount,
@@ -139,7 +139,7 @@ public record SellerClaimDetailResponse(
     public record Result(
             @Schema(description = "재발송 도착 시각 — 교환 완료 · 반송 완료", nullable = true) LocalDateTime reshipDeliveredAt,
             @Schema(description = "구매확정 재시작 예정 — 교환 완료만", nullable = true) LocalDateTime confirmDueAt,
-            @Schema(description = "반려 종결의 방식 — RETURNED 반송 완료 · DISPOSED 보관 기간 만료 후 폐기", example = "RETURNED",
+            @Schema(description = "반려 확정의 방식 — RETURNED 반송 완료 · DISPOSED 보관 기간 만료 후 폐기", example = "RETURNED",
                     nullable = true) String rejectionEnd,
             @Schema(description = "폐기 기록 시각", nullable = true) LocalDateTime disposedAt
     ) {
@@ -172,8 +172,8 @@ public record SellerClaimDetailResponse(
             boolean canReject,
             boolean canRegisterReshipment,
             boolean canUpdateReshipment,
-            @Schema(description = "[사유 번복] 가능 — 입고 확인 뒤 · 착불(브랜드 귀책)로 신청한 건(1021 설계서 4-4)") boolean canOverturn,
-            @Schema(description = "[폐기 완료 기록] 가능 — 반려 보류 · 보관 기한 경과(POST /{claimId}/dispose · 12-03_1 C-2)") boolean canDispose
+            @Schema(description = "[사유 번복] 가능 — 입고 확인 뒤 · 착불(브랜드 책임)로 신청한 건(1021 설계서 4-4)") boolean canOverturn,
+            @Schema(description = "[폐기 완료 기록] 가능 — 반려 보류 · 보관 기한 지남(POST /{claimId}/dispose · 12-03_1 C-2)") boolean canDispose
     ) {
     }
 }

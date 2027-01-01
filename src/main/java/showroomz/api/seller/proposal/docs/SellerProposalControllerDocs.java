@@ -24,7 +24,7 @@ import showroomz.domain.proposal.type.ProposalRecipientTab;
 
 import java.util.List;
 
-@Tag(name = "Seller - Proposal", description = "파트너센터 03a 제안(공구 제안서) — 작성 · 목록 · 상세 · 보낸 사람 · 대화방 보내기 · 삭제(61 설계서 7-1 · 7-2)")
+@Tag(name = "Seller - Proposal", description = "파트너센터 03a 제안(공구 제안서) — 작성 · 목록 · 상세 · 보낸 사람 · 스레드 보내기 · 삭제(61 설계서 7-1 · 7-2)")
 public interface SellerProposalControllerDocs {
 
     @Operation(summary = "내 제안서 목록(P1)",
@@ -72,7 +72,7 @@ public interface SellerProposalControllerDocs {
     ResponseEntity<ProposalDeletePreviewResponse> deletePreview(@Parameter(description = "제안서 id들", example = "12,13") List<Long> ids);
 
     @Operation(summary = "제안서 삭제(P1b)",
-            description = "기다리는 건은 모두 취소(대화방 건은 회색 한 줄 「보내기 취소」) · 붙은 연결 요청은 요청째 취소(스튜디오 요청함에서 사라짐) · "
+            description = "기다리는 건은 모두 취소(스레드 건은 회색 한 줄 「보내기 취소」) · 붙은 연결 요청은 요청째 취소(스튜디오 요청함에서 사라짐) · "
                     + "초대 링크는 모두 닫힘. 수락된 건의 카드 · 사본은 남는다.\n\n**권한:** SELLER")
     ResponseEntity<ProposalDeleteResponse> delete(ProposalDeleteRequest request);
 
@@ -81,13 +81,13 @@ public interface SellerProposalControllerDocs {
                     + "ENDED(기한 지남 · 취소함). `keyword` 는 이름 부분 일치. 링크에서 거절한 사람은 `anonymousDeclineCount` 로만.\n\n**권한:** SELLER")
     ResponseEntity<ProposalRecipientListResponse> recipients(Long proposalId, ProposalRecipientTab tab, String keyword);
 
-    @Operation(summary = "대화방으로 보내기(P3i · A16)",
+    @Operation(summary = "스레드로 보내기(P3i · A16)",
             description = "이미 연결된 인플루언서에게. 메시지 · 첨부가 있으면 먼저 말풍선, 이어서 제안서 카드. 같은 `clientMessageId` 면 같은 카드를 돌려준다.\n\n"
                     + "- 연결 안 됨 → 409 `CONNECTION_NOT_CONNECTED`(연결 요청으로 보내야 함)\n"
                     + "- 회신 기한이 「링크를 닫을 때까지」면 공용 링크를 함께 연다 — 닫은 제안서면 409 `PROPOSAL_PUBLIC_LINK_CLOSED`\n"
                     + "- 저장 뒤 상품이 바뀜 → 409 `PROPOSAL_ITEMS_INVALID`(`invalidItems`)\n"
                     + "- 같은 제안서가 그 사람에게 기다리는 중 → 409 `PROPOSAL_ALREADY_PENDING`\n"
-                    + "- 첨부는 3개 · PDF/JPG/PNG · 1개 20MB(대화방 기본보다 좁음)\n\n**권한:** SELLER")
+                    + "- 첨부는 3개 · PDF/JPG/PNG · 1개 20MB(스레드 기본보다 좁음)\n\n**권한:** SELLER")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "보냄"),
             @ApiResponse(responseCode = "409", description = "연결 안 됨 · 보낼 수 없음 · 이미 기다리는 중 · 정지")

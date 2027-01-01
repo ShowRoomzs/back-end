@@ -79,7 +79,7 @@ public class AdminPostMonitoringDto {
         @Schema(description = "최초 대기 신고 뒤에 본문이 고쳐졌는가 — 조치 판단 재료(§54-2)", example = "false")
         private boolean editedAfterFirstReport;
 
-        @Schema(description = "「신고」 열 — 대기 + 조치로 이어진 신고. 신고 종결로 닫힌 신고는 빠진다(종결 뒤 0)", example = "3")
+        @Schema(description = "「신고」 열 — 대기 + 조치로 이어진 신고. 신고 종료로 닫힌 신고는 빠진다(종료 뒤 0)", example = "3")
         private long reportCount;
         @Schema(description = "대기 신고 — 「신고 접수」 판정 근거", example = "3")
         private long pendingReportCount;
@@ -116,7 +116,7 @@ public class AdminPostMonitoringDto {
         @Schema(description = "브랜드명", example = "글로우랩")
         private String brandName;
         private GroupBuyStatus status;
-        @Schema(description = "공구 상태 표시명", example = "진행중")
+        @Schema(description = "공구 상태 표시명", example = "판매 중")
         private String statusLabel;
         @Schema(description = "게시물 제목", example = "자기 전에 바르는 글로우 세럼 공구")
         private String postTitle;
@@ -148,7 +148,7 @@ public class AdminPostMonitoringDto {
         private long suspended;
         @Schema(description = "이의 신청 심사 중", example = "1")
         private long underReview;
-        @Schema(description = "종결(영구 삭제)", example = "1")
+        @Schema(description = "종료(영구 삭제)", example = "1")
         private long closed;
         @Schema(description = "게시 중(대기 신고 없음)", example = "1840")
         private long published;
@@ -290,7 +290,7 @@ public class AdminPostMonitoringDto {
         private int appealDeadlineDays;
         @Schema(description = "이의 심사 예상 소요(영업일) — 접수 + N영업일(post.appeal-review-business-days)", example = "3")
         private int appealReviewBusinessDays;
-        @Schema(description = "반려 후 원본 내려받기 유예(일) — 반려 + N일 뒤 영구 삭제(post.download-grace-days)", example = "7")
+        @Schema(description = "반려 후 원본 다운로드 유예(일) — 반려 + N일 뒤 영구 삭제(post.download-grace-days)", example = "7")
         private int downloadGraceDays;
         @Schema(description = "삭제 게시물 비공개 보관(개월) — 삭제 + N개월 뒤 파기(post.retention-months)", example = "6")
         private int retentionMonths;
@@ -323,7 +323,7 @@ public class AdminPostMonitoringDto {
         private long followerCount;
         @Schema(description = "노출 중지 횟수 — 운영자가 거둔 조치는 뺀다 · 횟수만", example = "1")
         private long suspensionCount;
-        @Schema(description = "제재로 끝난 삭제 횟수 — 이의 반려 + 기한 경과 · 본인 삭제 제외", example = "0")
+        @Schema(description = "제재로 끝난 삭제 횟수 — 이의 반려 + 기한 지남 · 본인 삭제 제외", example = "0")
         private long sanctionDeleteCount;
     }
 
@@ -365,7 +365,7 @@ public class AdminPostMonitoringDto {
         private Double likeRate;
         private long showroomVisits;
         private long follows;
-        @Schema(description = "집계 상한 — 노출 중지면(공구 게시물 포함) 조치 시각, 삭제면 삭제 시각, 게시중이면 null")
+        @Schema(description = "집계 상한 — 노출 중지면(공구 게시물 포함) 조치 시각, 삭제면 삭제 시각, 게시 중이면 null")
         @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DATETIME)
         private LocalDateTime frozenAt;
     }
@@ -486,10 +486,10 @@ public class AdminPostMonitoringDto {
         private PostDeleteReason type;
         @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DATETIME)
         private LocalDateTime deletedAt;
-        @Schema(description = "처리자 — 반려는 운영자 이름, 작성자 삭제는 쇼룸명, 기한 경과는 「시스템」")
+        @Schema(description = "처리자 — 반려는 운영자 이름, 작성자 삭제는 쇼룸명, 기한 지남은 「시스템」")
         private String deletedByName;
         private boolean deletedBySelf;
-        @Schema(description = "원 조치 — 게시중에 본인이 지웠다면 null")
+        @Schema(description = "원 조치 — 게시 중에 본인이 지웠다면 null")
         private Long originSuspensionId;
         @Schema(description = "반려 사유 — 반려 삭제만")
         private String rejectReason;
@@ -497,7 +497,7 @@ public class AdminPostMonitoringDto {
         private LocalDateTime graceFrom;
         @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DATETIME)
         private LocalDateTime graceUntil;
-        @Schema(description = "유예 중 원본 내려받기 기록")
+        @Schema(description = "유예 중 원본 다운로드 기록")
         private List<OriginalDownload> originalDownloads;
         @Schema(description = "작성자 삭제 — 중지 후 며칠 만에 지웠나")
         private Long daysAfterSuspension;

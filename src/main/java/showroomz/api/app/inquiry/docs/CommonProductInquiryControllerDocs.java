@@ -47,7 +47,7 @@ public interface CommonProductInquiryControllerDocs {
     @Operation(
             summary = "상품 문의 목록 조회 (상품 상세 문의 탭)",
             description = "C7 상품 상세 「문의」 탭의 목록입니다. 최신순이고 삭제 집행된 문의는 빠집니다.\n\n" +
-                    "- `type` — 유형 필터(비우면 전체) · `status` — `WAITING`(답변대기) · `ANSWERED`(답변완료)\n" +
+                    "- `type` — 유형 필터(비우면 전체) · `status` — `WAITING`(답변 대기) · `ANSWERED`(답변 완료)\n" +
                     "- **비밀글** — 작성자 본인에게만 `content` · `imageUrls` · `answer` 를 싣습니다. 아니면 비어 있고 앱이 " +
                     "「비밀글입니다. 작성자와 판매자만 볼 수 있어요」를 그립니다\n" +
                     "- `authorName` — 닉네임 앞 절반만 노출(수민초록 → 수민** · 홀수 길이는 가리는 쪽을 더 많이)\n" +

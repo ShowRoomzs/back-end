@@ -455,7 +455,7 @@ class AdminBrandDetailIntegrationTest extends AdminBrandTestSupport {
         setClaimStatus(returnedClaim(), "RESHIP_READY");
         inquiry(cream);
         MessageThread channel = operatorChannel(brand);
-        brandSays(channel, brand.seller(), "소명드립니다.");
+        brandSays(channel, brand.seller(), "이의 신청드립니다.");
         seedSettlement("조정 협의 정산", 1_000_000, SettlementStatus.ADJUSTING);
         brandTaxInvoice(seedSettlement("세금계산서 정산", 1_000_000, SettlementStatus.REVIEWING), TaxDocumentStatus.PENDING_ISSUE);
 
@@ -468,7 +468,7 @@ class AdminBrandDetailIntegrationTest extends AdminBrandTestSupport {
         assertThat(textsAt(chips, "target")).containsExactly("SETTLEMENTS", "THREAD", "ORDERS", "ORDERS", "CLAIMS", "CLAIMS",
                 "SETTLEMENTS", "PRODUCT_INQUIRIES");
         assertThat(textsAt(chips, "label")).containsExactly("수수료 세금계산서 발행", "운영팀 채널 답변", "취소 요청 응답 대기",
-                "발송 기한 경과", "검수 대기", "재발송 대기", "조정 협의", "상품 문의 미답변");
+                "발송 기한 지남", "검수 대기", "재발송 대기", "조정 협의", "상품 문의 답변 대기");
         for (JsonNode chip : chips) {
             assertThat(chip.path("count").asLong()).as(chip.path("key").asText()).isEqualTo(1);
             if ("THREAD".equals(chip.path("target").asText())) {

@@ -194,14 +194,14 @@ class ConsumerSanctionIntegrationTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.statusCard.sanction").doesNotExist())
                 .andExpect(jsonPath("$.statusCard.actions.canSuspend").value(true))
                 .andExpect(jsonPath("$.histories.content[0].eventType").value("SUSPENSION_RELEASED"))
-                .andExpect(jsonPath("$.histories.content[0].detail").value("소명 확인 완료"));
+                .andExpect(jsonPath("$.histories.content[0].detail").value("이의 신청 확인 완료"));
 
         UserSanction released = sanctionRepository.findFirstByUserIdOrderBySuspendedAtDescIdDesc(mia.getId()).orElseThrow();
         assertThat(released.getReleasedAt()).isNotNull();
         assertThat(released.getReleasedByName()).isEqualTo("김운영");
         ArgumentCaptor<PushMessage> message = ArgumentCaptor.forClass(PushMessage.class);
         verify(pushSender).send(anyList(), message.capture());
-        assertThat(message.getValue().title()).isEqualTo("계정 이용 정지가 해제되었어요");
+        assertThat(message.getValue().title()).isEqualTo("이용 정지가 해제되었어요");
 
         mockMvc.perform(get(ACCOUNT_STATUS).header(HttpHeaders.AUTHORIZATION, miaToken))
                 .andExpect(jsonPath("$.status").value("NORMAL"))
@@ -341,7 +341,7 @@ class ConsumerSanctionIntegrationTest extends IntegrationTestSupport {
         mockMvc.perform(get(INQUIRIES + "/" + inquiryId).header(HttpHeaders.AUTHORIZATION, miaToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.type").value("ACCOUNT"))
-                .andExpect(jsonPath("$.typeName").value("계정 이용 정지"))
+                .andExpect(jsonPath("$.typeName").value("이용 정지"))
                 .andExpect(jsonPath("$.sanctionAppeal").value(true));
 
         mockMvc.perform(get(ADMIN + "/" + mia.getId()).header(HttpHeaders.AUTHORIZATION, adminToken))
@@ -350,7 +350,7 @@ class ConsumerSanctionIntegrationTest extends IntegrationTestSupport {
 
         mockMvc.perform(get("/v1/admin/inquiries/" + inquiryId).header(HttpHeaders.AUTHORIZATION, adminToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.typeName").value("계정 이용 정지"))
+                .andExpect(jsonPath("$.typeName").value("이용 정지"))
                 .andExpect(jsonPath("$.sanctionAppeal").value(true));
     }
 
@@ -443,7 +443,7 @@ class ConsumerSanctionIntegrationTest extends IntegrationTestSupport {
         assertThat(texts(body.path("suspensionReasons"), "detailRequired"))
                 .containsExactly("false", "false", "false", "false", "false", "true");
         assertThat(texts(body.path("releaseReasons"), "code")).containsExactly("RESOLVED", "MISTAKE", "TERM_ENDED");
-        assertThat(texts(body.path("releaseReasons"), "label")).containsExactly("소명 확인 완료", "오처리 정정", "제재 기간 종료");
+        assertThat(texts(body.path("releaseReasons"), "label")).containsExactly("이의 신청 확인 완료", "오처리 정정", "제재 기간 종료");
         assertThat(texts(body.path("releaseReasons"), "detailRequired")).containsOnly("false");
         assertThat(texts(body.path("privacyUnmaskReasons"), "code")).containsExactly("CS_RESPONSE", "DELIVERY_ACCIDENT",
                 "PAYMENT_RETURN_DISPUTE", "INVESTIGATION_COOPERATION");
@@ -566,7 +566,7 @@ class ConsumerSanctionIntegrationTest extends IntegrationTestSupport {
         appeal(miaToken, "{\"type\":\"ACCOUNT\",\"content\":\"정지 사유를 확인하고 싶어요\",\"sanctionAppeal\":true}")
                 .andExpect(status().isCreated());
         release(mia, "RESOLVED").andExpect(status().isOk());
-        memo(post(ADMIN + "/" + mia.getId() + "/memos"), adminToken, "소명 확인 후 해제").andExpect(status().isOk());
+        memo(post(ADMIN + "/" + mia.getId() + "/memos"), adminToken, "이의 신청 확인 후 해제").andExpect(status().isOk());
 
         mockMvc.perform(get(ADMIN + "/" + mia.getId() + "/histories").header(HttpHeaders.AUTHORIZATION, adminToken))
                 .andExpect(status().isOk())

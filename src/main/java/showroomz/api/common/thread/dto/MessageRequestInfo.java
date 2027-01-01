@@ -30,6 +30,6 @@ public record MessageRequestInfo(
     public record ReplyTo(
             @Schema(description = "답한 요청 · 카드의 메시지 id", example = "9001") Long messageId,
             @Schema(description = "요청 이름 또는 카드 제목", example = "계약 문의") String label,
-            @Schema(description = "요청의 대상 이름", example = "가을 리페어 크림 공구", nullable = true) String targetName) {
+            @Schema(description = "요청의 대상 이름 — 「소비자 문의 확인」 카드는 주문번호", example = "가을 리페어 크림 공구", nullable = true) String targetName) {
     }
 }

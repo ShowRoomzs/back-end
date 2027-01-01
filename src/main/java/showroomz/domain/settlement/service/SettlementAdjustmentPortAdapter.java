@@ -135,7 +135,7 @@ public class SettlementAdjustmentPortAdapter implements SettlementAdjustmentPort
                 .orElseThrow(() -> new BusinessException(ErrorCode.SETTLEMENT_ADJUSTMENT_NOT_FOUND));
         LocalDateTime confirmedAt = KstDates.startOfDay(KstDates.toKstDate(adjustment.getDeadlineAt()).plusDays(1));
         historyRecorder.recordBySystem(settlementId, SettlementEventType.ADJUSTMENT_EXPIRED,
-                "합의 기한 경과 · 원래 금액 확정", now);
+                "합의 기한 지남 · 원래 금액 확정", now);
         confirmService.confirm(settlementId, SettlementConfirmReason.EXPIRED, confirmedAt);
     }
 

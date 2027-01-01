@@ -29,7 +29,7 @@ final class CreatorGroupBuyDocsExamples {
                   "postStatusLabel": "미작성",
                   "postStatusTone": "NEUTRAL",
                   "status": "PREPARING",
-                  "statusLabel": "준비중",
+                  "statusLabel": "준비 중",
                   "statusTone": "NEUTRAL",
                   "actionRequired": true
                 },
@@ -42,10 +42,10 @@ final class CreatorGroupBuyDocsExamples {
                   "startAt": "2026-08-14T10:00:00",
                   "endAt": "2026-08-20T23:55:00",
                   "postStatus": "EXPOSED",
-                  "postStatusLabel": "노출중",
+                  "postStatusLabel": "게시 중",
                   "postStatusTone": "SUCCESS",
                   "status": "IN_PROGRESS",
-                  "statusLabel": "진행중",
+                  "statusLabel": "판매 중",
                   "statusTone": "SUCCESS",
                   "actionRequired": true
                 },
@@ -58,7 +58,7 @@ final class CreatorGroupBuyDocsExamples {
                   "startAt": "2026-08-12T10:00:00",
                   "endAt": "2026-08-18T23:55:00",
                   "postStatus": "EXPOSED",
-                  "postStatusLabel": "노출중",
+                  "postStatusLabel": "게시 중",
                   "postStatusTone": "SUCCESS",
                   "status": "SUSPENSION_SCHEDULED",
                   "statusLabel": "중단 예정",
@@ -152,11 +152,11 @@ final class CreatorGroupBuyDocsExamples {
             """;
 
     private static final String SUMMARY_LIVE = """
-              "groupBuy": {"groupBuyId": 41, "groupBuyNumber": "GB-20260803-041", "title": "여름 수분 세럼 공구", "status": "IN_PROGRESS", "statusLabel": "진행중", "statusTone": "SUCCESS", "createdAt": "2026-08-03T15:30:00", "readyAt": "2026-08-07T10:15:00", "openedAt": "2026-08-14T10:00:32", "endedAt": null, "closeType": null, "closeTypeLabel": null, "settledAt": null},
+              "groupBuy": {"groupBuyId": 41, "groupBuyNumber": "GB-20260803-041", "title": "여름 수분 세럼 공구", "status": "IN_PROGRESS", "statusLabel": "판매 중", "statusTone": "SUCCESS", "createdAt": "2026-08-03T15:30:00", "readyAt": "2026-08-07T10:15:00", "openedAt": "2026-08-14T10:00:32", "endedAt": null, "closeType": null, "closeTypeLabel": null, "settledAt": null},
             """;
 
     private static final String POST_EXPOSED = """
-              "post": {"status": "EXPOSED", "statusLabel": "노출중", "statusTone": "SUCCESS", "title": "여름 수분 세럼, 제가 쓰던 그 조합", "content": "건조한 여름에도 속당김 없이 쓰던 세럼·크림 조합이에요. 세럼 두 방울 뒤 크림으로 마무리하면 오후까지 촉촉해요.", "disclosureText": "유료 광고 포함 · 글로우랩으로부터 대가를 받아 진행하는 공동구매입니다", "sellerInfoAutoAttached": true, "submittedAt": "2026-08-06T14:02:00", "expectedReviewDate": null, "reviewedAt": "2026-08-07T10:15:00", "openedAt": "2026-08-14T10:00:32", "closedAt": null, "lastEditedAt": null, "rejection": null, "hidden": null},
+              "post": {"status": "EXPOSED", "statusLabel": "게시 중", "statusTone": "SUCCESS", "title": "여름 수분 세럼, 제가 쓰던 그 조합", "content": "건조한 여름에도 속당김 없이 쓰던 세럼·크림 조합이에요. 세럼 두 방울 뒤 크림으로 마무리하면 오후까지 촉촉해요.", "disclosureText": "유료 광고 포함 · 글로우랩으로부터 대가를 받아 진행하는 공동구매입니다", "sellerInfoAutoAttached": true, "submittedAt": "2026-08-06T14:02:00", "expectedReviewDate": null, "reviewedAt": "2026-08-07T10:15:00", "openedAt": "2026-08-14T10:00:32", "closedAt": null, "lastEditedAt": null, "rejection": null, "hidden": null},
             """;
 
     private static final String POST_CLOSED = """
@@ -194,7 +194,7 @@ final class CreatorGroupBuyDocsExamples {
     /** B1 게시물 작성 필요(작성중) — 기준 시각 08.05 */
     private static final String PREPARING_WRITING_BODY = """
             {
-              "groupBuy": {"groupBuyId": 41, "groupBuyNumber": "GB-20260803-041", "title": "여름 수분 세럼 공구", "status": "PREPARING", "statusLabel": "준비중", "statusTone": "NEUTRAL", "createdAt": "2026-08-03T15:30:00", "readyAt": null, "openedAt": null, "endedAt": null, "closeType": null, "closeTypeLabel": null, "settledAt": null},
+              "groupBuy": {"groupBuyId": 41, "groupBuyNumber": "GB-20260803-041", "title": "여름 수분 세럼 공구", "status": "PREPARING", "statusLabel": "준비 중", "statusTone": "NEUTRAL", "createdAt": "2026-08-03T15:30:00", "readyAt": null, "openedAt": null, "endedAt": null, "closeType": null, "closeTypeLabel": null, "settledAt": null},
               "timeline": {"startAt": "2026-08-14T10:00:00", "endAt": "2026-08-20T23:55:00", "originalEndAt": "2026-08-20T23:55:00", "totalDays": 7, "elapsedDays": 0, "daysUntilStart": 9, "daysUntilEnd": null, "startOverdue": false},
             """ + REFS + PAYOUT_OPEN + """
               "readiness": {
@@ -227,7 +227,7 @@ final class CreatorGroupBuyDocsExamples {
     /** B2 승인대기 — 기준 시각 08.06 14:02 */
     private static final String PREPARING_PENDING_BODY = """
             {
-              "groupBuy": {"groupBuyId": 41, "groupBuyNumber": "GB-20260803-041", "title": "여름 수분 세럼 공구", "status": "PREPARING", "statusLabel": "준비중", "statusTone": "NEUTRAL", "createdAt": "2026-08-03T15:30:00", "readyAt": null, "openedAt": null, "endedAt": null, "closeType": null, "closeTypeLabel": null, "settledAt": null},
+              "groupBuy": {"groupBuyId": 41, "groupBuyNumber": "GB-20260803-041", "title": "여름 수분 세럼 공구", "status": "PREPARING", "statusLabel": "준비 중", "statusTone": "NEUTRAL", "createdAt": "2026-08-03T15:30:00", "readyAt": null, "openedAt": null, "endedAt": null, "closeType": null, "closeTypeLabel": null, "settledAt": null},
               "timeline": {"startAt": "2026-08-14T10:00:00", "endAt": "2026-08-20T23:55:00", "originalEndAt": "2026-08-20T23:55:00", "totalDays": 7, "elapsedDays": 0, "daysUntilStart": 8, "daysUntilEnd": null, "startOverdue": false},
             """ + REFS + PAYOUT_OPEN + """
               "readiness": {
@@ -240,7 +240,7 @@ final class CreatorGroupBuyDocsExamples {
                 "registrationOverdue": false,
                 "reviewSlaBusinessDays": 3
               },
-              "post": {"status": "PENDING_APPROVAL", "statusLabel": "승인대기", "statusTone": "INFO", "title": "여름 수분 세럼, 제가 쓰던 그 조합", "content": "건조한 여름에도 속당김 없이 쓰던 세럼·크림 조합이에요. 세럼 두 방울 뒤 크림으로 마무리하면 오후까지 촉촉해요.", "disclosureText": "유료 광고 포함 · 글로우랩으로부터 대가를 받아 진행하는 공동구매입니다", "sellerInfoAutoAttached": true, "submittedAt": "2026-08-06T14:02:00", "expectedReviewDate": "2026-08-11", "reviewedAt": null, "openedAt": null, "closedAt": null, "lastEditedAt": null, "rejection": null, "hidden": null},
+              "post": {"status": "PENDING_APPROVAL", "statusLabel": "오픈 승인 대기", "statusTone": "INFO", "title": "여름 수분 세럼, 제가 쓰던 그 조합", "content": "건조한 여름에도 속당김 없이 쓰던 세럼·크림 조합이에요. 세럼 두 방울 뒤 크림으로 마무리하면 오후까지 촉촉해요.", "disclosureText": "유료 광고 포함 · 글로우랩으로부터 대가를 받아 진행하는 공동구매입니다", "sellerInfoAutoAttached": true, "submittedAt": "2026-08-06T14:02:00", "expectedReviewDate": "2026-08-11", "reviewedAt": null, "openedAt": null, "closedAt": null, "lastEditedAt": null, "rejection": null, "hidden": null},
               "sales": null,
               "orderClosure": null,
               "extension": null,
@@ -261,7 +261,7 @@ final class CreatorGroupBuyDocsExamples {
     /** B3 반려 — 기준 시각 08.08. 게이트 ②가 다시 내 차례가 된다 */
     static final String DETAIL_PREPARING_REJECTED = """
             {
-              "groupBuy": {"groupBuyId": 41, "groupBuyNumber": "GB-20260803-041", "title": "여름 수분 세럼 공구", "status": "PREPARING", "statusLabel": "준비중", "statusTone": "NEUTRAL", "createdAt": "2026-08-03T15:30:00", "readyAt": null, "openedAt": null, "endedAt": null, "closeType": null, "closeTypeLabel": null, "settledAt": null},
+              "groupBuy": {"groupBuyId": 41, "groupBuyNumber": "GB-20260803-041", "title": "여름 수분 세럼 공구", "status": "PREPARING", "statusLabel": "준비 중", "statusTone": "NEUTRAL", "createdAt": "2026-08-03T15:30:00", "readyAt": null, "openedAt": null, "endedAt": null, "closeType": null, "closeTypeLabel": null, "settledAt": null},
               "timeline": {"startAt": "2026-08-14T10:00:00", "endAt": "2026-08-20T23:55:00", "originalEndAt": "2026-08-20T23:55:00", "totalDays": 7, "elapsedDays": 0, "daysUntilStart": 6, "daysUntilEnd": null, "startOverdue": false},
             """ + REFS + PAYOUT_OPEN + """
               "readiness": {
@@ -416,13 +416,13 @@ final class CreatorGroupBuyDocsExamples {
               "orderClosure": null,
               "extension": null,
               "activeRequest": null,
-              "adminSuspension": {"kind": "NOTICE", "reasonClause": "ART17_2_IP_DEFECT", "noticeBody": "용기 파손 신고가 같은 로트에서 반복 접수되었습니다. 브랜드 소명을 받은 뒤 집행 여부를 판단합니다.", "noticedAt": "2026-08-17T18:00:00", "executeScheduledAt": "2026-08-20T18:00:00", "businessDaysUntilExecution": 2},
+              "adminSuspension": {"kind": "NOTICE", "reasonClause": "ART17_2_IP_DEFECT", "noticeBody": "용기 파손 신고가 같은 로트에서 반복 접수되었습니다. 브랜드 의견을 받은 뒤 집행 여부를 판단합니다.", "noticedAt": "2026-08-17T18:00:00", "executeScheduledAt": "2026-08-20T18:00:00", "businessDaysUntilExecution": 2},
               "closure": null,
               "settlement": null,
               "afterEnd": null,
               "permissions": {"canWritePost": false, "canEditPost": false, "canRespondExtension": false, "canRequestSuspension": false, "canCheckFulfillment": false, "canOpenPairThread": true},
               "history": [
-                {"eventType": "SUSPENSION_NOTICED", "actorType": "ADMIN", "actorDisplayName": null, "detail": "제17조① 2호 지식재산권 침해·중대 하자 · 집행 예정 08.20 18:00 · 소명 기한 08.19", "occurredAt": "2026-08-17T18:00:00"},
+                {"eventType": "SUSPENSION_NOTICED", "actorType": "ADMIN", "actorDisplayName": null, "detail": "제17조① 2호 지식재산권 침해·중대 하자 · 중단 예정 08.20 18:00 · 의견 제출 기한 08.19", "occurredAt": "2026-08-17T18:00:00"},
             """ + HISTORY_LIVE_TAIL + NAV_LIST;
 
     // ── 종결 ─────────────────────────────────────────────────────────────────
@@ -503,7 +503,7 @@ final class CreatorGroupBuyDocsExamples {
     /** 정산완료 — 확정 리워드는 정산 모듈 연동 전이라 null. 기준 시각 09.10 */
     static final String DETAIL_SETTLED = """
             {
-              "groupBuy": {"groupBuyId": 41, "groupBuyNumber": "GB-20260803-041", "title": "여름 수분 세럼 공구", "status": "SETTLED", "statusLabel": "정산완료", "statusTone": "SUCCESS", "createdAt": "2026-08-03T15:30:00", "readyAt": "2026-08-07T10:15:00", "openedAt": "2026-08-14T10:00:32", "endedAt": "2026-08-20T23:55:00", "closeType": "COMPLETED", "closeTypeLabel": "기간 종료", "settledAt": "2026-09-05T15:00:00"},
+              "groupBuy": {"groupBuyId": 41, "groupBuyNumber": "GB-20260803-041", "title": "여름 수분 세럼 공구", "status": "SETTLED", "statusLabel": "정산 완료", "statusTone": "SUCCESS", "createdAt": "2026-08-03T15:30:00", "readyAt": "2026-08-07T10:15:00", "openedAt": "2026-08-14T10:00:32", "endedAt": "2026-08-20T23:55:00", "closeType": "COMPLETED", "closeTypeLabel": "기간 종료", "settledAt": "2026-09-05T15:00:00"},
               "timeline": {"startAt": "2026-08-14T10:00:00", "endAt": "2026-08-20T23:55:00", "originalEndAt": "2026-08-20T23:55:00", "totalDays": 7, "elapsedDays": 7, "daysUntilStart": null, "daysUntilEnd": null, "startOverdue": false},
             """ + REFS + """
               "payout": null,

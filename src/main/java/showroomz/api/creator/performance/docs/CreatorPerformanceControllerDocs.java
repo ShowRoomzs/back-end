@@ -28,7 +28,7 @@ public interface CreatorPerformanceControllerDocs {
 
             | `status` | 라벨 · 톤 | 포함하는 정산 상태 | `rewardStage` |
             |---|---|---|---|
-            | `COLLECTING` | 집계 중 · `NEUTRAL` | 정산 전(주문 종결 대기) · 정산 확인 중 · 지급 예정 | `AFTER_SETTLEMENT`(「정산 후 확정」) |
+            | `COLLECTING` | 집계 중 · `NEUTRAL` | 정산 전(주문 완료 대기) · 정산 확인 중 · 지급 예정 | `AFTER_SETTLEMENT`(「정산 후 확정」) |
             | `ADJUSTING` | 조정 협의 · `WARNING` | 조정 협의 | `AFTER_AGREEMENT`(「합의 후 확정」) |
             | `SETTLED` | 정산 완료 · `SUCCESS` | 지급 완료(지급 실패 포함) | `CONFIRMED`(금액 표시) |
 
@@ -139,7 +139,7 @@ public interface CreatorPerformanceControllerDocs {
                     | 화면 | 조건 | `notice` | 판매 · 소비자 · 퍼널 구간 2 | `reward.stage` |
                     |---|---|---|---|---|
                     | D1 | 정산 완료 | `null` | 확정 | `CONFIRMED` |
-                    | D2 | 집계 중 · 정산 전 | `NEUTRAL` 「미처리 반품 N건 …」(미종결이 있을 때만) | **`estimated = true`**(「예정」) | `AFTER_SETTLEMENT` + 예정액 |
+                    | D2 | 집계 중 · 정산 전 | `NEUTRAL` 「미처리 반품 N건 …」(미종료가 있을 때만) | **`estimated = true`**(「예정」) | `AFTER_SETTLEMENT` + 예정액 |
                     | D2' | 집계 중 · 정산 확인 중 · 지급 예정 | `null` | 확정(`estimated = false`) | `AFTER_SETTLEMENT` + 원래 금액 |
                     | D3 | 조정 협의 | `WARNING` + `link = ISSUE_THREAD` | 확정 | `AFTER_AGREEMENT` + 내 요청 · 브랜드 제안 |
                     | D4 | 정산 완료 + 합의 반영 | `NEUTRAL` + `link = ISSUE_THREAD_HISTORY` | 확정 · `sales.adjustmentDelta` | `CONFIRMED` + `reward.adjustment` |
@@ -149,7 +149,7 @@ public interface CreatorPerformanceControllerDocs {
                     - **돈은 정산 행 그대로**입니다 — `stage` 가 `CONFIRMED` 가 아니면 `amount = null` 이고 금액 대신 `stage` 라벨(「정산 후 확정」 · 「합의 후 확정」)을 그립니다.
                       실지급(`reward.payout.amount`)은 정산의 인플루언서 실지급액이고 서버 · FE 모두 계산하지 않습니다
                     - 상품별 판매 표의 금액 · 리워드는 **계약 기준**입니다. 합의로 바뀐 차액은 상품에 배분하지 않고 `sales.adjustmentDelta` 한 줄로 냅니다(D4)
-                    - **응답 버튼(동의 · 제안 · 반대)은 없습니다** — 조정 협의 응답은 이슈 스레드(`notice.threadId` · `reward.adjustmentThreadId`)에서만 합니다
+                    - **응답 버튼(동의 · 제안 · 반대)은 없습니다** — 조정 협의 응답은 이슈(`notice.threadId` · `reward.adjustmentThreadId`)에서만 합니다
                     - 링크 재료 — [계약서 보기] `groupBuy.contractId` · [정산 상세 보기] `reward.settlementId` · [이 브랜드와 재협업 제안] `recollaboration.threadId`(브랜드 1:1 스레드 · 없으면 `null`)
                     - 원가 · 정산액 · ROAS · 배송 운영 품질 · 취소 · 반품 사유 분해는 **파트너 전용**이라 이 응답에 없습니다
                     - 연령 · 성별 분포는 구매 소비자 30명 미만이면 비공개(`distribution.suppressed`) · 구간 5명 미만은 「기타」로 합산합니다

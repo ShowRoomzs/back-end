@@ -29,7 +29,7 @@ public interface SellerInquiryControllerDocs {
                     "**권한:** SELLER\n" +
                     "**요청 헤더:** Authorization: Bearer {accessToken}\n\n" +
                     "**상태 두 축 (§23-1)**\n" +
-                    "- 답변 축(`status`): `WAITING`(답변대기) / `ANSWERED`(답변완료)\n" +
+                    "- 답변 축(`status`): `WAITING`(답변 대기) / `ANSWERED`(답변 완료)\n" +
                     "- 노출 축(`exposureStatus`): `NORMAL` / `DELETE_REQUESTED`(삭제 요청) / `DELETED`(삭제)\n" +
                     "- 화면에서는 한 열에 합쳐 보여주며 그 문자열이 `statusLabel`입니다. " +
                     "삭제 요청 중에도 답변 축 값이 보존되므로 반려되면 요청 직전 상태로 그대로 복귀합니다.\n\n" +
@@ -144,7 +144,7 @@ public interface SellerInquiryControllerDocs {
             @ApiResponse(responseCode = "204", description = "답변 수정 성공"),
             @ApiResponse(
                     responseCode = "400",
-                    description = "미답변 문의(`INQUIRY_NOT_ANSWERED`) · 삭제 검토 중(`INQUIRY_UNDER_DELETE_REVIEW`) · 삭제된 문의(`INQUIRY_ALREADY_DELETED`)",
+                    description = "답변 대기 문의(`INQUIRY_NOT_ANSWERED`) · 삭제 검토 중(`INQUIRY_UNDER_DELETE_REVIEW`) · 삭제된 문의(`INQUIRY_ALREADY_DELETED`)",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))
             ),
             @ApiResponse(
@@ -168,10 +168,10 @@ public interface SellerInquiryControllerDocs {
             description = "부적절한 문의의 삭제를 운영자에게 요청합니다 (§23-5). **브랜드는 요청까지, 집행은 운영자**입니다.\n\n" +
                     "**권한:** SELLER\n" +
                     "**요청 헤더:** Authorization: Bearer {accessToken}\n\n" +
-                    "- 답변대기·답변완료 어느 쪽에서도 요청할 수 있습니다.\n" +
+                    "- 답변 대기·답변 완료 어느 쪽에서도 요청할 수 있습니다.\n" +
                     "- 요청해도 문의는 즉시 삭제되지 않고 **검토 중에도 계속 게시**됩니다.\n" +
                     "- **요청 취소는 불가**하며, 검토 중에는 답변 등록·수정도 막힙니다.\n" +
-                    "- 반려되면 노출 축만 정상으로 돌아가 **요청 직전 상태**(답변대기/답변완료)로 복귀하고, 반려 사유가 전달됩니다. " +
+                    "- 반려되면 노출 축만 정상으로 돌아가 **요청 직전 상태**(답변 대기/답변 완료)로 복귀하고, 반려 사유가 전달됩니다. " +
                     "사유를 보완해 **재요청**할 수 있습니다.\n\n" +
                     "**사유 (`reason`)** — [근거 대기] 목록 잠정\n" +
                     "| 코드 | 설명 |\n" +

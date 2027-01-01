@@ -90,7 +90,7 @@ class CreatorAccountTabIntegrationTest extends SettlementTestSupport {
                 .andExpect(jsonPath("$.withdrawal.conditions[0].count").value(1))
                 .andExpect(jsonPath("$.withdrawal.conditions[0].breakdown.length()").value(1))
                 .andExpect(jsonPath("$.withdrawal.conditions[0].breakdown[0].key").value("IN_PROGRESS"))
-                .andExpect(jsonPath("$.withdrawal.conditions[0].breakdown[0].label").value("진행중"))
+                .andExpect(jsonPath("$.withdrawal.conditions[0].breakdown[0].label").value("판매 중"))
                 .andExpect(jsonPath("$.withdrawal.conditions[1].code").value("UNFINISHED_CONTRACTS"))
                 .andExpect(jsonPath("$.withdrawal.conditions[1].breakdown[0].key").value("CONCLUDED"))
                 .andExpect(jsonPath("$.withdrawal.conditions[1].breakdown[0].label").value("계약 성립"))
@@ -177,7 +177,7 @@ class CreatorAccountTabIntegrationTest extends SettlementTestSupport {
                 .andExpect(jsonPath("$.withdrawal.rejection.requestId").value(requestId))
                 .andExpect(jsonPath("$.withdrawal.rejection.reasonCode").value("DISPUTE_IN_PROGRESS"))
                 .andExpect(jsonPath("$.withdrawal.rejection.reasonLabel").value("분쟁·신고 처리 중"))
-                .andExpect(jsonPath("$.withdrawal.rejection.note").value("분쟁 종결 후 다시 신청해 주세요"));
+                .andExpect(jsonPath("$.withdrawal.rejection.note").value("분쟁 종료 후 다시 신청해 주세요"));
 
         creatorPost(BASE + "/withdrawal-requests/" + requestId + "/acknowledge").andExpect(status().isNoContent());
         creatorPost(BASE + "/withdrawal-requests/" + requestId + "/acknowledge").andExpect(status().isNoContent());
@@ -231,7 +231,7 @@ class CreatorAccountTabIntegrationTest extends SettlementTestSupport {
                 .andExpect(jsonPath("$.withdrawal.conditions[0].breakdown.length()").value(2))
                 .andExpect(jsonPath("$.withdrawal.conditions[0].breakdown[0].key").value("IN_PROGRESS"))
                 .andExpect(jsonPath("$.withdrawal.conditions[0].breakdown[1].key").value("AWAITING_ORDER_CLOSURE"))
-                .andExpect(jsonPath("$.withdrawal.conditions[0].breakdown[1].label").value("종료 후 주문 종결 대기"))
+                .andExpect(jsonPath("$.withdrawal.conditions[0].breakdown[1].label").value("종료 후 주문 완료 대기"))
                 .andExpect(jsonPath("$.withdrawal.conditions[0].resolution").isNotEmpty())
                 .andExpect(jsonPath("$.withdrawal.conditions[1].count").value(2))
                 .andExpect(jsonPath("$.withdrawal.conditions[1].breakdown.length()").value(1))
@@ -350,7 +350,7 @@ class CreatorAccountTabIntegrationTest extends SettlementTestSupport {
         creatorPost(BASE + "/withdrawal-requests/" + othersRequest.getId() + "/cancel").andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("CREATOR_WITHDRAWAL_NOT_FOUND"));
         adminPost("/v1/admin/creators/" + other.getId() + "/withdrawal-requests/" + othersRequest.getId() + "/reject",
-                Map.of("reason", "DISPUTE_IN_PROGRESS", "note", "분쟁 종결 후 다시 신청해 주세요")).andExpect(status().isOk());
+                Map.of("reason", "DISPUTE_IN_PROGRESS", "note", "분쟁 종료 후 다시 신청해 주세요")).andExpect(status().isOk());
         creatorPost(BASE + "/withdrawal-requests/" + othersRequest.getId() + "/acknowledge").andExpect(status().isNotFound());
         assertThat(withdrawalRequests.findById(othersRequest.getId()).orElseThrow().getResultAcknowledgedAt()).isNull();
 
@@ -458,7 +458,7 @@ class CreatorAccountTabIntegrationTest extends SettlementTestSupport {
 
     private void reject(long requestId) throws Exception {
         adminPost("/v1/admin/creators/" + creator.getId() + "/withdrawal-requests/" + requestId + "/reject",
-                Map.of("reason", "DISPUTE_IN_PROGRESS", "note", "분쟁 종결 후 다시 신청해 주세요"))
+                Map.of("reason", "DISPUTE_IN_PROGRESS", "note", "분쟁 종료 후 다시 신청해 주세요"))
                 .andExpect(status().isOk());
     }
 

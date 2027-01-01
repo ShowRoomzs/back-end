@@ -30,7 +30,7 @@ public interface PostControllerDocs {
     @Operation(
             summary = "게시글 상세 조회 (C5)",
             description = """
-                    게시중인 게시물 한 건을 조회한다. 작성중·노출 중지·삭제는 소비자에게 **404**다(상태를 구분해 알려주지 않는다).
+                    게시 중인 게시물 한 건을 조회한다. 작성중·노출 중지·삭제는 소비자에게 **404**다(상태를 구분해 알려주지 않는다).
 
                     **권한:** 없음(비로그인 허용). 토큰을 보내면 `isLiked`가 실제 값으로 채워지고, 없으면 `false`다.
                     조회수를 올리지 않는다 — 노출은 `POST /v1/user/posts/impressions`가 따로 적재한다.
@@ -48,7 +48,7 @@ public interface PostControllerDocs {
 
                     **공구 게시물 (`contentType = GROUP_BUY`)**
                     - 진행 중이면 `groupBuy.saleState`가 `ON_SALE` · `PARTIALLY_SOLD_OUT` · `SOLD_OUT` 중 하나이고 `dDay`가 채워진다.
-                    - 끝난 공구는 **종료 후 3일(72시간)까지** `saleState: CLOSED` · `likeLocked: true`로 열리고, 그 뒤 404다. 직권 중단은 즉시 404다.
+                    - 끝난 공구는 **종료 후 3일(72시간)까지** `saleState: CLOSED` · `likeLocked: true`로 열리고, 그 뒤 404다. 운영팀 중단은 즉시 404다.
                     - 상세는 마감이어도 `products`를 **전부** 내린다 — 행 상태가 모두 `CLOSED`이고 `detailAvailable: false`라 흑백 + 「공구 마감」으로 그린다.
                     - 상품 행 탭 → `detailAvailable = true`일 때만 C7(`productId`)로 이동한다.
                     - `groupBuy.title`이 게시물 제목이다(일반 게시물에는 제목이 없다).
@@ -66,8 +66,8 @@ public interface PostControllerDocs {
             @ApiResponse(responseCode = "400", description = "INVALID_INPUT — `postId`가 숫자가 아님",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class),
                             examples = @ExampleObject(value = ERR_INVALID_INPUT))),
-            @ApiResponse(responseCode = "404", description = "POST_NOT_FOUND — 없는 게시물 · 게시중 아님(작성중·노출 중지·삭제) · "
-                    + "공구 게시물의 오픈 전·숨김·종료 3일 경과·직권 중단",
+            @ApiResponse(responseCode = "404", description = "POST_NOT_FOUND — 없는 게시물 · 게시 중 아님(작성중·노출 중지·삭제) · "
+                    + "공구 게시물의 오픈 전·숨김·종료 3일 지남·운영팀 중단",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class),
                             examples = @ExampleObject(value = ERR_POST_NOT_FOUND)))
     })
@@ -78,7 +78,7 @@ public interface PostControllerDocs {
 
     @Operation(summary = "전체 게시글 목록 조회 (내부용)",
             description = """
-                    게시중인 게시물을 게시 시각 최신순으로 조회한다. 일반 게시물과 **진행 중인** 공구 게시물이 섞인다(C1과 같은 규칙) —
+                    게시 중인 게시물을 게시 시각 최신순으로 조회한다. 일반 게시물과 **진행 중인** 공구 게시물이 섞인다(C1과 같은 규칙) —
                     마감된 공구 게시물은 싣지 않는다.
 
                     **권한:** 없음(비로그인 허용). 비로그인이면 `isLiked` · `isFollowing`은 `false`다.
@@ -100,7 +100,7 @@ public interface PostControllerDocs {
     @Operation(
             summary = "쇼룸별 게시글 목록 조회 (C4 아래 피드)",
             description = """
-                    C4 쇼룸의 **아래 피드** — 한 쇼룸의 게시중 게시물을 게시 시각 최신순으로 조회한다.
+                    C4 쇼룸의 **아래 피드** — 한 쇼룸의 게시 중 게시물을 게시 시각 최신순으로 조회한다.
 
                     **권한:** 없음(비로그인 허용 — SNS 링크로 착지하는 화면). 비로그인이면 `isLiked` · `isFollowing`은 `false`다.
 
@@ -144,7 +144,7 @@ public interface PostControllerDocs {
                     **권한:** 없음(비로그인 허용 — SNS 링크로 착지하는 화면). 비로그인이면 `isLiked` · `isFollowing`은 `false`다.
 
                     - **빈 배열이면 섹션 자체를 감춘다**(C4 1c)
-                    - 진행 중 = 게시중 ∧ 공구 판매 중(진행중 · 중단 예정) ∧ 종료 시각 전. 쇼룸 프로필의 `hasOngoingGroupBuy`(아바타 로즈 링)와
+                    - 진행 중 = 게시 중 ∧ 공구 판매 중(진행중 · 중단 예정) ∧ 종료 시각 전. 쇼룸 프로필의 `hasOngoingGroupBuy`(아바타 로즈 링)와
                       **같은 정의**라 링이 켜졌는데 섹션이 비는 일이 없다
                     - 모든 항목이 `contentType: GROUP_BUY`이고 `saleState`는 `ON_SALE` · `PARTIALLY_SOLD_OUT` · `SOLD_OUT` 중 하나다(`CLOSED`는 오지 않는다)
                     - 각 항목의 `post.groupBuy.products`는 **전부** 실려 있다 — 대표 1개를 그리고 「상품 N개 더보기」는 추가 호출 없이 펼친다
@@ -177,8 +177,8 @@ public interface PostControllerDocs {
                     **권한:** USER (비로그인은 401 — 앱은 하트를 누르는 순간 로그인을 유도한다)
 
                     **누를 수 있는 게시물** — 게시물 종류별 규칙이다.
-                    - 일반 게시물 — 게시중이면 된다
-                    - 공구 게시물 — **노출중이고 종료 시각 전**일 때만. 마감된 공구(`likeLocked = true` — 종료 시각이 지난 순간부터)는 거절한다.
+                    - 일반 게시물 — 게시 중이면 된다
+                    - 공구 게시물 — **게시 중이고 종료 시각 전**일 때만. 마감된 공구(`likeLocked = true` — 종료 시각이 지난 순간부터)는 거절한다.
                       품절은 막지 않는다 — 재입고·다음 공구로 되살아날 수 있다(C3 §마감·품절)
 
                     거절은 **404 `POST_NOT_FOUND`**로 온다(없는 게시물과 구분하지 않는다). 앱은 `likeLocked = true`면 하트를 회색으로 낮춰 요청 자체를 보내지 않는다.
@@ -188,7 +188,7 @@ public interface PostControllerDocs {
             @ApiResponse(responseCode = "204", description = "좋아요 완료(이미 눌렀어도 204)"),
             @ApiResponse(responseCode = "401", description = "비로그인",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
-            @ApiResponse(responseCode = "404", description = "POST_NOT_FOUND — 없는 게시물 · 게시중 아님 · 마감된 공구(`likeLocked`) / "
+            @ApiResponse(responseCode = "404", description = "POST_NOT_FOUND — 없는 게시물 · 게시 중 아님 · 마감된 공구(`likeLocked`) / "
                     + "USER_NOT_FOUND — 토큰의 사용자 없음",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = {
                             @ExampleObject(name = "없는 게시물 · 마감된 공구", value = ERR_POST_NOT_FOUND),

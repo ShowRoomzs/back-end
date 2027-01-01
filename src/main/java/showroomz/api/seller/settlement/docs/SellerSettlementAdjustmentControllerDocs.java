@@ -25,10 +25,10 @@ public interface SellerSettlementAdjustmentControllerDocs {
             | `MY_TURN` | 내 응답 필요 | 상대의 최신 제안이 응답 대기 — 동의 · 반대 · 다른 금액 제안 가능 |
             | `THEIR_TURN` | 상대 응답 대기 | 내가 낸 최신 제안이 응답 대기 — 버튼 없음 |
             | `OPEN_FLOOR` | 협의 중 | 최신 제안에 반대가 나온 뒤 — 양측 모두 다른 금액 제안 가능 · 반대한 쪽은 그 제안에 동의도 가능(§46 A-9 잠정) |
-            | `CLOSED` | 종결 | 합의 · 기한 만료 |
+            | `CLOSED` | 종료 | 합의 · 기한 만료 |
 
             버튼은 `permissions.canAccept · canCounter` 로 그립니다(「반대」는 2026-12-09 폐기 — 동의하지 않으면 대화로 의견) — 내가 보낸 제안에는 처음부터 버튼이 없습니다.
-            `canSend = false` 면 스레드 입력창 잠금(종결 — 메시지 전송은 409 `SETTLEMENT_ADJUSTMENT_CLOSED`).
+            `canSend = false` 면 스레드 입력창 잠금(종료 — 메시지 전송은 409 `SETTLEMENT_ADJUSTMENT_CLOSED`).
             """;
 
     @Operation(summary = "조정 금액 미리보기 (13 D2 · C1)",
@@ -69,7 +69,7 @@ public interface SellerSettlementAdjustmentControllerDocs {
 
     @Operation(summary = "정산 조정 요청 (13 D2 [정산 조정 요청])",
             description = """
-                    정산 확인 기간에 리워드 조정을 요청합니다 — **3자 이슈 스레드가 자동으로 열리고** 정산은 「조정 협의」(전 수취자 보류)가 됩니다.
+                    정산 확인 기간에 리워드 조정을 요청합니다 — **3자 이슈가 자동으로 열리고** 정산은 「조정 협의」(전 수취자 보류)가 됩니다.
                     금액은 아직 바뀌지 않습니다. 응답의 `threadId` 로 연결·소통 화면(14)으로 보냅니다.
 
                     **권한:** SELLER
@@ -118,7 +118,7 @@ public interface SellerSettlementAdjustmentControllerDocs {
                             examples = @ExampleObject(summary = "원래 294,000 → 270,000 감액 요청", value = REQ_REQUEST)))
             SettlementAdjustmentDto.RequestBody body);
 
-    @Operation(summary = "이슈 스레드 고정 카드 · 제안 목록 (14 `.iss-pin`)",
+    @Operation(summary = "이슈 고정 카드 · 제안 목록 (14 `.iss-pin`)",
             description = """
                     스레드 화면이 들고 있는 `threadId` 로 협의를 읽습니다 — 고정 카드(공구 · 보류 금액 · 요청 금액 · 합의 기한 D-N) · 제안 전량(seq 오름차순) · 내 권한.
 
@@ -126,7 +126,7 @@ public interface SellerSettlementAdjustmentControllerDocs {
 
                     - `latestProposal` — 최신 제안(고정 카드의 「요청 금액」). `deltaAmount` = 제안 − 원래 리워드(증액 + · 감액 −)
                     - `counterpart` — 상대 당사자(인플루언서)
-                    - `remainingBusinessDays` — D-N · 종결 뒤 null
+                    - `remainingBusinessDays` — D-N · 종료 뒤 null
                     - `proposals[].cardMessageId` — 그 제안의 스레드 카드 메시지
 
                     """ + TURN_RULE)
@@ -148,7 +148,7 @@ public interface SellerSettlementAdjustmentControllerDocs {
                     }))
     })
     ResponseEntity<SettlementAdjustmentDto.AdjustmentView> byThread(
-            @Parameter(description = "이슈 스레드 id — 요청 응답의 threadId", example = "812", required = true) Long threadId);
+            @Parameter(description = "이슈 id — 요청 응답의 threadId", example = "812", required = true) Long threadId);
 
     @Operation(summary = "다른 금액 제안 (14 C1)",
             description = """
@@ -160,7 +160,7 @@ public interface SellerSettlementAdjustmentControllerDocs {
                     | 검사(순서대로) | 실패 |
                     |---|---|
                     | 협의가 있는가 · 내가 당사자인가 | 404 `SETTLEMENT_ADJUSTMENT_NOT_FOUND` · 403 `SETTLEMENT_ADJUSTMENT_ACCESS_DENIED` |
-                    | 종결 전 · 합의 기한 전 | 409 `SETTLEMENT_ADJUSTMENT_CLOSED` · `SETTLEMENT_ADJUSTMENT_DEADLINE_PASSED` |
+                    | 종료 전 · 합의 기한 전 | 409 `SETTLEMENT_ADJUSTMENT_CLOSED` · `SETTLEMENT_ADJUSTMENT_DEADLINE_PASSED` |
                     | `permissions.canCounter` | 409 `SETTLEMENT_ADJUSTMENT_NOT_YOUR_TURN` |
                     | 0 ≤ 금액 ≤ 상한 | 400 `SETTLEMENT_ADJUSTMENT_AMOUNT_OUT_OF_RANGE` |
                     | 최신 제안과 다른 금액(같으면 동의를 눌러야 한다) | 400 `SETTLEMENT_ADJUSTMENT_AMOUNT_UNCHANGED` |
@@ -184,11 +184,11 @@ public interface SellerSettlementAdjustmentControllerDocs {
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_ADJUSTMENT_ACCESS_DENIED))),
             @ApiResponse(responseCode = "404", description = "없는 협의 (`SETTLEMENT_ADJUSTMENT_NOT_FOUND`)",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_ADJUSTMENT_NOT_FOUND))),
-            @ApiResponse(responseCode = "409", description = "내 차례 아님 · 종결 · 기한 경과 · 그 사이 상태 변경",
+            @ApiResponse(responseCode = "409", description = "내 차례 아님 · 종료 · 기한 지남 · 그 사이 상태 변경",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = {
                             @ExampleObject(name = "내 차례 아님", value = ERR_ADJUSTMENT_NOT_YOUR_TURN),
-                            @ExampleObject(name = "종결", value = ERR_ADJUSTMENT_CLOSED),
-                            @ExampleObject(name = "기한 경과", value = ERR_ADJUSTMENT_DEADLINE_PASSED),
+                            @ExampleObject(name = "종료", value = ERR_ADJUSTMENT_CLOSED),
+                            @ExampleObject(name = "기한 지남", value = ERR_ADJUSTMENT_DEADLINE_PASSED),
                             @ExampleObject(name = "상태 변경", value = ERR_ADJUSTMENT_STATE_CHANGED)
                     }))
     })
@@ -201,18 +201,18 @@ public interface SellerSettlementAdjustmentControllerDocs {
 
     @Operation(summary = "동의 (14 C2)",
             description = """
-                    최신 제안에 동의합니다 — **금액 변경 + 보류 해제 + 종결**이 한 번에 일어납니다(운영자 승인 단계 없음 · 되돌릴 수 없다).
+                    최신 제안에 동의합니다 — **금액 변경 + 보류 해제 + 종료**이 한 번에 일어납니다(운영자 승인 단계 없음 · 되돌릴 수 없다).
                     정산은 즉시 「지급 예정」(합의 확정 · 확정일 = 동의일 · 지급 예정일 = +3영업일)이 되고, 스레드는 잠깁니다(`canSend = false`).
 
                     **권한:** SELLER
 
                     - `proposalId` 는 **최신 제안**이어야 합니다 — 화면이 오래돼 옛 제안 id 를 보내면 409 `SETTLEMENT_ADJUSTMENT_STATE_CHANGED`(새로 고친다)
                     - 내가 낸 제안 · `canAccept = false` 면 409 `SETTLEMENT_ADJUSTMENT_NOT_YOUR_TURN`
-                    - 그 밖의 검사(404 · 403 · 종결 · 기한)는 다른 금액 제안과 같습니다
+                    - 그 밖의 검사(404 · 403 · 종료 · 기한)는 다른 금액 제안과 같습니다
 
                     """ + TURN_RULE)
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "합의 · 종결 — 갱신된 고정 카드",
+            @ApiResponse(responseCode = "200", description = "합의 · 종료 — 갱신된 고정 카드",
                     content = @Content(schema = @Schema(implementation = SettlementAdjustmentDto.AdjustmentView.class),
                             examples = @ExampleObject(summary = "282,000 합의 — AGREED · CLOSED · 버튼 · 입력창 잠금", value = VIEW_ACCEPTED))),
             @ApiResponse(responseCode = "401", description = "인증 실패",
@@ -221,12 +221,12 @@ public interface SellerSettlementAdjustmentControllerDocs {
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_ADJUSTMENT_ACCESS_DENIED))),
             @ApiResponse(responseCode = "404", description = "없는 협의 (`SETTLEMENT_ADJUSTMENT_NOT_FOUND`)",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_ADJUSTMENT_NOT_FOUND))),
-            @ApiResponse(responseCode = "409", description = "옛 제안 · 내 차례 아님 · 종결 · 기한 경과",
+            @ApiResponse(responseCode = "409", description = "옛 제안 · 내 차례 아님 · 종료 · 기한 지남",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = {
                             @ExampleObject(name = "옛 제안 · 상태 변경", value = ERR_ADJUSTMENT_STATE_CHANGED),
                             @ExampleObject(name = "내 차례 아님", value = ERR_ADJUSTMENT_NOT_YOUR_TURN),
-                            @ExampleObject(name = "종결", value = ERR_ADJUSTMENT_CLOSED),
-                            @ExampleObject(name = "기한 경과", value = ERR_ADJUSTMENT_DEADLINE_PASSED)
+                            @ExampleObject(name = "종료", value = ERR_ADJUSTMENT_CLOSED),
+                            @ExampleObject(name = "기한 지남", value = ERR_ADJUSTMENT_DEADLINE_PASSED)
                     }))
     })
     ResponseEntity<SettlementAdjustmentDto.AdjustmentView> accept(
@@ -236,17 +236,17 @@ public interface SellerSettlementAdjustmentControllerDocs {
     @Operation(summary = "요청 철회 (1021 기-14)",
             description = """
                     내가 처음 보낸 조정 요청을 거둡니다 — 협의 중 · 기한 전이면 **언제든**(상대가 반대 · 다른 금액을 낸 뒤에도 · 2026-11-10).
-                    **원래 금액으로 확정 · 이슈 종결 · 재요청 불가**(정산당 협의 1건).
+                    **원래 금액으로 확정 · 이슈 종료 · 재요청 불가**(정산당 협의 1건).
                     정산은 「지급 예정」(철회 확정 · 확정일 = 철회일 · 지급 예정일 = +N영업일)이 되고 상대에게 알림이 갑니다.
 
                     **권한:** SELLER
 
                     - `permissions.canWithdraw = true` 일 때만 — 처음 요청한 쪽 ∧ 협의 중 ∧ 기한 전. 상대 쪽이면 409 `SETTLEMENT_ADJUSTMENT_WITHDRAW_NOT_ALLOWED`
                     - 상대의 「동의」와 겹치면 먼저 반영된 쪽만 남습니다 — 진 쪽은 409 `SETTLEMENT_ADJUSTMENT_STATE_CHANGED`
-                    - 종결 · 기한 경과는 다른 응답과 같은 409
+                    - 종료 · 기한 지남은 다른 응답과 같은 409
                     """)
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "철회 · 종결 — 갱신된 고정 카드(`status = WITHDRAWN`)",
+            @ApiResponse(responseCode = "200", description = "철회 · 종료 — 갱신된 고정 카드(`status = WITHDRAWN`)",
                     content = @Content(schema = @Schema(implementation = SettlementAdjustmentDto.AdjustmentView.class))),
             @ApiResponse(responseCode = "401", description = "인증 실패",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_UNAUTHORIZED))),
@@ -254,7 +254,7 @@ public interface SellerSettlementAdjustmentControllerDocs {
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_ADJUSTMENT_ACCESS_DENIED))),
             @ApiResponse(responseCode = "404", description = "없는 협의 (`SETTLEMENT_ADJUSTMENT_NOT_FOUND`)",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_ADJUSTMENT_NOT_FOUND))),
-            @ApiResponse(responseCode = "409", description = "철회 불가(상대 응답 뒤 · 내 요청 아님) · 종결 · 기한 경과",
+            @ApiResponse(responseCode = "409", description = "철회 불가(상대 응답 뒤 · 내 요청 아님) · 종료 · 기한 지남",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     ResponseEntity<SettlementAdjustmentDto.AdjustmentView> withdraw(
@@ -283,12 +283,12 @@ public interface SellerSettlementAdjustmentControllerDocs {
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_ADJUSTMENT_ACCESS_DENIED))),
             @ApiResponse(responseCode = "404", description = "없는 협의 (`SETTLEMENT_ADJUSTMENT_NOT_FOUND`)",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_ADJUSTMENT_NOT_FOUND))),
-            @ApiResponse(responseCode = "409", description = "옛 제안 · 내 차례 아님 · 종결 · 기한 경과",
+            @ApiResponse(responseCode = "409", description = "옛 제안 · 내 차례 아님 · 종료 · 기한 지남",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = {
                             @ExampleObject(name = "옛 제안 · 상태 변경", value = ERR_ADJUSTMENT_STATE_CHANGED),
                             @ExampleObject(name = "내 차례 아님", value = ERR_ADJUSTMENT_NOT_YOUR_TURN),
-                            @ExampleObject(name = "종결", value = ERR_ADJUSTMENT_CLOSED),
-                            @ExampleObject(name = "기한 경과", value = ERR_ADJUSTMENT_DEADLINE_PASSED)
+                            @ExampleObject(name = "종료", value = ERR_ADJUSTMENT_CLOSED),
+                            @ExampleObject(name = "기한 지남", value = ERR_ADJUSTMENT_DEADLINE_PASSED)
                     }))
     })
     ResponseEntity<SettlementAdjustmentDto.AdjustmentView> reject(

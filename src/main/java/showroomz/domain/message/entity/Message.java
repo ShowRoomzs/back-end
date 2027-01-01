@@ -179,6 +179,15 @@ public class Message extends BaseTimeEntity {
                 .build();
     }
 
+    /** 운영팀 공지 카드 — {@code content} 는 공지 제목이라 카드를 그리지 않는 화면에서도 무엇인지 보인다. */
+    public static Message createBroadcast(MessageThread thread, Long operatorId, String clientMessageId, Long broadcastId,
+                                          String title, String cardPayload) {
+        Message message = createCard(thread, ParticipantType.ADMIN, operatorId, clientMessageId,
+                MessageCardType.OPERATOR_BROADCAST, MessageRefType.OPERATOR_BROADCAST, broadcastId, cardPayload);
+        message.content = title;
+        return message;
+    }
+
     /**
      * 스레드 자동 안내(12-10 2-4) — 시스템 카드의 한 종류. {@code content} 는 안내 문장(수치 없음)이라 카드를 그리지 않는 화면에서도
      * 말풍선으로 읽힌다. 링크 대상은 {@code ref_type · ref_id}(계약 · 공구 · 정산).

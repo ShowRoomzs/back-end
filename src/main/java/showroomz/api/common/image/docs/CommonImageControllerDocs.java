@@ -21,7 +21,7 @@ public interface CommonImageControllerDocs {
     @Operation(
             summary = "공개 이미지 업로드",
             description = "인증 없이 업로드 가능한 이미지 API입니다.\n\n" +
-                    "**허용 `type`:** `SIGNUP_DOCUMENT`, `CREATOR_DOCUMENT` (그 외 값은 거부)\n\n" +
+                    "**허용 `type`:** `SIGNUP_DOCUMENT`, `CREATOR_DOCUMENT` (그 외 값은 거절)\n\n" +
                     "**타입별 용도:**\n" +
                     "- `SIGNUP_DOCUMENT`: 판매자 회원가입 증빙(사업자등록증·통신판매업신고증·통장사본 등)\n" +
                     "- `CREATOR_DOCUMENT`: 크리에이터 추가 정보(사업자등록증·통장사본 등)\n\n" +

@@ -68,7 +68,7 @@ class AdminClaimIntegrationTest extends ClaimTestSupport {
         JsonNode mineRow = rowOf(rows, mine);
         assertThat(mineRow.get("brandName").asText()).isNotBlank();
         assertThat(mineRow.get("feeBearer").asText()).isEqualTo("CONSUMER");
-        assertThat(mineRow.get("feeBearerLabel").asText()).isEqualTo("소비자 귀책");
+        assertThat(mineRow.get("feeBearerLabel").asText()).isEqualTo("소비자 책임");
         assertThat(rowOf(rows, other).get("feeBearer").asText()).isEqualTo("SELLER");
         assertThat(rowOf(rows, other).get("brandName").asText()).isNotEqualTo(mineRow.get("brandName").asText());
 
@@ -751,7 +751,7 @@ class AdminClaimIntegrationTest extends ClaimTestSupport {
         JsonNode row = rowOf(json(adminGet(ADMIN_CLAIMS + "?tab=DONE")).get("content"), claimId);
         assertThat(row.get("faultChangedToSeller").asBoolean()).isTrue();
         assertThat(row.at("/claim/stage").asText()).isEqualTo("DONE");
-        assertThat(row.get("feeBearerLabel").asText()).isEqualTo("브랜드 귀책");
+        assertThat(row.get("feeBearerLabel").asText()).isEqualTo("브랜드 책임");
     }
 
     // ------------------------------------------------------------------ 도우미

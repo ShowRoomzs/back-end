@@ -29,7 +29,7 @@ public class SellerBasicInfoDto {
         private String brandName;
         @Schema(description = "마켓 상태 — ACTIVE · DORMANT · SUSPENDED · WITHDRAWN", example = "ACTIVE")
         private MarketStatus brandStatus;
-        @Schema(description = "계정 이용 정지 중일 때만 — 정지 배너 재료(52 설계서 7절). 상세 사유는 내리지 않는다", nullable = true)
+        @Schema(description = "이용 정지 중일 때만 — 정지 배너 재료(52 설계서 7절). 상세 사유는 내리지 않는다", nullable = true)
         private SanctionInfo sanction;
         @Schema(description = "사업자 유형 — ②변경 요청 항목", example = "법인사업자")
         private String businessType;
@@ -65,7 +65,7 @@ public class SellerBasicInfoDto {
 
     @Getter
     @Builder
-    @Schema(description = "계정 이용 정지 — 로그인은 되고 새로 벌이는 일만 막힌다(§51-1)")
+    @Schema(description = "이용 정지 — 로그인은 되고 새로 벌이는 일만 막힌다(§51-1)")
     public static class SanctionInfo {
         @Schema(example = "SETTLEMENT_INFO_MISMATCH")
         private String reason;
@@ -203,9 +203,9 @@ public class SellerBasicInfoDto {
     @Builder
     @Schema(description = "반품 수취 주소(카카오 주소 API 연동 — address는 readonly)")
     public static class ReturnAddress {
-        @Schema(description = "반품 수취인", example = "코코브라운 물류")
+        @Schema(description = "반품 받는 사람", example = "코코브라운 물류")
         private String recipientName;
-        @Schema(description = "반품 수취인 연락처(외부 노출)", example = "010-9876-5432")
+        @Schema(description = "반품 받는 사람 연락처(외부 노출)", example = "010-9876-5432")
         private String recipientContact;
         @Schema(description = "주소", example = "경기도 성남시 분당구 판교로 1")
         private String address;
@@ -234,13 +234,13 @@ public class SellerBasicInfoDto {
         @Schema(description = "고객센터 전화번호", example = "02-1234-5678")
         private String csNumber;
 
-        @NotBlank(message = "수취인 이름은 필수입니다.")
-        @Schema(description = "반품 수취인 이름", example = "김담당")
+        @NotBlank(message = "받는 사람 이름은 필수입니다.")
+        @Schema(description = "반품 받는 사람 이름", example = "김담당")
         private String recipientName;
 
-        @NotBlank(message = "수취인 연락처는 필수입니다.")
+        @NotBlank(message = "받는 사람 연락처는 필수입니다.")
         @Pattern(regexp = "^01(?:0|1|[6-9])-\\d{3,4}-\\d{4}$", message = "올바른 휴대폰 번호 형식으로 입력해 주세요. (예: 010-1234-5678)")
-        @Schema(description = "반품 수취인 연락처(외부 노출용, 구 통신사 번호 허용)", example = "010-1234-5678")
+        @Schema(description = "반품 받는 사람 연락처(외부 노출용, 구 통신사 번호 허용)", example = "010-1234-5678")
         private String recipientContact;
 
         @NotBlank(message = "주소를 검색해 입력해 주세요.")
@@ -284,7 +284,7 @@ public class SellerBasicInfoDto {
         private String state;
         @Schema(description = "정지 때문에 신청할 수 없을 때의 안내 — 정지 중 ∧ 설정 `member.sanction.allow-withdrawal-while-suspended = false` "
                 + "일 때만(state BLOCKED · 조건과 무관), 그 밖에는 null(55 계획서 S11)",
-                example = "계정 이용 정지 중에는 탈퇴를 신청할 수 없습니다. 운영팀 소통 스레드로 문의해 주세요.", nullable = true)
+                example = "이용 정지 중에는 탈퇴를 신청할 수 없습니다. 운영팀 스레드로 문의해 주세요.", nullable = true)
         private String suspensionBlockedReason;
         @Schema(description = "충족한 조건 수 — 「N / 4 충족」", example = "3")
         private int satisfiedCount;
@@ -295,7 +295,7 @@ public class SellerBasicInfoDto {
         @Schema(description = "작성 중인 계약 — 승인 때 함께 삭제된다(4-G 하단 · M5 「작성 중인 계약 N건은 함께 삭제됩니다」). 0 이면 줄을 숨긴다",
                 example = "1")
         private long draftContractCount;
-        @Schema(description = "운영팀 1:1 채널 스레드 — 「운영팀에 문의 ↗」(계약 서명 진행중 · 지급 실패 · 차감 대기 행). 채널이 없으면 null",
+        @Schema(description = "운영팀 1:1 채널 스레드 — 「운영팀에 문의 ↗」(계약 서명 대기 · 지급 실패 · 차감 대기 행). 채널이 없으면 null",
                 example = "812", nullable = true)
         private Long operatorThreadId;
         @Schema(description = "PENDING 일 때만", nullable = true)
@@ -331,7 +331,7 @@ public class SellerBasicInfoDto {
         @Schema(description = "공구 · 계약은 상태 코드 · 주문은 UNCLOSED · 정산은 REVIEWING · ADJUSTING · PAYOUT_SCHEDULED · BLOCKED · "
                 + "FAILED · CLAWBACK_PENDING", example = "SIGNING")
         private String key;
-        @Schema(example = "서명 진행중")
+        @Schema(example = "서명 대기")
         private String label;
         @Schema(example = "1")
         private long count;
@@ -348,7 +348,7 @@ public class SellerBasicInfoDto {
         @Schema(description = "지급 보류(BLOCKED) 행만 — 보류 사유 코드(PayoutBlockReason). 4-G2 는 BRAND_SUSPENDED",
                 example = "BRAND_SUSPENDED", nullable = true)
         private String reasonCode;
-        @Schema(description = "지급 보류 사유 라벨 — 정지면 정지 사유를 괄호로 붙인다", example = "계정 이용 정지 · 지급 정지(정산 정보 불일치)",
+        @Schema(description = "지급 보류 사유 라벨 — 정지면 정지 사유를 괄호로 붙인다", example = "이용 정지 · 지급 정지(정산 정보 불일치)",
                 nullable = true)
         private String reasonLabel;
         @Schema(description = "지급 보류가 풀리는 조건", example = "정지 해제 다음 영업일 지급", nullable = true)
@@ -356,19 +356,19 @@ public class SellerBasicInfoDto {
         @Schema(description = "지급 보류 행의 해소 경로 — SETTLEMENT_ACCOUNT(정산 정보 수정하기) · BUSINESS_INFO(사업자 정보). 운영팀만 풀 수 "
                 + "있으면 null", example = "SETTLEMENT_ACCOUNT", nullable = true)
         private String target;
-        @Schema(description = "조정 협의 행만 — 정산별 이슈 스레드 · 합의 기한 · 차례")
+        @Schema(description = "조정 협의 행만 — 정산별 이슈 · 합의 기한 · 차례")
         private List<WithdrawalAdjustmentItem> items;
     }
 
     @Getter
     @Builder
-    @Schema(description = "조정 협의 중인 정산 1건(4-G 「합의 기한 D-4 · 이슈 스레드 열기 ↗」)")
+    @Schema(description = "조정 협의 중인 정산 1건(4-G 「합의 기한 D-4 · 이슈 열기 ↗」)")
     public static class WithdrawalAdjustmentItem {
         @Schema(example = "512")
         private Long settlementId;
         @Schema(example = "STL-20261001-0003", nullable = true)
         private String settlementNumber;
-        @Schema(description = "이슈 스레드", example = "903", nullable = true)
+        @Schema(description = "이슈", example = "903", nullable = true)
         private Long threadId;
         @Schema(description = "합의 기한", example = "2026-10-20T23:59:59", nullable = true)
         private LocalDateTime deadlineAt;
@@ -406,7 +406,7 @@ public class SellerBasicInfoDto {
         private LocalDateTime rejectedAt;
         @Schema(example = "UNCLOSED_ORDERS")
         private String reasonCode;
-        @Schema(example = "미종결 주문 잔존")
+        @Schema(example = "남은 주문 있음")
         private String reasonLabel;
         @Schema(description = "운영자가 남긴 안내", nullable = true)
         private String note;
@@ -489,9 +489,9 @@ public class SellerBasicInfoDto {
     @Builder
     @Schema(description = "배송·반품 정책 탭 조회 — 발송 기한 · 배송비. 반품 수취 주소는 담당자·CS 탭에 있다")
     public static class DeliveryPolicyResponse {
-        @Schema(description = "발송 기한 N — 공구 마감 후 N영업일(주말·공휴일 제외 · 1~7)", example = "3")
+        @Schema(description = "발송 기한 N — 공구 종료 후 N영업일(주말·공휴일 제외 · 1~7)", example = "3")
         private Integer shippingLeadDays;
-        @Schema(description = "소비자 상품 상세에 자동 표시되는 문구", example = "공구 마감 후 3영업일 이내 발송 (주말·공휴일 제외)")
+        @Schema(description = "소비자 상품 상세에 자동 표시되는 문구", example = "공구 종료 후 3영업일 이내 발송 (주말·공휴일 제외)")
         private String shipDueText;
         @Schema(description = "기본 배송비 — 무료배송 주문을 단순 변심으로 반품하면 이 금액(최초 배송비)도 환불액에서 뺀다", example = "3000")
         private Integer defaultDeliveryFee;
@@ -520,7 +520,7 @@ public class SellerBasicInfoDto {
         @jakarta.validation.constraints.NotNull(message = "발송 기한을 입력해 주세요.")
         @jakarta.validation.constraints.Min(value = 1, message = "발송 기한은 1~7영업일로 입력해 주세요.")
         @jakarta.validation.constraints.Max(value = 7, message = "발송 기한은 1~7영업일로 입력해 주세요.")
-        @Schema(description = "발송 기한 N — 공구 마감 후 N영업일 · 1~7", example = "3")
+        @Schema(description = "발송 기한 N — 공구 종료 후 N영업일 · 1~7", example = "3")
         private Integer shippingLeadDays;
 
         @jakarta.validation.constraints.NotNull(message = "기본 배송비를 입력해 주세요.")

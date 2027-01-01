@@ -123,28 +123,39 @@ public class MessageAttachmentService {
             return toSummary(attachment);
         }
 
+        UploadedObject object = verifyUploaded(attachment.getS3Key(), attachment.getAttachmentType());
+        if (!object.valid()) {
+            attachment.markRejected();
+            return toSummary(attachment);
+        }
+
+        attachment.markUploaded(object.sizeBytes(), object.contentType(), durationSeconds);
+        return toSummary(attachment);
+    }
+
+    /** @param valid false 면 크기 · 형식이 어긋나 객체를 이미 지웠다 */
+    public record UploadedObject(boolean valid, long sizeBytes, String contentType) {
+    }
+
+    /** 실제로 올라온 크기 · 형식을 다시 본다 — 어긋나면 객체를 지우고 {@code valid = false}. */
+    public UploadedObject verifyUploaded(String key, AttachmentType type) {
         HeadObjectResponse head;
         try {
             head = s3Client.headObject(HeadObjectRequest.builder()
                     .bucket(s3Properties.getBucket())
-                    .key(attachment.getS3Key())
+                    .key(key)
                     .build());
         } catch (NoSuchKeyException e) {
             // 업로드 자체가 안 된 상태 — 아직 아무 것도 확정된 게 없으므로 예외로 롤백해도 무방하다.
             throw new BusinessException(ErrorCode.ATTACHMENT_NOT_UPLOADED);
         }
-
         boolean sizeOk = head.contentLength() != null && head.contentLength() <= AllowedAttachmentExtensions.MAX_TOTAL_SIZE_BYTES;
-        boolean typeOk = AllowedAttachmentExtensions.isContentTypeConsistent(attachment.getAttachmentType(), head.contentType());
-
+        boolean typeOk = AllowedAttachmentExtensions.isContentTypeConsistent(type, head.contentType());
         if (!sizeOk || !typeOk) {
-            deleteObjectSafely(attachment.getS3Key());
-            attachment.markRejected();
-            return toSummary(attachment);
+            deleteObjectSafely(key);
+            return new UploadedObject(false, 0, head.contentType());
         }
-
-        attachment.markUploaded(head.contentLength(), head.contentType(), durationSeconds);
-        return toSummary(attachment);
+        return new UploadedObject(true, head.contentLength(), head.contentType());
     }
 
     /**
@@ -204,21 +215,7 @@ public class MessageAttachmentService {
     }
 
     private AttachmentDownloadResponse sign(MessageAttachment attachment) {
-        GetObjectRequest getObjectRequest = GetObjectRequest.builder()
-                .bucket(s3Properties.getBucket())
-                .key(attachment.getS3Key())
-                .responseContentDisposition(ContentDisposition.attachment()
-                        .filename(attachment.getOriginalName(), StandardCharsets.UTF_8)
-                        .build().toString())
-                .build();
-        GetObjectPresignRequest presignRequest = GetObjectPresignRequest.builder()
-                .signatureDuration(DOWNLOAD_EXPIRY)
-                .getObjectRequest(getObjectRequest)
-                .build();
-        PresignedGetObjectRequest presigned = s3Presigner.presignGetObject(presignRequest);
-
-        return new AttachmentDownloadResponse(attachment.getId(), presigned.url().toString(),
-                attachment.getOriginalName(), attachment.getSizeBytes(), DOWNLOAD_EXPIRY.toSeconds());
+        return downloadUrl(attachment.getId(), attachment.getS3Key(), attachment.getOriginalName(), attachment.getSizeBytes());
     }
 
     public AttachmentSummary toSummary(MessageAttachment attachment) {
@@ -226,6 +223,28 @@ public class MessageAttachmentService {
                 attachment.getId(), attachment.getStatus(), attachment.getAttachmentType(),
                 attachment.getFileUrl(), attachment.getOriginalName(), attachment.getExtension(),
                 attachment.getSizeBytes(), attachment.getDurationSeconds(), attachment.getSortOrder());
+    }
+
+    /** 이 키로 올릴 URL — 전체 메시지처럼 첨부 행을 따로 두는 쪽도 쓴다. */
+    public PresignResponse presignUpload(Long attachmentId, String key, String contentType) {
+        return new PresignResponse(attachmentId, presign(key, contentType), contentType, PRESIGN_EXPIRY.toSeconds());
+    }
+
+    /** 원래 이름으로 내려받는 URL — 권한은 호출자가 본다. */
+    public AttachmentDownloadResponse downloadUrl(Long attachmentId, String key, String originalName, Long sizeBytes) {
+        GetObjectRequest getObjectRequest = GetObjectRequest.builder()
+                .bucket(s3Properties.getBucket())
+                .key(key)
+                .responseContentDisposition(ContentDisposition.attachment()
+                        .filename(originalName, StandardCharsets.UTF_8)
+                        .build().toString())
+                .build();
+        PresignedGetObjectRequest presigned = s3Presigner.presignGetObject(GetObjectPresignRequest.builder()
+                .signatureDuration(DOWNLOAD_EXPIRY)
+                .getObjectRequest(getObjectRequest)
+                .build());
+        return new AttachmentDownloadResponse(attachmentId, presigned.url().toString(), originalName, sizeBytes,
+                DOWNLOAD_EXPIRY.toSeconds());
     }
 
     private String presign(String key, String contentType) {
@@ -296,7 +315,7 @@ public class MessageAttachmentService {
         }
     }
 
-    private String buildFileUrl(String key) {
+    public String buildFileUrl(String key) {
         String encodedKey = URLEncoder.encode(key, StandardCharsets.UTF_8)
                 .replaceAll("\\+", "%20")
                 .replaceAll("%2F", "/");

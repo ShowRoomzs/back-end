@@ -411,7 +411,7 @@ public class SettlementPayoutGroupService {
                 group.markDeleted(CUTOFF_MISSED, now);
             }
             groupRepository.saveAndFlush(group);
-            deferRows(unconfirmed, next, "PG 수정 마감 경과", CUTOFF_MISSED, now);
+            deferRows(unconfirmed, next, "PG 수정 마감 지남", CUTOFF_MISSED, now);
         }
         if (group.isUploaded() && group.getConfirmedAmount() != confirmedRows && !OUT_OF_SYNC.equals(group.getResultCode())) {
             SettlementPayoutGroup fresh = groupRepository.findForUpdate(groupId).orElseThrow();

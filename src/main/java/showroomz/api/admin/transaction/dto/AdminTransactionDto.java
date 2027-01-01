@@ -33,13 +33,13 @@ public final class AdminTransactionDto {
 
     // ------------------------------------------------------------------ 06b 반품·교환
 
-    @Schema(name = "AdminClaimListItem", description = "파트너 11 과 같은 행 + 어드민 전용 열(브랜드 · 귀책)")
+    @Schema(name = "AdminClaimListItem", description = "파트너 11 과 같은 행 + 어드민 전용 열(브랜드 · 책임)")
     public record ClaimListItem(
             SellerClaimListItem claim,
             @Schema(example = "○○ 브랜드") String brandName,
-            @Schema(description = "귀책 — 항목 단위(일부 반려에서 갈린다)", example = "CONSUMER") ClaimFeeBearer feeBearer,
-            @Schema(example = "소비자 귀책") String feeBearerLabel,
-            @Schema(description = "검수에서 브랜드 귀책으로 인정됐다") boolean faultChangedToSeller,
+            @Schema(description = "책임 — 항목 단위(일부 반려에서 갈린다)", example = "CONSUMER") ClaimFeeBearer feeBearer,
+            @Schema(example = "소비자 책임") String feeBearerLabel,
+            @Schema(description = "검수에서 브랜드 책임으로 인정됐다") boolean faultChangedToSeller,
             @Schema(description = "목록 보조줄 「소비자 이의 접수」 — 반려 보류 중이고 걸린 이의 문의가 답변 전") boolean disputeOpen,
             @Schema(description = "가장 최근 이의 접수 시각 — 이의가 없었으면 null", nullable = true) LocalDateTime disputedAt,
             @Schema(description = "「경과」 열 — 현재 단계 진입부터의 영업일(기산일 불산입 · 주말·공휴일 제외). 「입고 3영업일」의 앞말은 "
@@ -98,11 +98,11 @@ public final class AdminTransactionDto {
             @Schema(description = "B2 반려 이의 인용 — 반품 ∧ 반려됨 ∧ 반송 전(반려 보류 · 재발송 대기)") boolean canAcceptDispute,
             @Schema(description = "B2 인용 환불액 — 서버 계산(단가 × 수량 + 차감된 재발송비 환원분) · 수정 불가. "
                     + "인용할 수 없으면 null", example = "27200", nullable = true) Integer disputeRefundAmount,
-            @Schema(description = "검수 무응답 운영자 환불(41 보고 4번) — 입고 · 검수 대기 ∧ 기한 경과 ∧ 자동 알림 N회") boolean canRefundUnanswered,
+            @Schema(description = "검수 무응답 운영자 환불(41 보고 4번) — 입고 · 검수 대기 ∧ 기한 지남 ∧ 자동 알림 N회") boolean canRefundUnanswered,
             @Schema(description = "검수 무응답 환불액 — 단가 × 수량 · 수정 불가. 열 수 없으면 null", nullable = true) Integer unansweredRefundAmount,
             @Schema(description = "④ 소비자 이의 — 앱 「이의 제기」로 걸린 가장 최근 문의. 이의가 없으면 null", nullable = true)
             Dispute dispute,
-            @Schema(description = "B1 레일 「자동 알림 N회」 — 검수 기한 경과 자동 알림(영업일 10 · 15시 · 하루 1회)")
+            @Schema(description = "B1 레일 「자동 알림 N회」 — 검수 기한 지남 자동 알림(영업일 10 · 15시 · 하루 1회)")
             InspectNotice inspectNotice,
             @Schema(description = "「검수 기한 N영업일 초과」 — 입고 · 검수 대기이고 기한이 지났을 때만. 그 밖은 null",
                     example = "3", nullable = true) Integer inspectOverdueBusinessDays,
@@ -111,7 +111,7 @@ public final class AdminTransactionDto {
             @Schema(description = "B4 정산 반영 — 그 하위주문이 들어간 정산. 정산 생성 전이면 null(「정산 전 · 생성 시 반영」)", nullable = true)
             ClaimSettlement settlement,
             @Schema(description = "최초 배송비 차감 근거(보조줄 · 1021 설계서 3-3) — 이 박스에서 최초 배송비를 뺐을 때만. 그 밖은 null",
-                    example = "무료배송 기준 50,000원 미만이 되어 최초 배송비 3,000원 차감(소비자 귀책 반품)", nullable = true)
+                    example = "무료배송 기준 50,000원 미만이 되어 최초 배송비 3,000원 차감(소비자 책임 반품)", nullable = true)
             String deductionReason,
             @Schema(description = "B2 인용하면 생길 운임 환급 예정액 — 인용할 수 있을 때만(canAcceptDispute). 그 밖은 null. "
                     + "인용 환불액(disputeRefundAmount)과 따로 운임 환급으로 나간다(원래 결제액을 넘으면 운영자 계좌 송금)", nullable = true)
@@ -119,7 +119,7 @@ public final class AdminTransactionDto {
             @Schema(description = "통과분 상품 금액(어-14) — 같은 요청(회수 묶음)에서 반려되지 않은 항목의 단가 × 수량 합. 환불액 계산의 출발점"
                     + "(최초 배송비 · 운임 차감 전). 반품만 · 검수 전이면 null", example = "54400", nullable = true)
             Long passedGoodsAmount,
-            @Schema(description = "요청 단위 환불 집행 시각(어-14) — 이 요청(회수 묶음)의 검수 통과 환불이 집행된 시각. 집행 전 · 환불 없음이면 null",
+            @Schema(description = "요청 단위 환불 시각(어-14) — 이 요청(회수 묶음)의 검수 통과 환불이 집행된 시각. 집행 전 · 환불 없음이면 null",
                     nullable = true)
             LocalDateTime refundExecutedAt
     ) {
@@ -127,7 +127,7 @@ public final class AdminTransactionDto {
 
     @Schema(name = "AdminClaimDisputePreview", description = "B2 인용 전 운임 환급 예정액(1021 설계서 4-3 · 4-4)")
     public record DisputePreview(
-            @Schema(description = "선불 운임 환급 — 귀책이 브랜드로 바뀌어 소비자가 낸 반품 운임을 돌려준다. 착불로 보낸 주문 · 이미 브랜드 귀책이면 0",
+            @Schema(description = "선불 운임 환급 — 책임이 브랜드로 바뀌어 소비자가 낸 반품 운임을 돌려준다. 착불로 보낸 주문 · 이미 브랜드 책임이면 0",
                     example = "0")
             int prepaidFreightRefund,
             @Schema(description = "차감했던 최초 배송비 환원 — 통과분 환불에서 실제로 뺐을 때만", example = "3000") int initialFeeRestored,
@@ -159,7 +159,7 @@ public final class AdminTransactionDto {
     ) {
     }
 
-    @Schema(name = "AdminClaimInspectNotice", description = "검수 기한 경과 자동 알림 — 06d `noticeCount` 와 같은 값")
+    @Schema(name = "AdminClaimInspectNotice", description = "검수 기한 지남 자동 알림 — 06d `noticeCount` 와 같은 값")
     public record InspectNotice(
             @Schema(example = "1") int count,
             @Schema(nullable = true) LocalDateTime lastAt

@@ -23,7 +23,7 @@ public record ContractSummaryResponse(
                 example = "1")
         long actionRequiredCount,
 
-        @Schema(description = "내 서명이 필요한 계약 — 서명 진행중이고 내가 아직 서명하지 않은 건수. 목록에서 `nextAction.type = SIGN` 인 행의 수와 "
+        @Schema(description = "내 서명이 필요한 계약 — 서명 대기이고 내가 아직 서명하지 않은 건수. 목록에서 `nextAction.type = SIGN` 인 행의 수와 "
                 + "같다(1226 AK-21 「총 N건 · 내 서명이 필요한 계약 N건」)", example = "1")
         long mySignatureRequiredCount
 ) {

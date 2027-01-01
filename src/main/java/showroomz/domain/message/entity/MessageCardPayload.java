@@ -35,7 +35,17 @@ public record MessageCardPayload(
         ThreadEvent event,
         ConnectionRequestCard connectionRequest,
         ProposalSendCard proposalSend,
-        ProductCard product) {
+        ProductCard product,
+        InquiryCheckCard inquiryCheck) {
+
+    /** 소비자 문의 확인이 아닌 카드. */
+    public MessageCardPayload(Long contractId, String contractNumber, String groupBuyTitle, String requesterType, String requesterName,
+                              LocalDateTime requestedAt, String reasonLabel, LocalDateTime processedAt, Long operatorId,
+                              Adjustment adjustment, Sanction sanction, Notice notice, ThreadEvent event,
+                              ConnectionRequestCard connectionRequest, ProposalSendCard proposalSend, ProductCard product) {
+        this(contractId, contractNumber, groupBuyTitle, requesterType, requesterName, requestedAt, reasonLabel, processedAt,
+                operatorId, adjustment, sanction, notice, event, connectionRequest, proposalSend, product, null);
+    }
 
     /** 상품이 없는 카드. */
     public MessageCardPayload(Long contractId, String contractNumber, String groupBuyTitle, String requesterType, String requesterName,
@@ -44,6 +54,26 @@ public record MessageCardPayload(
                               ConnectionRequestCard connectionRequest, ProposalSendCard proposalSend) {
         this(contractId, contractNumber, groupBuyTitle, requesterType, requesterName, requestedAt, reasonLabel, processedAt,
                 operatorId, adjustment, sanction, notice, event, connectionRequest, proposalSend, null);
+    }
+
+    /**
+     * 「소비자 문의 확인」 카드(68 계획 AK-44) — 상품 · 수량 · 주문번호와 운영자가 쓴 글. 소비자의 이름 · 연락처는 담지 않는다. 답했는지는
+     * 확인 행에서 읽는다.
+     *
+     * @param inquiryId 어드민 응답에만 내린다
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record InquiryCheckCard(Long inquiryId, String orderNumber, String groupBuyTitle, java.util.List<InquiryCheckItem> items,
+                                   String body) {
+    }
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record InquiryCheckItem(Long deliveryGroupId, String productName, String optionName, Integer quantity) {
+    }
+
+    public static MessageCardPayload inquiryCheck(InquiryCheckCard card) {
+        return new MessageCardPayload(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+                null, card);
     }
 
     /** 상품 처리 결과 카드(68 계획 AJ-58) — 처리할 때의 상품명 · 상품번호. */

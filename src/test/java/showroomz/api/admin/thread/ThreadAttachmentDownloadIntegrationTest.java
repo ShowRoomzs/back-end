@@ -184,7 +184,7 @@ class ThreadAttachmentDownloadIntegrationTest extends AdminThreadTestSupport {
     }
 
     @Test
-    @DisplayName("어드민 — 운영팀 채널 첨부는 여러 채널을 섞어 받고, 쌍 스레드 첨부는 받을 수 없다")
+    @DisplayName("어드민 — 운영팀 채널 첨부는 여러 채널을 섞어 받고, 쌍 스레드 첨부는 열람 사유를 골라야 받는다(고른 운영자만)")
     void adminScope() throws Exception {
         MessageAttachment fromBrand = sendWithAttachments(brandChannel, ParticipantType.SELLER, brand.marketId(), "brand.pdf").get(0);
         MessageAttachment fromCreator = sendWithAttachments(creatorChannel, ParticipantType.CREATOR, creator.getId(), "creator.pdf").get(0);
@@ -195,7 +195,14 @@ class ThreadAttachmentDownloadIntegrationTest extends AdminThreadTestSupport {
                 .andExpect(jsonPath("$[*].originalName").value(contains("brand.pdf", "creator.pdf")));
         downloadUrls("admin", otherAdminToken, List.of(fromBrand.getId(), fromPair.getId()))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("THREAD_ACCESS_DENIED"));
+                .andExpect(jsonPath("$.code").value("THREAD_VIEW_REASON_REQUIRED"));
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .post(ADMIN_THREADS + thread.getId() + "/view-sessions")
+                .header(org.springframework.http.HttpHeaders.AUTHORIZATION, otherAdminToken)
+                .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                .content("{\"reason\": \"FRAUD_INVESTIGATION\"}")).andExpect(status().isCreated());
+        downloadUrls("admin", otherAdminToken, List.of(fromBrand.getId(), fromPair.getId())).andExpect(status().isOk());
+        downloadUrls("admin", adminToken, List.of(fromPair.getId())).andExpect(status().isForbidden());
     }
 
     @Test

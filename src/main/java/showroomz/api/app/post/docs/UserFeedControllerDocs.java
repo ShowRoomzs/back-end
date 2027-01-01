@@ -28,7 +28,7 @@ public interface UserFeedControllerDocs {
     @Operation(
             summary = "팔로잉 피드 조회 (C1)",
             description = """
-                    팔로우한 쇼룸들의 **게시중인** 게시물을 게시 시각 최신순으로 조회한다.
+                    팔로우한 쇼룸들의 **게시 중인** 게시물을 게시 시각 최신순으로 조회한다.
                     작성중(임시저장)·노출 중지·삭제된 게시물은 나오지 않는다.
 
                     **권한:** USER
@@ -65,7 +65,7 @@ public interface UserFeedControllerDocs {
     @Operation(
             summary = "추천 피드 조회 (C1 회원님을 위한 추천 · 발견 피드)",
             description = """
-                    **팔로우하지 않은** 쇼룸의 게시중 게시물을 게시 시각 최신순으로 조회한다.
+                    **팔로우하지 않은** 쇼룸의 게시 중 게시물을 게시 시각 최신순으로 조회한다.
                     팔로잉 피드(`/feed/following`)의 여집합이라 두 목록에 같은 게시물이 겹치지 않는다.
 
                     **권한:** 없음(비로그인 허용). 토큰을 실어 보내면 `isLiked`가 실제 값으로 채워진다.
@@ -80,7 +80,7 @@ public interface UserFeedControllerDocs {
                       팔로우(`POST /v1/user/showrooms/{showroomId}/follow`) 후 버튼을 지우는 것은 클라이언트가 하고, 이미 나간 페이지를 다시 받지는 않는다
                     - `hasOngoingGroupBuy` — 카드 헤더 아바타의 로즈 링(진행 중 공구 보유 쇼룸)
                     - **본인 쇼룸 제외** — 크리에이터에게 자기 게시물(공구 게시물 포함)은 추천하지 않는다
-                    - **비로그인** — 뺄 팔로우도 본인 쇼룸도 없어 게시중 게시물 전체가 그대로 발견 피드가 되고, `isLiked` · `isFollowing`은 전부 `false`다.
+                    - **비로그인** — 뺄 팔로우도 본인 쇼룸도 없어 게시 중 게시물 전체가 그대로 발견 피드가 되고, `isLiked` · `isFollowing`은 전부 `false`다.
                       하트·팔로우 버튼을 누르는 순간에만 로그인을 유도한다
                     """
     )
@@ -103,7 +103,7 @@ public interface UserFeedControllerDocs {
             summary = "좋아요한 게시글 목록 조회 (C3 좋아요)",
             description = """
                     내가 좋아요한 게시물을 모아 조회한다. 일반·공구 게시물이 섞여 나오고 판별자는 `contentType`이다.
-                    그 사이 내려간 게시물(삭제·노출 중지, 공구의 숨김·종료 3일 경과·직권 중단)은 목록에서 빠진다.
+                    그 사이 내려간 게시물(삭제·노출 중지, 공구의 숨김·종료 3일 지남·운영팀 중단)은 목록에서 빠진다.
 
                     **권한:** USER (비로그인은 401 — 앱은 목록 대신 로그인 유도 화면을 그린다)
 

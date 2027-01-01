@@ -128,7 +128,7 @@ class OrderFulfillmentTrackingIntegrationTest extends SellerOrderTestSupport {
             assertThat(history(group).get(0).getActorType()).isEqualTo(FulfillmentActorType.TRACKER);
             sellerGet(SELLER_ORDERS + "?tab=SHIPPING")
                     .andExpect(jsonPath("$.content[0].overlays.trackingAlert").value("PICKUP_UNCONFIRMED"))
-                    .andExpect(jsonPath("$.content[0].overlays.trackingAlertLabel").value("집화 확인 필요"));
+                    .andExpect(jsonPath("$.content[0].overlays.trackingAlertLabel").value("택배 수거 확인 필요"));
             sellerGet(SELLER_ORDERS + "/summary").andExpect(jsonPath("$.actionBar.deliveryIssue").value(1));
         }
 
@@ -181,7 +181,7 @@ class OrderFulfillmentTrackingIntegrationTest extends SellerOrderTestSupport {
             assertThat(reload(group).getTrackingAlert()).isEqualTo(TrackingAlert.STALLED);
             assertThat(historyCount(group, FulfillmentEventType.TRACKING_STALLED)).isEqualTo(1);
             sellerGet(SELLER_ORDERS + "?tab=SHIPPING")
-                    .andExpect(jsonPath("$.content[0].overlays.trackingAlertLabel").value("추적 정지"));
+                    .andExpect(jsonPath("$.content[0].overlays.trackingAlertLabel").value("배송 조회 멈춤"));
         }
     }
 

@@ -148,14 +148,14 @@ class AdminCreatorSanctionIntegrationTest extends AdminCreatorTestSupport {
         suspend("GROUP_BUY_NONPERFORMANCE", null).andExpect(status().isOk());
         adminPost(base + "/release", Map.of("reason", "WITHDRAWN")).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
-                .andExpect(jsonPath("$.message").value("탈퇴 종결은 운영자가 고를 수 있는 해제 사유가 아닙니다."));
+                .andExpect(jsonPath("$.message").value("탈퇴 종료는 운영자가 고를 수 있는 해제 사유가 아닙니다."));
         adminPost(base + "/release", Map.of("reason", "FAKE")).andExpect(status().isBadRequest());
         adminPost(base + "/release", Map.of("note", "가".repeat(501))).andExpect(status().isBadRequest());
         assertThat(reloadCreator().getStatus()).isEqualTo(CreatorStatus.SUSPENDED);
 
         mockMvc.perform(post(base + "/release").header(HttpHeaders.AUTHORIZATION, adminToken))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("ACTIVE"));
-        adminGet(base + "/histories").andExpect(jsonPath("$.content[0].detail").value("소명 · 시정 확인"));
+        adminGet(base + "/histories").andExpect(jsonPath("$.content[0].detail").value("이의 신청 · 시정 확인"));
         CreatorSanction first = inTransaction(() -> sanctions.findAll().stream()
                 .filter(s -> s.getCreatorId().equals(creator.getId())).findFirst().orElseThrow());
         assertThat(first.getReleaseReason().name()).isEqualTo("RESOLVED");
@@ -274,13 +274,13 @@ class AdminCreatorSanctionIntegrationTest extends AdminCreatorTestSupport {
 
         createPost("정지 중 새 게시물", "PUBLISH").andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("CREATOR_SUSPENDED"))
-                .andExpect(jsonPath("$.message").value("계정 이용 정지 중에는 새 게시물을 등록할 수 없습니다."));
+                .andExpect(jsonPath("$.message").value("이용 정지 중에는 새 게시물을 등록할 수 없습니다."));
         createPost("정지 중 임시저장", "DRAFT").andExpect(status().isCreated());
         mockMvc.perform(post(CREATOR_POSTS + "/" + draft + "/publish").header(HttpHeaders.AUTHORIZATION, creatorToken))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CREATOR_SUSPENDED"));
         updatePost(draft, "임시저장을 게시로", "PUBLISH").andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("CREATOR_SUSPENDED"));
-        updatePost(published, "게시중 수정은 된다", "PUBLISH").andExpect(status().isOk());
+        updatePost(published, "게시 중 수정은 된다", "PUBLISH").andExpect(status().isOk());
         mockMvc.perform(delete(CREATOR_POSTS + "/" + other).header(HttpHeaders.AUTHORIZATION, creatorToken))
                 .andExpect(status().isNoContent());
 
@@ -298,7 +298,7 @@ class AdminCreatorSanctionIntegrationTest extends AdminCreatorTestSupport {
 
         submitGroupBuyPost(blocked).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("CREATOR_SUSPENDED"))
-                .andExpect(jsonPath("$.message").value("계정 이용 정지 중에는 공구 게시물을 등록할 수 없습니다."));
+                .andExpect(jsonPath("$.message").value("이용 정지 중에는 공구 게시물을 등록할 수 없습니다."));
 
         memberProperties.getSanction().setBlockGroupBuyPost(false);
         try {
@@ -340,7 +340,7 @@ class AdminCreatorSanctionIntegrationTest extends AdminCreatorTestSupport {
         mockMvc.perform(post("/v1/creator/connections/" + requested.getId() + "/accept")
                         .header(HttpHeaders.AUTHORIZATION, creatorToken)).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("CREATOR_SUSPENDED"))
-                .andExpect(jsonPath("$.message").value("계정 이용 정지 중에는 새 연결을 수락할 수 없습니다."));
+                .andExpect(jsonPath("$.message").value("이용 정지 중에는 새 연결을 수락할 수 없습니다."));
 
         adminPost(base + "/release", Map.of()).andExpect(status().isOk());
         mockMvc.perform(post("/v1/creator/connections/" + requested.getId() + "/accept")

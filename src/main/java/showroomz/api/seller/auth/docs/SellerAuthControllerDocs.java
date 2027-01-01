@@ -504,11 +504,11 @@ public interface SellerAuthControllerDocs {
             description = "관리자 승인 후 첫 로그인에서 받은 `registerToken`으로 배송/반품 필수 정보를 등록합니다.\n\n" +
                     "**요청 헤더:** `Authorization: Bearer {registerToken}`\n\n" +
                     "**필수 입력:**\n" +
-                    "- 수취인 이름 (한글·영문·공백만)\n" +
-                    "- 수취인 연락처 (`010/011/016/017/018/019-xxxx-xxxx` 형식)\n" +
+                    "- 받는 사람 이름 (한글·영문·공백만)\n" +
+                    "- 받는 사람 연락처 (`010/011/016/017/018/019-xxxx-xxxx` 형식)\n" +
                     "- 주소 (우편번호 검색 결과), 상세 주소\n" +
                     "- 기본 배송비\n" +
-                    "- 발송 기한 `shippingLeadDays` — 공구 마감 후 N영업일 · 1~7 · **생략하면 400**\n" +
+                    "- 발송 기한 `shippingLeadDays` — 공구 종료 후 N영업일 · 1~7 · **생략하면 400**\n" +
                     "- 대표자 생년월일 `representativeBirthdate` — `yyyy-MM-dd` · `yyyyMMdd` · 법인 · 개인 모두 · **생략하면 400**" +
                     "(파트너센터 약관 제9조① · 12-03new 수정요청 I-6). 암호화 저장 · 이후 기본정보 사업자 정보 탭에서 수정\n\n" +
                     "**선택 입력:**\n" +

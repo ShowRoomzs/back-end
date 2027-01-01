@@ -308,14 +308,14 @@ class AdminGroupBuyCommandIntegrationTest extends AdminGroupBuyTestSupport {
         GroupBuyAdminSuspension notice = seedNotice(groupBuy.getId(), LocalDateTime.now().plusDays(2));
 
         adminAction(groupBuy.getId(), "admin-suspension/withdraw",
-                Map.of("reasonCode", "NOT_BRAND_FAULT", "detail", "귀책이 인플루언서에게 있습니다."))
+                Map.of("reasonCode", "NOT_BRAND_FAULT", "detail", "책임이 인플루언서에게 있습니다."))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("IN_PROGRESS"));
 
         GroupBuyAdminSuspension withdrawn = adminSuspensionRepository.findById(notice.getId()).orElseThrow();
         assertThat(withdrawn.getStatus()).isEqualTo(AdminSuspensionStatus.WITHDRAWN);
         assertThat(withdrawn.getWithdrawReasonCode()).isEqualTo(SuspensionWithdrawReason.NOT_BRAND_FAULT);
-        assertThat(withdrawn.getWithdrawDetail()).isEqualTo("귀책이 인플루언서에게 있습니다.");
+        assertThat(withdrawn.getWithdrawDetail()).isEqualTo("책임이 인플루언서에게 있습니다.");
         assertThat(reload(groupBuy.getId()).getEndAt()).isEqualTo(endAt);
 
         adminAction(groupBuy.getId(), "admin-suspension/withdraw", Map.of("reasonCode", "ETC", "detail", "x"))
@@ -433,12 +433,12 @@ class AdminGroupBuyCommandIntegrationTest extends AdminGroupBuyTestSupport {
                 PostStatus.PUBLISHED);
         assertTerminates("중단 요청 승인", g -> approve(g, seedSellerRequest(g, ChangeRequestType.SUSPEND)), false,
                 PostStatus.DRAFT);
-        assertTerminates("직권 중단 집행", g -> {
+        assertTerminates("운영자 중단 집행", g -> {
             seedNotice(g.getId(), LocalDateTime.now().minusDays(2));
             perform(() -> adminAction(g.getId(), "admin-suspension/execute", Map.of("executionNote", "집행합니다."))
                     .andExpect(status().isOk()));
         }, false, PostStatus.DRAFT);
-        assertTerminates("긴급 직권 중단", g -> perform(() -> adminAction(g.getId(), "admin-suspension/emergency",
+        assertTerminates("긴급 운영자 중단", g -> perform(() -> adminAction(g.getId(), "admin-suspension/emergency",
                 Map.of("emergencyReason", "DAMAGE_SURGE", "body", "피해 급증")).andExpect(status().isOk())), true,
                 PostStatus.DRAFT);
 
@@ -467,7 +467,7 @@ class AdminGroupBuyCommandIntegrationTest extends AdminGroupBuyTestSupport {
         terminate.accept(groupBuy);
 
         GroupBuy terminated = reload(groupBuy.getId());
-        assertThat(terminated.getStatus().isTerminal()).as(path + " · 종결").isTrue();
+        assertThat(terminated.getStatus().isTerminal()).as(path + " · 종료").isTrue();
         assertThat(productStatus(cream)).as(path + " · 상품 재동기화").isEqualTo(ProductGroupBuyStatus.NOT_CONNECTED);
         assertThat(loadPost(groupBuy.getId()).getPost().getStatus()).as(path + " · 게시물 투영").isEqualTo(expectedPost);
         assertThat(extensionRequestRepository.findById(extension.getId()).orElseThrow().getStatus())

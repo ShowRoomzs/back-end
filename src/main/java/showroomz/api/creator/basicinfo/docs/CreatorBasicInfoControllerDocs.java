@@ -47,7 +47,7 @@ public interface CreatorBasicInfoControllerDocs {
 
                     | 조건 | `breakdown.key` |
                     | --- | --- |
-                    | `UNFINISHED_GROUP_BUYS` 끝나지 않은 공구 | `PREPARING` · `READY` · `IN_PROGRESS` · `SUSPENSION_SCHEDULED` · `AWAITING_ORDER_CLOSURE`(종료 후 주문 종결 대기) |
+                    | `UNFINISHED_GROUP_BUYS` 끝나지 않은 공구 | `PREPARING` · `READY` · `IN_PROGRESS` · `SUSPENSION_SCHEDULED` · `AWAITING_ORDER_CLOSURE`(종료 후 주문 완료 대기) |
                     | `UNFINISHED_CONTRACTS` 끝나지 않은 계약 | `SIGNING` · `CONCLUSION_PENDING` · `CONCLUDED`(끝나지 않은 공구에 연결된 체결 계약) |
                     | `UNSETTLED` 미정산 | `REVIEWING` · `ADJUSTING` · `PAYOUT_SCHEDULED` · `PAYOUT_FAILED` |
 
@@ -67,9 +67,9 @@ public interface CreatorBasicInfoControllerDocs {
                                                 "state": "BLOCKED", "suspensionBlockedReason": null, "satisfiedCount": 0, "totalCount": 3,
                                                 "conditions": [
                                                   { "code": "UNFINISHED_GROUP_BUYS", "label": "끝나지 않은 공구", "count": 2, "satisfied": false,
-                                                    "resolution": "주문이 모두 종결되어야 합니다",
-                                                    "breakdown": [ { "key": "IN_PROGRESS", "label": "진행중", "count": 1 },
-                                                                   { "key": "AWAITING_ORDER_CLOSURE", "label": "종료 후 주문 종결 대기", "count": 1 } ] },
+                                                    "resolution": "주문이 모두 종료되어야 합니다",
+                                                    "breakdown": [ { "key": "IN_PROGRESS", "label": "판매 중", "count": 1 },
+                                                                   { "key": "AWAITING_ORDER_CLOSURE", "label": "종료 후 주문 완료 대기", "count": 1 } ] },
                                                   { "code": "UNFINISHED_CONTRACTS", "label": "끝나지 않은 계약", "count": 1, "satisfied": false,
                                                     "resolution": "연결된 공구가 끝나야 합니다",
                                                     "breakdown": [ { "key": "CONCLUDED", "label": "계약 성립", "count": 1 } ] },
@@ -90,7 +90,7 @@ public interface CreatorBasicInfoControllerDocs {
                                                 "state": "AVAILABLE", "suspensionBlockedReason": null, "satisfiedCount": 3, "totalCount": 3,
                                                 "conditions": [
                                                   { "code": "UNFINISHED_GROUP_BUYS", "label": "끝나지 않은 공구", "count": 0, "satisfied": true,
-                                                    "resolution": "주문이 모두 종결되어야 합니다", "breakdown": [] },
+                                                    "resolution": "주문이 모두 종료되어야 합니다", "breakdown": [] },
                                                   { "code": "UNFINISHED_CONTRACTS", "label": "끝나지 않은 계약", "count": 0, "satisfied": true,
                                                     "resolution": "연결된 공구가 끝나야 합니다", "breakdown": [] },
                                                   { "code": "UNSETTLED", "label": "미정산", "count": 0, "satisfied": true,
@@ -106,7 +106,7 @@ public interface CreatorBasicInfoControllerDocs {
                                               "businessEmail": "soyeon@example.com",
                                               "login": { "provider": "KAKAO", "providerLabel": "카카오" },
                                               "withdrawal": {
-                                                "state": "BLOCKED", "suspensionBlockedReason": "계정 이용 정지 중에는 탈퇴를 신청할 수 없습니다.",
+                                                "state": "BLOCKED", "suspensionBlockedReason": "이용 정지 중에는 탈퇴를 신청할 수 없습니다.",
                                                 "satisfiedCount": 3, "totalCount": 3,
                                                 "conditions": [ "… 3행 — S5 와 같음(조건은 충족)" ],
                                                 "approvalDueBusinessDays": 3, "pendingRequest": null, "rejection": null
@@ -239,7 +239,7 @@ public interface CreatorBasicInfoControllerDocs {
                     content = @Content(mediaType = "application/json",
                             examples = {
                                     @ExampleObject(name = "정지 중(설정 false)", value = """
-                                            { "code": "CREATOR_SUSPENDED", "message": "계정 이용 정지 중에는 탈퇴를 신청할 수 없습니다." }
+                                            { "code": "CREATOR_SUSPENDED", "message": "이용 정지 중에는 탈퇴를 신청할 수 없습니다." }
                                             """),
                                     @ExampleObject(name = "조건 미충족", value = """
                                             {

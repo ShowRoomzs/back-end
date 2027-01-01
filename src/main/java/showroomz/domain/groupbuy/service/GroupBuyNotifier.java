@@ -163,11 +163,11 @@ public class GroupBuyNotifier {
                     ("EARLY_CLOSE_REJECTED".equals(event) ? "조기 마감" : "중단") + " 요청이 반려됐어요", "반려",
                     t + " · 사유를 확인해 주세요");
             case "SUSPENSION_NOTICED" -> byOperator(NotificationType.GROUP_BUY_ADMIN_SUSPENSION_NOTICED,
-                    "공구 직권 중단 예정이에요", "직권 중단", t + " · 운영팀 채널에서 소명해 주세요");
+                    "공구 운영팀 중단 예정이에요", "운영팀 중단", t + " · 운영팀 스레드에서 의견을 남겨 주세요");
             case "SUSPENSION_WITHDRAWN" -> byOperator(NotificationType.GROUP_BUY_ADMIN_SUSPENSION_WITHDRAWN,
-                    "직권 중단 예정이 취소됐어요", null, t + " · 공구가 그대로 이어져요");
+                    "운영팀 중단 예정이 취소됐어요", null, t + " · 공구가 그대로 이어져요");
             case "SUSPENDED_BY_ADMIN", "SUSPENDED_EMERGENCY" -> byOperator(NotificationType.GROUP_BUY_SUSPENDED_BY_ADMIN,
-                    "공구가 직권 중단됐어요", "직권 중단", t + " · 사유를 확인해 주세요");
+                    "공구가 운영팀 중단됐어요", "운영팀 중단", t + " · 사유를 확인해 주세요");
             case "OPENED" -> bySystem(NotificationType.GROUP_BUY_OPENED, "공구가 열렸어요", t);
             case "ENDED" -> bySystem(NotificationType.GROUP_BUY_ENDED, "공구가 끝났어요", t);
             default -> null;
@@ -195,9 +195,9 @@ public class GroupBuyNotifier {
             case "EARLY_CLOSE_REJECTED", "SUSPENSION_REJECTED" -> operator(NotificationType.GROUP_BUY_REQUEST_REJECTED,
                     t + ("EARLY_CLOSE_REJECTED".equals(event) ? " 조기 마감 요청이 반려됐어요" : " 중단 요청이 반려됐어요"));
             case "SUSPENSION_NOTICED" -> operator(NotificationType.GROUP_BUY_ADMIN_SUSPENSION_NOTICED,
-                    t + " 직권 중단 사전통지가 도착했어요 · 의견은 운영팀 채널에 남겨 주세요");
+                    t + " 운영팀 중단 예고가 도착했어요 · 의견은 운영팀 채널에 남겨 주세요");
             case "SUSPENSION_WITHDRAWN" -> operator(NotificationType.GROUP_BUY_ADMIN_SUSPENSION_WITHDRAWN,
-                    t + " 직권 중단 통지가 철회됐어요");
+                    t + " 운영팀 중단 예정이 취소됐어요");
             case "SUSPENDED_BY_ADMIN", "SUSPENDED_EMERGENCY" -> operator(NotificationType.GROUP_BUY_SUSPENDED_BY_ADMIN,
                     t + "이 운영팀에 의해 중단됐어요");
             case "OPENED" -> platform(NotificationType.GROUP_BUY_OPENED, t + "이 오픈됐어요 · 판매가 시작됐어요");

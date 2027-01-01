@@ -35,7 +35,7 @@ public interface AdminBrandControllerDocs {
                 "actions": { "canSuspend": false, "canRelease": true, "canReviewWithdrawal": false }
               },
               "pendingChips": [
-                { "key": "SHIP_OVERDUE", "label": "발송 기한 경과", "tone": "WARNING", "count": 2, "target": "ORDERS", "threadId": null },
+                { "key": "SHIP_OVERDUE", "label": "발송 기한 지남", "tone": "WARNING", "count": 2, "target": "ORDERS", "threadId": null },
                 { "key": "OPERATOR_THREAD_UNREAD", "label": "운영팀 채널 답변", "tone": "WARNING", "count": 1, "target": "THREAD", "threadId": 812 }
               ],
               "withdrawalReview": null,
@@ -105,7 +105,7 @@ public interface AdminBrandControllerDocs {
                                     AdminMemberListTab tab,
                                     @Parameter(description = "`BRD-1042`(회원번호 정확 일치) 또는 브랜드명 · 담당자 이름 · 담당자 연락처 · 사업자등록번호(부분 일치 · 하이픈과 띄어쓰기 무시). 탈퇴한 브랜드는 브랜드명과 번호로만", example = "코코")
                                     String keyword,
-                                    @Parameter(description = "정렬 — TODO_FIRST(기본 · 확인할 일 먼저) · ACTIVE_GROUP_BUYS(진행 중 공구 많은 순) · UNSETTLED_AMOUNT(미정산액 많은 순) · "
+                                    @Parameter(description = "정렬 — TODO_FIRST(기본 · 처리할 일 먼저) · ACTIVE_GROUP_BUYS(진행 중 공구 많은 순) · UNSETTLED_AMOUNT(미정산액 많은 순) · "
                               + "LEAST_RECENT_LOGIN(오래 미접속 순) · RECENT_JOINED(최근 가입 순) · NAME(브랜드 이름 순). 탈퇴한 회원은 항상 맨 아래. "
                               + "MEMBER_NO 는 옛 값",
                                             example = "TODO_FIRST")
@@ -114,7 +114,7 @@ public interface AdminBrandControllerDocs {
 
     @Operation(summary = "브랜드 회원 상세",
             description = """
-                    좌측 사실 조회 7카드(기본 · 사업자 · 정산 · 배송반품 · 운영 현황 · 연결 인플루언서 · 관리자 메모)와 우측 레일(현재 상태 · 진행 중 칩 · 탈퇴 신청 심사 · 처리 이력)을 한 응답으로 내립니다.
+                    좌측 사실 조회 7카드(기본 · 사업자 · 정산 · 배송반품 · 운영 현황 · 연결 인플루언서 · 운영자 메모)와 우측 레일(현재 상태 · 진행 중 칩 · 탈퇴 신청 심사 · 처리 이력)을 한 응답으로 내립니다.
 
                     **좌측 카드**
                     - **계좌번호는 가운데 마스킹**(`110-****-3841`)이고 원본은 응답에 없습니다 — 전체 값은 정산 관리에서 조회합니다.
@@ -122,7 +122,7 @@ public interface AdminBrandControllerDocs {
                     - `deliveryPolicy.shipLeadLastChange` — 발송 기한 최근 변경(「08.20 2→3 변경」) · 없으면 null.
                     - `operations.unsettledAmount` 가 0 이 아니면 경고색, `payoutHeld=true` 면 「지급 정지 중」을 붙입니다.
                     - 업태 · 종목 · 배송 방법 · 택배사 연동은 내리지 않습니다(§52-1 · 수집하지 않거나 브랜드 단위 값이 없음).
-                    - 「최근 문의」 카드는 없습니다 — 파트너센터 1:1 문의가 정의되지 않았습니다(§55 A-5). 대신 `operatorThread`(운영팀 소통 스레드)를 내립니다.
+                    - 「최근 문의」 카드는 없습니다 — 파트너센터 1:1 문의가 정의되지 않았습니다(§55 A-5). 대신 `operatorThread`(운영팀 스레드)를 내립니다.
 
                     **우측 레일**
                     - `rail.currentStatus.actions` — `canSuspend`(활성일 때) · `canRelease`(정지일 때) · `canReviewWithdrawal`(대기 신청이 있을 때). 탈퇴 계정은 모두 false.
@@ -156,7 +156,7 @@ public interface AdminBrandControllerDocs {
                                                           "taxEmail": "tax@cocobrown.example", "pendingChangeRequests": [] },
                                       "deliveryPolicy": { "defaultDeliveryFee": 3000, "freeShippingThreshold": 50000, "jejuSurcharge": 5000,
                                                           "remoteAreaSurcharge": 4000,
-                                                          "shipLeadBusinessDays": 3, "shipLeadText": "공구 마감 후 3영업일 이내 발송 (주말·공휴일 제외)",
+                                                          "shipLeadBusinessDays": 3, "shipLeadText": "공구 종료 후 3영업일 이내 발송 (주말·공휴일 제외)",
                                                           "shipLeadLastChange": { "changedAt": "2026-08-20T10:00:00", "previousDays": 2, "newDays": 3 },
                                                           "returnAddress": { "recipientName": "코코브라운 물류", "contact": "02-123-4567",
                                                                              "address": "경기도 …", "detailAddress": "B동 2층" } },
@@ -200,7 +200,7 @@ public interface AdminBrandControllerDocs {
     @Operation(summary = "브랜드 정지(M1)",
             description = """
                     로그인은 허용하고 **새로 벌이는 일만** 막습니다 — 상품 등록 · 새 계약 작성 · 검토 요청 · 인플루언서 연결 요청 · 오픈 전 공구의 오픈. 진행 중 공구의 판매 · 주문 처리 · 상품 문의 답변 · 기본정보(계좌 포함) 수정은 그대로입니다.
-                    막힌 행위는 409 `BRAND_SUSPENDED`(「계정 이용 정지 중에는 …」)로 응답합니다.
+                    막힌 행위는 409 `BRAND_SUSPENDED`(「이용 정지 중에는 …」)로 응답합니다.
 
                     **사유 6종** — `holdsPayout` 은 `GET /v1/admin/brands/reason-options` 의 값과 같습니다.
 
@@ -214,7 +214,7 @@ public interface AdminBrandControllerDocs {
                     | `OTHER` | 기타(직접 입력) — `reasonDetail` 필수 | — |
 
                     - **지급 정지는 사유가 정합니다**(운영자 스위치 없음) — 지급 예정 브랜드 몫이 보류(`BRAND_SUSPENDED`)되고, 해제 다음 영업일에 지급됩니다. 인플루언서 · 플랫폼 몫은 예정대로입니다.
-                    - 운영팀 소통 스레드에 「계정 이용 정지」 시스템 카드가 자동으로 붙습니다(소명 경로).
+                    - 운영팀 스레드에 「이용 정지」 시스템 카드가 자동으로 붙습니다(이의 신청 경로).
                     - 탈퇴 심사 중에도 정지할 수 있습니다. 정지 종료일 `endsOn` 은 선택 입력이고, 넣으면 종료일 다음 날 00:00 에 시스템이 `TERM_ENDED` 로 자동 해제합니다(1021 기-02) — 비우면 수동 해제입니다.
                     - 응답은 갱신된 레일입니다.
 
@@ -228,7 +228,7 @@ public interface AdminBrandControllerDocs {
                                     { "reason": "SETTLEMENT_INFO_MISMATCH", "reasonDetail": "통장 사본 예금주가 사업자 상호와 다름 — 9월 정산 지급 전 확인 필요" }
                                     """),
                             @ExampleObject(name = "기타(상세 필수)", value = """
-                                    { "reason": "OTHER", "reasonDetail": "소비자 개인정보를 외부 채널로 수집한 정황 — 소명 전까지 정지" }
+                                    { "reason": "OTHER", "reasonDetail": "소비자 개인정보를 외부 채널로 수집한 정황 — 이의 신청 전까지 정지" }
                                     """)
                     }))
     @ApiResponses({
@@ -261,8 +261,8 @@ public interface AdminBrandControllerDocs {
             description = """
                     해제는 이 화면에서만 합니다(운영팀 스레드에 해제 버튼 없음). 즉시 모든 기능이 다시 열립니다.
 
-                    - `reason` 은 선택 — 비면 `RESOLVED`(소명 · 시정 확인). 운영자가 고를 수 있는 값은 `RESOLVED` · `MISTAKE`(오정지)뿐이고
-                      `WITHDRAWN`(탈퇴 승인으로 종결)은 시스템 전용입니다. 바디 생략 가능.
+                    - `reason` 은 선택 — 비면 `RESOLVED`(이의 신청 · 시정 확인). 운영자가 고를 수 있는 값은 `RESOLVED` · `MISTAKE`(오정지)뿐이고
+                      `WITHDRAWN`(탈퇴 승인으로 종료)은 시스템 전용입니다. 바디 생략 가능.
                     - `note` — 해제 메모(선택 · 500자 이내 · 처리 이력에 남는다).
                     - 지급 정지 중이던 브랜드 몫은 해제 다음 영업일 지급 예정으로 돌아갑니다(다른 보류 사유가 남으면 보류 유지).
                     - 운영팀 스레드에 「정지 해제」 카드가 붙습니다. 정지 이력과 사유는 그대로 보존됩니다.
@@ -273,7 +273,7 @@ public interface AdminBrandControllerDocs {
             content = @Content(mediaType = "application/json",
                     schema = @Schema(implementation = AdminBrandDto.ReleaseRequest.class),
                     examples = {
-                            @ExampleObject(name = "소명 확인", value = """
+                            @ExampleObject(name = "이의 신청 확인", value = """
                                     { "reason": "RESOLVED", "note": "정산 계좌 변경 요청 승인으로 예금주 일치 확인" }
                                     """),
                             @ExampleObject(name = "바디 생략(= RESOLVED)", value = "{}")
@@ -311,11 +311,11 @@ public interface AdminBrandControllerDocs {
                     | --- | --- |
                     | 진행 중 · 준비 중 공구 | `ACTIVE_GROUP_BUYS` |
                     | 체결 전 계약 | `CONTRACTS_BEFORE_CONCLUSION` |
-                    | 미종결 주문(배송 · 반품 · 교환) | `UNCLOSED_ORDERS` |
+                    | 남은 주문(배송 · 반품 · 교환) | `UNCLOSED_ORDERS` |
                     | 진행 중 정산(브랜드 몫) | `UNSETTLED` |
 
                     **승인되면** 회원 상태가 `WITHDRAWN` 이 되고 로그인이 막히며(이메일 · 비밀번호 폐기 · 토큰 삭제), 사업자 · 정산 · 담당자 정보가 파기되고,
-                    상품은 전건 미진열 · 작성중 계약은 삭제 · 남은 연결은 전건 종료됩니다. 열린 정지는 `WITHDRAWN` 사유로 종결됩니다.
+                    상품은 전건 미진열 · 작성중 계약은 삭제 · 남은 연결은 전건 종료됩니다. 열린 정지는 `WITHDRAWN` 사유로 종료됩니다.
                     주문 · 정산 · 계약 · 이력 · 배송 정책은 보존됩니다.
 
                     **권한:** ADMIN
@@ -351,10 +351,10 @@ public interface AdminBrandControllerDocs {
 
                     | `reason` | 라벨 |
                     | --- | --- |
-                    | `ACTIVE_GROUP_BUYS` | 진행 중 공구 잔존 |
-                    | `CONTRACT_IN_PROGRESS` | 체결 전 계약 잔존 |
-                    | `UNCLOSED_ORDERS` | 미종결 주문 잔존 |
-                    | `UNSETTLED` | 진행 중 정산 잔존 |
+                    | `ACTIVE_GROUP_BUYS` | 남은 공구 있음 |
+                    | `CONTRACT_IN_PROGRESS` | 남은 계약 있음 |
+                    | `UNCLOSED_ORDERS` | 남은 주문 있음 |
+                    | `UNSETTLED` | 남은 정산 있음 |
                     | `OTHER` | 기타(직접 입력) |
 
                     회원 상태는 바뀌지 않고(내내 활성) 브랜드는 바로 재신청할 수 있습니다. 사유 · 안내는 파트너센터 계정 정보의 `withdrawal.lastRejection` 에 실립니다.
@@ -369,7 +369,7 @@ public interface AdminBrandControllerDocs {
                                     { "reason": "UNCLOSED_ORDERS", "note": "반품 1건의 수취가 확인되지 않았습니다. 처리 완료 후 다시 신청해 주세요." }
                                     """),
                             @ExampleObject(name = "기타(안내 필수)", value = """
-                                    { "reason": "OTHER", "note": "소비자 분쟁 1건이 조정 중입니다. 종결 후 다시 신청해 주세요." }
+                                    { "reason": "OTHER", "note": "소비자 분쟁 1건이 조정 중입니다. 종료 후 다시 신청해 주세요." }
                                     """)
                     }))
     @ApiResponses({
@@ -425,7 +425,7 @@ public interface AdminBrandControllerDocs {
     AdminBrandDto.HistoryPage histories(@Parameter(description = "마켓 ID", required = true, example = "42") Long marketId,
                                         @ParameterObject PagingRequest paging);
 
-    @Operation(summary = "관리자 메모 목록",
+    @Operation(summary = "운영자 메모 목록",
             description = """
                     최신순 · 브랜드 비노출. `mine` = 요청 운영자가 쓴 메모. 메모는 저장하면 아무도 고치거나 지울 수 없다(AF-59).
 
@@ -452,9 +452,9 @@ public interface AdminBrandControllerDocs {
                                  @ParameterObject PagingRequest paging,
                                  @Parameter(hidden = true) UserPrincipal principal);
 
-    @Operation(summary = "관리자 메모 기입",
+    @Operation(summary = "운영자 메모 기입",
             description = """
-                    덮어쓰기가 아니라 **누적 기입**입니다. 공백 제거 후 1 ~ 300자 · 브랜드 비노출 · 처리 이력에 「관리자 메모 기입」이 남습니다.
+                    덮어쓰기가 아니라 **누적 기입**입니다. 공백 제거 후 1 ~ 300자 · 브랜드 비노출 · 처리 이력에 「운영자 메모 기입」이 남습니다.
                     탈퇴 계정은 조회 전용(409 `BRAND_WITHDRAWN`).
 
                     **권한:** ADMIN
@@ -535,14 +535,14 @@ public interface AdminBrandControllerDocs {
                                         { "code": "OTHER", "label": "기타(직접 입력)", "detailRequired": true, "holdsPayout": false }
                                       ],
                                       "releaseReasons": [
-                                        { "code": "RESOLVED", "label": "소명 · 시정 확인", "detailRequired": false, "holdsPayout": null },
+                                        { "code": "RESOLVED", "label": "이의 신청 · 시정 확인", "detailRequired": false, "holdsPayout": null },
                                         { "code": "MISTAKE", "label": "오정지", "detailRequired": false, "holdsPayout": null }
                                       ],
                                       "withdrawalRejectReasons": [
-                                        { "code": "ACTIVE_GROUP_BUYS", "label": "진행 중 공구 잔존", "detailRequired": false, "holdsPayout": null },
-                                        { "code": "CONTRACT_IN_PROGRESS", "label": "체결 전 계약 잔존", "detailRequired": false, "holdsPayout": null },
-                                        { "code": "UNCLOSED_ORDERS", "label": "미종결 주문 잔존", "detailRequired": false, "holdsPayout": null },
-                                        { "code": "UNSETTLED", "label": "진행 중 정산 잔존", "detailRequired": false, "holdsPayout": null },
+                                        { "code": "ACTIVE_GROUP_BUYS", "label": "남은 공구 있음", "detailRequired": false, "holdsPayout": null },
+                                        { "code": "CONTRACT_IN_PROGRESS", "label": "남은 계약 있음", "detailRequired": false, "holdsPayout": null },
+                                        { "code": "UNCLOSED_ORDERS", "label": "남은 주문 있음", "detailRequired": false, "holdsPayout": null },
+                                        { "code": "UNSETTLED", "label": "남은 정산 있음", "detailRequired": false, "holdsPayout": null },
                                         { "code": "OTHER", "label": "기타(직접 입력)", "detailRequired": true, "holdsPayout": null }
                                       ],
                                       "suspensionTerm": { "appealBusinessDays": 3, "appealDeadlineAt": "2026-10-22T23:59:59" }

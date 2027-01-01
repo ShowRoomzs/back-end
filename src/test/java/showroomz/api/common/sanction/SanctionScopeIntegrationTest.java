@@ -191,7 +191,7 @@ class SanctionScopeIntegrationTest extends SettlementTestSupport {
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CONTRACT_HELD_BY_SANCTION"));
 
         // 오픈 스케줄러 — READY · 시작 시각 경과 · 인플루언서 정지 → 열지 않는다
-        GroupBuy ready = seed(brand, creator, "준비완료 공구", LocalDateTime.now().minusMinutes(5),
+        GroupBuy ready = seed(brand, creator, "준비 완료 공구", LocalDateTime.now().minusMinutes(5),
                 LocalDateTime.now().plusDays(5));
         moveTo(ready.getId(), GroupBuyStatus.READY);
         assertThat(lifecycleService.open(ready.getId(), LocalDateTime.now())).isFalse();
@@ -203,7 +203,7 @@ class SanctionScopeIntegrationTest extends SettlementTestSupport {
     @Test
     @DisplayName("SC-03b 오픈 승인 — 당사자 정지 중이면 409 GROUP_BUY_HELD_BY_SANCTION")
     void openApprovalHeld() throws Exception {
-        GroupBuy preparing = seed(brand, creator, "준비중 공구", LocalDateTime.now().plusDays(10),
+        GroupBuy preparing = seed(brand, creator, "준비 중 공구", LocalDateTime.now().plusDays(10),
                 LocalDateTime.now().plusDays(17));
         seedPost(preparing.getId(), showroomz.domain.groupbuy.type.GroupBuyPostReviewStatus.PENDING, false);
         suspendCreator("GROUP_BUY_NONPERFORMANCE", null);
@@ -270,7 +270,7 @@ class SanctionScopeIntegrationTest extends SettlementTestSupport {
 
         sellerGet("/v1/seller/contracts/" + signing.getId())
                 .andExpect(jsonPath("$.sanctionHold.kind").value("MINE"))
-                .andExpect(jsonPath("$.sanctionHold.label").value("체결 보류 · 계정 이용 정지"))
+                .andExpect(jsonPath("$.sanctionHold.label").value("체결 보류 · 이용 정지"))
                 .andExpect(jsonPath("$.sanctionHold.tone").value("WARNING"))
                 .andExpect(jsonPath("$.signatureDeadlinePaused").value(true));
         creatorGet("/v1/creator/contracts/" + signing.getId())
@@ -281,7 +281,7 @@ class SanctionScopeIntegrationTest extends SettlementTestSupport {
                 .andExpect(jsonPath("$.contract.sanctionHold.party").value("BRAND"));
 
         sellerGet("/v1/seller/group-buys/" + preparing.getId())
-                .andExpect(jsonPath("$.sanctionHold.label").value("승인 보류 · 계정 이용 정지"));
+                .andExpect(jsonPath("$.sanctionHold.label").value("승인 보류 · 이용 정지"));
         creatorGet("/v1/creator/group-buys/" + preparing.getId())
                 .andExpect(jsonPath("$.sanctionHold.label").value("오픈 보류 · 상대 브랜드 사정"));
         adminGet("/v1/admin/group-buys/" + preparing.getId())

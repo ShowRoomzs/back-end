@@ -10,7 +10,7 @@ import lombok.RequiredArgsConstructor;
 @Getter
 @RequiredArgsConstructor
 public enum ContractCancelRequestChannel {
-    THREAD("소통 스레드"),
+    THREAD("스레드"),
     PHONE("전화"),
     EMAIL("이메일"),
     ETC("기타");

@@ -42,11 +42,11 @@ public class AdminUserDto {
 
     @Schema(description = "정지 해제 요청 — 사유 필수 · 상세 사유란 없음(§25-4)")
     public record ReleaseRequest(
-            @Schema(description = "해제 사유 — RESOLVED(소명 확인 완료) · MISTAKE(오처리 정정) · TERM_ENDED(제재 기간 종료)",
+            @Schema(description = "해제 사유 — RESOLVED(이의 신청 확인 완료) · MISTAKE(오처리 정정) · TERM_ENDED(제재 기간 종료)",
                     example = "RESOLVED") UserReleaseReason reason) {
     }
 
-    @Schema(description = "현재 상태 카드 — 정지 상태에서는 사유 · 처리자 · 일시 · 상세 사유 · 소명 문의가 배지 아래 같은 카드에 모인다")
+    @Schema(description = "현재 상태 카드 — 정지 상태에서는 사유 · 처리자 · 일시 · 상세 사유 · 이의 신청 문의가 배지 아래 같은 카드에 모인다")
     public record StatusCard(
             @Schema(example = "SUSPENDED") UserStatus status,
             @Schema(description = "열린 정지 — 없으면 null. 사유 기록 없이 정지된 옛 회원도 null") SanctionInfo sanction,
@@ -70,16 +70,16 @@ public class AdminUserDto {
             @Schema(description = "상세 사유 — 어드민 전용") String reasonDetail,
             LocalDateTime suspendedAt,
             @Schema(example = "김운영") String suspendedByName,
-            @Schema(description = "이 정지의 소명 문의(최신순) — 해제 모달의 「소명 문의 번호 · 클릭 이동」") List<AppealInquiry> appealInquiries,
-            @Schema(description = "정지 기간 · 자동 해제 · 이의 신청 기한 · 소명 검토 일수(1021 기-02) — 파트너 · 스튜디오 · 앱 배너와 같은 꼴 · 55 계획서 M5")
+            @Schema(description = "이 정지의 이의 신청 문의(최신순) — 해제 모달의 「이의 신청 문의 번호 · 클릭 이동」") List<AppealInquiry> appealInquiries,
+            @Schema(description = "정지 기간 · 자동 해제 · 이의 신청 기한 · 이의 신청 검토 일수(1021 기-02) — 파트너 · 스튜디오 · 앱 배너와 같은 꼴 · 55 계획서 M5")
             showroomz.api.common.account.dto.MemberAccountStatusResponse.Term term) {
     }
 
     public record AppealInquiry(
             Long inquiryId,
             @Schema(description = "문의번호 — 1:1 문의 관리 · 최근 문의와 같은 INQ-YYYYMMDD-NNN(접수일 내 순번이라 FE 가 만들 수 없다 · 56 C4). "
-                    + "해제 모달 「소명 문의 INQ-20260810-027 · 답변완료」", example = "INQ-20260810-027") String inquiryNumber,
-            @Schema(description = "답변 완료 여부 — 「답변완료」 · 「답변 대기」") boolean answered,
+                    + "해제 모달 「이의 신청 문의 INQ-20260810-027 · 답변 완료」", example = "INQ-20260810-027") String inquiryNumber,
+            @Schema(description = "답변 완료 여부 — 「답변 완료」 · 「답변 대기」") boolean answered,
             LocalDateTime createdAt) {
     }
 
@@ -98,7 +98,7 @@ public class AdminUserDto {
             @Schema(description = "해제 사유 3종 — TERM_ENDED(제재 기간 종료)를 운영자도 고른다(D18 · 브랜드 · 인플루언서에는 없다)")
             List<AdminReasonOption> releaseReasons,
             @Schema(description = "마스킹 해제 사유 4종 — 정형 사유만 · 기타 · 상세 없음(M3-3)") List<AdminReasonOption> privacyUnmaskReasons,
-            @Schema(description = "정지 모달(M1) 미리보기 — 이의 신청 기한 영업일 · 지금 정지하면 잡힐 기한 · 소명 검토 영업일(브랜드 · 인플루언서와 같은 모양)")
+            @Schema(description = "정지 모달(M1) 미리보기 — 이의 신청 기한 영업일 · 지금 정지하면 잡힐 기한 · 이의 신청 검토 영업일(브랜드 · 인플루언서와 같은 모양)")
             AdminSuspensionTermPreview suspensionTerm) {
     }
 
@@ -180,7 +180,7 @@ public class AdminUserDto {
             @Schema(description = "유형 — 1:1 은 FAQ 분류 · 상품 문의는 문의 유형", example = "배송") String typeLabel,
             @Schema(description = "제목 — 제목 열이 없어 본문 앞부분(40자 · 줄바꿈 접음)을 쓴다", example = "세럼 배송이 언제 오나요?") String title,
             InquiryStatus status,
-            @Schema(description = "접수 · 답변완료", example = "접수") String statusLabel,
+            @Schema(description = "접수 · 답변 완료", example = "접수") String statusLabel,
             LocalDateTime createdAt) {
     }
 
@@ -230,7 +230,7 @@ public class AdminUserDto {
     public record Judgement(
             @Schema(description = "누적 주문 — totalOrderCount 와 같은 식", example = "14", nullable = true) Integer orderCount,
             @Schema(description = "누적 구매액 — totalPurchaseAmount 와 같은 순결제액", example = "842000", nullable = true) Long purchaseAmount,
-            @Schema(description = "반품 · 교환이 접수된 주문 수(요청 취소 · 재발송비 결제 대기 제외 · 반려 종결 포함)", example = "2", nullable = true) Long claimOrderCount,
+            @Schema(description = "반품 · 교환이 접수된 주문 수(요청 취소 · 재발송비 결제 대기 제외 · 반려 확정 포함)", example = "2", nullable = true) Long claimOrderCount,
             @Schema(description = "반품 · 교환률(%) = claimOrderCount ÷ 누적 주문 · 소수 1자리. 주문이 없으면 null", example = "14.3", nullable = true) Double claimRate,
             SanctionHistory sanctions,
             Elapsed sinceJoined) {
@@ -267,7 +267,7 @@ public class AdminUserDto {
     }
 
     public record HistoryItem(
-            @Schema(description = "저장 이력 id — 파생 행(가입 · 탈퇴 · 재가입 · 소명 접수)은 null") Long historyId,
+            @Schema(description = "저장 이력 id — 파생 행(가입 · 탈퇴 · 재가입 · 이의 신청 접수)은 null") Long historyId,
             UserAdminEventType eventType,
             String label,
             String tone,
@@ -446,10 +446,10 @@ public class AdminUserDto {
         @Schema(description = "프로필 사진 URL", example = "https://example.com/profile.jpg")
         private String profileImageUrl;
 
-        @Schema(description = "현재 상태 카드 — 정지 · 해제 버튼 · 열린 정지 · 소명 문의")
+        @Schema(description = "현재 상태 카드 — 정지 · 해제 버튼 · 열린 정지 · 이의 신청 문의")
         private StatusCard statusCard;
 
-        @Schema(description = "관리자 메모 최신 3건 + 전체 건수 — 전체는 GET /{userId}/memos")
+        @Schema(description = "운영자 메모 최신 3건 + 전체 건수 — 전체는 GET /{userId}/memos")
         private MemoPage memos;
 
         @Schema(description = "처리 이력 최신 5건 + 전체 건수 — 전체는 GET /{userId}/histories")

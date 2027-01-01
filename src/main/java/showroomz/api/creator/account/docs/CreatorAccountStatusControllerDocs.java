@@ -20,7 +20,7 @@ public interface CreatorAccountStatusControllerDocs {
                     + "- `sanction == null` → 배너 없음\n"
                     + "- `sanction.reasonDetail` 이 있을 때만 [자세히]로 펼친다\n"
                     + "- `sanction.payoutHeld = true` → 배너 정산 줄(확정까지 진행되며, 내 리워드는 정지가 풀리면 다음 영업일에 지급)\n"
-                    + "- [운영팀에 소명하기] → `operatorChannelThreadId` 스레드의 `suspendCardMessageId` 카드\n"
+                    + "- [운영팀에 이의 신청하기] → `operatorChannelThreadId` 스레드의 `suspendCardMessageId` 카드\n"
                     + "- `sanction.term` → 정지 기간 · 자동 해제 · 이의 신청 기한 줄(기간 없는 정지면 `endsOn` · `autoReleaseAt` · `periodDays` 가 null)\n"
                     + "- `withdrawalPending` → 탈퇴 심사 중(새 연결 수락 · 계약 서명 제한)\n\n"
                     + "**권한:** CREATOR"

@@ -1,5 +1,15 @@
 package showroomz.api.admin.thread.controller;
 
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import showroomz.api.admin.thread.dto.AdminThreadDto.PairThreadItem;
+import showroomz.api.admin.thread.dto.AdminThreadDto.ViewSession;
+import showroomz.api.admin.thread.dto.AdminThreadDto.ViewSessionRequest;
+import showroomz.api.admin.thread.service.AdminPairThreadQueryService;
+import showroomz.api.admin.thread.service.AdminThreadViewService;
+import showroomz.global.utils.ClientUtils;
+import showroomz.global.privacy.PrivacyAccess;
+import showroomz.global.privacy.PrivacyTarget;
 import showroomz.api.admin.thread.dto.AdminThreadDto.AwaitingState;
 import showroomz.api.admin.thread.dto.AdminThreadDto.ConfirmRequest;
 import jakarta.validation.Valid;
@@ -49,6 +59,8 @@ public class AdminThreadController implements AdminThreadControllerDocs {
 
     private final AdminThreadQueryService queries;
     private final AdminThreadCommandService commands;
+    private final AdminPairThreadQueryService pairThreads;
+    private final AdminThreadViewService threadViews;
 
     @Override
     @GetMapping("/v1/admin/connections/threads")
@@ -70,6 +82,7 @@ public class AdminThreadController implements AdminThreadControllerDocs {
     }
 
     @Override
+    @PrivacyAccess(value = PrivacyTarget.OPERATOR_CHANNEL, id = "threadId")
     @GetMapping("/v1/admin/threads/{threadId}/info")
     public ChannelInfo info(@PathVariable Long threadId) {
         return queries.info(threadId);
@@ -79,9 +92,10 @@ public class AdminThreadController implements AdminThreadControllerDocs {
     @GetMapping("/v1/admin/threads/{threadId}/messages")
     public MessageList messages(@PathVariable Long threadId,
                                 @RequestParam(required = false) Long cursor,
-                                @RequestParam(required = false) Integer size) {
+                                @RequestParam(required = false) Integer size,
+                                @AuthenticationPrincipal UserPrincipal principal) {
         int pageSize = (size == null || size <= 0) ? DEFAULT_MESSAGE_PAGE_SIZE : size;
-        return queries.messages(threadId, cursor, pageSize);
+        return queries.messages(threadId, operator(principal), cursor, pageSize);
     }
 
     @Override
@@ -142,6 +156,32 @@ public class AdminThreadController implements AdminThreadControllerDocs {
     public ResendNoticeResponse sendResendNotice(@PathVariable Long threadId, @PathVariable Long messageId,
                                                  @AuthenticationPrincipal UserPrincipal principal) {
         return commands.sendResendNotice(threadId, messageId, operator(principal));
+    }
+
+    // ------------------------------------------------------------------ 브랜드 · 인플루언서 스레드 찾기 · 열람(68 계획 AJ-48 · AJ-56)
+
+    @Override
+    @GetMapping("/v1/admin/pair-threads")
+    public PageResponse<PairThreadItem> pairThreads(@RequestParam(required = false) String keyword,
+                                                    @RequestParam(required = false) Long marketId,
+                                                    @RequestParam(required = false) Long creatorId,
+                                                    @ModelAttribute PagingRequest paging) {
+        return pairThreads.list(keyword, marketId, creatorId, paging);
+    }
+
+    @Override
+    @PostMapping("/v1/admin/threads/{threadId}/view-sessions")
+    public ResponseEntity<ViewSession> openView(@PathVariable Long threadId, @Valid @RequestBody ViewSessionRequest request,
+                                                @AuthenticationPrincipal UserPrincipal principal, HttpServletRequest http) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(threadViews.open(threadId, operator(principal), request.reason(), ClientUtils.getRemoteIP(http)));
+    }
+
+    @Override
+    @DeleteMapping("/v1/admin/threads/{threadId}/view-sessions")
+    public ResponseEntity<Void> closeView(@PathVariable Long threadId, @AuthenticationPrincipal UserPrincipal principal) {
+        threadViews.close(threadId, operator(principal));
+        return ResponseEntity.noContent().build();
     }
 
     private Long operator(UserPrincipal principal) {

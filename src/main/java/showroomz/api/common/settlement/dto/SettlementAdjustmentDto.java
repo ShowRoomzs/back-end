@@ -59,7 +59,7 @@ public final class SettlementAdjustmentDto {
 
     @Schema(name = "SettlementAdjustmentRequestResponse")
     public record RequestResponse(Long adjustmentId,
-                                  @Schema(description = "자동 개설된 3자 이슈 스레드 — 연결·소통 화면으로 이동") Long threadId,
+                                  @Schema(description = "자동 개설된 3자 이슈 — 연결·소통 화면으로 이동") Long threadId,
                                   Long proposalId,
                                   @Schema(description = "합의 기한 — 개설 + 10영업일 23:59:59 · 연장 없음") LocalDateTime deadlineAt) {
     }
@@ -95,7 +95,7 @@ public final class SettlementAdjustmentDto {
             @Schema(nullable = true) Long finalRewardAmount,
             LocalDateTime openedAt,
             LocalDateTime deadlineAt,
-            @Schema(description = "D-N — 종결 뒤 null", nullable = true) Integer remainingBusinessDays,
+            @Schema(description = "D-N — 종료 뒤 null", nullable = true) Integer remainingBusinessDays,
             @Schema(nullable = true) LocalDateTime closedAt,
             Permissions permissions,
             @Schema(description = "제안 — seq 오름차순 전량") List<ProposalView> proposals
@@ -123,7 +123,7 @@ public final class SettlementAdjustmentDto {
             long rewardAmount,
             @Schema(description = "원래 리워드 대비 — 양수 증액 · 음수 감액") long deltaAmount,
             @Schema(nullable = true) String reason,
-            @Schema(description = "PENDING · ACCEPTED · COUNTERED · CLOSED(응답 없이 종결 — 기한 만료 · 요청 철회) · REJECTED(「반대」 폐기 전 기록만)") String status,
+            @Schema(description = "PENDING · ACCEPTED · COUNTERED · CLOSED(응답 없이 종료 — 기한 만료 · 요청 철회) · REJECTED(「반대」 폐기 전 기록만)") String status,
             LocalDateTime proposedAt,
             @Schema(nullable = true) LocalDateTime respondedAt,
             @Schema(nullable = true) Long cardMessageId
@@ -133,7 +133,7 @@ public final class SettlementAdjustmentDto {
     @Schema(name = "SettlementAdjustmentPermissions",
             description = "버튼 권한 — 서버가 판정한다(FE 는 식을 들지 않는다). 응답은 [동의] · [다른 금액 제안] 두 가지다 — 「반대」는 폐기(2026-12-09)")
     public record Permissions(boolean canAccept, boolean canCounter,
-                              @Schema(description = "메시지 전송 — 종결이면 false") boolean canSend,
+                              @Schema(description = "메시지 전송 — 종료이면 false") boolean canSend,
                               @Schema(description = "[요청 철회] — 처음 요청한 쪽 ∧ 협의 중 ∧ 기한 전이면 언제든(2026-11-10 · 상대가 반대 · 수정 제안을 낸 뒤에도)")
                               boolean canWithdraw) {
     }

@@ -41,10 +41,10 @@ public record GroupBuyDetailResponse(
         @Schema(description = "인플루언서 콘텐츠 의무 — 항상") ContentDuty contentDuty,
         @Schema(description = "준비 게이트 3개 — PREPARING·READY에서만", nullable = true) Readiness readiness,
         @Schema(description = "공구 게시물 — 항상(미작성이면 status만 NOT_WRITTEN이고 나머지 null)") Post post,
-        @Schema(description = "판매 실적 — 진행중·중단 예정(LIVE) · 정산완료(SETTLED) · 중단(AT_SUSPENSION)에서만. "
-                + "준비중·준비완료·종료는 null이다. 판매 모듈이 없으면 항상 null — 0이 아니다", nullable = true)
+        @Schema(description = "판매 실적 — 판매 중·중단 예정(LIVE) · 정산 완료(SETTLED) · 중단(AT_SUSPENSION)에서만. "
+                + "준비 중·준비 완료·종료는 null이다. 판매 모듈이 없으면 항상 null — 0이 아니다", nullable = true)
         Sales sales,
-        @Schema(description = "주문 종결 건수 — 진행중·중단 예정·종료·정산완료·중단에서만. 판매 모듈이 없으면 null(0이 아니다). "
+        @Schema(description = "주문 완료 건수 — 판매 중·중단 예정·종료·정산 완료·중단에서만. 판매 모듈이 없으면 null(0이 아니다). "
                 + "0은 「정산해도 된다」는 뜻이라 모르는 값을 0으로 내리지 않는다", nullable = true)
         OrderClosure orderClosure,
         @Schema(description = "기간 연장 — 항상(요청이 없으면 요청 필드만 null, maxDays·requestCutoffAt은 항상 채워진다)")
@@ -54,11 +54,11 @@ public record GroupBuyDetailResponse(
         ActiveRequest activeRequest,
         @Schema(description = "가장 최근에 판정(승인·반려)된 요청 — B4b·B4h 반려 결과. 기간 만료로 소멸한 요청은 제외", nullable = true)
         LastDecision lastDecision,
-        @Schema(description = "직권 중단 — 진행 중 통지, 없으면 종결을 만든 통지, 없으면 가장 최근 통지. 통지 이력이 없으면 null",
+        @Schema(description = "운영팀 중단 — 진행 중 통지, 없으면 종료를 만든 통지, 없으면 가장 최근 통지. 통지 이력이 없으면 null",
                 nullable = true)
         AdminSuspension adminSuspension,
-        @Schema(description = "종결 정보 — 종결 4종(ENDED·SETTLED·SUSPENDED·TERMINATED)에서만", nullable = true) Closure closure,
-        @Schema(description = "종료 후 — 종결 4종(ENDED·SETTLED·SUSPENDED·TERMINATED)에서만", nullable = true) AfterEnd afterEnd,
+        @Schema(description = "종료 정보 — 종료 4종(ENDED·SETTLED·SUSPENDED·TERMINATED)에서만", nullable = true) Closure closure,
+        @Schema(description = "종료 후 — 종료 4종(ENDED·SETTLED·SUSPENDED·TERMINATED)에서만", nullable = true) AfterEnd afterEnd,
         @Schema(description = "버튼 노출 판정 — 항상") Permissions permissions,
         @Schema(description = "이력 — 최신순(발생 시각 내림차순)") List<HistoryEntry> history,
         @Schema(description = "목록 이웃 — 목록 조건(tab·keyword·sort)이 쿼리로 오지 않으면 둘 다 null. 실행 API 응답에서는 항상 둘 다 null")
@@ -78,17 +78,17 @@ public record GroupBuyDetailResponse(
             @Schema(description = "공구 상태 8종 — PREPARING · READY · IN_PROGRESS · SUSPENSION_SCHEDULED · ENDED · SETTLED · SUSPENDED · TERMINATED(해지 — 오픈 전 계약 해지)",
                     example = "IN_PROGRESS")
             GroupBuyStatus status,
-            @Schema(description = "상태 배지 문구", example = "진행중") String statusLabel,
+            @Schema(description = "상태 배지 문구", example = "판매 중") String statusLabel,
             @Schema(description = "상태 배지 색 — NEUTRAL · INFO · WARNING · SUCCESS · DANGER", example = "SUCCESS")
             GroupBuyTone statusTone,
             @Schema(description = "공구 생성 시각 = 계약 체결 시각") LocalDateTime createdAt,
             @Schema(description = "준비 게이트 3개가 모두 채워진 시각", nullable = true) LocalDateTime readyAt,
             @Schema(description = "스케줄러가 실제로 공구를 연 시각", nullable = true) LocalDateTime openedAt,
-            @Schema(description = "실제 종결 시각 — 기간 종료면 종료 예정 시각, 조기 마감·중단이면 판정 시각", nullable = true)
+            @Schema(description = "실제 종료 시각 — 기간 종료면 종료 예정 시각, 조기 마감·중단이면 판정 시각", nullable = true)
             LocalDateTime endedAt,
-            @Schema(description = "종결 유형 — COMPLETED(기간 종료) · EARLY_CLOSED(조기 마감) · SUSPENDED(중단)", nullable = true)
+            @Schema(description = "종료 유형 — COMPLETED(기간 종료) · EARLY_CLOSED(조기 마감) · SUSPENDED(중단)", nullable = true)
             GroupBuyCloseType closeType,
-            @Schema(description = "종결 유형 문구", example = "조기 마감", nullable = true) String closeTypeLabel
+            @Schema(description = "종료 유형 문구", example = "조기 마감", nullable = true) String closeTypeLabel
     ) {
     }
 
@@ -98,10 +98,10 @@ public record GroupBuyDetailResponse(
             @Schema(description = "현재 종료 예정 — 연장 수락이 반영된 값") LocalDateTime endAt,
             @Schema(description = "원래 종료 예정(계약) — B4d 「8일 → 15일」 병기의 원본") LocalDateTime originalEndAt,
             @Schema(description = "총 기간 일수(시작일~현재 종료일, 양끝 포함)", example = "8") int totalDays,
-            @Schema(description = "진행 N일차 — 시작 전이면 0, 종결 후에는 종결 시점까지", example = "3") int elapsedDays,
+            @Schema(description = "진행 N일차 — 시작 전이면 0, 종료 후에는 종료 시점까지", example = "3") int elapsedDays,
             @Schema(description = "시작까지 N일 — 시작 후면 null", nullable = true) Integer daysUntilStart,
-            @Schema(description = "종료까지 N일 — 판매 중(진행중·중단 예정)이고 종료 전일 때만", nullable = true) Integer daysUntilEnd,
-            @Schema(description = "시작 시각이 지났는데 아직 준비중 — 게이트가 채워지면 다음 tick에 바로 열린다(설계서 7-2 #2)")
+            @Schema(description = "종료까지 N일 — 판매 중(판매 중·중단 예정)이고 종료 전일 때만", nullable = true) Integer daysUntilEnd,
+            @Schema(description = "시작 시각이 지났는데 아직 준비 중 — 게이트가 채워지면 다음 tick에 바로 열린다(설계서 7-2 #2)")
             boolean startOverdue
     ) {
     }
@@ -119,7 +119,7 @@ public record GroupBuyDetailResponse(
             @Schema(description = "계약번호") String contractNumber,
             @Schema(description = "체결 시각") LocalDateTime concludedAt,
             @Schema(description = "체결 서명자 — 양측 중 나중에 서명한 쪽의 표시명(인플루언서는 쇼룸명, 브랜드는 브랜드명). "
-                    + "이력 맨 아래 「계약 체결완료 · concludedAt · 서명자」 줄은 FE 가 그린다. 서명 시각이 없으면 null",
+                    + "이력 맨 아래 「계약 성립 · concludedAt · 서명자」 줄은 FE 가 그린다. 서명 시각이 없으면 null",
                     example = "글로우 지민", nullable = true) String concludedSignerName
     ) {
     }
@@ -171,7 +171,7 @@ public record GroupBuyDetailResponse(
     ) {
     }
 
-    @Schema(description = "준비 게이트 — 3개가 모두 DONE이면 준비완료(READY)가 된다")
+    @Schema(description = "준비 게이트 — 3개가 모두 DONE이면 준비 완료(READY)가 된다")
     public record Readiness(@Schema(description = "① 물량 확인 · ② 게시물 제출 · ③ 오픈 승인 순서로 항상 3개") List<Gate> gates) {
     }
 
@@ -196,14 +196,14 @@ public record GroupBuyDetailResponse(
             @Schema(description = "게시물 상태 8종 — NOT_WRITTEN · WRITING · PENDING_APPROVAL · REJECTED · SCHEDULED · EXPOSED · EXPOSURE_SUSPENDED(노출 중지) · CLOSED",
                     example = "EXPOSED")
             GroupBuyPostStatus status,
-            @Schema(description = "게시물 상태 배지 문구", example = "노출중") String statusLabel,
+            @Schema(description = "게시물 상태 배지 문구", example = "게시 중") String statusLabel,
             @Schema(description = "게시물 상태 배지 색") GroupBuyTone statusTone,
             @Schema(description = "게시물 제목", nullable = true) String title,
             @Schema(description = "게시물 본문", nullable = true) String content,
             @Schema(description = "심사 제출 시각", nullable = true) LocalDateTime submittedAt,
             @Schema(description = "노출 시작 — 공구 오픈 시각", nullable = true) LocalDateTime openedAt,
-            @Schema(description = "노출 종료 — 공구 종결 시각(종결 4종에서만)", nullable = true) LocalDateTime closedAt,
-            @Schema(description = "노출 종료 사유 — 공구 종결 유형(종결 4종에서만)", nullable = true) GroupBuyCloseType closeReason,
+            @Schema(description = "노출 종료 — 공구 종료 시각(종료 4종에서만)", nullable = true) LocalDateTime closedAt,
+            @Schema(description = "노출 종료 사유 — 공구 종료 유형(종료 4종에서만)", nullable = true) GroupBuyCloseType closeReason,
             @Schema(description = "운영자 오픈 반려 사유 — 반려 기록이 있을 때", nullable = true) Reason rejectReason,
             @Schema(description = "운영자 오픈 반려 시각 — rejectReason이 있을 때만(재제출해도 마지막 반려 시각이 남는다)", nullable = true)
             LocalDateTime rejectedAt,
@@ -220,7 +220,7 @@ public record GroupBuyDetailResponse(
     }
 
     public record Sales(
-            @Schema(description = "LIVE(실시간 · 진행중/중단 예정) · SETTLED(정산 확정 실적) · AT_SUSPENSION(중단 시점 실적)") SalesBasis basis,
+            @Schema(description = "LIVE(실시간 · 판매 중/중단 예정) · SETTLED(정산 확정 실적) · AT_SUSPENSION(중단 시점 실적)") SalesBasis basis,
             @Schema(description = "주문 건수(취소·반품 반영)") int orderCount,
             @Schema(description = "판매 금액(원)") long amount,
             @Schema(description = "예상 리워드 합계(원) — Σ ⌊주문 단가(공구가 + 옵션가) × 리워드율⌋ × 수량. 정산과 같은 계산") long rewardAmount,
@@ -236,15 +236,15 @@ public record GroupBuyDetailResponse(
     ) {
     }
 
-    @Schema(description = "주문 종결 건수(하위주문 단위) — 종결 = 구매확정 + 환불. 경로별 내역은 판매 모듈(주문 관리)이 판정한 값을 그대로 싣는다")
+    @Schema(description = "주문 완료 건수(하위주문 단위) — 종료 = 구매확정 + 환불. 경로별 내역은 판매 모듈(주문 관리)이 판정한 값을 그대로 싣는다")
     public record OrderClosure(
             @Schema(description = "전체 주문 건수", example = "312") int totalCount,
-            @Schema(description = "종결된 주문 건수", example = "312") int closedCount,
-            @Schema(description = "미종결 주문 건수 — 0이어야 정산할 수 있다", example = "0") int unclosedCount,
-            @Schema(description = "종결 중 구매확정 — B6 「확정 310」 · 「구매확정 310/312」. 판매 모듈이 모르면 null",
+            @Schema(description = "종료된 주문 건수", example = "312") int closedCount,
+            @Schema(description = "남은 주문 건수 — 0이어야 정산할 수 있다", example = "0") int unclosedCount,
+            @Schema(description = "종료 중 구매확정 — B6 「확정 310」 · 「구매확정 310/312」. 판매 모듈이 모르면 null",
                     example = "310", nullable = true)
             Integer purchaseConfirmedCount,
-            @Schema(description = "종결 중 환불(결제 후 취소) — B6 「환불 2」. 판매 모듈이 모르면 null", example = "2", nullable = true)
+            @Schema(description = "종료 중 환불(결제 후 취소) — B6 「환불 2」. 판매 모듈이 모르면 null", example = "2", nullable = true)
             Integer refundedCount
     ) {
     }
@@ -252,7 +252,7 @@ public record GroupBuyDetailResponse(
     @Schema(description = "기간 연장 — 요청이 없으면 status 이하 요청 필드가 null이다. maxDays·requestCutoffAt은 C1 즉시 계산용으로 항상 채워진다")
     public record Extension(
             @Schema(description = "PENDING(응답 대기) · ACCEPTED(수락 — 종료일 변경됨) · REJECTED(인플루언서 거절) · "
-                    + "EXPIRED(종료 시각까지 무응답 — 변경 없이 종결)", nullable = true)
+                    + "EXPIRED(종료 시각까지 무응답 — 변경 없이 종료)", nullable = true)
             ExtensionRequestStatus status,
             @Schema(description = "요청한 연장 일수", example = "7", nullable = true) Integer days,
             @Schema(description = "요청 사유", nullable = true) String reason,
@@ -293,11 +293,11 @@ public record GroupBuyDetailResponse(
     ) {
     }
 
-    @Schema(description = "운영자 직권 중단 — NOTICE(사전 통지 → 소명 → 집행/철회) 또는 EMERGENCY(긴급 즉시 집행)")
+    @Schema(description = "운영자 중단 — NOTICE(예고 → 의견 → 집행/철회) 또는 EMERGENCY(긴급 즉시 집행)")
     public record AdminSuspension(
-            @Schema(description = "직권 중단 id") Long adminSuspensionId,
-            @Schema(description = "NOTICE(사전 통지 · 제17조①②) · EMERGENCY(긴급 즉시 중단 · 제17조③)") AdminSuspensionKind kind,
-            @Schema(description = "NOTICED(통지 중 — 중단 예정) · WITHDRAWN(철회 — 진행중 복귀) · EXECUTED(집행 — 중단) · "
+            @Schema(description = "운영팀 중단 id") Long adminSuspensionId,
+            @Schema(description = "NOTICE(예고 · 제17조①②) · EMERGENCY(긴급 즉시 중단 · 제17조③)") AdminSuspensionKind kind,
+            @Schema(description = "NOTICED(통지 중 — 중단 예정) · WITHDRAWN(철회 — 판매 중 복귀) · EXECUTED(집행 — 중단) · "
                     + "LAPSED(집행 전 기간 종료로 소멸) · SUPERSEDED(통지 중 긴급 집행으로 대체)")
             AdminSuspensionStatus status,
             @Schema(description = "NOTICE: 제17조① 호수 — ART17_1_LAW(법령 위반) · ART17_2_IP_DEFECT(지식재산권 침해·중대 하자) · "
@@ -308,18 +308,18 @@ public record GroupBuyDetailResponse(
             EmergencySuspensionReason emergencyReason,
             @Schema(description = "운영자가 쓴 상세 사유 — B4i · B7a 「상세 사유」") String noticeBody,
             @Schema(description = "통지 시각") LocalDateTime noticedAt,
-            @Schema(description = "집행 예정 일시 — NOTICE만", nullable = true) LocalDateTime executeScheduledAt,
-            @Schema(description = "소명 기한 — NOTICE만. 이 시각까지 소명을 제출할 수 있다", nullable = true) LocalDateTime appealDeadlineAt,
+            @Schema(description = "중단 예정 일시 — NOTICE만", nullable = true) LocalDateTime executeScheduledAt,
+            @Schema(description = "의견 제출 기한 — NOTICE만. 이 시각까지 의견을 제출할 수 있다", nullable = true) LocalDateTime appealDeadlineAt,
             @Schema(description = "철회 시각", nullable = true) LocalDateTime withdrawnAt,
             @Schema(description = "철회 사유 — 운영자가 브랜드에 전달하는 글", nullable = true) String withdrawReason,
             @Schema(description = "집행 시각", nullable = true) LocalDateTime executedAt,
-            @Schema(description = "집행 사유 — 운영자가 양쪽에 전달하는 글(사전 통지 집행만)", nullable = true) String executionNote,
-            @Schema(description = "제출한 소명 — 미제출이면 null", nullable = true) Appeal appeal
+            @Schema(description = "집행 사유 — 운영자가 양쪽에 전달하는 글(예고 집행만)", nullable = true) String executionNote,
+            @Schema(description = "제출한 의견 — 미제출이면 null", nullable = true) Appeal appeal
     ) {
     }
 
     public record Appeal(
-            @Schema(description = "소명 내용") String content,
+            @Schema(description = "의견 내용") String content,
             @Schema(description = "제출 시각") LocalDateTime submittedAt,
             @Schema(description = "업로드가 확인된 증빙 첨부 — 다운로드 URL은 싣지 않는다") List<AppealAttachment> attachments
     ) {
@@ -334,11 +334,11 @@ public record GroupBuyDetailResponse(
     }
 
     public record Closure(
-            @Schema(description = "종결 유형 — COMPLETED(기간 종료) · EARLY_CLOSED(조기 마감) · SUSPENDED(중단)") GroupBuyCloseType closeType,
-            @Schema(description = "실제 종결 시각") LocalDateTime endedAt,
-            @Schema(description = "REQUEST(요청 승인) · ADMIN_NOTICE(사전 통지 집행) · ADMIN_EMERGENCY(긴급) — 기간 완주는 null",
+            @Schema(description = "종료 유형 — COMPLETED(기간 종료) · EARLY_CLOSED(조기 마감) · SUSPENDED(중단)") GroupBuyCloseType closeType,
+            @Schema(description = "실제 종료 시각") LocalDateTime endedAt,
+            @Schema(description = "REQUEST(요청 승인) · ADMIN_NOTICE(예고 집행) · ADMIN_EMERGENCY(긴급) — 기간 완주는 null",
                     nullable = true) ClosureSource source,
-            @Schema(description = "종결을 만든 요청 — B7 「내 요청 사유」. source = REQUEST일 때만", nullable = true) Requester requester,
+            @Schema(description = "종료를 만든 요청 — B7 「내 요청 사유」. source = REQUEST일 때만", nullable = true) Requester requester,
             @Schema(description = "운영자 승인 사유 — source = REQUEST일 때만", nullable = true) String decisionReason
     ) {
     }
@@ -372,9 +372,9 @@ public record GroupBuyDetailResponse(
             @Schema(description = "확인 기한 — 종료 시각 + 설정 일수(기본 3일). 자동 이행이 꺼져 있는 동안은 표시값이다", nullable = true) LocalDateTime dueAt,
             @Schema(description = "기한까지 답하지 않으면 이행으로 처리되는가 — 현재 false. false면 「놔두면 이행」 문구를 쓰면 안 된다")
             boolean autoConfirmOnTimeout,
-            @Schema(description = "정산 보류 — 미이행이 있고 양측 합의 종결 전") boolean onHold,
+            @Schema(description = "정산 보류 — 미이행이 있고 양측 합의 종료 전") boolean onHold,
             @Schema(description = "미이행 3자 스레드", nullable = true) Long threadId,
-            @Schema(description = "미이행 합의 종결 시각 — 보류 해제", nullable = true) LocalDateTime resolvedAt
+            @Schema(description = "미이행 합의 종료 시각 — 보류 해제", nullable = true) LocalDateTime resolvedAt
     ) {
     }
 
@@ -382,7 +382,7 @@ public record GroupBuyDetailResponse(
             @Schema(description = "FULFILLED(이행) · UNFULFILLED(미이행)") FulfillmentResult result,
             @Schema(description = "미이행 사유 — UNFULFILLED일 때만", nullable = true) String reason,
             @Schema(description = "확인 시각") LocalDateTime checkedAt,
-            @Schema(description = "기한 경과 자동 이행 여부") boolean auto
+            @Schema(description = "기한 지남 자동 이행 여부") boolean auto
     ) {
     }
 
@@ -391,7 +391,7 @@ public record GroupBuyDetailResponse(
             @Schema(description = "CONTENT_FULFILLMENT · TERMS_INTERPRETATION · SETTLEMENT_AMOUNT · ETC") GroupBuyIssueType type,
             @Schema(description = "개설 측 — SELLER(브랜드) · CREATOR(인플루언서) · ADMIN(운영자)") GroupBuyActorType openerType,
             @Schema(description = "개설 시각") LocalDateTime openedAt,
-            @Schema(description = "이슈 스레드 id", nullable = true) Long threadId,
+            @Schema(description = "이슈 id", nullable = true) Long threadId,
             @Schema(description = "답변 대기 — 스레드의 마지막 글을 개설 측이 썼으면 true(B5e 「답변 대기」). "
                     + "스레드나 글이 없으면 null", nullable = true)
             Boolean awaitingReply
@@ -410,13 +410,13 @@ public record GroupBuyDetailResponse(
             boolean canRequestExtension,
             @Schema(description = "[조기 마감 요청] — IN_PROGRESS ∧ 요청 차단 아님") boolean canRequestEarlyClose,
             @Schema(description = "[공구 중단 요청] — IN_PROGRESS ∧ 요청 차단 아님(1021 기-05 — 오픈 전은 해지 요청)") boolean canRequestSuspension,
-            @Schema(description = "[소명 제출] — SUSPENSION_SCHEDULED ∧ 통지 중 ∧ 미제출 ∧ 소명 기한 이내") boolean canSubmitAppeal,
+            @Schema(description = "[의견 제출] — SUSPENSION_SCHEDULED ∧ 통지 중 ∧ 미제출 ∧ 의견 제출 기한 이내") boolean canSubmitAppeal,
             @Schema(description = "**폐기(2026-10-06) — 항상 false.** 이슈는 정산 조정 요청(정산 상세)으로만 열린다", deprecated = true) boolean canOpenIssue,
             @Schema(description = "[이행 확인] — **폐기(2026-10-06) · 항상 false**", deprecated = true) boolean canCheckFulfillment,
             @Schema(description = "[스레드 열기] — 인플루언서와 PAIR 스레드가 있음(counterparty.pairThreadId != null)") boolean canOpenPairThread,
-            @Schema(description = "[해지 요청](B3 · C4 · 1021 기-05) — 준비중 · 준비완료 ∧ 계약 해지 요청 없음 ∧ 공구 변경 요청 검토 중 아님. "
+            @Schema(description = "[해지 요청](B3 · C4 · 1021 기-05) — 준비 중 · 준비 완료 ∧ 계약 해지 요청 없음 ∧ 공구 변경 요청 검토 중 아님. "
                     + "실행은 계약 API `POST /v1/seller/contracts/{contractId}/termination-request`") boolean canRequestTermination,
-            @Schema(description = "계정 이용 정지로 막힌 버튼의 안내 — 정지 중이면 `canRequestExtension` 이 false 이고 이 문구를 함께 보인다"
+            @Schema(description = "이용 정지로 막힌 버튼의 안내 — 정지 중이면 `canRequestExtension` 이 false 이고 이 문구를 함께 보인다"
                     + "(조기 마감 · 중단 요청은 정지 중에도 된다 · 58 계획 3-2). 정지가 아니면 null", nullable = true)
             String suspensionBlockedMessage
     ) {

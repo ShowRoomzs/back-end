@@ -14,8 +14,8 @@ import showroomz.domain.inquiry.type.InquiryStatus;
 public enum SellerInquiryStatusFilter {
 
     ALL("전체", null, null),
-    WAITING("답변대기", InquiryStatus.WAITING, InquiryExposureStatus.NORMAL),
-    ANSWERED("답변완료", InquiryStatus.ANSWERED, InquiryExposureStatus.NORMAL),
+    WAITING("답변 대기", InquiryStatus.WAITING, InquiryExposureStatus.NORMAL),
+    ANSWERED("답변 완료", InquiryStatus.ANSWERED, InquiryExposureStatus.NORMAL),
     DELETE_REQUESTED("삭제 요청", null, InquiryExposureStatus.DELETE_REQUESTED),
     DELETED("삭제", null, InquiryExposureStatus.DELETED);
 

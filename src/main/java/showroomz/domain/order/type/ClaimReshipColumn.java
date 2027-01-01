@@ -14,7 +14,7 @@ public enum ClaimReshipColumn {
     CLAIM_NUMBER("접수번호", true),
     /** 같은 박스로 회수한 신청끼리 같은 값(대표 접수번호) — 함께 다시 보낼 건을 알아보게 한다(1220 수정계획 4-3). */
     BUNDLE("묶음", true),
-    RECIPIENT("수취인", true),
+    RECIPIENT("받는 사람", true),
     PHONE("연락처", true),
     ZIP_CODE("우편번호", true),
     ADDRESS("주소", true),

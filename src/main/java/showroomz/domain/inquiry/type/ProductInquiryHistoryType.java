@@ -13,7 +13,7 @@ public enum ProductInquiryHistoryType {
     ANSWER_MODIFIED("답변 수정", InquiryActorType.BRAND),
     DELETE_REQUESTED("문의 삭제 요청", InquiryActorType.BRAND),
     DELETE_REJECTED("삭제 요청 반려 · 결과 알림 수신", InquiryActorType.OPERATOR),
-    DELETE_EXECUTED("문의 삭제 집행", InquiryActorType.OPERATOR);
+    DELETE_EXECUTED("문의 삭제", InquiryActorType.OPERATOR);
 
     private final String description;
     private final InquiryActorType actorType;

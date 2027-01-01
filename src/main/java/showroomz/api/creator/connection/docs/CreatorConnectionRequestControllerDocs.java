@@ -34,7 +34,7 @@ public interface CreatorConnectionRequestControllerDocs {
     ResponseEntity<ReceivedConnectionRequestDetail> detail(Long requestId);
 
     @Operation(summary = "요청 수락(S12b ~ S12d)",
-            description = "연결되고 대화방이 열린다(첫 카드 「연결 요청 수락」). 기본은 연결만 — `acceptProposal=true` 면 붙어 온 제안서도 함께 수락한다.\n\n"
+            description = "연결되고 스레드가 열린다(첫 카드 「연결 요청 수락」). 기본은 연결만 — `acceptProposal=true` 면 붙어 온 제안서도 함께 수락한다.\n\n"
                     + "- 회신 기한 지남 → 409 `CONNECTION_REQUEST_EXPIRED` · 이미 처리됨 → 409 `CONNECTION_REQUEST_NOT_PENDING` · 취소됨 → 410\n"
                     + "- 정지 · 탈퇴 심사 중 → 409 · 상대 브랜드 정지 → 409 `BRAND_COUNTERPARTY_SUSPENDED`\n\n**권한:** CREATOR")
     ResponseEntity<ConnectionRequestAcceptResponse> accept(Long requestId, ConnectionRequestAcceptRequest request);
@@ -44,7 +44,7 @@ public interface CreatorConnectionRequestControllerDocs {
     @ApiResponses({@ApiResponse(responseCode = "204", description = "거절함")})
     ResponseEntity<Void> reject(Long requestId);
 
-    @Operation(summary = "첨부 내려받기",
+    @Operation(summary = "첨부 다운로드",
             description = "나에게 온 · 취소되지 않은 요청의 첨부만. 5분짜리 URL.\n\n**권한:** CREATOR")
     ResponseEntity<AttachmentDownloadResponse> download(Long attachmentId);
 }

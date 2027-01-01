@@ -23,8 +23,8 @@ public record MemberAccountStatusResponse(
             @Schema(description = "운영자가 입력한 상세 사유 — 있을 때만 배너 [자세히]로 펼친다", nullable = true) String reasonDetail,
             @Schema(example = "2026-10-08T14:20:00") LocalDateTime suspendedAt,
             @Schema(description = "지급 정지 사유인가 — true 면 배너에 정산 줄(정지가 풀리면 다음 영업일 지급)을 붙인다") boolean payoutHeld,
-            @Schema(description = "운영팀 채널 스레드 id — [운영팀에 소명하기] 목적지", nullable = true) Long operatorChannelThreadId,
-            @Schema(description = "그 채널의 「계정 이용 정지」 시스템 카드 message id — 스크롤 위치", nullable = true) Long suspendCardMessageId,
+            @Schema(description = "운영팀 채널 스레드 id — [운영팀에 이의 신청하기] 목적지", nullable = true) Long operatorChannelThreadId,
+            @Schema(description = "그 채널의 「이용 정지」 시스템 카드 message id — 스크롤 위치", nullable = true) Long suspendCardMessageId,
             @Schema(description = "정지 기간 · 이의 신청 기한(1021 기-02)") Term term
     ) {
     }

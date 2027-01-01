@@ -22,6 +22,10 @@ public enum MessageRefType {
     CONNECTION_REQUEST,
     /** 상품 1건 — 다시 진열 결과 카드(68 계획 AJ-58). */
     PRODUCT,
+    /** 브랜드 확인 요청 1건 — 「소비자 문의 확인」 카드(68 계획 AK-44). 답했는지를 이 행에서 읽는다. */
+    INQUIRY_BRAND_CHECK,
+    /** 전체 메시지 1건 — 「공지」 카드의 제목 · 내용(68 계획 AJ-52). */
+    OPERATOR_BROADCAST,
     /** 보낸 제안 1건 — 제안서 카드 · 회색 한 줄(61 설계서 5-6). */
     PROPOSAL_SEND
 }

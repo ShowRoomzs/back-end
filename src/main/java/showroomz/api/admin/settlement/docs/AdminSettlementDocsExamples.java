@@ -347,7 +347,7 @@ final class AdminSettlementDocsExamples {
                 {"eventType": "AUTO_CONFIRMED", "label": "자동 확정", "actorType": "SYSTEM", "actorLabel": "시스템",
                  "detail": "자동 확정 10.06 + 3영업일 · 10.09 한글날 제외", "occurredAt": "2026-10-06T00:00:00"},
                 {"eventType": "CREATED", "label": "정산 생성 · 금액 공개", "actorType": "SYSTEM", "actorLabel": "시스템",
-                 "detail": "공구 종료 · 주문 142건 종결 · 금액 공개 · 확인 기간 10.05 23:59까지", "occurredAt": "2026-09-30T14:00:00"}
+                 "detail": "공구 종료 · 주문 142건 종료 · 금액 공개 · 확인 기간 10.05 23:59까지", "occurredAt": "2026-09-30T14:00:00"}
             """;
 
     private static final String HISTORY_OPEN = """
@@ -478,7 +478,7 @@ final class AdminSettlementDocsExamples {
                 {"eventType": "ADJUSTMENT_REQUESTED", "label": "정산 조정 요청", "actorType": "SELLER", "actorLabel": "데일리랩",
                  "detail": "조정 요청 접수 · 전액 보류", "occurredAt": "2026-10-05T15:20:00"},
                 {"eventType": "CREATED", "label": "정산 생성 · 금액 공개", "actorType": "SYSTEM", "actorLabel": "시스템",
-                 "detail": "공구 종료 · 주문 68건 종결 · 금액 공개 · 확인 기간 10.06 23:59까지", "occurredAt": "2026-10-01T10:00:00"}
+                 "detail": "공구 종료 · 주문 68건 종료 · 금액 공개 · 확인 기간 10.06 23:59까지", "occurredAt": "2026-10-01T10:00:00"}
               ]
             }
             """;
@@ -691,7 +691,7 @@ final class AdminSettlementDocsExamples {
                 {"eventType": "AUTO_CONFIRMED", "label": "자동 확정", "actorType": "SYSTEM", "actorLabel": "시스템",
                  "detail": "자동 확정 10.03 + 3영업일", "occurredAt": "2026-10-03T00:00:00"},
                 {"eventType": "CREATED", "label": "정산 생성 · 금액 공개", "actorType": "SYSTEM", "actorLabel": "시스템",
-                 "detail": "공구 종료 · 주문 39건 종결 · 금액 공개 · 확인 기간 10.02 23:59까지", "occurredAt": "2026-09-29T14:00:00"}
+                 "detail": "공구 종료 · 주문 39건 종료 · 금액 공개 · 확인 기간 10.02 23:59까지", "occurredAt": "2026-09-29T14:00:00"}
             """;
 
     static final String DETAIL_PAYOUT_FAILED = C_TOP_FAILED + C_BODY + C_PAYOUTS_FAILED + C_MID + C_RAIL_FAILED
@@ -912,7 +912,7 @@ final class AdminSettlementDocsExamples {
                 {"eventType": "AUTO_CONFIRMED", "label": "자동 확정", "actorType": "SYSTEM", "actorLabel": "시스템",
                  "detail": "자동 확정 10.03 + 3영업일", "occurredAt": "2026-10-03T00:00:00"},
                 {"eventType": "CREATED", "label": "정산 생성 · 금액 공개", "actorType": "SYSTEM", "actorLabel": "시스템",
-                 "detail": "공구 종료 · 주문 138건 종결 · 금액 공개 · 확인 기간 10.02 23:59까지", "occurredAt": "2026-09-29T15:00:00"}
+                 "detail": "공구 종료 · 주문 138건 종료 · 금액 공개 · 확인 기간 10.02 23:59까지", "occurredAt": "2026-09-29T15:00:00"}
             """;
 
     static final String DETAIL_INVOICE_SUBMITTED = E_HEAD + E_CREATOR_BLOCKED + E_PAYOUTS_TAIL + E_INVOICE_SUBMITTED
@@ -1002,7 +1002,7 @@ final class AdminSettlementDocsExamples {
             """;
 
     static final String ERR_STATEMENT_NOT_READY = """
-            {"code": "SETTLEMENT_STATEMENT_NOT_READY", "message": "정산이 확정된 뒤에 명세를 내려받을 수 있습니다."}
+            {"code": "SETTLEMENT_STATEMENT_NOT_READY", "message": "정산이 확정된 뒤에 명세를 다운로드할 수 있습니다."}
             """;
 
     static final String ERR_ACCOUNT_MISSING = """

@@ -496,14 +496,14 @@ class AdminConsumerDetailIntegrationTest extends IntegrationTestSupport {
         assertThat(byOrder.get(exchanged.getId()).path("claim").path("label").asText()).isEqualTo("교환완료");
         JsonNode latest = byOrder.get(twice.getId()).path("claim");
         assertThat(latest.path("status").asText()).isEqualTo("REQUESTED");
-        assertThat(latest.path("label").asText()).isEqualTo("반품 진행중");
+        assertThat(latest.path("label").asText()).isEqualTo("반품 진행 중");
         assertThat(latest.path("count").asInt()).isEqualTo(2);
         assertThat(latest.path("claimNumber").asText()).isEqualTo("CLM-" + latest.path("claimId").asLong());
 
         // 주문 목록도 같은 행이다
         JsonNode listed = json(mockMvc.perform(get("/v1/admin/orders").param("userId", String.valueOf(hong.getId()))
                 .header(HttpHeaders.AUTHORIZATION, adminToken)).andExpect(status().isOk())).path("content");
-        assertThat(listed.findValuesAsText("label")).containsExactlyInAnyOrder("반품완료", "교환완료", "반품 진행중");
+        assertThat(listed.findValuesAsText("label")).containsExactlyInAnyOrder("반품완료", "교환완료", "반품 진행 중");
     }
 
     @Test
@@ -536,7 +536,7 @@ class AdminConsumerDetailIntegrationTest extends IntegrationTestSupport {
         assertThat(content.get(1).path("inquiryId").asLong()).isEqualTo(newOne.getId());
         assertThat(content.get(1).path("inquiryNumber").asText()).startsWith("INQ-");
         assertThat(content.get(1).path("typeLabel").asText()).isEqualTo(CsCategory.CANCEL_EXCHANGE_RETURN.getDescription());
-        assertThat(content.get(1).path("statusLabel").asText()).isEqualTo("답변완료");
+        assertThat(content.get(1).path("statusLabel").asText()).isEqualTo("답변 완료");
         assertThat(content.get(2).path("inquiryId").asLong()).isEqualTo(oldProduct.getId());
         assertThat(content.get(3).path("inquiryId").asLong()).isEqualTo(oldOne.getId());
         // 두 문의는 id 공간이 따로라 (구분, id) 쌍으로 본다 — 삭제 집행된 상품 문의는 빠진다

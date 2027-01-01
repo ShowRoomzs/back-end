@@ -110,7 +110,7 @@ class AdminHomeIntegrationTest extends SettlementTestSupport {
         assertThat(first.get("urgency").asText()).isEqualTo("FAILED");
         assertThat(first.get("queue").asText()).isEqualTo("REFUND_FAILED");
         assertThat(first.get("detail").asText()).startsWith("이미 취소된 결제");
-        assertThat(first.get("ageText").asText()).isEqualTo("3시간 경과");
+        assertThat(first.get("ageText").asText()).isEqualTo("3시간 지남");
 
         List<String> inquiryRows = new ArrayList<>();
         todo.get("rows").forEach(r -> {
@@ -121,7 +121,7 @@ class AdminHomeIntegrationTest extends SettlementTestSupport {
         assertThat(inquiryRows).containsExactly("OVERDUE:1", "DUE_SOON:1");
         JsonNode openReview = rowOf(todo, "OPEN_REVIEW");
         assertThat(openReview.get("urgency").asText()).isEqualTo("OVERDUE");
-        assertThat(openReview.get("badge").asText()).isEqualTo("기한 초과");
+        assertThat(openReview.get("badge").asText()).isEqualTo("기한 지남");
         assertThat(openReview.at("/target/id").asLong()).isEqualTo(review.getId());
         assertThat(todo.get("overdue").asLong()).isEqualTo(2);
     }
@@ -201,11 +201,11 @@ class AdminHomeIntegrationTest extends SettlementTestSupport {
         assertThat(termination.get("menu").asText()).isEqualTo("CONTRACTS");
         assertThat(termination.get("title").asText()).isEqualTo("해지 요청 검토");
         assertThat(termination.get("count").asLong()).isEqualTo(1);
-        assertThat(termination.get("ageText").asText()).isEqualTo("20분 경과");
+        assertThat(termination.get("ageText").asText()).isEqualTo("20분 지남");
         assertThat(termination.at("/target/type").asText()).isEqualTo("QUEUE");
         assertThat(termination.at("/target/filter").asText()).isEqualTo("/contracts?queue=TERMINATION");
         JsonNode review = rowOf(todo, "CONTRACT_REVIEW");
-        assertThat(review.get("ageText").asText()).isEqualTo("30분 경과");
+        assertThat(review.get("ageText").asText()).isEqualTo("30분 지남");
         assertThat(review.at("/target/filter").asText()).isEqualTo("/contracts?queue=REVIEW");
         assertThat(todo.get("total").asLong()).isEqualTo(totalBefore + 2);
 

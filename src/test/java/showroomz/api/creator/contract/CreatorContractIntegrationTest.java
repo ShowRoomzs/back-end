@@ -375,7 +375,7 @@ class CreatorContractIntegrationTest extends CreatorContractTestSupport {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("DECLINED"))
                 .andExpect(jsonPath("$.closure.actorType").value("CREATOR"))
-                .andExpect(jsonPath("$.closure.reasonLabel").value("조건 재협의 필요"))
+                .andExpect(jsonPath("$.closure.reasonLabel").value("조건 다시 협의"))
                 .andExpect(jsonPath("$.closure.memo").value("리워드율을 조금 더 논의하고 싶습니다."))
                 .andExpect(jsonPath("$.payout").doesNotExist())
                 .andExpect(jsonPath("$.permissions.canDecline").value(false));

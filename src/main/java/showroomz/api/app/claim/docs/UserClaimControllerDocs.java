@@ -38,15 +38,15 @@ public interface UserClaimControllerDocs {
                       금액은 `unitPrice × 수량` 이다 — 배송비는 수량과 무관하다
                     - `reasons[]` — `feeBearer` 가 `CONSUMER` 면 배송비가 발생하고 `SELLER` 면 0원. 회수는 둘 다 착불이다.
                       `detailRequired` 면 상세 내용 필수, `photoAllowed` 면 사진 블록을 연다.
-                      반품 폼에만 `OTHER`(기타 · 직접 입력)가 있다 — 소비자 귀책(배송비 차감)이고 상세 내용이 필수다.
-                      검수에서 브랜드 귀책으로 인정되면 차감액이 환불에 돌아온다
-                    - `fees.consumerFault` — 고객 귀책일 때의 배송비 합계. **반품**은 환불액에서 빼는 반품 배송비(`fees.returnFee` · 3,000원
+                      반품 폼에만 `OTHER`(기타 · 직접 입력)가 있다 — 소비자 책임(배송비 차감)이고 상세 내용이 필수다.
+                      검수에서 브랜드 책임으로 인정되면 차감액이 환불에 돌아온다
+                    - `fees.consumerFault` — 고객 책임일 때의 배송비 합계. **반품**은 환불액에서 빼는 반품 배송비(`fees.returnFee` · 3,000원
                       고정)와 최초 배송비(무료배송으로 받은 주문만 · `fees.deductionRule`), **교환**은 요청할 때 결제하는 교환 배송비(6,000원
                       고정 · 왕복)다. 제주 · 도서산간은 추가비가 반품 1회 · 교환 2회 더해진다. 결제할 때 주문에 저장한 금액이라 그 뒤 바뀌지 않는다
                     - `fees.fullReturnShippingRefund` — 배송비를 내고 받은 주문의 상품을 전부 반품하면 함께 돌려주는 최초 배송비
-                    - **고정 금액 도입 전에 결제한 주문은 종전 규칙 그대로 내려간다** — `returnFee` 0 · 교환은 재발송 편도 · 고객 귀책 선불.
+                    - **고정 금액 도입 전에 결제한 주문은 종전 규칙 그대로 내려간다** — `returnFee` 0 · 교환은 재발송 편도 · 고객 책임 선불.
                       앱은 값과 `courierPayment` 만 보고 그리면 된다
-                    - `paymentMethods`(교환 폼만) — 지금 열려 있는 결제수단. 주문서(C9)와 같은 목록이다. 고객 귀책 교환의
+                    - `paymentMethods`(교환 폼만) — 지금 열려 있는 결제수단. 주문서(C9)와 같은 목록이다. 고객 책임 교환의
                       교환 배송비를 결제할 때 여기서 고른 값을 요청의 `payment` 로 보낸다. 반품 폼은 null
                     - `returnTo` — 브랜드 반품 수취 주소(원문). 송장에 적는 값이다
                     - 회수는 사유와 상관없이 **받았던 택배사로 착불 발송**이다 — `receivedCarrier`(받았던 택배사) · `courierPayment`(안내용).
@@ -76,22 +76,22 @@ public interface UserClaimControllerDocs {
                     접수되면 브랜드 수락 없이 바로 진행된다 — 응답의 `claimIds` 중 하나로 상세를 열어 접수 화면을 그린다.
 
                     **교환(`type=EXCHANGE`)**
-                    - 항목마다 `exchangeVariantId`(폼의 `exchangeOptions` 중 하나)가 필수다. 고객 귀책 사유인데 받은 옵션과
+                    - 항목마다 `exchangeVariantId`(폼의 `exchangeOptions` 중 하나)가 필수다. 고객 책임 사유인데 받은 옵션과
                       같은 옵션을 고르면 400 `CLAIM_EXCHANGE_SAME_OPTION`
                     - 교환할 옵션의 재고는 **요청하는 순간 잡는다** — 없으면 409 `CLAIM_EXCHANGE_OUT_OF_STOCK`
-                    - **고객 귀책 교환은 교환 배송비를 결제해야 접수된다.** `payment`(결제 수단)가 필수이고, 응답의
+                    - **고객 책임 교환은 교환 배송비를 결제해야 접수된다.** `payment`(결제 수단)가 필수이고, 응답의
                       `status` 가 `PAYMENT_PENDING`, `payment` 에 결제창 파라미터가 온다. 결제창을 닫으면
                       `POST /payments/{paymentId}/complete` 를 부른다. 30분 안에 결제되지 않은 요청은 지워진다
                     - 결제에 실패해 내용을 고쳐 다시 요청하면(새 `idempotencyKey`) 이전 미결제 요청은 지워진다.
                       같은 `idempotencyKey` 로 다시 보내면 요청은 그대로 두고 결제 시도만 새로 만든다(수단 변경)
-                    - 브랜드 귀책 교환은 결제 없이 바로 접수된다(`payment` null)
+                    - 브랜드 책임 교환은 결제 없이 바로 접수된다(`payment` null)
                     - `reshipAddressId` — 교환받을 배송지. 생략하면 원 주문 배송지
 
                     **공통**
                     - `invoice` 를 같이 내면 회수 중(`COLLECTING`)으로 시작한다. `null` 이면 「나중에 입력하기」 —
                       회수 대기(`REQUESTED`)로 접수되고 **7일 안에** 송장을 넣지 않으면 요청이 자동 취소된다
                     - `reasonDetail` — `detailRequired` 사유면 필수, 250자까지
-                    - `imageUrls` — 이미지 업로드 API 가 준 URL. **`photoAllowed` 사유(브랜드 귀책 · 기타)에서만** 받고 그 밖에는 무시한다. 10장까지
+                    - `imageUrls` — 이미지 업로드 API 가 준 URL. **`photoAllowed` 사유(브랜드 책임 · 기타)에서만** 받고 그 밖에는 무시한다. 10장까지
                     - `expectedFee` — 폼의 `fees` 에서 고른 값. 서버 계산과 다르면 409 `CLAIM_AMOUNT_CHANGED`(폼을 다시 받는다)
                     - `idempotencyKey` — 같은 키의 재요청은 새로 만들지 않고 기존 요청을 돌려준다
                     - 구매확정은 이 요청이 끝날 때까지 멈춘다(같은 하위 주문의 다른 항목 포함)
@@ -103,7 +103,7 @@ public interface UserClaimControllerDocs {
             @ApiResponse(responseCode = "400", description = "INVALID_INPUT — 항목 없음 · 고를 수 없는 사유·택배사 · 글자 수·사진 수 초과 · "
                     + "결제가 필요한데 결제 수단 없음 / CLAIM_REASON_DETAIL_REQUIRED — 상세 내용 누락 / "
                     + "INVOICE_FORMAT_INVALID — 송장번호 형식 / CLAIM_EXCHANGE_OPTION_INVALID — 교환할 수 없는 옵션 · 옵션 누락 / "
-                    + "CLAIM_EXCHANGE_SAME_OPTION — 고객 귀책인데 받은 옵션과 같은 옵션",
+                    + "CLAIM_EXCHANGE_SAME_OPTION — 고객 책임인데 받은 옵션과 같은 옵션",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))),
             @ApiResponse(responseCode = "404", description = "ORDER_GROUP_NOT_FOUND — 없는 주문이거나 남의 주문 / "
                     + "ORDER_PRODUCT_NOT_FOUND — 그 하위 주문의 항목이 아님(취소·전량 반품된 항목 포함) / "
@@ -132,7 +132,7 @@ public interface UserClaimControllerDocs {
                     - `guide.visible` — 아직 보내기 전이거나 회수 중인 항목이 있을 때 「유의해 주세요」 박스를 그린다
                     - `info.collectionInvoice` 가 null 이면 `invoiceDueDate` 까지 등록해야 한다
                     - `info.pickupFrom` 은 마스킹, `info.returnTo`(브랜드 반품센터)는 원문이다
-                    - `exchangePayment`(교환) — 요청 때 결제한 교환 배송비. 브랜드 귀책이면 0원 · 「결제 없음」
+                    - `exchangePayment`(교환) — 요청 때 결제한 교환 배송비. 브랜드 책임이면 0원 · 「결제 없음」
                     - `info.reshipTo`(교환) — 교환받을 배송지(마스킹). `info.reshipAddressChangeable` 이 참이면 바꿀 수 있다
                     - `refund`(반품) — 요청 단위. `confirmed` 가 거짓이면 「환불 예정 금액」, 참이면 「환불 금액」.
                       `rejectedAmount` 는 반려돼 환불에서 빠진 상품 금액이다(없으면 null) · 전체 반려면 `amount = 0`.
@@ -141,7 +141,7 @@ public interface UserClaimControllerDocs {
                     - 검수 반려는 왕복 배송비를 고객이 낸다 — 전체 반려면 `reshipFee.amount` = 재발송 편도 + 착불 회수 운임(6,000원)
                     - `reshipFee` — 반려된 항목이 있거나 교환 사유가 번복됐을 때만. `WAITING` 이면 같은 박스의 나머지 검수가 끝나지 않아 결제 여부가
                       아직 정해지지 않은 것이다(블록을 열지 않는다). `overdue` 가 참이면 결제 기한(`dueDate`)이 지났다 —
-                      「…까지 결제해 주세요」 대신 기한 경과 문구를 그린다(결제는 여전히 된다 · 보관 기한은 `storage`).
+                      「…까지 결제해 주세요」 대신 기한 지남 문구를 그린다(결제는 여전히 된다 · 보관 기한은 `storage`).
                       [결제] 는 `PAYABLE` 일 때만 연다 — `WAIVED`(브랜드 부담 · 0원) · `CANCELLED`(결제 취소 · 소멸)는 결제가 없다
                     - **교환 사유 번복 청구는 두 곳에 같은 값으로 내려간다** — `reshipFee`(합계 · 재발송 배송비 · 착불 운임 · 상태)와
                       `inspection.payment`. 결제 블록은 `inspection.payment` 기준으로 그리고, `reshipFee` 는 목록 · 할 일 줄과 맞춘다(58 계획 6-7)
@@ -179,8 +179,8 @@ public interface UserClaimControllerDocs {
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))),
             @ApiResponse(responseCode = "404", description = "CLAIM_NOT_FOUND",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))),
-            @ApiResponse(responseCode = "409", description = "CLAIM_STATE_CHANGED — 회수 대기·회수 중이 아님 · 등록 기한 경과 / "
-                    + "CLAIM_INVOICE_NOT_EDITABLE — 이미 조회되는 송장 · 수정 기한 경과",
+            @ApiResponse(responseCode = "409", description = "CLAIM_STATE_CHANGED — 회수 대기·회수 중이 아님 · 등록 기한 지남 / "
+                    + "CLAIM_INVOICE_NOT_EDITABLE — 이미 조회되는 송장 · 수정 기한 지남",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class)))
     })
     ResponseEntity<UserClaimDto.DetailResponse> putCollectionInvoice(
@@ -218,7 +218,7 @@ public interface UserClaimControllerDocs {
                       `claimIds` 로 상세를 열어 접수 화면을 그린다
                     - `claimStatus` 가 `PAYMENT_PENDING` 그대로면 결제되지 않았다(취소 · 실패) → 요청 화면으로 돌아간다.
                       입력한 내용은 그대로 두고 다시 요청하면 된다
-                    - 금액이 맞지 않거나, 요청이 이미 지워졌거나(30분 경과), 이미 다른 시도로 결제된 요청의 결제는
+                    - 금액이 맞지 않거나, 요청이 이미 지워졌거나(30분 지남), 이미 다른 시도로 결제된 요청의 결제는
                       **자동 취소**된다
                     - 앱이 이 API 를 부르지 못해도(앱 종료 등) 웹훅과 정리 배치가 같은 확정을 한다
 

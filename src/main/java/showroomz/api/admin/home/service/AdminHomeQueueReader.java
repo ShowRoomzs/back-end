@@ -108,7 +108,7 @@ public class AdminHomeQueueReader {
         queues.add(groupBuyQueue("POST_FIX_REVIEW", "게시물 수정 확인", opsRepository.findHiddenPostFixes(),
                 "/group-buys?queue=POST_FIX_REVIEW", now));
         long appealReviews = groupBuyQueues.getOrDefault(AdminGroupBuyQueue.APPEAL_REVIEW, 0L);
-        queues.add(waiting("APPEAL_REVIEW", GROUP_BUYS, "소명 검토", null, appealReviews,
+        queues.add(waiting("APPEAL_REVIEW", GROUP_BUYS, "의견 검토", null, appealReviews,
                 appealReviews == 0 ? null : opsRepository.oldestAppealReview(now),
                 "/group-buys?queue=APPEAL_REVIEW", now));
         queues.addAll(onboarding(now));
@@ -211,7 +211,7 @@ public class AdminHomeQueueReader {
         List<AdminHomeDto.TodoRow> rows = new ArrayList<>();
         for (OrderRefundTask task : firstRows(tasks)) {
             // 보조줄(56 E2) — 「구매확정 후 하자 · 27,200원」. 사유는 편입 때 고른 운영자 사유 라벨.
-            rows.add(row(TodoUrgency.EXECUTION_PENDING, "집행 대기", "REFUND_EXECUTION",
+            rows.add(row(TodoUrgency.EXECUTION_PENDING, "환불 대기", "REFUND_EXECUTION",
                     "환불 대기 · " + task.getOrder().getOrderNumber(),
                     join(task.getReasonCode() == null ? null : task.getReasonCode().getLabel(), won(task.getRefundAmount())),
                     TRANSACTIONS, waitText(task.getCreatedAt(), now), null,
@@ -414,7 +414,7 @@ public class AdminHomeQueueReader {
         List<AdminHomeDto.TodoRow> rows = new ArrayList<>();
         for (AdminSettlementTodoReader.Row todo : urgent.stream().limit(ROW_LIMIT).toList()) {
             boolean overdue = AdminDuePolicy.isOverdue(todo.dueAt(), now);
-            rows.add(row(overdue ? TodoUrgency.OVERDUE : TodoUrgency.DUE_SOON, overdue ? "기한 초과" : "기한 임박", key,
+            rows.add(row(overdue ? TodoUrgency.OVERDUE : TodoUrgency.DUE_SOON, overdue ? "기한 지남" : "기한 임박", key,
                     label + " · " + todo.settlement().getSettlementNumber(), todo.document().getType().getLabel(), SETTLEMENTS,
                     ageText(todo.enteredAt(), now), "마감 " + todo.document().getDueDate().format(MONTH_DAY),
                     new AdminHomeDto.Target("SETTLEMENT", todo.settlement().getId(), null), 1, todo.dueAt(), overdue));
@@ -491,7 +491,7 @@ public class AdminHomeQueueReader {
         boolean overdue = urgency == TodoUrgency.OVERDUE;
         List<Dated> listed = items.subList(0, Math.min(items.size(), Math.max(0, ROW_LIMIT - rows.size())));
         for (Dated item : listed) {
-            String badge = overdue ? "기한 초과" : KstDates.toKstDate(item.dueAt()).equals(today) ? "오늘 마감" : "D-1";
+            String badge = overdue ? "기한 지남" : KstDates.toKstDate(item.dueAt()).equals(today) ? "오늘 마감" : "D-1";
             rows.add(row(urgency, badge, key, item.title(), item.detail().get(), menu, ageText(item.enteredAt(), now),
                     "마감 " + KstDates.toKst(item.dueAt()).format(MONTH_DAY),
                     new AdminHomeDto.Target(item.targetType(), item.id(), null), 1, item.dueAt(), overdue));
@@ -518,7 +518,7 @@ public class AdminHomeQueueReader {
     private static String aboveDetail(long overdue, long dueSoon) {
         List<String> parts = new ArrayList<>();
         if (overdue > 0) {
-            parts.add("기한 초과 " + overdue + "건");
+            parts.add("기한 지남 " + overdue + "건");
         }
         if (dueSoon > 0) {
             parts.add("기한 임박 " + dueSoon + "건");
@@ -615,13 +615,13 @@ public class AdminHomeQueueReader {
     /** 운영자가 집행할 환불 — 「3시간 대기」. */
     private static String waitText(LocalDateTime since, LocalDateTime now) {
         String text = ageText(since, now);
-        return text == null ? null : text.replace("경과", "대기");
+        return text == null ? null : text.replace("지남", "대기");
     }
 
     /** 처리 지연의 지난 날 — 하루가 넘으면 영업일로 센다. */
     private String businessAgeText(LocalDateTime since, LocalDateTime now) {
         int days = since == null ? 0 : businessCalendar.businessDaysBetween(KstDates.toKstDate(since), KstDates.today(now));
-        return days < 1 || Duration.between(since, now).toHours() < 24 ? ageText(since, now) : days + "영업일 경과";
+        return days < 1 || Duration.between(since, now).toHours() < 24 ? ageText(since, now) : days + "영업일 지남";
     }
 
     static String ageText(LocalDateTime since, LocalDateTime now) {
@@ -630,12 +630,12 @@ public class AdminHomeQueueReader {
         }
         Duration age = Duration.between(since, now);
         if (age.toMinutes() < 60) {
-            return Math.max(0, age.toMinutes()) + "분 경과";
+            return Math.max(0, age.toMinutes()) + "분 지남";
         }
         if (age.toHours() < 24) {
-            return age.toHours() + "시간 경과";
+            return age.toHours() + "시간 지남";
         }
-        return age.toDays() + "일 경과";
+        return age.toDays() + "일 지남";
     }
 
     private static String won(Integer amount) {

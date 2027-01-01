@@ -11,7 +11,7 @@ public enum AdjustmentTurn {
     MY_TURN("내 응답 필요", SettlementTone.WARNING),
     THEIR_TURN("상대 응답 대기", SettlementTone.INFO),
     OPEN_FLOOR("협의 중", SettlementTone.NEUTRAL),
-    CLOSED("종결", SettlementTone.NEUTRAL);
+    CLOSED("종료", SettlementTone.NEUTRAL);
 
     private final String label;
     private final SettlementTone tone;

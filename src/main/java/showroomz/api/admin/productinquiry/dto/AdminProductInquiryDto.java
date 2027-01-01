@@ -35,13 +35,13 @@ public class AdminProductInquiryDto {
         private String brandName;
         @Schema(example = "2026-07-16T10:05:00")
         private LocalDateTime createdAt;
-        @Schema(description = "답변일 — 미답변이면 null", example = "2026-07-16T13:40:00")
+        @Schema(description = "답변일 — 답변 대기이면 null", example = "2026-07-16T13:40:00")
         private LocalDateTime answeredAt;
         @Schema(description = "답변 축", example = "ANSWERED")
         private InquiryStatus status;
         @Schema(description = "노출 축", example = "NORMAL")
         private InquiryExposureStatus exposureStatus;
-        @Schema(description = "두 축을 합친 표시 상태 — 맨 뒷열", example = "답변완료")
+        @Schema(description = "두 축을 합친 표시 상태 — 맨 뒷열", example = "답변 완료")
         private String statusLabel;
         @Schema(description = "삭제 요청 검토 기한 — 요청 + 3영업일 23:59:59. 검토 대기가 아니면 null", example = "2026-08-12T23:59:59", nullable = true)
         private LocalDateTime dueAt;
@@ -149,9 +149,9 @@ public class AdminProductInquiryDto {
     public static class ProcessingMeta {
         @Schema(example = "2026-07-16T10:05:00")
         private LocalDateTime createdAt;
-        @Schema(description = "답변일시 — 답변완료 상태일 때만 값이 있다")
+        @Schema(description = "답변일시 — 답변 완료 상태일 때만 값이 있다")
         private LocalDateTime answeredAt;
-        @Schema(description = "답변자(브랜드명) — 답변완료 상태일 때만 값이 있다", example = "글로우랩")
+        @Schema(description = "답변자(브랜드명) — 답변 완료 상태일 때만 값이 있다", example = "글로우랩")
         private String answererName;
         @Schema(description = "삭제 요청일시 — 삭제 요청 상태일 때만 값이 있다")
         private LocalDateTime deleteRequestedAt;
@@ -223,19 +223,19 @@ public class AdminProductInquiryDto {
         private LocalDateTime answerDueAt;
         @Schema(description = "답변 기한이 지난 영업일 수 — 안 지났으면 null", nullable = true, example = "1")
         private Integer answerOverdueBusinessDays;
-        @Schema(description = "브랜드 답변 — 미답변이면 null")
+        @Schema(description = "브랜드 답변 — 답변 대기이면 null")
         private String answerContent;
-        @Schema(description = "답변일시 — 미답변이면 null")
+        @Schema(description = "답변일시 — 답변 대기이면 null")
         private LocalDateTime answeredAt;
         @Schema(description = "답변 수정일시 — 수정한 적 없으면 null")
         private LocalDateTime answerModifiedAt;
-        @Schema(description = "답변자(브랜드명) — 미답변이면 null", example = "글로우랩")
+        @Schema(description = "답변자(브랜드명) — 답변 대기이면 null", example = "글로우랩")
         private String answererName;
         @Schema(description = "답변 축", example = "ANSWERED")
         private InquiryStatus status;
         @Schema(description = "노출 축", example = "NORMAL")
         private InquiryExposureStatus exposureStatus;
-        @Schema(description = "두 축을 합친 표시 상태", example = "답변완료")
+        @Schema(description = "두 축을 합친 표시 상태", example = "답변 완료")
         private String statusLabel;
         @Schema(description = "삭제 요청 카드 — 요청이 없으면 null")
         private DeleteRequestInfo deleteRequest;

@@ -1,5 +1,8 @@
 package showroomz.api.admin.thread.service;
 
+import java.time.LocalDateTime;
+import showroomz.domain.connection.type.ConnectionStatus;
+import showroomz.domain.message.repository.ThreadViewLogRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import showroomz.api.admin.common.AdminOperatorResolver;
@@ -31,6 +34,7 @@ public class AdminThreadAccess {
     private final MessageThreadRepository threads;
     private final AdminOperatorResolver operators;
     private final SettlementAdjustmentRepository adjustments;
+    private final ThreadViewLogRepository viewLogs;
 
     public MessageThread requireOperatorChannel(Long threadId) {
         MessageThread thread = load(threadId);
@@ -40,10 +44,29 @@ public class AdminThreadAccess {
         return thread;
     }
 
-    /** 열람 판정(4-4) — 정보 바 · 메시지 · 읽음 · 첨부 다운로드. */
+    /** 브랜드 · 인플루언서 스레드(68 계획 AJ-48 · AJ-56) — 연결됐거나 끊긴 지 1년이 안 된 쌍. 대화가 지워졌으면 열 것이 없다. */
+    public MessageThread requirePairThread(Long threadId) {
+        MessageThread thread = load(threadId);
+        if (!isViewablePair(thread)) {
+            throw new BusinessException(ErrorCode.THREAD_ACCESS_DENIED);
+        }
+        return thread;
+    }
+
+    /** 메시지 · 첨부 열람 — 브랜드 · 인플루언서 스레드는 사유를 골라 연 운영자만 읽는다. 머리글({@link #requireReadable})은 사유가 없어도 된다. */
+    public MessageThread requireContentReadable(Long threadId, Long operatorId) {
+        MessageThread thread = requireReadable(threadId);
+        if (isPairThread(thread) && viewLogs.findFirstByOperatorIdAndThreadIdAndExpiresAtAfterOrderByIdDesc(
+                operatorId, threadId, LocalDateTime.now()).isEmpty()) {
+            throw new BusinessException(ErrorCode.THREAD_VIEW_REASON_REQUIRED);
+        }
+        return thread;
+    }
+
+    /** 열람 판정(4-4) — 정보 바 · 읽음. 대화 내용은 {@link #requireContentReadable}. */
     public MessageThread requireReadable(Long threadId) {
         MessageThread thread = load(threadId);
-        if (isOperatorChannel(thread) || isIssueThread(thread) || isIssuePair(thread)) {
+        if (isOperatorChannel(thread) || isIssueThread(thread) || isViewablePair(thread)) {
             return thread;
         }
         throw new BusinessException(ErrorCode.THREAD_ACCESS_DENIED);
@@ -74,13 +97,19 @@ public class AdminThreadAccess {
         return thread.getKind() == ThreadKind.SETTLEMENT_ADJUSTMENT;
     }
 
-    /** 브랜드–인플루언서 1:1 스레드 — 열람은 {@link #isIssuePair}가 판정한다. */
+    /** 브랜드–인플루언서 1:1 스레드 — 열람은 {@link #isViewablePair}가 판정한다. */
     public static boolean isPairThread(MessageThread thread) {
         return thread.getKind() == ThreadKind.CONNECTION && thread.getConnection().getType() == ConnectionType.PAIR;
     }
 
-    /** 그 쌍에 정산 조정 협의가 있었는가(4-5) — 상태 무관(종결 뒤에도 CS 문의가 온다). 목록은 없고 패널 링크로만 들어온다. */
-    private boolean isIssuePair(MessageThread thread) {
+    public static boolean isViewablePair(MessageThread thread) {
+        ConnectionStatus status = thread.getConnection().getStatus();
+        return isPairThread(thread) && thread.getPurgedAt() == null
+                && (status == ConnectionStatus.CONNECTED || status == ConnectionStatus.DISCONNECTED);
+    }
+
+    /** 그 쌍에 정산 조정 협의가 있었는가(4-5) — 상태 무관(종결 뒤에도 CS 문의가 온다). 이슈에서 여는 사유를 쓸 수 있는지 본다. */
+    public boolean hadIssue(MessageThread thread) {
         Connection connection = thread.getConnection();
         return isPairThread(thread) && connection.getMarket() != null && connection.getCreator() != null
                 && adjustments.existsByMarketIdAndCreatorId(connection.getMarket().getId(),

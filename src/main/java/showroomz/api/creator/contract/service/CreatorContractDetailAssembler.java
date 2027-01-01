@@ -358,7 +358,7 @@ public class CreatorContractDetailAssembler {
                 connected && threadId != null,
                 contract.getStatus() == ContractStatus.CONCLUDED && documents.size() >= 2,
                 contract.getGroupBuyId() != null,
-                suspended && mySignaturePending ? "계정 이용 정지 중에는 "
+                suspended && mySignaturePending ? "이용 정지 중에는 "
                         + showroomz.domain.member.creator.type.CreatorBlockedAction.CONTRACT_RESEND_REQUEST.getPhrase()
                         + " 수 없습니다." : null);
     }

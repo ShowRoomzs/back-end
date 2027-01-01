@@ -14,7 +14,7 @@ public enum PerformanceCancelKind {
 
     AFTER_PAYMENT("결제 직후"),
     PREPARING("상품준비중"),
-    SELLER_DIRECT("직권 취소"),
+    SELLER_DIRECT("브랜드 취소"),
     OTHER("기타");
 
     private final String label;

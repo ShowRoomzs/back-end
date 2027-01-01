@@ -16,7 +16,7 @@ public record SellerClaimRejectRequest(
         @Schema(description = "상세 설명 — 필수 · 브랜드 · 어드민 기록용", example = "용기 입구에 사용 흔적이 있습니다.") String detail,
         @Schema(description = "반려 수량 — 생략하거나 신청 수량과 같으면 전체 반려, 작으면 일부 반려(나머지는 검수 통과)",
                 example = "1", nullable = true) Integer rejectedQuantity,
-        @Schema(description = "귀책 변경 — true 면 브랜드 귀책으로 인정(반품 배송비 차감 환원 · 반려 재발송비 브랜드 부담). 기본 false",
+        @Schema(description = "책임 변경 — true 면 브랜드 책임으로 인정(반품 배송비 차감 환원 · 반려 재발송비 브랜드 부담). 기본 false",
                 example = "false", nullable = true) Boolean faultChangedToSeller,
         @Schema(description = "소비자에게 보낼 메시지 — 필수 · 그대로 전달된다", example = "개봉 후 사용 흔적이 있어 반품이 어렵습니다.")
         String consumerMessage,

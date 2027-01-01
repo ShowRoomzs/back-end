@@ -312,8 +312,8 @@ public class ContractDetailAssembler {
                 suspended ? SUSPENDED_MESSAGE : null);
     }
 
-    static final String SUSPENDED_MESSAGE = "계정 이용 정지 중에는 계약 수정 · 검토 요청 · 서명 안내 재발송 · 새 계약 작성을 할 수 없습니다. "
-            + "운영팀 소통 스레드로 문의해 주세요.";
+    static final String SUSPENDED_MESSAGE = "이용 정지 중에는 계약 수정 · 검토 요청 · 서명 안내 재발송 · 새 계약 작성을 할 수 없습니다. "
+            + "운영팀 스레드로 문의해 주세요.";
 
     private boolean canRequestTermination(Contract contract) {
         if (contract.getId() == null || !ContractStatus.TERMINABLE.contains(contract.getStatus())) {

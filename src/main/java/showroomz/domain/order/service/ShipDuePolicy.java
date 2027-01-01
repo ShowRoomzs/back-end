@@ -67,6 +67,6 @@ public class ShipDuePolicy {
 
     /** 소비자 상품 상세 · 결제 화면의 고지 문구(전자상거래법 제15조① 공급 시기 약정). */
     public static String noticeText(int businessDays) {
-        return "공구 마감 후 " + businessDays + "영업일 이내 발송 (주말·공휴일 제외)";
+        return "공구 종료 후 " + businessDays + "영업일 이내 발송 (주말·공휴일 제외)";
     }
 }

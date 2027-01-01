@@ -20,7 +20,7 @@ public record SentConnectionRequestDetail(
         LocalDateTime requestedAt,
         @Schema(nullable = true) LocalDateTime replyDeadlineAt,
         @Schema(nullable = true) LocalDateTime closedAt,
-        @Schema(description = "수락돼 연결된 대화방 id — [대화방 열기]", nullable = true) Long threadId,
+        @Schema(description = "수락돼 연결된 스레드 id — [스레드 열기]", nullable = true) Long threadId,
         @Schema(description = "[요청 취소] — 기다리는 중일 때만") boolean canCancel,
         @Schema(description = "[다시 요청] — 거절 · 기한 지남 · 취소로 끝났고 지금 요청 중 · 연결됨이 아니며 상대가 받을 수 있을 때") boolean canRequestAgain) {
 

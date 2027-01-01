@@ -141,6 +141,18 @@ public class MessageThreadService {
                 });
     }
 
+    /**
+     * 운영팀 전체 메시지의 「공지」 카드(68 계획 AJ-52) — 스레드의 최근 시각 · 미리보기 · 「답할 것」은 그대로 둔다(목록 순서가 바뀌지 않는다).
+     * 상대에게는 안 읽은 글로 센다.
+     */
+    @Transactional
+    public SendResult postBroadcast(MessageThread thread, Long operatorId, String clientMessageId, Long broadcastId, String title) {
+        return messageRepository.findByThreadAndClientMessageId(thread, clientMessageId)
+                .map(existing -> new SendResult(existing, false))
+                .orElseGet(() -> new SendResult(messageRepository.save(Message.createBroadcast(thread, operatorId, clientMessageId,
+                        broadcastId, title, null)), true));
+    }
+
     /** 「답할 것」을 다시 정한다 — 운영팀 채널에 글 · 요청 카드가 들어오거나 요청이 완료될 때마다. 두 사람 스레드에는 없다. */
     private void refreshAwaiting(MessageThread thread) {
         // 운영팀 채널인지는 쿼리가 가른다 — 첨부를 붙인 뒤에는 스레드가 분리되어 있어 연결을 읽을 수 없다.

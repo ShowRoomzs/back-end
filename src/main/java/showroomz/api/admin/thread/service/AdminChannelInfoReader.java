@@ -1,5 +1,13 @@
 package showroomz.api.admin.thread.service;
 
+import showroomz.api.admin.thread.type.AdminChannelMemberStatus;
+import showroomz.api.admin.thread.type.AdminChannelTab;
+import showroomz.domain.member.common.type.MemberType;
+import java.time.LocalDateTime;
+import showroomz.api.admin.thread.dto.AdminThreadDto.Withdrawal;
+import showroomz.api.common.attachment.service.MessageThreadRetentionPurgeService;
+import showroomz.domain.member.common.entity.WithdrawnMemberArchive;
+import showroomz.domain.member.common.repository.WithdrawnMemberArchiveRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import showroomz.api.admin.thread.dto.AdminThreadDto.OpenIssueThread;
@@ -54,16 +62,18 @@ public class AdminChannelInfoReader {
     private final CreatorMemberQueryRepository creatorQueries;
     private final BrandSanctionReader brandSanctions;
     private final CreatorSanctionReader creatorSanctions;
+    private final WithdrawnMemberArchiveRepository memberArchives;
 
     public Profile brandProfile(Market market) {
         Seller seller = market.getSeller();
-        return new Profile(seller.getName(), seller.getPhoneNumber(), null, null, null, null, seller.getCreatedAt());
+        return new Profile(seller.getName(), seller.getPhoneNumber(), null, null, null, null, seller.getCreatedAt(),
+                null, null);
     }
 
     public Profile creatorProfile(Creator creator) {
         return new Profile(null, null, creator.getBusinessType(),
                 creator.getTaxType() == null ? null : creator.getTaxType().name(), creator.getBusinessEmail(),
-                creator.getInstagramUrl(), creator.getCreatedAt());
+                creator.getInstagramUrl(), creator.getCreatedAt(), creator.getUser().getName(), creator.getUser().getPhoneNumber());
     }
 
     public Progress brandProgress(Market market) {
@@ -118,6 +128,21 @@ public class AdminChannelInfoReader {
                 .map(s -> new OpenSanction(s.getReason().name(), s.getReason().getLabel(), s.getReasonDetail(),
                         s.getSuspendedAt(), s.getEndsOn(), s.getAppealDeadlineAt()))
                 .orElse(null);
+    }
+
+    // ------------------------------------------------------------------ 탈퇴 회원 — 대화 삭제 예정일(68 계획 AJ-17)
+
+    /** 탈퇴 상태가 아니거나 탈퇴 시각을 모르면 null — 파기 대상 쿼리({@code MessageThreadRepository#findWithdrawnIdsToPurge})와 같은 시각을 쓴다. */
+    public Withdrawal withdrawal(MessageThread thread) {
+        if (AdminThreadAccess.memberStatusOf(thread) != AdminChannelMemberStatus.WITHDRAWN) {
+            return null;
+        }
+        Creator creator = thread.getConnection().getCreator();
+        LocalDateTime withdrawnAt = AdminThreadAccess.tabOf(thread) == AdminChannelTab.INFLUENCER ? creator.getWithdrawnAt()
+                : memberArchives.findFirstByMemberTypeAndMemberIdOrderByIdDesc(MemberType.BRAND, AdminThreadAccess.memberIdOf(thread))
+                        .map(WithdrawnMemberArchive::getWithdrawnAt).orElse(null);
+        return withdrawnAt == null ? null : new Withdrawal(withdrawnAt,
+                MessageThreadRetentionPurgeService.deletesOn(withdrawnAt), thread.getPurgedAt());
     }
 
     /** 그 회원이 당사자인 열린 공구 3자 스레드 — 이슈 스레드 기획 전까지는 목록만 내린다(여는 화면이 없다). */

@@ -26,7 +26,7 @@ import java.util.Map;
 public class CreatorWithdrawalChecklist {
 
     public static final String AWAITING_ORDER_CLOSURE = "AWAITING_ORDER_CLOSURE";
-    private static final String AWAITING_ORDER_CLOSURE_LABEL = "종료 후 주문 종결 대기";
+    private static final String AWAITING_ORDER_CLOSURE_LABEL = "종료 후 주문 완료 대기";
 
     private static final List<GroupBuyStatus> GROUP_BUY_ORDER = List.of(GroupBuyStatus.PREPARING, GroupBuyStatus.READY,
             GroupBuyStatus.IN_PROGRESS, GroupBuyStatus.SUSPENSION_SCHEDULED);

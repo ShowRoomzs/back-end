@@ -97,6 +97,27 @@ public class MessageAttachment extends BaseTimeEntity {
                 .build();
     }
 
+    /** 이미 올라간 객체를 메시지에 붙인 채로 만든다 — 전체 메시지의 첨부는 채널마다 행만 생기고 객체는 하나다(68 계획 AJ-52). */
+    public static MessageAttachment shared(Message message, ParticipantType uploaderType, Long uploaderId,
+                                           AttachmentType attachmentType, String s3Key, String fileUrl, String originalName,
+                                           String extension, String contentType, long sizeBytes, int sortOrder) {
+        return MessageAttachment.builder()
+                .message(message)
+                .thread(message.getThread())
+                .uploaderType(uploaderType)
+                .uploaderId(uploaderId)
+                .status(AttachmentStatus.UPLOADED)
+                .attachmentType(attachmentType)
+                .s3Key(s3Key)
+                .fileUrl(fileUrl)
+                .originalName(originalName)
+                .extension(extension)
+                .contentType(contentType)
+                .sizeBytes(sizeBytes)
+                .sortOrder(sortOrder)
+                .build();
+    }
+
     /** §4-1 ③ 완료 통지 — HeadObject 실측값으로 갱신 후 UPLOADED로 전환. */
     public void markUploaded(long actualSizeBytes, String actualContentType, Integer durationSeconds) {
         this.status = AttachmentStatus.UPLOADED;

@@ -147,7 +147,7 @@ class AdminOrderExceptionIntegrationTest extends ClaimTestSupport {
         row = only(rows("?tab=DELAY"));
         assertThat(row.get("actOnBehalfAvailable").asBoolean()).isTrue();
         assertThat(row.get("nextStepLabel").asText()).isEqualTo("자동 알림 3회 무응답 · 대행 가능");
-        assertThat(row.get("nextStepNote").asText()).isEqualTo("송장 대행 · 직권 취소 — 주문 상세");
+        assertThat(row.get("nextStepNote").asText()).isEqualTo("송장 대행 · 운영자 취소 — 주문 상세");
         assertThat(row.get("nextNoticeAt").isNull()).isTrue();
         adminGet(EXCEPTIONS + "/summary").andExpect(jsonPath("$.actOnBehalfCount").value(1));
     }

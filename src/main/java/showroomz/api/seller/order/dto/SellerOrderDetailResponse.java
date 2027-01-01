@@ -29,7 +29,7 @@ public record SellerOrderDetailResponse(
         @Schema(description = "검토 중 취소 요청 블록(C11) — 없으면 null", nullable = true) CancelRequestBlock cancelRequest,
         Actions actions,
         @Schema(description = "처리 이력 — 최신순(발생 시각 내림차순 · 동률은 id 내림차순)") List<HistoryItem> history,
-        @Schema(description = "추적 정지 · 소비자 선택(10c C7b · 1021 기-15) — 추적 정지가 아니고 선택도 없으면 null", nullable = true)
+        @Schema(description = "배송 조회 멈춤 · 소비자 선택(10c C7b · 1021 기-15) — 배송 조회 멈춤이 아니고 선택도 없으면 null", nullable = true)
         StallChoice stallChoice,
         @Schema(description = "전체 항목 수 — 취소된 항목은 뺀다(AH-15)", example = "3") int itemCount,
         @Schema(description = "보낸 항목 수 — 「보낸 항목 수 / 전체 항목 수」(AH-15)", example = "2") int shippedItemCount,
@@ -47,7 +47,7 @@ public record SellerOrderDetailResponse(
     public record StallChoice(
             @Schema(description = "WAITING(선택 개방 전) · OPEN(소비자 선택 대기) · CHOSEN(소비자가 골랐다)", example = "CHOSEN") String state,
             @Schema(description = "선택 개방 시각", nullable = true) LocalDateTime opensAt,
-            @Schema(description = "개방까지 남은 일수 — 「선택 전 추적 정지 N일 뒤 열림」", nullable = true, example = "3") Integer daysUntilOpen,
+            @Schema(description = "개방까지 남은 일수 — 「선택 전 배송 조회 멈춤 N일 뒤 열림」", nullable = true, example = "3") Integer daysUntilOpen,
             @Schema(description = "추적이 멈춘 지 N일", nullable = true, example = "9") Integer daysStalled,
             @Schema(description = "소비자 선택 — RESHIP(새 송장 등록으로 처리) · REFUND([소비자 환불 처리])", nullable = true)
             showroomz.domain.order.type.StallChoice choice,
@@ -65,7 +65,7 @@ public record SellerOrderDetailResponse(
 
     @Schema(name = "SellerOrderRecipient")
     public record Recipient(
-            @Schema(description = "수취인", example = "김민지") String name,
+            @Schema(description = "받는 사람", example = "김민지") String name,
             @Schema(description = "연락처", example = "010-1234-5678") String phone,
             @Schema(description = "우편번호", example = "06236") String zipCode,
             @Schema(description = "주소", example = "서울특별시 강남구 테헤란로 123") String address,
@@ -91,9 +91,9 @@ public record SellerOrderDetailResponse(
             @Schema(description = "발송기한 = 공구 마감 + N영업일 — 공구 진행 중이면 null", example = "2026-10-04T23:59:59Z",
                     nullable = true) LocalDateTime shipDueAt,
             @Schema(description = "이 주문에 적용된 발송 기한 N(영업일) — 주문 시점 값", example = "3") int shipDueBusinessDays,
-            @Schema(description = "발송기한 멈춤 — 취소 요청을 검토하는 동안. 멈춘 동안 `shipDueAt`은 멈추기 전 값이고 기한 경과로 세지 않는다", example = "false")
+            @Schema(description = "발송기한 멈춤 — 취소 요청을 검토하는 동안. 멈춘 동안 `shipDueAt`은 멈추기 전 값이고 기한 지남으로 세지 않는다", example = "false")
             boolean shipDuePaused,
-            @Schema(description = "멈춘 발송기한의 남은 영업 시간(분 · 주말 · 공휴일 제외) — 「남은 N시간 M분」. 거부 · 철회 · 일부 승인하면 그때부터 "
+            @Schema(description = "멈춘 발송기한의 남은 영업 시간(분 · 주말 · 공휴일 제외) — 「남은 N시간 M분」. 거절 · 철회 · 일부 승인하면 그때부터 "
                     + "이 시간만큼 다시 센다. 멈춤이 아니거나 공구 진행 중(기한 없음)이면 null", example = "1590", nullable = true)
             Long shipDueRemainingMinutes,
             @Schema(description = "준비 시작(발주확인) 시각 — 소비자 단순 취소권 종료 시점", example = "2026-10-02T09:00:00Z", nullable = true)
@@ -104,7 +104,7 @@ public record SellerOrderDetailResponse(
             @Schema(description = "택배사 표시명", example = "CJ대한통운", nullable = true) String carrierLabel,
             @Schema(description = "송장번호", example = "640012345678", nullable = true) String trackingNumber,
             @Schema(description = "배송 추적 최종 갱신", example = "2026-10-03T21:05:00Z", nullable = true) LocalDateTime lastTrackingAt,
-            @Schema(description = "마지막 스캔 위치 — 택배사 원문. 「배송중 · 대전 허브 출발」 · 추적 정지의 「마지막 위치」. 스캔 기록이 없으면 null",
+            @Schema(description = "마지막 스캔 위치 — 택배사 원문. 「배송중 · 대전 허브 출발」 · 배송 조회 멈춤의 「마지막 위치」. 스캔 기록이 없으면 null",
                     example = "대전 허브", nullable = true) String lastTrackingLocation,
             @Schema(description = "마지막 스캔 문구 — 택배사 원문. 스캔 기록이 없으면 null", example = "출발", nullable = true)
             String lastTrackingDescription,
@@ -115,24 +115,24 @@ public record SellerOrderDetailResponse(
             @Schema(description = "구매확정 예정 — 배송완료 + 7일", example = "2026-10-12T16:10:00Z", nullable = true) LocalDateTime confirmDueAt,
             @Schema(description = "구매확정 시각", nullable = true) LocalDateTime confirmedAt,
             @Schema(description = "취소 시각 — 하위주문 전체 취소일 때만", nullable = true) LocalDateTime cancelledAt,
-            @Schema(description = "취소 유형 — 소비자 취소 · 준비 시작 전 / 취소 요청 승인 · 브랜드 승인 / 브랜드 직권 취소",
-                    example = "브랜드 직권 취소", nullable = true) String cancelTypeLabel,
-            @Schema(description = "직권 취소 사유 — 품절 · 상품 하자 · 배송 불가 지역 · 기타", example = "품절", nullable = true)
+            @Schema(description = "취소 유형 — 소비자 취소 · 준비 시작 전 / 취소 요청 승인 · 브랜드 승인 / 브랜드 취소",
+                    example = "브랜드 취소", nullable = true) String cancelTypeLabel,
+            @Schema(description = "운영팀 취소 사유 — 품절 · 상품 하자 · 배송 불가 지역 · 기타", example = "품절", nullable = true)
             String cancelReasonLabel,
-            @Schema(description = "직권 취소 시 소비자에게 전달한 설명", example = "준비 중 재고 오차로 2개 세트 옵션이 품절되었습니다.",
+            @Schema(description = "운영팀 취소 시 소비자에게 전달한 설명", example = "준비 중 재고 오차로 2개 세트 옵션이 품절되었습니다.",
                     nullable = true) String cancelReasonDetail
     ) {
     }
 
     @Schema(name = "SellerOrderCancelRequestBlock")
     public record CancelRequestBlock(
-            @Schema(description = "취소 요청 id — 승인·거부 API 경로 키", example = "77") Long cancelRequestId,
+            @Schema(description = "취소 요청 id — 승인·거절 API 경로 키", example = "77") Long cancelRequestId,
             @Schema(description = "요청자 — 주문한 소비자(소비자 앱은 본인 주문만 요청한다). 실명, 없으면 닉네임", example = "양세린",
                     nullable = true) String requesterName,
-            @Schema(description = "요청자 = 수취인 — 「(수취인과 동일)」", example = "true") boolean requesterIsRecipient,
+            @Schema(description = "요청자 = 받는 사람 — 「(받는 사람과 동일)」", example = "true") boolean requesterIsRecipient,
             @Schema(description = "공구 상태 — 백필 주문은 null. 검토 중 요청은 발송 전 하위주문에만 걸리므로 「· 발송 전」은 FE 가 붙인다",
                     example = "IN_PROGRESS", nullable = true) GroupBuyStatus groupBuyStatus,
-            @Schema(description = "공구 상태 문구", example = "진행중", nullable = true) String groupBuyStatusLabel,
+            @Schema(description = "공구 상태 문구", example = "판매 중", nullable = true) String groupBuyStatusLabel,
             @Schema(description = "소비자가 고른 사유 — 단순 변심 · 주문 실수 · 다른 결제 수단으로 변경 · 기타", example = "단순 변심")
             String reasonLabel,
             @Schema(description = "소비자 상세 사유", example = "색상을 잘못 골랐어요", nullable = true) String reasonDetail,
@@ -165,16 +165,16 @@ public record SellerOrderDetailResponse(
     public record Actions(
             @Schema(description = "준비 시작 — 신규 ∧ 검토 중 취소 요청 없음", example = "false") boolean canPrepareStart,
             @Schema(description = "송장 등록 — 상품준비중 ∧ 검토 중 취소 요청 없음", example = "true") boolean canRegisterInvoice,
-            @Schema(description = "송장 수정 — 배송중만(배송완료 전까지 · 반송중 불가)", example = "false") boolean canUpdateInvoice,
-            @Schema(description = "직권 취소 — 신규·상품준비중 ∧ 검토 중 취소 요청 없음", example = "true") boolean canCancelDirectly,
-            @Schema(description = "취소 요청 승인·거부 — 검토 중 취소 요청 있음", example = "false") boolean canDecideCancelRequest
+            @Schema(description = "송장 수정 — 배송중만(배송완료 전까지 · 반송 중 불가)", example = "false") boolean canUpdateInvoice,
+            @Schema(description = "운영팀 취소 — 신규·상품준비중 ∧ 검토 중 취소 요청 없음", example = "true") boolean canCancelDirectly,
+            @Schema(description = "취소 요청 승인·거절 — 검토 중 취소 요청 있음", example = "false") boolean canDecideCancelRequest
     ) {
     }
 
     @Schema(name = "SellerOrderHistoryItem")
     public record HistoryItem(
             @Schema(description = "이벤트 코드 — FulfillmentEventType", example = "PREPARE_STARTED") String eventType,
-            @Schema(description = "이벤트 문구", example = "준비 시작 · 소비자 취소권 종료") String label,
+            @Schema(description = "이벤트 문구", example = "준비 시작 · 소비자 취소 불가") String label,
             @Schema(description = "주체 코드 — SYSTEM · SELLER · ADMIN · CONSUMER · TRACKER", example = "SELLER") String actorType,
             @Schema(description = "주체 문구", example = "브랜드") String actorLabel,
             @Schema(description = "부가 정보 — 송장·사유·수정 전후 값 등. 없으면 null", example = "발주서 다운로드 동시 처리", nullable = true)

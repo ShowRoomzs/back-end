@@ -198,7 +198,7 @@ class CreatorGroupBuyQueryIntegrationTest extends CreatorGroupBuyTestSupport {
         GroupBuy groupBuy = seedPreparing();
         action(groupBuy.getId(), "stock-confirmation", null).andExpect(status().isOk());
         jdbc.update("INSERT INTO group_buy_history (group_buy_id, event_type, actor_type, detail, occurred_at) "
-                        + "VALUES (?, 'APPEAL_SUBMITTED', 'SELLER', '소명 본문', ?)",
+                        + "VALUES (?, 'APPEAL_SUBMITTED', 'SELLER', '의견 본문', ?)",
                 groupBuy.getId(), Timestamp.valueOf(LocalDateTime.now()));
 
         studioDetail(groupBuy.getId()).andExpect(status().isOk())

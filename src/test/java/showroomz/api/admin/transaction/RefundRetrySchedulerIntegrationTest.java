@@ -262,7 +262,7 @@ class RefundRetrySchedulerIntegrationTest extends ClaimTestSupport {
                 Long.class, group.getId());
         assertThat(task(taskId)).containsEntry("status", "FAILED").containsEntry("origin", "PG_AUTO");
         assertThat(rowOf(json(adminGet(ADMIN_REFUNDS + "?tab=FAILED")), taskId).get("sourceLabel").asText())
-                .isEqualTo("운영자 대행 직권 취소");
+                .isEqualTo("운영자 취소");
 
         backdateModified(11, taskId);
         scheduler.run(LocalDateTime.now());
@@ -274,8 +274,8 @@ class RefundRetrySchedulerIntegrationTest extends ClaimTestSupport {
         fake.willAnswerCancel(paymentId, PortOneCancelResult.Outcome.SUCCEEDED);
         execute(taskId).andExpect(jsonPath("$.outcome").value("DONE"));
         JsonNode done = rowOf(json(adminGet(ADMIN_REFUNDS + "?tab=DONE&route=CANCEL")), taskId);
-        assertThat(done.get("sourceLabel").asText()).isEqualTo("운영자 대행 직권 취소");
-        assertThat(done.get("statusNote").asText()).isEqualTo("집행 김운영 · 재확인");
+        assertThat(done.get("sourceLabel").asText()).isEqualTo("운영자 취소");
+        assertThat(done.get("statusNote").asText()).isEqualTo("처리 김운영 · 재확인");
         assertThat(done.get("amount").asInt()).isEqualTo(CREAM_PRICE + DELIVERY_FEE);
         assertThat(task(taskId)).containsEntry("attempt", 3).containsEntry("executed_by", operator.getId());
         adminGet(ADMIN_REFUNDS + "/summary").andExpect(jsonPath("$.tabs.FAILED.count").value(0));

@@ -90,7 +90,7 @@ public class SellerOrderAssembler {
                 group.getProductTotal() + group.getDeliveryFee(),
                 null, // 정산 — 정산 모듈 전이라 null. 0이 아니다(설계서 0-6)
                 group.getCancelledAt(),
-                group.getCancelType() == null ? null : group.getCancelType().getLabel(),
+                group.getCancelType() == null ? null : group.getCancelType().labelOf(group.getCancelActorType(), false),
                 cancelRequestSummary(pendingRequest, items, now),
                 items.stream().map(item -> toItem(item, status, requestedProductIds)).toList());
     }
@@ -150,7 +150,7 @@ public class SellerOrderAssembler {
                 cancelRequestBlock(group, pendingRequest, items),
                 actions(group, pendingCancel),
                 history.stream().map(h -> new SellerOrderDetailResponse.HistoryItem(
-                        h.getEventType().name(), h.getEventType().getLabel(), h.getActorType().name(),
+                        h.getEventType().name(), h.getEventType().labelOf(h.getActorType(), false), h.getActorType().name(),
                         h.getActorType().getLabel(), h.getDetail(), h.getOccurredAt())).toList(),
                 SellerOrderDetailResponse.StallChoice.of(
                         showroomz.domain.order.service.OrderStallChoiceService.view(group, now),
@@ -305,7 +305,7 @@ public class SellerOrderAssembler {
                         : group.confirmBaseAt().plusDays(confirmDays),
                 group.getConfirmedAt(),
                 group.getCancelledAt(),
-                group.getCancelType() == null ? null : group.getCancelType().getLabel(),
+                group.getCancelType() == null ? null : group.getCancelType().labelOf(group.getCancelActorType(), false),
                 group.getCancelReasonCode() == null ? null : group.getCancelReasonCode().getLabel(),
                 group.getCancelReasonDetail());
     }

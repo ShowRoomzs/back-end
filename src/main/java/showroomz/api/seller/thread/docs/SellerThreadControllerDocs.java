@@ -31,7 +31,7 @@ import showroomz.global.dto.PagingRequest;
 
 import java.util.List;
 
-@Tag(name = "Seller - Thread", description = "파트너센터 소통 스레드 API")
+@Tag(name = "Seller - Thread", description = "파트너센터 스레드 API")
 public interface SellerThreadControllerDocs {
 
     @Operation(
@@ -275,7 +275,9 @@ public interface SellerThreadControllerDocs {
                     "\n\n" +
                     "**운영팀 채널의 요청(68 계획 AJ-51)** — 다른 화면에서 들어온 글이면 `requestType`과 대상(`targetType` · `targetId`)을 함께 보낸다. " +
                     "요청 이름에 맞는 종류이고 내 것이어야 한다(400 `MESSAGE_REQUEST_TARGET_INVALID`). " +
-                    "카드에 답하는 글이면 `replyToMessageId`를 보낸다(400 `MESSAGE_REPLY_TARGET_INVALID`). 둘을 함께 보내거나 운영팀 채널이 아니면 400이다."
+                    "카드에 답하는 글이면 `replyToMessageId`를 보낸다(400 `MESSAGE_REPLY_TARGET_INVALID`). " +
+                    "「소비자 문의 확인」 카드(`CONSUMER_INQUIRY_CHECK`)의 [답변 쓰기]도 이 값으로 보낸다 — 첨부 없이 1,000자까지 한 번(409 `INQUIRY_BRAND_CHECK_ALREADY_ANSWERED` · " +
+                    "운영팀이 먼저 소비자에게 답했으면 `INQUIRY_BRAND_CHECK_CLOSED`). 둘을 함께 보내거나 운영팀 채널이 아니면 400이다."
     )
     @ApiResponses(value = {
             @ApiResponse(
@@ -630,8 +632,8 @@ public interface SellerThreadControllerDocs {
             summary = "첨부 업로드 완료 통지",
             description = "S3 직접 PUT이 끝난 뒤 호출한다. 서버가 HeadObject로 실제 업로드 크기·Content-Type을 " +
                     "재확인해 UPLOADED로 전환한다(§4-1 ③). 선언 값과 실측이 어긋나면 400이 아니라 200 + " +
-                    "status=REJECTED로 응답한다 — 검증 자체는 정상 수행됐고 결과가 거부일 뿐이므로, FE는 " +
-                    "응답의 status 필드로 성공/거부를 판정해야 한다.\n\n**권한:** SELLER(본인이 올린 첨부만)"
+                    "status=REJECTED로 응답한다 — 검증 자체는 정상 수행됐고 결과가 거절일 뿐이므로, FE는 " +
+                    "응답의 status 필드로 성공/거절을 판정해야 한다.\n\n**권한:** SELLER(본인이 올린 첨부만)"
     )
     @ApiResponses(value = {
             @ApiResponse(
@@ -656,7 +658,7 @@ public interface SellerThreadControllerDocs {
                                                     "}"
                                     ),
                                     @ExampleObject(
-                                            name = "검증 거부",
+                                            name = "검증 거절",
                                             value = "{\n" +
                                                     "  \"attachmentId\": 501,\n" +
                                                     "  \"status\": \"REJECTED\",\n" +
@@ -732,7 +734,7 @@ public interface SellerThreadControllerDocs {
     @Operation(
             summary = "첨부 다운로드 URL 일괄 발급",
             description = """
-                    대화 첨부를 내려받을 presigned GET URL을 **한 번에** 발급한다(§13-8 · §13-9).
+                    대화 첨부를 다운로드할 presigned GET URL을 **한 번에** 발급한다(§13-8 · §13-9).
                     파일 하나를 누를 때도, 메시지의 **전체 다운로드**도 이 API 하나다 — 파일 하나면 ID 하나를 보낸다.
 
                     **FE 처리** — 응답 순서대로 URL마다 숨긴 `<a download>`를 클릭하거나 약간의 간격을 두고 차례로 연다.

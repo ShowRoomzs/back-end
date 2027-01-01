@@ -39,15 +39,15 @@ public interface AdminProductControllerDocs {
                     "- stock: 재고 수량 (옵션 재고 합계)\n" +
                     "- reviewDueAt / reviewOverdue: 재검토 기한(브랜드가 마지막으로 고친 날 + 7일)과 초과 여부 — 재검토 대기만\n" +
                     "- groupBuyStatus: 공구 상태\n" +
-                    "  - PREPARING: 준비중\n" +
-                    "  - READY: 준비완료\n" +
-                    "  - IN_PROGRESS: 진행중\n" +
+                    "  - PREPARING: 준비 중\n" +
+                    "  - READY: 준비 완료\n" +
+                    "  - IN_PROGRESS: 판매 중\n" +
                     "  - NOT_CONNECTED: 연결없음 (등록 시 기본값)\n\n" +
                     "**검색 조건 (Query):**\n" +
                     "- displayStatus: 진열 상태 (DISPLAY, HIDDEN, PENDING_REVIEW, HIDE_REQUEST, 미입력 시 전체)\n" +
                     "- groupBuyStatus: 공구 상태 (PREPARING, READY, IN_PROGRESS, NOT_CONNECTED, 미입력 시 전체)\n" +
                     "- keyword: 검색어 (상품명, 상품번호, 브랜드상품코드, 브랜드명)\n" +
-                    "- sortType: 정렬 (REVIEW_FIRST: 확인할 일 먼저, CREATED_AT, MODIFIED_AT, STOCK_ASC, 미입력 시 CREATED_AT)\n" +
+                    "- sortType: 정렬 (REVIEW_FIRST: 처리할 일 먼저, CREATED_AT, MODIFIED_AT, STOCK_ASC, 미입력 시 CREATED_AT)\n" +
                     "- page / size: 페이징\n\n" +
                     "**권한:** ADMIN\n" +
                     "**요청 헤더:** Authorization: Bearer {accessToken}"
@@ -131,7 +131,7 @@ public interface AdminProductControllerDocs {
             summary = "관리자 상품 개별 조회",
             description = "관리자가 특정 상품의 상세 정보를 조회합니다. 브랜드 개별 상품 조회와 동일한 응답이며, 마켓 소유권 제한 없이 조회합니다.\n\n" +
                     "- `displayStatus=HIDDEN` · `HIDE_REQUEST` · `PENDING_REVIEW`인 경우 `latestHideInfo`에 가장 최근 미진열 사유·상세사유·일시·운영자명이 포함됩니다.\n" +
-                    "- `groupBuyStatus`: PREPARING(준비중), READY(준비완료), IN_PROGRESS(진행중), NOT_CONNECTED(연결없음, 등록 시 기본값)\n\n" +
+                    "- `groupBuyStatus`: PREPARING(준비 중), READY(준비 완료), IN_PROGRESS(판매 중), NOT_CONNECTED(연결없음, 등록 시 기본값)\n\n" +
                     "- `displayStatus=PENDING_REVIEW`면 `reviewDueAt` · `reviewOverdue`와 `changes`(미진열한 때와 달라진 칸)가 있습니다. 이 기능 전에 미진열한 상품은 `changes`가 null이라 비교를 그리지 않습니다.\n" +
                     "- `changes`의 상품 설명은 HTML 원문입니다. 화면에서 꼭 걸러서 보여 주세요.\n\n" +
                     "**processingHistory.historyType (상품 처리 이력):**\n" +

@@ -43,7 +43,7 @@ public enum MetricKey {
     FOLLOWER_CONVERSION(Group.CONSUMER, "팔로워 구매율", ValueType.RATE, "%", BetterWhen.UP, false, false,
             "결제하기 전에 팔로우한 소비자 ÷ 쇼룸 팔로워"),
     // 운영
-    ON_TIME_RATE(Group.OPERATION, "기한 안에 처리", ValueType.RATE, "%", BetterWhen.UP, false, false, "기한이 있는 운영자 할 일");
+    ON_TIME_RATE(Group.OPERATION, "기한 안에 처리", ValueType.RATE, "%", BetterWhen.UP, false, false, "기한이 있는 운영자 처리할 일");
 
     private final Group group;
     private final String label;

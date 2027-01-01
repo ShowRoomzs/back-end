@@ -112,7 +112,7 @@ public final class CreatorPerformanceDto {
             @Schema(description = "⑤ 리워드") Reward reward,
             @Schema(description = "[이 브랜드와 재협업 제안] 링크 재료") Recollaboration recollaboration,
             @Schema(description = "콘텐츠 성과 — 날짜별 · 시간대별 조회와 주문") PerformanceDailyDto.Daily daily,
-            @Schema(description = "주문이 전부 종결된 시각 — 집계 중이면 null", example = "2026-08-25T02:00:00Z", nullable = true) LocalDateTime ordersClosedAt,
+            @Schema(description = "주문이 전부 종료된 시각 — 집계 중이면 null", example = "2026-08-25T02:00:00Z", nullable = true) LocalDateTime ordersClosedAt,
             @Schema(description = "정산 확정 시각 — 확정 전이면 null", example = "2026-08-28T14:59:59Z", nullable = true) LocalDateTime settlementConfirmedAt,
             @Schema(description = "[성과 보고서 다운로드] 활성 — 정산 완료에서만 · GET /v1/creator/performance/{groupBuyId}/report",
                     example = "true") boolean reportAvailable) {
@@ -135,16 +135,16 @@ public final class CreatorPerformanceDto {
     }
 
     @Schema(name = "CreatorPerformanceNotice",
-            description = "상단 안내 — 집계 중(미종결 있음) NEUTRAL · 조정 협의 WARNING · 합의 반영 NEUTRAL. 그 외(정산 완료 · 정산 확인 중 · 지급 예정 · 기한 만료)는 null")
+            description = "상단 안내 — 집계 중(미종료 있음) NEUTRAL · 조정 협의 WARNING · 합의 반영 NEUTRAL. 그 외(정산 완료 · 정산 확인 중 · 지급 예정 · 기한 만료)는 null")
     public record Notice(
             @Schema(description = "톤 — NEUTRAL | WARNING", example = "WARNING") PerformanceTone tone,
             @Schema(description = "안내 문장(서버 문장 그대로)",
                     example = "정산 조정 협의 중이에요. 리워드는 브랜드와 합의한 금액으로 확정되고, 합의 기한(09.10)까지 합의가 없으면 원래 금액으로 확정돼요. 판매 · 유입 · 소비자 지표는 확정값입니다.")
             String text,
-            @Schema(description = "버튼 — ISSUE_THREAD([이슈 스레드 열기] · 조정 협의) | ISSUE_THREAD_HISTORY([기록 보기] · 합의 반영) | null(집계 중)",
+            @Schema(description = "버튼 — ISSUE_THREAD([이슈 열기] · 조정 협의) | ISSUE_THREAD_HISTORY([기록 보기] · 합의 반영) | null(집계 중)",
                     example = "ISSUE_THREAD", nullable = true)
             String link,
-            @Schema(description = "이슈 스레드 ID — link 가 있을 때만", example = "140", nullable = true) Long threadId) {
+            @Schema(description = "이슈 ID — link 가 있을 때만", example = "140", nullable = true) Long threadId) {
     }
 
     @Schema(name = "CreatorPerformanceMoney",
@@ -390,7 +390,7 @@ public final class CreatorPerformanceDto {
             @Schema(description = "정산 ID — [정산 상세 보기] · 정산 전이면 null", example = "26", nullable = true) Long settlementId,
             @Schema(description = "정산 상태 라벨(수취자 기준 · 지급 실패는 「지급 완료」) — 정산 전이면 null", example = "지급 완료", nullable = true)
             String settlementStatusLabel,
-            @Schema(description = "조정 이슈 스레드 ID — 조정 이력이 있으면 값", example = "140", nullable = true) Long adjustmentThreadId,
+            @Schema(description = "조정 이슈 ID — 조정 이력이 있으면 값", example = "140", nullable = true) Long adjustmentThreadId,
             @Schema(description = "합의 기한 — ADJUSTING 에서만", example = "2026-09-10T23:59:59", nullable = true)
             LocalDateTime adjustmentDeadlineAt) {
     }

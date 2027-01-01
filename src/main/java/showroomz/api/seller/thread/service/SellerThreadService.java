@@ -70,6 +70,7 @@ public class SellerThreadService {
     private final ThreadAdjustmentViews adjustmentViews;
     private final SettlementAdjustmentThreadGuard adjustmentThreadGuard;
     private final showroomz.api.common.thread.service.ThreadRequestComposer requestComposer;
+    private final showroomz.domain.inquiry.service.InquiryBrandCheckService inquiryBrandCheckService;
 
     /**
      * §13-1 좌측 목록. 안 읽은 수는 페이지 전체를 한 쿼리로 집계한다(스레드당 카운트 금지).
@@ -145,17 +146,28 @@ public class SellerThreadService {
         MessageThread thread = getMyThread(market, threadId);
         adjustmentThreadGuard.requireWritable(thread);
 
-        MessageThreadService.SendResult result = messageThreadService.sendMessage(
+        MessageThreadService.SendResult result = answerInquiryCheck(thread, market, request)
+                .orElseGet(() -> messageThreadService.sendMessage(
                 thread, ParticipantType.SELLER, market.getId(),
                 request.getClientMessageId(), request.getContent(), request.getAttachmentIds(),
                 requestComposer.compose(thread, ParticipantType.SELLER, market.getId(), request.getRequestType(),
-                        request.getTargetType(), request.getTargetId(), request.getReplyToMessageId()));
+                        request.getTargetType(), request.getTargetId(), request.getReplyToMessageId())));
 
         Map<Long, List<AttachmentSummary>> attachments = loadAttachments(List.of(result.message()));
         MessageItem item = toMessageItem(result.message(), market.getId(),
                 attachments.getOrDefault(result.message().getId(), List.of()), null, null,
                 requestComposer.replyTos(List.of(result.message())).get(result.message().getId()));
         return new SendMessageOutcome(item, result.created());
+    }
+
+    /** 「소비자 문의 확인」 카드의 [답변 쓰기](68 계획 AK-44) — 다른 카드에 답한 글이나 보통 글이면 비어 있다. */
+    private java.util.Optional<MessageThreadService.SendResult> answerInquiryCheck(MessageThread thread, Market market,
+                                                                                   SendMessageRequest request) {
+        if (request.getReplyToMessageId() == null || request.getRequestType() != null) {
+            return java.util.Optional.empty();
+        }
+        return inquiryBrandCheckService.answer(thread, market.getId(), request.getReplyToMessageId(), request.getClientMessageId(),
+                request.getContent(), request.getAttachmentIds(), java.time.LocalDateTime.now());
     }
 
     @Transactional

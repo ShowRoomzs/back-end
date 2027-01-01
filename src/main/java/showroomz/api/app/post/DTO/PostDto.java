@@ -188,7 +188,7 @@ public class PostDto {
         private String title;
         @Schema(description = """
                 판매 상태(조회 시점 파생) — ON_SALE(판매 중 · 품절 없음) · PARTIALLY_SOLD_OUT(일부 품절) · SOLD_OUT(전부 품절) ·
-                CLOSED(공구 종결 또는 종료 시각 경과).
+                CLOSED(공구 종료 또는 종료 시각 경과).
                 ON_SALE·PARTIALLY_SOLD_OUT은 「공동구매 D-n」, SOLD_OUT은 「품절」, CLOSED는 「공구 마감」(C3는 「공구 종료」) 배지""",
                 example = "ON_SALE")
         private GroupBuySaleState saleState;

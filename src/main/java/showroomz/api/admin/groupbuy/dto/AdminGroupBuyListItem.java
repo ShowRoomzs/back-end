@@ -37,14 +37,14 @@ public record AdminGroupBuyListItem(
 
         @Schema(description = "게시물 8종(파생값)", example = "PENDING_APPROVAL") GroupBuyPostStatus postStatus,
 
-        @Schema(example = "승인대기") String postStatusLabel,
+        @Schema(example = "오픈 승인 대기") String postStatusLabel,
 
         @Schema(example = "INFO") GroupBuyTone postStatusTone,
 
-        @Schema(description = "상태 8종(TERMINATED 해지 포함) 개별 값 — 진행중 탭 안의 중단 예정도 그대로 내린다", example = "PREPARING")
+        @Schema(description = "상태 8종(TERMINATED 해지 포함) 개별 값 — 판매 중 탭 안의 중단 예정도 그대로 내린다", example = "PREPARING")
         GroupBuyStatus status,
 
-        @Schema(example = "준비중") String statusLabel,
+        @Schema(example = "준비 중") String statusLabel,
 
         @Schema(example = "NEUTRAL") GroupBuyTone statusTone,
 

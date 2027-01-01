@@ -59,6 +59,7 @@ public class AdminThreadQueryService {
     private final ContractResendRequestRepository resendRequests;
     private final AdminMessageAssembler messageAssembler;
     private final AdminChannelInfoReader infoReader;
+    private final AdminChannelOngoingReader ongoingReader;
     private final AdminIssueThreadQueryService issueQueries;
     private final AdminIssuePanelAssembler issuePanels;
     private final showroomz.domain.message.repository.ThreadParticipantRepository participantRepository;
@@ -143,7 +144,7 @@ public class AdminThreadQueryService {
             return issuePanels.info(thread);
         }
         if (AdminThreadAccess.isPairThread(thread)) {
-            return issuePanels.pairInfo(thread);
+            return issuePanels.pairInfo(thread, access.hadIssue(thread));
         }
         Connection connection = thread.getConnection();
         AdminChannelTab tab = AdminThreadAccess.tabOf(thread);
@@ -155,14 +156,16 @@ public class AdminThreadQueryService {
                     AdminChannelMemberNumber.format(tab, memberId), memberId, status, status.isWritable(),
                     infoReader.brandProfile(market), infoReader.brandProgress(market),
                     infoReader.brandSanction(market.getId()),
-                    infoReader.openIssueThreads(market.getId(), null), null, null, awaitingState(thread));
+                    infoReader.openIssueThreads(market.getId(), null), null, null, awaitingState(thread),
+                    ongoingReader.ofBrand(market.getId()), infoReader.withdrawal(thread));
         }
         Creator creator = connection.getCreator();
         return new ChannelInfo(thread.getId(), tab, creator.getShowroomName(), AdminThreadAccess.memberImageOf(thread),
                 AdminChannelMemberNumber.format(tab, memberId), memberId, status, status.isWritable(),
                 infoReader.creatorProfile(creator), infoReader.creatorProgress(creator),
                 infoReader.creatorSanction(creator.getId()),
-                infoReader.openIssueThreads(null, creator.getId()), null, null, awaitingState(thread));
+                infoReader.openIssueThreads(null, creator.getId()), null, null, awaitingState(thread),
+                ongoingReader.ofCreator(creator.getId()), infoReader.withdrawal(thread));
     }
 
     /** 「답할 것」과 확인 완료 — 채널 정보 · 확인 완료 응답이 같이 쓴다. */
@@ -178,8 +181,8 @@ public class AdminThreadQueryService {
     }
 
     /** 최신순 커서 페이징 — size+1개를 읽어 hasNext를 판정한다(count 쿼리 없이). */
-    public MessageList messages(Long threadId, Long cursor, int size) {
-        MessageThread thread = access.requireReadable(threadId);
+    public MessageList messages(Long threadId, Long operatorId, Long cursor, int size) {
+        MessageThread thread = access.requireContentReadable(threadId, operatorId);
         List<Message> fetched = messageThreadService.getMessages(thread, cursor, size + 1);
         boolean hasNext = fetched.size() > size;
         List<Message> page = hasNext ? fetched.subList(0, size) : fetched;

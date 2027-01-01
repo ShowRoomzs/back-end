@@ -179,7 +179,7 @@ class AdminPostMonitoringIntegrationTest extends IntegrationTestSupport {
                     .andExpect(jsonPath("$.content[0].reportCount").value(0));
             mockMvc.perform(get("/v1/admin/posts/" + postId).header(HttpHeaders.AUTHORIZATION, admin))
                     .andExpect(jsonPath("$.reports.totalCount").value(2))
-                    .andExpect(jsonPath("$.timeline[0].label").value("신고 종결 (2건)"))
+                    .andExpect(jsonPath("$.timeline[0].label").value("신고 종료 (2건)"))
                     .andExpect(jsonPath("$.timeline[0].actorName").value("김운영"));
 
             mockMvc.perform(post("/v1/admin/posts/" + postId + "/reports/close").header(HttpHeaders.AUTHORIZATION, admin))

@@ -226,7 +226,7 @@ public interface ProductControllerDocs {
             summary = "상품 개별 조회",
             description = "백스테이지에서 판매자가 특정 상품의 상세 정보를 조회합니다. 상품의 모든 정보와 처리 이력(`processingHistory`)을 포함합니다.\n\n" +
                     "- `displayStatus=HIDDEN` · `HIDE_REQUEST`인 경우 `latestHideInfo`에 가장 최근 미진열 사유·상세사유·일시·운영자명이 포함됩니다.\n" +
-                    "- `groupBuyStatus`: PREPARING(준비중), READY(준비완료), IN_PROGRESS(진행중), NOT_CONNECTED(연결없음, 등록 시 기본값)\n\n" +
+                    "- `groupBuyStatus`: PREPARING(준비 중), READY(준비 완료), IN_PROGRESS(판매 중), NOT_CONNECTED(연결없음, 등록 시 기본값)\n\n" +
                     "**processingHistory.historyType (상품 처리 이력):**\n" +
                     "- `PRODUCT_CREATED` → 상품 등록\n" +
                     "- `PRODUCT_INFO_UPDATED` → 브랜드가 상품 정보 수정\n" +
@@ -380,9 +380,9 @@ public interface ProductControllerDocs {
                     "- modifiedAt: 수정일\n" +
                     "- stock: 재고 수량 (옵션 재고 합계)\n" +
                     "- groupBuyStatus: 공구 상태\n" +
-                    "  - PREPARING: 준비중\n" +
-                    "  - READY: 준비완료\n" +
-                    "  - IN_PROGRESS: 진행중\n" +
+                    "  - PREPARING: 준비 중\n" +
+                    "  - READY: 준비 완료\n" +
+                    "  - IN_PROGRESS: 판매 중\n" +
                     "  - NOT_CONNECTED: 연결없음 (등록 시 기본값)\n\n" +
                     "**검색 조건 (Query):**\n" +
                     "- displayStatus: 진열 상태 (DISPLAY, HIDDEN, PENDING_REVIEW, HIDE_REQUEST, 미입력 시 전체)\n" +
@@ -476,7 +476,7 @@ public interface ProductControllerDocs {
                     "- 미진열(운영자 사유) + 공구 무관: 전부 수정 가능 → 저장 시 `PENDING_REVIEW`(재검토 대기)로 전환 → 운영자 검토 후 진열\n" +
                     "- 미진열(브랜드 요청) + 공구 무관: 전부 수정 가능 → 재검토 대기 전환 없음(미진열 유지) → 운영자 검토 후 진열\n" +
                     "- 재고 수량: 모든 상태에서 수정 가능 (`variants`만 전달하면 재고만 갱신)\n" +
-                    "- 옵션 구조 변경(`optionGroups` + `variants`): 진행 중인 계약·공구(체결 전 전 구간 · 공구 미종결)에 포함된 상품이면 400 `PRODUCT_OPTION_LOCKED_BY_CONTRACT` — 계약의 옵션별 최소 물량과 공구 판매가가 옵션에 매달려 있다. 재고만 수정은 허용\n\n" +
+                    "- 옵션 구조 변경(`optionGroups` + `variants`): 진행 중인 계약·공구(체결 전 전 구간 · 공구 미종료)에 포함된 상품이면 400 `PRODUCT_OPTION_LOCKED_BY_CONTRACT` — 계약의 옵션별 최소 물량과 공구 판매가가 옵션에 매달려 있다. 재고만 수정은 허용\n\n" +
                     "**수정 가능한 항목:**\n" +
                     "- categoryId: 카테고리 ID\n" +
                     "- name: 상품명\n" +
@@ -765,7 +765,7 @@ public interface ProductControllerDocs {
     @Operation(
             summary = "상품 일괄 삭제",
             description = "선택된 여러 상품을 일괄적으로 삭제합니다. 삭제의 뜻과 막는 조건은 개별 삭제와 같습니다.\n\n" +
-                    "- 막힌 상품이 하나라도 섞이면 전체를 거부합니다(409 `PRODUCT_DELETE_NOT_ALLOWED` · 메시지에 막힌 productId).\n\n" +
+                    "- 막힌 상품이 하나라도 섞이면 전체를 거절합니다(409 `PRODUCT_DELETE_NOT_ALLOWED` · 메시지에 막힌 productId).\n\n" +
                     "**권한:** SELLER\n" +
                     "**요청 헤더:** Authorization: Bearer {accessToken}"
     )

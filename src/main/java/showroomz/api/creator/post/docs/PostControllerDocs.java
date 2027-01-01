@@ -39,7 +39,7 @@ public interface PostControllerDocs {
                     - **images** — 배열 순서가 곧 노출 순서이고 첫 장이 대표 사진이다. 최대 20장
                     - **비율** — 첫 사진의 `width/height`가 게시물 비율이 되며 1.91:1 ~ 4:5 범위여야 한다.
                       크롭은 클라이언트가 하고 서버는 결과를 검증만 한다
-                    - **originalUrl** — 크롭 전 원본. 반려 후 유예 기간에 본인이 내려받는 용도다(§24-6)
+                    - **originalUrl** — 크롭 전 원본. 반려 후 유예 기간에 본인이 다운로드하는 용도다(§24-6)
                     - **권한:** CREATOR
                     """
     )
@@ -99,7 +99,7 @@ public interface PostControllerDocs {
                                       },
                                       "statusCounts": [
                                         { "status": null, "label": "전체", "count": 12 },
-                                        { "status": "PUBLISHED", "label": "게시중", "count": 9 },
+                                        { "status": "PUBLISHED", "label": "게시 중", "count": 9 },
                                         { "status": "SUSPENDED", "label": "노출 중지", "count": 1 },
                                         { "status": "DRAFT", "label": "작성중", "count": 2 }
                                       ]
@@ -145,7 +145,7 @@ public interface PostControllerDocs {
     @Operation(
             summary = "게시물 수정",
             description = """
-                    게시 후에도 **제한 없이** 수정할 수 있다(§24-3 — 공구 게시물의 노출중 잠금과 다르다).
+                    게시 후에도 **제한 없이** 수정할 수 있다(§24-3 — 공구 게시물의 게시 중 잠금과 다르다).
                     단 노출 중지·심사 중에는 409다.
 
                     - 사진은 **전체 교체**다. 보낸 배열이 곧 최종 상태이고 순서가 곧 노출 순서다
@@ -172,7 +172,7 @@ public interface PostControllerDocs {
             @Valid @RequestBody PostDto.SavePostRequest request);
 
     @Operation(
-            summary = "게시하기 (작성중 → 게시중)",
+            summary = "게시하기 (작성중 → 게시 중)",
             description = "임시저장해 둔 게시물을 게시한다. 사진이 최소 1장 있어야 한다(§24-3). 게시 시각은 처음 한 번만 찍힌다."
     )
     @ApiResponses({
@@ -233,7 +233,7 @@ public interface PostControllerDocs {
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
             @ApiResponse(responseCode = "404", description = "게시물을 찾을 수 없음",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
-            @ApiResponse(responseCode = "409", description = "이미 신청함 · 기한 경과 · 중지 상태가 아님",
+            @ApiResponse(responseCode = "409", description = "이미 신청함 · 기한 지남 · 중지 상태가 아님",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     ResponseEntity<PostDto.AppealResponse> submitAppeal(
@@ -243,7 +243,7 @@ public interface PostControllerDocs {
             @Valid @RequestBody PostDto.AppealRequest request);
 
     @Operation(
-            summary = "원본 사진 내려받기 URL 조회",
+            summary = "원본 사진 다운로드 URL 조회",
             description = """
                     반려 통지 후 **유예 기간 동안 본인만** 사진 원본을 받을 수 있다(§24-6).
                     자기 콘텐츠 원본을 잃는 상황이 분쟁으로 이어지기 때문에 크롭본이 아니라 원본을 준다.

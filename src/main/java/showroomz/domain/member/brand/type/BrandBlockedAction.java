@@ -34,7 +34,7 @@ public enum BrandBlockedAction {
     private final String phrase;
 
     public String message() {
-        return "계정 이용 정지 중에는 " + phrase + " 수 없습니다. 운영팀 소통 스레드로 문의해 주세요.";
+        return "이용 정지 중에는 " + phrase + " 수 없습니다. 운영팀 스레드로 문의해 주세요.";
     }
 
     /** 탈퇴 신청 심사 중 막힘 문구 — 인플루언서 쪽 「탈퇴 신청 심사 중에는 …」과 같은 틀(55 계획서 D8). */

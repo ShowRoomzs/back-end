@@ -59,12 +59,12 @@ public interface CreatorContractControllerDocs {
                     | `MY_SIGNED` | 「내 서명 완료」 |
                     | `BOTH_SIGNED` | 「양측 서명 완료」 — `CONCLUSION_PENDING` |
                     | `SIGNED` | 「서명 완료」 — `CONCLUDED` |
-                    | `PASSED` | 「기한 경과」 — `EXPIRED` |
+                    | `PASSED` | 「기한 지남」 — `EXPIRED` |
                     | `NONE` | 「—」 — `DECLINED` · `CANCELED` |
 
                     **문구는 서버가 짓지 않는다.** `tone`만 내리고 표시 문자열은 FE가 고른다.
                     `tone`은 `type = DEADLINE`일 때만 `WARNING`이 될 수 있고 **`DANGER`는 이 열에 없다** —
-                    기한이 지나면 만료(중립 종결)이지 부정 결과 확정이 아니다.
+                    기한이 지나면 만료(중립 종료)이지 부정 결과 확정이 아니다.
                     임박 임계값은 D-3으로 집행 중이다(§28-8 D #9 확정 시 알림 시점과 같은 값으로 맞춘다).
 
                     ### 응답에 없는 것
@@ -90,7 +90,7 @@ public interface CreatorContractControllerDocs {
     })
     ResponseEntity<PageResponse<CreatorContractListItem>> getContracts(
             @Parameter(description = "상태 탭 — ALL(기본) / SIGNING / CONCLUSION_PENDING / CONCLUDED / CLOSED. "
-                    + "**파트너의 SIGNING 탭과 집합이 다르다** — 파트너는 「서명 진행중 + 공구 생성 대기」 "
+                    + "**파트너의 SIGNING 탭과 집합이 다르다** — 파트너는 「서명 대기 + 공구 생성 대기」 "
                     + "묶음이지만 스튜디오는 둘이 쪼개져 각각 서 있다", example = "SIGNING")
             @RequestParam(required = false) CreatorContractTab tab,
             @Parameter(description = "공구명 · 브랜드명 검색", example = "퓨어랩")
@@ -121,7 +121,7 @@ public interface CreatorContractControllerDocs {
                     반대인데, 대칭이 깨져서가 아니라 스튜디오 rev.2가 서명 순서 감각을 폐기했기 때문이다.
 
                     세지 않는 것: 내 서명을 마친 `SIGNING`(되돌릴 수도 없다) · `CONCLUSION_PENDING`
-                    (운영자 대기라 내가 할 수 있는 일이 없다) · `CONCLUDED` · 종결 3종.
+                    (운영자 대기라 내가 할 수 있는 일이 없다) · `CONCLUDED` · 종료 3종.
                     """)
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "조회 성공",
@@ -150,10 +150,10 @@ public interface CreatorContractControllerDocs {
                     | S3c | `CONCLUSION_PENDING` | 있음 | 있음 |
 
                     ### 파트너 응답과 **구성이** 다르다 — 라벨이 아니라
-                    - `payout`(「내가 받는 금액」) 블록이 **스튜디오에만** 있다. **종결 3종에서는 `null`이다** —
+                    - `payout`(「내가 받는 금액」) 블록이 **스튜디오에만** 있다. **종료 3종에서는 `null`이다** —
                       값을 내리고 FE가 숨기는 방식은, 숨기는 조건을 FE가 틀리면 성립하지 않은 계약의 금액이
                       「내가 받는 금액」으로 보이는 사고가 된다
-                    - `content`(콘텐츠 의무)는 반대로 종결 3종에서도 **그대로 내리고** `obligationAlive: false`를 준다
+                    - `content`(콘텐츠 의무)는 반대로 종료 3종에서도 **그대로 내리고** `obligationAlive: false`를 준다
                     - `items[]`의 필드명이 스튜디오 관점이다 — `myRewardRate` · `brandSupplyQuantity`
                     - `history[]`는 **화이트리스트 10종**만(성립 · 해지 요청 · 해지 포함). 브랜드의 작성중 저장 · 검토 요청 · **검토 반려 사유**는
                       화면에 안 그려도 JSON에 실리면 이미 유출된 것이다. 필터는 쿼리 단계에서 걸린다
@@ -184,12 +184,12 @@ public interface CreatorContractControllerDocs {
                     `REVIEW_REJECTED`)도 똑같이 `404`다. 403은 「있는데 못 본다」는 뜻이고, 그러면 인플루언서가
                     **브랜드가 자기 앞으로 계약을 작성 중이라는 사실**을 알게 된다. 반려된 계약이라면
                     「나한테 보내려다 운영자에게 막혔다」까지 읽힌다.
-                    이미 종결된 계약은 **200**이다 — 종결 계약도 읽을 수 있다.
+                    이미 종료된 계약은 **200**이다 — 종료 계약도 읽을 수 있다.
                     """)
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "조회 성공. 처음 열람하면 열람 시각이 기록된다",
                     content = @Content(schema = @Schema(implementation = CreatorContractDetailResponse.class),
-                            examples = @ExampleObject(name = "서명 진행중 · 양측 미서명", value = DETAIL))),
+                            examples = @ExampleObject(name = "서명 대기 · 양측 미서명", value = DETAIL))),
             @ApiResponse(responseCode = "400", description = "tab·sort에 정의되지 않은 값",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
             @ApiResponse(responseCode = "404", description = "계약이 없거나 남의 계약·미도착 계약(CONTRACT_NOT_RECEIVED)",
@@ -234,15 +234,15 @@ public interface CreatorContractControllerDocs {
     @Operation(
             summary = "계약 문서 다운로드",
             description = """
-                    계약 문서를 내려받는다(S6). 상태에 따라 받을 수 있는 종류가 다르다.
+                    계약 문서를 다운로드하는다(S6). 상태에 따라 받을 수 있는 종류가 다르다.
 
                     **권한:** CREATOR
 
                     | 상태 | 받을 수 있는 문서 |
                     |---|---|
-                    | `SIGNING` · `CONCLUSION_PENDING` | `GENERATED_DRAFT` 계약서 생성본 — 운영자가 내려받는 것과 같은 파일 |
+                    | `SIGNING` · `CONCLUSION_PENDING` | `GENERATED_DRAFT` 계약서 생성본 — 운영자가 다운로드하는 것과 같은 파일 |
                     | `CONCLUDED` | `SIGNED_PDF` 서명 완료 계약서 · `AUDIT_TRAIL` 감사 추적 인증서 |
-                    | 종결 3종 | 없음 |
+                    | 종료 3종 | 없음 |
 
                     서명 PDF·인증서는 체결 시 발급된다 — 그 전까지는 생성본이 계약서다.
                     생성본이 아직 만들어지지 않았거나 체결 문서가 업로드 전이면 404다.
@@ -276,7 +276,7 @@ public interface CreatorContractControllerDocs {
                     `SIGNING`이고 **내 서명이 아직 없을 때만**이다. 상태 판정을 읽어서 하지 않고
                     조건부 UPDATE의 WHERE에 `creator_signed_at IS NULL`을 함께 건다 —
                     **내가 거절 모달을 열어 둔 사이에 운영자가 내 서명을 체크**할 수 있기 때문이다.
-                    서명한 계약이 거절로 종결되면 모두싸인에는 내 서명이 남고 우리 시스템은 거절인 상태가 된다.
+                    서명한 계약이 거절로 종료되면 모두싸인에는 내 서명이 남고 우리 시스템은 거절인 상태가 된다.
 
                     `CONCLUSION_PENDING`은 **409**다 — 양측 서명이 끝난 계약이다.
 
@@ -291,7 +291,7 @@ public interface CreatorContractControllerDocs {
 
                     ### 부수 효과
                     이력 `DECLINED` append · 브랜드·운영자에게 통지.
-                    **연결은 건드리지 않는다** — 시안 S7 「거절은 이 계약만 종결시킵니다 —
+                    **연결은 건드리지 않는다** — 시안 S7 「거절은 이 계약만 종료시킵니다 —
                     연결이 끊기지는 않습니다」.
                     """)
     @ApiResponses({
@@ -354,7 +354,7 @@ public interface CreatorContractControllerDocs {
             브랜드가 3영업일 안에 승인 · 수정 요청으로 회신하지 않으면 시스템이 **승인 간주**를 기록합니다(`draftApprovals[]`).
 
             - 사전 검수 계약 ∧ 계약 성립(양측 서명 완료) 이후만 — 아니면 409 `CONTRACT_STATUS_CONFLICT`
-            - 초안 본문은 연결·소통 스레드에 올리고, 그 메시지 ID 를 `threadMessageId` 로 넣을 수 있습니다
+            - 초안 본문은 스레드에 올리고, 그 메시지 ID 를 `threadMessageId` 로 넣을 수 있습니다
             - 응답 `draftSubmissions[]` — 회신 기한(`reviewDueAt`) · 상태(회신 대기 · 승인 · 수정 요청 · 승인 간주)
             """)
     @ApiResponses(value = {

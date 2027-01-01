@@ -63,12 +63,12 @@ public final class AdminGroupBuyDto {
     ) {
     }
 
-    @Schema(description = "직권 중단 사전 통지(M6)")
+    @Schema(description = "운영자 중단 예고(M6)")
     public record SuspensionNoticeRequest(
             @NotNull SuspensionReasonClause clause,
-            @Schema(description = "집행 예정 일시 — 통지일 +3영업일 이후 · 소명 기한보다 엄격히 뒤 · 공구 종료 전")
+            @Schema(description = "중단 예정 일시 — 통지일 +3영업일 이후 · 의견 제출 기한보다 엄격히 뒤 · 공구 종료 전")
             @NotNull LocalDateTime executeScheduledAt,
-            @Schema(description = "소명 기한 — 통지일 +3영업일 23:59:59 이후") @NotNull LocalDateTime appealDeadlineAt,
+            @Schema(description = "의견 제출 기한 — 통지일 +3영업일 23:59:59 이후") @NotNull LocalDateTime appealDeadlineAt,
             @Schema(description = "브랜드에 그대로 노출되는 통지 본문 · 필수 · 2,000자") @Size(max = 2000) String noticeBody
     ) {
     }
@@ -79,14 +79,14 @@ public final class AdminGroupBuyDto {
     ) {
     }
 
-    @Schema(description = "직권 중단 철회(M7)")
+    @Schema(description = "운영자 중단 철회(M7)")
     public record SuspensionWithdrawRequest(
             @NotNull SuspensionWithdrawReason reasonCode,
             @Schema(description = "브랜드에 전달할 설명 · 필수 · 1,000자") @Size(max = 1000) String detail
     ) {
     }
 
-    @Schema(description = "긴급 직권 중단(M4) — 사유 3종 고정 · 기타 없음")
+    @Schema(description = "긴급 운영자 중단(M4) — 사유 3종 고정 · 기타 없음")
     public record EmergencySuspensionRequest(
             @NotNull EmergencySuspensionReason emergencyReason,
             @Schema(description = "필수 · 2,000자") @Size(max = 2000) String body
@@ -99,7 +99,7 @@ public final class AdminGroupBuyDto {
     ) {
     }
 
-    @Schema(description = "이슈 스레드 개설")
+    @Schema(description = "이슈 개설")
     public record IssueOpenRequest(
             @NotNull GroupBuyIssueType issueType,
             @Schema(description = "필수 · 2,000자") @Size(max = 2000) String content
@@ -118,7 +118,7 @@ public final class AdminGroupBuyDto {
             String statusLabel,
             GroupBuyPostStatus postStatus,
             String postStatusLabel,
-            @Schema(description = "준비완료가 됐으면 시작 일시", nullable = true) LocalDateTime openAt,
+            @Schema(description = "준비 완료가 됐으면 시작 일시", nullable = true) LocalDateTime openAt,
             @Schema(description = "노출 중지 — 운영자가 본 판본 이후 수정이 있었다. 최신 본문을 확인하라고 띄운다", nullable = true)
             Boolean revisionAdvanced
     ) {
@@ -137,7 +137,7 @@ public final class AdminGroupBuyDto {
             @Schema(description = "운영자가 승인한 판") boolean approved,
             @Schema(description = "현재·마지막 노출 중지의 기준 판") boolean hiddenBasis,
             @Schema(description = "노출 중지 해제 판단에 쓴 판") boolean unhiddenBasis,
-            @Schema(description = "최근 직권 중단 통지의 기준 판") boolean noticeBasis,
+            @Schema(description = "최근 운영자 중단 통지의 기준 판") boolean noticeBasis,
             @Schema(description = "최신 판") boolean latest
     ) {
     }
@@ -147,7 +147,7 @@ public final class AdminGroupBuyDto {
             LocalDate today,
             AppealDeadline appealDeadline,
             List<ExecutionDate> executionDates,
-            @Schema(description = "집행 예정은 이 시각보다 앞이어야 한다 = 공구 종료 예정") LocalDateTime latestExecutionBefore,
+            @Schema(description = "중단 예정은 이 시각보다 앞이어야 한다 = 공구 종료 예정") LocalDateTime latestExecutionBefore,
             boolean available,
             @Schema(nullable = true) AdminGroupBuyDetailResponse.NoticeUnavailableReason unavailableReason
     ) {

@@ -11,10 +11,10 @@ import showroomz.domain.member.common.type.ReasonType;
 @Getter
 @RequiredArgsConstructor
 public enum BrandWithdrawalRejectReason implements ReasonType {
-    ACTIVE_GROUP_BUYS("진행 중 공구 잔존"),
-    CONTRACT_IN_PROGRESS("체결 전 계약 잔존"),
-    UNCLOSED_ORDERS("미종결 주문 잔존"),
-    UNSETTLED("진행 중 정산 잔존"),
+    ACTIVE_GROUP_BUYS("남은 공구 있음"),
+    CONTRACT_IN_PROGRESS("남은 계약 있음"),
+    UNCLOSED_ORDERS("남은 주문 있음"),
+    UNSETTLED("남은 정산 있음"),
     OTHER("기타(직접 입력)");
 
     private final String label;

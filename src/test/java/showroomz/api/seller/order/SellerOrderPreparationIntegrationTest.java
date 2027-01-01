@@ -53,7 +53,7 @@ class SellerOrderPreparationIntegrationTest extends SellerOrderTestSupport {
             "ADDRESS", "OPTION", "DELIVERY_MEMO", "GROUP_BUY_NAME", "ORDERED_AT", "PAID_AMOUNT",
             "BASE_ADDRESS", "DETAIL_ADDRESS", "PRODUCT_SUMMARY");
     private static final List<String> ALL_HEADERS = List.of(
-            "수량", "상품명", "주문번호", "하위주문번호", "수취인", "연락처", "우편번호",
+            "수량", "상품명", "주문번호", "하위주문번호", "받는 사람", "연락처", "우편번호",
             "전체주소", "옵션", "배송 요청사항", "공구명", "주문일시", "결제금액",
             "주소", "상세주소", "상품정보");
     private static final List<String> BASIC_EIGHT = List.of(
@@ -98,7 +98,7 @@ class SellerOrderPreparationIntegrationTest extends SellerOrderTestSupport {
 
             OrderFulfillmentHistory latest = history(group).get(0);
             assertThat(latest.getEventType()).isEqualTo(FulfillmentEventType.PREPARE_STARTED);
-            assertThat(latest.getEventType().getLabel()).contains("소비자 취소권 종료");
+            assertThat(latest.getEventType().getLabel()).contains("소비자 취소 불가");
             assertThat(latest.getActorType()).isEqualTo(FulfillmentActorType.SELLER);
             assertThat(latest.getActorId()).isEqualTo(brand.seller().getId());
             assertThat(latest.getOccurredAt()).isEqualTo(reload(group).getPrepareStartedAt());

@@ -34,11 +34,11 @@ public interface CreatorHomeControllerDocs {
                     | `kind` | 조건 | 정지 중 |
                     |---|---|---|
                     | `TAX_INVOICE_ISSUE` | 세금계산서 입력 대기 · 반려(정산 건별). 현금영수증(`extra.evidenceType = CASH_RECEIPT`)은 아직 올리지 않았으면 `dueAt` = 제출 기한 · `dueLabel` 「10.19까지」 / 「미제출」 | 허용 |
-                    | `CONTRACT_SIGN` | 서명 진행중 · 내 서명 전 — 체결 보류 중이면 `dueLabel = 보류 중` | 허용 |
+                    | `CONTRACT_SIGN` | 서명 대기 · 내 서명 전 — 체결 보류 중이면 `dueLabel = 보류 중` | 허용 |
                     | `EXTENSION_RESPOND` | 진행 중 공구의 응답 대기 연장 요청 | 수락만 막힘 — 거절은 할 수 있어 `blocked = null` · `extra.acceptBlocked = true` · `extra.acceptBlockedMessage` |
-                    | `GROUP_BUY_POST_WRITE` | 준비중 · 게시물 미작성 · 작성중 — `dueAt` = 등록 마감일 23:59(지나면 빠진다) | 등록 막힘 |
-                    | `GROUP_BUY_POST_RESUBMIT` | 준비중 · 게시물 반려 — `dueAt` = 등록 마감일 23:59(지나면 빠진다) | 재등록 막힘 |
-                    | `GROUP_BUY_POST_HIDDEN_FIX` | 준비완료 · 진행중 · 운영자 숨김 게시물 | 허용 |
+                    | `GROUP_BUY_POST_WRITE` | 준비 중 · 게시물 미작성 · 작성중 — `dueAt` = 등록 마감일 23:59(지나면 빠진다) | 등록 막힘 |
+                    | `GROUP_BUY_POST_RESUBMIT` | 준비 중 · 게시물 반려 — `dueAt` = 등록 마감일 23:59(지나면 빠진다) | 재등록 막힘 |
+                    | `GROUP_BUY_POST_HIDDEN_FIX` | 준비 완료 · 판매 중 · 운영자 숨김 게시물 | 허용 |
                     | `CONNECTION_REQUESTS` | 받은 연결 요청 ≥ 1 → 한 장(상위 2곳 이름 · `extra.count`) | 수락 막힘 |
 
                     **권한:** CREATOR"""
@@ -83,7 +83,7 @@ public interface CreatorHomeControllerDocs {
     @Operation(
             summary = "진행 중 공구 실시간 띠",
             description = """
-                    진행중 · 중단 예정 공구 1건(겹치면 먼저 시작한 공구). 없으면 `null`(H3).
+                    판매 중 · 중단 예정 공구 1건(겹치면 먼저 시작한 공구). 없으면 `null`(H3).
 
                     - 판매 금액 · 주문은 **공구 관리 잠정 실적과 같은 값**(취소 · 반품 제외) — 파트너 홈의 「결제 기준 · 취소 전 포함」과 정의가 다르다
                     - `salesAmountToday` · `ordersToday` = 같은 제외 조건의 오늘(00:00 ~) 분 — 「오늘 +」

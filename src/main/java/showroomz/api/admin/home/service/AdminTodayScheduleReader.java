@@ -154,10 +154,10 @@ public class AdminTodayScheduleReader {
             case EXECUTED -> Result.done("완료");
             case WITHDRAWN -> new Result("WITHDRAWN", "철회");
             default -> suspension.getExecuteScheduledAt().isAfter(now) ? Result.scheduled()
-                    : new Result("ACTION_REQUIRED", "집행 필요");
+                    : new Result("ACTION_REQUIRED", "중단 필요");
         };
         return item(suspension.getExecuteScheduledAt(), "ADMIN_SUSPENSION_EXECUTE",
-                "직권 중단 집행 예정 · " + groupBuy.getContract().getTitle(), "운영자 집행 필요", groupBuyTarget(groupBuy), result);
+                "중단 예정 · " + groupBuy.getContract().getTitle(), "운영자 중단 집행", groupBuyTarget(groupBuy), result);
     }
 
     /** 수수료 세금계산서 발행 기한 — 하루 한 줄. */

@@ -1,5 +1,11 @@
 package showroomz.domain.message.service;
 
+import showroomz.domain.message.entity.OperatorBroadcast;
+import showroomz.domain.message.repository.OperatorBroadcastRepository;
+import showroomz.domain.inquiry.entity.InquiryBrandCheck;
+import showroomz.domain.inquiry.repository.InquiryBrandCheckRepository;
+import showroomz.domain.inquiry.type.InquiryBrandCheckCloseReason;
+import showroomz.domain.inquiry.type.InquiryBrandCheckState;
 import showroomz.domain.proposal.type.ProposalSaleMethod;
 import showroomz.domain.proposal.service.ProposalSnapshotFactory;
 import showroomz.domain.proposal.repository.ProposalSnapshotRepository;
@@ -60,6 +66,8 @@ public class MessageCardReader {
     private final ProposalSendRepository proposalSendRepository;
     private final ProposalSnapshotRepository proposalSnapshotRepository;
     private final GroupBuyRepository groupBuyRepository;
+    private final InquiryBrandCheckRepository inquiryBrandCheckRepository;
+    private final OperatorBroadcastRepository operatorBroadcastRepository;
 
     /**
      * @param actionState 재발송 요청 카드만 — 결과 카드는 null
@@ -80,7 +88,9 @@ public class MessageCardReader {
                            MessageCardPayload.ProposalSendCard proposalSend,
                            ProposalCardState proposalState,
                            GroupBuyCardState groupBuyState,
-                           MessageCardPayload.ProductCard product) {
+                           MessageCardPayload.ProductCard product,
+                           InquiryCheckCardState inquiryCheck,
+                           BroadcastCard broadcast) {
 
         /** 공구의 지금 상태가 없는 카드. */
         public CardView(MessageCardType cardType, String title, MessageCardTone tone,
@@ -95,22 +105,46 @@ public class MessageCardReader {
                         MessageCardPayload.ProposalSendCard proposalSend, ProposalCardState proposalState) {
             this(cardType, title, tone, contractId, contractNumber, groupBuyTitle, requesterType, requesterName,
                     requestedAt, reasonLabel, processedAt, processedBy, actionState, doneAt, doneBy, noticeMessageId,
-                    adjustment, sanction, notice, event, connectionRequest, proposalSend, proposalState, null, null);
+                    adjustment, sanction, notice, event, connectionRequest, proposalSend, proposalState, null, null, null, null);
         }
 
         CardView withGroupBuyState(GroupBuyCardState state) {
             return new CardView(cardType, title, tone, contractId, contractNumber, groupBuyTitle, requesterType,
                     requesterName, requestedAt, reasonLabel, processedAt, processedBy, actionState, doneAt, doneBy,
                     noticeMessageId, adjustment, sanction, notice, event, connectionRequest, proposalSend, proposalState,
-                    state, product);
+                    state, product, inquiryCheck, broadcast);
         }
 
         CardView withProduct(MessageCardPayload.ProductCard value) {
             return new CardView(cardType, title, tone, contractId, contractNumber, groupBuyTitle, requesterType,
                     requesterName, requestedAt, reasonLabel, processedAt, processedBy, actionState, doneAt, doneBy,
                     noticeMessageId, adjustment, sanction, notice, event, connectionRequest, proposalSend, proposalState,
-                    groupBuyState, value);
+                    groupBuyState, value, inquiryCheck, broadcast);
         }
+
+        CardView withInquiryCheck(InquiryCheckCardState value) {
+            return new CardView(cardType, title, value.state() == InquiryBrandCheckState.REQUESTED ? MessageCardTone.WARNING : tone,
+                    contractId, contractNumber, groupBuyTitle, requesterType, requesterName, requestedAt, reasonLabel, processedAt,
+                    processedBy, actionState, doneAt, doneBy, noticeMessageId, adjustment, sanction, notice, event, connectionRequest,
+                    proposalSend, proposalState, groupBuyState, product, value, broadcast);
+        }
+
+        /** 공지 카드의 제목은 운영팀이 쓴 제목이다. 보낸 운영자는 어드민 직렬화만 이름으로 옮긴다. */
+        CardView withBroadcast(OperatorBroadcast value) {
+            return value == null ? this : new CardView(cardType, value.getTitle(), tone, contractId, contractNumber, groupBuyTitle,
+                    requesterType, requesterName, requestedAt, reasonLabel, value.getSentAt(), value.getSentBy(), actionState, doneAt,
+                    doneBy, noticeMessageId, adjustment, sanction, notice, event, connectionRequest, proposalSend, proposalState,
+                    groupBuyState, product, inquiryCheck, new BroadcastCard(value.getId(), value.getContent()));
+        }
+    }
+
+    /** 「공지」 카드의 내용(68 계획 AJ-52). */
+    public record BroadcastCard(Long broadcastId, String content) {
+    }
+
+    /** 「소비자 문의 확인」 카드 — 사실은 스냅샷, 답했는지는 확인 행의 지금 상태(68 계획 AK-44). */
+    public record InquiryCheckCardState(MessageCardPayload.InquiryCheckCard snapshot, InquiryBrandCheckState state,
+                                        LocalDateTime answeredAt, InquiryBrandCheckCloseReason closeReason) {
     }
 
     /**
@@ -199,6 +233,14 @@ public class MessageCardReader {
         LocalDateTime now = LocalDateTime.now();
         Map<Long, GroupBuyCardState> groupBuyStates = groupBuyStates(cards);
         Map<Long, String> legacyNames = legacyProposalNames(cards, sendsById, sendsByRequestId);
+        List<Long> checkIds = refIds(cards, MessageRefType.INQUIRY_BRAND_CHECK);
+        Map<Long, InquiryBrandCheck> checks = checkIds.isEmpty() ? Map.of() : inquiryBrandCheckRepository.findAllById(checkIds).stream()
+                .collect(Collectors.toMap(InquiryBrandCheck::getId, Function.identity()));
+
+        List<Long> broadcastIds = refIds(cards, MessageRefType.OPERATOR_BROADCAST);
+        Map<Long, OperatorBroadcast> broadcasts = broadcastIds.isEmpty() ? Map.of()
+                : operatorBroadcastRepository.findAllById(broadcastIds).stream()
+                        .collect(Collectors.toMap(OperatorBroadcast::getId, Function.identity()));
 
         Map<Long, CardView> views = new HashMap<>();
         for (Message card : cards) {
@@ -215,6 +257,12 @@ public class MessageCardReader {
                 if (type == MessageCardType.CONTRACT_CLOSE_CONSENT_REQUEST && view.notice() != null
                         && view.notice().groupBuyId() != null) {
                     view = view.withGroupBuyState(groupBuyStates.get(view.notice().groupBuyId()));
+                }
+                if (type == MessageCardType.CONSUMER_INQUIRY_CHECK) {
+                    view = view.withInquiryCheck(inquiryCheckState(card, checks.get(card.getRefId())));
+                }
+                if (type == MessageCardType.OPERATOR_BROADCAST) {
+                    view = view.withBroadcast(broadcasts.get(card.getRefId()));
                 }
             }
             views.put(card.getId(), view);
@@ -236,6 +284,12 @@ public class MessageCardReader {
                 .collect(Collectors.toMap(GroupBuy::getId, g -> new GroupBuyCardState(g.getId(), g.getStatus(),
                         g.getStartAt(), g.getEndAt(),
                         g.getContract() == null ? null : g.getContract().getEstablishedAt())));
+    }
+
+    private static InquiryCheckCardState inquiryCheckState(Message card, InquiryBrandCheck check) {
+        MessageCardPayload.InquiryCheckCard snapshot = MessageCardPayload.parse(card.getCardPayload()).inquiryCheck();
+        return check == null ? new InquiryCheckCardState(snapshot, InquiryBrandCheckState.CLOSED, null, null)
+                : new InquiryCheckCardState(snapshot, check.getState(), check.getAnsweredAt(), check.getCloseReason());
     }
 
     private static List<Long> refIds(List<Message> cards, MessageRefType refType) {

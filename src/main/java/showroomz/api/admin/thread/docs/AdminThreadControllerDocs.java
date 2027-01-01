@@ -1,5 +1,8 @@
 package showroomz.api.admin.thread.docs;
 
+import showroomz.api.admin.thread.dto.AdminThreadDto.PairThreadItem;
+import showroomz.api.admin.thread.dto.AdminThreadDto.ViewSession;
+import showroomz.api.admin.thread.dto.AdminThreadDto.ViewSessionRequest;
 import showroomz.api.admin.thread.dto.AdminThreadDto.AwaitingState;
 import showroomz.api.admin.thread.dto.AdminThreadDto.ConfirmRequest;
 import io.swagger.v3.oas.annotations.Operation;
@@ -36,12 +39,12 @@ import java.util.List;
 
 import static showroomz.api.admin.thread.docs.AdminThreadDocsExamples.*;
 
-@Tag(name = "Admin - Thread", description = "관리자 소통 스레드 API")
+@Tag(name = "Admin - Thread", description = "관리자 스레드 API")
 public interface AdminThreadControllerDocs {
 
     // ── 목록 · 배지 ──────────────────────────────────────────────────────────
 
-    @Operation(summary = "운영팀 채널 · 이슈 스레드 목록", description = """
+    @Operation(summary = "운영팀 채널 · 이슈 목록", description = """
             탭별 운영팀 1:1 채널(또는 이슈 탭의 정산 조정 3자 스레드)을 최근 메시지순으로 반환합니다.
 
             **권한:** ADMIN
@@ -57,14 +60,16 @@ public interface AdminThreadControllerDocs {
             | `INFLUENCER` | 인플루언서(크리에이터) | 쇼룸명 | 프로필 이미지 | `INF-{크리에이터 ID}` |
             | `ISSUE` | 정산 조정 3자 스레드(브랜드 · 인플루언서 · 운영팀 열람) | 공구명 | null | null |
 
-            **이슈 탭 `tab=ISSUE`** (20b · 44 이슈 스레드 설계서 4-1)
-            - `state` — `OPEN`(진행 중 · 기본) · `CLOSED`(종결 = 합의 ∪ 기한 만료). 다른 탭에서는 무시합니다.
-            - `keyword` — 공구명 · 브랜드명 · 쇼룸명 부분 일치(회원번호 검색 없음).
+            **이슈 탭 `tab=ISSUE`** (20b · 44 이슈 설계서 4-1)
+            - `state` — `OPEN`(진행 중 · 기본) · `CLOSED`(종료 = 합의 ∪ 기한 만료). 다른 탭에서는 무시합니다.
+            - `keyword` — 공구명 · 브랜드명 · 쇼룸명 · 정산번호 부분 일치(회원번호 검색 없음).
+            - **정렬** — 진행 중은 합의 기한이 가까운 순, 종료는 종료 시각 최신순.
+            - `issue.responderName` 「{이름}이 답할 차례」(진행 중) · `issue.agreedRewardAmount` 「165,528원으로 합의」 · `issue.closedAt` 종료 시각.
             - 행의 `issue` 블록: `badgeLabel`은 **운영자 기준**입니다 — `OPEN` 「응답 대기」(`INFO`) · `AGREED` 「합의 · 금액 변경」(`SUCCESS`) ·
-              `EXPIRED` 「기한 만료 · 원래 금액」(`NEUTRAL`). `subtitle` = 「{브랜드명} × {쇼룸명} · 정산 조정 요청」. `remainingBusinessDays`는 종결 뒤 null.
+              `EXPIRED` 「기한 만료 · 원래 금액」(`NEUTRAL`). `subtitle` = 「{브랜드명} × {쇼룸명} · 정산 조정 요청」. `remainingBusinessDays`는 종료 뒤 null.
             - 운영팀은 참가자가 아니라 `unreadCount`는 **항상 0**, `writable`은 **항상 false**(열람 전용), `lastMessageByOperator`는 false입니다.
               회원 칸(`memberNo` · `memberId` · `memberStatus` · `managerName` · `businessType`)은 null입니다.
-            - 브랜드–인플루언서 1:1 스레드는 이 목록에 섞이지 않습니다 — 이슈 패널의 `links.pairThreadId`로만 들어갑니다.
+            - 브랜드–인플루언서 스레드는 이 목록에 섞이지 않습니다 — 이슈 패널의 `links.pairThreadId` 나 `GET /v1/admin/pair-threads` 로 들어갑니다.
 
             **검색 `keyword`(운영팀 채널 탭)** — 앞뒤 공백은 무시합니다.
             - `BRAND` 탭: 브랜드명 **또는** 판매 담당자 이름 부분 일치
@@ -79,7 +84,7 @@ public interface AdminThreadControllerDocs {
 
             **정렬** — 「답할 것」(오래 기다린 순) → 최근 메시지순. **메시지가 하나도 없는 채널은 검색할 때만 나옵니다.**
 
-            `appealUnconfirmed`(「소명 미확인」 · 정지 카드 뒤에 온 회원의 말풍선을 아직 읽지 않음)는 표시용입니다 — 정렬에는 쓰지 않습니다.
+            `appealUnconfirmed`(「이의 신청 미확인」 · 정지 카드 뒤에 온 회원의 말풍선을 아직 읽지 않음)는 표시용입니다 — 정렬에는 쓰지 않습니다.
 
             **페이징** — `page`(1부터, 기본 1) · `size`(기본 20).
 
@@ -87,12 +92,12 @@ public interface AdminThreadControllerDocs {
             - 보조 줄: 브랜드는 `managerName`으로 「담당 {이름}」, 인플루언서는 `businessType`으로 「사업자」(`BUSINESS`) / 「개인」(`INDIVIDUAL`).
               해당 없는 쪽 값은 null입니다.
             - 미리보기: `lastMessagePreview`. 마지막 메시지가 시스템 카드면 카드 제목, 첨부만 보낸 메시지면 첫 첨부 종류로 「사진」 · 「동영상 2개」 · 「파일 3개」입니다.
-              `lastMessageByOperator = true`면 앞에 「운영팀: 」을 붙입니다(운영자 말풍선 · 자동 안내 · 직권 취소 카드).
+              `lastMessageByOperator = true`면 앞에 「운영팀: 」을 붙입니다(운영자 말풍선 · 자동 안내 · 운영자 취소 카드).
               재발송 요청 카드는 상대가 만든 카드라 false입니다.
             - `unreadCount`: **운영팀 공용** 안 읽은 수입니다. 어느 운영자가 읽든 모두에게서 함께 줄어듭니다.
             - `memberStatus`: `ACTIVE` · `DORMANT` · `SUSPENDED` · `WITHDRAWN`. 인플루언서의 `NORMAL`은 `ACTIVE`로 맞춰 내립니다.
             - `writable = false`(탈퇴 회원)면 열람만 됩니다. 입력창 · 첨부 버튼을 닫습니다. **정지 회원은 쓸 수 있습니다** — 정지 사유를 이 채널에서 설명해야 하기 때문입니다.
-            - `appealUnconfirmed = true`면 보조 줄에 「소명 미확인」 경고 배지를 붙입니다. 이슈 탭은 항상 false입니다.
+            - `appealUnconfirmed = true`면 보조 줄에 「이의 신청 미확인」 경고 배지를 붙입니다. 이슈 탭은 항상 false입니다.
 
             **갱신** — 실시간 푸시가 없습니다. 탭 전환 · 검색 · 메시지 전송 후 다시 조회합니다.
             """)
@@ -111,7 +116,7 @@ public interface AdminThreadControllerDocs {
     })
     PageResponse<ChannelListItem> list(
             @Parameter(description = "탭 — BRAND · INFLUENCER · ISSUE (필수)", example = "BRAND", required = true) AdminChannelTab tab,
-            @Parameter(description = "[이슈 탭] OPEN(진행 중 · 기본) · CLOSED(종결)", example = "OPEN") AdminIssueState state,
+            @Parameter(description = "[이슈 탭] OPEN(진행 중 · 기본) · CLOSED(종료)", example = "OPEN") AdminIssueState state,
             @Parameter(description = "검색어 — 브랜드명 · 담당자명 · 쇼룸명 부분 일치, 또는 회원번호(BRD-1017 · INF-3021). 이슈 탭은 공구명 · 브랜드명 · 쇼룸명", example = "무드") String keyword,
             PagingRequest paging);
 
@@ -127,11 +132,11 @@ public interface AdminThreadControllerDocs {
             |---|---|
             | `awaitingCount` | **탭 숫자** — 「답할 것」 채널 수. 두 탭을 더하면 메뉴 숫자(`GET /v1/admin/home/badges`의 `posts.threads`)입니다 |
             | `unreadCount` | 그 탭 전체 채널의 **운영팀 기준** 안 읽은 메시지 수 합 |
-            | `pendingCardCount` | 운영팀 확인을 기다리는 재발송 요청 카드 수 — 알림 전 ∧ 계약이 아직 서명 진행중(`SIGNING`)인 것만 센다 |
+            | `pendingCardCount` | 운영팀 확인을 기다리는 재발송 요청 카드 수 — 알림 전 ∧ 계약이 아직 서명 대기(`SIGNING`)인 것만 센다 |
 
             - `pendingCardCount`는 요청자 기준으로 나뉩니다 — 브랜드가 요청하면 `brand`, 인플루언서가 요청하면 `influencer`.
             - 계약이 서명 단계를 벗어나 닫힌 카드(`CLOSED`)는 세지 않습니다. 계약 관리의 재발송 큐와 같은 정의입니다.
-            - `issue`(이슈 탭) — `openCount`(진행 중) · `closedCount`(종결)가 seg 숫자입니다. 운영팀은 참가자가 아니라
+            - `issue`(이슈 탭) — `openCount`(진행 중) · `closedCount`(종료)가 seg 숫자입니다. 운영팀은 참가자가 아니라
               `unreadCount` · `pendingCardCount`는 **항상 0**이며, 게시물·소통 GNB 배지에 **더하지 않습니다**(1:1 미답만).
             """)
     @ApiResponses({
@@ -148,7 +153,7 @@ public interface AdminThreadControllerDocs {
     // ── 스레드 ───────────────────────────────────────────────────────────────
 
     @Operation(summary = "스레드 헤더 · 접이식 정보 바 · 이슈 패널", description = """
-            스레드 헤더와 정보 바 3칸(① 정보 · ② 진행 중 · ③ 열린 이슈 스레드)입니다. 이슈 스레드면 이슈 패널(`issue`)을,
+            스레드 헤더와 정보 바 3칸(① 정보 · ② 진행 중 · ③ 열린 이슈)입니다. 이슈면 이슈 패널(`issue`)을,
             이슈 패널에서 들어온 브랜드–인플루언서 1:1 스레드면 쌍 헤더(`pair`)를 내립니다(아래).
             정보 바가 접혀 있어도 요약 줄이 보이므로 **스레드 진입 시 1회** 호출합니다.
 
@@ -167,22 +172,33 @@ public interface AdminThreadControllerDocs {
             | `taxType` | null | `GENERAL` 일반과세자 · `SIMPLIFIED_INVOICE` 간이(발급 가능) · `SIMPLIFIED_RECEIPT` 간이(발급 불가) · 비사업자 null |
             | `businessEmail` · `instagramUrl` | null | 업무용 이메일 · 인스타그램 링크 |
             | `joinedAt` | 판매자 가입일 | 인플루언서 등록일 |
+            | `name` · `phoneNumber` | null | 이름 · 휴대폰(가리지 않습니다) |
+
+            **진행 중인 일 `ongoing`** — `requests` · `contracts` · `groupBuys` · `settlements` 네 묶음이고 줄마다 「`title` · `counterpart` ·
+            `stageLabel` · 기한」입니다. 빈 묶음은 제목째 그리지 않고, 넷 다 비면 「진행 중인 계약, 공구, 정산이 없습니다」를 보입니다.
+            - 요청은 `title` 이 곧 요청 이름이라 `counterpart` · `stageLabel` 이 null 입니다(정보 변경 요청 · 탈퇴 신청).
+            - `dueAt` 은 「~까지」, `payDate` 는 정산의 지급일(「지급 예정 · 08.19」)입니다. `note` 가 있으면 기한 대신 그립니다
+              (「서명 대기 · 브랜드 정지로 멈춤」).
+            - 기한은 계약 관리 · 공구 관리 · 정산 관리와 같은 값이고, 정산은 **그 회원의 몫**을 아직 지급하지 않은 것만 나옵니다.
+
+            **탈퇴 회원 `withdrawal`** — 탈퇴한 회원의 채널에만 있습니다. 「대화와 첨부는 `deletesOn`에 지워집니다」로 그리고,
+            `deletedAt` 이 있으면 이미 지운 것입니다.
 
             **② 진행 중 `progress`** — 각 모듈의 집계를 그대로 읽습니다. **null은 0이 아니라 「집계할 수 없음 / 해당 없음」입니다 — 그 행을 그리지 않습니다.**
             0은 「없다」는 사실이므로 그대로 0으로 그립니다.
 
             | 필드 | 브랜드 | 인플루언서 |
             |---|---|---|
-            | `contractSigning` | 서명 진행중 + 공구 생성 대기 계약 수 | 같음 |
-            | `contractConcluded` | 체결 완료 계약 수 | 같음 |
-            | `groupBuyOngoing` | 진행중 공구 수 | 같음 |
-            | `groupBuyEnded` | null | 종료 + 정산완료 공구 수 |
-            | `groupBuySuspensionScheduled` | 중단 예정 공구 수 — 직권 중단 사전 통지 뒤 집행 · 철회 전 | 같음 |
+            | `contractSigning` | 서명 대기 + 공구 생성 대기 계약 수 | 같음 |
+            | `contractConcluded` | 계약 성립 계약 수 | 같음 |
+            | `groupBuyOngoing` | 판매 중 공구 수 | 같음 |
+            | `groupBuyEnded` | null | 종료 + 정산 완료 공구 수 |
+            | `groupBuySuspensionScheduled` | 중단 예정 공구 수 — 운영자 중단 예고 뒤 집행 · 철회 전 | 같음 |
             | `unsettledCount` | 미정산 건수 — **브랜드 몫**이 끝나지 않은 정산(확인 중 · 조정 협의 · 지급 예정 · 보류 · **지급 실패 포함**) + 회수 대기 차감 | 지급 완료 전 정산(지급 실패 포함) |
             | `connectedBrandCount` | null | 연결 중인 브랜드 수 |
 
-            인플루언서의 계약 수는 스튜디오에 도착한 계약(서명 진행중 이후)만 셉니다 — 브랜드가 작성 · 검토 중인 계약은 세지 않습니다.
-            `groupBuySuspensionScheduled`는 셀러가 낸 중단 요청을 세지 않습니다(운영자 직권 통지만). 요약 줄 「공구 진행중 1 · 중단 예정 1」의 재료입니다.
+            인플루언서의 계약 수는 스튜디오에 도착한 계약(서명 대기 이후)만 셉니다 — 브랜드가 작성 · 검토 중인 계약은 세지 않습니다.
+            `groupBuySuspensionScheduled`는 셀러가 낸 중단 요청을 세지 않습니다(운영자 직권 통지만). 요약 줄 「공구 판매 중 1 · 중단 예정 1」의 재료입니다.
             `unsettledCount`는 회원 상세의 탈퇴 조건 「미정산」과 같은 숫자입니다(55 계획서 A9 · D22).
 
             **정지 `sanction`** — 열린 정지가 있을 때만 채웁니다(없으면 null). 펼침 바 상태 「정지 · 10.08 16:30」과 사유 한 줄의 재료입니다.
@@ -197,22 +213,27 @@ public interface AdminThreadControllerDocs {
 
             `memberStatus = SUSPENDED`인데 `sanction = null`이면 정지 행 없이 상태만 바뀐 옛 회원입니다 — 사유 줄을 그리지 않습니다.
 
-            **③ 열린 이슈 스레드 `openIssueThreads`** — 그 회원이 당사자인 열린 3자 스레드입니다. `SETTLEMENT_ADJUSTMENT`(정산 조정 · 진행 중)는
+            **③ 열린 이슈 `openIssueThreads`** — 그 회원이 당사자인 열린 3자 스레드입니다. `SETTLEMENT_ADJUSTMENT`(정산 조정 · 진행 중)는
             클릭하면 이슈 탭의 그 스레드로 이동합니다. `GROUP_BUY_ISSUE` · `GROUP_BUY_FULFILLMENT`는 폐기 이력(신규 생성 없음)이라
             메시지 API가 403입니다. 없으면 빈 배열입니다.
 
-            **이슈 스레드(`tab = ISSUE`) — `issue` 패널** (20b · 44 이슈 스레드 설계서 4-3). 헤더 `name` = 공구명 · `writable = false` ·
+            **이슈(`tab = ISSUE`) — `issue` 패널** (20b · 44 이슈 설계서 4-3). 헤더 `name` = 공구명 · `writable = false` ·
             `profile` · `progress` · `openIssueThreads` = null(상대가 한 명이 아니다).
 
             | 칸 | 필드 | 규칙 |
             |---|---|---|
-            | 정산 영향 | `settlement` | `holdLabel` — `OPEN` 「정산 보류 · 전액」(`WARNING`) · `AGREED` 「보류 해제 · 금액 변경」 · `EXPIRED` 「보류 해제 · 금액 변경 없음」(`SUCCESS`). `currentProposal` = 최신 제안(제안자 · 답할 쪽 이름). `finalCreatorNetAmount`(실지급)는 종결 뒤만 |
+            | 정산 영향 | `settlement` | `holdLabel` — `OPEN` 「정산 보류 · 전액」(`WARNING`) · `AGREED` 「보류 해제 · 금액 변경」 · `EXPIRED` 「보류 해제 · 금액 변경 없음」(`SUCCESS`). `currentProposal` = 최신 제안(제안자 · 답할 쪽 이름). `finalCreatorNetAmount`(실지급)는 종료 뒤만 |
             | 이슈 정보 | `groupBuy` · `contract` · `brand` · `influencer` · `requesterType` · `openedAt` · `deadlineAt` · `remainingBusinessDays` | 유형 라벨 「정산 조정 요청」은 종류가 하나라 FE 고정 문구 |
             | 진행 단계 | `steps[4]` | `OPEN`: ① DONE ② CURRENT ③④ TODO / `AGREED`: 전부 DONE / `EXPIRED`: ①② DONE · ③ **SKIPPED**(합의 없음) · ④ DONE |
             | 참고 | `links` | `pairThreadId` — 그 쌍의 1:1 스레드(열람 전용) · 끊긴 연결이면 null. `settlementId` → 정산 상세 |
 
-            **브랜드–인플루언서 1:1 스레드(`tab = null`) — `pair`** — 정산 조정 협의가 **있었던** 쌍만 열립니다(상태 무관 · 목록 없음 · 패널 링크로만).
-            헤더 `name` = 「{브랜드명} × {쇼룸명}」 · `writable = false`. 협의가 없던 쌍의 스레드는 403입니다.
+            - `settlement.proposals` — 요청과 제안 전부(들어온 순서). `kind` 로 「요청」·「제안」, `difference` 로 원래 금액과의 차이를 그립니다.
+            - `threadViews` — 그 쌍의 스레드를 본 기록(최근 순). `links.pairThreadId` 는 연결이 끊겨도 1년 동안 내려갑니다(그 뒤 null).
+            - `links.brandChannelThreadId` · `creatorChannelThreadId` — 「연결된 정보」의 [운영팀 채널].
+
+            **브랜드–인플루언서 스레드(`tab = null`) — `pair`** — 연결된 쌍과 연결이 종료된 지 1년이 안 된 쌍이면 이 정보는 사유 없이도 내려갑니다.
+            **대화와 첨부는 `POST /v1/admin/threads/{threadId}/view-sessions` 로 사유를 골라야 열립니다.** `name` = 「{브랜드명} × {쇼룸명}」 · `writable = false`.
+            `groupBuys` = 두 사람의 진행 중인 계약 · 공구 · 정산, `threadViews` = 본 기록, `deletesOn` = 연결 종료 뒤 대화 삭제 예정일입니다.
             """)
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "헤더와 정보 바",
@@ -220,7 +241,7 @@ public interface AdminThreadControllerDocs {
                             @ExampleObject(name = "브랜드", summary = "담당자 · 연락처 / 미정산 1건 · 중단 예정 1 / 정지 사유 · 일시 / 이행 이견 3자 스레드 1건", value = INFO_BRAND),
                             @ExampleObject(name = "인플루언서", summary = "사업자 · 이메일 · 인스타 / 종료 공구 · 연결 브랜드 수", value = INFO_INFLUENCER),
                             @ExampleObject(name = "탈퇴 회원", summary = "writable=false — 열람만", value = INFO_WITHDRAWN),
-                            @ExampleObject(name = "이슈 스레드", summary = "정산 조정 협의 진행 중 — 이슈 패널", value = INFO_ISSUE)
+                            @ExampleObject(name = "이슈", summary = "정산 조정 협의 진행 중 — 이슈 패널", value = INFO_ISSUE)
                     })),
             @ApiResponse(responseCode = "403", description = "열람할 수 없는 스레드 — 협의가 없던 쌍의 1:1 스레드 · 폐기된 공구 3자 스레드 (`THREAD_ACCESS_DENIED`)",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_THREAD_ACCESS_DENIED))),
@@ -257,7 +278,7 @@ public interface AdminThreadControllerDocs {
             | 재발송 완료 자동 안내 | `ADMIN` | true | null | 누른 운영자 이름 | **true** |
             | 시스템 발송(가입 환영 등) | `ADMIN` | true | null | **null** | **true** |
             | 재발송 요청 카드 | 요청자(`SELLER` · `CREATOR`) | false | 요청자 이름 | null | false |
-            | 직권 취소 결과 카드 | `ADMIN` | false | null | null | false |
+            | 운영자 취소 결과 카드 | `ADMIN` | false | null | null | false |
 
             - `mine`은 **운영자 개인이 아니라 운영팀 기준**입니다 — 다른 운영자의 말풍선도 true입니다. 카드는 항상 false입니다.
             - 운영자 말풍선은 「운영팀 · {operatorName}」으로, `operatorName`이 null이면 「운영팀」으로 그립니다.
@@ -273,7 +294,7 @@ public interface AdminThreadControllerDocs {
             | `cardType` | 언제 생기나 | `detail` | `action` |
             |---|---|---|---|
             | `CONTRACT_RESEND_REQUEST` 「요청 · 서명 안내 다시 받기」 | 브랜드 · 인플루언서가 계약의 [서명 안내 다시 받기]를 누름 → 요청자 채널 | `requesterType` · `requesterName` · `requestedAt` | 있음 |
-            | `CONTRACT_ADMIN_CANCELED` 「계약 직권 취소 처리됨」 | 운영자가 계약 관리에서 [계약 취소] → 요청이 들어온 채널 | `reasonLabel` · `processedAt` · `processedByName` · `notifiedBothParties` | null |
+            | `CONTRACT_ADMIN_CANCELED` 「계약 취소 처리됨」 | 운영자가 계약 관리에서 [계약 취소] → 요청이 들어온 채널 | `reasonLabel` · `processedAt` · `processedByName` · `notifiedBothParties` | null |
 
             - `detail`은 **값이 있는 필드만** 내려갑니다(카드 종류마다 키가 다릅니다).
             - `contractId`로 계약 상세 링크를 겁니다. `reasonLabel`은 「사유 라벨 — 메모」 형식이며 당사자에게도 같은 문구가 보입니다.
@@ -283,13 +304,13 @@ public interface AdminThreadControllerDocs {
 
             | 값 | 뜻 | 그리기 |
             |---|---|---|
-            | `PENDING` | 알림 전 ∧ 계약 서명 진행중 | [재발송 완료 알림 보내기] 버튼 (`canExecute = true`) |
+            | `PENDING` | 알림 전 ∧ 계약 서명 대기 | [재발송 완료 알림 보내기] 버튼 (`canExecute = true`) |
             | `DONE` | 알림 전송됨 | 「전송됨 · {doneAt} · {doneByName}」 — `noticeMessageId`가 자동 안내 말풍선 |
             | `CLOSED` | 알림 전에 계약이 서명 단계를 벗어남(체결 · 취소 등) | 버튼 없음 — 다시 보낼 안내가 없다 |
 
             카드 상태는 조회 시점의 계약 상태로 계산합니다. 같은 카드라도 다시 조회하면 `PENDING` → `CLOSED`로 바뀔 수 있습니다.
 
-            **이슈 스레드 · 쌍 스레드(열람 전용)** — 말풍선의 `senderName`은 보낸 쪽(브랜드명 · 쇼룸명)입니다. 운영팀 말풍선이 없습니다.
+            **이슈 · 쌍 스레드(열람 전용)** — 말풍선의 `senderName`은 보낸 쪽(브랜드명 · 쇼룸명)입니다. 운영팀 말풍선이 없습니다.
             정산 조정 카드 8종(`SETTLEMENT_ADJUSTMENT_*` · 보낸 사람 = 시스템 `ADMIN`)은 `detail.adjustment`에 사실을, 제안 카드(요청 · 다른 금액 제안)는
             `action`(`type = ADJUSTMENT_RESPOND` · `state` · `resultLabel`)에 응답 결과를 싣습니다. 운영자는 답하지 않으므로 `canExecute` · `respondable`은 항상 false입니다.
             """)
@@ -298,18 +319,24 @@ public interface AdminThreadControllerDocs {
                     content = @Content(schema = @Schema(implementation = MessageList.class), examples = {
                             @ExampleObject(name = "재발송 요청 대기", summary = "PENDING 카드 · 첨부 2개 말풍선 · 운영자 말풍선 · 가입 환영(시스템 발송)", value = MESSAGES_PENDING_CARD),
                             @ExampleObject(name = "재발송 알림 전송 후", summary = "DONE 카드 + 자동 안내 말풍선 · 다음 페이지 있음", value = MESSAGES_DONE_CARD),
-                            @ExampleObject(name = "닫힌 요청 · 직권 취소", summary = "CLOSED 카드 · 직권 취소 결과 카드", value = MESSAGES_CLOSED_AND_CANCELED),
+                            @ExampleObject(name = "닫힌 요청 · 운영자 취소", summary = "CLOSED 카드 · 운영자 취소 결과 카드", value = MESSAGES_CLOSED_AND_CANCELED),
                             @ExampleObject(name = "메시지 없음", value = MESSAGES_EMPTY)
                     })),
-            @ApiResponse(responseCode = "403", description = "열람할 수 없는 스레드 — 운영팀 채널 · 이슈 스레드 · 협의가 있었던 쌍의 1:1 스레드만 열린다 (`THREAD_ACCESS_DENIED`)",
-                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_THREAD_ACCESS_DENIED))),
+            @ApiResponse(responseCode = "403", description = """
+                    - 브랜드–인플루언서 스레드를 사유 없이 읽음 · 연 지 10분이 지남 (`THREAD_VIEW_REASON_REQUIRED`) — 사유를 고르고 `POST …/view-sessions`
+                    - 열람할 수 없는 스레드 — 연결된 적 없는 쌍 · 대화가 지워진 쌍 · 폐기된 공구 3자 스레드 (`THREAD_ACCESS_DENIED`)""",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = {
+                            @ExampleObject(name = "사유 필요", value = ERR_THREAD_VIEW_REASON_REQUIRED),
+                            @ExampleObject(name = "열람 불가", value = ERR_THREAD_ACCESS_DENIED)
+                    })),
             @ApiResponse(responseCode = "404", description = "스레드 없음 (`THREAD_NOT_FOUND`)",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_THREAD_NOT_FOUND)))
     })
     MessageList messages(
             @Parameter(description = "스레드 ID", example = "55") Long threadId,
             @Parameter(description = "직전 응답의 nextCursor — 첫 페이지는 생략. 이 messageId 미만을 읽는다", example = "9012") Long cursor,
-            @Parameter(description = "페이지 크기 — 생략 · 0 이하면 30", example = "30") Integer size);
+            @Parameter(description = "페이지 크기 — 생략 · 0 이하면 30", example = "30") Integer size,
+            @Parameter(hidden = true) UserPrincipal principal);
 
     @Operation(summary = "메시지 전송", description = """
             운영자 말풍선을 보냅니다.
@@ -361,11 +388,11 @@ public interface AdminThreadControllerDocs {
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_UNAUTHORIZED))),
             @ApiResponse(responseCode = "403", description = """
                     - 열람할 수 없는 스레드 (`THREAD_ACCESS_DENIED`)
-                    - 이슈 스레드 · 쌍 스레드 — 운영팀은 열람만 한다 (`THREAD_OPERATOR_READ_ONLY`)
+                    - 이슈 · 쌍 스레드 — 운영팀은 열람만 한다 (`THREAD_OPERATOR_READ_ONLY`)
                     - 없는 첨부 · 다른 스레드의 첨부 · 다른 운영자가 올린 첨부 (`ATTACHMENT_ACCESS_DENIED`)""",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = {
                             @ExampleObject(name = "운영팀 채널 아님", value = ERR_THREAD_ACCESS_DENIED),
-                            @ExampleObject(name = "이슈 스레드 · 열람 전용", value = ERR_THREAD_OPERATOR_READ_ONLY),
+                            @ExampleObject(name = "이슈 · 열람 전용", value = ERR_THREAD_OPERATOR_READ_ONLY),
                             @ExampleObject(name = "내 첨부 아님", value = ERR_ATTACHMENT_ACCESS_DENIED)
                     })),
             @ApiResponse(responseCode = "404", description = "스레드 없음 (`THREAD_NOT_FOUND`)",
@@ -418,7 +445,7 @@ public interface AdminThreadControllerDocs {
             - 스레드를 열었을 때와 새 메시지를 받아 화면에 보일 때 호출합니다. 몇 번을 불러도 결과가 같습니다(멱등).
             - 상대(브랜드 · 인플루언서)의 읽음 위치는 바뀌지 않습니다. 탈퇴 회원의 채널도 읽음 처리는 됩니다.
             - 호출 뒤 목록 행 · 탭 배지를 다시 조회하면 줄어든 값이 보입니다.
-            - 이슈 스레드도 운영팀 공용 읽음 위치를 씁니다(배지에는 영향 없음). 브랜드–인플루언서 1:1 스레드는 **아무것도 기록하지 않고 204**입니다 —
+            - 이슈도 운영팀 공용 읽음 위치를 씁니다(배지에는 영향 없음). 브랜드–인플루언서 1:1 스레드는 **아무것도 기록하지 않고 204**입니다 —
               쌍 스레드에 운영팀 참가자 행을 두지 않습니다.
             """)
     @ApiResponses({
@@ -474,10 +501,10 @@ public interface AdminThreadControllerDocs {
                     })),
             @ApiResponse(responseCode = "401", description = "운영자 계정이 아님 (`UNAUTHORIZED`)",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_UNAUTHORIZED))),
-            @ApiResponse(responseCode = "403", description = "열람할 수 없는 스레드 (`THREAD_ACCESS_DENIED`) · 이슈 스레드 · 쌍 스레드 — 열람 전용 (`THREAD_OPERATOR_READ_ONLY`)",
+            @ApiResponse(responseCode = "403", description = "열람할 수 없는 스레드 (`THREAD_ACCESS_DENIED`) · 이슈 · 쌍 스레드 — 열람 전용 (`THREAD_OPERATOR_READ_ONLY`)",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = {
                             @ExampleObject(name = "운영팀 채널 아님", value = ERR_THREAD_ACCESS_DENIED),
-                            @ExampleObject(name = "이슈 스레드 · 열람 전용", value = ERR_THREAD_OPERATOR_READ_ONLY)
+                            @ExampleObject(name = "이슈 · 열람 전용", value = ERR_THREAD_OPERATOR_READ_ONLY)
                     })),
             @ApiResponse(responseCode = "404", description = "스레드 없음 (`THREAD_NOT_FOUND`)",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_THREAD_NOT_FOUND))),
@@ -534,7 +561,7 @@ public interface AdminThreadControllerDocs {
             @Parameter(hidden = true) UserPrincipal principal);
 
     @Operation(summary = "첨부 다운로드 URL 일괄 발급", description = """
-            운영팀 채널 · 이슈 스레드 · 이슈 쌍의 1:1 스레드 첨부의 presigned GET URL을 **한 번에** 발급합니다.
+            운영팀 채널 · 이슈 · 이슈 쌍의 1:1 스레드 첨부의 presigned GET URL을 **한 번에** 발급합니다.
             파일 하나를 누를 때도, 메시지의 **전체 다운로드**도 이 API 하나입니다. 파트너센터 · 스튜디오의 `POST /attachments/download`와 같은 규칙입니다.
 
             **권한:** ADMIN
@@ -551,7 +578,7 @@ public interface AdminThreadControllerDocs {
             **규칙**
             - **전부 되거나 전부 안 됩니다** — 하나라도 받을 수 없으면 아무 URL도 발급하지 않습니다.
               일부만 받으면 운영자가 빠진 파일을 모른 채 「전체 다운로드」를 끝낸 것으로 알게 됩니다.
-            - 열람할 수 있는 스레드(운영팀 채널 · 이슈 스레드 · 협의가 있었던 쌍의 1:1 스레드)의 첨부만 받을 수 있습니다 — 조정 근거 자료는 말풍선 첨부에 있습니다.
+            - 열람할 수 있는 스레드(운영팀 채널 · 이슈 · 협의가 있었던 쌍의 1:1 스레드)의 첨부만 받을 수 있습니다 — 조정 근거 자료는 말풍선 첨부에 있습니다.
               여러 스레드의 첨부를 한 요청에 섞어도 됩니다.
             - 상대가 보낸 첨부도 받을 수 있습니다. **아직 전송하지 않은 첨부**는 올린 운영자 본인만 받습니다.
             - URL은 **300초** 뒤 만료되지만 다운로드가 **시작되는** 시점에만 검사하므로 차례로 받아도 됩니다. 받아온 URL은 바로 씁니다.
@@ -608,9 +635,9 @@ public interface AdminThreadControllerDocs {
 
             **판정 순서**
             1. 운영팀 채널인가 (403 · 404)
-            2. `messageId`가 **이 스레드의** 재발송 요청 카드인가 (404 `MESSAGE_CARD_NOT_FOUND`) — 직권 취소 카드 · 말풍선 ID도 404
+            2. `messageId`가 **이 스레드의** 재발송 요청 카드인가 (404 `MESSAGE_CARD_NOT_FOUND`) — 운영자 취소 카드 · 말풍선 ID도 404
             3. 이미 전송됨 → 200 `alreadyNotified = true` (계약 상태 · 회원 상태와 무관)
-            4. 계약이 서명 진행중(`SIGNING`)인가 (409 `CONTRACT_STATUS_CONFLICT`) — 카드가 `CLOSED`인 경우. 다시 보낼 안내가 없다
+            4. 계약이 서명 대기(`SIGNING`)인가 (409 `CONTRACT_STATUS_CONFLICT`) — 카드가 `CLOSED`인 경우. 다시 보낼 안내가 없다
             5. 탈퇴 회원의 채널인가 (409 `THREAD_READ_ONLY`)
             """)
     @ApiResponses({
@@ -631,7 +658,7 @@ public interface AdminThreadControllerDocs {
                             @ExampleObject(name = "카드 아님", value = ERR_MESSAGE_CARD_NOT_FOUND)
                     })),
             @ApiResponse(responseCode = "409", description = """
-                    - 계약이 서명 진행중이 아님 — 체결 · 취소 등으로 카드가 닫힘 (`CONTRACT_STATUS_CONFLICT`). 메시지를 다시 조회하면 카드가 `CLOSED`로 보인다
+                    - 계약이 서명 대기가 아님 — 체결 · 취소 등으로 카드가 닫힘 (`CONTRACT_STATUS_CONFLICT`). 메시지를 다시 조회하면 카드가 `CLOSED`로 보인다
                     - 탈퇴한 회원의 채널 (`THREAD_READ_ONLY`)""",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = {
                             @ExampleObject(name = "서명 단계 아님", value = ERR_CONTRACT_STATUS_CONFLICT),
@@ -642,4 +669,57 @@ public interface AdminThreadControllerDocs {
             @Parameter(description = "스레드 ID", example = "71") Long threadId,
             @Parameter(description = "재발송 요청 카드의 메시지 ID — 메시지 조회의 messageId", example = "9012") Long messageId,
             @Parameter(hidden = true) UserPrincipal principal);
+
+    // ── 브랜드 · 인플루언서 스레드 찾기 · 열람(68 계획 AJ-48 · AJ-56) ──────────────
+
+    @Operation(summary = "스레드 찾기 · 최근에 본 스레드", description = """
+            「이슈 · 스레드」의 「스레드」 구분입니다. 브랜드와 인플루언서가 나눈 스레드를 찾습니다.
+
+            **권한:** ADMIN
+
+            - 조건이 하나도 없으면 **최근에 본 스레드**(최대 20개 · 본 순서)만 내려갑니다. 전체 목록은 없습니다.
+            - `keyword` — 브랜드명 · 쇼룸명 · 공구 이름 · 계약번호 · 공구번호 부분 일치.
+            - `marketId` · `creatorId` — 다른 화면에서 들어올 때. 운영팀 채널 · 회원 상세는 한쪽만, 계약 · 공구는 둘 다 넣습니다. `keyword` 와 함께면 모두 만족하는 것만 나옵니다.
+            - 연결된 적 없는 쌍과 대화가 지워진 쌍(연결 종료 + 1년)은 나오지 않습니다. 작성 중인 계약의 이름으로는 찾지 않습니다.
+            - 대화 내용은 내려가지 않습니다. `lastView` 로 「08.13 · 김운영 · 계약 해지 · 공구 중단 확인」을 그립니다.
+            """)
+    PageResponse<PairThreadItem> pairThreads(
+            @Parameter(description = "브랜드명 · 쇼룸명 · 공구 이름 · 계약번호 · 공구번호", example = "CTR-20260714-012") String keyword,
+            @Parameter(description = "브랜드(마켓) ID", example = "1017") Long marketId,
+            @Parameter(description = "인플루언서 ID", example = "3021") Long creatorId,
+            PagingRequest paging);
+
+    @Operation(summary = "[스레드 보기] 열람 사유 선택", description = """
+            사유를 고르면 기록이 남고 **고른 운영자에게 10분 동안** 메시지와 첨부가 열립니다. 지나면 메시지 조회가 403 `THREAD_VIEW_REASON_REQUIRED` 이고
+            사유를 다시 고릅니다. 열려 있는 동안 같은 사유로 다시 부르면 기록을 더하지 않고 남은 시간을 돌려줍니다.
+
+            **권한:** ADMIN
+
+            | 어디서 | 사유 |
+            |---|---|
+            | 이슈 | `AMOUNT_CHECK` 금액 사실 확인 · `INQUIRY_SUPPORT` 문의 응대 · `FRAUD_INVESTIGATION` 부정 거래 조사 · `AUTHORITY_COOPERATION` 수사기관 협조 |
+            | 스레드 | `TERMINATION_CHECK` 계약 해지 · 공구 중단 확인 · `FIXED_FEE_CHECK` 고정 지급비 확인 · `SANCTION_APPEAL_CHECK` 정지 이의 신청 확인 · `FRAUD_INVESTIGATION` · `AUTHORITY_COOPERATION` |
+
+            기록(누가 · 언제 · 어느 스레드 · 사유 · IP)은 2년 이상 보관합니다.
+            """)
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "열림", content = @Content(schema = @Schema(implementation = ViewSession.class))),
+            @ApiResponse(responseCode = "400", description = "사유 없음 · 이슈가 없었던 두 사람에게 이슈 사유를 고름 (`THREAD_VIEW_REASON_INVALID`)",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "403", description = "연결된 적 없는 쌍 · 대화가 지워진 쌍 · 브랜드–인플루언서 스레드가 아님 (`THREAD_ACCESS_DENIED`)",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_THREAD_ACCESS_DENIED))),
+            @ApiResponse(responseCode = "404", description = "스레드 없음 (`THREAD_NOT_FOUND`)",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_THREAD_NOT_FOUND)))
+    })
+    ResponseEntity<ViewSession> openView(@Parameter(description = "스레드 ID", example = "455") Long threadId, ViewSessionRequest request,
+                                         @Parameter(hidden = true) UserPrincipal principal,
+                                         @Parameter(hidden = true) jakarta.servlet.http.HttpServletRequest http);
+
+    @Operation(summary = "[스레드 닫기]", description = """
+            이 운영자의 열람을 끝냅니다. 기록은 남습니다. 다른 이슈나 스레드로 옮길 때도 부릅니다. 열려 있지 않아도 204입니다.
+
+            **권한:** ADMIN
+            """)
+    ResponseEntity<Void> closeView(@Parameter(description = "스레드 ID", example = "455") Long threadId,
+                                   @Parameter(hidden = true) UserPrincipal principal);
 }

@@ -43,7 +43,7 @@ public record SellerClaimListItem(
         @Schema(description = "신청일시", example = "2026-10-01T14:22:05Z") LocalDateTime requestedAt,
         @Schema(description = "현재 단계 진입 시각", example = "2026-10-03T09:00:00Z") LocalDateTime stageEnteredAt,
         @Schema(description = "「경과」 열 — 현재 단계 진입부터의 달력일", example = "2") int elapsedDays,
-        @Schema(description = "기한 초과 — 회수 대기 방치(소비자 미발송) 또는 검수 기한 경과(브랜드 귀책)", example = "false")
+        @Schema(description = "기한 지남 — 회수 대기 방치(소비자 미발송) 또는 검수 기한 지남(브랜드 책임)", example = "false")
         boolean overdue,
         Collection collection,
         @Schema(description = "입고 확인 시각", nullable = true) LocalDateTime receivedAt,
@@ -55,7 +55,7 @@ public record SellerClaimListItem(
         @Schema(example = "CJ대한통운", nullable = true) String reshipCarrierLabel,
         @Schema(nullable = true) String reshipTrackingNumber,
         @Schema(description = "재발송비(결정 14) — 반려 건은 반려 재발송 배송비, 교환은 사유 번복 청구(재발송 배송비 + 착불 운임)가 있으면 "
-                + "그것 · 없으면 고객 귀책 교환의 선결제분. 청구가 없으면 null(브랜드 귀책 교환 · 반려 판정 전)", nullable = true) ReshipFee reshipFee,
+                + "그것 · 없으면 고객 책임 교환의 선결제분. 청구가 없으면 null(브랜드 책임 교환 · 반려 판정 전)", nullable = true) ReshipFee reshipFee,
         @Schema(description = "검수 판정 요약(요청 단위 · 1021 설계서 4-1) — PASSED · REASON_OVERTURNED · REJECTED · PARTIALLY_REJECTED. "
                 + "판정 전이면 null", example = "REASON_OVERTURNED", nullable = true)
         showroomz.domain.order.type.ClaimInspectionResult inspectionResult,
@@ -67,7 +67,7 @@ public record SellerClaimListItem(
         @Schema(description = "완료 탭의 결과 — 그 밖의 탭은 null", nullable = true) Outcome outcome,
         @Schema(description = "완료 탭 「금액」 — 환불 확정액, 환불 대기면 그 항목의 상품 금액. 교환·반려는 null",
                 example = "27200", nullable = true) Long amount,
-        @Schema(description = "종결일시", nullable = true) LocalDateTime completedAt,
+        @Schema(description = "종료일시", nullable = true) LocalDateTime completedAt,
         Actions actions,
         @Schema(description = "행 확장(▸) — 그 하위주문의 항목 전체. 신청분과 살아 있는 분이 갈린다") List<OrderItem> orderItems,
         @Schema(example = "3개 항목 중 1개 신청") String orderSummary,
@@ -126,7 +126,7 @@ public record SellerClaimListItem(
             @Schema(description = "미결제 고지 횟수", example = "2") int noticeCount,
             @Schema(description = "최종 고지 시각", nullable = true) LocalDateTime lastNoticeAt,
             @Schema(description = "보관 기한 — 고지 2회 미만이면 null(기한 미정)", nullable = true) LocalDateTime storageDueAt,
-            @Schema(description = "NOTICE_PENDING 고지 부족 · STORING 보관 중 · EXPIRED 기한 경과 · 폐기 기록 가능(POST /{claimId}/dispose)", example = "STORING")
+            @Schema(description = "NOTICE_PENDING 고지 부족 · STORING 보관 중 · EXPIRED 기한 지남 · 폐기 기록 가능(POST /{claimId}/dispose)", example = "STORING")
             StoragePhase phase
     ) {
     }
@@ -136,7 +136,7 @@ public record SellerClaimListItem(
             @Schema(description = "REFUND_PENDING · RESHIPPING · REFUNDED · EXCHANGED · REJECTED · CANCELLED", example = "REFUNDED")
             String code,
             @Schema(description = "반려 이의 인용으로 닫혔으면 「환불 완료 · 반려 이의 인용」(code 는 REFUNDED)", example = "환불 완료") String label,
-            @Schema(description = "종결됐는가 — 환불 대기 · 재발송 중은 false", example = "true") boolean finalized
+            @Schema(description = "종료됐는가 — 환불 대기 · 재발송 중은 false", example = "true") boolean finalized
     ) {
     }
 
@@ -146,7 +146,7 @@ public record SellerClaimListItem(
             @Schema(description = "입고 확인") boolean canConfirmReceipt,
             @Schema(description = "검수 통과 / 반려") boolean canInspect,
             @Schema(description = "재발송 송장 등록") boolean canRegisterReshipment,
-            @Schema(description = "폐기 완료 기록 — 반려 보류 · 보관 기한 경과(storage.phase = EXPIRED)") boolean canDispose
+            @Schema(description = "폐기 완료 기록 — 반려 보류 · 보관 기한 지남(storage.phase = EXPIRED)") boolean canDispose
     ) {
     }
 

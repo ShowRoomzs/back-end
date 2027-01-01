@@ -48,7 +48,7 @@ public final class AdminCreatorDto {
             @Schema(description = "이름 — 가리지 않는다(AF-41) · 탈퇴로 파기됐으면 null", example = "김하린", nullable = true) String name,
             @Schema(description = "휴대폰 — 가리지 않는다(AF-41)", example = "010-3391-8842", nullable = true) String phone,
             @Schema(description = "인스타 바로가기 — 미등록이거나 탈퇴로 파기됐으면 null", nullable = true) String instagramUrl,
-            @Schema(description = "업무용 이메일 — 공지 · 정산 안내 · 소명 요청 창구 · 탈퇴하면 파기돼 null", example = "harin@beautylab.kr")
+            @Schema(description = "업무용 이메일 — 공지 · 정산 안내 · 이의 신청 요청 창구 · 탈퇴하면 파기돼 null", example = "harin@beautylab.kr")
             String businessEmail,
             CreatorBusinessType businessType,
             @Schema(description = "목록 표기 — 사업자 · 비사업자", example = "사업자") String businessTypeLabel,
@@ -173,10 +173,10 @@ public final class AdminCreatorDto {
     public record AccountChange(LocalDateTime changedAt, String previousBankName, String previousLast4) {
     }
 
-    @Schema(description = "우측 레일 — 현재 상태 · 이슈 스레드 · 탈퇴 신청 심사 · 처리 이력 최신 N건")
+    @Schema(description = "우측 레일 — 현재 상태 · 이슈 · 탈퇴 신청 심사 · 처리 이력 최신 N건")
     public record Rail(
             CurrentStatus currentStatus,
-            @Schema(description = "운영팀 채널 스레드 id(소명 · 「스레드 열기 ↗」) — 채널이 없으면 null") Long operatorChannelThreadId,
+            @Schema(description = "운영팀 채널 스레드 id(이의 신청 · 「스레드 열기 ↗」) — 채널이 없으면 null") Long operatorChannelThreadId,
             @Schema(description = "열린 조정 협의") List<OpenAdjustment> openAdjustments,
             @Schema(description = "탈퇴 신청 심사 — 신청이 있을 때만") WithdrawalReview withdrawalReview,
             List<HistoryItem> recentHistories,
@@ -207,7 +207,7 @@ public final class AdminCreatorDto {
             String operatorName,
             @Schema(description = "리워드 지급 정지 — 정산 정보 불일치 · 허위 기재") boolean payoutHeld,
             @Schema(example = "유지 · 사유가 정산 정보와 무관") String payoutNote,
-            @Schema(description = "정지 기간 · 자동 해제 · 이의 신청 기한 · 소명 검토 일수(1021 기-02) — 파트너 · 스튜디오 · 앱 배너와 같은 꼴 · 55 계획서 M5")
+            @Schema(description = "정지 기간 · 자동 해제 · 이의 신청 기한 · 이의 신청 검토 일수(1021 기-02) — 파트너 · 스튜디오 · 앱 배너와 같은 꼴 · 55 계획서 M5")
             showroomz.api.common.account.dto.MemberAccountStatusResponse.Term term) {
     }
 
@@ -377,7 +377,7 @@ public final class AdminCreatorDto {
     public record ReasonOptions(List<AdminReasonOption> suspensionReasons, List<AdminReasonOption> releaseReasons,
                                 List<AdminReasonOption> withdrawalRejectReasons,
                                 List<AdminReasonOption> privacyUnmaskReasons,
-                                @Schema(description = "정지 모달(M1) 미리보기 — 이의 신청 기한 영업일 · 지금 정지하면 잡힐 기한 · 소명 검토 영업일")
+                                @Schema(description = "정지 모달(M1) 미리보기 — 이의 신청 기한 영업일 · 지금 정지하면 잡힐 기한 · 이의 신청 검토 영업일")
                                 AdminSuspensionTermPreview suspensionTerm) {
     }
 }

@@ -22,7 +22,7 @@ public class SellerProductSearchCondition {
     private ProductDisplayStatus displayStatus;
 
     @Schema(
-            description = "공구 상태 필터 (PREPARING: 준비중, READY: 준비완료, IN_PROGRESS: 진행중, NOT_CONNECTED: 연결없음, 미입력 시 전체)",
+            description = "공구 상태 필터 (PREPARING: 준비 중, READY: 준비 완료, IN_PROGRESS: 판매 중, NOT_CONNECTED: 연결없음, 미입력 시 전체)",
             example = "PREPARING",
             allowableValues = {"PREPARING", "READY", "IN_PROGRESS", "NOT_CONNECTED"}
     )

@@ -28,7 +28,7 @@ public class PublicProductInquiryResponse {
     @Schema(description = "문의 유형 한글명", example = "성분·사용법")
     private String typeName;
 
-    @Schema(description = "답변 상태 — WAITING(답변대기) · ANSWERED(답변완료)", example = "ANSWERED")
+    @Schema(description = "답변 상태 — WAITING(답변 대기) · ANSWERED(답변 완료)", example = "ANSWERED")
     private InquiryStatus status;
 
     @Schema(description = "비밀글 — 본인이 아니면 content · imageUrls · answer 가 비어 있다(「비밀글입니다」는 앱이 그린다)")

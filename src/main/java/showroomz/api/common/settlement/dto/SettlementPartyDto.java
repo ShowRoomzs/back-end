@@ -71,16 +71,16 @@ public final class SettlementPartyDto {
     }
 
     @Schema(name = "SettlementAdjustmentBlock",
-            description = "조정 내역(44 이슈 스레드 설계서 1-7 AdjustmentSummary) — 조정 협의가 열린 뒤 항상(종결 뒤에도 이력으로) · 없으면 null")
+            description = "조정 내역(44 이슈 설계서 1-7 AdjustmentSummary) — 조정 협의가 열린 뒤 항상(종료 뒤에도 이력으로) · 없으면 null")
     public record AdjustmentBlock(
             Long adjustmentId,
-            @Schema(description = "3자 이슈 스레드 — 연결·소통 화면으로 이동") Long threadId,
+            @Schema(description = "3자 이슈 — 연결·소통 화면으로 이동") Long threadId,
             @Schema(description = "OPEN · AGREED · EXPIRED · WITHDRAWN") String status,
             @Schema(example = "협의 중") String statusLabel,
             @Schema(description = "처음 요청한 쪽 — SELLER · CREATOR") String requesterType,
             LocalDateTime openedAt,
             @Schema(description = "합의 기한 — 개설 + 10영업일 23:59:59 · 연장 없음") LocalDateTime deadlineAt,
-            @Schema(description = "D-N — 종결 뒤 null", nullable = true) Integer remainingBusinessDays,
+            @Schema(description = "D-N — 종료 뒤 null", nullable = true) Integer remainingBusinessDays,
             @Schema(description = "원래 리워드(공급가)") long originalRewardAmount,
             @Schema(description = "제안 상한(개설 시 스냅샷) — 브랜드만 · 스튜디오(인플루언서)는 null(2026-12-09)", nullable = true) Long maxRewardAmount,
             @Schema(nullable = true) Long agreedRewardAmount,

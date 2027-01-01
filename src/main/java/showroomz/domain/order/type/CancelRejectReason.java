@@ -14,7 +14,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public enum CancelRejectReason {
     ALREADY_PACKED("이미 포장·출고가 완료됨"),
-    PICKED_UP("택배사 집화가 완료됨"),
+    PICKED_UP("택배사 수거가 완료됨"),
     ETC("기타");
 
     private final String label;

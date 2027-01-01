@@ -120,7 +120,7 @@ class SellerOrderScenarioIntegrationTest extends SellerOrderTestSupport {
                     .andExpect(status().isNotFound());
             sellerPost(other, SELLER_ORDERS + "/cancel-requests/" + request.getId() + "/approve", Map.of())
                     .andExpect(status().isNotFound());
-            sellerPost(other, SELLER_ORDERS + "/cancel-requests/" + request.getId() + "/reject", Map.of("reason", "거부"))
+            sellerPost(other, SELLER_ORDERS + "/cancel-requests/" + request.getId() + "/reject", Map.of("reason", "거절"))
                     .andExpect(status().isNotFound());
 
             sellerPost(other, SELLER_ORDERS + "/prepare-start", Map.of("deliveryGroupIds", List.of(fresh.getId())))

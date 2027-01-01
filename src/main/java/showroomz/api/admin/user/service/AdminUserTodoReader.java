@@ -39,10 +39,14 @@ public class AdminUserTodoReader {
                 "FROM OneToOneInquiry i WHERE " + WAITING + " AND i.sanctionId IS NOT NULL", userIds, Map.of(),
                 createdAt -> duePolicy.inquiryDueAt(createdAt, true));
         // 반품 반려 이의가 붙은 문의는 반품·교환에서 처리한다 — 1:1 문의 답변과 겹쳐 세지 않는다.
-        queries.<LocalDateTime>count(todos, MemberTodoType.INQUIRY_ANSWER, "i.user.id", "i.id", "i.createdAt",
-                "FROM OneToOneInquiry i WHERE " + WAITING + " AND i.sanctionId IS NULL AND NOT EXISTS (SELECT 1 FROM OrderClaim c "
-                        + "WHERE c.disputeInquiryId = i.id AND c.disputeDecidedAt IS NULL)", userIds, Map.of(),
-                createdAt -> duePolicy.inquiryDueAt(createdAt, false));
+        // 브랜드에 확인을 부탁한 문의는 기한이 늘어나(AJ-28 ⑤) 따로 센 뒤 합친다.
+        for (boolean brandCheck : new boolean[]{false, true}) {
+            queries.<LocalDateTime>count(todos, MemberTodoType.INQUIRY_ANSWER, "i.user.id", "i.id", "i.createdAt",
+                    "FROM OneToOneInquiry i WHERE " + WAITING + " AND i.sanctionId IS NULL AND i.brandCheckRequestedAt IS "
+                            + (brandCheck ? "NOT " : "") + "NULL AND NOT EXISTS (SELECT 1 FROM OrderClaim c "
+                            + "WHERE c.disputeInquiryId = i.id AND c.disputeDecidedAt IS NULL)", userIds, Map.of(),
+                    createdAt -> duePolicy.inquiryDueAt(createdAt, brandCheck));
+        }
         // 환불 작업에는 기한 컬럼이 없다 — 환불 사유가 생긴 날(작업 생성) + 3영업일로 센다(전자상거래법 제18조②).
         queries.count(todos, MemberTodoType.REFUND_RETRY, "o.user.id", "t.id", "t.createdAt",
                 "FROM OrderRefundTask t JOIN t.order o WHERE t.status = " + ORDER + "RefundTaskStatus.FAILED", userIds, Map.of(),

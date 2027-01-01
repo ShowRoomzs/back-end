@@ -80,6 +80,15 @@ public class AdminInquiryController implements AdminInquiryControllerDocs {
         return ResponseEntity.ok(adminInquiryService.registerAnswer(inquiryId, requireOperatorId(principal), request));
     }
 
+    @Override
+    @PostMapping("/{inquiryId}/brand-check")
+    public ResponseEntity<AdminInquiryDto.BrandCheckResponse> requestBrandCheck(
+            @PathVariable("inquiryId") Long inquiryId,
+            @Valid @RequestBody AdminInquiryDto.BrandCheckRequest request,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.ok(adminInquiryService.requestBrandCheck(inquiryId, requireOperatorId(principal), request));
+    }
+
     private Long requireOperatorId(UserPrincipal principal) {
         if (principal == null || principal.getUserId() == null) {
             throw new BusinessException(ErrorCode.UNAUTHORIZED_ACCESS);

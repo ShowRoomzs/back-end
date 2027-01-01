@@ -22,7 +22,7 @@ public interface AdminImageControllerDocs {
     @Operation(
             summary = "셀러 이미지 업로드",
             description = "판매자(셀러) 전용 멀티파트 이미지 업로드 API입니다.\n\n" +
-                    "**허용 `type`:** `MARKET`, `PRODUCT`, `CHANGE_REQUEST_DOCUMENT`, `CLAIM` (그 외 값은 거부)\n\n" +
+                    "**허용 `type`:** `MARKET`, `PRODUCT`, `CHANGE_REQUEST_DOCUMENT`, `CLAIM` (그 외 값은 거절)\n\n" +
                     "**이미지 타입별 제약:**\n" +
                     "- `PRODUCT`: 상품 이미지 — jpg, jpeg, png, gif, 최대 20MB\n" +
                     "- `MARKET`: 마켓 대표 이미지 — 동일 형식·용량, **최소 160×160px, 정사각형(1:1)**\n" +

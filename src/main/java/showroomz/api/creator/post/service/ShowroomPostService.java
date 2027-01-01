@@ -491,7 +491,7 @@ public class ShowroomPostService {
     private static String label(PostStatus status) {
         return switch (status) {
             case DRAFT -> "작성중";
-            case PUBLISHED -> "게시중";
+            case PUBLISHED -> "게시 중";
             case SUSPENDED, UNDER_REVIEW -> "노출 중지";
             case PRIVATE -> "비공개";
             case DELETED -> "삭제됨";

@@ -103,6 +103,10 @@ public class OneToOneInquiry extends BaseTimeEntity {
     @Column(name = "content_modified_at")
     private LocalDateTime contentModifiedAt;
 
+    /** 브랜드에 확인을 부탁한 시각(68 계획 · AJ-28) — 있으면 답변 기한이 접수 + 3영업일이다. */
+    @Column(name = "brand_check_requested_at")
+    private LocalDateTime brandCheckRequestedAt;
+
     @Builder
     public OneToOneInquiry(Users user, CsCategory type, String content, List<String> imageUrls, Long orderId,
                            Long claimId, Long sanctionId, Long refundTaskId) {
@@ -120,7 +124,7 @@ public class OneToOneInquiry extends BaseTimeEntity {
     }
 
     /** 화면에 보이는 유형명 — 「계정 이용 정지」 소명 문의(C20 1d)는 유형 값이 아니라 표식으로 구분한다. */
-    public static final String SANCTION_APPEAL_TYPE_NAME = "계정 이용 정지";
+    public static final String SANCTION_APPEAL_TYPE_NAME = "이용 정지";
 
     public boolean isSanctionAppeal() {
         return sanctionId != null;
@@ -140,11 +144,15 @@ public class OneToOneInquiry extends BaseTimeEntity {
         return isRefundAccountNotice() ? REFUND_ACCOUNT_TYPE_NAME : type.getDescription();
     }
 
-    /** 운영자 답변 등록 — 1회만 가능하며 등록 즉시 답변완료로 전환된다 (§17-4) */
     public void markProgressNoticed(LocalDateTime now) {
         this.progressNoticedAt = now;
     }
 
+    public void markBrandCheckRequested(LocalDateTime now) {
+        this.brandCheckRequestedAt = now;
+    }
+
+    /** 운영자 답변 등록 — 1회만 가능하며 등록 즉시 답변완료로 전환된다 (§17-4) */
     public void registerAnswer(String answerContent, Long operatorId) {
         this.answerContent = answerContent;
         this.answeredAt = LocalDateTime.now();

@@ -1,5 +1,7 @@
 package showroomz.api.common.thread.dto;
 
+import showroomz.domain.inquiry.type.InquiryBrandCheckCloseReason;
+import showroomz.domain.inquiry.type.InquiryBrandCheckState;
 import showroomz.domain.proposal.type.ProposalSaleMethod;
 import showroomz.domain.message.type.ParticipantType;
 import showroomz.domain.groupbuy.type.GroupBuyStatus;
@@ -46,7 +48,7 @@ public record MessageCardResponse(
         @Schema(description = "[스레드 자동 안내 · cardType = THREAD_EVENT](12-10 2-4) — 이벤트 코드 · 할 일 여부 · 링크 대상. 그 밖의 카드는 null",
                 nullable = true)
         EventDetail event,
-        @Schema(description = "[연결 요청 수락 · cardType = CONNECTION_REQUEST_ACCEPTED](61 설계서 5-6) — 연결된 대화방의 첫 카드. "
+        @Schema(description = "[연결 요청 수락 · cardType = CONNECTION_REQUEST_ACCEPTED](61 설계서 5-6) — 연결된 스레드의 첫 카드. "
                 + "요청 메시지 · 첨부 · 보낸 때 · 수락 때. 그 밖의 카드는 null", nullable = true)
         ConnectionRequestDetail connectionRequest,
         @Schema(description = "[제안서 카드 · PROPOSAL_*] 사본 요약 + 상태 줄 · [연결 요청 수락 첫 카드] 붙은 제안서(없으면 null)(61 설계서 5-6)",
@@ -139,25 +141,69 @@ public record MessageCardResponse(
             String requesterType,
             @Schema(description = "[재발송 요청] 요청자 이름(브랜드명 · 쇼룸명)", example = "뷰티 소연") String requesterName,
             @Schema(description = "[재발송 요청] 요청 시각", example = "2026-08-14T08:50:00") LocalDateTime requestedAt,
-            @Schema(description = "[직권 취소] 사유 — 사유 라벨 + 운영자가 적은 메모", example = "공구 일정 변경 — 조건 재협의")
+            @Schema(description = "[운영팀 취소] 사유 — 사유 라벨 + 운영자가 적은 메모", example = "공구 일정 변경 — 조건 재협의")
             String reasonLabel,
-            @Schema(description = "[직권 취소] 처리 시각", example = "2026-08-14T10:40:00") LocalDateTime processedAt,
-            @Schema(description = "[직권 취소] 양측 통지 여부", example = "true") Boolean notifiedBothParties,
+            @Schema(description = "[운영팀 취소] 처리 시각", example = "2026-08-14T10:40:00") LocalDateTime processedAt,
+            @Schema(description = "[운영팀 취소] 양측 통지 여부", example = "true") Boolean notifiedBothParties,
             @Schema(description = "[정산 조정] 카드의 사실 — 정산 조정 카드에만") AdjustmentDetail adjustment,
-            @Schema(description = "[계정 이용 정지 · 해제] 사유 코드 · 라벨 · 상세 · 지급 정지 여부 — 1017 이후 카드에만(옛 카드는 reasonLabel 한 줄). "
+            @Schema(description = "[이용 정지 · 해제] 사유 코드 · 라벨 · 상세 · 지급 정지 여부 — 1017 이후 카드에만(옛 카드는 reasonLabel 한 줄). "
                     + "정지 카드는 정지 기간 · 이의 신청 기한도(1021 이후)")
             SanctionDetail sanction,
-            @Schema(description = "[취소 · 해지 동의 확인 · 해지 결과 · 직권 중단 사전 통지] 안내 카드의 사실(1021) — 버튼 없음 · 답글로 의견")
+            @Schema(description = "[취소 · 해지 동의 확인 · 해지 결과 · 운영팀 중단 예고] 안내 카드의 사실(1021) — 버튼 없음 · 답글로 의견")
             NoticeDetail notice,
             @Schema(description = "[상품 다시 진열 · cardType = PRODUCT_RELISTED] 처리한 상품 — 처리 시각은 processedAt", nullable = true)
-            ProductDetail product) {
+            ProductDetail product,
+            @Schema(description = "[소비자 문의 확인 · cardType = CONSUMER_INQUIRY_CHECK](68 계획 AK-44)", nullable = true)
+            InquiryCheckDetail inquiryCheck,
+            @Schema(description = "[공지 · cardType = OPERATOR_BROADCAST](68 계획 AJ-52) — 제목은 카드의 title, 첨부는 메시지의 attachments", nullable = true)
+            BroadcastDetail broadcast) {
 
         public Detail(String requesterType, String requesterName, LocalDateTime requestedAt, String reasonLabel,
                       LocalDateTime processedAt, Boolean notifiedBothParties, AdjustmentDetail adjustment, SanctionDetail sanction,
                       NoticeDetail notice) {
             this(requesterType, requesterName, requestedAt, reasonLabel, processedAt, notifiedBothParties, adjustment, sanction,
-                    notice, null);
+                    notice, null, null, null);
         }
+    }
+
+    @Schema(name = "BroadcastCardDetail", description = "운영팀 공지의 내용")
+    public record BroadcastDetail(
+            @Schema(description = "[어드민] 전체 메시지 id — 파트너센터 · 스튜디오에는 없다", nullable = true) Long broadcastId,
+            @Schema(description = "내용 — 줄바꿈 그대로") String content) {
+    }
+
+    /**
+     * 「소비자 문의 확인」 카드(68 계획 AK-44). 소비자의 이름 · 연락처는 없다.
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @Schema(name = "InquiryCheckCardDetail", description = "소비자 문의 확인 — 답은 메시지 전송 API에 이 카드의 messageId를 `replyToMessageId`로 넣어 한 번 보낸다")
+    public record InquiryCheckDetail(
+            @Schema(description = "[어드민] 1:1 문의 id — 파트너센터에는 없다", nullable = true) Long inquiryId,
+            @Schema(example = "ORD-24162") String orderNumber,
+            @Schema(description = "공구 이름", nullable = true) String groupBuyTitle,
+            @Schema(description = "그 주문의 이 브랜드 상품") java.util.List<InquiryCheckItem> items,
+            @Schema(description = "운영자가 쓴 글") String body,
+            @Schema(description = "REQUESTED([답변 쓰기]) · ANSWERED(「답변함」) · CLOSED(답하지 않아도 됨)", example = "REQUESTED")
+            InquiryBrandCheckState state,
+            @Schema(nullable = true) LocalDateTime answeredAt,
+            @Schema(description = "CLOSED일 때 — CONSUMER_ANSWERED(「운영팀이 소비자에게 답변했어요. 답변하지 않아도 돼요.」) · "
+                    + "INQUIRY_DELETED(소비자가 문의를 지움)", nullable = true) InquiryBrandCheckCloseReason closeReason) {
+
+        public static InquiryCheckDetail of(MessageCardReader.InquiryCheckCardState c, boolean admin) {
+            MessageCardPayload.InquiryCheckCard s = c.snapshot();
+            return new InquiryCheckDetail(s == null || !admin ? null : s.inquiryId(), s == null ? null : s.orderNumber(),
+                    s == null ? null : s.groupBuyTitle(), s == null || s.items() == null ? java.util.List.of() : s.items().stream()
+                            .map(i -> new InquiryCheckItem(i.deliveryGroupId(), i.productName(), i.optionName(), i.quantity())).toList(),
+                    s == null ? null : s.body(), c.state(), c.answeredAt(), c.closeReason());
+        }
+    }
+
+    @Schema(name = "InquiryCheckCardItem")
+    public record InquiryCheckItem(
+            @Schema(description = "주문 상세로 가는 id — 파트너센터 판매 관리의 하위주문", example = "412") Long deliveryGroupId,
+            @Schema(example = "데일리 선크림 50ml") String productName,
+            @Schema(nullable = true) String optionName,
+            @Schema(example = "1") Integer quantity) {
     }
 
     @Schema(name = "ProductCardDetail", description = "상품 처리 결과 카드의 상품 — 처리할 때의 이름")
@@ -176,26 +222,26 @@ public record MessageCardResponse(
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record NoticeDetail(
-            @Schema(description = "CANCEL(계약 취소 동의) · TERMINATE(계약 해지 동의 · 해지 결과) · ADMIN_SUSPENSION(직권 중단 사전 통지)",
+            @Schema(description = "CANCEL(계약 취소 동의) · TERMINATE(계약 해지 동의 · 해지 결과) · ADMIN_SUSPENSION(운영팀 중단 예고)",
                     example = "TERMINATE") String kind,
             @Schema(description = "당사자에게 그대로 보이는 설명 — 요청 메모 · 해지 설명 · 통지 본문") String body,
-            @Schema(description = "[해지 결과] 생성된 공구가 함께 종결됐는가") Boolean groupBuyClosed,
+            @Schema(description = "[해지 결과] 생성된 공구가 함께 종료됐는가") Boolean groupBuyClosed,
             Long groupBuyId,
             @Schema(example = "GRB-20260901-012") String groupBuyNumber,
-            @Schema(description = "[직권 중단] 근거 호", example = "ART17_1_LAW") String reasonClause,
-            @Schema(description = "[직권 중단] 근거 호 라벨") String reasonClauseLabel,
-            @Schema(description = "[직권 중단] 집행 예정 시각") LocalDateTime executeScheduledAt,
-            @Schema(description = "[직권 중단] 소명 · 의견 기한 — 양측 같은 기한") LocalDateTime appealDeadlineAt,
-            @Schema(description = "[직권 중단] 상대 당사자에게도 같은 통지가 갔는가") Boolean counterpartyNoticed,
-            @Schema(description = "[직권 중단] 이 채널의 상대 당사자 — SELLER(브랜드) · CREATOR(인플루언서). 상대에게 통지가 가지 않았거나 "
+            @Schema(description = "[운영팀 중단] 근거 호", example = "ART17_1_LAW") String reasonClause,
+            @Schema(description = "[운영팀 중단] 근거 호 라벨") String reasonClauseLabel,
+            @Schema(description = "[운영팀 중단] 중단 예정 시각") LocalDateTime executeScheduledAt,
+            @Schema(description = "[운영팀 중단] 이의 신청 · 의견 기한 — 양측 같은 기한") LocalDateTime appealDeadlineAt,
+            @Schema(description = "[운영팀 중단] 상대 당사자에게도 같은 통지가 갔는가") Boolean counterpartyNoticed,
+            @Schema(description = "[운영팀 중단] 이 채널의 상대 당사자 — SELLER(브랜드) · CREATOR(인플루언서). 상대에게 통지가 가지 않았거나 "
                     + "옛 카드면 null", example = "SELLER", nullable = true) String counterpartyType,
-            @Schema(description = "[직권 중단] 상대 당사자 이름(브랜드명 · 쇼룸명) — 「브랜드(퓨어랩)에도 같은 통지가 갔습니다」. 옛 카드면 null",
+            @Schema(description = "[운영팀 중단] 상대 당사자 이름(브랜드명 · 쇼룸명) — 「브랜드(퓨어랩)에도 같은 통지가 갔습니다」. 옛 카드면 null",
                     example = "퓨어랩", nullable = true) String counterpartyName,
             @Schema(description = "[해지 동의] 계약 체결일", nullable = true) LocalDateTime contractEstablishedAt,
             @Schema(description = "[해지 동의] 해지 사유 코드", example = "MUTUAL_AGREEMENT", nullable = true) String reasonCode,
             @Schema(description = "[해지 동의] 공구의 지금 상태 — 공구가 아직 만들어지지 않았으면 없음", example = "READY", nullable = true)
             GroupBuyStatus groupBuyStatus,
-            @Schema(description = "[해지 동의] 공구 상태 이름", example = "준비완료", nullable = true) String groupBuyStatusLabel,
+            @Schema(description = "[해지 동의] 공구 상태 이름", example = "준비 완료", nullable = true) String groupBuyStatusLabel,
             @Schema(description = "[해지 동의] 공구 시작 시각", nullable = true) LocalDateTime groupBuyStartAt) {
 
         /** @param state 공구의 지금 상태 — 해지 동의 카드만, 그 밖은 null */
@@ -265,7 +311,7 @@ public record MessageCardResponse(
             @Schema(description = "[합의] 동의한 쪽 — [철회] 카드는 1릴리스 동안 철회한 쪽도 여기에 담긴다(`withdrawnByType` 를 쓴다)")
             String agreedByType,
             @Schema(description = "[합의] 동의한 쪽 이름") String agreedByName,
-            @Schema(description = "[합의 · 만료 · 철회] 종결 시각") LocalDateTime closedAt,
+            @Schema(description = "[합의 · 만료 · 철회] 종료 시각") LocalDateTime closedAt,
             @Schema(description = "[철회] 요청을 철회한 쪽 — SELLER · CREATOR(58 계획 5-10)") String withdrawnByType,
             @Schema(description = "[철회] 철회한 쪽 이름") String withdrawnByName) {
 
@@ -338,7 +384,12 @@ public record MessageCardResponse(
                 ? new Detail(view.requesterType(), view.requesterName(), view.requestedAt(), view.reasonLabel(),
                         view.processedAt(), null, null, null, NoticeDetail.of(view.notice(), view.groupBuyState()))
                 : view.product() != null
-                ? new Detail(null, null, null, null, view.processedAt(), null, null, null, null, ProductDetail.of(view.product()))
+                ? new Detail(null, null, null, null, view.processedAt(), null, null, null, null, ProductDetail.of(view.product()), null, null)
+                : view.inquiryCheck() != null
+                ? new Detail(null, null, null, null, null, null, null, null, null, null, InquiryCheckDetail.of(view.inquiryCheck(), false), null)
+                : view.broadcast() != null
+                ? new Detail(null, null, null, null, view.processedAt(), null, null, null, null, null, null,
+                        new BroadcastDetail(null, view.broadcast().content()))
                 : new Detail(null, null, null, view.reasonLabel(), view.processedAt(), true, null,
                         SanctionDetail.of(view.sanction(), view.processedAt()), null);
         Action action = view.actionState() == null ? null

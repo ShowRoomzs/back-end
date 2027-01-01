@@ -46,7 +46,7 @@ public class PostDto {
         @Size(max = 512)
         private String imageUrl;
 
-        @Schema(description = "원본 URL — 크롭 전 파일. 유예 기간 내려받기에 쓰인다(§24-6)",
+        @Schema(description = "원본 URL — 크롭 전 파일. 유예 기간 다운로드에 쓰인다(§24-6)",
                 requiredMode = Schema.RequiredMode.REQUIRED)
         @NotBlank(message = "원본 사진 URL은 필수입니다.")
         @Size(max = 512)
@@ -141,7 +141,7 @@ public class PostDto {
     public static class StatusCount {
         @Schema(description = "탭 코드. null이면 전체 탭", example = "PUBLISHED")
         private PostStatus status;
-        @Schema(description = "탭 표시명", example = "게시중")
+        @Schema(description = "탭 표시명", example = "게시 중")
         private String label;
         @Schema(description = "건수", example = "12")
         private long count;
@@ -191,7 +191,7 @@ public class PostDto {
         private List<PostListItem> content;
         @Schema(description = "페이징 정보")
         private PaginationInfo pageInfo;
-        @Schema(description = "상태 탭 건수 — 전체·게시중·노출 중지·작성중")
+        @Schema(description = "상태 탭 건수 — 전체·게시 중·노출 중지·작성중")
         private List<StatusCount> statusCounts;
     }
 
@@ -251,7 +251,7 @@ public class PostDto {
         @Schema(description = "심사 의견")
         private String reviewComment;
 
-        @Schema(description = "원본 내려받기 유예 만료 — 반려된 건에만 값이 있다(§24-6)")
+        @Schema(description = "원본 다운로드 유예 만료 — 반려된 건에만 값이 있다(§24-6)")
         @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss'Z'")
         private LocalDateTime graceUntil;
 
@@ -305,7 +305,7 @@ public class PostDto {
         private AppealResponse appeal;
     }
 
-    @Schema(description = "원본 사진 내려받기 응답 (§24-6) — 반려 통지 후 유예 기간 동안 본인만 받을 수 있다")
+    @Schema(description = "원본 사진 다운로드 응답 (§24-6) — 반려 통지 후 유예 기간 동안 본인만 받을 수 있다")
     @Getter
     @Builder
     @NoArgsConstructor

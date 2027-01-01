@@ -387,7 +387,7 @@ class SellerClaimReshipIntegrationTest extends SellerOrderTestSupport {
 
         // 열 순서는 상관없다 — 다른 열이 섞여 있어도 된다.
         byte[] file = xlsx(List.of(
-                new String[]{"수취인", "송장번호", "접수번호", "택배사"},
+                new String[]{"받는 사람", "송장번호", "접수번호", "택배사"},
                 new String[]{"김수민", "6400-1234-5678", "CLM-" + first, "CJ대한통운"},
                 new String[]{"김수민", "640099990000", "clm-" + first, "CJ"},
                 new String[]{"", "", "", ""},

@@ -156,7 +156,7 @@ class SellerWithdrawalIntegrationTest extends AdminBrandTestSupport {
         BrandFixture.Brand owner = cleanBrand("정지설정");
         String token = sellerToken(owner.seller());
         suspend(owner.marketId(), "PRODUCT_INFO_FALSIFIED", null).andExpect(status().isOk());
-        String message = "계정 이용 정지 중에는 탈퇴를 신청할 수 없습니다. 운영팀 소통 스레드로 문의해 주세요.";
+        String message = "이용 정지 중에는 탈퇴를 신청할 수 없습니다. 운영팀 스레드로 문의해 주세요.";
 
         memberProperties.getSanction().setAllowWithdrawalWhileSuspended(false);
         try {
@@ -257,7 +257,7 @@ class SellerWithdrawalIntegrationTest extends AdminBrandTestSupport {
 
         JsonNode account = json(getAs(token, ACCOUNT));
         assertThat(account.at("/withdrawal/state").asText()).isEqualTo("AVAILABLE");
-        assertThat(account.at("/withdrawal/lastRejection/reasonLabel").asText()).isEqualTo("미종결 주문 잔존");
+        assertThat(account.at("/withdrawal/lastRejection/reasonLabel").asText()).isEqualTo("남은 주문 있음");
         assertThat(account.at("/withdrawal/lastRejection/note").asText()).isEqualTo("반품 1건을 마친 뒤 다시 신청해 주세요.");
         assertThat(account.path("identityLock").isNull()).isTrue();
     }
@@ -294,7 +294,7 @@ class SellerWithdrawalIntegrationTest extends AdminBrandTestSupport {
         reject(owner.marketId(), first, Map.of("reason", "UNSETTLED", "note", "정산이 끝난 뒤 다시 신청해 주세요."))
                 .andExpect(status().isOk());
         verify(mailService).sendMemberWithdrawalRejectedEmail(eq(owner.email()), eq(MailService.WithdrawalAudience.BRAND),
-                eq("결과메일"), eq("진행 중 정산 잔존"), eq("정산이 끝난 뒤 다시 신청해 주세요."), any(LocalDateTime.class));
+                eq("결과메일"), eq("남은 정산 있음"), eq("정산이 끝난 뒤 다시 신청해 주세요."), any(LocalDateTime.class));
 
         long second = json(postAs(token, WITHDRAWALS, null).andExpect(status().isCreated())).path("requestId").asLong();
         approve(owner.marketId(), second).andExpect(status().isOk());

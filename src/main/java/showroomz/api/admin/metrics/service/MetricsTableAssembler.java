@@ -357,7 +357,7 @@ final class MetricsTableAssembler {
             rows.add(comparable(null, List.of(kind.getLabel(), number(tasks.size()), averageTime(kind, tasks),
                     late == 0 ? "없음" : late + "건"), (double) late, (double) earlier.stream().filter(Task::late).count()));
         }
-        return new Content("할 일별", null, List.of("할 일", "처리", "평균 걸린 시간", "기한 지나 처리"), null,
+        return new Content("처리할 일별", null, List.of("처리할 일", "처리", "평균 걸린 시간", "기한 지나 처리"), null,
                 previous == null ? null : delta("증감", "COUNT", "건"), rows);
     }
 

@@ -119,7 +119,7 @@ class AdminPostListScenarioIntegrationTest extends AdminPostScenarioSupport {
             JsonNode all = list();
 
             List<String> expectedMonitoring = List.of("PUBLISHED", "REPORTED", "SUSPENDED", "UNDER_REVIEW", "CLOSED");
-            List<String> expectedLabel = List.of("게시중", "신고 접수", "노출 중지", "이의 신청 심사 중", "영구 삭제");
+            List<String> expectedLabel = List.of("게시 중", "신고 접수", "노출 중지", "이의 신청 심사 중", "영구 삭제");
             List<String> expectedStored = List.of("PUBLISHED", "PUBLISHED", "SUSPENDED", "UNDER_REVIEW", "DELETED");
             for (int i = 0; i < ids.length; i++) {
                 JsonNode row = rowOf(all, ids[i]);
@@ -138,7 +138,7 @@ class AdminPostListScenarioIntegrationTest extends AdminPostScenarioSupport {
         @Test
         @DisplayName("[LS-03 · LS-04] 신고 접수 → 게시중은 상태 전이가 아니다 — 종결 · 대기열 1건 반려 모두 대기 신고 0으로 돌아간다")
         void reportedBackToPublished() throws Exception {
-            Long closed = publish(soyeon, "종결할 게시물", LocalDateTime.now().minusDays(1));
+            Long closed = publish(soyeon, "종료할 게시물", LocalDateTime.now().minusDays(1));
             report(closed, "c1", "한지준", LocalDateTime.now().minusHours(1));
             Long dismissed = publish(harin, "1건 반려할 게시물", LocalDateTime.now().minusDays(1));
             Long reportId = report(dismissed, "d1", "오서린", LocalDateTime.now().minusHours(1));
@@ -269,7 +269,7 @@ class AdminPostListScenarioIntegrationTest extends AdminPostScenarioSupport {
             report(b, "b0", "라마바", now.minusHours(4));
             report(b, "b1", "사아자", now.minusHours(3));
             suspend(b);
-            Long c = publish(harin, "C 대기 1 · 종결 4", now.minusDays(2));
+            Long c = publish(harin, "C 대기 1 · 종료 4", now.minusDays(2));
             for (int n = 0; n < 4; n++) {
                 report(c, "c" + n, "차카타", now.minusHours(6 - n));
             }
@@ -395,7 +395,7 @@ class AdminPostListScenarioIntegrationTest extends AdminPostScenarioSupport {
             Long beforeReport = publish(soyeon, "수정 뒤 신고", base.minusDays(1));
             report(beforeReport, "e2", "오서린", base);
             Long noReport = publish(harin, "신고 없이 수정", base.minusDays(1));
-            Long closedAfter = publish(harin, "신고 뒤 수정 · 종결", base.minusDays(1));
+            Long closedAfter = publish(harin, "신고 뒤 수정 · 종료", base.minusDays(1));
             report(closedAfter, "e3", "임서현", base);
             jdbc.update("UPDATE post SET edited_at = ? WHERE post_id IN (?, ?, ?)",
                     base.plusHours(1), afterReport, noReport, closedAfter);
@@ -601,7 +601,7 @@ class AdminPostListScenarioIntegrationTest extends AdminPostScenarioSupport {
      */
     private Long[] fiveStates() throws Exception {
         LocalDateTime now = LocalDateTime.now();
-        Long published = publish(soyeon, "게시중 소연", now.minusDays(1));
+        Long published = publish(soyeon, "게시 중 소연", now.minusDays(1));
         Long reported = publish(soyeon, "신고 접수 소연", now.minusDays(2));
         Users reporter = consumer("five-reporter", "한지준");
         report(reported, reporter, PostReportReason.MISLEADING_INFO, null, now.minusHours(3));

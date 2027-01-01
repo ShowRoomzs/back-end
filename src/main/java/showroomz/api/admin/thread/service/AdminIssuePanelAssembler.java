@@ -1,5 +1,9 @@
 package showroomz.api.admin.thread.service;
 
+import showroomz.api.admin.thread.dto.AdminThreadDto.IssueProposalRow;
+import showroomz.api.common.attachment.service.MessageThreadRetentionPurgeService;
+import showroomz.domain.connection.repository.ConnectionRepository;
+import showroomz.domain.connection.type.ConnectionType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import showroomz.api.admin.thread.dto.AdminThreadDto.ChannelInfo;
@@ -52,6 +56,9 @@ public class AdminIssuePanelAssembler {
     private final SettlementAdjustmentPort settlementPort;
     private final GroupBuyRepository groupBuys;
     private final MessageThreadRepository threads;
+    private final ConnectionRepository connections;
+    private final AdminThreadViewService threadViews;
+    private final AdminChannelOngoingReader ongoingReader;
 
     /** 목록 · 패널 공통 배지 — {@code [라벨, 톤]}. */
     public static String[] badgeOf(AdjustmentStatus status) {
@@ -77,17 +84,24 @@ public class AdminIssuePanelAssembler {
         Optional<GroupBuy> groupBuy = groupBuys.findDetailById(a.groupBuyId());
         String title = groupBuy.map(g -> g.getContract().getTitle()).orElse(null);
         return new ChannelInfo(thread.getId(), AdminChannelTab.ISSUE, title, null, null, null, null, false,
-                null, null, null, null, panel(a, connection, groupBuy, brandName, showroomName), null, null);
+                null, null, null, null, panel(a, connection, groupBuy, brandName, showroomName), null, null, null, null);
     }
 
-    /** 브랜드–인플루언서 1:1 스레드 열람(4-5) — 헤더만. 읽기 전용이라 {@code writable = false}. */
-    public ChannelInfo pairInfo(MessageThread thread) {
+    /** 브랜드–인플루언서 스레드의 오른쪽 정보 — 대화는 사유를 골라야 열리지만 이 정보는 그 전에도 보인다(20b B2). */
+    public ChannelInfo pairInfo(MessageThread thread, boolean hadIssue) {
         Connection connection = thread.getConnection();
         String brandName = connection.getMarket().getMarketName();
         String showroomName = connection.getCreator().getShowroomName();
+        boolean disconnected = connection.getStatus() == ConnectionStatus.DISCONNECTED;
         return new ChannelInfo(thread.getId(), null, "%s × %s".formatted(brandName, showroomName), null, null, null,
                 null, false, null, null, null, null, null,
-                new PairInfo(connection.getMarket().getId(), brandName, connection.getCreator().getId(), showroomName), null);
+                new PairInfo(connection.getMarket().getId(), brandName, connection.getCreator().getId(), showroomName, !disconnected,
+                        connection.getRespondedAt(), disconnected ? connection.getDisconnectedAt() : null,
+                        disconnected && connection.getDisconnectedAt() != null
+                                ? MessageThreadRetentionPurgeService.deletesOn(connection.getDisconnectedAt()) : null, hadIssue,
+                        channelOf(ConnectionType.OPERATOR_MARKET, connection), channelOf(ConnectionType.OPERATOR_CREATOR, connection),
+                        ongoingReader.ofPair(connection.getMarket().getId(), connection.getCreator().getId()),
+                        threadViews.viewsOf(thread.getId())), null, null, null);
     }
 
     private IssuePanel panel(AdjustmentSummary a, Connection connection, Optional<GroupBuy> groupBuy,
@@ -98,11 +112,16 @@ public class AdminIssuePanelAssembler {
                 : new IssueProposal(latest.proposalId(), latest.seq(), latest.rewardAmount(),
                 latest.proposerType().name(), nameOf(latest.proposerType(), brandName, showroomName),
                 nameOf(latest.proposerType().counterpart(), brandName, showroomName), latest.status().name());
+        List<IssueProposalRow> proposals = a.proposals().stream().sorted(java.util.Comparator.comparingInt(ProposalView::seq))
+                .map(p -> new IssueProposalRow(p.proposalId(), p.seq(), p.seq() == firstSeq(a) ? "REQUEST" : "PROPOSAL",
+                        p.proposerType().name(), nameOf(p.proposerType(), brandName, showroomName), p.rewardAmount(),
+                        p.rewardAmount() - a.originalRewardAmount(), p.reason(), p.proposedAt(), p.status().name())).toList();
         Long finalCreatorNet = a.finalRewardAmount() == null ? null
                 : settlementPort.preview(a.settlementId(), a.finalRewardAmount()).creatorNetAmount();
         IssueSettlement settlement = new IssueSettlement(a.settlementId(), a.settlementNumber(), holdLabelOf(a.status()),
-                a.status() == AdjustmentStatus.OPEN ? "WARNING" : "SUCCESS", a.originalRewardAmount(), current,
+                a.status() == AdjustmentStatus.OPEN ? "WARNING" : "SUCCESS", a.originalRewardAmount(), current, proposals,
                 a.agreedRewardAmount(), a.finalRewardAmount(), finalCreatorNet);
+        Long pairThreadId = pairThreadIdOf(connection);
         String requesterName = nameOf(a.requesterType(), brandName, showroomName);
         return new IssuePanel(a.adjustmentId(), a.status().name(), a.status().getLabel(), badge[0], badge[1],
                 settlement,
@@ -113,7 +132,19 @@ public class AdminIssuePanelAssembler {
                 new IssueBrand(a.marketId(), brandName), new IssueInfluencer(a.creatorId(), showroomName),
                 a.requesterType().name(), a.openedAt(), a.deadlineAt(), a.remainingBusinessDays(), a.closedAt(),
                 steps(a, requesterName),
-                new IssueLinks(pairThreadIdOf(connection), a.settlementId(), a.marketId(), a.creatorId()));
+                new IssueLinks(pairThreadId, a.settlementId(), a.marketId(), a.creatorId(),
+                        channelOf(ConnectionType.OPERATOR_MARKET, connection), channelOf(ConnectionType.OPERATOR_CREATOR, connection)),
+                pairThreadId == null ? List.of() : threadViews.viewsOf(pairThreadId));
+    }
+
+    private static int firstSeq(AdjustmentSummary a) {
+        return a.proposals().stream().mapToInt(ProposalView::seq).min().orElse(0);
+    }
+
+    private Long channelOf(ConnectionType type, Connection pair) {
+        Optional<Connection> channel = type == ConnectionType.OPERATOR_MARKET ? connections.findByTypeAndMarket(type, pair.getMarket())
+                : connections.findByTypeAndCreator(type, pair.getCreator());
+        return channel.flatMap(c -> threads.findByConnectionAndKind(c, ThreadKind.CONNECTION)).map(MessageThread::getId).orElse(null);
     }
 
     private static String holdLabelOf(AdjustmentStatus status) {
@@ -135,29 +166,26 @@ public class AdminIssuePanelAssembler {
             case OPEN -> List.of(requested,
                     new IssueStep("OPEN", "협의", "CURRENT", "양측 직접"),
                     new IssueStep("AGREED", "합의 · 반영", "TODO", "동의 시 자동"),
-                    new IssueStep("CLOSED", "종결", "TODO", "합의 또는 " + DAY.format(KstDates.toKst(a.deadlineAt()))));
+                    new IssueStep("CLOSED", "종료", "TODO", "합의 또는 " + DAY.format(KstDates.toKst(a.deadlineAt()))));
             case AGREED -> List.of(requested,
                     new IssueStep("OPEN", "협의", "DONE", "양측 직접"),
                     new IssueStep("AGREED", "합의 · 반영", "DONE", dayOf(a.closedAt()) + " · 금액 변경"),
-                    new IssueStep("CLOSED", "종결", "DONE", dayOf(a.closedAt()) + " · 합의"));
+                    new IssueStep("CLOSED", "종료", "DONE", dayOf(a.closedAt()) + " · 합의"));
             case EXPIRED -> List.of(requested,
                     new IssueStep("OPEN", "협의", "DONE", "양측 직접"),
                     new IssueStep("AGREED", "합의 · 반영", "SKIPPED", "합의 없음"),
-                    new IssueStep("CLOSED", "종결", "DONE", dayOf(a.closedAt()) + " · 기한 만료"));
+                    new IssueStep("CLOSED", "종료", "DONE", dayOf(a.closedAt()) + " · 기한 만료"));
             case WITHDRAWN -> List.of(requested,
                     new IssueStep("OPEN", "협의", "DONE", "양측 직접"),
                     new IssueStep("AGREED", "합의 · 반영", "SKIPPED", "요청 철회"),
-                    new IssueStep("CLOSED", "종결", "DONE", dayOf(a.closedAt()) + " · 요청 철회"));
+                    new IssueStep("CLOSED", "종료", "DONE", dayOf(a.closedAt()) + " · 요청 철회"));
         };
     }
 
-    /** 그 쌍의 1:1 스레드 — 연결이 끊겼으면 null(열람 링크를 그리지 않는다). */
+    /** 그 쌍의 스레드 — 연결이 끊겨도 1년 동안은 볼 수 있다(AJ-48). 대화가 지워졌으면 null([스레드 보기]를 그리지 않는다). */
     private Long pairThreadIdOf(Connection connection) {
-        if (connection.getStatus() != ConnectionStatus.CONNECTED) {
-            return null;
-        }
-        return threads.findByConnectionAndKind(connection, ThreadKind.CONNECTION).map(MessageThread::getId)
-                .orElse(null);
+        return threads.findByConnectionAndKind(connection, ThreadKind.CONNECTION).filter(AdminThreadAccess::isViewablePair)
+                .map(MessageThread::getId).orElse(null);
     }
 
     private static String nameOf(SettlementParty party, String brandName, String showroomName) {

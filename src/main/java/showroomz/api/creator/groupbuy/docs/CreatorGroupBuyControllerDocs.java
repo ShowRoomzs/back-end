@@ -46,12 +46,12 @@ public interface CreatorGroupBuyControllerDocs {
 
                     **파라미터**
                     - `tab` — 생략 시 `ALL`. 탭은 **필터일 뿐**이고 응답 `status`는 항상 7종 개별 값이다.
-                      - `ALL` 전체 · `PREPARING` 준비중 · `READY` 준비완료
-                      - `IN_PROGRESS` 진행중 — `IN_PROGRESS` + **`SUSPENSION_SCHEDULED`(중단 예정)** 포함. 중단 예정 행은 `status`가 그대로 `SUSPENSION_SCHEDULED`(경고 톤)로 내려온다
-                      - `ENDED` 종료·정산 — `ENDED` + `SETTLED` + **`SUSPENDED`(중단)** + `TERMINATED`(해지) — 종결 4종 전부. 중단 탭은 따로 없다(시안 A1 5탭)
+                      - `ALL` 전체 · `PREPARING` 준비 중 · `READY` 준비 완료
+                      - `IN_PROGRESS` 판매 중 — `IN_PROGRESS` + **`SUSPENSION_SCHEDULED`(중단 예정)** 포함. 중단 예정 행은 `status`가 그대로 `SUSPENSION_SCHEDULED`(경고 톤)로 내려온다
+                      - `ENDED` 종료·정산 — `ENDED` + `SETTLED` + **`SUSPENDED`(중단)** + `TERMINATED`(해지) — 종료 4종 전부. 중단 탭은 따로 없다(시안 A1 5탭)
                     - `keyword` — **부분 일치**(앞뒤 공백 제거, 빈 문자열은 미적용). 대상: 공구명(계약명) · 브랜드명 · 공구번호
                     - `sort` — 생략 시 `START_AT_ASC`
-                      - `START_AT_ASC` — **비종결 먼저(시작일 오름차순) → 종결 4종(시작일 내림차순) → id 내림차순.** 순수 오름차순이 아니다 —
+                      - `START_AT_ASC` — **비종료 먼저(시작일 오름차순) → 종료 4종(시작일 내림차순) → id 내림차순.** 순수 오름차순이 아니다 —
                         지금 챙겨야 할 공구가 위, 끝난 공구는 최근 것부터 아래에 온다
                       - `ACTION_REQUIRED_FIRST` — `actionRequired = true`인 행을 먼저 두고, 그 안팎은 `START_AT_ASC`와 같다
                     - `page`(1부터 · 기본 1) · `size`(기본 20)
@@ -60,8 +60,8 @@ public interface CreatorGroupBuyControllerDocs {
                     - `title` · `brandName` · `itemCount`는 계약에서 읽은 값이다(공구는 복사본을 갖지 않는다).
                     - `endAt`은 **현재 종료 예정** — 연장이 수락되면 바뀐 값이 내려온다.
                     - `postStatus` — 「내 게시물」 열. 게시물 8종이며 저장값이 아니라 공구 상태에서 파생한다:
-                      `NOT_WRITTEN` 미작성 · `WRITING` 작성중 · `PENDING_APPROVAL` 승인대기 · `REJECTED` 반려 ·
-                      `SCHEDULED` 예약(승인됐고 시작 전) · `EXPOSED` 노출중 · `EXPOSURE_SUSPENDED` 노출 중지 · `CLOSED` 종료(종결 4종 공통)
+                      `NOT_WRITTEN` 미작성 · `WRITING` 작성중 · `PENDING_APPROVAL` 오픈 승인 대기 · `REJECTED` 반려 ·
+                      `SCHEDULED` 예약(승인됐고 시작 전) · `EXPOSED` 게시 중 · `EXPOSURE_SUSPENDED` 노출 중지 · `CLOSED` 종료(종료 4종 공통)
                     - `*Label` · `*Tone`(`NEUTRAL` · `INFO` · `WARNING` · `SUCCESS` · `DANGER`)은 배지 문구·색이다. FE가 매핑하지 않고 그대로 쓴다.
                     - `actionRequired` — 요약 API의 `actionRequiredCount`와 **같은 판정식**이다(판정 조건은 요약 API 설명 참고).
 
@@ -82,12 +82,12 @@ public interface CreatorGroupBuyControllerDocs {
                             examples = @ExampleObject(value = ERR_CREATOR_NOT_FOUND)))
     })
     ResponseEntity<PageResponse<CreatorGroupBuyListItem>> getGroupBuys(
-            @Parameter(description = "상태 탭 — ALL(기본) · PREPARING · READY · IN_PROGRESS(중단 예정 포함) · ENDED(정산완료·중단 포함)",
+            @Parameter(description = "상태 탭 — ALL(기본) · PREPARING · READY · IN_PROGRESS(중단 예정 포함) · ENDED(정산 완료·중단 포함)",
                     example = "ALL")
             @RequestParam(required = false) CreatorGroupBuyTab tab,
             @Parameter(description = "검색어(부분 일치) — 공구명 · 브랜드명 · 공구번호", example = "세럼")
             @RequestParam(required = false) String keyword,
-            @Parameter(description = "정렬 — START_AT_ASC(기본 · 비종결 먼저 시작일순) / ACTION_REQUIRED_FIRST(내 조치 필요 먼저)",
+            @Parameter(description = "정렬 — START_AT_ASC(기본 · 비종료 먼저 시작일순) / ACTION_REQUIRED_FIRST(내 조치 필요 먼저)",
                     example = "START_AT_ASC")
             @RequestParam(required = false) CreatorGroupBuySortType sort,
             @ModelAttribute PagingRequest pagingRequest);
@@ -104,16 +104,16 @@ public interface CreatorGroupBuyControllerDocs {
                     **파라미터를 받지 않는다** — 검색어·탭과 무관한 전체 기준 건수다.
 
                     **`tabCounts`** — 5개 탭 코드(`ALL` · `PREPARING` · `READY` · `IN_PROGRESS` · `ENDED`)가 **항상 모두** 들어 있다(0건도 0으로).
-                    탭 ↔ 상태 묶음은 목록 API의 `tab`과 같다(`IN_PROGRESS`에 중단 예정, `ENDED`에 정산완료·중단 포함).
+                    탭 ↔ 상태 묶음은 목록 API의 `tab`과 같다(`IN_PROGRESS`에 중단 예정, `ENDED`에 정산 완료·중단 포함).
 
                     **`actionRequiredCount`** — 아래 중 **하나라도** 해당하는 공구 수다(공구 1건이 여러 조건에 걸려도 1로 센다). 공이 나에게 있는 것만 센다.
                     - 게시물 작성 필요 — `PREPARING` ∧ 게시물 없음·작성중(B1)
                     - 게시물 재등록 필요 — `PREPARING` ∧ 반려(B3)
                     - 숨김 게시물 수정 필요 — `READY` · `IN_PROGRESS` ∧ 운영자가 숨김 처리 중(B5a)
-                    - 연장 응답 필요 — `IN_PROGRESS` ∧ 연장 요청 대기 ∧ 종료 시각 전(B6). **무응답 = 변경 없이 종결**이라 배지가 중요하다
+                    - 연장 응답 필요 — `IN_PROGRESS` ∧ 연장 요청 대기 ∧ 종료 시각 전(B6). **무응답 = 변경 없이 종료**이라 배지가 중요하다
                     - 이행 확인 필요 — `ENDED` ∧ 내 확인 전(B7). 확인 기한이 지나도 확인 전이면 계속 센다
 
-                    **넣지 않는 것** — 승인대기(운영자 차례) · 준비완료 · 브랜드 요청 검토 중 · 직권 중단 예고 · 내가 낸 요청의 검토 대기.
+                    **넣지 않는 것** — 오픈 승인 대기(운영자 차례) · 준비 완료 · 브랜드 요청 검토 중 · 운영팀 중단 예고 · 내가 낸 요청의 검토 대기.
                     내가 끌 수 없는 배지가 켜지면 안 되기 때문이다.
                     """)
     @ApiResponses({
@@ -141,14 +141,14 @@ public interface CreatorGroupBuyControllerDocs {
                     | 블록 | 언제 채워지나 |
                     |---|---|
                     | `groupBuy` · `timeline` · `brand` · `contract` · `items` · `fixedFee` · `post` · `permissions` · `history` · `navigation` | 항상 |
-                    | `payout` | 비종결 4종(`PREPARING` · `READY` · `IN_PROGRESS` · `SUSPENSION_SCHEDULED`) |
+                    | `payout` | 비종료 4종(`PREPARING` · `READY` · `IN_PROGRESS` · `SUSPENSION_SCHEDULED`) |
                     | `readiness` | `PREPARING` · `READY` |
                     | `sales` | `IN_PROGRESS` · `SUSPENSION_SCHEDULED`(LIVE) · `ENDED`(PROVISIONAL) · `SETTLED` · `SUSPENDED`(AT_SUSPENSION) |
                     | `orderClosure` | `IN_PROGRESS` · `SUSPENSION_SCHEDULED` · `ENDED` · `SUSPENDED` |
                     | `extension` | 브랜드가 연장을 요청한 적이 있을 때(대기·수락·거절·만료 모두) |
                     | `activeRequest` | 검토 중(PENDING)인 중단·조기 마감 요청이 있을 때(요청자 무관) |
-                    | `adminSuspension` | `SUSPENSION_SCHEDULED`(진행 중 직권 중단 통지)에서만 |
-                    | `closure` | 종결 4종(`ENDED` · `SETTLED` · `SUSPENDED` · `TERMINATED`) |
+                    | `adminSuspension` | `SUSPENSION_SCHEDULED`(진행 중 운영팀 중단 통지)에서만 |
+                    | `closure` | 종료 4종(`ENDED` · `SETTLED` · `SUSPENDED` · `TERMINATED`) |
                     | `settlement` | `SETTLED` |
                     | `afterEnd` | `ENDED` · `SETTLED` (`SUSPENDED`는 null) |
 
@@ -158,17 +158,17 @@ public interface CreatorGroupBuyControllerDocs {
                       `readiness.registrationDeadline`(등록 마감일)이 지났고 ②가 아직이면 `registrationOverdue = true`.
                       `timeline.startOverdue = true`면 시작 시각이 지났는데 게이트가 덜 채워진 상태다.
                       반려(B3)면 `post.rejection`(코드 · 운영자 설명 · 시각)을 보여주고 다시 제출하게 한다.
-                    - `READY` — 시작 대기(`timeline.daysUntilStart`). 게시물은 `SCHEDULED`이고 `[게시물 수정]` 가능. **스튜디오는 준비완료에서 중단 요청을 낼 수 없다**(브랜드와 비대칭).
-                    - `IN_PROGRESS` — 판매 중. `post.status`(노출중/숨김) · `extension.status = PENDING`(B6 연장 응답) · `activeRequest`(검토 중 요청 — `mine`으로 내 요청/브랜드 요청 구분)로 가른다.
+                    - `READY` — 시작 대기(`timeline.daysUntilStart`). 게시물은 `SCHEDULED`이고 `[게시물 수정]` 가능. **스튜디오는 준비 완료에서 중단 요청을 낼 수 없다**(브랜드와 비대칭).
+                    - `IN_PROGRESS` — 판매 중. `post.status`(게시 중/숨김) · `extension.status = PENDING`(B6 연장 응답) · `activeRequest`(검토 중 요청 — `mine`으로 내 요청/브랜드 요청 구분)로 가른다.
                       숨김(B5a)이면 `post.hidden`(사유 코드 · 운영자 설명 · 숨김 N일차)을 보여주고 `[게시물 수정]`을 유도한다.
-                    - `SUSPENSION_SCHEDULED` — B13. `adminSuspension`(통지 종류 · 제17조① 호수 · 통지 본문 · 집행 예정 · 집행까지 영업일).
-                      **할 수 있는 액션이 없다** — 게시물 수정·연장 응답·중단 요청이 모두 잠긴다. 소명은 브랜드↔운영자 절차라 기한·내용을 내리지 않는다.
+                    - `SUSPENSION_SCHEDULED` — B13. `adminSuspension`(통지 종류 · 제17조① 호수 · 통지 본문 · 중단 예정 · 집행까지 영업일).
+                      **할 수 있는 액션이 없다** — 게시물 수정·연장 응답·중단 요청이 모두 잠긴다. 의견은 브랜드↔운영자 절차라 기한·내용을 내리지 않는다.
                     - `ENDED` — B7. `afterEnd.fulfillment`: `mine`(내가 브랜드 의무를 확인한 결과) · `theirs`(브랜드가 내 의무를 확인한 결과) ·
                       `myTarget`(확인할 **브랜드 의무**: 주문 배송 · 고정 지급비 지급) · `theirTarget`(내 콘텐츠 의무와 건수) · `dueAt`.
                       `permissions.canCheckFulfillment`면 `[이행 확인]`.
                     - `SETTLED` — `settlement`(정산 시각 · 고정 지급비 · 확정 리워드 · **공제 전** 합계).
                     - `SUSPENDED` — `closure.source`로 사유를 가른다: `REQUEST`(요청 승인 — `closure.requester.mine`으로 내 요청/브랜드 요청) ·
-                      `ADMIN_NOTICE`(사전 통지 후 집행) · `ADMIN_EMERGENCY`(긴급 직권 중단 — `closure.adminBasis.emergencyReason`).
+                      `ADMIN_NOTICE`(예고 후 집행) · `ADMIN_EMERGENCY`(긴급 운영팀 중단 — `closure.adminBasis.emergencyReason`).
 
                     **값 해석 주의**
                     - `payout` — 「내가 받는 금액」. **공제 전 금액**이고 공제·실지급액은 정산 관리 소관이다. `platformGuaranteed`는 항상 `false` —
@@ -177,15 +177,15 @@ public interface CreatorGroupBuyControllerDocs {
                     - `fixedFee.displayText` — 3서피스 문자 단위 동일 표기를 서버가 짓는다. FE가 조립하지 않는다. 지급 여부(브랜드 신고)는 싣지 않는다.
                     - `sales` — 종료(`ENDED`)에서도 `basis: PROVISIONAL`(잠정 · 확정 시 변동)로 내린다(파트너와 반대 결정). `sales` · `orderClosure`는 판매 모듈(주문 관리)이 실값으로 내린다 — `null`이면 판정 불가이지 0이 아니다.
                     - `post.disclosureText` — 대가관계 표시 문구. 저장하지 않고 서버가 브랜드명으로 조립한다. 게시물이 없어도 미리보기용으로 내린다.
-                    - `post.expectedReviewDate` — 승인대기일 때 예상 승인일 = 제출일 + SLA 영업일(`readiness.reviewSlaBusinessDays`, 제출일은 세지 않음).
+                    - `post.expectedReviewDate` — 오픈 승인 대기일 때 예상 승인일 = 제출일 + SLA 영업일(`readiness.reviewSlaBusinessDays`, 제출일은 세지 않음).
                     - `readiness.registrationDeadline` — 승인 SLA를 역산한 등록 마감일(이날까지 제출하면 시작일 전날까지 승인이 난다). FE가 날짜를 계산하지 않는다.
                     - `timeline`의 일수는 서버 now(Asia/Seoul) 기준 · 양끝 포함 일자 계산이다. FE 시계로 다시 계산하지 않는다.
                     - `activeRequest.memo` — **내가 낸 요청일 때만** 내린다. 브랜드의 요청 메모는 운영자에게 쓴 글이라 `null`이다. 조기 마감 요청(브랜드 발의)도 남은 판매일에 영향이 있어 내린다.
                     - `extension.rejectMemo` — 내가 거절하며 쓴 메모다. **브랜드에게도 보인다.**
                     - `afterEnd.fulfillment.autoConfirmOnTimeout` — 현재 `false`. false면 「기한까지 답하지 않으면 이행으로 처리」 문구를 **쓰면 안 된다.**
-                    - `afterEnd.fulfillment.onHold` — 미이행이 있고 양측 합의 종결 전이면 정산 보류(`true`).
+                    - `afterEnd.fulfillment.onHold` — 미이행이 있고 양측 합의 종료 전이면 정산 보류(`true`).
                     - `history` — **최신순**(발생 시각 내림차순 · 동률은 id 내림차순). 스튜디오용 화이트리스트로 거른다:
-                      브랜드의 소명 제출(`APPEAL_SUBMITTED`)은 내리지 않고, 물량 확인(`STOCK_CONFIRMED`)의 수량 스냅샷은 `detail`을 비운다.
+                      브랜드의 의견 제출(`APPEAL_SUBMITTED`)은 내리지 않고, 물량 확인(`STOCK_CONFIRMED`)의 수량 스냅샷은 `detail`을 비운다.
                       중단·조기 마감 요청 이력의 `detail`은 메모가 아닌 **사유 라벨**이다. `actorDisplayName`은 브랜드명·쇼룸명 스냅샷이고 운영자(`ADMIN`)는 `null`이다.
                     - `navigation` — 쿼리에 `tab` · `keyword` · `sort` 중 하나라도 오면 **목록과 같은 조건·정렬**로 이전·다음 공구 id를 채운다.
                       없으면 둘 다 `null`, 현재 공구가 그 목록 조건에 없으면(그 사이 탭이 바뀐 경우) 둘 다 `null`이다.
@@ -193,21 +193,21 @@ public interface CreatorGroupBuyControllerDocs {
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "조회 성공 — 예제는 한 공구(41)의 상태별 스냅샷이다",
                     content = @Content(schema = @Schema(implementation = CreatorGroupBuyDetailResponse.class), examples = {
-                            @ExampleObject(name = "B1 준비중 · 게시물 작성 필요", summary = "게이트 ② MY_TURN · 작성중",
+                            @ExampleObject(name = "B1 준비 중 · 게시물 작성 필요", summary = "게이트 ② MY_TURN · 작성중",
                                     value = DETAIL_PREPARING_WRITING),
-                            @ExampleObject(name = "B2 준비중 · 승인대기", summary = "제출 완료 · 운영자 검토 중(수정 불가)",
+                            @ExampleObject(name = "B2 준비 중 · 오픈 승인 대기", summary = "제출 완료 · 운영자 검토 중(수정 불가)",
                                     value = DETAIL_PREPARING_PENDING),
-                            @ExampleObject(name = "B3 준비중 · 반려", summary = "post.rejection · 게이트 ② 다시 MY_TURN",
+                            @ExampleObject(name = "B3 준비 중 · 반려", summary = "post.rejection · 게이트 ② 다시 MY_TURN",
                                     value = DETAIL_PREPARING_REJECTED),
-                            @ExampleObject(name = "B6 진행중 · 연장 응답 대기", summary = "extension.status = PENDING · canRespondExtension",
+                            @ExampleObject(name = "B6 판매 중 · 연장 응답 대기", summary = "extension.status = PENDING · canRespondExtension",
                                     value = DETAIL_EXTENSION_PENDING),
-                            @ExampleObject(name = "B5a 진행중 · 게시물 숨김", summary = "post.hidden · 중단 요청 불가",
+                            @ExampleObject(name = "B5a 판매 중 · 게시물 숨김", summary = "post.hidden · 중단 요청 불가",
                                     value = DETAIL_POST_HIDDEN),
                             @ExampleObject(name = "B13 중단 예정", summary = "adminSuspension · 모든 액션 잠김",
                                     value = DETAIL_SUSPENSION_SCHEDULED),
                             @ExampleObject(name = "B7 종료 · 이행 확인 대기", summary = "afterEnd.fulfillment · canCheckFulfillment",
                                     value = DETAIL_ENDED_CHECK_PENDING),
-                            @ExampleObject(name = "정산완료", summary = "settlement · 확정 리워드 미연동(null)",
+                            @ExampleObject(name = "정산 완료", summary = "settlement · 확정 리워드 미연동(null)",
                                     value = DETAIL_SETTLED),
                             @ExampleObject(name = "중단 · 내 요청 승인", summary = "closure.source = REQUEST · requester.mine",
                                     value = DETAIL_SUSPENDED_BY_MY_REQUEST)
@@ -250,7 +250,7 @@ public interface CreatorGroupBuyControllerDocs {
 
                     **동시성** — 두 탭에서 동시에 최초 저장하면 하나는 409 `GROUP_BUY_STATUS_CONFLICT`다. FE는 상세를 다시 조회해 수정 모드로 연다.
 
-                    **에러 판정 순서** — 작성 불가 상태(409 — 승인대기면 `POST_UNDER_REVIEW`, 그 밖은 `POST_NOT_WRITABLE`)
+                    **에러 판정 순서** — 작성 불가 상태(409 — 오픈 승인 대기면 `POST_UNDER_REVIEW`, 그 밖은 `POST_NOT_WRITABLE`)
                     → 길이 초과(400 `POST_TOO_LONG`) → 둘 다 비어 있음(400 `POST_EMPTY_DRAFT`) → 동시 최초 저장(409 `STATUS_CONFLICT`)
                     """)
     @ApiResponses({
@@ -267,11 +267,11 @@ public interface CreatorGroupBuyControllerDocs {
             @ApiResponse(responseCode = "404", description = "GROUP_BUY_NOT_FOUND — 없는 공구 · 남의 공구",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class),
                             examples = @ExampleObject(value = ERR_NOT_FOUND))),
-            @ApiResponse(responseCode = "409", description = "GROUP_BUY_POST_UNDER_REVIEW — 승인대기(제출 후 검토 중) · "
-                    + "GROUP_BUY_POST_NOT_WRITABLE — 준비중이 아니거나 이미 승인됨 · "
+            @ApiResponse(responseCode = "409", description = "GROUP_BUY_POST_UNDER_REVIEW — 오픈 승인 대기(제출 후 검토 중) · "
+                    + "GROUP_BUY_POST_NOT_WRITABLE — 준비 중이 아니거나 이미 승인됨 · "
                     + "GROUP_BUY_STATUS_CONFLICT — 동시 최초 저장(다시 조회해 수정 모드로)",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = {
-                            @ExampleObject(name = "승인대기", value = ERR_POST_UNDER_REVIEW),
+                            @ExampleObject(name = "오픈 승인 대기", value = ERR_POST_UNDER_REVIEW),
                             @ExampleObject(name = "작성 불가 상태", value = ERR_POST_NOT_WRITABLE),
                             @ExampleObject(name = "동시 최초 저장", value = ERR_STATUS_CONFLICT)
                     }))
@@ -303,13 +303,13 @@ public interface CreatorGroupBuyControllerDocs {
                     - `post.status = PENDING_APPROVAL`, `post.submittedAt` · `post.expectedReviewDate`(예상 승인일)가 채워진다.
                     - `readiness.gates`: ② `DONE`, ③ `IN_REVIEW`.
                     - 제출 원문이 리비전으로 보관되고, 이력 `POST_SUBMITTED`(반려 후 재제출이면 `detail = "재등록"`) · 운영자에게 알림.
-                    - **공구 상태는 바뀌지 않는다** — 운영자 오픈 승인(게이트 ③)이 남아 있다. 시작 시각이 지난 준비중에서도 받는다.
+                    - **공구 상태는 바뀌지 않는다** — 운영자 오픈 승인(게이트 ③)이 남아 있다. 시작 시각이 지난 준비 중에서도 받는다.
                     - 반려 후 재제출해도 이전 반려 기록은 운영자가 재심사 때 보도록 남는다.
 
                     **이후 흐름(운영자 검토)**
                     - 승인 → ③ `DONE`. 브랜드 물량 확인(①)까지 끝나 있으면 공구가 `READY`, 게시물은 `SCHEDULED`(예약)
                     - 반려 → `post.status = REJECTED`, `post.rejection` 채워짐. 다시 임시저장·제출할 수 있다
-                    - **검토 중(승인대기)에는 수정·취소·재제출이 모두 불가다**(B2) — 제출 취소 API가 없다.
+                    - **검토 중(오픈 승인 대기)에는 수정·취소·재제출이 모두 불가다**(B2) — 제출 취소 API가 없다.
 
                     **에러 판정 순서** — 작성 불가 상태(409 `POST_UNDER_REVIEW` / `POST_NOT_WRITABLE`) → 길이 초과(400 `POST_TOO_LONG`)
                     → 제목·본문 중 빈 값(400 `POST_REQUIRED_FIELD`) → 동시 최초 저장(409 `STATUS_CONFLICT`)
@@ -317,7 +317,7 @@ public interface CreatorGroupBuyControllerDocs {
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "제출 완료 — 갱신된 상세(`post.status = PENDING_APPROVAL`)",
                     content = @Content(schema = @Schema(implementation = CreatorGroupBuyDetailResponse.class),
-                            examples = @ExampleObject(name = "승인대기", value = SUBMIT_POST_RESULT))),
+                            examples = @ExampleObject(name = "오픈 승인 대기", value = SUBMIT_POST_RESULT))),
             @ApiResponse(responseCode = "400", description = "GROUP_BUY_POST_REQUIRED_FIELD — 제목·본문 중 빈 값 · "
                     + "GROUP_BUY_POST_TOO_LONG — 길이 초과 · INVALID_INPUT — 요청 바디 없음·JSON 형식 오류",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = {
@@ -328,7 +328,7 @@ public interface CreatorGroupBuyControllerDocs {
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class),
                             examples = @ExampleObject(value = ERR_NOT_FOUND))),
             @ApiResponse(responseCode = "409", description = "GROUP_BUY_POST_UNDER_REVIEW — 이미 제출해 검토 중 · "
-                    + "GROUP_BUY_POST_NOT_WRITABLE — 준비중이 아니거나 이미 승인됨 · GROUP_BUY_STATUS_CONFLICT — 동시 최초 저장",
+                    + "GROUP_BUY_POST_NOT_WRITABLE — 준비 중이 아니거나 이미 승인됨 · GROUP_BUY_STATUS_CONFLICT — 동시 최초 저장",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = {
                             @ExampleObject(name = "검토 중", value = ERR_POST_UNDER_REVIEW),
                             @ExampleObject(name = "작성 불가 상태", value = ERR_POST_NOT_WRITABLE)
@@ -354,10 +354,10 @@ public interface CreatorGroupBuyControllerDocs {
                     **권한:** CREATOR · **버튼 노출:** `permissions.canEditPost` (게시물 승인됨 ∧ 공구 `READY` · `IN_PROGRESS` — 숨김 중 포함)
 
                     **잠기는 경우**
-                    - 승인대기(`PENDING_APPROVAL`) — 409 `POST_UNDER_REVIEW`
-                    - 미승인(없음·작성중·반려) — 준비중에는 임시저장·제출 API를 쓴다
-                    - **중단 예정(`SUSPENSION_SCHEDULED`)** — 직권 중단은 통지 시점의 게시물을 근거로 판정하므로 도중에 근거가 바뀌면 안 된다
-                    - 종결 4종(해지 포함)
+                    - 오픈 승인 대기(`PENDING_APPROVAL`) — 409 `POST_UNDER_REVIEW`
+                    - 미승인(없음·작성중·반려) — 준비 중에는 임시저장·제출 API를 쓴다
+                    - **중단 예정(`SUSPENSION_SCHEDULED`)** — 운영팀 중단은 통지 시점의 게시물을 근거로 판정하므로 도중에 근거가 바뀌면 안 된다
+                    - 종료 4종(해지 포함)
 
                     **입력 규칙** — 제목(40자)·본문(2,000자) **모두 필수**. 노출 중인 게시물의 제목·본문이 사라지면 안 된다.
 
@@ -366,7 +366,7 @@ public interface CreatorGroupBuyControllerDocs {
                     - **숨김 중 수정(B5a)은 운영자에게 통지되지만 숨김이 자동으로 풀리지 않는다** — 운영자가 읽고 해제한다.
                       응답의 `post.status`는 계속 `HIDDEN`이다.
 
-                    **에러 판정 순서** — 수정 불가 상태(409 — 승인대기면 `POST_UNDER_REVIEW`, 그 밖은 `POST_NOT_EDITABLE`)
+                    **에러 판정 순서** — 수정 불가 상태(409 — 오픈 승인 대기면 `POST_UNDER_REVIEW`, 그 밖은 `POST_NOT_EDITABLE`)
                     → 길이 초과(400 `POST_TOO_LONG`) → 제목·본문 중 빈 값(400 `POST_REQUIRED_FIELD`)
                     """)
     @ApiResponses({
@@ -382,10 +382,10 @@ public interface CreatorGroupBuyControllerDocs {
             @ApiResponse(responseCode = "404", description = "GROUP_BUY_NOT_FOUND — 없는 공구 · 남의 공구",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class),
                             examples = @ExampleObject(value = ERR_NOT_FOUND))),
-            @ApiResponse(responseCode = "409", description = "GROUP_BUY_POST_UNDER_REVIEW — 승인대기 · "
-                    + "GROUP_BUY_POST_NOT_EDITABLE — 미승인 게시물, 중단 예정, 종결",
+            @ApiResponse(responseCode = "409", description = "GROUP_BUY_POST_UNDER_REVIEW — 오픈 승인 대기 · "
+                    + "GROUP_BUY_POST_NOT_EDITABLE — 미승인 게시물, 중단 예정, 종료",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = {
-                            @ExampleObject(name = "승인대기", value = ERR_POST_UNDER_REVIEW),
+                            @ExampleObject(name = "오픈 승인 대기", value = ERR_POST_UNDER_REVIEW),
                             @ExampleObject(name = "수정 불가 상태", value = ERR_POST_NOT_EDITABLE)
                     }))
     })
@@ -423,7 +423,7 @@ public interface CreatorGroupBuyControllerDocs {
                     **동시성** — 종료 스케줄러와 동시에 들어오면 **하나만** 통과한다. 수락이 지면 409 `EXTENSION_RESPONSE_CLOSED`(종료 시각 경과) 또는 `STATUS_CONFLICT`다.
 
                     **에러 판정 순서** — 대기 중 연장 요청 없음(409 `EXTENSION_NOT_PENDING`) → 종료 시각 경과(409 `EXTENSION_RESPONSE_CLOSED`)
-                    → 진행중 아님·중단 예정(409 `ACTION_NOT_ALLOWED`) → 동시 처리에 짐(409 `EXTENSION_NOT_PENDING` / `STATUS_CONFLICT` / `EXTENSION_RESPONSE_CLOSED`)
+                    → 판매 중 아님·중단 예정(409 `ACTION_NOT_ALLOWED`) → 동시 처리에 짐(409 `EXTENSION_NOT_PENDING` / `STATUS_CONFLICT` / `EXTENSION_RESPONSE_CLOSED`)
                     """)
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "수락 완료 — 갱신된 상세(`extension.status = ACCEPTED` · `timeline.endAt` 변경)",
@@ -434,7 +434,7 @@ public interface CreatorGroupBuyControllerDocs {
                             examples = @ExampleObject(value = ERR_NOT_FOUND))),
             @ApiResponse(responseCode = "409", description = "GROUP_BUY_EXTENSION_NOT_PENDING — 응답할 연장 요청 없음(이미 응답·만료) · "
                     + "GROUP_BUY_EXTENSION_RESPONSE_CLOSED — 종료 시각 경과 · "
-                    + "GROUP_BUY_ACTION_NOT_ALLOWED — 진행중 아님(중단 예정 등) · GROUP_BUY_STATUS_CONFLICT — 동시 처리 충돌",
+                    + "GROUP_BUY_ACTION_NOT_ALLOWED — 판매 중 아님(중단 예정 등) · GROUP_BUY_STATUS_CONFLICT — 동시 처리 충돌",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = {
                             @ExampleObject(name = "응답할 요청 없음", value = ERR_EXTENSION_NOT_PENDING),
                             @ExampleObject(name = "종료 시각 경과", value = ERR_EXTENSION_RESPONSE_CLOSED),
@@ -454,7 +454,7 @@ public interface CreatorGroupBuyControllerDocs {
 
                     **입력**
                     - `reasonCode` — **선택**: `NEXT_SCHEDULE_BOOKED`(다음 일정이 잡혀 있음) · `CONTENT_PLAN_MISMATCH`(콘텐츠 계획과 맞지 않음) ·
-                      `TERMS_RENEGOTIATION`(조건 재협의 필요) · `ETC`(기타 — `memo` 필수)
+                      `TERMS_RENEGOTIATION`(조건 다시 협의) · `ETC`(기타 — `memo` 필수)
                     - `memo` — 선택 · 1,000자. 공백만 입력하면 빈 값으로 본다. **브랜드에게 보인다**(브랜드 상세의 `extension.rejectMemo`).
                     - 사유 없이 거절하려면 빈 객체 `{}`를 보낸다(바디 자체는 필요하다).
 
@@ -464,7 +464,7 @@ public interface CreatorGroupBuyControllerDocs {
                     - 연장 요청은 **공구당 1회**다 — 거절하면 브랜드가 다시 요청할 수 없다.
 
                     **에러 판정 순서** — 입력 형식(400 `INVALID_INPUT` — 미정의 `reasonCode`, `memo` 1,000자 초과) → 대기 중 연장 요청 없음(409 `EXTENSION_NOT_PENDING`)
-                    → 종료 시각 경과(409 `EXTENSION_RESPONSE_CLOSED`) → 진행중 아님(409 `ACTION_NOT_ALLOWED`) → `ETC`인데 메모 없음(400 `REASON_MEMO_REQUIRED`)
+                    → 종료 시각 경과(409 `EXTENSION_RESPONSE_CLOSED`) → 판매 중 아님(409 `ACTION_NOT_ALLOWED`) → `ETC`인데 메모 없음(400 `REASON_MEMO_REQUIRED`)
                     """)
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "거절 완료 — 갱신된 상세(`extension.status = REJECTED`)",
@@ -514,9 +514,9 @@ public interface CreatorGroupBuyControllerDocs {
                     **권한:** CREATOR · **버튼 노출:** `permissions.canRequestSuspension`
 
                     **요청 가능 조건** — 모두 충족해야 한다.
-                    - 상태 **`IN_PROGRESS`만** — 준비완료(`READY`)는 불가다(시작 전에는 멈출 판매가 없다 · 브랜드와 비대칭). 중단 예정·종결도 불가
+                    - 상태 **`IN_PROGRESS`만** — 준비 완료(`READY`)는 불가다(시작 전에는 멈출 판매가 없다 · 브랜드와 비대칭). 중단 예정·종료도 불가
                     - 검토 중인 중단·조기 마감 요청 없음(요청자 무관 — 브랜드 요청이 검토 중이어도 막힌다)
-                    - 게시물 숨김 중 아님 — 숨김 중 상품 하자는 스레드 → 운영자 직권 중단 경로로 간다
+                    - 게시물 숨김 중 아님 — 숨김 중 상품 하자는 스레드 → 운영자 중단 경로로 간다
                     - 대기 중인 연장 요청은 막지 않는다(B6 「연장 응답과 별개로 공구 중단은 언제든 요청할 수 있습니다」)
 
                     **입력**
@@ -538,7 +538,7 @@ public interface CreatorGroupBuyControllerDocs {
                     - 판정 전에 종료 시각 도달 → 기간 종료(`ENDED`)로 끝나고 요청은 소멸한다
 
                     **에러 판정 순서** — 입력 형식(400 `INVALID_INPUT` — `reasonCode` 누락·미정의, `memo` 누락·공백·1,000자 초과)
-                    → 검토 중 요청 있음(409 `REQUEST_ALREADY_PENDING`) → 진행중 아님·게시물 숨김 중(409 `ACTION_NOT_ALLOWED`)
+                    → 검토 중 요청 있음(409 `REQUEST_ALREADY_PENDING`) → 판매 중 아님·게시물 숨김 중(409 `ACTION_NOT_ALLOWED`)
                     → 브랜드 요청과 동시 접수(409 `REQUEST_ALREADY_PENDING`)
                     """)
     @ApiResponses({
@@ -562,7 +562,7 @@ public interface CreatorGroupBuyControllerDocs {
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class),
                             examples = @ExampleObject(value = ERR_NOT_FOUND))),
             @ApiResponse(responseCode = "409", description = "GROUP_BUY_REQUEST_ALREADY_PENDING — 검토 중인 중단·조기 마감 요청 있음(요청자 무관) · "
-                    + "GROUP_BUY_ACTION_NOT_ALLOWED — 진행중 아님(준비완료·중단 예정·종결) 또는 게시물 숨김 중",
+                    + "GROUP_BUY_ACTION_NOT_ALLOWED — 판매 중 아님(준비 완료·중단 예정·종료) 또는 게시물 숨김 중",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = {
                             @ExampleObject(name = "검토 중 요청 있음", value = ERR_REQUEST_ALREADY_PENDING),
                             @ExampleObject(name = "요청 불가 상태", value = ERR_ACTION_NOT_ALLOWED)
@@ -592,8 +592,8 @@ public interface CreatorGroupBuyControllerDocs {
                     **권한:** CREATOR · **버튼 노출:** `permissions.canCheckFulfillment` (`ENDED` ∧ 내 확인 전)
 
                     **측별 1회 · 불가역**(제20조②) — 수정·삭제 API가 없다. 제출 전 확인 모달로 고지한다.
-                    확인 기한(`afterEnd.fulfillment.dueAt` = 종결 시각 + 3일)이 지나도 받는다 — 무응답 자동 이행은 약관 근거 확정 전까지 꺼져 있다(`autoConfirmOnTimeout = false`).
-                    정산완료(`SETTLED`) · 중단(`SUSPENDED`)에서는 확인할 수 없다.
+                    확인 기한(`afterEnd.fulfillment.dueAt` = 종료 시각 + 3일)이 지나도 받는다 — 무응답 자동 이행은 약관 근거 확정 전까지 꺼져 있다(`autoConfirmOnTimeout = false`).
+                    정산 완료(`SETTLED`) · 중단(`SUSPENDED`)에서는 확인할 수 없다.
 
                     **입력**
                     - `result`: `FULFILLED`(이행) / `UNFULFILLED`(미이행)
@@ -603,7 +603,7 @@ public interface CreatorGroupBuyControllerDocs {
                     - `afterEnd.fulfillment.mine`에 내 확인(결과 · 사유 · 시각 · `auto = false`)이 채워진다.
                     - 브랜드에게 알림 · 이력 `FULFILLMENT_CONFIRMED`(이행) / `FULFILLMENT_DISPUTED`(미이행 — `detail` = 사유).
                     - `UNFULFILLED`면 3자 스레드가 열리고(`afterEnd.fulfillment.threadId`) 운영자에게도 알린다.
-                      **양측 합의로 종결될 때까지 정산이 보류된다**(`afterEnd.fulfillment.onHold = true`).
+                      **양측 합의로 종료될 때까지 정산이 보류된다**(`afterEnd.fulfillment.onHold = true`).
 
                     ⚠️ **현재 미지원** — 연결·소통의 스레드 모델 변경 전이라 `UNFULFILLED`는 **503 `GROUP_BUY_THREAD_UNAVAILABLE`**이고 아무것도 저장되지 않는다.
                     `FULFILLED`는 정상 동작한다.

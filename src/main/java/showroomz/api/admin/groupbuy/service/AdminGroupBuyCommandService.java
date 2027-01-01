@@ -261,7 +261,7 @@ public class AdminGroupBuyCommandService {
             throw new BusinessException(ErrorCode.GROUP_BUY_SUSPENSION_ALREADY_NOTICED);
         }
         historyRecorder.record(groupBuy, GroupBuyEventType.SUSPENSION_NOTICED, admin,
-                "%s · 집행 예정 %s · 소명 기한 %s".formatted(request.clause().getLabel(),
+                "%s · 중단 예정 %s · 의견 제출 기한 %s".formatted(request.clause().getLabel(),
                         KstDates.toKst(request.executeScheduledAt()).format(NOTICE_EXECUTE_FORMAT),
                         KstDates.toKst(request.appealDeadlineAt()).format(NOTICE_APPEAL_FORMAT)),
                 notice.getId(), now);

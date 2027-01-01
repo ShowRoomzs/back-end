@@ -75,7 +75,7 @@ class Plan1009PolicyTest {
         @Test
         @DisplayName("고지 문구는 서버가 만든다")
         void notice() {
-            assertThat(ShipDuePolicy.noticeText(3)).isEqualTo("공구 마감 후 3영업일 이내 발송 (주말·공휴일 제외)");
+            assertThat(ShipDuePolicy.noticeText(3)).isEqualTo("공구 종료 후 3영업일 이내 발송 (주말·공휴일 제외)");
         }
     }
 

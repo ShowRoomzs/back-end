@@ -52,8 +52,8 @@ public class SuspendedWithdrawalPolicy {
     /** 유형별 정지 가드와 같은 말투 — 브랜드 {@code BrandBlockedAction} · 인플루언서 {@code CreatorSanctionGuard} · 소비자 {@code UserBlockedAction}. */
     private static String message(MemberType type) {
         return switch (type) {
-            case BRAND -> "계정 이용 정지 중에는 탈퇴를 신청할 수 없습니다. 운영팀 소통 스레드로 문의해 주세요.";
-            case CREATOR -> "계정 이용 정지 중에는 탈퇴를 신청할 수 없습니다.";
+            case BRAND -> "이용 정지 중에는 탈퇴를 신청할 수 없습니다. 운영팀 스레드로 문의해 주세요.";
+            case CREATOR -> "이용 정지 중에는 탈퇴를 신청할 수 없습니다.";
             case CONSUMER -> "이용 정지 중에는 탈퇴할 수 없어요.";
         };
     }

@@ -57,7 +57,7 @@ final class SellerPerformanceDocsExamples {
               "visitors": {"value": 8640, "state": "FINAL", "basis": "2건 누적 · 고유 방문"},
               "avgAov": {"value": 18755, "state": "FINAL", "basis": "확정 거래액 ÷ 확정 주문 490건"},
               "avgConversionRate": {"value": 5.7, "state": "FINAL", "basis": "방문 8,640명 대비 구매확정 490건"},
-              "avgRoas": {"value": 550, "state": "FINAL", "basis": "확정 거래액 ÷ 총 집행비 1,669,000원"},
+              "avgRoas": {"value": 550, "state": "FINAL", "basis": "확정 거래액 ÷ 총 비용 1,669,000원"},
               "genderRatio": {"female": 80, "male": 20, "basis": "정산 2건 합산(지급 예정 1 · 지급 완료 1)"},
               "avgConfirmRate": {"value": 91.4, "state": "FINAL", "basis": "주문 536건 중 490건 확정"},
               "avgRepurchaseRate": {"value": 29.0, "state": "FINAL", "basis": "구매확정 490명 중 재구매 142명"},
@@ -97,7 +97,7 @@ final class SellerPerformanceDocsExamples {
                 "confirmRate": {"value": 93.0, "state": "FINAL", "basis": "주문 313건 중 291건 확정"},
                 "confirmedQuantity": {"value": 274, "state": "FINAL", "basis": "주문 수량 326개"}, "orderedQuantity": 326,
                 "aov": {"value": 18832, "state": "FINAL", "basis": "확정 거래액 ÷ 확정 주문 291건"},
-                "roas": {"value": 578, "state": "FINAL", "basis": "확정 거래액 ÷ 총 집행비 948,000원"},
+                "roas": {"value": 578, "state": "FINAL", "basis": "확정 거래액 ÷ 총 비용 948,000원"},
                 "repurchaseRate": {"value": 30.2, "state": "FINAL", "basis": "구매확정 291명 중 재구매 88명"}
               },
               "traffic": {"visitorCount": 5010, "visitCount": 6120,
@@ -118,7 +118,7 @@ final class SellerPerformanceDocsExamples {
               "consumers": {"estimated": false, "confirmedOrderCount": 291, "confirmedBuyerCount": 291,
                 "newBuyerCount": {"value": 203, "state": "FINAL"}, "repurchaseBuyerCount": {"value": 88, "state": "FINAL"},
                 "followerShare": {"value": 44.0, "state": "FINAL"},
-                "acquisitionCost": {"value": 4670, "state": "FINAL", "basis": "총 집행비 948,000원 ÷ 신규 소비자 203명"},
+                "acquisitionCost": {"value": 4670, "state": "FINAL", "basis": "총 비용 948,000원 ÷ 신규 소비자 203명"},
                 "gender": {"female": 239, "male": 52, "unknown": 0, "femaleRatio": 82.1, "maleRatio": 17.9},
                 "ageBands": [{"band": "TWENTIES", "label": "20대", "female": 104, "male": 15, "total": 119, "ratio": 40.9, "merged": false}]},
               "daily": {"estimated": false, "postViewsAvailable": true,
@@ -146,7 +146,7 @@ final class SellerPerformanceDocsExamples {
               "periodStart": "2026-08-01T10:00:00", "periodEnd": "2026-08-07T23:59:00",
               "status": "AGGREGATING", "statusLabel": "집계 중", "statusTone": "NEUTRAL",
               "aggregating": {"unclosedCount": 4, "openReturnCount": 3,
-                "unclosedStages": [{"stage": "RETURNING", "label": "반송중", "count": 3}, {"stage": "SHIPPING", "label": "배송중", "count": 1}]},
+                "unclosedStages": [{"stage": "RETURNING", "label": "반송 중", "count": 3}, {"stage": "SHIPPING", "label": "배송중", "count": 1}]},
               "contract": {"contractId": 74, "fixedFeeAmount": 300000, "fixedFeeTriggerLabel": "공구 게시물 등록 후",
                 "fixedFeeText": "고정 지급비 300,000원 · 지급 시점: 공구 게시물 등록 후 · 브랜드 직접 지급", "rewardRateLabel": "10%",
                 "reward": {"value": 612000, "state": "PROJECTED", "basis": "상품별 리워드율 × 확정 수량"},
@@ -159,7 +159,7 @@ final class SellerPerformanceDocsExamples {
               },
               "breakdown": {"pendingReturnCount": 3},
               "consumers": {"estimated": true,
-                "acquisitionCost": {"value": null, "state": "PENDING_SETTLEMENT", "basis": "총 집행비가 확정되면 산출됩니다"}},
+                "acquisitionCost": {"value": null, "state": "PENDING_SETTLEMENT", "basis": "총 비용이 확정되면 산출됩니다"}},
               "cost": {"editable": false, "lockedReason": "AGGREGATING",
                 "totalCost": {"value": null, "state": "PENDING_SETTLEMENT", "basis": "확정 수량이 확정되면 산출됩니다"},
                 "profit": {"value": null, "state": "PENDING_SETTLEMENT", "basis": "정산액이 확정되면 산출됩니다"},
@@ -180,7 +180,7 @@ final class SellerPerformanceDocsExamples {
               "kpi": {
                 "confirmedSales": {"value": 2940000, "state": "FINAL", "basis": "구매확정 152건 기준"},
                 "payout": {"value": null, "state": "NEGOTIATING", "original": 2531340, "basis": "리워드 합의 후 확정"},
-                "roas": {"value": null, "state": "NEGOTIATING", "original": 1000, "basis": "총 집행비가 리워드 합의로 바뀜"}
+                "roas": {"value": null, "state": "NEGOTIATING", "original": 1000, "basis": "총 비용이 리워드 합의로 바뀜"}
               },
               "cost": {"editable": true, "lockedReason": null,
                 "profit": {"value": null, "state": "NEGOTIATING", "original": 812340, "basis": "정산액 확정 후 산출"},

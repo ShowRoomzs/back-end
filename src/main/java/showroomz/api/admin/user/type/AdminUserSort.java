@@ -9,7 +9,7 @@ import lombok.Getter;
 public enum AdminUserSort {
 
     /** 기본값 — 기한 있는 운영팀 할 일(기한 이른 순) → 브랜드가 할 일만 → 할 일 없음 */
-    TODO_FIRST("확인할 일 먼저"),
+    TODO_FIRST("처리할 일 먼저"),
 
     /** 누적 주문 많은 순 */
     ORDER_COUNT_DESC("누적 주문 많은 순"),

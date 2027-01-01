@@ -71,6 +71,15 @@ public class InquiryHandlingDeadlineService {
         if (due == null || !now.isAfter(due)) {
             return false;
         }
+        return noticeInProgress(inquiry, now);
+    }
+
+    /** 「문의하신 내용을 확인하고 있어요」 — 한 문의에 한 번만 보낸다. 브랜드에 확인을 부탁하면 기한을 기다리지 않고 바로 보낸다(AJ-28 ④). */
+    @Transactional
+    public boolean noticeInProgress(OneToOneInquiry inquiry, LocalDateTime now) {
+        if (inquiry.getProgressNoticedAt() != null) {
+            return false;
+        }
         notificationPublisher.publish(NotificationCommand.toUser(inquiry.getUser().getId(), NotificationType.INQUIRY_IN_PROGRESS)
                 .actorType(NotificationActorType.OPERATOR)
                 .title("문의하신 내용을 확인하고 있어요 · " + KstDates.toKst(resultDueAt(inquiry)).format(DAY)

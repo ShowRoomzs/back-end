@@ -194,7 +194,7 @@ class SellerGroupBuyQueryIntegrationTest extends GroupBuyTestSupport {
                 .andExpect(jsonPath("$.groupBuy.groupBuyNumber").value(groupBuy.getGroupBuyNumber()))
                 .andExpect(jsonPath("$.groupBuy.title").value("글로우 크림 앵콜 공구"))
                 .andExpect(jsonPath("$.groupBuy.status").value("PREPARING"))
-                .andExpect(jsonPath("$.groupBuy.statusLabel").value("준비중"))
+                .andExpect(jsonPath("$.groupBuy.statusLabel").value("준비 중"))
                 .andExpect(jsonPath("$.groupBuy.statusTone").value("NEUTRAL"))
                 .andExpect(jsonPath("$.timeline.totalDays").value(8))
                 .andExpect(jsonPath("$.timeline.elapsedDays").value(0))

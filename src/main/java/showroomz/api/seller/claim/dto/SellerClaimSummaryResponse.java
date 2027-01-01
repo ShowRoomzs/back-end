@@ -23,7 +23,7 @@ public record SellerClaimSummaryResponse(
             @Schema(description = "입고 확인 — 도착했지만 아직 입고 확인 전(1226 AK-27). `receiveWait + inspectWait = inspection`", example = "1") long receiveWait,
             @Schema(description = "검수 — 입고 확인을 마치고 검수를 기다리는 건", example = "1") long inspectWait,
             @Schema(description = "재발송 대기", example = "1") long reship,
-            @Schema(description = "기한 초과 — 회수 대기 방치 + 검수 기한 경과. 0이면 FE 가 경고 톤을 뺀다", example = "1") long overdue
+            @Schema(description = "기한 지남 — 회수 대기 방치 + 검수 기한 지남. 0이면 FE 가 경고 톤을 뺀다", example = "1") long overdue
     ) {
     }
 }

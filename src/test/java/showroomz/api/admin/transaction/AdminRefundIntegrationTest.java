@@ -167,8 +167,8 @@ class AdminRefundIntegrationTest extends ClaimTestSupport {
                 Map.of("reasonCode", "DEFECT", "consumerMessage", "위해성 회수")).andExpect(status().isOk());
 
         JsonNode rows = json(adminGet(ADMIN_REFUNDS + "?tab=DONE&route=CANCEL")).get("content");
-        assertThat(rowOfGroup(rows, byBrand).get("sourceLabel").asText()).isEqualTo("브랜드 직권 취소");
-        assertThat(rowOfGroup(rows, byAdmin).get("sourceLabel").asText()).isEqualTo("운영자 대행 직권 취소");
+        assertThat(rowOfGroup(rows, byBrand).get("sourceLabel").asText()).isEqualTo("브랜드 취소");
+        assertThat(rowOfGroup(rows, byAdmin).get("sourceLabel").asText()).isEqualTo("운영자 취소");
     }
 
     // ------------------------------------------------------------------ 요약
@@ -227,7 +227,7 @@ class AdminRefundIntegrationTest extends ClaimTestSupport {
 
         adminPost(ADMIN_REFUNDS + "/" + taskId + "/execute", Map.of()).andExpect(status().isOk())
                 .andExpect(jsonPath("$.outcome").value("DONE"))
-                .andExpect(jsonPath("$.refund.statusNote").value("집행 김운영 · 재확인"));
+                .andExpect(jsonPath("$.refund.statusNote").value("처리 김운영 · 재확인"));
         assertThat(jdbc.queryForMap("SELECT executed_by FROM order_refund_task WHERE refund_task_id = ?", taskId))
                 .containsEntry("executed_by", operator.getId());
         assertThat(jdbc.queryForObject("SELECT requested_by FROM payment_cancel WHERE refund_task_id = ?", String.class,
@@ -492,7 +492,7 @@ class AdminRefundIntegrationTest extends ClaimTestSupport {
         adminPost(ADMIN_REFUNDS + "/" + taskId + "/manual-complete",
                 Map.of("pgCancellationId", "console-7f3a", "note", "포트원 콘솔에서 10.09 14:20 부분 취소"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("DONE"))
-                .andExpect(jsonPath("$.statusNote").value("집행 김운영 · 재확인"));
+                .andExpect(jsonPath("$.statusNote").value("처리 김운영 · 재확인"));
 
         assertThat(fake.partialCancelCalls()).hasSize(before);
         Map<String, Object> task = jdbc.queryForMap("SELECT * FROM order_refund_task WHERE refund_task_id = ?", taskId);
@@ -798,7 +798,7 @@ class AdminRefundIntegrationTest extends ClaimTestSupport {
 
         mockMvc.perform(post(ADMIN_REFUNDS + "/" + taskId + "/execute").header(HttpHeaders.AUTHORIZATION, adminToken(executor))
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.refund.statusNote").value("집행 이집행 · 재확인"));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.refund.statusNote").value("처리 이집행 · 재확인"));
 
         JsonNode detail = json(adminGet(ADMIN_REFUNDS + "/" + taskId));
         assertThat(detail.at("/reason/requestedByName").asText()).isEqualTo("김운영");
