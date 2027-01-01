@@ -11,9 +11,9 @@ import lombok.RequiredArgsConstructor;
 @Getter
 @RequiredArgsConstructor
 public enum GroupBuyPostRejectReason {
-    AD_EFFECT_ASSERTION("표시광고법 위반 문구 — 효과 단정", Axis.AD_LAW),
-    AD_MEDICAL_CLAIM("표시광고법 위반 문구 — 의료적 효능 표현", Axis.AD_LAW),
-    AD_SUPERLATIVE("표시광고법 위반 문구 — 최저가·최상급 표현", Axis.AD_LAW),
+    AD_EFFECT_ASSERTION("표시광고법 위반 문구 · 효과 단정", Axis.AD_LAW),
+    AD_MEDICAL_CLAIM("표시광고법 위반 문구 · 의료적 효능 표현", Axis.AD_LAW),
+    AD_SUPERLATIVE("표시광고법 위반 문구 · 최저가·최상급 표현", Axis.AD_LAW),
     CONTRACT_PRODUCT_MISMATCH("계약과 다른 상품 구성", Axis.CONTRACT_MISMATCH),
     CONTRACT_PRICE_MISMATCH("계약과 다른 가격 표기", Axis.CONTRACT_MISMATCH),
     DISCLOSURE_DAMAGED("대가관계 표시 훼손", Axis.DISCLOSURE),

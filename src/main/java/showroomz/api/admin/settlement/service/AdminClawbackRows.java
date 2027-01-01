@@ -90,7 +90,10 @@ public class AdminClawbackRows {
                     creator == null ? null : creator.getStatus().getLabel(),
                     lastApplied == null || applied.get(lastApplied.getAppliedSettlementId()) == null ? null
                             : applied.get(lastApplied.getAppliedSettlementId()).getSettlementNumber(),
-                    unrecoverableReason, head.clawback().getCreatedAt()));
+                    unrecoverableReason, head.clawback().getCreatedAt(),
+                    brand == null ? null : brand.getClaimedOn(), brand == null ? null : brand.getClaimMethod(),
+                    brand == null || brand.getStatus() != ClawbackStatus.CLAIMED || brand.getClaimedOn() == null ? null
+                            : brand.getClaimedOn().plusDays(AdminSettlementTodoReader.RECHECK_DAYS + 1L)));
         }
         List<AdminSettlementDto.ClawbackItem> recalculated = recalculatedRows(marketId);
         if (!recalculated.isEmpty()) {
@@ -128,7 +131,8 @@ public class AdminClawbackRows {
             rows.add(new AdminSettlementDto.ClawbackItem("—", h.getSettlementId(),
                     s == null ? null : s.getSettlementNumber(), null, null,
                     s == null ? null : s.getMarket().getMarketName(), s == null ? null : s.getCreator().getShowroomName(),
-                    h.getDetail(), 0, 0, 0, "RECALCULATED", label, "RECALCULATED", label, null, null, h.getOccurredAt()));
+                    h.getDetail(), 0, 0, 0, "RECALCULATED", label, "RECALCULATED", label, null, null, h.getOccurredAt(),
+                    null, null, null));
         }
         return rows;
     }

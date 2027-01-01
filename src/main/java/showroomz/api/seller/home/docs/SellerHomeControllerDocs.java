@@ -41,8 +41,9 @@ public interface SellerHomeControllerDocs {
                     | `inquiry.unansweredProductInquiries` | 문의 `status=WAITING` | |
                     | `contract.mySignatureNeeded` · `reviewRejected` | 계약 서명 대기 · 검토 반려 | |
                     | `settlement.adjustmentMyTurn` | 연결·소통 조정 협의 스레드 | |
+                    | `settlement.cashReceiptsToConfirm` | 정산 상세의 현금영수증 확인 | |
 
-                    `shipOverdue` · `inspectOverdue` 는 이미 다른 칸에 든 건이라 `total` 에 더하지 않습니다. 0 건은 FE 가 흐리게 그립니다.
+                    `shipOverdue` · `inspectOverdue` 는 이미 다른 칸에 든 건이라, `claims.collectWait` 는 브랜드가 할 일이 아니라 `total` 에 더하지 않습니다. 0 건은 FE 가 흐리게 그립니다.
 
                     **권한:** SELLER"""
     )
@@ -137,8 +138,9 @@ public interface SellerHomeControllerDocs {
                     | `connections` | 안 읽은 메시지(`GET /v1/seller/connections/summary` 와 같다) |
                     | `contracts` | 내 서명 필요 + 검토 반려 |
                     | `groupBuys` | 최소 물량 확인 대기 + 이의 신청 가능한 운영자 중단(공구 요약 `actionRequiredCount` 와 같다) |
-                    | `sales` | 준비 시작 + 송장 등록 + 취소 요청 + 배송 이상 + 회수 대기 + 입고·검수 + 재발송·교환(기한 지남은 따로 더하지 않는다) |
-                    | `settlements` | 조정 협의 「내 응답 필요」 |
+                    | `sales` | 준비 시작 + 송장 등록 + 취소 요청 + 배송 이상(기한 지남은 따로 더하지 않는다) |
+                    | `claims` | 반품·교환 — 입고·검수 + 재발송·교환. 회수 대기는 브랜드가 할 일이 아니라 세지 않는다 |
+                    | `settlements` | 조정 협의 「내 응답 필요」 + 현금영수증 확인 대기 |
                     | `inquiries` | 답변 대기 상품 문의 |
 
                     **권한:** SELLER"""
@@ -147,7 +149,7 @@ public interface SellerHomeControllerDocs {
             @ApiResponse(responseCode = "200", description = "조회 성공",
                     content = @Content(schema = @Schema(implementation = SellerHomeDto.Badges.class),
                             examples = @ExampleObject(value = """
-                                    {"connections": 2, "contracts": 2, "groupBuys": 2, "sales": 23, "settlements": 1, "inquiries": 3}"""))),
+                                    {"connections": 2, "contracts": 2, "groupBuys": 2, "sales": 20, "claims": 3, "settlements": 2, "inquiries": 3}"""))),
             @ApiResponse(responseCode = "401", description = "인증 실패"),
             @ApiResponse(responseCode = "403", description = "FORBIDDEN — SELLER · CREATOR 가 아님"),
             @ApiResponse(responseCode = "404", description = "SELLER_NOT_FOUND · MARKET_NOT_FOUND")

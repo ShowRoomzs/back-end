@@ -76,6 +76,11 @@ public interface OrderClaimRepository extends JpaRepository<OrderClaim, Long>, O
             + "ORDER BY c.id ASC")
     List<OrderClaim> findOpenByDeliveryGroupIds(@Param("deliveryGroupIds") Collection<Long> deliveryGroupIds);
 
+    /** 파트너 주문 상세의 반품 · 교환 — 끝난 건도 담는다. 결제 대기는 브랜드에 보이지 않는다. */
+    @Query("SELECT c FROM OrderClaim c JOIN FETCH c.orderProduct WHERE c.deliveryGroup.id = :deliveryGroupId "
+            + "AND c.status <> showroomz.domain.order.type.ClaimStatus.PAYMENT_PENDING ORDER BY c.id ASC")
+    List<OrderClaim> findVisibleByDeliveryGroupId(@Param("deliveryGroupId") Long deliveryGroupId);
+
     /** 진행 중 — 종결 전 전부(거절 보류·거절 반송 포함). */
     @Query("SELECT COUNT(c) > 0 FROM OrderClaim c WHERE c.deliveryGroup.id = :deliveryGroupId "
             + "AND c.status <> " + COMPLETED)

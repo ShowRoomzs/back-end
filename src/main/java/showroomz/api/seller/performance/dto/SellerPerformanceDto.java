@@ -149,7 +149,7 @@ public final class SellerPerformanceDto {
     @Schema(name = "SellerPerformanceReport", description = "성과 보고서 PDF — GET /v1/seller/performance/group-buys/{groupBuyId}/report")
     public record Report(
             @Schema(description = "받을 수 있는가 — 정산 완료(stage SETTLED)에서만", example = "true") boolean available,
-            @Schema(description = "「원가 · 수익 쪽 넣기」를 보일까 — 계약 상품의 개당 원가를 모두 입력해 수익이 계산될 때만 · 기본 선택은 꺼짐",
+            @Schema(description = "「원가 · 수익 쪽 넣기」를 보일까 — 개당 원가를 입력한 계약 상품이 하나라도 있을 때(AA-2). 일부만 입력했으면 입력한 원가로 계산하고 빠진 상품을 적는다 · 기본 선택은 꺼짐",
                     example = "false") boolean profitabilityAvailable) {
     }
 

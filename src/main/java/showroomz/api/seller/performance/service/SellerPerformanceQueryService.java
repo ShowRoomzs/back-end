@@ -129,7 +129,7 @@ public class SellerPerformanceQueryService {
     /**
      * 성과 보고서 재료(63 설계서 6절) — 정산 완료에서만. 그리는 일(Chromium)은 이 트랜잭션 밖에서 한다.
      *
-     * @param includeProfitability 「원가 · 수익 쪽 넣기」 — 개당 원가를 모두 입력해 수익이 계산될 때만
+     * @param includeProfitability 「원가 · 수익 쪽 넣기」 — 개당 원가를 입력한 상품이 있을 때만
      */
     public PerformanceReportPdf.Source getReportSource(String sellerEmail, Long groupBuyId, boolean includeProfitability) {
         Market market = accessGuard.resolve(sellerEmail).market();

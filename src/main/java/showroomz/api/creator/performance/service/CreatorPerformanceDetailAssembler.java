@@ -92,9 +92,9 @@ public class CreatorPerformanceDetailAssembler {
 
         CreatorPerformanceDto.DetailKpi kpi = new CreatorPerformanceDto.DetailKpi(totalMoney,
                 new CreatorPerformanceDto.AmountFigure(o.confirmedSalesAmount(),
-                        "구매확정 %s건 기준".formatted(num(o.confirmedCount())), estimated),
+                        "구매확정 %s건".formatted(num(o.confirmedCount())), estimated),
                 new CreatorPerformanceDto.RateFigure(Percent.oneDecimal(o.confirmedCount(), t.visitorCount()),
-                        "쇼룸 방문 %s명 대비 구매확정".formatted(num(t.visitorCount())), estimated),
+                        "쇼룸 방문 %s명 대비".formatted(num(t.visitorCount())), estimated),
                 new CreatorPerformanceDto.RateFigure(Percent.oneDecimal(repeat, buyers),
                         "구매 소비자 %s명 중 %s명".formatted(num(buyers), num(repeat)), estimated),
                 new CreatorPerformanceDto.FollowerDelta(f.followers().delta(), f.followers().countAtEnd()),
@@ -257,7 +257,8 @@ public class CreatorPerformanceDetailAssembler {
                 s == null ? null : s.getId(),
                 s == null ? null : s.getStatus().toPartyStatus().getLabel(),
                 adjustment == null ? null : adjustment.threadId(),
-                status == CreatorPerformanceStatus.ADJUSTING && adjustment != null ? adjustment.deadlineAt() : null);
+                status == CreatorPerformanceStatus.ADJUSTING && adjustment != null ? adjustment.deadlineAt() : null,
+                adjustment == null ? null : adjustment.openedAt());
     }
 
     /** 내 몫의 지급 완료 시각 — 정산 관리 화면과 같은 기준(인플루언서 지급 행이 PAID). */

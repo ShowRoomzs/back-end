@@ -259,6 +259,10 @@ class NotificationInboxIntegrationTest extends SettlementTestSupport {
         jdbc.update("UPDATE contract SET signature_deadline_at = ?, brand_signed_at = ? WHERE contract_id = ?",
                 now.toLocalDate().plusDays(1).atTime(18, 0), now.minusHours(1), signing.getId());
         deadlineNoticeService.noticeSignatureDeadline(now);
+        deadlineNoticeService.noticeSignatureDeadline(now);
+        // 스튜디오 계약 이력에도 한 줄(2027-01-01 요청 4-2 4번)
+        creatorGet("/v1/creator/contracts/" + signing.getId()).andExpect(status().isOk())
+                .andExpect(jsonPath("$.history[?(@.eventType == 'SIGNATURE_DEADLINE_NOTICED')]", org.hamcrest.Matchers.hasSize(1)));
         creatorGet("/v1/creator/notifications")
                 .andExpect(jsonPath("$.content[?(@.type == 'CONTRACT_SIGN_DEADLINE_D1')]").isNotEmpty());
         sellerGet("/v1/seller/notifications")

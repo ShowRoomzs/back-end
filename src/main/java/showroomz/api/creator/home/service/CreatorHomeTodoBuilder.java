@@ -274,7 +274,7 @@ public class CreatorHomeTodoBuilder {
                 String dueLabel = "등록 마감 " + KstDates.toKst(dueAt).format(MONTH_DAY);
                 boolean rejected = postStatus == GroupBuyPostStatus.REJECTED;
                 dated.add(new Dated(dueAt, rejected ? new CreatorHomeDto.Todo(GROUP_BUY_POST_RESUBMIT,
-                        dueAt, dueLabel, "게시물 재등록 · " + name,
+                        dueAt, dueLabel, "공구 게시물 재등록 · " + name,
                         "운영팀이 게시물을 반려했어요 · 사유를 확인하고 다시 등록해 주세요", "수정", target,
                         postBlocked ? new CreatorHomeDto.Blocked("정지 해제 후 재등록할 수 있어요") : null, null)
                         : new CreatorHomeDto.Todo(GROUP_BUY_POST_WRITE, dueAt, dueLabel,

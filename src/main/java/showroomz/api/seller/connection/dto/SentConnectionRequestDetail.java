@@ -29,6 +29,7 @@ public record SentConnectionRequestDetail(
             @Schema(example = "5") Long proposalId,
             @Schema(description = "제안서 이름 — 담은 상품으로 만든다", example = "수분 크림 60ml 외 2종 공구 제안") String name,
             @Schema(example = "3") Integer productCount,
+            @Schema(description = "희망 공구 기간 글 — 비웠으면 null", example = "1월 12일 ~ 1월 18일 (7일)", nullable = true) String periodText,
             @Schema(description = "보낸 건 상태") String status) {
     }
 }

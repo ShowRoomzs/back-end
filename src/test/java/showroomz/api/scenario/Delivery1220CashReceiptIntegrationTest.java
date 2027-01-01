@@ -65,7 +65,10 @@ class Delivery1220CashReceiptIntegrationTest extends SettlementTestSupport {
         sellerPost("/v1/seller/settlements/" + paid.getId() + "/cash-receipt/reject", Map.of("reason", "금액이 달라요"))
                 .andExpect(status().isOk());
         submit(paid).andExpect(status().isOk());
+        // 확인할 현금영수증은 메뉴 배지에도 잡히고, 확인하면 빠진다(12-26 요청 3-10)
+        sellerGet("/v1/seller/badges").andExpect(jsonPath("$.settlements").value(1));
         sellerPost("/v1/seller/settlements/" + paid.getId() + "/cash-receipt/confirm", Map.of()).andExpect(status().isOk());
+        sellerGet("/v1/seller/badges").andExpect(jsonPath("$.settlements").value(0));
 
         assertThat(receipt(paid).orElseThrow().getStatus()).isEqualTo(TaxDocumentStatus.VERIFIED);
         assertThat(settlement(paid.getId()).getStatus()).isEqualTo(SettlementStatus.PAID);
@@ -86,6 +89,11 @@ class Delivery1220CashReceiptIntegrationTest extends SettlementTestSupport {
         assertThat(taxDocuments.autoConfirmCashReceipt(documentId, dueAt.plusMinutes(1))).isTrue();
 
         assertThat(receipt(paid).orElseThrow().getStatus()).isEqualTo(TaxDocumentStatus.VERIFIED);
+        String row = "$.taxDocuments[?(@.type == 'CREATOR_CASH_RECEIPT')]";
+        adminGet("/v1/admin/settlements/" + paid.getId()).andExpect(status().isOk())
+                .andExpect(jsonPath(row + ".confirmedBy").value("AUTO"))
+                .andExpect(jsonPath(row + ".autoConfirmAt").isNotEmpty())
+                .andExpect(jsonPath(row + ".supplierRegistrationNumber").value((Object) null));
         assertThat(notified("CASH_RECEIPT_AUTO_CONFIRMED")).isEqualTo(1);
         assertThat(notified("CASH_RECEIPT_CONFIRMED")).isEqualTo(1);
     }

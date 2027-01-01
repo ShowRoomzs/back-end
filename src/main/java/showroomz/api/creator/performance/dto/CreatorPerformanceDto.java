@@ -170,14 +170,14 @@ public final class CreatorPerformanceDto {
     @Schema(name = "CreatorPerformanceAmountFigure", description = "금액 지표 — estimated = true 면 「예정」 태그")
     public record AmountFigure(
             @Schema(description = "금액(원)", example = "5480000", nullable = true) Long value,
-            @Schema(description = "산식 · 분모 보조줄", example = "구매확정 291건 기준") String basis,
+            @Schema(description = "산식 · 분모 보조줄", example = "구매확정 291건") String basis,
             @Schema(description = "예정값인가(집계 중 · 정산 전)", example = "false") boolean estimated) {
     }
 
     @Schema(name = "CreatorPerformanceRateFigure", description = "비율 지표(%) — estimated = true 면 「예정」 태그 · 분모가 0 이면 null")
     public record RateFigure(
             @Schema(description = "비율(% · 소수 1자리)", example = "5.8", nullable = true) Double value,
-            @Schema(description = "산식 · 분모 보조줄", example = "쇼룸 방문 5,010명 대비 구매확정") String basis,
+            @Schema(description = "산식 · 분모 보조줄", example = "쇼룸 방문 5,010명 대비") String basis,
             @Schema(description = "예정값인가(집계 중 · 정산 전)", example = "false") boolean estimated) {
     }
 
@@ -394,7 +394,10 @@ public final class CreatorPerformanceDto {
             String settlementStatusLabel,
             @Schema(description = "조정 이슈 ID — 조정 이력이 있으면 값", example = "140", nullable = true) Long adjustmentThreadId,
             @Schema(description = "합의 기한 — ADJUSTING 에서만", example = "2026-09-10T23:59:59", nullable = true)
-            LocalDateTime adjustmentDeadlineAt) {
+            LocalDateTime adjustmentDeadlineAt,
+            @Schema(description = "조정을 요청한 시각 — 조정 이력이 있으면 항상(합의 · 기한 만료로 끝난 뒤에도)", example = "2026-09-05T15:02:00",
+                    nullable = true)
+            LocalDateTime adjustmentRequestedAt) {
     }
 
     @Schema(name = "CreatorPerformanceOffer", description = "조정 제안 — 금액 · 시각")

@@ -135,7 +135,7 @@ public class CreatorHomeCalendarService {
             LocalDateTime due = postDeadline.dueAt(groupBuy);
             if (!due.isBefore(now) && !due.isBefore(fromAt) && due.isBefore(toAt)) {
                 deadlines.add(new CreatorHomeDto.Deadline(KstDates.toKstDate(due), POST_DUE,
-                        (postStatus == GroupBuyPostStatus.REJECTED ? "게시물 재등록 · " : "게시물 작성 · ")
+                        (postStatus == GroupBuyPostStatus.REJECTED ? "공구 게시물 재등록 · " : "게시물 작성 · ")
                                 + groupBuy.getContract().getTitle(), "GROUP_BUY", groupBuy.getId()));
             }
         }

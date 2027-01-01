@@ -12,6 +12,7 @@ public record SentConnectionRequestItem(
                 example = "PENDING") ConnectionRequestStatus status,
         CreatorSummary creator,
         @Schema(description = "붙인 제안서 이름(담은 상품으로 만든다) — 없으면 null(둘째 줄 「연결 요청만 보냈어요」)", nullable = true) String proposalName,
+        @Schema(description = "붙인 제안서의 희망 공구 기간 글 — 제안서가 없거나 기간을 비웠으면 null", example = "1월 12일 ~ 1월 18일 (7일)", nullable = true) String periodText,
         @Schema(description = "보낸 시각") LocalDateTime requestedAt,
         @Schema(description = "회신 기한 — 제안서가 붙었을 때만", nullable = true) LocalDateTime replyDeadlineAt,
         @Schema(description = "처리된 시각(수락 · 거절 · 취소 · 기한 지남) — 기다리는 중이면 null", nullable = true) LocalDateTime closedAt) {
@@ -21,6 +22,7 @@ public record SentConnectionRequestItem(
             @Schema(example = "뷰티 소연") String showroomName,
             @Schema(description = "쇼룸 아이디(@handle)", example = "beauty_soyeon") String showroomAddress,
             String profileImageUrl,
+            @Schema(description = "팔로워 수 — 탈퇴한 쇼룸이면 null", example = "12000", nullable = true) Integer followerCount,
             @Schema(description = "탈퇴한 쇼룸 — 「탈퇴한 쇼룸」으로 보인다") boolean withdrawn) {
     }
 }

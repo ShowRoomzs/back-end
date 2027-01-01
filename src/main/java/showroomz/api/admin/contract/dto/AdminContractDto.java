@@ -106,7 +106,7 @@ public final class AdminContractDto {
     public record TerminationInfo(
             LocalDateTime terminatedAt,
             @Schema(example = "TERMINATE_CANNOT_PROCEED") String reasonCode,
-            @Schema(example = "당사자 요청 — 공구 진행 불가") String reasonLabel,
+            @Schema(example = "당사자 요청 · 공구 진행 불가") String reasonLabel,
             @Schema(description = "양측에 전달한 설명") String explanation,
             @Schema(description = "요청자 — 요청 없이 처리했으면 null", nullable = true) ContractActorType requesterType,
             @Schema(nullable = true) String requesterName,

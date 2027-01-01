@@ -42,7 +42,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *
  * <ul>
  *   <li>SC-01 브랜드 가드 — 초안 수정 · 복제 · 재발송 요청 · 연장 요청 · 진열 복귀 409 · 조기 마감 · 미진열 전환은 허용</li>
- *   <li>SC-02 인플루언서 가드 — 연결 수락 · 연장 수락 · 탈퇴 요청 · 쇼룸명 · 재발송 409 · 소개 수정 · 연장 거절은 허용</li>
+ *   <li>SC-02 인플루언서 가드 — 연결 수락 · 연장 수락 · 탈퇴 요청 · 쇼룸명 409 · 재발송 · 소개 수정 · 연장 거절은 허용</li>
  *   <li>SC-03 운영자 보류 — 검토 통과 · 체결 · 오픈 승인 409 · 오픈 스케줄러가 인플루언서 정지도 건너뛴다</li>
  *   <li>SC-04 서명 기한 — 정지 동안 멈추고 해제되면 멈춘 만큼 밀린다 · 양측 정지는 둘 다 풀려야 재개</li>
  *   <li>SC-05 보류 배지 — 내 정지 경고 · 상대 사정 중립(정지 사실 비노출) · 어드민은 당사자를 밝힌다</li>
@@ -123,7 +123,7 @@ class SanctionScopeIntegrationTest extends SettlementTestSupport {
     }
 
     @Test
-    @DisplayName("SC-02b 인플루언서 정지 — 서명 안내 재발송 · 연장 수락 권한 false(거절 · 응답은 그대로) · 안내 문구(58 계획 3-2)")
+    @DisplayName("SC-02b 인플루언서 정지 — 연장 수락 권한 false(거절 · 응답은 그대로) · 안내 문구 · 서명 안내 재발송은 그대로 된다(12-26 요청 4-4)")
     void creatorPermissionsReflectSuspension() throws Exception {
         Contract signing = seedContract(ContractStatus.SIGNING, LocalDateTime.now().plusDays(5));
         seedExtension();
@@ -134,8 +134,8 @@ class SanctionScopeIntegrationTest extends SettlementTestSupport {
 
         anyGet("/v1/creator/contracts/" + signing.getId(), creatorToken).andExpect(status().isOk())
                 .andExpect(jsonPath("$.permissions.canDecline").value(true))
-                .andExpect(jsonPath("$.permissions.canRequestResend").value(false))
-                .andExpect(jsonPath("$.permissions.suspensionBlockedMessage").value(containsString("서명 안내 재발송")));
+                .andExpect(jsonPath("$.permissions.canRequestResend").value(true))
+                .andExpect(jsonPath("$.permissions.suspensionBlockedMessage").value(nullValue()));
         anyGet("/v1/creator/group-buys/" + groupBuy.getId(), creatorToken).andExpect(status().isOk())
                 .andExpect(jsonPath("$.permissions.canRespondExtension").value(true))
                 .andExpect(jsonPath("$.permissions.canAcceptExtension").value(false))
@@ -145,7 +145,7 @@ class SanctionScopeIntegrationTest extends SettlementTestSupport {
     // ------------------------------------------------------------------ SC-02 인플루언서 가드
 
     @Test
-    @DisplayName("SC-02 인플루언서 정지 — 연결 수락 · 연장 수락 · 쇼룸명 · 재발송 409, 소개 수정 · 연장 거절은 허용 · 탈퇴 요청은 정지가 아니라 진행 중 계약으로 막힌다(1021 7-3)")
+    @DisplayName("SC-02 인플루언서 정지 — 연결 수락 · 연장 수락 · 쇼룸명 409, 재발송 · 소개 수정 · 연장 거절은 허용 · 탈퇴 요청은 정지가 아니라 진행 중 계약으로 막힌다(1021 7-3)")
     void creatorGuards() throws Exception {
         BrandRequest other = otherBrandRequest();
         Contract signing = seedContract(ContractStatus.SIGNING, LocalDateTime.now().plusDays(5));
@@ -159,7 +159,7 @@ class SanctionScopeIntegrationTest extends SettlementTestSupport {
         creatorPost("/v1/creator/basic-info/withdrawal-requests", Map.of("reason", "활동 종료"))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CREATOR_WITHDRAWAL_CONDITION_UNMET"));
         creatorPost("/v1/creator/contracts/" + signing.getId() + "/resend-request", Map.of())
-                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CREATOR_SUSPENDED"));
+                .andExpect(status().is2xxSuccessful());
 
         // 시드 쇼룸명은 형식 규칙(한글 · 영문 · 숫자 · 공백)을 벗어난 값일 수 있다 — 유효한 이름으로 맞춰 둔다.
         String currentName = "하린 뷰티랩";
@@ -229,7 +229,10 @@ class SanctionScopeIntegrationTest extends SettlementTestSupport {
         adminPost("/v1/admin/contracts/" + signing.getId() + "/expire", Map.of("dashboardRechecked", true))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CONTRACT_EXPIRE_NOT_DUE"));
         creatorGet("/v1/creator/contracts/" + signing.getId())
-                .andExpect(jsonPath("$.signatureDeadlinePaused").value(true));
+                .andExpect(jsonPath("$.signatureDeadlinePaused").value(true))
+                .andExpect(jsonPath("$.signatureRemainingDays").value(3));
+        sellerGet("/v1/seller/contracts/" + signing.getId())
+                .andExpect(jsonPath("$.signatureRemainingDays").value(3));
 
         releaseCreator();
         Contract resumed = contractRepository.findById(signing.getId()).orElseThrow();

@@ -145,7 +145,7 @@ public class SellerPerformanceAssembler {
                 split == null ? new SellerPerformanceDto.GenderRatio(null, null, scope)
                         : new SellerPerformanceDto.GenderRatio(split.femalePercent(), split.malePercent(), scope),
                 PerformanceFigure.fin(pct(confirmed, orders), "주문 %,d건 중 %,d건 확정".formatted(orders, confirmed)),
-                PerformanceFigure.fin(pct(repeat, buyers), "구매확정 %,d명 중 재구매 %,d명".formatted(buyers, repeat)),
+                PerformanceFigure.fin(pct(repeat, buyers), "구매 소비자 %,d명 중".formatted(buyers)),
                 counts, stageCounts(counts));
     }
 
@@ -164,7 +164,7 @@ public class SellerPerformanceAssembler {
                 aggregating(f), contractBar(contract, f), kpi(f), traffic(d), sales(d), delivery(f), breakdown(f),
                 consumers(f), costBlock, settlementLink(f), PerformanceDailyViews.daily(d), d.ordersClosedAt(),
                 d.settlementConfirmedAt(), new SellerPerformanceDto.Report(stage == PerformanceStage.SETTLED,
-                        stage == PerformanceStage.SETTLED && costBlock.profit().value() != null));
+                        stage == PerformanceStage.SETTLED && costBlock.items().stream().anyMatch(i -> i.unitCost() != null)));
     }
 
     private static SellerPerformanceDto.Aggregating aggregating(PerformanceFacts f) {

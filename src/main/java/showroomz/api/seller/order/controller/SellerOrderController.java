@@ -59,9 +59,10 @@ public class SellerOrderController implements SellerOrderControllerDocs {
             @RequestParam(value = "keyword", required = false) String keyword,
             @RequestParam(value = "sort", required = false) OrderSortType sort,
             @RequestParam(value = "shipOverdue", defaultValue = "false") boolean shipOverdue,
+            @RequestParam(value = "deliveryIssue", defaultValue = "false") boolean deliveryIssue,
             @ModelAttribute PagingRequest pagingRequest) {
         return ResponseEntity.ok(queryService.getOrders(getCurrentSellerEmail(), tab, dateBasis, from, to, searchType,
-                keyword, sort, shipOverdue, pagingRequest));
+                keyword, sort, shipOverdue, deliveryIssue, pagingRequest));
     }
 
     @Override

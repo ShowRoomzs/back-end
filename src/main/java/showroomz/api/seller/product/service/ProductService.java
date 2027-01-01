@@ -295,11 +295,17 @@ public class ProductService {
         toStockSumMap(productIds.isEmpty() ? List.of() : orderProductRepository.sumReservedQuantityByProductIds(productIds))
                 .forEach((productId, reserved) -> stockSumMap.merge(productId, reserved, Integer::sum));
 
+        // 삭제 판정(isDeleteBlocked)의 계약 쪽 — 줄마다 묻지 않고 한 번에 읽는다.
+        java.util.Set<Long> inContract = productIds.isEmpty() ? java.util.Set.of()
+                : new java.util.HashSet<>(contractItemRepository.findProductIdsInOpenContract(productIds,
+                        ContractStatus.SUBMITTED_BEFORE_CONCLUSION, List.of(GroupBuyStatus.values())));
+
         // 6. ProductListItem으로 변환
         List<ProductDto.ProductListItem> productList = productPage.getContent().stream()
                 .map(product -> convertToProductListItem(
                         product,
-                        stockSumMap.getOrDefault(product.getProductId(), 0)))
+                        stockSumMap.getOrDefault(product.getProductId(), 0),
+                        !isConnectedToGroupBuy(product) && !inContract.contains(product.getProductId())))
                 .collect(Collectors.toList());
 
         // 7. 진열/공구 상태별 건수
@@ -518,13 +524,16 @@ public class ProductService {
      * 뒤쪽은 아직 공구가 없어 공구 상태로는 「연결없음」이지만, 그대로 체결되면 삭제한 상품으로 공구가 열린다.
      */
     private boolean isDeleteBlocked(Product product) {
-        ProductGroupBuyStatus groupBuyStatus = product.getGroupBuyStatus();
-        if (groupBuyStatus != null && groupBuyStatus != ProductGroupBuyStatus.NOT_CONNECTED) {
+        if (isConnectedToGroupBuy(product)) {
             return true;
         }
         // 공구 상태를 전부 넘겨 「체결됐는데 공구가 아직 없는」 계약만 남긴다 — 공구가 있으면 위 연결 상태가 판정한다.
         return contractItemRepository.existsOpenContractForProduct(product.getProductId(),
                 ContractStatus.SUBMITTED_BEFORE_CONCLUSION, List.of(GroupBuyStatus.values()));
+    }
+
+    private static boolean isConnectedToGroupBuy(Product product) {
+        return product.getGroupBuyStatus() != null && product.getGroupBuyStatus() != ProductGroupBuyStatus.NOT_CONNECTED;
     }
 
     /** 삭제 = 숨김. 주문 · 계약 · 장바구니가 옵션을 참조해 행은 남긴다. */
@@ -870,7 +879,7 @@ public class ProductService {
     /**
      * Product 엔티티를 ProductListItem DTO로 변환
      */
-    private ProductDto.ProductListItem convertToProductListItem(Product product, Integer stock) {
+    private ProductDto.ProductListItem convertToProductListItem(Product product, Integer stock, boolean deletable) {
         // 진열 상태
         ProductDisplayStatus displayStatus = product.getDisplayStatus() != null
                 ? product.getDisplayStatus()
@@ -901,6 +910,7 @@ public class ProductService {
                 .displayStatus(displayStatus)
                 .groupBuyStatus(groupBuyStatus)
                 .stock(stock)
+                .deletable(deletable)
                 .categoryId(product.getCategory() == null ? null : product.getCategory().getCategoryId())
                 .build();
     }
@@ -979,6 +989,7 @@ public class ProductService {
                 .groupBuyStatus(product.getGroupBuyStatus() != null
                         ? product.getGroupBuyStatus()
                         : ProductGroupBuyStatus.NOT_CONNECTED)
+                .deletable(!isDeleteBlocked(product))
                 .latestHideInfo(processingHistoryService.getLatestHideInfo(product))
                 .processingHistory(processingHistoryService.getHistoryItems(product.getProductId()))
                 .isRecommended(product.getIsRecommended())

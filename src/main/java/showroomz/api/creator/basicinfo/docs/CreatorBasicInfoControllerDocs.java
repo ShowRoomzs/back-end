@@ -677,7 +677,7 @@ public interface CreatorBasicInfoControllerDocs {
                     (`type = CREATOR_TAX_TYPE`)로 어드민 변경 요청 큐에 들어가고 운영팀이 홈택스로 확인한 뒤 반영한다.
 
                     - 사업자만 — 비사업자면 409 `CHANGE_REQUEST_BUSINESS_TYPE_MISMATCH`. 현재 값과 같아도 같은 코드.
-                    - 사업자 여부 변경 요청과는 한 번에 하나 — 409 `CHANGE_REQUEST_PROFILE_PENDING`. 계좌 변경과는 병행할 수 있다.
+                    - 개인사업자 변경 요청과는 한 번에 하나 — 409 `CHANGE_REQUEST_PROFILE_PENDING`. 계좌 변경과는 병행할 수 있다.
                     - 승인되면 그날(KST)부터 **확정되는** 정산에 새 증빙 방식이 적용된다(정산 확정일 스냅샷 · 소급 없음). 정보 탭 `taxType.effectiveFrom`.
                     - 취소 · 배너 닫기는 사업자 구분 변경과 같은 API(`…/business-type-change-requests/{id}/cancel` · `/acknowledge`). 배너는 `businessTypeChange` 에
                       `type = CREATOR_TAX_TYPE` · `requestedTaxType` 으로 실린다.
@@ -723,7 +723,7 @@ public interface CreatorBasicInfoControllerDocs {
                                             """),
                                     @ExampleObject(name = "다른 요청 확인 중", value = """
                                             { "code": "CHANGE_REQUEST_PROFILE_PENDING",
-                                              "message": "사업자 여부 변경 요청(TO_INDIVIDUAL)이 확인 중이에요. 처리된 뒤 요청할 수 있어요." }
+                                              "message": "개인사업자 변경 요청(TO_INDIVIDUAL)이 확인 중이에요. 처리된 뒤 요청할 수 있어요." }
                                             """)
                             })),
             @ApiResponse(responseCode = "413", description = "증빙 5MB 초과 — FILE_SIZE_EXCEEDED",

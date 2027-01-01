@@ -85,12 +85,16 @@ public class CategoryService {
                 .parentId(category.getParent() != null ? category.getParent().getCategoryId() : null)
                 .filters(getFiltersForCategory(category.getCategoryId()))
                 .legacy(category.isLegacy())
+                .notice(categoryRepository.existsByParent(category) ? null
+                        : CategoryDto.NoticeInfo.of(category))
                 .build();
     }
 
     @Transactional(readOnly = true)
     public java.util.List<CategoryDto.CategoryResponse> getAllCategories() {
         java.util.List<Category> all = categoryRepository.findAll();
+        java.util.Set<Long> parents = all.stream().filter(category -> category.getParent() != null)
+                .map(category -> category.getParent().getCategoryId()).collect(java.util.stream.Collectors.toSet());
         java.util.Set<Long> legacyInUse = legacyInUse(all);
         java.util.Set<Long> withFilters = categoryFilterRepository.findCategoryIdsWithFilters();
         return all.stream()
@@ -104,6 +108,7 @@ public class CategoryService {
                         .filters(withFilters.contains(category.getCategoryId())
                                 ? getFiltersForCategory(category.getCategoryId()) : java.util.List.of())
                         .legacy(category.isLegacy())
+                        .notice(parents.contains(category.getCategoryId()) ? null : CategoryDto.NoticeInfo.of(category))
                         .build())
                 .toList();
     }

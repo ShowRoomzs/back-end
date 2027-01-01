@@ -46,27 +46,37 @@ public class ProposalConnectionRequestPorts implements SellerConnectionRequestPr
 
     @Override
     public Map<Long, String> proposalNames(Collection<ConnectionRequest> requests) {
+        return textsOf(requests, ProposalSnapshotContent::name);
+    }
+
+    @Override
+    public Map<Long, String> proposalPeriodTexts(Collection<ConnectionRequest> requests) {
+        return textsOf(requests, ProposalCards::periodText);
+    }
+
+    private Map<Long, String> textsOf(Collection<ConnectionRequest> requests,
+                                      java.util.function.Function<ProposalSnapshotContent, String> text) {
         List<Long> ids = requests.stream().filter(r -> r.getProposalSendId() != null).map(ConnectionRequest::getId).toList();
         if (ids.isEmpty()) {
             return Map.of();
         }
         List<ProposalSend> sends = sendRepository.findByConnectionRequestIdIn(ids);
         Map<Long, ProposalSnapshotContent> contents = contents(sends);
-        Map<Long, String> names = new HashMap<>();
+        Map<Long, String> texts = new HashMap<>();
         for (ProposalSend s : sends) {
             ProposalSnapshotContent c = contents.get(s.getSnapshotId());
-            if (c != null) {
-                names.put(s.getConnectionRequestId(), c.name());
+            if (c != null && text.apply(c) != null) {
+                texts.put(s.getConnectionRequestId(), text.apply(c));
             }
         }
-        return names;
+        return texts;
     }
 
     @Override
     public SentConnectionRequestDetail.ProposalSummary proposalSummary(ConnectionRequest request) {
         return attached(request).map(a -> new SentConnectionRequestDetail.ProposalSummary(a.send().getId(),
                 a.send().getProposalId(), a.content().name(), a.content().productCount(),
-                a.send().displayStatus(LocalDateTime.now()).name())).orElse(null);
+                ProposalCards.periodText(a.content()), a.send().displayStatus(LocalDateTime.now()).name())).orElse(null);
     }
 
     @Override

@@ -110,6 +110,9 @@ public interface SellerOrderControllerDocs {
             @Parameter(description = "발송 기한 지남만 — 신규 · 상품준비중 중 발송기한이 지난 건(홈 「발송 기한 지남」 진입 · `tab=ALL&shipOverdue=true`)",
                     example = "false")
             @RequestParam(required = false) boolean shipOverdue,
+            @Parameter(description = "배송 이상만 — 택배 수거 확인 필요 · 배송 조회 멈춤 · 반송 중(요약 바 「배송 이상」과 같은 판정 · "
+                    + "`tab=ALL&deliveryIssue=true`). 요약 바는 기간과 무관한 건수이고 목록은 `from` · `to` 를 따른다", example = "false")
+            @RequestParam(required = false) boolean deliveryIssue,
             @ModelAttribute PagingRequest pagingRequest);
 
     @Operation(
@@ -124,6 +127,7 @@ public interface SellerOrderControllerDocs {
                       `NEW` · `PREPARING`은 검토 중 취소 요청이 걸린 건을 뺀 수이고, 그 건들은 `CANCEL_REQUESTED`로 센다.
                     - `actionBar.prepareStart` = `tabCounts.NEW`, `actionBar.invoiceRegister` = `tabCounts.PREPARING`
                     - `deliveryIssue` = 택배 수거 확인 필요 + 배송 조회 멈춤 + 반송 중 **합산** — 구분은 목록이 한다.
+                      목록 진입은 `tab=ALL&deliveryIssue=true`.
                     - `incomingCheck` · `reshipExchange`는 반품·교환 **클레임(항목) 건수**다 — 하위주문 수가 아니다.
                       `incomingCheck` = 검수 단계(브랜드 도착 + 입고 확인 후 검수 대기), `reshipExchange` = 재발송 대기.
                       각각 `GET /v1/seller/claims/summary` 의 `tabCounts.INSPECTION` · `tabCounts.RESHIP` 과 같은 수다.
@@ -345,8 +349,8 @@ public interface SellerOrderControllerDocs {
                     | `PRODUCT_SUMMARY` | 상품정보 — 같은 하위주문의 항목 전부를 `상품명 [옵션] - 수량개` 로 쓰고 `, ` 로 잇는다. 옵션이 없으면 `상품명 - 수량개`(대괄호 없음). 예: `맨투맨 티셔츠 [블랙 / L] - 2개, 에코백 - 1개`. 행이 항목 단위라 같은 하위주문 행마다 같은 값이 반복된다 · 취소 항목은 빠진다 | |
                     | `DELIVERY_MEMO` | 배송 요청사항 | |
                     | `GROUP_BUY_NAME` | 공구명 | |
-                    | `ORDERED_AT` | 주문일시 | |
-                    | `PAID_AMOUNT` | 결제금액(항목 금액) | |
+                    | `ORDERED_AT` | 주문 일시 | |
+                    | `PAID_AMOUNT` | 결제 금액(항목 금액) | |
                     | `SUB_ORDER_NUMBER` | 하위주문번호 | |
                     """)
     @ApiResponses({
@@ -400,9 +404,11 @@ public interface SellerOrderControllerDocs {
                     성공한 행은 처리 이력 `detail`에 「CJ대한통운 640012345678」이 남는다. 택배사 연동이 꺼져 형식 판정을 못 했으면
                     「· 형식 검증 생략(연동 전)」이 붙고 등록은 진행된다.
 
+                    `skipped[].itemNos` 는 요청 행의 `itemNos` 그대로다 — 한 주문을 상품별로 나눠 보냈을 때 어느 줄이 빠졌는지 가린다.
+
                     **`skipped[].code`**
                     - `INVOICE_DUPLICATE` — 같은 요청 안 중복(「같은 요청 안에서 중복된 송장번호입니다.」), 또는 다른 진행 중 주문에
-                      이미 등록(`message`에 그 주문번호 — **내 브랜드 주문일 때만**. 다른 브랜드 주문이면 「다른 주문에 이미 등록된 번호입니다.」)
+                      이미 등록(`message`에 그 주문번호 — **내 브랜드 주문일 때만**. 다른 브랜드 주문이면 「이미 등록된 송장번호예요. 다른 주문에 같은 번호가 등록돼 있어요. …」)
                     - `INVOICE_FORMAT_INVALID` — 택배사 규칙에 맞지 않는 번호
                     - `CANCEL_REQUEST_PENDING_EXISTS` — 검토 중 취소 요청이 있다
                     - `ORDER_STATE_CHANGED` — 상품준비중이 아니다(신규 · 이미 배송중 · 취소됨) · 없는 id · 타 브랜드 주문
@@ -431,12 +437,12 @@ public interface SellerOrderControllerDocs {
                                         {
                                           "deliveryGroupId": 1025,
                                           "code": "INVOICE_DUPLICATE",
-                                          "message": "20260930-000087에 이미 등록된 번호입니다."
+                                          "message": "이미 등록된 송장번호예요. 20260930-000087에 같은 번호가 등록돼 있어요. 번호를 다시 확인해 주세요."
                                         },
                                         {
                                           "deliveryGroupId": 1031,
                                           "code": "INVOICE_FORMAT_INVALID",
-                                          "message": "송장번호 형식이 올바르지 않습니다. 다시 확인해 주세요."
+                                          "message": "송장번호 형식이 올바르지 않아요. 다시 확인해 주세요."
                                         }
                                       ]
                                     }
@@ -514,7 +520,7 @@ public interface SellerOrderControllerDocs {
                                           "trackingNumber": "640099998888",
                                           "valid": false,
                                           "errorCode": "INVOICE_DUPLICATE",
-                                          "message": "20260930-000087에 이미 등록된 번호입니다."
+                                          "message": "이미 등록된 송장번호예요. 20260930-000087에 같은 번호가 등록돼 있어요. 번호를 다시 확인해 주세요."
                                         }
                                       ]
                                     }
@@ -580,7 +586,7 @@ public interface SellerOrderControllerDocs {
                     **권한:** SELLER · **버튼 노출:** `actions.canUpdateInvoice`
 
                     송장번호는 숫자만 남기고 판정한다. 등록과 달리 중복 `message`는 겹치는 주문을 지목하지 않는다
-                    (「이미 다른 주문에 등록된 송장번호입니다.」).
+                    (「이미 등록된 송장번호예요. 다른 주문에 같은 번호가 등록돼 있어요. 번호를 다시 확인해 주세요.」).
 
                     **검사 순서:** 주문 소유(404) → 형식(400) → 전역 중복(409) → 상태(409).
                     이력 `detail` 예: 「CJ대한통운 640012345678 → 한진택배 512345678901」

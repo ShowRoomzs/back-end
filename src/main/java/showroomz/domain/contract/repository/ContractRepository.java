@@ -24,6 +24,10 @@ public interface ContractRepository extends JpaRepository<Contract, Long>, Contr
     java.util.List<Long> findIdsToExpireBySignatureDeadline(@Param("now") java.time.LocalDateTime now,
                                                             org.springframework.data.domain.Pageable pageable);
 
+    /** 스레드 자동 안내의 대상 이름 — {@code [계약 id, 제목, 계약번호]}. */
+    @Query("SELECT c.id, c.title, c.contractNumber FROM Contract c WHERE c.id IN :ids")
+    List<Object[]> findTitlesByIds(@Param("ids") java.util.Collection<Long> ids);
+
     /** 문서 변경과 체결 검증도 동일한 계약 행을 잠가 원자적으로 처리한다. */
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT c FROM Contract c WHERE c.id = :contractId AND c.deletedAt IS NULL")

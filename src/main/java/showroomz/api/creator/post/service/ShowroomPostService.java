@@ -104,6 +104,7 @@ public class ShowroomPostService {
                 ? Post.published(creator, request.getContent(), aspectRatio, now)
                 : Post.draft(creator, request.getContent(), aspectRatio);
 
+        post.changeOriginalRatio(Boolean.TRUE.equals(request.getOriginalRatio()));
         post.replaceImages(toImageEntities(images));
         if (request.getAction() == PostSaveAction.PUBLISH) {
             postPolicies.of(post).validateForPublish(post);
@@ -135,6 +136,9 @@ public class ShowroomPostService {
         validateSaveable(request.getAction(), images, request.getContent());
 
         post.updateContent(request.getContent(), resolveAspectRatio(images), LocalDateTime.now());
+        if (request.getOriginalRatio() != null) {
+            post.changeOriginalRatio(request.getOriginalRatio());
+        }
         replaceImages(post, images);
 
         boolean publishing = request.getAction() == PostSaveAction.PUBLISH;
@@ -223,11 +227,12 @@ public class ShowroomPostService {
         List<Long> postIds = page.getContent().stream().map(Post::getId).toList();
 
         Map<Long, List<String>> imagesByPost = imagesByPost(postIds);
-        Map<Long, LocalDateTime> appealDeadlines = openAppealDeadlines(page.getContent());
+        Map<Long, PostSuspension> suspensions = openSuspensions(page.getContent());
 
         List<PostDto.PostListItem> content = page.getContent().stream()
                 .map(post -> {
                     List<String> imageUrls = imagesByPost.getOrDefault(post.getId(), List.of());
+                    PostSuspension suspension = suspensions.get(post.getId());
                     return PostDto.PostListItem.builder()
                             .postId(post.getId())
                             .status(post.getStatus())
@@ -238,7 +243,8 @@ public class ShowroomPostService {
                             .likeCount(post.getLikeCount())
                             .publishedAt(post.getPublishedAt())
                             .createdAt(post.getCreatedAt())
-                            .appealDeadline(appealDeadlines.get(post.getId()))
+                            .appealDeadline(suspension == null ? null : suspension.getAppealDeadline())
+                            .suspendedAt(suspension == null ? null : suspension.getSuspendedAt())
                             .build();
                 })
                 .toList();
@@ -266,6 +272,7 @@ public class ShowroomPostService {
                 .status(post.getStatus())
                 .content(post.getContent())
                 .aspectRatio(post.getAspectRatio())
+                .originalRatio(post.isOriginalRatio())
                 .images(toImageResponses(post.getImages()))
                 .impressionCount(post.getImpressionCount())
                 .likeCount(post.getLikeCount())
@@ -515,7 +522,7 @@ public class ShowroomPostService {
      * <p>게시물마다 물으면 노출 중지가 많은 페이지에서 조회가 페이지 크기만큼 늘어난다. 조치가
      * 여러 번 쌓인 게시물은 조치 시각 오름차순으로 받아 덮어쓰므로 가장 최근 건이 남는다.
      */
-    private Map<Long, LocalDateTime> openAppealDeadlines(List<Post> posts) {
+    private Map<Long, PostSuspension> openSuspensions(List<Post> posts) {
         List<Long> postIds = posts.stream()
                 .filter(post -> post.getStatus() == PostStatus.SUSPENDED
                         || post.getStatus() == PostStatus.UNDER_REVIEW)
@@ -525,11 +532,11 @@ public class ShowroomPostService {
             return Collections.emptyMap();
         }
 
-        Map<Long, LocalDateTime> deadlines = new HashMap<>();
+        Map<Long, PostSuspension> open = new HashMap<>();
         for (PostSuspension suspension : postSuspensionRepository.findOpenByPostIds(postIds)) {
-            deadlines.put(suspension.getPost().getId(), suspension.getAppealDeadline());
+            open.put(suspension.getPost().getId(), suspension);
         }
-        return deadlines;
+        return open;
     }
 
     private static String preview(String content) {

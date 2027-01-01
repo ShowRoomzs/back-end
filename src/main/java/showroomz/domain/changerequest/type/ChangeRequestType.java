@@ -68,10 +68,10 @@ public enum ChangeRequestType {
         return isBusinessTypeChange() || this == CREATOR_TAX_TYPE;
     }
 
-    /** 대기 중 요청 종류 라벨 — 1건 제한 거절 메시지(「사업자 여부 변경 요청이 확인 중이에요」). */
+    /** 대기 중 요청 종류 라벨 — 1건 제한 거절 메시지(「개인사업자 변경 요청이 확인 중이에요」). */
     public String pendingKindLabel() {
         return switch (this) {
-            case TO_BUSINESS, TO_INDIVIDUAL -> "사업자 여부 변경";
+            case TO_BUSINESS, TO_INDIVIDUAL -> "개인사업자 변경";
             case CREATOR_TAX_TYPE -> "과세유형 변경";
             case CREATOR_ACCOUNT -> "계좌 변경";
             default -> label();

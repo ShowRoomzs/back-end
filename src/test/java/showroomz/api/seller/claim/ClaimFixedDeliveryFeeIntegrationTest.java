@@ -196,6 +196,11 @@ class ClaimFixedDeliveryFeeIntegrationTest extends SettlementTestSupport {
 
         assertThat(onlyCharge(claimId).getAmount()).isEqualTo(EXCHANGE_FEE);
         assertThat(onlyCharge(claimId).getStatus()).isEqualTo(ClaimChargeStatus.PENDING);
+
+        // 고정 금액은 재발송 편도가 아니라 왕복 교환 배송비다 — 할 일 문구도 그렇게 부른다(12-26 요청 2-3)
+        String order = mockMvc.perform(get("/v1/user/orders/" + group.getOrder().getId()).header(HttpHeaders.AUTHORIZATION, consumerToken))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(order).contains("교환 배송비 결제 필요").doesNotContain("재발송 배송비 결제 필요");
     }
 
     // ------------------------------------------------------------------ 검수 반려
@@ -260,10 +265,17 @@ class ClaimFixedDeliveryFeeIntegrationTest extends SettlementTestSupport {
                 + "AND rejected_at IS NOT NULL", Long.class, collectionOf(claimId).getId());
 
         adminGet("/v1/admin/claims/" + rejectedId).andExpect(status().isOk());
+        com.fasterxml.jackson.databind.JsonNode before = json(appClaim(rejectedId)).get("refund");
+        assertThat(before.path("disputeRefundAmount").isNumber()).isFalse();
         adminPost("/v1/admin/claims/" + rejectedId + "/dispute-acceptance", Map.of("detail", "배송 시점 오염 확인"))
                 .andExpect(status().isOk());
 
         assertThat(refundTasks(group).stream().mapToInt(RefundTask::amount).sum()).isEqualTo(CREAM_PRICE * 2);
+        // 앱 — 처음 환불액은 그대로 두고 이의로 돌려주는 금액을 따로 낸다. 둘을 더하면 실제 환불 총액이다(12-26 요청 2-1)
+        com.fasterxml.jackson.databind.JsonNode after = json(appClaim(rejectedId)).get("refund");
+        assertThat(after.get("amount").asLong()).isEqualTo(before.get("amount").asLong());
+        assertThat(after.get("amount").asLong() + after.get("disputeRefundAmount").asLong()).isEqualTo(CREAM_PRICE * 2);
+        assertThat(after.get("disputeRefundConfirmed").isBoolean()).isTrue();
     }
 
     // ------------------------------------------------------------------ helpers

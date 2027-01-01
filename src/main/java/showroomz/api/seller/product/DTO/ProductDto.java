@@ -352,6 +352,10 @@ public class ProductDto {
         @Schema(description = "재고 수량 (옵션 재고 합계)", example = "100")
         private Integer stock;
 
+        @Schema(description = "지금 삭제할 수 있는가 — 공구에 연결됐거나 검토 · 서명 대기 계약에 담긴 상품은 false(삭제하면 409 `PRODUCT_DELETE_NOT_ALLOWED`)",
+                example = "true")
+        private boolean deletable;
+
         @Schema(description = "소분류 카테고리 id — 대 › 중 › 소는 카테고리 목록으로 그린다", example = "31", nullable = true)
         private Long categoryId;
     }
@@ -454,6 +458,10 @@ public class ProductDto {
 
         @Schema(description = "등록일", example = "2025-12-28T14:30:00Z")
         private String createdAt;
+
+        @Schema(description = "지금 삭제할 수 있는가 — 공구에 연결됐거나 검토 · 서명 대기 계약에 담긴 상품은 false. 파트너센터만(어드민 상세는 null)",
+                example = "true", nullable = true)
+        private Boolean deletable;
 
         @Schema(description = "재검토 기한 — 브랜드가 마지막으로 고친 날 + 7일. 어드민 상세의 재검토 대기에서만", example = "2026-12-29T23:59:59", nullable = true)
         private java.time.LocalDateTime reviewDueAt;

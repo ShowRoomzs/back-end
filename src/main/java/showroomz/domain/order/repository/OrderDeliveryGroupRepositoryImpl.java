@@ -69,6 +69,13 @@ public class OrderDeliveryGroupRepositoryImpl implements OrderDeliveryGroupRepos
                     .and(g.shipDueAt.lt(condition.now()))
                     .and(g.shipDuePausedAt.isNull());
         }
+        if (condition.deliveryIssueOnly()) {
+            // 판정은 요약 바 「배송 이상」(countTrackingAlerts + RETURNING)과 같다 — 기간은 목록 조건을 따른다.
+            where.and(g.fulfillmentStatus.eq(FulfillmentStatus.RETURNING)
+                    .or(g.fulfillmentStatus.in(FulfillmentStatus.PREPARING, FulfillmentStatus.SHIPPING)
+                            .and(g.trackingAlert.isNotNull().or(liveShipment(g,
+                                    s -> s.trackingAlert.isNotNull().or(s.returnDetectedAt.isNotNull()))))));
+        }
 
         List<SellerOrderRow> content = queryFactory
                 .select(Projections.constructor(SellerOrderRow.class, g, o.orderNumber, o.paidAt, o.recipientName, c.title))

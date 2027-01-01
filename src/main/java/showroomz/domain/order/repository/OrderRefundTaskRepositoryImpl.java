@@ -105,6 +105,9 @@ public class OrderRefundTaskRepositoryImpl implements OrderRefundTaskRepositoryC
         if (condition.marketId() != null) {
             where.and(g.market.id.eq(condition.marketId()));
         }
+        if (condition.userId() != null) {
+            where.and(o.user.id.eq(condition.userId()));
+        }
         return where;
     }
 

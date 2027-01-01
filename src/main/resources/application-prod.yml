@@ -12,6 +12,14 @@ spring:
     baseline-on-migrate: true
     baseline-version: 1
 
+# API 명세(/v3/api-docs · /swagger-ui)는 운영에서 열지 않는다(2027-01-01 요청 2절).
+# 잠깐 열어야 하면 SPRINGDOC_ENABLED=true 로 띄운다.
+springdoc:
+  api-docs:
+    enabled: ${SPRINGDOC_ENABLED:false}
+  swagger-ui:
+    enabled: ${SPRINGDOC_ENABLED:false}
+
 # 로깅 설정 (프로덕션은 최소화)
 logging:
   level:

@@ -80,6 +80,7 @@ public class ContractDetailAssembler {
                 history(contract),
                 SanctionHoldView.forBrand(contract),
                 SanctionHoldView.deadlinePaused(contract),
+                SanctionHoldView.pausedRemainingDays(contract, java.time.LocalDateTime.now()),
                 contract.getEstablishedAt(),
                 terminationRequest(contract),
                 draftApprovals(contract),

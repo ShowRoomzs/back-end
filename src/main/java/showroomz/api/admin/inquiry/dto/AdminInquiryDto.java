@@ -287,7 +287,12 @@ public class AdminInquiryDto {
                                   String brandName, String productName,
                                   @Schema(nullable = true) String optionName, Integer quantity,
                                   @Schema(example = "PREPARING") String status,
-                                  @Schema(nullable = true) LocalDateTime shipDueAt) {
+                                  @Schema(nullable = true) LocalDateTime shipDueAt,
+                                  @Schema(description = "택배사 — 발송 전이면 null. 나눠 보낸 주문은 이 상품이 든 송장", example = "CJ대한통운", nullable = true)
+                                  String carrierLabel,
+                                  @Schema(description = "운송장번호", example = "688012345678", nullable = true) String trackingNumber,
+                                  @Schema(description = "수령일 — 배송 완료 시각", nullable = true) LocalDateTime deliveredAt,
+                                  @Schema(description = "구매확정 시각", nullable = true) LocalDateTime confirmedAt) {
     }
 
     public record LinkedClaim(Long claimId, @Schema(example = "CLM-20270105-0001") String claimNumber,

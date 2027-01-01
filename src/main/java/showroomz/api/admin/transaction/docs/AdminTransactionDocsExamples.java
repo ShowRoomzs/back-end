@@ -531,7 +531,7 @@ final class AdminTransactionDocsExamples {
                     "productLabel": "데일리 선크림 50ml", "shipLabel": null, "quantity": 1,
                     "reasonCode": "DAMAGED_OR_DEFECTIVE", "reasonLabel": "배송 상품 파손 및 불량", "consumerAttachmentCount": 2,
                     "openedByOperator": false, "openReason": null,
-                    "status": "RECEIVED", "statusLabel": "검수 대기", "stage": "INSPECTION", "statusTone": "NEUTRAL",
+                    "status": "RECEIVED", "statusLabel": "입고 확인 완료", "stage": "INSPECTION", "statusTone": "NEUTRAL",
                     "requestedAt": "2026-09-29T14:22:05", "stageEnteredAt": "2026-10-02T09:00:00", "elapsedDays": 8, "overdue": true,
                     "collection": {"collectionId": 1188, "size": 1, "leadClaimNumber": "CLM-3021", "carrier": "EPOST", "carrierLabel": "우체국택배",
                                    "trackingNumber": "6091234567890", "lastTrackingLabel": "배달완료", "lastTrackingAt": "2026-10-01T16:40:00",
@@ -645,7 +645,7 @@ final class AdminTransactionDocsExamples {
                   "claimId": 3021, "claimNumber": "CLM-3021", "type": "RETURN", "typeLabel": "반품",
                   "consumerName": "김민지", "productName": "데일리 선크림", "optionName": "50ml", "quantity": 1,
                   "reasonCode": "DAMAGED_OR_DEFECTIVE", "reasonLabel": "배송 상품 파손 및 불량",
-                  "status": "RECEIVED", "statusLabel": "검수 대기", "stage": "INSPECTION", "overdue": true,
+                  "status": "RECEIVED", "statusLabel": "입고 확인 완료", "stage": "INSPECTION", "overdue": true,
                   "requestedAt": "2026-09-29T14:22:05", "receivedAt": "2026-10-02T09:00:00", "inspectDueAt": "2026-10-06T23:59:59"
                 },
                 "orderNumber": "20260925-000204", "deliveryGroupId": 1002, "consumerPhone": "010-****-4412",
@@ -1070,7 +1070,7 @@ final class AdminTransactionDocsExamples {
             """;
 
     static final String ERR_INVOICE_FORMAT_INVALID = """
-            {"code": "INVOICE_FORMAT_INVALID", "message": "송장번호 형식이 올바르지 않습니다. 다시 확인해 주세요."}
+            {"code": "INVOICE_FORMAT_INVALID", "message": "송장번호 형식이 올바르지 않아요. 다시 확인해 주세요."}
             """;
 
     static final String ERR_UNAUTHORIZED = """
@@ -1134,7 +1134,7 @@ final class AdminTransactionDocsExamples {
             """;
 
     static final String ERR_INVOICE_DUPLICATE = """
-            {"code": "INVOICE_DUPLICATE", "message": "이미 다른 주문에 등록된 송장번호입니다."}
+            {"code": "INVOICE_DUPLICATE", "message": "이미 등록된 송장번호예요. 다른 주문에 같은 번호가 등록돼 있어요. 번호를 다시 확인해 주세요."}
             """;
 
     static final String ERR_CANCEL_REQUEST_PENDING_EXISTS = """

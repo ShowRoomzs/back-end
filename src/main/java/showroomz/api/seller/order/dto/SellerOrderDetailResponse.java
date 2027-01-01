@@ -34,13 +34,44 @@ public record SellerOrderDetailResponse(
         @Schema(description = "전체 항목 수 — 취소된 항목은 뺀다(AH-15)", example = "3") int itemCount,
         @Schema(description = "보낸 항목 수 — 「보낸 항목 수 / 전체 항목 수」(AH-15)", example = "2") int shippedItemCount,
         @Schema(description = "송장 목록 — 등록 순. 항목 · 택배사 · 송장번호 · 상태 · 위치 · 도착 시각(AH-15 · 요청서 11번)")
-        List<showroomz.domain.order.service.OrderShipmentService.ShipmentLine> shipments
+        List<showroomz.domain.order.service.OrderShipmentService.ShipmentLine> shipments,
+        @Schema(description = "이 주문의 반품 · 교환 — 신청 순. 끝난 건도 담고, 재발송 배송비 결제를 기다리는 교환은 아직 접수 전이라 뺀다. 없으면 빈 배열")
+        List<ClaimLine> claims
 ) {
 
-    public SellerOrderDetailResponse withShipments(List<showroomz.domain.order.service.OrderShipmentService.ShipmentLine> lines) {
+    @Schema(name = "SellerOrderClaimLine")
+    public record ClaimLine(
+            @Schema(description = "클레임 id — `GET /v1/seller/claims/{claimId}`", example = "3021") Long claimId,
+            @Schema(description = "접수번호", example = "CLM-3021") String claimNumber,
+            @Schema(example = "RETURN") showroomz.domain.order.type.ClaimType type,
+            @Schema(example = "반품") String typeLabel,
+            @Schema(example = "RECEIVED") showroomz.domain.order.type.ClaimStatus status,
+            @Schema(example = "입고 확인 완료") String statusLabel,
+            @Schema(description = "신청한 주문 항목 id — `items[].orderProductId`", example = "5011") Long orderProductId,
+            @Schema(example = "데일리 선크림") String productName,
+            @Schema(example = "1") int quantity,
+            @Schema(example = "2026-10-06T10:00:00Z") LocalDateTime requestedAt
+    ) {
+        public static ClaimLine of(showroomz.domain.order.entity.OrderClaim c) {
+            return new ClaimLine(c.getId(), c.claimNumber(), c.getType(), c.getType().getLabel(), c.getStatus(),
+                    c.getStatus().getLabel(), c.getOrderProduct().getId(), c.getOrderProduct().getProductName(),
+                    c.getQuantity(), c.getRequestedAt());
+        }
+    }
+
+    public SellerOrderDetailResponse withClaims(List<ClaimLine> lines) {
         return new SellerOrderDetailResponse(deliveryGroupId, orderNumber, subOrderNumber, orderedAt, groupBuyId,
                 groupBuyName, paymentMethod, status, statusLabel, statusTone, overlays, recipient, items, amounts, timeline,
-                cancelRequest, actions, history, stallChoice, itemCount, shippedItemCount, lines);
+                cancelRequest, actions, history, stallChoice, itemCount, shippedItemCount, shipments, lines);
+    }
+
+    public SellerOrderDetailResponse withShipments(List<showroomz.domain.order.service.OrderShipmentService.ShipmentLine> lines) {
+        // 일부만 보낸 상품준비중도 이미 보낸 송장은 고칠 수 있다 — 서버 판정(updateShipment)과 같다.
+        boolean partialEditable = status == FulfillmentStatus.PREPARING && lines.stream().anyMatch(l -> l.deliveredAt() == null);
+        return new SellerOrderDetailResponse(deliveryGroupId, orderNumber, subOrderNumber, orderedAt, groupBuyId,
+                groupBuyName, paymentMethod, status, statusLabel, statusTone, overlays, recipient, items, amounts, timeline,
+                cancelRequest, partialEditable ? actions.withInvoiceEditable() : actions, history, stallChoice, itemCount,
+                shippedItemCount, lines, claims);
     }
 
     @Schema(name = "SellerOrderStallChoice")
@@ -165,10 +196,13 @@ public record SellerOrderDetailResponse(
     public record Actions(
             @Schema(description = "준비 시작 — 신규 ∧ 검토 중 취소 요청 없음", example = "false") boolean canPrepareStart,
             @Schema(description = "송장 등록 — 상품준비중 ∧ 검토 중 취소 요청 없음", example = "true") boolean canRegisterInvoice,
-            @Schema(description = "송장 수정 — 배송중만(배송완료 전까지 · 반송 중 불가)", example = "false") boolean canUpdateInvoice,
+            @Schema(description = "송장 수정 — 배송중(배송완료 전까지 · 반송 중 불가) 또는 일부만 보낸 상품준비중(도착하지 않은 송장이 있을 때)", example = "false") boolean canUpdateInvoice,
             @Schema(description = "운영팀 취소 — 신규·상품준비중 ∧ 검토 중 취소 요청 없음", example = "true") boolean canCancelDirectly,
             @Schema(description = "취소 요청 승인·거절 — 검토 중 취소 요청 있음", example = "false") boolean canDecideCancelRequest
     ) {
+        Actions withInvoiceEditable() {
+            return new Actions(canPrepareStart, canRegisterInvoice, true, canCancelDirectly, canDecideCancelRequest);
+        }
     }
 
     @Schema(name = "SellerOrderHistoryItem")

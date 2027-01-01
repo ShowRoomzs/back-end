@@ -71,6 +71,20 @@ public class ConnectionCreatorSearchItem {
             nullable = true)
     private Boolean proposalPending;
 
+    @Schema(description = "요청 중(REQUESTED)일 때 기다리는 연결 요청 id — 보낸 요청 상세로 간다. 그 외에는 null", example = "31", nullable = true)
+    private Long requestId;
+
+    @Schema(description = "이 쇼룸이 우리 요청을 가장 최근에 거절한 시각 — 거절한 적이 없거나 요청 중 · 연결됨이면 null", nullable = true)
+    private LocalDateTime lastRejectedAt;
+
+    public void attachRequest(Long requestId) {
+        this.requestId = requestId;
+    }
+
+    public void attachLastRejectedAt(LocalDateTime lastRejectedAt) {
+        this.lastRejectedAt = lastRejectedAt;
+    }
+
     public void markProposalPending(boolean pending) {
         this.proposalPending = pending;
     }

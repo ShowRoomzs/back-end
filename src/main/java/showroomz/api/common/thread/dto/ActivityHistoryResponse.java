@@ -11,6 +11,9 @@ import java.time.LocalDateTime;
 @Schema(name = "ThreadActivityHistory", description = "연결된 상대의 활동 이력 — 건수 · 최근 시각 · 최근 결과만. 금액 · 매출 · 거래 상대는 없다")
 public record ActivityHistoryResponse(
         @Schema(description = "[스튜디오] 브랜드 입점 시각(「2026.05」) — 파트너센터 응답은 null", nullable = true) LocalDateTime joinedAt,
+        @Schema(description = "연결된 시각(연결 요청을 수락한 때)", nullable = true) LocalDateTime connectedAt,
+        @Schema(description = "[파트너센터] 인플루언서 인스타그램 주소 — 등록하지 않았으면 null. 스튜디오 응답은 null",
+                example = "https://instagram.com/beauty_soyeon", nullable = true) String instagramUrl,
         @Schema(description = "정산 조정 협의") Entry settlementAdjustment,
         @Schema(description = "운영팀 중재 이슈 — 정산 조정과 별개로 운영팀이 중재한 이슈") Entry operatorMediation,
         @Schema(description = "공구 중단 이력 — 요청 중단 · 운영팀 중단. 조기 마감 · 계약 해지는 세지 않는다") Entry groupBuySuspension) {

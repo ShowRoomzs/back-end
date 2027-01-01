@@ -186,7 +186,7 @@ public interface SellerPerformanceControllerDocs {
 
                     **권한:** SELLER
 
-                    - `includeProfitability` — 「원가 · 수익 쪽 넣기」. 기본 `false`. `report.profitabilityAvailable` 이 `true` 일 때만 선택지를 보여 줍니다(계약 상품의 개당 원가를 모두 입력).
+                    - `includeProfitability` — 「원가 · 수익 쪽 넣기」. 기본 `false`. `report.profitabilityAvailable` 이 `true` 일 때만 선택지를 보여 줍니다(개당 원가를 입력한 계약 상품이 하나라도 있음). 일부만 입력했으면 입력한 원가로 계산하고, 원가가 빠진 상품을 그 쪽에 적습니다.
                     - 파일명 `SHOWROOMZ_성과보고서_{공구번호}.pdf`(`Content-Disposition: attachment; filename*=UTF-8''…`). 쪽수는 상품 · 옵션 · 공구 기간에 따라 다릅니다.
                     - 만드는 데 몇 초 걸립니다 — 누른 뒤 버튼에 진행 중 표시를 둡니다.
 

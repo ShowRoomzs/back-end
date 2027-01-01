@@ -70,6 +70,7 @@ class AdminClaimDisputeIntegrationTest extends ClaimTestSupport {
         assertThat(rows.get(0).get("disputedAt").isNull()).isFalse();
         adminGet(ADMIN_CLAIMS + "/" + claimId).andExpect(status().isOk())
                 .andExpect(jsonPath("$.dispute.inquiryId").value(inquiryId))
+                .andExpect(jsonPath("$.dispute.inquiryNumber").value(org.hamcrest.Matchers.startsWith("INQ-")))
                 .andExpect(jsonPath("$.dispute.content").value("받았을 때부터 오염이 있었습니다."))
                 .andExpect(jsonPath("$.dispute.imageUrls[0]").value("https://img.test/d1.jpg"))
                 .andExpect(jsonPath("$.dispute.answered").value(false));

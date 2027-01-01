@@ -59,8 +59,21 @@ public record SellerOrderListItem(
         @Schema(description = "취소 탭 「취소 사유」 열 — 소비자 취소/승인/직권", example = "브랜드 취소", nullable = true)
         String cancelTypeLabel,
         @Schema(description = "검토 중 취소 요청 — 없으면 null", nullable = true) CancelRequestSummary cancelRequest,
-        @Schema(description = "행 확장(▸) 주문 항목 미리보기") List<Item> items
+        @Schema(description = "행 확장(▸) 주문 항목 미리보기") List<Item> items,
+        @Schema(description = "전체 항목 수 — 취소된 항목은 뺀다", example = "3") int itemCount,
+        @Schema(description = "보낸 항목 수 — `itemCount` 보다 작고 0 보다 크면 일부만 보낸 주문", example = "2") int shippedItemCount,
+        @Schema(description = "송장 목록 — 상세의 `shipments` 와 같은 값. 송장이 없으면 빈 배열")
+        List<showroomz.domain.order.service.OrderShipmentService.ShipmentLine> shipments
 ) {
+
+    public SellerOrderListItem withShipments(showroomz.domain.order.service.OrderShipmentService.Summary summary) {
+        return new SellerOrderListItem(deliveryGroupId, orderNumber, subOrderNumber, groupBuyName, recipientName,
+                productSummary, totalQuantity, status, statusLabel, statusTone, overlays, orderedAt, shipDueAt,
+                shipDueBusinessDays, shipDuePaused, shipDueRemainingMinutes, carrier, carrierLabel, trackingNumber,
+                shippedAt, lastTrackingAt, deliveredAt, deliveredSourceLabel, confirmRemainingDays, confirmedAt, paidAmount,
+                settlementLabel, cancelledAt, cancelTypeLabel, cancelRequest, items, summary.itemCount(),
+                summary.shippedItemCount(), summary.shipments());
+    }
 
     /** 오버레이 — 이행 상태와 별 축. 한 행에 발송기한 경과와 배송 이상이 둘 다 뜰 수 있다(§34-6). */
     @Schema(name = "SellerOrderOverlays")

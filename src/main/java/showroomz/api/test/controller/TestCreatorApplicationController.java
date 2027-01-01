@@ -16,7 +16,7 @@ import showroomz.global.error.exception.ErrorCode;
 import java.util.Map;
 
 /**
- * 테스트 전용: 크리에이터 신청서(반려 기록 포함) 삭제. 인증 불필요.
+ * 테스트 전용: 크리에이터 신청서(반려 기록 포함) 삭제. 관리자(ADMIN) 로그인 필요.
  */
 @RestController
 @RequestMapping("/test/creator-applications")

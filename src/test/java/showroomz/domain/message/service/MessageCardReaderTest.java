@@ -44,6 +44,8 @@ class MessageCardReaderTest {
     private static final LocalDateTime NOTIFIED_AT = LocalDateTime.of(2026, 8, 14, 8, 55);
 
     @Mock
+    private ThreadEventTargetReader eventTargetReader;
+    @Mock
     private ContractResendRequestRepository resendRequestRepository;
 
     @InjectMocks

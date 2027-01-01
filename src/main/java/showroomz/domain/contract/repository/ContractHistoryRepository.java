@@ -18,7 +18,7 @@ public interface ContractHistoryRepository extends JpaRepository<ContractHistory
     List<ContractHistory> findByContractIdOrderByOccurredAtAscIdAsc(Long contractId);
 
     /**
-     * 스튜디오에 내리는 이력 — <b>화이트리스트 10종</b>(§27 설계서 6-4 · 성립 · 해지 요청 · 해지는 58 계획 6-3).
+     * 스튜디오에 내리는 이력 — <b>화이트리스트 11종</b>(§27 설계서 6-4 · 성립 · 해지 요청 · 해지는 58 계획 6-3).
      *
      * <p>이벤트 목록을 파라미터로 받지 않고 쿼리에 박는다. 서비스에서 전량 조회 후 걸러내면
      * 걸러내기 전 목록이 메모리에 존재하고, 다음 사람이 디버깅용 직렬화를 한 줄 넣는 순간 유출된다.
@@ -48,7 +48,12 @@ public interface ContractHistoryRepository extends JpaRepository<ContractHistory
             + "  showroomz.domain.contract.type.ContractEventType.TERMINATED,"
             + "  showroomz.domain.contract.type.ContractEventType.DECLINED,"
             + "  showroomz.domain.contract.type.ContractEventType.EXPIRED,"
-            + "  showroomz.domain.contract.type.ContractEventType.CANCELED) "
+            + "  showroomz.domain.contract.type.ContractEventType.CANCELED,"
+            + "  showroomz.domain.contract.type.ContractEventType.SIGNATURE_DEADLINE_NOTICED) "
             + "ORDER BY h.occurredAt ASC, h.id ASC")
     List<ContractHistory> findVisibleToCreator(@Param("contractId") Long contractId);
+
+    /** 같은 날 배치가 두 번 돌아도 알림 기록은 한 줄. */
+    boolean existsByContract_IdAndEventTypeAndOccurredAtGreaterThanEqual(
+            Long contractId, showroomz.domain.contract.type.ContractEventType eventType, java.time.LocalDateTime from);
 }

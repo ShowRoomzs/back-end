@@ -118,7 +118,7 @@ public class AdminPostDto {
         @Schema(description = "코드", example = "ARTICLE_3_2")
         private PostPolicyClause code;
         @Schema(description = "조항 문구 — 조치에는 선택 시점 문구가 굳는다(라벨이 바뀌어도 과거 조치는 그대로)",
-                example = "서비스 운영정책 — 커뮤니티 장 3조 2항 — 효과 · 가격 오인 표현")
+                example = "서비스 운영정책 · 커뮤니티 장 3조 2항 · 효과 · 가격 오인 표현")
         private String label;
         @Schema(description = "기본 선택 추천 사유 — 서버는 조합을 검증하지 않는다")
         private Set<PostSuspensionReason> suggestedFor;

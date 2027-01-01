@@ -19,6 +19,9 @@ import showroomz.api.creator.auth.DTO.CreatorRegistrationInfoResponse;
 import showroomz.api.creator.auth.DTO.ShowroomNameCheckResponse;
 import showroomz.api.creator.auth.docs.CreatorAuthControllerDocs;
 import showroomz.api.creator.auth.service.CreatorAuthService;
+import showroomz.api.creator.auth.service.PendingApplicantInviteBinder;
+import showroomz.api.creator.auth.service.PendingApplicantLoginException;
+import showroomz.api.common.proposal.service.ProposalVisitorCookie;
 import showroomz.global.utils.HeaderUtil;
 
 @RestController
@@ -27,6 +30,8 @@ import showroomz.global.utils.HeaderUtil;
 public class CreatorAuthController implements CreatorAuthControllerDocs {
 
     private final CreatorAuthService creatorAuthService;
+    private final PendingApplicantInviteBinder inviteBinder;
+    private final ProposalVisitorCookie visitorCookie;
 
     @Override
     @PostMapping("/social/login")
@@ -34,8 +39,11 @@ public class CreatorAuthController implements CreatorAuthControllerDocs {
             HttpServletRequest request,
             @Valid @RequestBody SocialLoginRequest socialLoginRequest) {
 
-        TokenResponse tokenResponse = creatorAuthService.socialLogin(request, socialLoginRequest);
-        return ResponseEntity.ok(tokenResponse);
+        try {
+            return ResponseEntity.ok(creatorAuthService.socialLogin(request, socialLoginRequest));
+        } catch (PendingApplicantLoginException e) {
+            throw inviteBinder.bind(e, socialLoginRequest.getInviteCode(), visitorCookie.read(request));
+        }
     }
 
     @Override

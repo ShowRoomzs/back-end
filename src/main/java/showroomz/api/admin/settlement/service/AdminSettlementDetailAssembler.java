@@ -403,7 +403,9 @@ public class AdminSettlementDetailAssembler {
                 new AdminSettlementDto.TaxDocumentActions(canVerify(d), canRegister(d), d.isSubmitOverdue(today)),
                 recipientOf(s, d),
                 issueMethodOf(d.getType()), d.getVerifiedBy() == null ? null : verifiers.get(d.getVerifiedBy()),
-                d.isSubmitOverdue(today), d.getReceiptRequestedAt(), creditBasis(d, documents))).toList();
+                d.isSubmitOverdue(today), d.getReceiptRequestedAt(), creditBasis(d, documents),
+                d.getConfirmedBy() == null ? null : d.getConfirmedBy().name(), d.getAutoConfirmAt(),
+                d.getType() == TaxDocumentType.CREATOR_TAX_INVOICE ? d.getCounterpartyRegNumber() : null)).toList();
     }
 
     /** 수정세금계산서의 근거(68 계획 · AI-25) — 처음 세금계산서의 승인번호 · 작성일과 환불. 다른 서류면 null. */

@@ -58,6 +58,7 @@ class ClaimReshipSameBoxIntegrationTest extends ClaimTestSupport {
                 .andExpect(jsonPath("$.totalRows").value(4))
                 .andExpect(jsonPath("$.validRows").value(3))
                 .andExpect(jsonPath("$.rows[0].message").value("함께 발송"))
+                .andExpect(jsonPath("$.rows[1].representativeClaimNumber").value(org.hamcrest.Matchers.startsWith("CLM-")))
                 .andExpect(jsonPath("$.rows[1].valid").value(true))
                 .andExpect(jsonPath("$.rows[1].message").value("함께 발송"))
                 .andExpect(jsonPath("$.rows[2].valid").value(true))

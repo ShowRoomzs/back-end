@@ -46,4 +46,14 @@ public interface ContractItemRepository extends JpaRepository<ContractItem, Long
     boolean existsOpenContractForProduct(@Param("productId") Long productId,
                                          @Param("openStatuses") Collection<ContractStatus> openStatuses,
                                          @Param("terminalStatuses") Collection<GroupBuyStatus> terminalStatuses);
+
+    /** {@link #existsOpenContractForProduct}의 목록판 — 그런 계약에 담긴 상품 id 만 돌려준다. */
+    @Query("SELECT DISTINCT i.product.productId FROM ContractItem i JOIN i.contract c "
+            + "WHERE i.product.productId IN :productIds AND c.deletedAt IS NULL "
+            + "AND (c.status IN :openStatuses "
+            + "  OR (c.status = showroomz.domain.contract.type.ContractStatus.CONCLUDED "
+            + "      AND NOT EXISTS (SELECT g.id FROM GroupBuy g WHERE g.contract = c AND g.status IN :terminalStatuses)))")
+    List<Long> findProductIdsInOpenContract(@Param("productIds") Collection<Long> productIds,
+                                            @Param("openStatuses") Collection<ContractStatus> openStatuses,
+                                            @Param("terminalStatuses") Collection<GroupBuyStatus> terminalStatuses);
 }

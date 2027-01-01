@@ -199,6 +199,25 @@ class PostPublishToFeedIntegrationTest extends IntegrationTestSupport {
                     .andExpect(jsonPath("$.imageUrls[1]").value(CDN + "first.jpg"));
         }
 
+        /** 수정할 때 안 보내면 그대로다 — 이 값을 모르는 화면이 저장해도 지워지지 않는다. */
+        @Test
+        @DisplayName("「원본 비율로 올리기」를 저장하고 다시 준다 — 안 보내면 유지(2027-01-01 요청 4-2 3번)")
+        void originalRatioIsKept() throws Exception {
+            List<Map<String, Object>> images = List.of(image("a.jpg", 1080, 1350));
+            Long plain = createPost("기본 비율", "DRAFT", images);
+            mockMvc.perform(get(CREATOR_POST, plain).header(HttpHeaders.AUTHORIZATION, creatorToken))
+                    .andExpect(jsonPath("$.originalRatio").value(false));
+
+            Map<String, Object> payload = savePayload("원본 비율", "DRAFT", images);
+            payload.put("originalRatio", true);
+            mockMvc.perform(put(CREATOR_POST, plain).header(HttpHeaders.AUTHORIZATION, creatorToken)
+                    .contentType(MediaType.APPLICATION_JSON).content(toJson(payload))).andExpect(status().isOk());
+            updatePost(plain, "글만 고침", "DRAFT", images).andExpect(status().isOk());
+
+            mockMvc.perform(get(CREATOR_POST, plain).header(HttpHeaders.AUTHORIZATION, creatorToken))
+                    .andExpect(jsonPath("$.originalRatio").value(true));
+        }
+
         /** 사진을 줄이면 남은 것만 보여야 한다 — 지운 사진이 남으면 소비자 카드에 유령이 생긴다. */
         @Test
         @DisplayName("사진을 줄이면 소비자 쪽에서도 줄어든다")
@@ -270,7 +289,8 @@ class PostPublishToFeedIntegrationTest extends IntegrationTestSupport {
                     .andExpect(jsonPath("$.pageInfo.totalResults").value(1))
                     .andExpect(jsonPath("$.content[0].postId").value(postId))
                     .andExpect(jsonPath("$.content[0].status").value("UNDER_REVIEW"))
-                    .andExpect(jsonPath("$.content[0].appealDeadline").exists());
+                    .andExpect(jsonPath("$.content[0].appealDeadline").exists())
+                    .andExpect(jsonPath("$.content[0].suspendedAt").isNotEmpty());
         }
 
         /** 탭 숫자와 목록 건수가 어긋나면 어느 쪽도 믿을 수 없게 된다. */

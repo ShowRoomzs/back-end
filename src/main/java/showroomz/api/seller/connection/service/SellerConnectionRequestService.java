@@ -71,8 +71,9 @@ public class SellerConnectionRequestService {
         Page<ConnectionRequest> page = requestRepository.findSentByMarket(market.getId(),
                 (box == null ? ConnectionRequestBox.PENDING : box).getStatuses(), blankToNull(keyword), paging.toPageable());
         java.util.Map<Long, String> titles = proposalPort.proposalNames(page.getContent());
+        java.util.Map<Long, String> periods = proposalPort.proposalPeriodTexts(page.getContent());
         return PageResponse.of(page.map(r -> new SentConnectionRequestItem(r.getId(), r.getStatus(), creatorOf(r.getCreator()),
-                titles.get(r.getId()), r.getRequestedAt(), r.getReplyDeadlineAt(), r.getClosedAt())));
+                titles.get(r.getId()), periods.get(r.getId()), r.getRequestedAt(), r.getReplyDeadlineAt(), r.getClosedAt())));
     }
 
     public SentConnectionRequestDetail detail(String sellerEmail, Long requestId) {
@@ -126,7 +127,7 @@ public class SellerConnectionRequestService {
         String image = c.getProfileImageUrl() != null ? c.getProfileImageUrl()
                 : c.getUser() == null ? null : c.getUser().getProfileImageUrl();
         return new SentConnectionRequestItem.CreatorSummary(c.getId(), c.getShowroomName(), c.getShowroomAddress(), image,
-                c.isWithdrawn());
+                c.isWithdrawn() ? null : c.getFollowerCount(), c.isWithdrawn());
     }
 
     private ConnectionRequest getMine(Market market, Long requestId) {

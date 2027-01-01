@@ -146,12 +146,15 @@ class SellerClaimReshipIntegrationTest extends SellerOrderTestSupport {
     void testApiReshipDelivered() throws Exception {
         OrderDeliveryGroup group = deliveredGroup();
         Long claimId = passed(exchangeClaim(group));
-        mockMvc.perform(post("/test/claims/" + claimId + "/reship-delivered"))
+        // 상태를 바꾸는 API 라 관리자만 부른다 — 로그인 없이 · 다른 권한으로는 막힌다
+        mockMvc.perform(post("/test/claims/" + claimId + "/reship-delivered")).andExpect(status().isUnauthorized());
+        sellerPost("/test/claims/" + claimId + "/reship-delivered", Map.of()).andExpect(status().isForbidden());
+        adminPost("/test/claims/" + claimId + "/reship-delivered", Map.of())
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CLAIM_STATE_CHANGED"));
 
         sellerPost(CLAIMS + "/reshipments", Map.of("items", List.of(reshipRow(claimId, "CJ", newInvoice()))))
                 .andExpect(jsonPath("$.succeeded").value(1));
-        mockMvc.perform(post("/test/claims/" + claimId + "/reship-delivered"))
+        adminPost("/test/claims/" + claimId + "/reship-delivered", Map.of())
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.claimId").value(claimId))
                 .andExpect(jsonPath("$.status").value("COMPLETED"))
@@ -161,6 +164,12 @@ class SellerClaimReshipIntegrationTest extends SellerOrderTestSupport {
         assertThat(claimRow(claimId)).containsEntry("status", "COMPLETED").containsEntry("result", "EXCHANGED");
         assertThat(reload(group).getConfirmRestartAt()).isNotNull();
         assertThat(events(claimId)).contains("RESHIP_DELIVERED");
+    }
+
+    private org.springframework.test.web.servlet.ResultActions adminPost(String url, Object body) throws Exception {
+        String token = adminToken(fixture.createAdmin("reship-ops-" + System.nanoTime() + "@showroomz.test", "김운영"));
+        return mockMvc.perform(post(url).header(org.springframework.http.HttpHeaders.AUTHORIZATION, token)
+                .contentType(org.springframework.http.MediaType.APPLICATION_JSON).content(toJson(body)));
     }
 
     // ------------------------------------------------------------------ 송장 중복(#12)

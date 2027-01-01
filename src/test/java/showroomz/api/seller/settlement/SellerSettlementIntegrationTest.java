@@ -107,15 +107,22 @@ class SellerSettlementIntegrationTest extends SettlementTestSupport {
     }
 
     @Test
-    @DisplayName("P3 상세 REVIEWING — 분배 · 지급 · 증빙 블록 null · 조정 요청 가능 · 마감 뒤 불가 · 명세 다운로드 409")
+    @DisplayName("P3 상세 REVIEWING — 증빙 블록 null · 지급 경로 · 계좌는 확정 전에도 · 조정 요청 가능 · 마감 뒤 불가 · 명세 다운로드 409")
     void reviewingDetail() throws Exception {
         Settlement s = reviewing();
 
         sellerGet(SETTLEMENTS + "/" + s.getId()).andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("REVIEWING"))
                 .andExpect(jsonPath("$.statusTone").value("INFO"))
-                .andExpect(jsonPath("$.payouts").doesNotExist())
-                .andExpect(jsonPath("$.payment").doesNotExist())
+                // 확정 전에도 지급 경로 · 입금 계좌 · 원천세 기한을 보인다(2027-01-01 요청 4-1 13 · 14번)
+                .andExpect(jsonPath("$.payouts[0].payee").value("BRAND"))
+                .andExpect(jsonPath("$.payouts[0].status").value("WAITING"))
+                .andExpect(jsonPath("$.payouts[0].statusLabel").value("확인 기간 후 지급"))
+                .andExpect(jsonPath("$.payouts[0].amount").value(payout(s.getId(), SettlementPayee.BRAND).getAmount()))
+                .andExpect(jsonPath("$.payment").exists())
+                .andExpect(jsonPath("$.payment.paidAt").doesNotExist())
+                .andExpect(jsonPath("$.withholdingReportDueDate").isNotEmpty())
+                .andExpect(jsonPath("$.breakdown.reshipFee.exchangeCount").value(0))
                 .andExpect(jsonPath("$.taxDocuments").doesNotExist())
                 .andExpect(jsonPath("$.adjustment").doesNotExist())
                 .andExpect(jsonPath("$.dates.payoutBasis").doesNotExist())
@@ -143,6 +150,7 @@ class SellerSettlementIntegrationTest extends SettlementTestSupport {
 
         JsonNode detail = json(sellerGet(SETTLEMENTS + "/" + s.getId()).andExpect(status().isOk()));
         assertThat(detail.at("/status").asText()).isEqualTo("PAYOUT_SCHEDULED");
+        assertThat(detail.at("/withholdingReportDueDate").isNull()).isTrue();   // 사업자라 원천세가 없다
         assertThat(detail.at("/dates/payoutBasis").asText()).startsWith("자동 확정 ");
         assertThat(detail.at("/dates/payoutDueDate").asText()).isEqualTo(s.getPayoutDueDate().toString());
         assertThat(detail.at("/payouts/0/payee").asText()).isEqualTo("BRAND");
@@ -150,7 +158,7 @@ class SellerSettlementIntegrationTest extends SettlementTestSupport {
         assertThat(detail.at("/payouts/1/payee").asText()).isEqualTo("CREATOR");
         assertThat(detail.at("/payouts/1/status").asText()).isEqualTo("BLOCKED");
         assertThat(detail.at("/payouts/1/statusLabel").asText()).isEqualTo("발행 확인 후 지급");
-        assertThat(detail.at("/payouts/1/note").asText()).startsWith("리워드 ").contains("+ 부가세");
+        assertThat(detail.at("/payouts/1/note").asText()).isEqualTo("리워드 전액 · 사업자라 원천징수 없음");
         assertThat(detail.at("/payouts/2/note").asText()).isEqualTo("부가세는 인플루언서에게 지급");
         assertThat(detail.at("/payment/bankName").asText()).isEqualTo("신한은행");
         assertThat(detail.at("/payment/accountMasked").asText()).isEqualTo("******456789");
@@ -251,7 +259,7 @@ class SellerSettlementIntegrationTest extends SettlementTestSupport {
         assertThat(adjusting.get("adjustment").get("myLatestAmount").isNull()).isTrue();
         assertThat(adjusting.get("actions").get("canRequestAdjustment").asBoolean()).isFalse();
         assertThat(adjusting.get("actions").get("canRespondAdjustment").asBoolean()).isTrue();
-        assertThat(adjusting.get("payouts").isNull()).isTrue();
+        assertThat(adjusting.get("payouts").get(0).get("status").asText()).isIn("WAITING", "HELD");
 
         long adjustmentId = adjusting.get("adjustment").get("adjustmentId").asLong();
         Long proposalId = jdbc.queryForObject("SELECT MAX(proposal_id) FROM settlement_adjustment_proposal "

@@ -20,5 +20,8 @@ public interface SellerConnectionRequestProposalPort {
     /** 요청 id → 붙은 제안서 이름. 없는 요청은 빠진다. */
     Map<Long, String> proposalNames(Collection<ConnectionRequest> requests);
 
+    /** 요청 id → 붙은 제안서의 희망 공구 기간 글. 기간을 비운 제안서는 빠진다. */
+    Map<Long, String> proposalPeriodTexts(Collection<ConnectionRequest> requests);
+
     SentConnectionRequestDetail.ProposalSummary proposalSummary(ConnectionRequest request);
 }

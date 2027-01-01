@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Getter;
 import showroomz.api.common.attachment.dto.AttachmentSummary;
 import showroomz.api.common.thread.dto.MessageCardResponse;
+import showroomz.api.common.thread.dto.MessageDraft;
 import showroomz.api.common.thread.dto.MessageRequestInfo;
 import showroomz.domain.message.type.MessageType;
 import showroomz.domain.message.type.ParticipantType;
@@ -45,15 +46,18 @@ public class MessageItem {
     @Schema(description = "[운영팀 채널] 어느 요청 · 카드에 답한 글인가 — 「{label}에 답변」. 답한 글이 아니면 null", nullable = true)
     private final MessageRequestInfo.ReplyTo replyTo;
 
+    @Schema(description = "이 메시지로 낸 콘텐츠 초안(Y-22) — 초안이 아니면 null", nullable = true)
+    private final MessageDraft draft;
+
     public MessageItem(Long messageId, ParticipantType senderType, boolean mine, String content,
                         List<AttachmentSummary> attachments, LocalDateTime createdAt) {
-        this(messageId, senderType, mine, content, attachments, createdAt, MessageType.TEXT, null, null, null);
+        this(messageId, senderType, mine, content, attachments, createdAt, MessageType.TEXT, null, null, null, null);
     }
 
     public MessageItem(Long messageId, ParticipantType senderType, boolean mine, String content,
                         List<AttachmentSummary> attachments, LocalDateTime createdAt,
                         MessageType messageType, MessageCardResponse card, MessageRequestInfo request,
-                        MessageRequestInfo.ReplyTo replyTo) {
+                        MessageRequestInfo.ReplyTo replyTo, MessageDraft draft) {
         this.messageId = messageId;
         this.senderType = senderType;
         this.mine = mine;
@@ -64,5 +68,6 @@ public class MessageItem {
         this.card = card;
         this.request = request;
         this.replyTo = replyTo;
+        this.draft = draft;
     }
 }

@@ -453,8 +453,10 @@ public class UserClaimDto {
         private showroomz.domain.order.type.ClaimChargeStatus status;
         @Schema(description = "결제 기한 — 결제 필요일 때만", nullable = true)
         private LocalDate dueDate;
-        @Schema(description = "결제 기한이 지났다")
+        @Schema(description = "결제 기한이 지났다 — 이의를 확인하는 동안(`deadlinePaused`)에는 거짓이다")
         private boolean overdue;
+        @Schema(description = "이의를 확인하는 동안 결제 기한이 멈췄다 — `dueDate`는 멈추기 전 값이다", example = "false")
+        private boolean deadlinePaused;
     }
 
     @Getter
@@ -579,6 +581,8 @@ public class UserClaimDto {
         @Schema(description = "회수 송장 등록 기한 — 미등록일 때만. 「10.11(일)까지 등록해 주세요」", example = "2026-10-11", nullable = true)
         @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
         private LocalDate invoiceDueDate;
+        @Schema(description = "이 상품이 올 때 쓴 택배사 — 회수 송장을 나중에 입력할 때의 기본 선택값(신청 화면의 `receivedCarrier`와 같은 값)", nullable = true)
+        private FormCarrier receivedCarrier;
         @Schema(description = "재발송 송장 — 진입한 항목의 것", nullable = true)
         private Invoice reshipInvoice;
         @Schema(description = "반품 수거지 — 마스킹", nullable = true)
@@ -607,7 +611,7 @@ public class UserClaimDto {
     @Builder
     @Schema(description = "환불 정보 — 요청(박스) 단위")
     public static class Refund {
-        @Schema(description = "반려된 상품의 금액 — 환불에서 빠진다(앱이 취소선). 반려가 없으면 null", nullable = true)
+        @Schema(description = "반려된 상품의 금액 — 환불에서 빠진다(앱이 취소선). 이의가 받아들여진 반려는 빼고 센다(`disputeRefundAmount`). 반려가 없으면 null", nullable = true)
         private Long rejectedAmount;
         @Schema(description = "최초 배송비 차감 — 무료배송으로 받은 주문의 고객 책임 반품만", example = "3000")
         private Integer returnDeduction;
@@ -626,6 +630,12 @@ public class UserClaimDto {
         private Long amount;
         @Schema(description = "환불이 집행됐는가 — 거짓이면 「환불 예정 금액」, 참이면 「환불 금액」")
         private Boolean confirmed;
+        @Schema(description = "반려 이의가 받아들여져 돌려주는 금액 — `amount`와 따로 환불되므로 화면의 총 환불액은 둘의 합이다. "
+                + "상품값과 함께 돌려주는 배송비를 더한 값이고, 결제했던 교환 배송비 · 재발송비의 결제 취소는 들어 있지 않다. "
+                + "받아들여진 이의가 없으면 null. 교환은 이 값이 있을 때만 환불 정보가 내려온다", example = "19800", nullable = true)
+        private Long disputeRefundAmount;
+        @Schema(description = "`disputeRefundAmount`의 환불이 집행됐는가 — 받아들여진 이의가 없으면 null", example = "false", nullable = true)
+        private Boolean disputeRefundConfirmed;
         @Schema(example = "신한카드 결제 취소", nullable = true)
         private String refundMethodLabel;
     }

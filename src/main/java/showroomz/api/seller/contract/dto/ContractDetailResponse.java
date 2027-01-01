@@ -80,6 +80,10 @@ public record ContractDetailResponse(
         @Schema(description = "서명 기한이 멈춰 있는가 — 당사자 정지 보류 중(정지 중 멈춤 · 해제 후 남은 기한부터)")
         boolean signatureDeadlinePaused,
 
+        @Schema(description = "멈춘 서명 기한의 남은 일수 — 「풀리면 남은 7일부터 다시 세요」. 멈춘 날부터 기한 날까지의 날수(KST)이고, 멈추지 않았으면 null",
+                example = "7", nullable = true)
+        Integer signatureRemainingDays,
+
         @Schema(description = "계약 성립 = 양측 서명 완료 시각(1021 기-05) — 3단계 「양측 서명 완료 · 계약 성립」. 서명이 하나라도 비면 null. "
                 + "concludedAt 은 운영자의 공구 생성 처리 시각", nullable = true)
         LocalDateTime establishedAt,

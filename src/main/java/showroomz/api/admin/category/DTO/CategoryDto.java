@@ -127,7 +127,7 @@ public class CategoryDto {
         @Schema(description = "옛 카테고리인가 — 상품이 남아 있는 동안만 목록에 나온다", example = "false")
         private boolean legacy;
 
-        @Schema(description = "고시 양식 — 파트너센터 목록의 소분류에만 있다", nullable = true)
+        @Schema(description = "고시 양식 — 소분류에만 있다(하위가 있는 카테고리는 null)", nullable = true)
         private NoticeInfo notice;
     }
 
@@ -138,6 +138,13 @@ public class CategoryDto {
     @Builder
     @Schema(description = "소분류의 고시 양식")
     public static class NoticeInfo {
+
+        /** 소분류의 지금 양식 — 지정하지 않은 소분류는 기본 양식(화장품). */
+        public static NoticeInfo of(showroomz.domain.category.entity.Category category) {
+            return new NoticeInfo(category.noticeTypeOrDefault(), category.noticeTypeOrDefault().getLabel(),
+                    category.getAlternativeNoticeType(), category.getNoticeGuide(), category.getNoticeExtraRule());
+        }
+
         @Schema(description = "기본 양식 — 소분류를 고르면 바로 적용한다", example = "PROCESSED_FOOD")
         private showroomz.domain.product.type.ProductNoticeType type;
 

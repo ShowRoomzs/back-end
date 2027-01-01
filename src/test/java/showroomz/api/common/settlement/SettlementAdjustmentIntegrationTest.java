@@ -108,6 +108,11 @@ class SettlementAdjustmentIntegrationTest extends SettlementTestSupport {
                 .containsOnly(PayoutStatus.HELD);
         assertThat(settlementEvents(settlement.getId())).contains(SettlementEventType.ADJUSTMENT_REQUESTED);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM group_buy_issue", Long.class)).isZero();
+
+        // 쌍 대화방의 「조정 요청」 안내에서 조정 대화방으로 바로 간다(12-26 요청 4-10)
+        Long pairThreadId = jdbc.queryForObject("SELECT thread_id FROM message WHERE event_code = 'ADJUSTMENT_REQUESTED'", Long.class);
+        JsonNode cards = json(sellerGet(SELLER + "/threads/" + pairThreadId + "/messages").andExpect(status().isOk()));
+        assertThat(cards.findValuesAsText("issueThreadId")).contains(String.valueOf(threadId));
     }
 
     @Test

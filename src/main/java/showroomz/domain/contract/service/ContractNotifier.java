@@ -165,13 +165,13 @@ public class ContractNotifier {
                 type = NotificationType.CONTRACT_SIGNATURE_REQUESTED;
                 actor = NotificationActorType.BRAND;
                 actorName = brand;
-                sentence = brand + "가 「" + title + "」 계약서를 보냈어요 · 메일 · 문자로 받은 링크에서 서명해 주세요";
+                sentence = KoreanJosa.iGa(brand) + " 「" + title + "」 계약서를 보냈어요 · 메일 · 문자로 받은 링크에서 서명해 주세요";
             }
             case "BRAND_SIGNED" -> {
                 type = NotificationType.CONTRACT_COUNTERPARTY_SIGNED;
                 actor = NotificationActorType.BRAND;
                 actorName = brand;
-                sentence = brand + "가 「" + title + "」 계약에 서명했어요 · 이제 내 서명만 남았어요";
+                sentence = KoreanJosa.iGa(brand) + " 「" + title + "」 계약에 서명했어요 · 이제 내 서명만 남았어요";
             }
             case "CONCLUDED" -> {
                 type = NotificationType.CONTRACT_CONCLUDED;
@@ -185,7 +185,7 @@ public class ContractNotifier {
                 type = NotificationType.CONTRACT_TERMINATION_REQUESTED;
                 actor = NotificationActorType.BRAND;
                 actorName = brand;
-                sentence = brand + "가 「" + title + "」 계약 해지를 요청했어요 · 의견은 운영팀 채널에 남겨 주세요";
+                sentence = KoreanJosa.iGa(brand) + " 「" + title + "」 계약 해지를 요청했어요 · 의견은 운영팀 채널에 남겨 주세요";
             }
             case "TERMINATED" -> {
                 type = NotificationType.CONTRACT_TERMINATED;
@@ -211,13 +211,13 @@ public class ContractNotifier {
                 type = NotificationType.CONTRACT_DRAFT_APPROVED;
                 actor = NotificationActorType.BRAND;
                 actorName = brand;
-                sentence = brand + "가 「" + title + "」 콘텐츠 초안을 승인했어요";
+                sentence = KoreanJosa.iGa(brand) + " 「" + title + "」 콘텐츠 초안을 승인했어요";
             }
             case "DRAFT_REVISION_REQUESTED" -> {
                 type = NotificationType.CONTRACT_DRAFT_REVISION_REQUESTED;
                 actor = NotificationActorType.BRAND;
                 actorName = brand;
-                sentence = brand + "가 「" + title + "」 콘텐츠 초안 수정을 요청했어요";
+                sentence = KoreanJosa.iGa(brand) + " 「" + title + "」 콘텐츠 초안 수정을 요청했어요";
             }
             case "DRAFT_DEEMED_APPROVED" -> {
                 type = NotificationType.CONTRACT_DRAFT_DEEMED_APPROVED;

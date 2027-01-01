@@ -113,7 +113,7 @@ class CreatorBasicInfoScenarioIntegrationTest extends SettlementTestSupport {
                 .andExpect(status().isNoContent());
         settlement().andExpect(jsonPath("$.businessTypeChange").doesNotExist());
 
-        // 과세유형 변경(12-10 2-1) — 같은 큐 · 같은 배너 · 사업자 여부 변경과 한 번에 하나.
+        // 과세유형 변경(12-10 2-1) — 같은 큐 · 같은 배너 · 개인사업자 변경과 한 번에 하나.
         JsonNode taxType = json(mockMvc.perform(post(BASE + "/tax-type-change-requests").header(HttpHeaders.AUTHORIZATION, creatorToken)
                         .contentType(MediaType.APPLICATION_JSON).content(toJson(Map.of("targetTaxType", "SIMPLIFIED_RECEIPT",
                                 "evidenceFileUrl", "https://cdn.showroomz.test/creator-document/cert.pdf",

@@ -54,7 +54,7 @@ class Design1021AccountChangeDetailIntegrationTest extends SettlementTestSupport
     }
 
     @Test
-    @DisplayName("계좌 변경은 사업자 여부 변경과 병행할 수 있다(12-10 2-3) — 사업자 정보 요청은 한 번에 하나(409 PROFILE_PENDING) · "
+    @DisplayName("계좌 변경은 개인사업자 변경과 병행할 수 있다(12-10 2-3) — 사업자 정보 요청은 한 번에 하나(409 PROFILE_PENDING) · "
             + "계좌 요청도 1건 · 버튼은 숨기지 않고 비활성 사유")
     void parallelWithBusinessTypeChange() throws Exception {
         // 요청 전 — 두 버튼 모두 활성 · 사유 없음.
@@ -66,7 +66,7 @@ class Design1021AccountChangeDetailIntegrationTest extends SettlementTestSupport
                 .andExpect(jsonPath("$.actions.accountChangeBlockedReason").doesNotExist());
 
         long businessRequestId = json(businessTypeChange().andExpect(status().isCreated())).get("requestId").asLong();
-        // 사업자 여부 변경 대기 — 같은 자리 [취소] · [계좌 변경]은 그대로 활성.
+        // 개인사업자 변경 대기 — 같은 자리 [취소] · [계좌 변경]은 그대로 활성.
         creatorGet(BASE + "/settlement")
                 .andExpect(jsonPath("$.actions.businessTypeChange").value("CANCEL"))
                 .andExpect(jsonPath("$.actions.pendingProfileRequestType").value("TO_BUSINESS"))
@@ -74,7 +74,7 @@ class Design1021AccountChangeDetailIntegrationTest extends SettlementTestSupport
         // 사업자 정보 요청은 한 번에 하나 — 대기 중 요청 종류를 알려 준다.
         businessTypeChange().andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("CHANGE_REQUEST_PROFILE_PENDING"))
-                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("사업자 여부 변경")));
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("개인사업자 변경")));
 
         // 병행 — 계좌 변경 접수 · 계좌 버튼만 비활성.
         requestChange(NEW_ACCOUNT).andExpect(status().isOk())
@@ -89,11 +89,11 @@ class Design1021AccountChangeDetailIntegrationTest extends SettlementTestSupport
 
         mockMvc.perform(post(BASE + "/business-type-change-requests/" + businessRequestId + "/cancel")
                 .header(HttpHeaders.AUTHORIZATION, creatorToken)).andExpect(status().isNoContent());
-        // 사업자 여부 변경을 거둬도 계좌 변경은 그대로.
+        // 개인사업자 변경을 거둬도 계좌 변경은 그대로.
         creatorGet(BASE + "/settlement").andExpect(jsonPath("$.businessTypeChange").doesNotExist())
                 .andExpect(jsonPath("$.actions.businessTypeChange").value("REQUEST_TO_BUSINESS"))
                 .andExpect(jsonPath("$.pendingAccountChange.bankName").value("신한은행"));
-        // 계좌 변경 대기 중에도 사업자 여부 변경을 다시 낼 수 있다.
+        // 계좌 변경 대기 중에도 개인사업자 변경을 다시 낼 수 있다.
         businessTypeChange().andExpect(status().isCreated());
 
         // 계좌 변경 취소 — 계좌 버튼이 다시 활성.

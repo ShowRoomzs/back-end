@@ -1293,6 +1293,12 @@ public class OrderClaimService {
                 before + " → " + carrier.getLabel() + " " + trackingNumber, now);
     }
 
+    /** 중복 송장 안내 — 내 건이면 겹치는 번호를 지목하고, 다른 브랜드의 건이면 숨긴다({@code ownedNumber} null). */
+    public static String duplicateInvoiceText(String ownedNumber) {
+        return "이미 등록된 송장번호예요. " + (ownedNumber == null ? "다른 주문" : ownedNumber)
+                + "에 같은 번호가 등록돼 있어요. 번호를 다시 확인해 주세요.";
+    }
+
     /** 업로드 파싱이 같은 중복 판정을 미리 본다 — 확정(등록)이 다시 본다. */
     @Transactional(readOnly = true)
     public String findReshipInvoiceDuplicate(DeliveryCarrier carrier, String trackingNumber, Long selfClaimId,
@@ -1310,21 +1316,18 @@ public class OrderClaimService {
                                            Long marketId) {
         for (OrderDeliveryGroup group : deliveryGroupRepository.findActiveByInvoice(carrier, trackingNumber,
                 FulfillmentStatus.INVOICE_ACTIVE)) {
-            return marketId.equals(group.getMarketId())
-                    ? group.getOrder().getOrderNumber() + "에 이미 등록된 번호입니다."
-                    : "다른 주문에 이미 등록된 번호입니다.";
+            return duplicateInvoiceText(marketId.equals(group.getMarketId())
+                    ? group.getOrder().getOrderNumber() : null);
         }
         if (shipmentService.findOtherGroupUsing(carrier, trackingNumber, null) != null) {
-            return "다른 주문에 이미 등록된 번호입니다.";
+            return duplicateInvoiceText(null);
         }
         List<OrderClaim> reshipping = claimRepository.findReshippingByInvoice(carrier, trackingNumber);
         Long selfCollectionId = reshipping.isEmpty() || selfClaimId == null ? null
                 : claimRepository.findById(selfClaimId).map(self -> self.getCollection().getId()).orElse(null);
         for (OrderClaim other : reshipping) {
             if (!other.getId().equals(selfClaimId) && !other.getCollection().getId().equals(selfCollectionId)) {
-                return marketId.equals(other.getMarketId())
-                        ? other.claimNumber() + "에 이미 등록된 번호입니다."
-                        : "다른 주문에 이미 등록된 번호입니다.";
+                return duplicateInvoiceText(marketId.equals(other.getMarketId()) ? other.claimNumber() : null);
             }
         }
         return null;

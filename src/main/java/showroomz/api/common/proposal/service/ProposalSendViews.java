@@ -61,7 +61,7 @@ public class ProposalSendViews {
                 !forCreator && status == ProposalSendStatus.ACCEPTED && !content.soldByExternalLink());
         return new ProposalSendDetailResponse(send.getId(), send.getProposalId(), status, send.getChannel(), send.getSentAt(),
                 send.getReplyDeadlineAt(), send.isReplyUntilClosed(), send.getStatusAt(), recipient, brand, send.getThreadId(), send.getConnectionRequestId(),
-                attachments, send.getSnapshotId(), send.getContentModifiedAt(), content, actions);
+                attachments, send.getMessage(), send.getSnapshotId(), send.getContentModifiedAt(), content, actions);
     }
 
     public List<ProposalSendSummaryItem> summaries(List<ProposalSend> sends) {

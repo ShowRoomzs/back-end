@@ -55,7 +55,9 @@ public interface AdminRefundControllerDocs {
             **소비자 `userId`** — 주문한 소비자만(선택 · 주문 목록 `userId`와 같은 축). 탭의 상태 · 기간 규칙은 그대로입니다.
             소비자 상세 「환불 실패」 칩은 `tab=FAILED&userId=`로 들어오고, 그 `pageInfo.totalResults`가 칩 건수와 같습니다.
 
-            **정렬 `sort`** — `LATEST`(「일시」 최신순 · 기본) · `AMOUNT_DESC`(환불액 높은순 · 동률은 최신 id 먼저)
+            **정렬 `sort`** — `LATEST`(「일시」 최신순 · 기본) · `AMOUNT_DESC`(환불액 높은순 · 동률은 최신 id 먼저) · `DUE_ASC`(환불 기한 가까운순 · 기한 없는 건은 뒤 · 끝난 환불은 맨 뒤)
+
+            **지연배상금만 `delayedOnly=true`** — 행의 `delayCompensation` 이 0보다 큰 환불만. 옛 탭 조회와 묶음 조회에 모두 걸립니다.
 
             **페이징** — `page`(1부터) · `size`(기본 20 · **1~100**, 벗어나면 400)
 
@@ -70,7 +72,7 @@ public interface AdminRefundControllerDocs {
             | 버튼 | `executable` [집행]/[재시도] · `voidable` [철회] · `manuallyCompletable` [수동 완료 기록] |
 
             ## 묶음 조회 `view`(개발전달 1229 · AH-30)
-            `view` 나 `q` 를 보내면 **묶음 조회**로 바뀝니다. 이때 `tab` · `keyword` · `days` · `userId` 는 보지 않습니다. 둘 다 없으면 위의 옛 탭 조회 그대로입니다.
+            `view` 나 `q` 를 보내면 **묶음 조회**로 바뀝니다. 이때 `tab` · `keyword` · `days` 는 보지 않습니다. 둘 다 없으면 위의 옛 탭 조회 그대로입니다.
 
             | `view` | 내용 | 순서 |
             |---|---|---|
@@ -80,7 +82,7 @@ public interface AdminRefundControllerDocs {
             | `ALL` 전체 | 끝나지 않은 환불이 위, 그다음 처리한 순 | `sort` |
 
             - 곧 자동으로 나갈 환불(커밋 직후 집행)은 `TODO` · `WAITING` 에 없고 `todoKind` 도 null 입니다.
-            - `route`(사유) · `marketId`(브랜드)는 모든 묶음에 걸립니다.
+            - `route`(사유) · `marketId`(브랜드) · `userId`(소비자) · `delayedOnly`(지연배상금만)는 모든 묶음에 걸립니다.
             - `from` · `to`(처리한 날 · KST · 비우면 최근 1개월)는 **끝난 환불에만** 걸립니다. 끝나지 않은 환불은 언제 생겼든 나옵니다.
             - `q` 한 칸 검색 — 환불번호 · 접수번호 · 주문번호 · PG 거래번호 · PG 취소 번호 · 소비자 이름 · 연락처 뒤 4자리. 두 글자부터 찾습니다. **묶음 · 조건 · 기간을 모두 무시하고 전체에서** 찾습니다.
             """)
@@ -109,13 +111,14 @@ public interface AdminRefundControllerDocs {
             @Parameter(description = "경로 — CANCEL · RETURN · RETURN_SHIPMENT · EXCHANGE · OPERATOR. 없으면 전체", example = "OPERATOR")
             AdminTransactionDto.RefundRoute route,
             @Parameter(description = "환불번호(RFD-918 · 918) · 주문번호 · PG 거래번호 정확 일치", example = "RFD-918") String keyword,
-            @Parameter(description = "정렬 — LATEST(기본) · AMOUNT_DESC", example = "LATEST") AdminTransactionDto.RefundSort sort,
+            @Parameter(description = "정렬 — LATEST(기본) · AMOUNT_DESC · DUE_ASC", example = "LATEST") AdminTransactionDto.RefundSort sort,
             @Parameter(description = "[완료 탭] 집행 시각 기준 최근 N일 — 기본 30 · 1 미만은 1. 다른 탭에서는 무시", example = "30") Integer days,
             @Parameter(description = "주문한 소비자 ID — 소비자 상세에서 넘어온 진입(선택)", example = "88231") Long userId,
             @Parameter(description = "[묶음 조회] 브랜드(마켓) ID", example = "12") Long marketId,
             @Parameter(description = "[묶음 조회] 처리한 날 시작(KST) — 비우면 끝에서 1개월 전", example = "2026-12-01") LocalDate from,
             @Parameter(description = "[묶음 조회] 처리한 날 끝(KST) — 비우면 오늘", example = "2026-12-31") LocalDate to,
             @Parameter(description = "[묶음 조회] 한 칸 검색 — 보내면 다른 조건을 모두 무시한다", example = "민지선") String q,
+            @Parameter(description = "지연배상금이 붙은 환불만", example = "false") boolean delayedOnly,
             PagingRequest pagingRequest);
 
     @Operation(summary = "환불 요약", description = """
@@ -132,7 +135,7 @@ public interface AdminRefundControllerDocs {
 
             목록과 **같은 `days`**를 보내야 완료 탭 숫자 = 목록 건수입니다. `tabs` 는 전체 기준입니다.
 
-            **묶음 숫자** — `viewCounts` 는 목록 `view` 와 같은 조건(`route` · `marketId` · `from` · `to` · `q`)을 반영합니다.
+            **묶음 숫자** — `viewCounts` 는 목록 `view` 와 같은 조건(`route` · `marketId` · `from` · `to` · `q` · `userId` · `delayedOnly`)을 반영합니다.
             `todoCount` 는 조건과 상관없는 처리할 일 전체 건수로, **왼쪽 메뉴 숫자 = 홈의 환불 할 일 합**입니다. PG 결과를 기다리는 건과 계좌 등록 전인 건은 세지 않습니다.
             """)
     @ApiResponses({
@@ -148,7 +151,9 @@ public interface AdminRefundControllerDocs {
             @Parameter(description = "[`viewCounts`] 브랜드(마켓) ID", example = "12") Long marketId,
             @Parameter(description = "[`viewCounts`] 처리한 날 시작(KST)", example = "2026-12-01") LocalDate from,
             @Parameter(description = "[`viewCounts`] 처리한 날 끝(KST)", example = "2026-12-31") LocalDate to,
-            @Parameter(description = "[`viewCounts`] 한 칸 검색", example = "민지선") String q);
+            @Parameter(description = "[`viewCounts`] 한 칸 검색", example = "민지선") String q,
+            @Parameter(description = "[`viewCounts`] 주문한 소비자 ID", example = "88231") Long userId,
+            @Parameter(description = "[`viewCounts`] 지연배상금이 붙은 환불만", example = "false") boolean delayedOnly);
 
     @Operation(summary = "환불 상세 (06c M1 · M2)", description = """
             집행 재확인(M1) · 재시도(M2) 다이얼로그가 보는 값 전부입니다. **소멸(`VOID`) 건도 돌려줍니다**(주문 상세에서 링크로 올 수 있다).

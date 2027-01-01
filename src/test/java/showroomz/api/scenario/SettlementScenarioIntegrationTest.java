@@ -107,7 +107,7 @@ class SettlementScenarioIntegrationTest extends SettlementTestSupport {
         Surfaces reviewing = surfaces(s);
         reviewing.assertSameNumbers(s);
         assertThat(reviewing.partner().at("/actions/canRequestAdjustment").asBoolean()).isTrue();
-        assertThat(reviewing.partner().at("/payouts").isNull()).isTrue();
+        assertThat(reviewing.partner().at("/payouts/0/status").asText()).isEqualTo("WAITING");   // 파트너는 확정 전에도 지급 경로를 본다
         assertThat(reviewing.studio().at("/review/canRequestAdjustment").asBoolean()).isTrue();
         assertThat(reviewing.admin().at("/payouts").isNull()).isTrue();
 

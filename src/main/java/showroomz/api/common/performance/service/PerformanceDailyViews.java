@@ -26,6 +26,6 @@ public final class PerformanceDailyViews {
     public static PerformanceDailyDto.PostInfo post(PerformanceDetailFacts d) {
         PerformanceDetailFacts.PostInfo p = d.post();
         return p == null ? null
-                : new PerformanceDailyDto.PostInfo(p.title(), p.publishedAt(), p.exposedFrom(), p.exposedTo());
+                : new PerformanceDailyDto.PostInfo(p.postId(), p.title(), p.publishedAt(), p.exposedFrom(), p.exposedTo());
     }
 }

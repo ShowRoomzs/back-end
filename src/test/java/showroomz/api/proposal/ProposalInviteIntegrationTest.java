@@ -28,6 +28,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** 제안 링크 — 복사 · 공개 조회 · 가입 신청 · 승인 · 반려 · PDF(61 설계서 P3 · 69 계획 3 · 4단계). */
 class ProposalInviteIntegrationTest extends ProposalLinkTestSupport {
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private showroomz.api.creator.auth.service.PendingApplicantInviteBinder inviteBinder;
+
     @Test
     @DisplayName("[링크 복사] — 안내문 · 회신 기한 · 다시 복사해도 같은 코드 · 공개 조회는 로그인 없이 · 닫으면 CLOSED · 새 링크 만들기로만 다시")
     void copyViewCloseRenew() throws Exception {
@@ -78,6 +81,11 @@ class ProposalInviteIntegrationTest extends ProposalLinkTestSupport {
         claim(code, applicant).andExpect(status().isOk()).andExpect(jsonPath("$.outcome").value("NEED_APPLICATION"));
         applicationService.apply(applicant.getId(), application("mint.haru", code));
         claim(code, applicant).andExpect(jsonPath("$.outcome").value("APPLICATION_PENDING"));
+        assertThat(applicationService.getApplicationDetail(pendingApplicationId(applicant)).getInvitingBrands()).singleElement()
+                .satisfies(b -> {
+                    assertThat(b.brandName()).isEqualTo("퓨어랩");
+                    assertThat(b.proposalId()).isEqualTo(proposalId);
+                });
         assertThat(sendRepository.findAll()).isEmpty();
         assertThat(detail(proposalId).at("/publicLink/appliedCount").asLong()).isEqualTo(1);
         assertThat(detail(proposalId).get("recipientCount").asLong()).isZero();
@@ -102,6 +110,33 @@ class ProposalInviteIntegrationTest extends ProposalLinkTestSupport {
         Users creatorUser = userRepository.findById(applicant.getId()).orElseThrow();
         claim(code, creatorUser).andExpect(jsonPath("$.outcome").value("ACCEPTED"))
                 .andExpect(jsonPath("$.threadId").value(accepted.getThreadId()));
+    }
+
+    @Test
+    @DisplayName("심사 중 스튜디오 로그인에 실은 초대 코드 — 403 은 그대로 · 신청에 묶여 승인되면 수락 · 코드가 없거나 틀려도 로그인 응답은 같다(12-26 요청 4-11)")
+    void pendingApplicantBindsInviteOnLogin() throws Exception {
+        long proposalId = createProposal("겨울 보습 라인 공구 제안");
+        String code = copyCode(proposalId);
+        Users applicant = consumer("mint");
+        applicationService.apply(applicant.getId(), application("mint.haru", null));
+        var login = new showroomz.api.creator.auth.service.PendingApplicantLoginException(applicant.getId());
+
+        assertThat(inviteBinder.bind(login, null, null)).isSameAs(login);
+        var unknown = inviteBinder.bind(login, "nope-nope", null);
+        assertThat(unknown.getErrorCode()).isEqualTo(login.getErrorCode());
+        assertThat(detail(proposalId).at("/publicLink/appliedCount").asLong()).isZero();
+
+        for (int i = 0; i < 2; i++) { // 여러 번 로그인해도 한 번만 묶인다
+            var bound = inviteBinder.bind(login, " " + code + " ", null);
+            assertThat(bound.getErrorCode()).isEqualTo(login.getErrorCode());
+            assertThat(((showroomz.global.error.exception.DetailedBusinessException) bound).getDetails())
+                    .containsEntry("inviteOutcome", "APPLICATION_PENDING");
+        }
+        assertThat(detail(proposalId).at("/publicLink/appliedCount").asLong()).isEqualTo(1);
+
+        approve(applicant);
+        assertThat(sendRepository.findAll()).singleElement()
+                .satisfies(s -> assertThat(s.getStatus()).isEqualTo(ProposalSendStatus.ACCEPTED));
     }
 
     @Test

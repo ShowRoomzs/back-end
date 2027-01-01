@@ -7,6 +7,10 @@ import showroomz.domain.groupbuy.entity.GroupBuy;
 import showroomz.domain.groupbuy.type.GroupBuyStatus;
 import showroomz.domain.market.entity.Market;
 import showroomz.domain.member.creator.entity.Creator;
+import showroomz.global.utils.KstDates;
+
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 
 import static showroomz.domain.contract.service.ContractSanctionHoldService.isCreatorSuspended;
 import static showroomz.domain.contract.service.ContractSanctionHoldService.isMarketSuspended;
@@ -86,6 +90,16 @@ public record SanctionHoldView(
         return contract.getStatus() == ContractStatus.SIGNING
                 && (contract.isHeldBySanction()
                 || isMarketSuspended(contract.getMarket()) || isCreatorSuspended(contract.getCreator()));
+    }
+
+    /** 멈춘 서명 기한의 남은 일수 — 멈춘 날 ~ 기한 날(KST). 해제되면 멈춘 만큼 밀리므로 이 날수부터 다시 센다. 멈추지 않았으면 null. */
+    public static Integer pausedRemainingDays(Contract contract, LocalDateTime now) {
+        if (!deadlinePaused(contract) || contract.getSignatureDeadlineAt() == null) {
+            return null;
+        }
+        LocalDateTime since = contract.getSanctionHoldSince() == null ? now : contract.getSanctionHoldSince();
+        return (int) Math.max(0, ChronoUnit.DAYS.between(KstDates.toKstDate(since),
+                KstDates.toKstDate(contract.getSignatureDeadlineAt())));
     }
 
     // ------------------------------------------------------------------ 공구

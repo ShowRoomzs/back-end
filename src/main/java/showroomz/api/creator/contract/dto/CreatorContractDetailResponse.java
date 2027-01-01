@@ -100,6 +100,10 @@ public record CreatorContractDetailResponse(
         @Schema(description = "서명 기한이 멈춰 있는가 — 당사자 정지 보류 중(정지 중 멈춤 · 해제 후 남은 기한부터)")
         boolean signatureDeadlinePaused,
 
+        @Schema(description = "멈춘 서명 기한의 남은 일수 — 「풀리면 남은 7일부터 다시 세요」. 멈춘 날부터 기한 날까지의 날수(KST)이고, 멈추지 않았으면 null",
+                example = "7", nullable = true)
+        Integer signatureRemainingDays,
+
         @Schema(description = "브랜드의 해지 요청이 처리 대기 중(1021 기-05) — 「의견은 운영팀 채널로」 안내 · 사유 · 메모. 없으면 null",
                 nullable = true)
         TerminationRequested terminationRequested,
@@ -369,16 +373,15 @@ public record CreatorContractDetailResponse(
             boolean canOpenThread,
             @Schema(description = "CONCLUDED이고 문서 2종이 있을 때") boolean canDownloadDocuments,
             @Schema(description = "이미 생성된 공구로 **이동**할 뿐이다") boolean canOpenGroupBuy,
-            @Schema(description = "이용 정지로 막힌 버튼의 안내 — 정지 중이면 `canRequestResend` 가 false 이고 이 문구를 함께 보인다"
-                    + "(거절은 정지 중에도 된다 · 58 계획 3-2). 정지가 아니면 null",
-                    example = "이용 정지 중에는 서명 안내 재발송을 요청할 수 없습니다.", nullable = true)
+            @Schema(description = "이용 정지로 막힌 버튼의 안내 — 지금은 항상 null. 거절도 [서명 안내 다시 받기]도 정지 중에 된다"
+                    + "(ui-studio-13 rev.3)", nullable = true)
             String suspensionBlockedMessage
     ) {
     }
 
     @Schema(description = "이력 1건")
     public record HistoryEntry(
-            @Schema(description = "화이트리스트 10종 + 합성된 연결 성립") ContractEventType eventType,
+            @Schema(description = "화이트리스트 11종 + 합성된 연결 성립. `SIGNATURE_DEADLINE_NOTICED` = 서명 기한 임박 알림") ContractEventType eventType,
             @Schema(description = "주체 — **ADMIN의 표시명 「운영자」는 FE가 고른다**. "
                     + "파트너는 같은 값을 「어드민」으로 그린다(§25-9)") ContractActorType actorType,
             @Schema(description = "표시명 스냅샷 — 브랜드명·쇼룸명", nullable = true) String actorDisplayName,

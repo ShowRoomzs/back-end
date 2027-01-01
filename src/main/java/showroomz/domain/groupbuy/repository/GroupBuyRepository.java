@@ -21,6 +21,10 @@ import java.util.Optional;
 
 public interface GroupBuyRepository extends JpaRepository<GroupBuy, Long>, GroupBuyRepositoryCustom {
 
+    /** 스레드 자동 안내의 대상 이름 — {@code [공구 id, 계약 제목, 공구번호]}. */
+    @Query("SELECT g.id, c.title, g.groupBuyNumber FROM GroupBuy g JOIN g.contract c WHERE g.id IN :ids")
+    List<Object[]> findContractTitlesByIds(@Param("ids") Collection<Long> ids);
+
     /** 상세 — 계약·상대·브랜드를 함께 올린다. 계약 조건은 복사하지 않고 조회 시 조인한다(설계서 0-3). */
     @Query("SELECT g FROM GroupBuy g "
             + "JOIN FETCH g.contract c "

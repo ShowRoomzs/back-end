@@ -81,6 +81,7 @@ public class CreatorThreadService {
     private final ContractRepository contractRepository;
     private final GroupBuyRepository groupBuyRepository;
     private final ThreadAdjustmentViews adjustmentViews;
+    private final showroomz.api.common.thread.service.ThreadDraftReader draftReader;
     private final SettlementAdjustmentThreadGuard adjustmentThreadGuard;
     private final showroomz.api.common.thread.service.ThreadRequestComposer requestComposer;
 
@@ -192,9 +193,10 @@ public class CreatorThreadService {
         Long respondableProposalId = cards.isEmpty() ? null
                 : adjustmentViews.respondableProposalId(thread, SettlementParty.CREATOR);
         Map<Long, showroomz.api.common.thread.dto.MessageRequestInfo.ReplyTo> replyTos = requestComposer.replyTos(page);
+        Map<Long, showroomz.api.common.thread.dto.MessageDraft> drafts = draftReader.read(thread, page, ParticipantType.CREATOR);
         List<MessageItem> items = page.stream()
                 .map(m -> toMessageItem(m, creator.getId(), attachmentsByMessage.getOrDefault(m.getId(), List.of()),
-                        cards.get(m.getId()), respondableProposalId, replyTos.get(m.getId())))
+                        cards.get(m.getId()), respondableProposalId, replyTos.get(m.getId()), drafts.get(m.getId())))
                 .toList();
         return new MessageListResponse(items, nextCursor, hasNext);
     }
@@ -217,7 +219,7 @@ public class CreatorThreadService {
         Map<Long, List<AttachmentSummary>> attachments = loadAttachments(List.of(result.message()));
         MessageItem item = toMessageItem(result.message(), creator.getId(),
                 attachments.getOrDefault(result.message().getId(), List.of()), null, null,
-                requestComposer.replyTos(List.of(result.message())).get(result.message().getId()));
+                requestComposer.replyTos(List.of(result.message())).get(result.message().getId()), null);
         return new SendMessageOutcome(item, result.created());
     }
 
@@ -312,13 +314,14 @@ public class CreatorThreadService {
      */
     private MessageItem toMessageItem(Message message, Long myCreatorId, List<AttachmentSummary> attachments,
                                       MessageCardReader.CardView card, Long respondableProposalId,
-                                      showroomz.api.common.thread.dto.MessageRequestInfo.ReplyTo replyTo) {
+                                      showroomz.api.common.thread.dto.MessageRequestInfo.ReplyTo replyTo,
+                                      showroomz.api.common.thread.dto.MessageDraft draft) {
         boolean mine = !message.isCard()
                 && message.getSenderType() == ParticipantType.CREATOR && message.getSenderId().equals(myCreatorId);
         return new MessageItem(message.getId(), message.getSenderType(), mine, message.getContent(), attachments,
                 message.getCreatedAt(), message.getMessageType(), 
                 MessageCardResponse.from(card, respondableProposalId, ParticipantType.CREATOR),
-                showroomz.api.common.thread.dto.MessageRequestInfo.of(message), replyTo);
+                showroomz.api.common.thread.dto.MessageRequestInfo.of(message), replyTo, draft);
     }
 
     /** 상대 브랜드의 활동 이력(1220 Y-5). */

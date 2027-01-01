@@ -75,6 +75,7 @@ public class SellerSettlementQueryService {
     private final SettlementStatementExcel statementExcel;
     private final SettlementProperties properties;
     private final SellerSettlementBlocks blocks;
+    private final SellerWithholdingReportService withholdingReports;
     private final SettlementTaxDocumentRepository taxDocumentRepository;
     private final SettlementTaxDocumentService taxDocumentService;
     private final SettlementAdjustmentRepository adjustmentRepository;
@@ -172,7 +173,12 @@ public class SellerSettlementQueryService {
                         counts.get(SettlementStatus.ADJUSTING), counts.get(SettlementStatus.PAYOUT_SCHEDULED),
                         counts.get(SettlementStatus.PAID), counts.get(SettlementStatus.PAYOUT_FAILED)),
                 reviewing, countAdjustmentMyTurn(market.getId()),
-                taxDocumentRepository.countCashReceiptsToConfirm(market.getId()), retryCount);
+                countCashReceiptsToConfirm(market.getId()), retryCount);
+    }
+
+    /** 인플루언서 현금영수증 확인 대기 — 요약 · 홈 · 배지가 같은 수를 쓴다. */
+    public long countCashReceiptsToConfirm(Long marketId) {
+        return taxDocumentRepository.countCashReceiptsToConfirm(marketId);
     }
 
     /** 조정 협의 「내 응답 필요」 — 최신 제안이 응답 대기이고 제안자가 인플루언서인 열린 협의(1017 설계서 4-1 · 4-7). */
@@ -205,15 +211,29 @@ public class SellerSettlementQueryService {
                         brand == null ? null : brand.getDueDate(),
                         brand == null || brand.getStatus() != PayoutStatus.PAID ? null : brand.getPaidAt(),
                         views.payoutBasis(s.getId())),
-                adjustment, blocks.breakdownOf(s), confirmed ? payouts(s, payouts, hold) : null,
-                confirmed ? payment(s, brand) : null, taxDocuments, influencerTax(s),
+                adjustment, blocks.breakdownOf(s), payouts(s, payouts, hold), payment(s, brand), taxDocuments, influencerTax(s),
                 s.requiresCashReceipt() && confirmed ? blocks.cashReceiptOf(s) : null, claimShipping(s, market),
                 preview.getContent().stream().map(SellerSettlementQueryService::item).toList(),
                 preview.getTotalElements(),
                 new SellerSettlementDto.Actions(canRequest, blocks.canRespond(adjustment), confirmed,
                         taxDocuments != null && taxDocuments.stream()
                                 .filter(d -> d.type().startsWith("BRAND_")).anyMatch(SellerSettlementDto.TaxDocument::downloadable)),
-                hold, SettlementPartyViews.payoutFailure(brand), views.payoutForecast(s, brand));
+                hold, SettlementPartyViews.payoutFailure(brand), views.payoutForecast(s, brand),
+                withholdingReportDueDate(s, payouts.get(SettlementPayee.CREATOR)));
+    }
+
+    /** 원천세 신고 · 납부 기한 — 달은 인플루언서에게 실제로 지급된 날이고, 지급 전이면 지급 예정일로 미리 계산한다. */
+    private LocalDate withholdingReportDueDate(Settlement s, SettlementPayout creator) {
+        if (s.isBusinessCreator() || s.getWithholdingAmount() <= 0) {
+            return null;
+        }
+        LocalDate paidOn = creator != null && creator.getStatus() == PayoutStatus.PAID && creator.getPaidAt() != null
+                ? KstDates.toKstDate(creator.getPaidAt()) : creator == null ? null : creator.getDueDate();
+        if (paidOn == null && s.getStatus() == SettlementStatus.REVIEWING) {
+            SettlementPartyDto.PayoutForecast forecast = views.payoutForecast(s, creator);
+            paidOn = forecast == null ? null : forecast.date();
+        }
+        return paidOn == null ? null : withholdingReports.dueDate(java.time.YearMonth.from(paidOn));
     }
 
     /** 3자 분배 — 브랜드 첫 행. 지급 실패는 행마다 「지급 실패 · 재지급 예정」으로 보인다(2026-11-10). */
@@ -238,11 +258,7 @@ public class SellerSettlementQueryService {
                         case BRAND -> s.getWithholdingAmount() > 0
                                 ? "브랜드 몫 %,d + 원천세로 낼 돈 %,d".formatted(s.getBrandPayoutAmount(), s.getWithholdingAmount())
                                 : null;
-                        case CREATOR -> s.requiresCashReceipt() ? "리워드 전액 · 사업자라 원천징수 없음"
-                                : s.isBusinessCreator() && s.isRewardVatInclusive()
-                                ? "리워드 %,d(부가세 %,d 포함)".formatted(s.getRewardAfterClawback(), s.getCreatorVatAmount())
-                                : s.isBusinessCreator()
-                                ? "리워드 %,d + 부가세 %,d".formatted(s.getRewardAfterClawback(), s.getCreatorVatAmount())
+                        case CREATOR -> s.isBusinessCreator() ? "리워드 전액 · 사업자라 원천징수 없음"
                                 : "리워드 %,d − 원천징수 %,d(%s)".formatted(s.getRewardAfterClawback(),
                                         s.getWithholdingAmount(), withholdingRate);
                         case PLATFORM -> s.isRewardVatInclusive() ? "플랫폼 수수료"
@@ -258,6 +274,8 @@ public class SellerSettlementQueryService {
     private static String statusLabel(Settlement s, SettlementPayee payee, PayoutStatus status) {
         return switch (status) {
             case FAILED -> FAILED_LABEL;
+            case WAITING -> "확인 기간 후 지급"; // 확정 전 — 스튜디오와 같은 말
+            case HELD -> "보류 중";
             case BLOCKED -> payee != SettlementPayee.CREATOR ? "지급 예정"
                     : s.requiresTaxInvoice() ? "발행 확인 후 지급" : "지급 예정";
             case REQUESTED -> PayoutStatus.SCHEDULED.getLabel();

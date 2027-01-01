@@ -341,7 +341,7 @@ class SellerPerformanceListIntegrationTest extends SettlementTestSupport {
         assertThat(summary.at("/genderRatio/male").asInt()).isEqualTo(33);
         assertThat(summary.at("/genderRatio/basis").asText()).isEqualTo("정산 완료 2건 합산");
         assertThat(summary.at("/avgRepurchaseRate/value").decimalValue()).isEqualByComparingTo("0.0");
-        assertThat(summary.at("/avgRepurchaseRate/basis").asText()).isEqualTo("구매확정 3명 중 재구매 0명");
+        assertThat(summary.at("/avgRepurchaseRate/basis").asText()).isEqualTo("구매 소비자 3명 중");
 
         // SM-09 목록 대조 · SM-05 목록 필터는 요약을 바꾸지 않는다
         JsonNode paidRows = json(sellerGet(PERF + "/group-buys?status=PAID&status=PAYOUT_FAILED&keyword=앵콜")).at("/content");

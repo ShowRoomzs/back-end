@@ -83,8 +83,8 @@ final class CreatorPerformanceDocsExamples {
               },
               "kpi": {
                 "myReward": {"stage": "CONFIRMED", "amount": 1003600, "originalAmount": null, "note": "판매 리워드 + 원고료(고정 지급)"},
-                "confirmedSales": {"value": 5480000, "basis": "구매확정 291건 기준", "estimated": false},
-                "conversionRate": {"value": 5.8, "basis": "쇼룸 방문 5,010명 대비 구매확정", "estimated": false},
+                "confirmedSales": {"value": 5480000, "basis": "구매확정 291건", "estimated": false},
+                "conversionRate": {"value": 5.8, "basis": "쇼룸 방문 5,010명 대비", "estimated": false},
                 "repeatRate": {"value": 28.5, "basis": "구매 소비자 288명 중 82명", "estimated": false},
                 "followerDelta": {"delta": 312, "countAtEnd": 12480},
                 "genderRatio": {"majorFirst": "FEMALE", "female": 83, "male": 17},
@@ -177,8 +177,8 @@ final class CreatorPerformanceDocsExamples {
               },
               "kpi": {
                 "myReward": {"stage": "AFTER_SETTLEMENT", "amount": null, "originalAmount": null, "note": "판매 리워드 + 원고료(고정 지급)"},
-                "confirmedSales": {"value": 6120000, "basis": "구매확정 318건 기준", "estimated": true},
-                "conversionRate": {"value": 6.4, "basis": "쇼룸 방문 4,980명 대비 구매확정", "estimated": true},
+                "confirmedSales": {"value": 6120000, "basis": "구매확정 318건", "estimated": true},
+                "conversionRate": {"value": 6.4, "basis": "쇼룸 방문 4,980명 대비", "estimated": true},
                 "repeatRate": {"value": 24.1, "basis": "구매 소비자 315명 중 76명", "estimated": true},
                 "followerDelta": {"delta": 205, "countAtEnd": 8730},
                 "genderRatio": {"majorFirst": "FEMALE", "female": 79, "male": 21},

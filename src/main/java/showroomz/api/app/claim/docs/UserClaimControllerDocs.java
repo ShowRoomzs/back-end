@@ -136,6 +136,7 @@ public interface UserClaimControllerDocs {
                     - `info.reshipTo`(교환) — 교환받을 배송지(마스킹). `info.reshipAddressChangeable` 이 참이면 바꿀 수 있다
                     - `refund`(반품) — 요청 단위. `confirmed` 가 거짓이면 「환불 예정 금액」, 참이면 「환불 금액」.
                       `rejectedAmount` 는 반려돼 환불에서 빠진 상품 금액이다(없으면 null) · 전체 반려면 `amount = 0`.
+                      반려 이의가 받아들여진 상품은 `rejectedAmount` 에서 빠지고 `disputeRefundAmount` 로 따로 내려간다 — 총 환불액은 `amount + disputeRefundAmount`.
                       빼는 줄은 `returnFeeDeduction`(반품 배송비) · `returnDeduction`(최초 배송비) · `reshipDeduction` ·
                       `collectFreightDeduction`, 더하는 줄은 `paidFeeRefund`(전부 반품이라 돌려준 최초 결제 배송비)다
                     - 검수 반려는 왕복 배송비를 고객이 낸다 — 전체 반려면 `reshipFee.amount` = 재발송 편도 + 착불 회수 운임(6,000원)

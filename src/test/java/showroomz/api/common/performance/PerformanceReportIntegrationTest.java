@@ -232,9 +232,15 @@ class PerformanceReportIntegrationTest extends SettlementTestSupport {
         assertThat(capturedHtml()).contains("공구 개요", "전환 단계", "일자별 추이", "대용량 100ml", "156,800")
                 .doesNotContain("부자재비");
 
+        // 일부 상품만 원가를 넣어도 된다 — 빠진 상품을 적는다(12-26 요청 3-12)
+        saveCosts(10_000L, null);
+        assertThat(json(sellerGet(sellerDetail())).at("/report/profitabilityAvailable").asBoolean()).isTrue();
+        sellerReport(true).andExpect(status().isOk());
+        assertThat(capturedHtml()).contains("부자재비", "원가를 입력하지 않은 상품");
+
         saveCosts(10_000L, 9_000L);
         sellerReport(true).andExpect(status().isOk());
-        assertThat(capturedHtml()).contains("부자재비");
+        assertThat(capturedHtml()).contains("부자재비").doesNotContain("원가를 입력하지 않은 상품");
 
         doThrow(new showroomz.global.error.exception.BusinessException(
                 showroomz.global.error.exception.ErrorCode.CONTRACT_PDF_GENERATION_FAILED))

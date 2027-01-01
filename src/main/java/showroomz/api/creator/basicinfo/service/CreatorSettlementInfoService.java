@@ -40,7 +40,7 @@ public class CreatorSettlementInfoService {
 
     /** 버튼 비활성 사유(12-10 2-3) — 사업자 여부 · 과세유형 요청은 한 번에 하나, 계좌 변경은 병행 가능. */
     static final String BUSINESS_TYPE_CHANGE_BLOCKED_BY_TAX_TYPE = "과세유형 변경 요청이 확인 중이에요. 처리 후 요청할 수 있어요";
-    static final String TAX_TYPE_CHANGE_BLOCKED_BY_BUSINESS_TYPE = "사업자 여부 변경 요청이 확인 중이에요. 처리 후 요청할 수 있어요";
+    static final String TAX_TYPE_CHANGE_BLOCKED_BY_BUSINESS_TYPE = "개인사업자 변경 요청이 확인 중이에요. 처리 후 요청할 수 있어요";
     static final String ACCOUNT_CHANGE_BLOCKED_BY_ACCOUNT = "계좌 변경 요청이 확인 중이에요";
 
     private final CreatorRepository creatorRepository;
@@ -265,6 +265,11 @@ public class CreatorSettlementInfoService {
                         .requestId(r.getId())
                         .requestCode(r.getRequestCode())
                         .processedAt(r.getProcessedAt())
+                        .bankName(CreatorBusinessTypeChangeReader.requested(r,
+                                showroomz.domain.changerequest.type.ChangeRequestField.CREATOR_ACCOUNT_BANK))
+                        // 요청 행에는 처음부터 가린 번호만 적혀 있다.
+                        .maskedAccountNumber(CreatorBusinessTypeChangeReader.requested(r,
+                                showroomz.domain.changerequest.type.ChangeRequestField.CREATOR_ACCOUNT_NUMBER))
                         .rejectReason(r.getRejectReason() == null ? null : CreatorBusinessTypeChangeReader.rejectReason(r.getRejectReason()))
                         .rejectReasonDetail(r.getRejectReasonDetail())
                         .build())

@@ -263,7 +263,7 @@ public class CreatorAuthService {
         if (latestApplication.isPresent()) {
             CreatorApplication application = latestApplication.get();
             if (application.getStatus() == CreatorApplicationStatus.PENDING) {
-                throw new BusinessException(ErrorCode.ACCOUNT_NOT_APPROVED);
+                throw new PendingApplicantLoginException(user.getId());
             }
             if (application.getStatus() == CreatorApplicationStatus.REJECTED) {
                 return issueRejectedApplicationResponse(user, request, application);

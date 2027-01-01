@@ -45,6 +45,8 @@ public enum ContractEventType {
     DRAFT_REVISION_REQUESTED,
     /** 사전 검수 승인 간주(B-13) — 수령 후 3영업일 무회신 · 시스템. */
     DRAFT_DEEMED_APPROVED,
+    /** 서명 기한 임박 알림(D-1)을 보냄 — SYSTEM. <b>인플루언서에게 보낸 것만</b> 남긴다 — 스튜디오 이력에 보인다(2027-01-01 요청 4-2 4번). */
+    SIGNATURE_DEADLINE_NOTICED,
     /** 브랜드 삭제(작성중·검토 반려) — 행을 남기는 표시라 이력도 남는다. */
     DELETED
 }

@@ -382,7 +382,13 @@ public final class AdminSettlementDto {
                                       + "「미제출」 · status 는 PENDING_INPUT 그대로") boolean submitOverdue,
                               @Schema(description = "운영자가 현금영수증을 마지막으로 요청한 시각(68 계획 · AI-27) — 없으면 null", nullable = true)
                               LocalDateTime receiptRequestedAt,
-                              @Schema(description = "수정세금계산서만(68 계획 · AI-25) — 처음 세금계산서와 환불", nullable = true) CreditBasis creditBasis) {
+                              @Schema(description = "수정세금계산서만(68 계획 · AI-25) — 처음 세금계산서와 환불", nullable = true) CreditBasis creditBasis,
+                              @Schema(description = "[현금영수증] 확인 주체 — BRAND(브랜드 확인) · AUTO(2영업일 지나 자동 확인). 확인 전 · 다른 문서는 null",
+                                      example = "BRAND", nullable = true) String confirmedBy,
+                              @Schema(description = "[현금영수증] 자동 확인 예정 시각 = 제출일 + 2영업일 끝 — 제출 전 · 다른 문서는 null", nullable = true)
+                              LocalDateTime autoConfirmAt,
+                              @Schema(description = "[인플루언서 세금계산서] 공급자(인플루언서) 사업자등록번호 — 홈택스 조회용. 다른 문서는 null",
+                                      example = "123-45-67890", nullable = true) String supplierRegistrationNumber) {
     }
 
     @Schema(name = "AdminSettlementCreditBasis", description = "수정세금계산서를 홈택스에서 발행할 때 적는 값 — 사유 「공급가액 변동」 · 작성일자 = 환불한 날 · 비고 = 처음 작성일")
@@ -587,7 +593,12 @@ public final class AdminSettlementDto {
             @Schema(nullable = true) String creatorStatusLabel,
             @Schema(description = "반영된 정산(마지막)", nullable = true) String appliedSettlementNumber,
             @Schema(description = "미회수 사유 — 인플루언서 탈퇴 · 브랜드 탈퇴", nullable = true) String unrecoverableReasonLabel,
-            LocalDateTime createdAt) {
+            LocalDateTime createdAt,
+            @Schema(description = "브랜드에 청구한 날 — [청구 완료 처리]를 한 차감만", example = "2027-01-12", nullable = true)
+            java.time.LocalDate claimedOn,
+            @Schema(description = "청구한 방법", example = "운영팀 채널 · 메일로 입금 계좌 안내", nullable = true) String claimMethod,
+            @Schema(description = "할 일로 다시 올라오는 날 — 청구한 날 + 14일이 지나도 입금 대기면 그다음 날부터 「다시 확인」 할 일이 된다. 차감에는 자동 알림이 "
+                    + "없다. 입금 대기(`CLAIMED`)일 때만", example = "2027-01-27", nullable = true) java.time.LocalDate recheckOn) {
     }
 
     @Schema(name = "AdminSettlementManualPayoutRequest", description = "[지급 완료 처리](68 계획 · AI-4)")

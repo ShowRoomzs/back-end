@@ -285,7 +285,7 @@ final class CreatorGroupBuyDocsExamples {
               "afterEnd": null,
               "permissions": {"canWritePost": true, "canEditPost": false, "canRespondExtension": false, "canRequestSuspension": false, "canCheckFulfillment": false, "canOpenPairThread": true},
               "history": [
-                {"eventType": "OPEN_REJECTED", "actorType": "ADMIN", "actorDisplayName": null, "detail": "표시광고법 위반 문구 — 효과 단정", "occurredAt": "2026-08-07T16:30:00"},
+                {"eventType": "OPEN_REJECTED", "actorType": "ADMIN", "actorDisplayName": null, "detail": "표시광고법 위반 문구 · 효과 단정", "occurredAt": "2026-08-07T16:30:00"},
                 {"eventType": "POST_SUBMITTED", "actorType": "CREATOR", "actorDisplayName": "민지의 쇼룸", "detail": null, "occurredAt": "2026-08-06T14:02:00"},
             """ + HISTORY_PREPARING_TAIL + NAV_LIST;
 
@@ -374,7 +374,7 @@ final class CreatorGroupBuyDocsExamples {
               "afterEnd": null,
               "permissions": {"canWritePost": false, "canEditPost": true, "canRespondExtension": false, "canRequestSuspension": false, "canCheckFulfillment": false, "canOpenPairThread": true},
               "history": [
-                {"eventType": "POST_HIDDEN", "actorType": "ADMIN", "actorDisplayName": null, "detail": "표시광고법 위반 문구 — 의료적 효능 표현", "occurredAt": "2026-08-16T15:20:00"},
+                {"eventType": "POST_HIDDEN", "actorType": "ADMIN", "actorDisplayName": null, "detail": "표시광고법 위반 문구 · 의료적 효능 표현", "occurredAt": "2026-08-16T15:20:00"},
             """ + HISTORY_LIVE_TAIL;
 
     static final String DETAIL_POST_HIDDEN = POST_HIDDEN_EDITED_BODY + NAV_LIST;

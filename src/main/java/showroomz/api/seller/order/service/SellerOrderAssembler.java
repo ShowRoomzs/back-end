@@ -92,7 +92,10 @@ public class SellerOrderAssembler {
                 group.getCancelledAt(),
                 group.getCancelType() == null ? null : group.getCancelType().labelOf(group.getCancelActorType(), false),
                 cancelRequestSummary(pendingRequest, items, now),
-                items.stream().map(item -> toItem(item, status, requestedProductIds)).toList());
+                items.stream().map(item -> toItem(item, status, requestedProductIds)).toList(),
+                (int) items.stream().filter(item -> !item.isCancelled()).count(),
+                (int) items.stream().filter(item -> !item.isCancelled() && item.isShipped()).count(),
+                List.of());
     }
 
     public SellerOrderDetailResponse toDetail(OrderDeliveryGroup group, String groupBuyTitle, String paymentMethod,
@@ -157,6 +160,7 @@ public class SellerOrderAssembler {
                         status == FulfillmentStatus.SHIPPING),
                 (int) items.stream().filter(item -> !item.isCancelled()).count(),
                 (int) items.stream().filter(item -> !item.isCancelled() && item.isShipped()).count(),
+                List.of(),
                 List.of());
     }
 

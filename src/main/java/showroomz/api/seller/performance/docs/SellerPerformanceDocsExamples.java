@@ -60,7 +60,7 @@ final class SellerPerformanceDocsExamples {
               "avgRoas": {"value": 550, "state": "FINAL", "basis": "확정 거래액 ÷ 총 비용 1,669,000원"},
               "genderRatio": {"female": 80, "male": 20, "basis": "정산 2건 합산(지급 예정 1 · 지급 완료 1)"},
               "avgConfirmRate": {"value": 91.4, "state": "FINAL", "basis": "주문 536건 중 490건 확정"},
-              "avgRepurchaseRate": {"value": 29.0, "state": "FINAL", "basis": "구매확정 490명 중 재구매 142명"},
+              "avgRepurchaseRate": {"value": 29.0, "state": "FINAL", "basis": "구매 소비자 490명 중"},
               "statusCounts": {"AGGREGATING": 3, "REVIEWING": 0, "ADJUSTING": 1, "PAYOUT_SCHEDULED": 1, "PAID": 1}
             }
             """;
@@ -210,7 +210,7 @@ final class SellerPerformanceDocsExamples {
             """;
 
     static final String ERR_REPORT_COST_REQUIRED = """
-            {"code": "PERFORMANCE_REPORT_COST_REQUIRED", "message": "상품의 개당 원가를 모두 입력하면 원가 · 수익 쪽을 넣을 수 있어요."}
+            {"code": "PERFORMANCE_REPORT_COST_REQUIRED", "message": "상품의 개당 원가를 입력하면 원가 · 수익 쪽을 넣을 수 있어요."}
             """;
 
     static final String ERR_REPORT_FAILED = """

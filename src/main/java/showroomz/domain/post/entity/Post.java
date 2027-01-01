@@ -101,6 +101,10 @@ public class Post extends BaseTimeEntity {
     @Column(name = "aspect_ratio", precision = 6, scale = 4)
     private BigDecimal aspectRatio;
 
+    /** 작성 화면에서 비율을 「원본」으로 골랐는가 — 숫자만으로는 4:5 를 고른 것과 가릴 수 없다(다시 열 때 그대로 보인다). */
+    @Column(name = "original_ratio", nullable = false)
+    private boolean originalRatio = false;
+
     /** 노출 — 기획 용어를 그대로 쓴다(구 view_count). 인사이트는 카운터가 아니라 원천 로그로 계산한다 */
     @Column(name = "impression_count", nullable = false)
     private Long impressionCount = 0L;
@@ -198,6 +202,10 @@ public class Post extends BaseTimeEntity {
         if (this.publishedAt != null) {
             this.editedAt = now;
         }
+    }
+
+    public void changeOriginalRatio(boolean originalRatio) {
+        this.originalRatio = originalRatio;
     }
 
     /** 소비자에게 보이는 「마지막 수정 시각」 — 게시 후 수정이 없으면 게시 시각이다. */

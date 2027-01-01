@@ -70,6 +70,8 @@ public class CreatorApplicationService {
     private final SellerRepository sellerRepository;
     private final TermsConsentRecorder termsConsentRecorder;
     private final showroomz.domain.proposal.service.ProposalInviteService proposalInviteService;
+    private final showroomz.domain.proposal.repository.ProposalLinkApplicationRepository linkApplicationRepository;
+    private final showroomz.domain.market.repository.MarketRepository marketRepository;
 
     @Transactional
     public void apply(Long userId, CreatorApplicationRequest request) {
@@ -244,8 +246,18 @@ public class CreatorApplicationService {
                 // 신청 때 받은 마케팅 동의(통합 요청 C1) — V236 이전 신청은 따로 저장되지 않아 소비자 계정 값으로 보인다.
                 .marketingAgree(rejected ? null : application.getAgreeMarketing() != null
                         ? application.getAgreeMarketing() : user.isMarketingAgree())
+                .invitingBrands(invitingBrands(application))
                 .processingHistory(buildProcessingHistory(application))
                 .build();
+    }
+
+    private List<CreatorApplicationDetailResponse.InvitingBrand> invitingBrands(CreatorApplication application) {
+        return linkApplicationRepository.findByCreatorApplicationIdOrderByIdAsc(application.getId()).stream()
+                .map(link -> new CreatorApplicationDetailResponse.InvitingBrand(link.getMarketId(),
+                        marketRepository.findById(link.getMarketId())
+                                .map(showroomz.domain.market.entity.Market::getMarketName).orElse(null),
+                        link.getProposalId(), link.getAppliedAt()))
+                .toList();
     }
 
     /**

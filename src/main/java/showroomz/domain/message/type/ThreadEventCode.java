@@ -16,7 +16,7 @@ public enum ThreadEventCode {
     /** 계약서 도착 — 검토 통과 · 서명 요청 발송. */
     CONTRACT_ARRIVED("E2", MessageRefType.CONTRACT, ParticipantType.CREATOR, "%s 계약서가 도착했어요"),
     /** 계약 체결(양측 서명 완료). */
-    CONTRACT_SIGNED("E3", MessageRefType.CONTRACT, null, "%s 계약이 체결되었어요"),
+    CONTRACT_SIGNED("E3", MessageRefType.CONTRACT, null, "%s 계약이 성립되었어요"),
     CONTRACT_CANCELED("E4", MessageRefType.CONTRACT, null, "%s 계약이 취소되었어요"),
     CONTRACT_DECLINED("E4", MessageRefType.CONTRACT, null, "%s 계약이 거절되었어요"),
     CONTRACT_EXPIRED("E4", MessageRefType.CONTRACT, null, "%s 계약의 서명 기한이 지났어요"),
@@ -55,9 +55,9 @@ public enum ThreadEventCode {
     TAX_TYPE_CHANGE_RECEIVED("과세유형 변경 요청을 받았어요 · 3영업일 내에 확인해요"),
     TAX_TYPE_CHANGE_APPROVED("과세유형 변경이 승인되었어요"),
     TAX_TYPE_CHANGE_REJECTED("과세유형 변경 요청이 반려되었어요"),
-    BUSINESS_TYPE_CHANGE_RECEIVED("사업자 여부 변경 요청을 받았어요 · 3영업일 내에 확인해요"),
-    BUSINESS_TYPE_CHANGE_APPROVED("사업자 여부 변경이 승인되었어요"),
-    BUSINESS_TYPE_CHANGE_REJECTED("사업자 여부 변경 요청이 반려되었어요"),
+    BUSINESS_TYPE_CHANGE_RECEIVED("개인사업자 변경 요청을 받았어요 · 3영업일 내에 확인해요"),
+    BUSINESS_TYPE_CHANGE_APPROVED("개인사업자 변경이 승인되었어요"),
+    BUSINESS_TYPE_CHANGE_REJECTED("개인사업자 변경 요청이 반려되었어요"),
     ACCOUNT_CHANGE_RECEIVED("계좌 변경 요청을 받았어요 · 3영업일 내에 확인해요"),
     ACCOUNT_CHANGE_APPROVED("계좌 변경이 승인되었어요"),
     ACCOUNT_CHANGE_REJECTED("계좌 변경 요청이 반려되었어요"),

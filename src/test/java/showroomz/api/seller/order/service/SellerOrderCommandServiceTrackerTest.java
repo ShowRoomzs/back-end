@@ -106,7 +106,7 @@ class SellerOrderCommandServiceTrackerTest {
         assertThat(response.succeeded()).isZero();
         assertThat(response.skipped()).singleElement().satisfies(skipped -> {
             assertThat(skipped.code()).isEqualTo("INVOICE_FORMAT_INVALID");
-            assertThat(skipped.message()).isEqualTo("송장번호 형식이 올바르지 않습니다. 다시 확인해 주세요.");
+            assertThat(skipped.message()).isEqualTo("송장번호 형식이 올바르지 않아요. 다시 확인해 주세요.");
         });
         verify(deliveryGroupRepository, never()).registerInvoice(anyLong(), anyLong(), any(), anyString(), any());
         verifyNoInteractions(fulfillmentService);
@@ -154,7 +154,7 @@ class SellerOrderCommandServiceTrackerTest {
 
         assertThat(response.skipped()).singleElement().satisfies(skipped -> {
             assertThat(skipped.code()).isEqualTo("INVOICE_DUPLICATE");
-            assertThat(skipped.message()).isEqualTo("20261003-000099에 이미 등록된 번호입니다.");
+            assertThat(skipped.message()).isEqualTo("이미 등록된 송장번호예요. 20261003-000099에 같은 번호가 등록돼 있어요. 번호를 다시 확인해 주세요.");
         });
         verifyNoInteractions(tracker);
     }
@@ -173,7 +173,7 @@ class SellerOrderCommandServiceTrackerTest {
 
         assertThat(response.skipped()).singleElement().satisfies(skipped -> {
             assertThat(skipped.code()).isEqualTo("INVOICE_DUPLICATE");
-            assertThat(skipped.message()).isEqualTo("다른 주문에 이미 등록된 번호입니다.");
+            assertThat(skipped.message()).isEqualTo("이미 등록된 송장번호예요. 다른 주문에 같은 번호가 등록돼 있어요. 번호를 다시 확인해 주세요.");
         });
     }
 

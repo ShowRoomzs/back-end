@@ -47,8 +47,6 @@ public class ProductNoticeViews {
         return Arrays.stream(ProductNoticeType.values()).map(type -> new ProductNoticeDto.Form(type, type.getLabel(),
                 fields(type.getFields()), Arrays.stream(ProductNoticeExtraRule.values())
                 .filter(rule -> !type.fieldsFor(rule).equals(type.getFields()))
-                .filter(rule -> rule != ProductNoticeExtraRule.KC_REQUIRED
-                        || type == ProductNoticeType.CLOTHING || type == ProductNoticeType.SHOES)
                 .map(rule -> new ProductNoticeDto.RuleFields(rule, fields(type.fieldsFor(rule)))).toList())).toList();
     }
 

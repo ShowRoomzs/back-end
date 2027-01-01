@@ -87,6 +87,50 @@ class Delivery1229Stage4PartialShipmentIntegrationTest extends ClaimTestSupport 
     }
 
     @Test
+    @DisplayName("[0101 4-1] 주문 목록 · 상세 — 송장마다 · 보낸 상품 수 · 일부만 보내도 송장 수정 · 제외된 행의 상품 · 배송 이상 조건 = 요약 숫자")
+    void partnerOrderRows() throws Exception {
+        OrderDeliveryGroup group = partlyShipped("619000000001");
+        com.fasterxml.jackson.databind.JsonNode row = rowOf(group, "");
+        assertThat(row.get("itemCount").asInt()).isEqualTo(2);
+        assertThat(row.get("shippedItemCount").asInt()).isEqualTo(1);
+        assertThat(row.at("/shipments/0/trackingNumber").asText()).isEqualTo("619000000001");
+        orderDetail(group.getId()).andExpect(jsonPath("$.actions.canUpdateInvoice").value(true))
+                .andExpect(jsonPath("$.claims").isEmpty());
+
+        // 같은 송장을 다시 — 어느 상품이 빠졌는지 함께 온다
+        registerShipments(List.of(Map.of("deliveryGroupId", group.getId(), "carrier", "CJ", "trackingNumber", "619000000009",
+                "itemNos", List.of(1)))).andExpect(jsonPath("$.skipped[0].itemNos[0]").value(1));
+
+        OrderDeliveryGroup back = returning(shippingGroup("619000000002"));
+        long issues = json(sellerGet("/v1/seller/orders/summary")).findValue("deliveryIssue").asLong();
+        assertThat(issues).isEqualTo(1);
+        sellerGet("/v1/seller/orders?tab=ALL&deliveryIssue=true").andExpect(status().isOk())
+                .andExpect(jsonPath("$.pageInfo.totalResults").value(issues))
+                .andExpect(jsonPath("$.content[0].deliveryGroupId").value(back.getId()));
+    }
+
+    @Test
+    @DisplayName("[0101 4-1] 주문 상세 claims — 이 하위주문에 걸린 반품 · 교환과 진행 상태")
+    void partnerOrderClaims() throws Exception {
+        OrderDeliveryGroup group = deliveredGroup(creamVariant, 1);
+        Long claimId = returnClaim(group);
+        orderDetail(group.getId()).andExpect(status().isOk())
+                .andExpect(jsonPath("$.claims.length()").value(1))
+                .andExpect(jsonPath("$.claims[0].claimId").value(claimId))
+                .andExpect(jsonPath("$.claims[0].type").value("RETURN"))
+                .andExpect(jsonPath("$.claims[0].statusLabel").isNotEmpty());
+    }
+
+    private com.fasterxml.jackson.databind.JsonNode rowOf(OrderDeliveryGroup group, String query) throws Exception {
+        for (com.fasterxml.jackson.databind.JsonNode row : json(sellerGet("/v1/seller/orders?tab=ALL" + query)).get("content")) {
+            if (row.get("deliveryGroupId").asLong() == group.getId()) {
+                return row;
+            }
+        }
+        throw new AssertionError("목록에 없다: " + group.getId());
+    }
+
+    @Test
     @DisplayName("6번 — 판매 취소는 남은 상품만: 보낸 상품은 그대로 · 상품 금액만 환불(배송비 제외) · 하위주문은 배송중으로")
     void sellerCancelsOnlyUnshipped() throws Exception {
         OrderDeliveryGroup group = partlyShipped("610000000001");

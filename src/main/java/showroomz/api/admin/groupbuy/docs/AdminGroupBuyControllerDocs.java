@@ -397,9 +397,9 @@ public interface AdminGroupBuyControllerDocs {
 
                     | 코드 | 라벨 | 축 |
                     |---|---|---|
-                    | `AD_EFFECT_ASSERTION` | 표시광고법 위반 문구 — 효과 단정 | 표시광고법 |
-                    | `AD_MEDICAL_CLAIM` | 표시광고법 위반 문구 — 의료적 효능 표현 | 표시광고법 |
-                    | `AD_SUPERLATIVE` | 표시광고법 위반 문구 — 최저가·최상급 표현 | 표시광고법 |
+                    | `AD_EFFECT_ASSERTION` | 표시광고법 위반 문구 · 효과 단정 | 표시광고법 |
+                    | `AD_MEDICAL_CLAIM` | 표시광고법 위반 문구 · 의료적 효능 표현 | 표시광고법 |
+                    | `AD_SUPERLATIVE` | 표시광고법 위반 문구 · 최저가·최상급 표현 | 표시광고법 |
                     | `CONTRACT_PRODUCT_MISMATCH` | 계약과 다른 상품 구성 | 계약 불일치 |
                     | `CONTRACT_PRICE_MISMATCH` | 계약과 다른 가격 표기 | 계약 불일치 |
                     | `DISCLOSURE_DAMAGED` | 대가관계 표시 훼손 | 대가관계 |
@@ -654,7 +654,7 @@ public interface AdminGroupBuyControllerDocs {
                     | 코드 | 라벨 |
                     |---|---|
                     | `RECTIFIED` | 지적 사항이 시정 완료됨 |
-                    | `NOT_A_VIOLATION` | 사실관계 오인 — 위반에 해당하지 않음 |
+                    | `NOT_A_VIOLATION` | 사실관계 오인 · 위반에 해당하지 않음 |
                     | `NOT_BRAND_FAULT` | 책임이 브랜드에 없음 |
                     | `ETC` | 기타(직접 입력) |
 

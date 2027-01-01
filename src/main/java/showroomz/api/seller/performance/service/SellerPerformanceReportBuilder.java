@@ -322,10 +322,15 @@ final class SellerPerformanceReportBuilder {
         SellerPerformanceDto.Cost cost = detail.cost();
         long sales = f.orders().confirmedSalesAmount();
         long payout = SellerPerformanceMoney.payoutAmount(s);
-        long profit = cost.profit().value();
         long delivery = s.getConsumerDeliveryFeeAmount() + s.getReshipFeeAmount() + s.getReturnDeductionFeeAmount()
                 + s.getFreightAdjustmentAmount();
         long productCost = cost.items().stream().mapToLong(i -> i.subtotal() == null ? 0 : i.subtotal()).sum();
+        // 원가를 일부만 입력했으면 상세의 수익은 비어 있다 — 보고서는 입력한 원가로 계산하고 빠진 상품을 적는다(AA-2).
+        List<String> missing = cost.items().stream().filter(i -> i.unitCost() == null)
+                .map(SellerPerformanceDto.CostItem::productName).toList();
+        long profit = payout - f.fixedFeeAmount() - productCost - zero(cost.packagingCost()) - zero(cost.shippingCost())
+                - zero(cost.returnDisposalCost()) - zero(cost.etcCost());
+        String profitRate = percent(SellerPerformanceNumbers.pct(profit, sales));
 
         Ledger ledger = new Ledger(sales);
         ledger.start("확정 거래액", "구매확정 %s건".formatted(number(f.orders().confirmedCount())));
@@ -338,7 +343,9 @@ final class SellerPerformanceReportBuilder {
         ledger.total("정산액", payout, "정산 관리 " + s.getSettlementNumber(), "sum");
         ledger.add("원고료(고정 지급)", "원고료", -f.fixedFeeAmount(), "계약 금액 · 브랜드 직접 지급", true);
         String firstInput = ledger.nextLetter();
-        ledger.add("상품 원가", "상품 원가", -productCost, "개당 원가 × 확정 수량 %s개".formatted(number(f.orders().confirmedQuantity())), true);
+        ledger.add("상품 원가", "상품 원가", -productCost, missing.isEmpty()
+                ? "개당 원가 × 확정 수량 %s개".formatted(number(f.orders().confirmedQuantity()))
+                : "개당 원가 × 확정 수량 · 원가를 입력한 상품 %d개만".formatted(cost.items().size() - missing.size()), true);
         ledger.add("부자재비", "부자재비", -zero(cost.packagingCost()), "박스 · 완충재 · 증정품 · 인쇄물", true);
         ledger.add("배송비(실지출)", "배송비 지출", -zero(cost.shippingCost()), "실제 택배비 지출", true);
         ledger.add("반품 폐기 손실", "폐기 손실", -zero(cost.returnDisposalCost()), "재판매 불가 상품 원가", true);
@@ -348,14 +355,18 @@ final class SellerPerformanceReportBuilder {
 
         Headline headline = new Headline(profit >= 0
                 ? List.of(Span.of("원가를 빼고 "), Span.accent(number(profit) + "원"), Span.of("이 남았어요 · 수익률 "),
-                Span.accent(percent(cost.profitRate().value())))
+                Span.accent(profitRate))
                 : List.of(Span.of("원가를 빼면 "), Span.accent(number(-profit) + "원"), Span.of(" 손실이에요 · 수익률 "),
-                Span.accent(percent(cost.profitRate().value()))));
+                Span.accent(profitRate)));
+        List<String> notes = new ArrayList<>();
+        if (!missing.isEmpty()) {
+            notes.add("원가를 입력하지 않은 상품(%s)의 원가는 빠져 있어 실제 수익은 이보다 적을 수 있음".formatted(String.join(" · ", missing)));
+        }
+        notes.add("%s ~ %s는 브랜드가 성과 관리에 직접 입력한 값 · 인플루언서와 SHOWROOMZ 운영팀에는 공개되지 않음".formatted(firstInput, lastInput));
         Table table = new Table(List.of(new Column("항목", "l", "30%"), new Column("금액(원)", "r", "18%"),
                 new Column("거래액 대비", "r", "14%"), new Column("산출 근거", "l", null)), ledger.rows);
         return new Section(no.next(), "수익성", "내부용 · 받을 때 「원가 · 수익 포함」을 고른 경우에만 들어가는 쪽",
-                List.of(headline, new Chart(ReportCharts.waterfall(ledger.steps), List.of()), table, new Notes(List.of(
-                        "%s ~ %s는 브랜드가 성과 관리에 직접 입력한 값 · 인플루언서와 SHOWROOMZ 운영팀에는 공개되지 않음".formatted(firstInput, lastInput)))));
+                List.of(headline, new Chart(ReportCharts.waterfall(ledger.steps), List.of()), table, new Notes(notes)));
     }
 
     /** 수익성 표 · 폭포를 한 번에 쌓는다 — 글자(A · B …)는 실제로 들어간 줄에만 붙고 합계 산식도 그 글자로 쓴다. */

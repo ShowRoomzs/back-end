@@ -42,7 +42,7 @@ public class SecurityConfig {
     private final SellerImageUploadAuthorization sellerImageUploadAuthorization;
     
     private static final String[] AUTH_WHITELIST = {
-            "/", "/error", "/test/**",  // 기본
+            "/", "/error",  // 기본
             "/v1/webhooks/portone",     // 포트원 웹훅 — 서명 검증이 인증을 대신한다(결제 계획서 5-7 · 6-3)
             "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**", "/api-docs/**", // Swagger
 
@@ -158,6 +158,8 @@ public class SecurityConfig {
 
                 // ADMIN 전용
                 .requestMatchers("/v1/admin/**").hasAnyAuthority(RoleType.ADMIN.getCode())
+                // 테스트용 상태 강제 전이 — 운영에도 함께 떠 있어 관리자만 부를 수 있다.
+                .requestMatchers("/test/**").hasAnyAuthority(RoleType.ADMIN.getCode())
 
                 // SELLER auth - logout, withdraw는 ADMIN과 SELLER, CREATOR 모두 접근 가능
                 .requestMatchers("/v1/seller/auth/logout", "/v1/seller/auth/withdraw")

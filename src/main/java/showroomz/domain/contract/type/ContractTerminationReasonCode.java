@@ -10,9 +10,9 @@ import lombok.RequiredArgsConstructor;
 @Getter
 @RequiredArgsConstructor
 public enum ContractTerminationReasonCode {
-    TERMINATE_CANNOT_PROCEED("당사자 요청 — 공구 진행 불가"),
-    TERMINATE_RENEGOTIATION("당사자 요청 — 조건 다시 협의"),
-    TERMINATE_CONTENT_ERROR("계약 내용 오류 — 성립 후 발견"),
+    TERMINATE_CANNOT_PROCEED("당사자 요청 · 공구 진행 불가"),
+    TERMINATE_RENEGOTIATION("당사자 요청 · 조건 다시 협의"),
+    TERMINATE_CONTENT_ERROR("계약 내용 오류 · 성립 후 발견"),
     TERMINATE_OTHER("기타(직접 입력)");
 
     private final String label;

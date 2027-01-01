@@ -83,9 +83,12 @@ public final class UserClaimPresenter {
             // 교환 사유 번복(1021 설계서 4-4) — 반려가 아니라 소비자 귀책으로 바로잡혀 결제를 기다린다. 청구는 번복 때 바로 열린다.
             LocalDate due = rejectCharge == null || rejectCharge.getDueAt() == null || claim.isDeadlinePaused() ? null
                     : notPassed(KstDates.toKstDate(rejectCharge.getDueAt()), today);
-            return new View(UserClaimPhase.OVERTURN_PAYMENT_PENDING, type + " 사유 변경", "재발송 배송비 · 착불 운임 결제 필요",
+            // 고정 금액 주문은 착불 운임을 따로 받지 않는다 — 교환 배송비 한 줄이다.
+            String need = ClaimFeePolicy.isFixedFee(claim.getCollection().getDeliveryGroup()) ? "교환 배송비 결제 필요"
+                    : "재발송 배송비 · 착불 운임 결제 필요";
+            return new View(UserClaimPhase.OVERTURN_PAYMENT_PENDING, type + " 사유 변경", need,
                     true, "사유 변경 · 결제 필요",
-                    new Todo(TodoType.PAY_RESHIP_FEE, withDue("재발송 배송비 · 착불 운임 결제 필요", due), due));
+                    new Todo(TodoType.PAY_RESHIP_FEE, withDue(need, due), due));
         }
         if (claim.getCollection().getFinalizedAt() == null) {
             return view(UserClaimPhase.REJECTED_WAITING, type + " 반려", "함께 보낸 상품을 검수하고 있어요", "검수 반려");
