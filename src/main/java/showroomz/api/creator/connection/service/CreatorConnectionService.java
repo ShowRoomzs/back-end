@@ -66,7 +66,7 @@ public class CreatorConnectionService {
     public void accept(String creatorEmail, Long connectionId) {
         Creator creator = getMyCreator(creatorEmail);
         Long requestId = connectionRequestService.findPendingRequestId(creator, connectionId);
-        connectionRequestService.accept(creator, requestId, false, java.time.LocalDateTime.now());
+        connectionRequestService.accept(creator, requestId, false, null, java.time.LocalDateTime.now());
     }
 
     /** 옛 거절 경로(7-6 별칭 — 쌍 id). */

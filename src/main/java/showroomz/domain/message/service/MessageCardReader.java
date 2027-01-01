@@ -6,6 +6,8 @@ import showroomz.domain.inquiry.entity.InquiryBrandCheck;
 import showroomz.domain.inquiry.repository.InquiryBrandCheckRepository;
 import showroomz.domain.inquiry.type.InquiryBrandCheckCloseReason;
 import showroomz.domain.inquiry.type.InquiryBrandCheckState;
+import showroomz.domain.proposal.service.ProposalCards;
+import showroomz.domain.proposal.service.ProposalSnapshotContent;
 import showroomz.domain.proposal.type.ProposalSaleMethod;
 import showroomz.domain.proposal.service.ProposalSnapshotFactory;
 import showroomz.domain.proposal.repository.ProposalSnapshotRepository;
@@ -162,7 +164,8 @@ public class MessageCardReader {
      */
     public record ProposalCardState(Long sendId, ProposalSendStatus status, LocalDateTime replyDeadlineAt,
                                     LocalDateTime respondedAt, boolean canRespond, boolean canCancel,
-                                    boolean canCreateContract, boolean replyUntilClosed) {
+                                    boolean canCreateContract, boolean replyUntilClosed, Long snapshotId,
+                                    LocalDateTime contentModifiedAt) {
 
         public static ProposalCardState of(ProposalSend send, boolean contractable, LocalDateTime now) {
             if (send == null) {
@@ -171,7 +174,7 @@ public class MessageCardReader {
             ProposalSendStatus status = send.displayStatus(now);
             return new ProposalCardState(send.getId(), status, send.getReplyDeadlineAt(), send.getRespondedAt(),
                     status == ProposalSendStatus.PENDING, status.isWaiting(), status == ProposalSendStatus.ACCEPTED && contractable,
-                    send.isReplyUntilClosed());
+                    send.isReplyUntilClosed(), send.getSnapshotId(), send.getContentModifiedAt());
         }
     }
 
@@ -232,7 +235,7 @@ public class MessageCardReader {
         }
         LocalDateTime now = LocalDateTime.now();
         Map<Long, GroupBuyCardState> groupBuyStates = groupBuyStates(cards);
-        Map<Long, String> legacyNames = legacyProposalNames(cards, sendsById, sendsByRequestId);
+        Map<Long, ProposalSnapshotContent> contents = proposalContents(cards, sendsById, sendsByRequestId);
         List<Long> checkIds = refIds(cards, MessageRefType.INQUIRY_BRAND_CHECK);
         Map<Long, InquiryBrandCheck> checks = checkIds.isEmpty() ? Map.of() : inquiryBrandCheckRepository.findAllById(checkIds).stream()
                 .collect(Collectors.toMap(InquiryBrandCheck::getId, Function.identity()));
@@ -249,9 +252,9 @@ public class MessageCardReader {
             if (type != null && type.isSettlementAdjustment()) {
                 view = toAdjustmentView(card, proposals, adjustments);
             } else if (type != null && type.isProposal()) {
-                view = toProposalView(card, sendsById.get(card.getRefId()), legacyNames, now);
+                view = toProposalView(card, sendsById.get(card.getRefId()), contents, now);
             } else if (type == MessageCardType.CONNECTION_REQUEST_ACCEPTED) {
-                view = toConnectionRequestView(card, sendsByRequestId.get(card.getRefId()), legacyNames, now);
+                view = toConnectionRequestView(card, sendsByRequestId.get(card.getRefId()), contents, now);
             } else {
                 view = toView(card, resends.get(card.getRefId()));
                 if (type == MessageCardType.CONTRACT_CLOSE_CONSENT_REQUEST && view.notice() != null
@@ -358,22 +361,23 @@ public class MessageCardReader {
      * 연결 요청 수락 첫 카드(61 설계서 5-6) — 요청 메시지 · 첨부 · 붙은 제안서 요약은 스냅샷에서, 붙은 제안서의 상태 줄은 보낸 건 행에서.
      * 요청은 이미 수락으로 끝나 바뀌지 않는다.
      */
-    private static CardView toConnectionRequestView(Message card, ProposalSend attached, Map<Long, String> legacyNames,
+    private static CardView toConnectionRequestView(Message card, ProposalSend attached, Map<Long, ProposalSnapshotContent> contents,
                                                     LocalDateTime now) {
         MessageCardPayload p = MessageCardPayload.parse(card.getCardPayload());
         MessageCardType type = card.getCardType();
         MessageCardPayload.ConnectionRequestCard request = p.connectionRequest();
-        MessageCardPayload.ProposalSendCard proposal = named(request == null ? null : request.proposal(), attached, legacyNames);
+        MessageCardPayload.ProposalSendCard proposal = current(request == null ? null : request.proposal(), attached, contents, true);
         return new CardView(type, type.getTitle(), MessageCardTone.NEUTRAL,
                 null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
                 request, proposal, ProposalCardState.of(attached, contractable(proposal), now));
     }
 
     /** 제안서 카드 · 회색 한 줄 — 상태는 제안서 카드(PROPOSAL_SENT)에만 붙인다. 기다리는 중이면 WARNING. */
-    private static CardView toProposalView(Message card, ProposalSend send, Map<Long, String> legacyNames, LocalDateTime now) {
+    private static CardView toProposalView(Message card, ProposalSend send, Map<Long, ProposalSnapshotContent> contents,
+                                           LocalDateTime now) {
         MessageCardPayload p = MessageCardPayload.parse(card.getCardPayload());
         MessageCardType type = card.getCardType();
-        MessageCardPayload.ProposalSendCard proposal = named(p.proposalSend(), send, legacyNames);
+        MessageCardPayload.ProposalSendCard proposal = current(p.proposalSend(), send, contents, type == MessageCardType.PROPOSAL_SENT);
         ProposalCardState state = type == MessageCardType.PROPOSAL_SENT ? ProposalCardState.of(send, contractable(proposal), now) : null;
         MessageCardTone tone = state != null && state.status() == ProposalSendStatus.PENDING
                 ? MessageCardTone.WARNING : MessageCardTone.NEUTRAL;
@@ -383,9 +387,10 @@ public class MessageCardReader {
     }
 
     /**
-     * 1230 이전 카드에는 제안서 이름이 없다(브랜드가 적은 제목이 박혀 있다) — 제목은 내보내지 않고 사본의 상품으로 만든 이름을 쓴다.
+     * 건의 지금 사본 — 카드에 박힌 요약을 그대로 쓸 수 없는 건만 읽는다: 1230 이전 카드(이름 없이 브랜드가 적은 제목이 박혀 있다) ·
+     * 보낸 뒤 브랜드가 고친 건(71 계획 3-10).
      */
-    private Map<Long, String> legacyProposalNames(List<Message> cards, Map<Long, ProposalSend> sendsById,
+    private Map<Long, ProposalSnapshotContent> proposalContents(List<Message> cards, Map<Long, ProposalSend> sendsById,
                                                   Map<Long, ProposalSend> sendsByRequestId) {
         Map<Long, Long> snapshotIds = new HashMap<>();
         for (Message card : cards) {
@@ -398,24 +403,34 @@ public class MessageCardReader {
             MessageCardPayload.ProposalSendCard proposal = !request ? p.proposalSend()
                     : p.connectionRequest() == null ? null : p.connectionRequest().proposal();
             ProposalSend send = (request ? sendsByRequestId : sendsById).get(card.getRefId());
-            if (proposal != null && proposal.name() == null && send != null) {
+            if (proposal != null && send != null && (proposal.name() == null || send.getContentModifiedAt() != null)) {
                 snapshotIds.put(send.getId(), send.getSnapshotId());
             }
         }
         if (snapshotIds.isEmpty()) {
             return Map.of();
         }
-        Map<Long, String> names = proposalSnapshotRepository.findAllById(snapshotIds.values().stream().distinct().toList()).stream()
-                .collect(Collectors.toMap(ProposalSnapshot::getId, s -> ProposalSnapshotFactory.read(s).name()));
-        Map<Long, String> bySend = new HashMap<>();
-        snapshotIds.forEach((sendId, snapshotId) -> bySend.put(sendId, names.get(snapshotId)));
+        Map<Long, ProposalSnapshotContent> bySnapshot = proposalSnapshotRepository.findAllById(snapshotIds.values().stream().distinct().toList()).stream()
+                .collect(Collectors.toMap(ProposalSnapshot::getId, ProposalSnapshotFactory::read));
+        Map<Long, ProposalSnapshotContent> bySend = new HashMap<>();
+        snapshotIds.forEach((sendId, snapshotId) -> bySend.put(sendId, bySnapshot.get(snapshotId)));
         return bySend;
     }
 
-    private static MessageCardPayload.ProposalSendCard named(MessageCardPayload.ProposalSendCard card, ProposalSend send,
-                                                             Map<Long, String> legacyNames) {
-        return card == null || card.name() != null || send == null ? card
-                : new MessageCardPayload.ProposalSendCard(card.sendId(), card.proposalId(), legacyNames.get(send.getId()),
+    /**
+     * 카드의 요약 — 제안서 카드({@code summary})는 보낸 뒤 고쳤으면 지금 내용을 보여 준다(상세와 같아야 한다). 회색 한 줄은 그때 내용이고
+     * 이름이 없는 옛 카드만 채운다.
+     */
+    private static MessageCardPayload.ProposalSendCard current(MessageCardPayload.ProposalSendCard card, ProposalSend send,
+                                                               Map<Long, ProposalSnapshotContent> contents, boolean summary) {
+        ProposalSnapshotContent content = card == null || send == null ? null : contents.get(send.getId());
+        if (content == null) {
+            return card;
+        }
+        if (summary && send.getContentModifiedAt() != null) {
+            return ProposalCards.card(send, content, card.responderName());
+        }
+        return card.name() != null ? card : new MessageCardPayload.ProposalSendCard(card.sendId(), card.proposalId(), content.name(),
                 card.productCount(), card.periodText(), card.saleMethod(), card.replyDeadlineAt(), card.responderName(),
                 card.brandName());
     }

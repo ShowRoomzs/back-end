@@ -25,19 +25,18 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class Delivery1230Stage3IntegrationTest extends ProposalLinkTestSupport {
 
     @Test
-    @DisplayName("고친 뒤 다시 복사하면 코드는 그대로 내용만 바뀐다 · 고치기만 해서는 링크 내용이 바뀌지 않는다")
+    @DisplayName("고치면 링크 내용도 바로 바뀐다(1231 AK-120) · 다시 복사해도 코드는 그대로")
     void copyKeepsCode() throws Exception {
         long proposalId = createProposal("봄 공구");
         String code = copyCode(proposalId);
         Map<String, Object> edit = form("봄 공구");
         edit.put("version", detail(proposalId).get("version").asLong());
-        edit.put("items", List.of(Map.of("productId", cream.getProductId(), "groupBuyPrice", 20000, "rewardRate", 10.0)));
+        edit.put("items", List.of(item(cream, 20000, 2000, null)));
         putJson(PROPOSALS + "/" + proposalId, brandToken, edit).andExpect(status().isOk());
 
-        open(code, null).andExpect(jsonPath("$.proposalName").value(NAME));
-        assertThat(copyCode(proposalId)).isEqualTo(code);
         open(code, null).andExpect(jsonPath("$.proposalName").value("수분 크림 60ml 공구 제안"))
                 .andExpect(jsonPath("$.proposal.items[0].groupBuyPrice").value(20000));
+        assertThat(copyCode(proposalId)).isEqualTo(code);
     }
 
     @Test
@@ -46,7 +45,7 @@ class Delivery1230Stage3IntegrationTest extends ProposalLinkTestSupport {
         long proposalId = createProposal("봄 공구");
         String code = copyCode(proposalId);
         jdbc.update("UPDATE proposal_invite_link SET reply_deadline_at = ?", LocalDateTime.now().minusMinutes(1));
-        open(code, null).andExpect(jsonPath("$.state").value("CLOSED"));
+        open(code, null).andExpect(jsonPath("$.state").value("CLOSED")).andExpect(jsonPath("$.deadlinePassed").value(true));
         decline(code, null).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("PROPOSAL_INVITE_CLOSED"));
         claim(code, creator.getUser()).andExpect(jsonPath("$.outcome").value("CLOSED"));
         assertThat(copyCode(proposalId)).isEqualTo(code);

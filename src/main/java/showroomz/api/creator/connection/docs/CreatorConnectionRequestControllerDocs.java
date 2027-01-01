@@ -36,6 +36,7 @@ public interface CreatorConnectionRequestControllerDocs {
     @Operation(summary = "요청 수락(S12b ~ S12d)",
             description = "연결되고 스레드가 열린다(첫 카드 「연결 요청 수락」). 기본은 연결만 — `acceptProposal=true` 면 붙어 온 제안서도 함께 수락한다.\n\n"
                     + "- 회신 기한 지남 → 409 `CONNECTION_REQUEST_EXPIRED` · 이미 처리됨 → 409 `CONNECTION_REQUEST_NOT_PENDING` · 취소됨 → 410\n"
+                    + "- 함께 수락하는데 `snapshotId` 가 지금 제안서와 다름 → 409 `PROPOSAL_CONTENT_CHANGED`(새로 불러와 보여 준다)\n"
                     + "- 정지 · 탈퇴 심사 중 → 409 · 상대 브랜드 정지 → 409 `BRAND_COUNTERPARTY_SUSPENDED`\n\n**권한:** CREATOR")
     ResponseEntity<ConnectionRequestAcceptResponse> accept(Long requestId, ConnectionRequestAcceptRequest request);
 

@@ -28,7 +28,7 @@ import java.util.List;
 public interface SellerProposalControllerDocs {
 
     @Operation(summary = "내 제안서 목록(P1)",
-            description = "살아 있는 제안서 전부(≤ 10) · 최근 고친 순. 줄마다 상품 썸네일 앞 3개 · 상품 수 · 수락 / 거절 인원(링크에서 답한 사람 포함) · `sendability`"
+            description = "살아 있는 제안서 전부(≤ 10) · 최근 고친 순. 줄마다 상품 썸네일 앞 3개 · 상품 수 · 수락 / 거절 인원(수락은 링크에서 연락처로 수락한 사람 포함) · `sendability`"
                     + "(OK 가 아니면 고칠 상품이 있다).\n\n**권한:** SELLER")
     ResponseEntity<ProposalListResponse> list();
 
@@ -40,8 +40,11 @@ public interface SellerProposalControllerDocs {
     @Operation(summary = "제안서 만들기(P2 저장)",
             description = "검증 실패는 400 `PROPOSAL_VALIDATION_FAILED` + `violations[{field, code, message}]` 로 한 번에 돌려준다(「고칠 곳이 N개」). "
                     + "비고에 연락처 · 링크가 있으면 400 `PROPOSAL_NOTE_CONTACT_NOT_ALLOWED`.\n\n"
-                    + "필수: 제목 · 담당자 · 상품 · 희망 공구 기간(`periodText`) · 판매 방식 · 샘플 제공. 브랜드 소개는 이 제안서에만 쓰고 프로필은 바뀌지 않는다. "
-                    + "진행 일정 · 콘텐츠 가이드 · 특장점은 받지 않는다(와도 무시).\n\n"
+                    + "필수: 제목 · 담당자 · 상품(옵션마다 1개당 리워드) · 희망 공구 기간(`periodText`) · 판매 방식 · 샘플 제공. 브랜드 소개는 이 제안서에만 쓰고 프로필은 바뀌지 않는다. "
+                    + "진행 일정 · 콘텐츠 가이드 · 특장점 · 리워드율은 받지 않는다(와도 무시).\n\n"
+                    + "`items[].options[]` 에는 상품의 지금 옵션을 모두 보낸다(옵션이 없는 상품도 `products[].variants` 의 한 줄). 리워드 오류 코드: "
+                    + "`REWARD_REQUIRED`(비었거나 0) · `REWARD_UNIT`(10원 단위 아님) · `REWARD_OUT_OF_RANGE`(옵션 판매가의 90% 초과). 칸은 "
+                    + "`items[0].options[1].unitReward`, 작성하는 사이 생겨 보내지 않은 옵션은 `items[0].options`.\n\n"
                     + "살아 있는 제안서가 10개면 409 `PROPOSAL_LIMIT_EXCEEDED`.\n\n**권한:** SELLER")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "저장 — `{proposalId, version}`"),
@@ -51,13 +54,14 @@ public interface SellerProposalControllerDocs {
     ResponseEntity<ProposalSaveResponse> create(ProposalForm form);
 
     @Operation(summary = "제안서 상세(P4)",
-            description = "원본(폼 모양) · 담은 상품의 지금 값 · 브랜드 · 배송 · `sendability` · 수락 / 거절 · 보낸 사람 앞 5명 + 전체 수 · 공용 링크 상태와 숫자(열람 · 가입 신청 · 거절).\n\n**권한:** SELLER")
+            description = "원본(폼 모양) · 담은 상품의 지금 값 · 브랜드 · 배송 · `sendability` · 수락 / 거절 · 보낸 사람 앞 5명 + 전체 수 · 공용 링크 상태와 숫자(열람 · 가입 신청 · 거절) · 저장 전 확인 창에 쓸 `waitingCount` · `hasOpenPublicLink`.\n\n**권한:** SELLER")
     @ApiResponses({@ApiResponse(responseCode = "404", description = "`PROPOSAL_NOT_FOUND`")})
     ResponseEntity<ProposalDetailResponse> detail(Long proposalId);
 
     @Operation(summary = "제안서 고치기(P4 저장)",
-            description = "`version` 필수 — 읽은 뒤 다른 곳에서 고쳤으면 409 `PROPOSAL_VERSION_CONFLICT`. 이미 보낸 건은 보낸 때 사본이라 바뀌지 않는다. "
-                    + "공용 링크의 내용은 다시 복사한 때 바뀐다.\n\n**권한:** SELLER")
+            description = "`version` 필수 — 읽은 뒤 다른 곳에서 고쳤으면 409 `PROPOSAL_VERSION_CONFLICT`. "
+                    + "저장하면 **공용 링크와 답을 기다리는 사람이 받은 내용도 바뀐다**(제목 · 회신 기한만 고쳤으면 바뀌지 않는다). 기다리는 사람에게는 알림이 "
+                    + "가고 스레드에 회색 한 줄이 남는다(건마다 하루 하나). 이미 답한 사람 · 끝난 건의 내용과 정해진 회신 기한은 그대로다.\n\n**권한:** SELLER")
     @ApiResponses({
             @ApiResponse(responseCode = "400", description = "`PROPOSAL_VALIDATION_FAILED`"),
             @ApiResponse(responseCode = "409", description = "`PROPOSAL_VERSION_CONFLICT`")
@@ -78,7 +82,7 @@ public interface SellerProposalControllerDocs {
 
     @Operation(summary = "보낸 사람(P4a)",
             description = "가입한 인플루언서와 링크에서 연락처를 남긴 사람(`recipient.type=CONTACT` · `contactId`) · 사람마다 최신 건 한 줄 · 최근 보낸 순 · 페이지 없음. `tab` = ALL · WAITING(기다리는 중) · ACCEPTED · REJECTED · "
-                    + "ENDED(기한 지남 · 취소함). `keyword` 는 이름 부분 일치. 링크에서 거절한 사람은 `anonymousDeclineCount` 로만.\n\n**권한:** SELLER")
+                    + "ENDED(기한 지남 · 취소함). `keyword` 는 이름 · 쇼룸 아이디 · 연락처의 휴대폰 번호 부분 일치(하이픈은 있어도 된다). 연락처를 남긴 사람은 `contact` 에 번호 · 인스타그램 아이디 · 보관 기한이 있다. 링크에서 이름 없이 거절한 사람은 없다(상세의 `publicLink.declinedCount`).\n\n**권한:** SELLER")
     ResponseEntity<ProposalRecipientListResponse> recipients(Long proposalId, ProposalRecipientTab tab, String keyword);
 
     @Operation(summary = "스레드로 보내기(P3i · A16)",
@@ -112,6 +116,7 @@ public interface SellerProposalControllerDocs {
 
     @Operation(summary = "공용 링크 새로 만들기(68 계획 · AK-52)",
             description = "닫은 뒤 새 코드의 공용 링크를 만든다. 닫은 링크는 다시 열리지 않는다. 열린 링크가 있으면 그 링크를 돌려준다. "
+                    + "회신 기한은 처음 복사할 때(`POST .../invites`) 정해져 그때까지 `replyDeadlineAt` 은 null 이다. "
                     + "보내기 판정은 링크 복사와 같다.\n\n**권한:** SELLER")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "새 링크"),

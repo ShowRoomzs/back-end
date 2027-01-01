@@ -90,7 +90,7 @@ public class ProposalInvitePageService {
                                 .map(ProductImage::getUrl))
                 .filter(url -> url != null && !url.isBlank()).distinct().toList();
         return new ProposalInviteProductResponse(productId, r.market().getMarketName(), item.name(), images, item.regularPrice(),
-                item.groupBuyPrice(), item.discountRate(), item.rewardRate(), item.unitReward(), item.introduction(),
+                item.groupBuyPrice(), item.discountRate(), item.unitRewardMin(), item.unitRewardMax(), item.introduction(),
                 item.options() == null ? List.of() : item.options().stream()
                         .map(o -> new ProposalInviteProductResponse.Option(o.name(), o.groupBuyPrice(), o.unitReward())).toList(),
                 product.getDescription(), noticeViews.items(product));

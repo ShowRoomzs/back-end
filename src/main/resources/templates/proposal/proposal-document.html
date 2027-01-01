@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- 61 설계서 8-1 — 견본 v0.18(SHOWROOMZ_공구제안서_PDF샘플_v0_18.html · 1230). 꼬리말은 렌더러가 그린다. -->
+<!-- 61 설계서 8-1 — 견본 v0.21(SHOWROOMZ_공구제안서_PDF샘플_v0_21.html · 1231). 꼬리말은 렌더러가 그린다. -->
 <html lang="ko" xmlns:th="http://www.thymeleaf.org"><head><meta charset="utf-8"/><title th:text="${d.title()}">제안서</title><style>
 
 @page{size:A4}
@@ -35,7 +35,7 @@ h2.first{margin-top:0}
 h2 i{width:18px;height:18px;border-radius:4px;background:#3B5BDB;color:#fff;font-style:normal;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center}
 /* 항목 | 내용 표 */
 .kv{width:100%;border-collapse:collapse;table-layout:fixed;border-top:1.5px solid #3B5BDB}
-.kv th{width:104px;background:#EEF1FC;color:#2E48B0;font-size:11.5px;font-weight:600;text-align:left;padding:4.5px 12px;border-bottom:1px solid #DCE2F8;vertical-align:middle}
+.kv th{width:122px;white-space:nowrap;background:#EEF1FC;color:#2E48B0;font-size:11.5px;font-weight:600;text-align:left;padding:4.5px 12px;border-bottom:1px solid #DCE2F8;vertical-align:middle}
 .kv td{padding:4.5px 12px;font-size:12px;font-weight:500;border-bottom:1px solid #E4E5E9;vertical-align:middle;line-height:1.55}
 .kv td b{font-weight:700}
 .kv td b.ac{color:#2E48B0}
@@ -50,8 +50,6 @@ h2 i{width:18px;height:18px;border-radius:4px;background:#3B5BDB;color:#fff;font
 .pt .l{text-align:left}
 .pt td.l b{font-weight:600}
 .pt td.l .op{display:block;font-size:11px;font-weight:400;color:#4A4E57;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pt td.g{position:relative}.pt td.g sup{position:absolute;right:2px;top:50%;margin-top:-9px;font-size:10px;line-height:1}
-.pnote{font-size:10.5px;color:#4A4E57;margin:3px 0 3px}
 .pt td.s{color:#4A4E57;text-decoration:line-through;text-decoration-color:#9A9DA5}
 .pt td.g{font-weight:700;color:#2E48B0}
 .exl{display:flex;justify-content:space-between;align-items:center;background:#3B5BDB;color:#fff;padding:5px 12px;font-size:12px}
@@ -109,7 +107,7 @@ h2 i{width:22px;height:17px;border-radius:0;background:#1A1B1F;font-size:10px;le
 .ans{border:none;border-bottom:1px solid #D5D9E2;border-radius:0;padding:12px 0}
 
 .hd img.logo{width:34px;height:34px;border-radius:50%;object-fit:cover;border:1px solid #D5D9E2}
-.pm col.im{width:58px}
+.pm col.im{width:66px}
 .pm tbody{break-inside:avoid}
 .pm .im{padding:5px 0;text-align:left;vertical-align:top}
 .pm .im i,.pm .im img{width:42px;height:42px;border-radius:8px}
@@ -118,6 +116,10 @@ h2 i{width:22px;height:17px;border-radius:0;background:#1A1B1F;font-size:10px;le
 .pm th.l,.pm td.l{padding-left:0}
 .pm tbody tr.a td{border-bottom:none;padding-top:5px;padding-bottom:0}
 .pm tbody tr.a td.im,.pm tr.b td,.pm tbody tr.one td{border-bottom:1px solid #EEF0F4;padding-bottom:4px}
+.pm tr.o td{border:0;padding-top:2px;padding-bottom:2px;font-size:11.5px}
+.pm tr.o td.l{color:#4A4E57}
+.pm tr.o.last td{border-bottom:1px solid #EEF0F4;padding-bottom:4px}
+.pm .on{font-size:11px;font-weight:400;color:#4A4E57;margin-left:4px}
 .pm tr.b td{padding-top:2px;text-align:left}
 .pm tr.b .op{display:block;font-size:11px;color:#4A4E57}
 .pm tr.b p.ds{margin:3px 0 0;white-space:pre-line;font-size:11.5px;line-height:1.6;color:#2A2C31}
@@ -134,15 +136,15 @@ h2{margin-top:15px}
 <p class="hi" th:if="${d.message() != null}" th:text="${d.message()}"></p>
 <th:block th:each="sec : ${d.sections()}">
 <h2><i th:text="${sec.number()}">01</i><span th:text="${sec.title()}"></span></h2>
-<table class="kv" th:if="${sec.kind() == 'KV'}"><tr th:each="r : ${sec.kv()}"><th th:text="${r.label()}"></th><td><b th:if="${r.accent()}" class="ac" th:text="${r.value()}"></b><th:block th:unless="${r.accent()}" th:text="${r.value()}"></th:block><span class="sub" th:if="${r.sub() != null}" th:text="${r.sub()}"></span></td></tr></table>
+<table class="kv" th:if="${sec.kind() == 'KV'}"><tr th:each="r : ${sec.kv()}"><th th:text="${r.label()}"></th><td><b th:if="${r.accent()}" class="ac" th:text="${r.value()}"></b><b th:if="${r.strong()}" th:text="${r.value()}"></b><th:block th:unless="${r.accent() or r.strong()}" th:text="${r.value()}"></th:block><span class="sub" th:if="${r.sub() != null}" th:text="${r.sub()}"></span></td></tr></table>
 <th:block th:if="${sec.kind() == 'PRICES'}">
-<table class="pt pm"><colgroup><col class="im"/><col/><col style="width:11%"/><col style="width:12%"/><col style="width:9%"/><col style="width:11%"/><col style="width:16%"/></colgroup>
-<thead><tr><th class="l" colspan="2">상품</th><th>정가</th><th>공구가</th><th>할인</th><th>리워드율</th><th>1개당 리워드</th></tr></thead>
-<tbody th:each="p : ${sec.prices()}" th:with="more=${p.options() != null or p.introduction() != null}">
-<tr th:class="${more ? 'a' : 'a one'}"><td class="im" th:attr="rowspan=${more ? 2 : 1}"><img th:if="${p.image() != null}" th:src="${p.image()}" alt=""/><i th:if="${p.image() == null}">상품<br/>이미지</i></td><td class="l"><b th:text="${p.name()}"></b></td><td class="s" th:text="${p.regular()}"></td><td class="g"><th:block th:text="${p.groupBuy()}"></th:block><sup th:if="${p.star()}">*</sup></td><td th:text="${p.discount()}"></td><td th:text="${p.rewardRate()}"></td><td class="g" th:text="${p.unitReward()}"></td></tr>
-<tr class="b" th:if="${more}"><td class="l" colspan="6"><span class="op" th:if="${p.options() != null}" th:text="${p.options()}"></span><p class="ds" th:if="${p.introduction() != null}" th:text="${p.introduction()}"></p></td></tr>
+<table class="pt pm"><colgroup><col class="im"/><col/><col style="width:11%"/><col style="width:12%"/><col style="width:10%"/><col style="width:17%"/></colgroup>
+<thead><tr><th class="l" colspan="2">상품</th><th>정가</th><th>공구가</th><th>할인</th><th>1개당 리워드</th></tr></thead>
+<tbody th:each="p : ${sec.prices()}">
+<tr th:class="${p.rowspan() > 1 ? 'a' : 'a one'}"><td class="im" th:attr="rowspan=${p.rowspan()}"><img th:if="${p.image() != null}" th:src="${p.image()}" alt=""/><i th:if="${p.image() == null}">상품<br/>이미지</i></td><td class="l"><b th:text="${p.name()}"></b><span class="on" th:if="${p.optionName() != null}" th:text="${p.optionName()}"></span></td><td class="s" th:text="${p.regular()}"></td><td class="g" th:text="${p.groupBuy()}"></td><td th:text="${p.discount()}"></td><td class="g" th:text="${p.unitReward()}"></td></tr>
+<tr th:each="o, st : ${p.more()}" th:class="${st.last and !p.hasFoot() ? 'o last' : 'o'}"><td class="l" th:text="${o.name()}"></td><td></td><td th:text="${o.groupBuy()}"></td><td></td><td class="g" th:text="${o.unitReward()}"></td></tr>
+<tr class="b" th:if="${p.hasFoot()}"><td class="l" colspan="5"><span class="op" th:if="${p.composition() != null}" th:text="${p.composition()}"></span><p class="ds" th:if="${p.introduction() != null}" th:text="${p.introduction()}"></p></td></tr>
 </tbody></table>
-<p class="pnote" th:if="${sec.priceStar()}">* 옵션마다 가격이 달라요. 표의 공구가는 기본 옵션 기준이에요.</p>
 <table class="kv" th:if="${!sec.kvAfter().isEmpty()}"><tr th:each="r : ${sec.kvAfter()}"><th th:text="${r.label()}"></th><td th:text="${r.value()}"></td></tr></table>
 </th:block>
 <div class="bigo" th:if="${sec.kind() == 'NOTE'}" th:text="${sec.note()}"></div>

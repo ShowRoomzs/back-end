@@ -55,7 +55,7 @@ public record MessageCardResponse(
                 nullable = true)
         ProposalDetail proposal) {
 
-    @Schema(name = "ProposalCardDetail", description = "제안서 카드 — 요약은 보낸 때 사본, 상태는 지금 보낸 건에서. 회색 한 줄(수락 · 거절 · 취소)은 state 가 없다")
+    @Schema(name = "ProposalCardDetail", description = "제안서 카드 — 요약은 지금 내용(보낸 뒤 고쳤으면 고친 내용), 상태는 지금 보낸 건에서. 회색 한 줄(수락 · 거절 · 취소 · 수정 PROPOSAL_MODIFIED)은 state 가 없다")
     public record ProposalDetail(
             @Schema(example = "88") Long sendId,
             @Schema(example = "12") Long proposalId,
@@ -63,7 +63,7 @@ public record MessageCardResponse(
             @Schema(example = "3") Integer productCount,
             @Schema(description = "판매 방식 — 옛 카드는 null(쇼룸에서 판매)", nullable = true) ProposalSaleMethod saleMethod,
             @Schema(description = "희망 공구 기간 — 브랜드가 적은 글", example = "1월 12일 ~ 1월 18일 (7일)") String periodText,
-            @Schema(description = "회색 한 줄의 주어 — 수락 · 거절은 쇼룸명, 취소는 브랜드명", nullable = true) String responderName,
+            @Schema(description = "회색 한 줄의 주어 — 수락 · 거절은 쇼룸명, 취소 · 수정은 브랜드명", nullable = true) String responderName,
             @Schema(description = "상태 줄 · 버튼 — 제안서 카드 · 첫 카드에만", nullable = true) State state) {
 
         public static ProposalDetail of(MessageCardPayload.ProposalSendCard c, MessageCardReader.ProposalCardState st) {
@@ -71,7 +71,7 @@ public record MessageCardResponse(
                 return null;
             }
             State state = st == null ? null : new State(st.status(), st.replyDeadlineAt(), st.respondedAt(), st.canRespond(),
-                    st.canCancel(), st.canCreateContract(), st.replyUntilClosed());
+                    st.canCancel(), st.canCreateContract(), st.replyUntilClosed(), st.snapshotId(), st.contentModifiedAt());
             return c == null ? new ProposalDetail(st.sendId(), null, null, null, null, null, null, state)
                     : new ProposalDetail(c.sendId(), c.proposalId(), c.name(), c.productCount(), c.saleMethod(), c.periodText(), c.responderName(), state);
         }
@@ -85,7 +85,9 @@ public record MessageCardResponse(
             @Schema(description = "[스튜디오] [거절] [수락] 버튼") boolean canRespond,
             @Schema(description = "[파트너센터] 「보내기 취소」") boolean canCancel,
             @Schema(description = "[파트너센터] [이 조건으로 계약 작성] — 공구 전용 링크로 판매하는 제안은 false") boolean canCreateContract,
-            @Schema(description = "회신 기한이 「링크를 닫을 때까지」인가 — true 면 「마감 전까지」") boolean replyUntilClosed) {
+            @Schema(description = "회신 기한이 「링크를 닫을 때까지」인가 — true 면 「마감 전까지」") boolean replyUntilClosed,
+            @Schema(description = "지금 내용의 사본 번호 — 수락할 때 그대로 보낸다", example = "512") Long snapshotId,
+            @Schema(description = "보낸 뒤 브랜드가 내용을 고친 때 — 카드 오른쪽 위 「12.15 수정」. 없으면 null", nullable = true) LocalDateTime contentModifiedAt) {
     }
 
     @Schema(name = "ConnectionRequestCardDetail", description = "연결 요청 수락 첫 카드 — 「MM.DD ○○님이 연결 요청을 수락했어요」")

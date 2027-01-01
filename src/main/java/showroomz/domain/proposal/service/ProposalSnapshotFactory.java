@@ -20,7 +20,6 @@ import showroomz.domain.proposal.entity.ProposalSnapshot;
 import showroomz.domain.proposal.repository.ProposalSnapshotRepository;
 import showroomz.domain.proposal.type.ProposalSaleMethod;
 import showroomz.domain.proposal.type.ProposalSampleType;
-import showroomz.global.utils.RewardCalculator;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -30,10 +29,13 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Stream;
 
 /**
  * 사본 조립(61 설계서 3-6) — 원본 + 그때의 브랜드 · 상품 · 배송 값을 굳히고, 키 순서를 고정해 직렬화한 SHA-256 이 같으면 기존 사본을 다시 쓴다
@@ -67,12 +69,16 @@ public class ProposalSnapshotFactory {
         return read(snapshot.getContent());
     }
 
-    /** 옛 모양(1)은 지금 모양으로 옮겨 읽는다 — 읽는 쪽은 옛 칸을 알 필요가 없다. */
+    /** 옛 모양(1 · 2)은 지금 모양으로 옮겨 읽는다 — 읽는 쪽은 옛 칸을 알 필요가 없다. */
     public static ProposalSnapshotContent read(String json) {
         try {
             JsonNode node = MAPPER.readTree(json);
-            if (node.path("schemaVersion").asInt(1) < 2) {
+            int schema = node.path("schemaVersion").asInt(1);
+            if (schema < 2) {
                 upgradeFromV1((ObjectNode) node);
+            }
+            if (schema < 3) {
+                upgradeFromV2((ObjectNode) node);
             }
             return MAPPER.treeToValue(node, ProposalSnapshotContent.class);
         } catch (Exception e) {
@@ -98,7 +104,6 @@ public class ProposalSnapshotFactory {
                 ((ObjectNode) item).put("introduction", String.join("\n", features));
             }
         }
-        root.put("schemaVersion", ProposalSnapshotContent.CURRENT_SCHEMA);
         root.put("name", ProposalNames.proposalName(names));
         root.put("saleMethod", ProposalSaleMethod.SHOWROOM.name());
         root.put("replyUntilClosed", false);
@@ -109,6 +114,32 @@ public class ProposalSnapshotFactory {
                 && !ProposalSampleType.NONE.name().equals(sample.path("type").asText())) {
             sample.put("fee", 0);
         }
+    }
+
+    /**
+     * 2 → 3(71 계획 3-2) — 옛 사본에도 옵션마다 1개당 금액이 있어 그 값을 쓴다(1원 단위일 수 있다). 리워드율은 계약 가져오기가 읽도록 남긴다.
+     */
+    private static void upgradeFromV2(ObjectNode root) {
+        List<Long> all = new ArrayList<>();
+        for (JsonNode item : root.path("items")) {
+            List<Long> rewards = new ArrayList<>();
+            item.path("options").forEach(o -> {
+                if (o.hasNonNull("unitReward")) {
+                    rewards.add(o.get("unitReward").asLong());
+                }
+            });
+            if (rewards.isEmpty() && item.hasNonNull("unitReward")) {
+                rewards.add(item.get("unitReward").asLong());
+            }
+            if (!rewards.isEmpty()) {
+                ((ObjectNode) item).put("unitRewardMin", Collections.min(rewards)).put("unitRewardMax", Collections.max(rewards));
+                all.addAll(rewards);
+            }
+        }
+        if (!all.isEmpty() && root.path("conditions") instanceof ObjectNode conditions) {
+            conditions.put("unitRewardMin", Collections.min(all)).put("unitRewardMax", Collections.max(all));
+        }
+        root.put("schemaVersion", ProposalSnapshotContent.CURRENT_SCHEMA);
     }
 
     /** 「1월 12일 ~ 1월 18일 (7일)」 · 「7일」. */
@@ -127,23 +158,19 @@ public class ProposalSnapshotFactory {
 
     public static ProposalSnapshotContent assemble(Proposal p, Market market, Map<Long, Product> products) {
         List<ProposalSnapshotContent.Item> items = new ArrayList<>();
-        BigDecimal minRate = null;
-        BigDecimal maxRate = null;
         for (ProposalItem item : p.getItems()) {
             Product product = products.get(item.getProductId());
-            if (product == null) {
-                continue;
+            if (product != null) {
+                items.add(itemOf(item, product));
             }
-            BigDecimal rate = item.getRewardRate().setScale(1, RoundingMode.HALF_UP);
-            minRate = minRate == null || rate.compareTo(minRate) < 0 ? rate : minRate;
-            maxRate = maxRate == null || rate.compareTo(maxRate) > 0 ? rate : maxRate;
-            items.add(itemOf(item, product, rate));
         }
         ProposalSnapshotContent.Contact contact = new ProposalSnapshotContent.Contact(p.getContactName(), p.getContactEmail(),
                 p.isContactPhoneVisible() ? p.getContactPhone() : null);
         ProposalSnapshotContent.Brand brand = new ProposalSnapshotContent.Brand(market.getId(), market.getMarketName(),
                 market.getMarketImageUrl(), market.getBrandSiteUrl(), p.getBrandIntro(), p.getAchievements());
-        ProposalSnapshotContent.Conditions conditions = new ProposalSnapshotContent.Conditions(minRate, maxRate,
+        ProposalSnapshotContent.Conditions conditions = new ProposalSnapshotContent.Conditions(
+                min(items.stream().map(ProposalSnapshotContent.Item::unitRewardMin)),
+                max(items.stream().map(ProposalSnapshotContent.Item::unitRewardMax)),
                 p.getFixedFeeAmount(), new ProposalSnapshotContent.Period(p.getPeriodText(), p.isPeriodNegotiable()),
                 new ProposalSnapshotContent.Sample(p.getSampleType().name(), p.getSampleComposition(), p.getSampleFee()));
         ProposalSnapshotContent.Shipping shipping = new ProposalSnapshotContent.Shipping(market.getDefaultDeliveryFee(),
@@ -155,24 +182,32 @@ public class ProposalSnapshotFactory {
                 conditions, shipping, p.getNote());
     }
 
-    private static ProposalSnapshotContent.Item itemOf(ProposalItem item, Product product, BigDecimal rate) {
+    private static ProposalSnapshotContent.Item itemOf(ProposalItem item, Product product) {
         int regular = product.getRegularPrice() == null ? 0 : product.getRegularPrice();
         int groupBuy = item.getGroupBuyPrice();
         List<ProposalSnapshotContent.Option> options = new ArrayList<>();
         boolean differ = false;
-        List<ProductVariant> variants = new ArrayList<>(product.getVariants());
-        variants.sort(Comparator.comparing(ProductVariant::getVariantId, Comparator.nullsLast(Comparator.naturalOrder())));
-        for (ProductVariant v : variants) {
-            int optionRegular = v.getRegularPrice() == null ? regular : v.getRegularPrice();
+        for (ProductVariant v : ProposalItemRules.variantsOf(product)) {
+            int optionRegular = ProposalItemRules.optionRegularPrice(product, v);
             int optionPrice = optionRegular - regular;
             differ |= optionPrice != 0;
-            int optionGroupBuy = groupBuy + optionPrice;
+            Integer unitReward = item.unitRewardOf(v.getVariantId());
             options.add(new ProposalSnapshotContent.Option(v.getVariantId(), v.getName(), optionPrice, optionRegular,
-                    optionGroupBuy, RewardCalculator.calcUnitReward(optionGroupBuy, rate), Boolean.TRUE.equals(v.getIsRepresentative())));
+                    ProposalItemRules.optionSalePrice(product, v, groupBuy), unitReward == null ? null : unitReward.longValue(), Boolean.TRUE.equals(v.getIsRepresentative())));
         }
         return new ProposalSnapshotContent.Item(product.getProductId(), product.getName(), product.getThumbnailUrl(), regular,
-                groupBuy, discountRate(regular, groupBuy), rate, RewardCalculator.calcUnitReward(groupBuy, rate),
+                groupBuy, discountRate(regular, groupBuy), null,
+                min(options.stream().map(ProposalSnapshotContent.Option::unitReward)),
+                max(options.stream().map(ProposalSnapshotContent.Option::unitReward)),
                 item.getIntroduction(), options, differ);
+    }
+
+    private static Long min(Stream<Long> rewards) {
+        return rewards.filter(Objects::nonNull).min(Comparator.naturalOrder()).orElse(null);
+    }
+
+    private static Long max(Stream<Long> rewards) {
+        return rewards.filter(Objects::nonNull).max(Comparator.naturalOrder()).orElse(null);
     }
 
     /** 할인율 = ⌊(정가 − 공구가) ÷ 정가 × 100⌋(계약과 같은 내림). */

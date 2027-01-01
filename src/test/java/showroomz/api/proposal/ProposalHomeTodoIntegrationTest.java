@@ -68,7 +68,7 @@ class ProposalHomeTodoIntegrationTest extends ProposalTestSupport {
         product.setDisplayStatus(showroomz.domain.product.type.ProductDisplayStatus.DISPLAY);
         var saved = productRepository.save(product);
         showroomz.support.ContractOptions.defaultVariant(productVariantRepository, saved, 100);
-        f.put("items", List.of(Map.of("productId", saved.getProductId(), "groupBuyPrice", 24000, "rewardRate", 10.0)));
+        f.put("items", List.of(item(saved, 24000, 2400, null)));
         return f;
     }
 

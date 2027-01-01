@@ -1,5 +1,6 @@
 package showroomz.api.common.proposal.service;
 
+import showroomz.domain.proposal.service.ProposalSnapshotFactory;
 import showroomz.domain.proposal.type.ProposalSaleMethod;
 import showroomz.domain.proposal.service.ProposalCards;
 import lombok.RequiredArgsConstructor;
@@ -10,7 +11,6 @@ import showroomz.domain.proposal.service.ProposalSnapshotContent;
 import showroomz.domain.proposal.type.ProposalSampleType;
 import showroomz.global.utils.KstDates;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -19,7 +19,7 @@ import java.util.Locale;
 import java.util.function.Function;
 
 /**
- * 제안서 PDF 본문(61 설계서 8-1) — 견본 v0.18(1230)의 모양과 문구. 비운 줄 · 섹션은 빼고 번호를 당긴다.
+ * 제안서 PDF 본문(61 설계서 8-1) — 견본 v0.21(1231)의 모양과 문구. 비운 줄 · 섹션은 빼고 번호를 당긴다.
  * 템플릿이 단순하게 돌도록 줄 · 섹션은 여기서 다 만들어 넘긴다.
  */
 @Component
@@ -37,21 +37,36 @@ public class ProposalPdfTemplate {
                           String replyUrl, Function<String, String> imageInliner) {
     }
 
-    public record Kv(String label, String value, String sub, boolean accent) {
+    /** @param accent 강조색 · @param strong 굵게(진행 조건의 값) */
+    public record Kv(String label, String value, String sub, boolean accent, boolean strong) {
     }
 
-    public record PriceRow(String name, String image, String options, String introduction, String regular, String groupBuy, boolean star, String discount,
-                           String rewardRate, String unitReward) {
+    /**
+     * 상품 한 묶음 — 옵션이 여럿이면 첫 옵션은 상품 줄에({@code optionName}), 나머지는 {@code more} 에 한 줄씩. 옵션이 하나면 「구성 단품」({@code composition}).
+     */
+    public record PriceRow(String name, String image, String optionName, String regular, String groupBuy, String discount, String unitReward,
+                           List<OptionRow> more, String composition, String introduction) {
+
+        public boolean hasFoot() {
+            return composition != null || introduction != null;
+        }
+
+        public int rowspan() {
+            return 1 + more.size() + (hasFoot() ? 1 : 0);
+        }
+    }
+
+    public record OptionRow(String name, String groupBuy, String unitReward) {
     }
 
     public record Reply(String qrSvg, String urlText, String contact) {
     }
 
-    public record Section(String number, String title, String kind, List<Kv> kv, List<PriceRow> prices, boolean priceStar,
+    public record Section(String number, String title, String kind, List<Kv> kv, List<PriceRow> prices,
                           List<Kv> kvAfter, String note, Reply reply) {
 
         static Section kv(String number, String title, List<Kv> kv) {
-            return new Section(number, title, "KV", kv, null, false, null, null, null);
+            return new Section(number, title, "KV", kv, null, null, null, null);
         }
     }
 
@@ -83,29 +98,25 @@ public class ProposalPdfTemplate {
         // 02 상품 · 공구가 — 상품마다 이미지 · 가격 · 구성 · 소개를 한 묶음으로
         List<ProposalSnapshotContent.Item> items = c.items() == null ? List.of() : c.items();
         if (!items.isEmpty()) {
-            boolean star = items.stream().anyMatch(i -> Boolean.TRUE.equals(i.optionPricesDiffer()));
-            List<PriceRow> prices = items.stream().map(i -> new PriceRow(i.name(), inline.apply(i.thumbnailUrl()),
-                    optionsText(i.options()), blankToNull(i.introduction()), won(i.regularPrice()), won(i.groupBuyPrice()), Boolean.TRUE.equals(i.optionPricesDiffer()),
-                    i.discountRate() == null ? "" : i.discountRate() + "%", i.rewardRate() == null ? "" : pct(i.rewardRate()) + "%",
-                    won(i.unitReward()))).toList();
+            List<PriceRow> prices = items.stream().map(i -> priceRow(i, inline.apply(i.thumbnailUrl()))).toList();
             List<Kv> after = kvs(
                     kv("가격 조건", "공구 기간 최저가 보장"),
                     kv("소비자 혜택", c.consumerBenefit()));
-            sections.add(new Section(n.next(), "상품 · 공구가", "PRICES", null, prices, star, after, null, null));
+            sections.add(new Section(n.next(), "상품 · 공구가", "PRICES", null, prices, after, null, null));
         }
 
         // 03 진행 조건
         ProposalSnapshotContent.Conditions cond = c.conditions();
         List<Kv> condKv = kvs(
-                cond == null || cond.rewardRateMin() == null ? null
-                        : new Kv("리워드율", "공구가의 " + range(cond.rewardRateMin(), cond.rewardRateMax()) + "%",
-                        "상품별 리워드율은 위 표" + (Boolean.TRUE.equals(c.priceNegotiable()) ? " · 협의할 수 있어요" : ""), true),
+                cond == null || cond.unitRewardMin() == null ? null
+                        : new Kv("판매 리워드", ProposalCards.unitRewardText(cond.unitRewardMin(), cond.unitRewardMax()),
+                        "상품별 금액은 위 표" + (Boolean.TRUE.equals(c.priceNegotiable()) ? " · 협의할 수 있어요" : ""), true, false),
                 cond == null || cond.fixedFeeAmount() == null || cond.fixedFeeAmount() <= 0 ? null
-                        : new Kv("고정 지급비", won(cond.fixedFeeAmount()) + "원", "판매 리워드와 별도로 드려요", true),
+                        : new Kv("원고료(고정 지급)", won(cond.fixedFeeAmount()) + "원", "판매 리워드와 별도로 드려요", true, false),
                 period(c),
                 sample(cond),
                 sampleFee(cond),
-                kv("판매 방식", c.saleMethod() == null ? ProposalSaleMethod.SHOWROOM.getLabel() : c.saleMethod().getLabel()));
+                strong("판매 방식", c.saleMethod() == null ? ProposalSaleMethod.SHOWROOM.getLabel() : c.saleMethod().getLabel()));
         sections.add(Section.kv(n.next(), "진행 조건", condKv));
 
         // 04 배송
@@ -116,12 +127,12 @@ public class ProposalPdfTemplate {
 
         // 05 비고
         if (c.note() != null && !c.note().isBlank()) {
-            sections.add(new Section(n.next(), "비고", "NOTE", null, null, false, null, c.note().strip(), null));
+            sections.add(new Section(n.next(), "비고", "NOTE", null, null, null, c.note().strip(), null));
         }
 
         // 06 회신 방법 — 링크가 있는 판만(스튜디오판 · 대화방으로 보낸 건은 없음)
         if (e.replyUrl() != null) {
-            sections.add(new Section(n.next(), "회신 방법", "REPLY", null, null, false, null, null,
+            sections.add(new Section(n.next(), "회신 방법", "REPLY", null, null, null, null,
                     new Reply(ProposalQrSvg.of(e.replyUrl(), 104), stripScheme(e.replyUrl()), contactLine(c.contact(), true))));
         }
 
@@ -134,13 +145,13 @@ public class ProposalPdfTemplate {
     private static Kv period(ProposalSnapshotContent c) {
         String text = ProposalCards.periodText(c);
         return text == null ? null : new Kv("희망 공구 기간", text,
-                Boolean.TRUE.equals(c.conditions().period().negotiable()) ? "조율할 수 있어요" : null, false);
+                Boolean.TRUE.equals(c.conditions().period().negotiable()) ? "조율할 수 있어요" : null, false, true);
     }
 
     private static Kv sample(ProposalSnapshotContent.Conditions cond) {
         ProposalSampleType type = sampleType(cond);
-        return type == null ? null : type == ProposalSampleType.NONE ? new Kv("샘플 제공", type.getLabel(), null, false)
-                : new Kv("샘플 제공", type.getLabel(), cond.sample().composition(), false);
+        return type == null ? null : type == ProposalSampleType.NONE ? strong("샘플 제공", type.getLabel())
+                : new Kv("샘플 제공", type.getLabel(), cond.sample().composition(), false, true);
     }
 
     /** 샘플을 주지 않으면 줄을 뺀다. */
@@ -149,7 +160,7 @@ public class ProposalPdfTemplate {
         if (type == null || type == ProposalSampleType.NONE || cond.sample().fee() == null) {
             return null;
         }
-        return kv("샘플 비용", cond.sample().fee() == 0 ? "무료" : won(cond.sample().fee()) + "원 · 배송비 포함 · 브랜드에 직접 입금");
+        return strong("샘플 비용", cond.sample().fee() == 0 ? "무료" : won(cond.sample().fee()) + "원 · 배송비 포함 · 브랜드에 직접 입금");
     }
 
     private static ProposalSampleType sampleType(ProposalSnapshotContent.Conditions cond) {
@@ -188,14 +199,21 @@ public class ProposalPdfTemplate {
         return null;
     }
 
-    static String optionsText(List<ProposalSnapshotContent.Option> options) {
-        List<String> names = options == null ? List.of()
-                : options.stream().map(ProposalSnapshotContent.Option::name).filter(n -> n != null && !n.isBlank()).toList();
-        if (names.isEmpty()) {
-            return null;
+    private static PriceRow priceRow(ProposalSnapshotContent.Item i, String image) {
+        List<ProposalSnapshotContent.Option> options = i.options() == null ? List.of() : i.options();
+        String discount = i.discountRate() == null ? "" : i.discountRate() + "%";
+        if (options.size() < 2) {
+            String name = options.isEmpty() ? null : blankToNull(options.get(0).name());
+            return new PriceRow(i.name(), image, null, won(i.regularPrice()), won(i.groupBuyPrice()), discount, won(i.unitRewardMin()),
+                    List.of(), name == null ? null : "구성 " + name, blankToNull(i.introduction()));
         }
-        String head = String.join(" · ", names.subList(0, Math.min(3, names.size())));
-        return "구성 " + head + (names.size() > 3 ? " 외 " + (names.size() - 3) + "개" : "");
+        ProposalSnapshotContent.Option first = options.get(0);
+        if (first.regularPrice() != null && first.groupBuyPrice() != null) {
+            discount = ProposalSnapshotFactory.discountRate(first.regularPrice(), first.groupBuyPrice()) + "%";
+        }
+        return new PriceRow(i.name(), image, blankToNull(first.name()), won(first.regularPrice()), won(first.groupBuyPrice()), discount,
+                won(first.unitReward()), options.stream().skip(1)
+                .map(o -> new OptionRow(o.name(), won(o.groupBuyPrice()), won(o.unitReward()))).toList(), null, blankToNull(i.introduction()));
     }
 
     private static String contactLine(ProposalSnapshotContent.Contact contact, boolean forReply) {
@@ -222,7 +240,11 @@ public class ProposalPdfTemplate {
     }
 
     private static Kv kv(String label, String value) {
-        return value == null || value.isBlank() ? null : new Kv(label, value.strip(), null, false);
+        return value == null || value.isBlank() ? null : new Kv(label, value.strip(), null, false, false);
+    }
+
+    private static Kv strong(String label, String value) {
+        return value == null || value.isBlank() ? null : new Kv(label, value.strip(), null, false, true);
     }
 
     private static String blankToNull(String s) {
@@ -237,16 +259,6 @@ public class ProposalPdfTemplate {
 
     static String stripScheme(String url) {
         return url == null ? null : url.replaceFirst("^https?://", "").replaceFirst("/$", "");
-    }
-
-    private static String range(BigDecimal min, BigDecimal max) {
-        String a = pct(min);
-        String b = max == null ? a : pct(max);
-        return a.equals(b) ? a : a + "~" + b;
-    }
-
-    private static String pct(BigDecimal v) {
-        return v == null ? "" : v.stripTrailingZeros().toPlainString();
     }
 
     private static String won(Number v) {

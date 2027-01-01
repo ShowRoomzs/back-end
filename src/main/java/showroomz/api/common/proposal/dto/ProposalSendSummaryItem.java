@@ -5,7 +5,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import showroomz.domain.proposal.type.ProposalSendChannel;
 import showroomz.domain.proposal.type.ProposalSendStatus;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Schema(description = "스레드 제안 패널 한 줄(04 A13 · 스튜디오 S15) — 이 상대와 주고받은 제안(최신 순)")
@@ -23,10 +22,12 @@ public record ProposalSendSummaryItem(
         @Schema(example = "3") int productCount,
         @Schema(description = "최저 공구가", example = "22400", nullable = true) Integer minGroupBuyPrice,
         @Schema(description = "최대 할인율(%)", example = "20", nullable = true) Integer maxDiscountRate,
-        @Schema(nullable = true) BigDecimal rewardRateMin,
-        @Schema(nullable = true) BigDecimal rewardRateMax,
-        @Schema(description = "고정 지급비 — 없으면 null", nullable = true) Integer fixedFeeAmount,
+        @Schema(description = "1개당 리워드(원) — 가장 낮은 금액", example = "1630", nullable = true) Long unitRewardMin,
+        @Schema(description = "1개당 리워드(원) — 가장 높은 금액", example = "11010", nullable = true) Long unitRewardMax,
+        @Schema(description = "원고료(고정 지급) — 없으면 null", nullable = true) Integer fixedFeeAmount,
         @Schema(description = "희망 공구 기간 — 브랜드가 적은 글", nullable = true) String periodText,
         @Schema(description = "ADVANCE · AFTER_CONFIRM · NONE", nullable = true) String sampleType,
-        @Schema(description = "기본 배송비", nullable = true) Integer deliveryFee) {
+        @Schema(description = "기본 배송비", nullable = true) Integer deliveryFee,
+        @Schema(description = "지금 내용의 사본 번호 — 수락할 때 그대로 보낸다", example = "512") Long snapshotId,
+        @Schema(description = "보낸 뒤 브랜드가 내용을 고친 때 — 없으면 null", nullable = true) LocalDateTime contentModifiedAt) {
 }

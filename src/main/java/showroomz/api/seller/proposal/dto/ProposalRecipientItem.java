@@ -17,7 +17,21 @@ public record ProposalRecipientItem(
         @Schema(description = "상태 날짜(PENDING 은 null)", nullable = true) LocalDateTime statusAt,
         @Schema(description = "회신 기한 — 「링크를 닫을 때까지」면 null", nullable = true) LocalDateTime replyDeadlineAt,
         @Schema(description = "회신 기한이 「링크를 닫을 때까지」인가") boolean replyUntilClosed,
-        @Schema(description = "[수락만] 스레드", nullable = true) Long threadId) {
+        @Schema(description = "[수락만] 스레드", nullable = true) Long threadId,
+        @Schema(description = "[연락처를 남긴 사람] 번호 · 인스타그램 · 보관 기한 — 수락한 날은 statusAt", nullable = true) ContactInfo contact) {
+
+    @Schema(name = "ProposalRecipientContact")
+    public record ContactInfo(
+            @Schema(description = "휴대폰 번호 — 숫자만", example = "01012345678") String phone,
+            @Schema(description = "인스타그램 아이디 — @ 없음", example = "daily.yuna") String instagramId,
+            @Schema(description = "보관 기한 — 이때 줄과 연락처가 함께 지워진다") LocalDateTime purgeAt) {
+
+        /** 로그에 연락처가 남지 않게 한다. */
+        @Override
+        public String toString() {
+            return "ContactInfo[masked]";
+        }
+    }
 
     @Schema(name = "ProposalRecipient")
     public record Recipient(

@@ -1,0 +1,1023 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>ui-studio-08-posts — 쇼룸 스튜디오 게시물 rev.8</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css">
+<style>
+:root{
+  --n-50:#FAFAFB; --n-100:#F1F2F4; --n-200:#E4E5E9; --n-300:#C7C9D1;
+  --n-400:#A8ACB4; --n-500:#7B7F89; --n-600:#5B5F68; --n-700:#3A3D45; --n-900:#1A1B1F;
+  --accent-50:#EEF1FC; --accent-100:#DCE2F8; --accent-500:#3B5BDB; --accent-600:#2E48B0;
+  --info-bg:#E9EAF6; --info-text:#3B5BDB;
+  --success-bg:#E4F1EA; --success-text:#1F7A54;
+  --warning-bg:#F3E7D2; --warning-text:#8F6620;
+  --danger-bg:#FBE6E6; --danger-text:#B23434;
+  --neutral-bg:#F1F2F4; --neutral-text:#5B5F68;
+  --fs-h1:20px; --fs-h2:16px; --fs-h3:13px; --fs-body:13px; --fs-caption:12px; --fs-micro:11px;
+  --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:20px; --sp-6:24px;
+  --r-sm:6px; --r-md:8px; --r-pill:10px;
+  --shadow-popover:0 8px 24px rgba(26,27,31,0.12), 0 2px 6px rgba(26,27,31,0.08);
+  --logo-dark:#1A1B1F;
+  --pt-sidebar-w:240px; --pt-topbar-h:56px; --pt-pad:24px;
+}
+*{box-sizing:border-box;}
+body{font-family:'Pretendard',-apple-system,BlinkMacSystemFont,'Malgun Gothic','맑은 고딕',sans-serif;
+  margin:0;padding:32px;background:var(--n-200);color:var(--n-900);font-size:var(--fs-body);line-height:1.6;}
+.doc-head{max-width:1440px;margin:0 auto 24px;}
+.doc-head h1{font-size:var(--fs-h1);font-weight:600;margin:0 0 4px;}
+.doc-head .meta{font-size:var(--fs-caption);color:var(--n-600);margin:0;}
+.rule{font-size:var(--fs-micro);color:var(--n-600);background:#fff;border:1px solid var(--n-300);
+  border-radius:var(--r-sm);padding:10px 12px;margin-top:12px;line-height:1.8;}
+.rule b{color:var(--n-900);} .rule code{font-family:monospace;background:var(--n-100);padding:1px 5px;border-radius:4px;}
+.rule.warn{border-color:var(--warning-text);background:#FFFDF8;}
+.state{max-width:1440px;margin:0 auto 32px;}
+.state-bar{display:flex;align-items:center;gap:8px;padding:0 0 8px;flex-wrap:wrap;}
+.state-id{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 5px;
+  background:var(--n-900);color:#fff;border-radius:var(--r-sm);font-size:var(--fs-micro);font-weight:600;}
+.state-label{font-size:var(--fs-h3);font-weight:600;display:inline-flex;align-items:center;gap:6px;}
+.state-spec{font-size:var(--fs-micro);color:var(--n-600);} .state-spec b{color:var(--n-900);}
+.stage{position:relative;width:1440px;min-height:1024px;background:var(--n-50);
+  border:1px solid var(--n-300);border-radius:var(--r-md);overflow:hidden;}
+.stage.tall{height:auto;}
+
+/* ══ 셸(ui-studio-04 동일) ══ */
+.side{position:absolute;left:0;top:0;bottom:0;width:var(--pt-sidebar-w);background:var(--n-100);
+  border-right:1px solid var(--n-200);display:flex;flex-direction:column;}
+.side-brand{height:var(--pt-topbar-h);display:flex;align-items:center;gap:8px;padding:0 var(--sp-4);
+  border-bottom:1px solid var(--n-200);flex-shrink:0;}
+.side-brand .sfx{font-size:var(--fs-micro);color:var(--n-500);font-weight:500;
+  border-left:1px solid var(--n-300);padding-left:8px;margin-left:2px;}
+.side-nav{flex:1;padding:var(--sp-2) var(--sp-2);}
+.gnb-item{display:flex;align-items:center;gap:8px;font-size:var(--fs-caption);color:var(--n-600);
+  padding:9px 10px;border-radius:var(--r-sm);margin-bottom:2px;}
+.gnb-item .gn{width:15px;color:var(--n-400);font-size:var(--fs-micro);text-align:center;flex-shrink:0;}
+.gnb-item .gt{flex:1;}
+.gnb-item .gcnt{font-size:10px;font-weight:600;background:var(--n-200);color:var(--n-700);border-radius:9px;
+  min-width:18px;height:18px;line-height:1;padding:1px 5px 0;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;}
+.gnb-item.active{background:var(--accent-500);color:#fff;font-weight:500;}
+.gnb-item.active .gn{color:rgba(255,255,255,.8);}
+.gcnt .bnum{display:inline-block;transform:translateY(-0.5px);}
+.top{position:absolute;left:var(--pt-sidebar-w);right:0;top:0;height:var(--pt-topbar-h);background:#fff;
+  border-bottom:1px solid var(--n-200);display:flex;align-items:center;justify-content:space-between;padding:0 var(--pt-pad);z-index:2;}
+.crumb{font-size:var(--fs-h2);font-weight:600;}
+.crumb-s{font-weight:400;color:var(--n-400);font-size:var(--fs-caption);}
+.brand-chip{display:flex;align-items:center;gap:7px;font-size:var(--fs-caption);color:var(--n-600);}
+.brand-chip .st{font-size:var(--fs-micro);font-weight:500;padding:2px 9px;border-radius:var(--r-pill);
+  background:var(--success-bg);color:var(--success-text);}
+.main{position:absolute;left:var(--pt-sidebar-w);right:0;top:var(--pt-topbar-h);bottom:0;overflow:hidden;
+  display:flex;flex-direction:column;}
+.stage.tall .main{position:static;margin:var(--pt-topbar-h) 0 0 var(--pt-sidebar-w);overflow:visible;}
+.page-h{display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:var(--pt-pad) var(--pt-pad) var(--sp-3);flex-shrink:0;}
+.page-t{font-size:var(--fs-h1);font-weight:600;}
+.page-body{flex:1;min-height:0;overflow-y:auto;padding:0 var(--pt-pad) var(--pt-pad);}
+
+/* ══ 버튼 ══ */
+.btn{font-family:inherit;font-size:var(--fs-caption);font-weight:500;border-radius:var(--r-sm);
+  padding:0 14px;height:32px;display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  border:none;cursor:pointer;white-space:nowrap;}
+.btn-primary{background:var(--accent-500);color:#fff;}
+.btn-secondary{background:#fff;color:var(--n-900);border:1px solid var(--n-300);}
+.btn-ghost{background:transparent;color:var(--n-600);}
+.btn-danger{background:var(--danger-text);color:#fff;}
+.btn-quiet{background:#fff;color:var(--danger-text);border:1px solid var(--n-300);}
+.btn:disabled{background:var(--n-100);color:var(--n-400);border:1px solid var(--n-200);cursor:not-allowed;}
+.btn-sm{height:28px;padding:0 10px;font-size:var(--fs-micro);}
+.btn-block{width:100%;}
+
+/* ══ 탭(디자인시스템) ══ */
+.tabs{display:flex;gap:0;border-bottom:1px solid var(--n-200);margin-bottom:var(--sp-4);}
+.tab{font-size:var(--fs-caption);color:var(--n-500);padding:9px 2px;margin-right:20px;cursor:pointer;
+  border-bottom:2px solid transparent;}
+.tab.active{color:var(--accent-500);border-bottom-color:var(--accent-500);font-weight:500;}
+
+/* ══ 2컬럼 · 카드 ══ */
+.cols{display:flex;gap:16px;align-items:flex-start;}
+.col-l{flex:1;min-width:0;display:flex;flex-direction:column;gap:16px;}
+.col-r{width:400px;flex-shrink:0;display:flex;flex-direction:column;gap:16px;}
+.card{background:#fff;border:1px solid var(--n-200);border-radius:var(--r-md);}
+.card-h{padding:13px 18px;border-bottom:1px solid var(--n-200);font-size:var(--fs-h3);font-weight:600;
+  display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.card-h .ch-s{font-size:var(--fs-micro);font-weight:400;color:var(--n-500);}
+.sec{padding:18px;border-bottom:1px solid var(--n-200);}
+.sec:last-child{border-bottom:none;}
+.btn-row{padding:14px 18px;border-top:1px solid var(--n-200);display:flex;justify-content:flex-end;gap:8px;}
+
+/* ══ 폼 ══ */
+.field{margin-bottom:14px;}
+.field:last-child{margin-bottom:0;}
+.flabel{display:block;font-size:var(--fs-caption);color:var(--n-600);margin-bottom:5px;font-weight:500;}
+.flabel .req{color:var(--danger-text);}
+.flabel .opt{color:var(--n-400);font-weight:400;}
+.inp{width:100%;height:36px;border:1px solid var(--n-300);border-radius:var(--r-sm);background:#fff;
+  display:flex;align-items:center;padding:0 12px;font-size:var(--fs-body);color:var(--n-400);}
+.inp.filled{color:var(--n-900);}
+.inp.ro{background:var(--n-50);color:var(--n-600);border-color:var(--n-200);}
+.inp.area{height:70px;align-items:flex-start;padding-top:9px;line-height:1.6;}
+.inp.bad{border-color:var(--danger-text);}
+.lk{margin-left:auto;font-size:var(--fs-micro);color:var(--n-400);white-space:nowrap;}
+.hint{font-size:var(--fs-micro);color:var(--n-500);margin-top:5px;line-height:1.7;}
+.err{font-size:var(--fs-micro);color:var(--danger-text);margin-top:5px;font-weight:500;}
+.cnt{text-align:right;font-size:var(--fs-micro);color:var(--n-400);margin-top:4px;}
+.badge{display:inline-flex;align-items:center;gap:5px;font-size:var(--fs-micro);font-weight:500;
+  padding:2px 9px;border-radius:var(--r-pill);white-space:nowrap;}
+.badge::before{content:"";width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.75;}
+.badge.nodot::before{display:none;}
+.b-success{background:var(--success-bg);color:var(--success-text);}
+.b-info{background:var(--info-bg);color:var(--info-text);}
+.b-warning{background:var(--warning-bg);color:var(--warning-text);}
+.b-danger{background:var(--danger-bg);color:var(--danger-text);}
+.b-neutral{background:var(--neutral-bg);color:var(--neutral-text);}
+
+/* ══ 프로필 ══ */
+.prof-row{display:flex;gap:18px;align-items:center;}
+.av-big{width:84px;height:84px;border-radius:50%;background:var(--n-200);border:1px solid var(--n-300);
+  display:flex;align-items:center;justify-content:center;font-size:var(--fs-micro);color:var(--n-500);flex-shrink:0;}
+.av-big.empty{border-style:dashed;background:var(--n-50);}
+.prof-acts{display:flex;gap:8px;}
+
+/* ══ 연결코드 ══ */
+.codebox{border:1px solid var(--accent-100);background:var(--accent-50);border-radius:var(--r-md);
+  padding:18px;text-align:center;}
+.code-val{font-size:26px;font-weight:600;letter-spacing:3px;color:var(--accent-600);
+  font-variant-numeric:tabular-nums;}
+.code-lb{font-size:var(--fs-micro);color:var(--n-500);margin:2px 0 14px;}
+.code-acts{display:flex;gap:8px;justify-content:center;}
+.linkbox{display:flex;gap:8px;align-items:center;}
+.linkbox .inp{flex:1;font-size:var(--fs-caption);}
+.note-i{font-size:var(--fs-micro);color:var(--n-600);background:var(--n-50);border:1px solid var(--n-200);
+  border-radius:var(--r-sm);padding:9px 12px;margin-top:var(--sp-3);line-height:1.7;}
+.note-i b{color:var(--n-900);}
+
+/* ══ 팔로워 ══ */
+.stats{display:flex;gap:10px;}
+.stat{flex:1;border:1px solid var(--n-200);border-radius:var(--r-sm);padding:13px;background:var(--n-50);}
+.stat .num{font-size:19px;font-weight:600;}
+.stat .lb{font-size:var(--fs-micro);color:var(--n-500);margin-top:2px;}
+.chart{height:180px;border:1px solid var(--n-200);border-radius:var(--r-sm);background:var(--n-50);
+  display:flex;align-items:center;justify-content:center;font-size:var(--fs-micro);color:var(--n-400);}
+.flist{border:1px solid var(--n-200);border-radius:var(--r-sm);background:#fff;padding:0 14px;}
+.frow{display:flex;gap:11px;align-items:center;padding:10px 0;border-bottom:1px solid var(--n-100);}
+.frow:last-child{border-bottom:none;}
+.av{width:30px;height:30px;border-radius:50%;background:var(--n-200);display:flex;align-items:center;
+  justify-content:center;font-size:9px;color:var(--n-500);flex-shrink:0;}
+.frow .fn{flex:1;font-size:var(--fs-caption);color:var(--n-900);}
+.frow .fd{font-size:var(--fs-micro);color:var(--n-400);}
+
+/* ══ 빈 상태 ══ */
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+  text-align:center;padding:48px 20px;}
+.empty .ic{font-size:30px;}
+.empty .t{font-size:var(--fs-h3);font-weight:600;color:var(--n-700);}
+.empty .d{font-size:var(--fs-caption);color:var(--n-500);max-width:340px;line-height:1.7;}
+
+.gcard.stopped .gc-img{background:var(--danger-bg);color:var(--danger-text);}
+.gcard.stopped .gc-cap{color:var(--n-400);}
+.alert{display:flex;gap:11px;align-items:flex-start;border:1px solid var(--danger-text);background:#FFFAFA;
+  border-radius:var(--r-sm);padding:13px 14px;margin-bottom:16px;}
+.alert .ic{width:18px;height:18px;border-radius:50%;background:var(--danger-text);color:#fff;font-size:11px;
+  font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px;}
+.alert .tx{flex:1;font-size:var(--fs-caption);color:var(--n-700);line-height:1.7;}
+.alert .tx b{color:var(--n-900);}
+.alert.info{border-color:var(--accent-100);background:var(--accent-50);}
+.alert.info .ic{background:var(--accent-500);}
+.alert .dl{display:inline-flex;align-items:center;gap:6px;margin-top:8px;font-size:var(--fs-micro);
+  font-weight:500;color:var(--danger-text);background:var(--danger-bg);border-radius:var(--r-pill);padding:3px 10px;}
+.alert.info .dl{color:var(--info-text);background:var(--info-bg);}
+.alert .rs{font-size:var(--fs-micro);color:var(--n-500);margin-top:5px;}
+.alert .rs em{font-style:normal;color:var(--danger-text);font-weight:500;}
+
+/* ══ 모달 ══ */
+.scrim{position:absolute;inset:0;background:rgba(26,27,31,.45);display:flex;align-items:center;justify-content:center;z-index:10;}
+.mdl{width:440px;background:#fff;border-radius:12px;box-shadow:var(--shadow-popover);overflow:hidden;}
+.mdl-h{padding:16px 20px;border-bottom:1px solid var(--n-200);font-size:var(--fs-h2);font-weight:600;
+  display:flex;align-items:center;justify-content:space-between;}
+.mdl-x{color:var(--n-400);font-size:14px;cursor:pointer;}
+.mdl-b{padding:20px;}
+.mdl-p{font-size:var(--fs-caption);color:var(--n-600);margin:0;line-height:1.7;}
+.mdl-f{padding:14px 20px;border-top:1px solid var(--n-200);display:flex;justify-content:flex-end;gap:8px;}
+.mdl-box{background:var(--n-50);border:1px solid var(--n-200);border-radius:var(--r-sm);padding:12px 14px;margin-bottom:14px;}
+.mdl-code{font-size:19px;font-weight:600;letter-spacing:2px;color:var(--n-900);text-align:center;}
+.chklist{margin:0;padding-left:18px;font-size:var(--fs-caption);color:var(--n-600);line-height:1.8;}
+
+/* ══ 툴바 ══ */
+.toolbar{display:flex;align-items:center;gap:8px;margin-bottom:var(--sp-4);}
+.filter{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;background:#fff;
+  border:1px solid var(--n-300);border-radius:var(--r-sm);font-size:var(--fs-caption);color:var(--n-700);}
+.filter .fv{font-weight:500;}
+.tb-sp{flex:1;}
+.tb-cnt{font-size:var(--fs-micro);color:var(--n-500);}
+
+.tabbar{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;
+  border-bottom:1px solid var(--n-200);margin-bottom:var(--sp-4);}
+.tabbar .tabs{margin-bottom:0;border-bottom:none;}
+.tabbar .btn{margin-bottom:9px;}
+.tab .tn{color:var(--n-400);font-variant-numeric:tabular-nums;margin-left:4px;}
+.tab.active .tn{color:var(--accent-500);}
+
+/* ══ 게시물 그리드 ══ */
+.glist{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;}
+.gcard{border:1px solid var(--n-200);border-radius:var(--r-md);background:#fff;overflow:hidden;}
+.gcard.draft{border-style:dashed;border-color:var(--n-300);background:var(--n-50);}
+.gc-img{position:relative;aspect-ratio:4/5;background:var(--n-100);display:flex;align-items:center;
+  justify-content:center;font-size:var(--fs-micro);color:var(--n-400);border-bottom:1px solid var(--n-200);}
+.gcard.draft .gc-img{background:var(--n-50);}
+.navb{position:absolute;top:50%;transform:translateY(-50%);width:24px;height:24px;border-radius:50%;
+  background:rgba(255,255,255,.94);box-shadow:0 1px 4px rgba(26,27,31,.22);display:flex;align-items:center;
+  justify-content:center;opacity:0;transition:opacity .12s;z-index:2;}
+.navb.l{left:8px;} .navb.r{right:8px;}
+.gc-img:hover .navb,.pc-media:hover .navb{opacity:1;}
+.navb.show{opacity:1;}
+.gcard.stopped .gc-img::after{content:"";position:absolute;inset:0;background:rgba(26,27,31,.45);z-index:1;}
+.gcard.stopped .gc-img .gc-n{z-index:2;}
+.gc-n{position:absolute;right:8px;top:8px;background:rgba(26,27,31,.72);color:#fff;font-size:10px;
+  font-weight:500;padding:2px 7px;border-radius:var(--r-pill);}
+.gc-b{padding:11px 12px 12px;}
+.gc-cap{font-size:var(--fs-caption);color:var(--n-700);line-height:1.55;height:37px;overflow:hidden;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;text-wrap:pretty;}
+.gcard.draft .gc-cap{color:var(--n-400);}
+.gc-m{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:9px;}
+.gc-d{font-size:var(--fs-micro);color:var(--n-400);font-variant-numeric:tabular-nums;}
+
+/* 예시 게시물 = 원본 3:4 사진 → 세로 한도 4:5를 넘어 4:5로 맞춤 — .mcell · .pc-media · 크롭 박스가 같은 값 */
+/* ══ 사진 편집 그리드 ══ */
+.mgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;}
+.mcell{position:relative;aspect-ratio:4/5;border:1px solid var(--n-200);border-radius:var(--r-sm);
+  background:var(--n-100);display:flex;align-items:center;justify-content:center;
+  font-size:var(--fs-micro);color:var(--n-400);}
+.mcell .mx{position:absolute;right:4px;top:4px;width:17px;height:17px;border-radius:50%;
+  background:rgba(26,27,31,.68);color:#fff;font-size:9px;display:flex;align-items:center;justify-content:center;}
+.mcell .rep{position:absolute;left:4px;bottom:4px;background:var(--accent-500);color:#fff;font-size:9px;
+  font-weight:500;padding:1px 6px;border-radius:var(--r-pill);}
+.mcell.add{border-style:dashed;border-color:var(--n-300);background:#fff;color:var(--n-500);font-size:17px;}
+.mcell.add.off{background:var(--n-100);color:var(--n-300);border-color:var(--n-200);}
+.mcell.bad{border:1.5px solid var(--danger-text);background:var(--danger-bg);flex-direction:column;gap:3px;padding:8px 6px;}
+.mcell.bad .fn{font-size:9px;color:var(--n-700);line-height:1.4;text-align:center;word-break:break-all;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.mcell.bad .why{font-size:9px;font-weight:600;color:var(--danger-text);text-align:center;line-height:1.4;}
+.mcell.bad .mx{background:var(--danger-text);}
+
+.rinfo{display:inline-flex;align-items:center;gap:5px;font-size:var(--fs-micro);color:var(--n-600);
+  background:var(--n-100);border-radius:var(--r-pill);padding:2px 9px;font-variant-numeric:tabular-nums;}
+.rinfo b{color:var(--n-900);font-weight:600;}
+.rseg{display:inline-flex;gap:2px;background:var(--n-100);border-radius:var(--r-sm);padding:2px;} .rseg button{font-family:inherit;font-size:var(--fs-caption);border:none;background:transparent;color:var(--n-600);border-radius:5px;padding:4px 12px;cursor:pointer;font-variant-numeric:tabular-nums;} .rseg button.on{background:#fff;color:var(--n-900);font-weight:600;box-shadow:0 1px 2px rgba(26,27,31,.12);}
+.rhint{font-size:var(--fs-micro);color:var(--n-500);margin:-4px 0 10px;}
+.mcell .mc{position:absolute;left:4px;top:4px;width:17px;height:17px;border-radius:var(--r-sm);
+  background:rgba(26,27,31,.68);color:#fff;font-size:9px;display:flex;align-items:center;justify-content:center;}
+
+/* ══ 크롭 모달 ══ */
+.mdl.wide{width:560px;}
+.crop-stage{position:relative;background:var(--n-900);border-radius:var(--r-sm);height:300px;overflow:hidden;
+  display:flex;align-items:center;justify-content:center;}
+.crop-src{width:198px;height:264px;background:var(--n-600);display:flex;align-items:center;justify-content:center;
+  font-size:var(--fs-micro);color:var(--n-300);}
+.crop-mask{position:absolute;inset:0;pointer-events:none;}
+.crop-mask .box{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);height:264px;aspect-ratio:4/5;
+  border:1.5px solid #fff;box-shadow:0 0 0 9999px rgba(26,27,31,.55);}
+.crop-mask .box i{position:absolute;background:rgba(255,255,255,.32);}
+.crop-mask .box i.v1{left:33.33%;top:0;bottom:0;width:1px;}
+.crop-mask .box i.v2{left:66.66%;top:0;bottom:0;width:1px;}
+.crop-mask .box i.h1{top:33.33%;left:0;right:0;height:1px;}
+.crop-mask .box i.h2{top:66.66%;left:0;right:0;height:1px;}
+.crop-ctl{display:flex;align-items:center;gap:12px;margin-top:14px;}
+.crop-ctl .lb{font-size:var(--fs-micro);color:var(--n-500);flex-shrink:0;}
+.slider{flex:1;height:3px;background:var(--n-200);border-radius:2px;position:relative;}
+.slider i{position:absolute;left:0;top:0;bottom:0;width:0%;background:var(--accent-500);border-radius:2px;}
+.slider b{position:absolute;left:0%;top:50%;transform:translate(-50%,-50%);width:14px;height:14px;
+  border-radius:50%;background:#fff;border:1px solid var(--n-300);box-shadow:0 1px 3px rgba(26,27,31,.18);}
+.thumbs{display:flex;gap:6px;margin-top:14px;}
+.thumbs .t{width:38px;height:48px;border-radius:4px;background:var(--n-100);border:1px solid var(--n-200);
+  display:flex;align-items:center;justify-content:center;font-size:9px;color:var(--n-400);}
+.thumbs .t.on{border-color:var(--accent-500);border-width:1.5px;color:var(--accent-600);}
+
+/* ══ 안내 박스(자동/제약) ══ */
+.autobox{display:flex;gap:9px;align-items:flex-start;border:1px solid var(--n-200);background:var(--n-50);
+  border-radius:var(--r-sm);padding:11px 12px;font-size:var(--fs-micro);color:var(--n-600);line-height:1.7;}
+.autobox b{color:var(--n-900);}
+.autobox .ic{width:16px;height:16px;border-radius:50%;background:var(--n-300);color:#fff;font-size:10px;
+  display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px;}
+.autobox.lock .ic{background:var(--n-600);}
+
+/* ══ 섹션 소제목 ══ */
+.sec-t{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:var(--fs-caption);
+  font-weight:600;color:var(--n-900);margin-bottom:8px;}
+.sec-t .s{font-size:var(--fs-micro);font-weight:400;color:var(--n-500);}
+
+/* ══ 통계 ══ */
+.stats{display:flex;gap:10px;}
+.stat{flex:1;border:1px solid var(--n-200);border-radius:var(--r-sm);padding:12px 14px;background:var(--n-50);}
+.stat .num{font-size:19px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.25;}
+.stat .lb{font-size:var(--fs-micro);color:var(--n-500);margin-top:2px;}
+.stat.key{background:var(--accent-50);border-color:var(--accent-100);}
+.stat.key .num{color:var(--accent-600);}
+.row{display:flex;gap:12px;padding:8px 0;border-bottom:1px solid var(--n-100);font-size:var(--fs-caption);}
+.row:last-child{border-bottom:none;}
+.row .lab{width:88px;color:var(--n-500);flex-shrink:0;}
+.row .val{flex:1;color:var(--n-900);}
+
+.dist{display:flex;flex-direction:column;gap:10px;}
+.dist-g{font-size:var(--fs-micro);color:var(--n-600);font-weight:600;margin-bottom:9px;}
+.dist-2{display:grid;grid-template-columns:1fr 1fr;gap:28px;}
+.dist-2 .dist-grp{margin:0;padding:0;border:none;}
+.src-r{display:flex;flex-direction:column;gap:4px;}
+.sl{display:flex;justify-content:space-between;font-size:var(--fs-micro);color:var(--n-600);}
+.sl .sv b{color:var(--n-900);font-variant-numeric:tabular-nums;}
+.bar{height:5px;border-radius:3px;background:var(--n-100);overflow:hidden;}
+.bar i{display:block;height:100%;background:var(--accent-500);border-radius:3px;}
+
+/* ══ 소비자 미리보기 ══ */
+.pcard{border:1px solid var(--n-200);border-radius:var(--r-md);overflow:hidden;background:#fff;}
+.pc-head{display:flex;align-items:center;gap:9px;padding:11px 13px;}
+.pc-head .av{width:30px;height:30px;border-radius:50%;background:var(--n-200);flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;font-size:9px;color:var(--n-500);}
+.pc-head .nm{font-size:var(--fs-caption);font-weight:600;}
+.pc-head .tm{font-size:var(--fs-micro);color:var(--n-400);}
+.pc-media{aspect-ratio:4/5;background:var(--n-100);border-top:1px solid var(--n-200);
+  display:flex;align-items:center;justify-content:center;font-size:var(--fs-micro);color:var(--n-400);position:relative;}
+.pc-n{position:absolute;right:10px;top:10px;background:rgba(26,27,31,.72);color:#fff;font-size:10px;
+  font-weight:500;padding:2px 8px;border-radius:var(--r-pill);font-variant-numeric:tabular-nums;z-index:2;}
+.pc-act{padding:10px 13px 4px;font-size:var(--fs-caption);color:var(--n-600);}
+.pc-body{padding:0 13px 13px;font-size:var(--fs-caption);color:var(--n-700);line-height:1.65;text-wrap:pretty;}
+.pc-body .who{font-weight:600;color:var(--n-900);margin-right:5px;}
+
+/* ══ 빈 상태 ══ */
+.empty{text-align:center;padding:72px 20px;}
+.empty .ico{width:44px;height:44px;border-radius:50%;background:var(--n-100);margin:0 auto 14px;
+  display:flex;align-items:center;justify-content:center;}
+.empty .t{font-size:var(--fs-h3);font-weight:600;margin-bottom:6px;}
+.empty .d{font-size:var(--fs-caption);color:var(--n-500);line-height:1.75;margin-bottom:18px;}
+
+.gcard.stopped .gc-img{background:var(--danger-bg);color:var(--danger-text);}
+.gcard.stopped .gc-cap{color:var(--n-400);}
+.alert{display:flex;gap:11px;align-items:flex-start;border:1px solid var(--danger-text);background:#FFFAFA;
+  border-radius:var(--r-sm);padding:13px 14px;margin-bottom:16px;}
+.alert .ic{width:18px;height:18px;border-radius:50%;background:var(--danger-text);color:#fff;font-size:11px;
+  font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px;}
+.alert .tx{flex:1;font-size:var(--fs-caption);color:var(--n-700);line-height:1.7;}
+.alert .tx b{color:var(--n-900);}
+.alert.info{border-color:var(--accent-100);background:var(--accent-50);}
+.alert.info .ic{background:var(--accent-500);}
+.alert .dl{display:inline-flex;align-items:center;gap:6px;margin-top:8px;font-size:var(--fs-micro);
+  font-weight:500;color:var(--danger-text);background:var(--danger-bg);border-radius:var(--r-pill);padding:3px 10px;}
+.alert.info .dl{color:var(--info-text);background:var(--info-bg);}
+.alert .rs{font-size:var(--fs-micro);color:var(--n-500);margin-top:5px;}
+.alert .rs em{font-style:normal;color:var(--danger-text);font-weight:500;}
+
+/* ══ 모달 ══ */
+.scrim{position:absolute;inset:0;background:rgba(26,27,31,.42);display:flex;align-items:center;
+  justify-content:center;z-index:10;}
+.mdl{width:440px;background:#fff;border-radius:var(--r-md);box-shadow:var(--shadow-popover);overflow:hidden;}
+.mdl-h{padding:15px 20px;border-bottom:1px solid var(--n-200);font-size:var(--fs-h3);font-weight:600;
+  display:flex;align-items:center;justify-content:space-between;}
+.mdl-x{color:var(--n-400);font-size:var(--fs-caption);}
+.mdl-b{padding:18px 20px;}
+.mdl-p{font-size:var(--fs-caption);color:var(--n-600);line-height:1.75;margin:0;}
+.mdl-p b{color:var(--n-900);}
+.mdl-prev{display:flex;gap:11px;align-items:center;border:1px solid var(--n-200);border-radius:var(--r-sm);
+  padding:10px;margin-bottom:14px;background:var(--n-50);}
+.mdl-prev .th{width:44px;height:55px;border-radius:4px;background:var(--n-200);flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;font-size:9px;color:var(--n-500);}
+.mdl-prev .tx{font-size:var(--fs-micro);color:var(--n-600);line-height:1.6;}
+.mdl-f{padding:13px 20px;border-top:1px solid var(--n-200);display:flex;justify-content:flex-end;gap:8px;}
+
+/* ══ 상단 바 · 알림 + 프로필 (2026.12.09 · 16 프로필 메뉴) ══ */
+.bl{position:relative;width:34px;height:34px;border:none;border-radius:var(--r-sm);background:transparent;display:flex;align-items:center;justify-content:center;color:var(--n-600);cursor:pointer;padding:0;}
+.bl:hover,.bl.on{background:var(--n-100);color:var(--n-900);}
+.bl .n{position:absolute;top:3px;right:2px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--danger-text);color:#fff;font-size:10px;font-weight:600;display:flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums;box-shadow:0 0 0 2px #fff;}
+.tdiv{width:1px;height:18px;background:var(--n-200);}
+.pf{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 6px 0 3px;border:none;border-radius:var(--r-sm);background:transparent;cursor:pointer;font-family:inherit;font-size:var(--fs-body);font-weight:500;color:var(--n-900);}
+.pf:hover,.pf.on{background:var(--n-100);}
+.pf .av{width:28px;height:28px;border-radius:50%;flex-shrink:0;background:var(--n-200) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Ccircle cx='14' cy='11' r='5' fill='%23B8BBC4'/%3E%3Cpath d='M4 26c1.5-5 5.5-7.5 10-7.5S22.5 21 24 26' fill='%23B8BBC4'/%3E%3C/svg%3E") center/cover;}
+.pf .cv{width:12px;height:12px;color:var(--n-400);}
+.pf .stp{font-size:var(--fs-micro);font-weight:600;color:var(--danger-text);background:var(--danger-bg);border-radius:var(--r-sm);padding:1px 6px;}
+
+/* ══ 사이드바 아이콘 (2026.12.09) ══ */
+.gn.gi{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;flex-shrink:0;color:var(--n-500);} .gnb-item.active .gn.gi{color:#fff;}
+
+/* ══ 사이드바 배지 색 통일 (2026.12.20 · 최종 검토 5-02) — 중립 회색(파트너센터와 같음) · 선택 메뉴에서는 반투명 흰 바탕 ══ */
+.side .gnb-item .gcnt{background:var(--n-200)!important;color:var(--n-700)!important;}
+.side .gnb-item.active .gcnt{background:rgba(255,255,255,.24)!important;color:#fff!important;box-shadow:none!important;}
+/* ══ 알림 벨 배지 = 점 (2026.12.09) — 숫자 없이 빨간 원만 ══ */
+.bl .n{min-width:0!important;width:8px!important;height:8px!important;padding:0!important;top:6px!important;right:7px!important;border-radius:50%!important;font-size:0!important;box-shadow:0 0 0 2px #fff!important;}
+/* 빈 상태 통일(2026.12.15) */
+.empty.u{display:block;padding:72px 24px;text-align:center;border:0;background:none;gap:0;}
+.empty.u .empty-t{font-size:var(--fs-h3);font-weight:600;color:var(--n-700);margin-bottom:4px;}
+.empty.u .empty-d{font-size:var(--fs-caption);color:var(--n-500);max-width:none;}
+.empty.u .btn{margin-top:var(--sp-4);}
+/* 사용 가이드 버튼(2026.12.15 · 파트너센터와 같음) */
+.ug-open{display:inline-flex;align-items:center;gap:6px;flex:none;margin:0;height:32px;font-size:var(--fs-caption);padding:0 12px;white-space:nowrap;}
+.ug-rt{display:flex;align-items:center;gap:8px;flex:none;}
+.page-h.ug-h{display:flex;align-items:flex-end;justify-content:space-between;}
+/* 뒤로가기(결정 7-64) — 어드민 · 파트너센터와 같은 36px 네모 */
+.bk{flex:none;align-self:center;width:36px;height:36px;margin-right:2px;display:grid;place-items:center;border:1px solid var(--n-300);border-radius:8px;background:#fff;color:var(--n-700);cursor:pointer;padding:0;}
+.bk:hover{background:var(--n-100);border-color:var(--n-400);color:var(--n-900);}
+.bk:focus-visible{outline:2px solid var(--accent-500);outline-offset:2px;}
+.bk svg{width:18px;height:18px;display:block;}
+.bk+div{flex:1;min-width:0;}
+.bk~.navgrp,.bk~.a,.bk~.ug-open{align-self:center;}
+
+/* P0 눌러 보기 · 옆 상태 버튼 */
+#P0{margin-top:0;margin-bottom:56px;}
+#P0 .p0w{display:flex;align-items:flex-start;gap:16px;}
+#P0 .stage.p0v{position:relative;flex:none;width:1440px;height:900px;min-height:900px;overflow:hidden;margin:0;}
+#P0 .p0v .pt-s{position:absolute;inset:0;}
+#P0 .p0v .pt-s>.side{top:0;bottom:0;height:auto;min-height:0;overflow:hidden;}
+#P0 .p0v .pt-s>.main{position:absolute;bottom:0;height:auto;min-height:0;overflow-x:hidden;overflow-y:auto;}
+#P0 .p0v .pt-o .overlay,#P0 .p0v .pt-o .scrim{position:absolute;inset:0;z-index:30;display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;padding:32px 0;}
+#P0 .p0v .pt-o .overlay>*,#P0 .p0v .pt-o .scrim>*{margin:auto;flex:none;}
+#P0 .p0v .pt-t .tst-stack{z-index:60;}
+#P0 .p0v .gnb-item,#P0 .p0v .subnav-item,#P0 .p0v .tab,#P0 .p0v .qb,#P0 .p0v .cb,#P0 .p0v .chk,#P0 .p0v .fp-item,#P0 .p0v .pbtn,#P0 .p0v .seg-i,#P0 .p0v .sg,#P0 .p0v .nav-btn,#P0 .p0v .modal-x,#P0 .p0v .bk,#P0 .p0v tr.p0r,#P0 .p0v .xt,#P0 .p0v .dtrig:not(.dis),#P0 .p0v .kt li,#P0 .p0v .flink,#P0 .p0v .addrow,#P0 .p0v .c-del,#P0 .p0v .cal-nav,#P0 .p0v .cal-d:not(.off):not(.blank),#P0 .p0v .page-item,#P0 .p0v .tplmenu .i,#P0 .p0v .tplmenu .m,#P0 .p0v a{cursor:pointer;}
+#P0 .p0v tr.p0r:hover>td{background:var(--n-50);}
+#P0 .p0v button:disabled{opacity:.45;cursor:not-allowed;}
+#P0 .p0v .nav-btn.p0x,#P0 .p0v .btn.p0x{opacity:.4;pointer-events:none;}
+#P0 .p0v .chk:not(.on) .cbox svg{visibility:hidden;}
+#P0 .p0n{flex:none;width:224px;height:var(--p0h,900px);overflow-y:auto;background:#fff;border:1px solid var(--n-200);border-radius:var(--r-md,8px);padding:14px 10px 10px;box-sizing:border-box;}
+#P0 .p0n .nh{display:flex;align-items:center;justify-content:space-between;padding:0 6px 12px;font-size:13px;font-weight:600;color:var(--n-900);}
+#P0 .p0n .pt-re{border:1px solid var(--n-300);background:#fff;border-radius:6px;height:28px;padding:0 10px;font:inherit;font-size:12px;font-weight:500;color:var(--n-700);cursor:pointer;}
+#P0 .p0n .pt-re:hover{background:var(--n-50);}
+#P0 .p0n .ng{padding:12px 6px 6px;font-size:12px;font-weight:600;color:var(--n-500);border-top:1px solid var(--n-100);margin-top:6px;}
+#P0 .p0n .nb{display:block;width:100%;text-align:left;border:0;background:none;border-radius:6px;padding:8px 10px;font:inherit;font-size:13px;line-height:1.4;color:var(--n-700);cursor:pointer;}
+#P0 .p0n .nb:hover{background:var(--n-50);}
+#P0 .p0n .nb.on{background:var(--accent-50,#EEF1FC);color:var(--accent-600,#2E48B0);font-weight:600;}
+#P0 .p0n button:focus-visible{outline:2px solid var(--accent-500);outline-offset:-2px;}
+#P0 .tst-stack{position:absolute;top:72px;right:24px;display:flex;flex-direction:column;gap:8px;}
+#P0 .tst{width:360px;display:flex;align-items:flex-start;gap:10px;padding:12px 10px 12px 14px;background:#fff;border:1px solid var(--n-200);border-radius:8px;box-shadow:0 8px 24px rgba(20,22,30,.14);position:relative;overflow:hidden;box-sizing:border-box;}
+#P0 .tst-ic{width:18px;height:18px;border-radius:50%;flex-shrink:0;margin-top:1px;display:flex;align-items:center;justify-content:center;color:#fff;background:#1F7A54;}
+#P0 .tst.i .tst-ic{background:#3B5BDB;} #P0 .tst.n .tst-ic{background:#5B5F68;}
+#P0 .tst-ic svg{width:11px;height:11px;}
+#P0 .tst-b{flex:1;min-width:0;} #P0 .tst-t{font-size:13px;font-weight:500;color:var(--n-900);line-height:1.5;} #P0 .tst-d{font-size:12px;color:var(--n-600);line-height:1.55;margin-top:2px;}
+#P0 .tst-x{width:22px;height:22px;border:0;background:none;color:var(--n-500);cursor:pointer;padding:0;font-size:13px;}
+#P0 .p0v .pt-s{margin:0;padding:0;}
+#P0 .p0v .radio-i,#P0 .p0v .rseg button,#P0 .p0v .mdl-x,#P0 .p0v .gcard.p0r,#P0 .p0v .navb,#P0 .p0v .mcell .mx,#P0 .p0v .mcell .mc,#P0 .p0v .mcell.add,#P0 .p0v .upz,#P0 .p0v .pc-sl,#P0 .p0v .slider,#P0 .p0v .thumbs .t{cursor:pointer;}
+#P0 .p0v .p0i>input,#P0 .p0v .p0i>textarea,#P0 .p0v .p0i>select{flex:1;min-width:0;width:100%;height:100%;border:0;background:none;padding:0;margin:0;font:inherit;letter-spacing:inherit;color:var(--n-900);outline:0;resize:none;appearance:none;-webkit-appearance:none;box-shadow:none;}
+#P0 .p0v .p0i ::placeholder{color:var(--n-400);}
+#P0 .p0v .p0i:focus-within{border-color:var(--accent-500);}
+#P0 .p0v .chks .chk:not(.on) i{background:#fff;border:1px solid var(--n-300);box-sizing:border-box;}
+#P0 .p0v .upz.p0f{border-style:solid;background:#fff;}
+#P0 .p0v .gcard.p0r:hover{border-color:var(--n-400);}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><path id="sz-wm" d="M69 200Q54 200 43 196.5Q32 193 24.5 188.0Q17 183 12.5 178.0Q8 173 6 170Q1 164 0 159.5Q-1 155 1.5 150.0Q4 145 10 140Q16 135 21 134.5Q26 134 31 137.0Q36 140 41 146Q47 154 53.5 157.0Q60 160 68 160Q77 160 83.5 158.0Q90 156 93 151.0Q96 146 96 138Q96 132 91.5 128.5Q87 125 79.5 122.0Q72 119 62.5 116.5Q53 114 44 110Q38 108 32 104.5Q26 101 20.5 97.0Q15 93 11.5 87.0Q8 81 6 73.5Q4 66 4 57Q4 40 12 27.5Q20 15 34 7.5Q48 0 67 0Q80 0 89 2.0Q98 4 104.5 7.5Q111 11 114.5 13.5Q118 16 120 18Q128 25 128.5 30.5Q129 36 123 45Q116 54 109 55.5Q102 57 93 51Q90 48 86.5 45.5Q83 43 78.5 41.5Q74 40 67 40Q62 40 58.5 41.0Q55 42 52 44.5Q49 47 47.5 50.0Q46 53 46 57Q46 63 50 67.0Q54 71 61 73.5Q68 76 77 78.0Q86 80 95 83Q103 86 111 90.0Q119 94 125 100.0Q131 106 135 115.0Q139 124 139 138Q139 154 132.5 166.0Q126 178 115.5 185.5Q105 193 92.5 196.5Q80 200 69 200ZM310 197Q300 197 295.5 194.0Q291 191 290 186.0Q289 181 289 176V24Q289 19 290 14.0Q291 9 295.5 6.0Q300 3 310 3Q320 3 324.5 6.0Q329 9 330 14.0Q331 19 331 24V176Q331 181 330 186.0Q329 191 324.5 194.0Q320 197 310 197ZM192 197Q182 197 177.5 194.0Q173 191 172 186.0Q171 181 171 176V24Q171 19 172 14.0Q173 9 177.5 6.0Q182 3 192 3Q203 3 207 6.0Q211 9 212 14.0Q213 19 213 24V176Q213 181 212 186.0Q211 191 206.5 194.0Q202 197 192 197ZM206 118V81H293V118ZM459 200Q439 200 421 192.5Q403 185 390 171.5Q377 158 369.5 140.0Q362 122 362 102Q362 81 369 62.5Q376 44 389 30.5Q402 17 419.5 9.0Q437 1 456 1Q476 1 494 8.5Q512 16 525 30.0Q538 44 545.5 62.0Q553 80 553 101Q553 121 545.5 139.0Q538 157 525 170.5Q512 184 495 192.0Q478 200 459 200ZM457 158Q468 158 478 153.5Q488 149 495.5 141.5Q503 134 507 123.5Q511 113 511 101Q511 89 506.5 78.5Q502 68 495 60.0Q488 52 478 47.5Q468 43 457 43Q446 43 436.5 47.5Q427 52 420 60.0Q413 68 408.5 78.5Q404 89 404 101Q404 113 408.5 123.0Q413 133 420 141.0Q427 149 436.5 153.5Q446 158 457 158ZM652 197Q645 197 640.5 194.0Q636 191 634.5 187.5Q633 184 632 183L580 31Q576 19 578.5 13.5Q581 8 593 4Q601 2 606 2.0Q611 2 614 5.5Q617 9 620 17L654 120L683 19Q684 16 686 12.5Q688 9 692 6.0Q696 3 704 3Q712 3 716.5 6.0Q721 9 722.5 12.5Q724 16 725 18L755 121L789 18Q791 10 794.5 6.0Q798 2 803 1.5Q808 1 816 4Q824 7 827.5 10.5Q831 14 831 18.5Q831 23 829 31L777 183Q776 184 774.5 187.5Q773 191 769 194.0Q765 197 757 197Q749 197 744.5 193.5Q740 190 738.5 186.5Q737 183 736 181L704 78L672 181Q672 183 670 186.5Q668 190 664 193.5Q660 197 652 197ZM885 197Q875 197 870.5 194.0Q866 191 865 186.0Q864 181 864 176V24Q864 19 865 14.0Q866 9 870.5 6.0Q875 3 885 3H943Q955 3 966.5 7.0Q978 11 988 20.0Q998 29 1004.5 41.5Q1011 54 1011 72Q1011 83 1007.5 94.0Q1004 105 997 114.0Q990 123 979.5 129.5Q969 136 956 139H906V176Q906 181 905 186.0Q904 191 899.5 194.0Q895 197 885 197ZM1002 192Q992 199 986 197.5Q980 196 973 187L924 117L972 111L1008 162Q1012 169 1013.5 173.5Q1015 178 1012.5 182.0Q1010 186 1002 192ZM906 98H945Q949 98 953 96.0Q957 94 960.5 91.0Q964 88 966 83.0Q968 78 968 71Q968 63 965 57.5Q962 52 956 48.5Q950 45 943 45H906ZM1136 200Q1116 200 1098.5 192.5Q1081 185 1068 171.5Q1055 158 1047 140.0Q1039 122 1039 102Q1039 81 1046.5 62.5Q1054 44 1067 30.5Q1080 17 1097 9.0Q1114 1 1134 1Q1154 1 1171.5 8.5Q1189 16 1202 30.0Q1215 44 1223 62.0Q1231 80 1231 101Q1231 121 1223.5 139.0Q1216 157 1203 170.5Q1190 184 1173 192.0Q1156 200 1136 200ZM1135 158Q1146 158 1155.5 153.5Q1165 149 1172.5 141.5Q1180 134 1184 123.5Q1188 113 1188 101Q1188 89 1184 78.5Q1180 68 1172.5 60.0Q1165 52 1155.5 47.5Q1146 43 1135 43Q1124 43 1114.5 47.5Q1105 52 1097.5 60.0Q1090 68 1085.5 78.5Q1081 89 1081 101Q1081 113 1085.5 123.0Q1090 133 1097.5 141.0Q1105 149 1114.5 153.5Q1124 158 1135 158ZM1351 200Q1331 200 1313.5 192.5Q1296 185 1283 171.5Q1270 158 1262.5 140.0Q1255 122 1255 102Q1255 81 1262 62.5Q1269 44 1282 30.5Q1295 17 1312.5 9.0Q1330 1 1349 1Q1369 1 1387 8.5Q1405 16 1418 30.0Q1431 44 1438.5 62.0Q1446 80 1446 101Q1446 121 1438.5 139.0Q1431 157 1418 170.5Q1405 184 1388 192.0Q1371 200 1351 200ZM1350 158Q1361 158 1371 153.5Q1381 149 1388 141.5Q1395 134 1399 123.5Q1403 113 1403 101Q1403 89 1399 78.5Q1395 68 1387.5 60.0Q1380 52 1370.5 47.5Q1361 43 1350 43Q1339 43 1329.5 47.5Q1320 52 1312.5 60.0Q1305 68 1301 78.5Q1297 89 1297 101Q1297 113 1301 123.0Q1305 133 1312.5 141.0Q1320 149 1329.5 153.5Q1339 158 1350 158ZM1497 197Q1487 197 1483 194.0Q1479 191 1477.5 186.0Q1476 181 1476 176V24Q1476 19 1477.5 14.0Q1479 9 1483.5 6.0Q1488 3 1498 3Q1505 3 1508.5 4.0Q1512 5 1513.5 6.5Q1515 8 1517 10L1580 94H1576L1638 10Q1641 7 1643 5.5Q1645 4 1648.5 3.5Q1652 3 1658 3Q1668 3 1672.5 6.0Q1677 9 1678.5 14.0Q1680 19 1680 24V176Q1680 182 1678.5 186.5Q1677 191 1672.5 194.0Q1668 197 1658 197Q1648 197 1643.5 194.0Q1639 191 1638 186.0Q1637 181 1637 176V77L1596 135Q1595 137 1593 139.0Q1591 141 1587.5 143.0Q1584 145 1578 145Q1572 145 1568.5 143.0Q1565 141 1563 139.0Q1561 137 1560 135L1518 77V176Q1518 182 1517 186.5Q1516 191 1512 194.0Q1508 197 1497 197ZM1731 198Q1722 198 1716 192.0Q1710 186 1710 176Q1710 173 1711 170.5Q1712 168 1713 166L1799 44H1732Q1727 44 1722 43.5Q1717 43 1713.5 38.5Q1710 34 1710 24Q1710 14 1713 9.5Q1716 5 1721 4.0Q1726 3 1731 3H1839Q1848 3 1854 9.0Q1860 15 1860 24Q1860 28 1859 31.0Q1858 34 1856 36L1771 157H1843Q1848 157 1853 158.0Q1858 159 1860.5 163.0Q1863 167 1863 177Q1863 187 1860 191.5Q1857 196 1852.5 197.0Q1848 198 1842 198Z"/></defs></svg>
+<!-- ═════════ P0. 눌러 보기 ═════════ -->
+<section class="state" id="P0">
+  <div class="state-bar"><span class="state-id">P0</span><span class="state-label">눌러 보기</span><span class="state-spec">화면 안의 버튼과 목록을 누르면 이어진 화면으로 가요 · 오른쪽 버튼은 그 상태를 바로 보여 줘요</span></div>
+  <div class="p0w"><div class="stage p0v"><div class="pt-b"></div><div class="pt-o"></div><div class="pt-t"></div></div><nav class="p0n" aria-label="상태별로 보기"></nav></div>
+</section>
+<div class="doc-head">
+  <h1>ui-studio-08-posts <span style="font-weight:400;color:var(--n-500)">— 쇼룸 스튜디오 게시물(GNB #5) · rev.8</span></h1>
+  <p class="meta">1440×1024 · 전역 Compact · 액센트 인디고 #3B5BDB 단일 · 셸은 ui-studio-04-connections 복사본 · 상태 11종(빈 상태 · 운영팀 조치 · 이의 신청 · 크롭 모달 포함)</p>
+  <div class="rule">
+    <b class="new">[rev.8 · 눌러 보기]</b> 맨 위에 눌러 보는 화면 P0을 넣었다. 오른쪽 버튼으로 상태를 바로 고른다. 아래 화면을 그대로 이어 붙인 것이라 새 기능은 없고, 개발 기준은 아래 상태 화면이다.<br>
+    <b class="new">[rev.7 · 2026.12.29 · 대표 결정 7-64]</b> 게시물 작성 · 수정 · 노출 중지 화면의 제목 왼쪽에 어드민 · 파트너센터와 같은 <b>뒤로가기(←)</b>를 넣었다. 누르면 게시물 목록으로 간다<br>
+    <b class="new">[rev.6 · 2026.12.29 · 대표 결정 7-59]</b> 세 서비스가 쓰는 말을 하나로 맞췄다(공구 「판매 중」 · 「계약 성립」 · 「답변 대기」 · 「기한 지남」 · 창 왼쪽 버튼 「닫기」 · 1:1 대화는 「스레드」). 화면 구성은 그대로다. 아래 지난 기록에는 그때 쓰던 말이 남아 있다<br>
+    <b class="new">[rev.5 · 2026.12.22 · 어드민 업데이트 마무리]</b> 남아 있던 「자문대기 · 확인 필요」 표시도 정한 값으로 바꿈(화면은 그대로) · 머리 메모에 남아 있던 「미정 · 근거 대기 · 약관 고칠 것」 표시 가운데 이미 정해진 것을 정한 값으로 바꿈(이용약관 v1.2 · 기준서 v2.1 · 서버 기준). 화면은 그대로 · <b>12.22 대표 결정 반영</b>: 5-05 조치 사유 「의료적 효능 표현」 → <b>「허위 · 과장 정보」</b>(S8 · S10 · S11 · 서비스 운영정책 커뮤니티 장 3조 4항). 신고 사유 6종 · 어드민 게시물 관리(11)와 같게. 보관 · 이의 · 유예 기간도 운영정책에 적어 정함<br>
+
+    <b class="new">[rev.4 · 2026.12.21 · 남은 결정 반영(대표 O)]</b> 이의 심사 기한 확정(12.20 대표 「3영업일」): 「보통 3영업일 이내 결과 통지」 → <b>「3영업일 이내 결과 통지」</b><br>
+    <b class="new">[rev.3 · 2026.12.20 · 최종 검토 3회차]</b> 바로 고친 것 — 안내 · 오류 · 확인 창 문구 해요체(게시물 본문 · 이의 신청 글은 쓴 사람 글이라 그대로) · 「운영자」 → 「운영팀」(상태 이름 포함) · 「성과 관리(#6)」 → 「성과 관리」 · 배지 「노출 중지」 = 경고색 · 「작성중」 = 회색(디자인 시스템 배지 사전 · 공구 게시물 · 계약과 같게). 이의 신청 7일 · 심사 3영업일 · 원본 내려받기 7일 · 삭제 게시물 보관 6개월은 서비스 운영정책 v1.0으로 정했고 서버 설정값과 같음(12.22) · ⓓ 이름은 「노출 중지」로 통일됨. 소비자 쇼룸 미리보기의 「방금」 · 「3일 전」 · ♡는 소비자 앱 화면이라 그대로.<br>
+    <b class="new">[사이드바 통일 · 2026.12.09]</b> 메뉴 번호(1~9) → <b>아이콘</b> · 메뉴명 「판매 현황」 → 「성과 관리」 · 메뉴 배지 = 「내가 처리할 일」 개수만, 전 페이지 같은 시점(연결·소통 2 · 계약 관리 1 · 공구 관리 2 · 그 외 없음 · 13 이용 정지는 화면별 값 유지) · 알림 벨 배지 2로 통일 · <b>메뉴 배지 색 = 회색</b>(선택 메뉴에선 흰색 반투명 · 빨강은 알림 벨 하나만).<br>
+    <b class="new">[상단 바 · 2026.12.09]</b> 알림 + 프로필 메뉴를 <b>16 프로필 메뉴</b> 디자인으로 교체 — 테두리 없는 알림 버튼(빨간 개수 배지) · 세로선 · 프로필 사진 + 쇼룸명 + ▾. <b>「로그아웃」 버튼은 프로필 메뉴 안으로</b> 옮겼다.<br>
+    <b class="new">[rev.2 · 2026.10.19 · 결정 노트 v0.2 반영]</b> <b>기-24</b> 신고 안내 「신고 즉시 노출 중지」 → <b>「신고가 접수되면 운영자가 검토해 조치합니다」</b> — 이 파일에서는 설계 메모에만 있던 문구라 <b>화면 문구 변경은 없다</b>(S8 · S10은 이미 「운영자 조치 = 노출 중지」로 표기). <b>기-08</b> 운영자 조치명 「노출 중지」 통일 확정을 ⓓ에 기록.<br>
+    <b>[스코프]</b> GNB #5 <b>게시물</b> = <b>일반 게시물</b>(자유 콘텐츠 · 판매 없음)만. 공구 게시물은 공구 1건당 1개로 묶여 있어 <b>공구 관리(#4)</b>에서 작성 · 열람한다. 두 게시물은 <b>작성 규칙 · 상태 전이 · 수정 가능 시점이 전부 다르므로</b> 한 목록에 섞지 않는다 — 대신 목록 하단에 어디로 가야 하는지 한 줄로 안내한다.<br>
+    <b>[상태 · 3종]</b> <b>작성 중 → 게시 중</b>, 그리고 운영자 조치인 <b>노출 중지</b>. 인플루언서가 스스로 내리는 <b>숨김(미게시)은 없다</b> — 본인이 내리는 유일한 방법은 <b>삭제(불가역)</b>. 상태색은 게시 중 = <b>성공</b>, 작성 중 = <b>정보</b>(내 손에 있는 대기), 노출 중지 = <b>위험</b>(운영자 조치 · 기한 내 대응하지 않으면 영구 삭제로 넘어가는 상태) — 상태색 4원칙 ①③.<br>
+    <b>[운영자 조치 · 확정]</b> <b>신고가 접수되면 운영자가 검토해 조치합니다</b>(기-24 · 신고만으로 바로 내려가지 않는다). 검토 결과 <b>노출 중지</b>되면 <b>이의 신청 기간</b>이 함께 시작된다. 이 기간이 결과를 가른다 — <b>①기간 내 신청 → 승인 시 재게시(좋아요 · 인사이트 유지) ②반려 → 영구 삭제 ③기간 내 미신청 → 영구 삭제</b>. 조치 시 <b>사유 · 근거 규정 · 조치 시각 · 처리자 · 기한</b>을 화면에 남기고 알림을 보낸다 — 알리지 않고 사라지는 경우는 없다. 중지 기간에는 <b>사진 · 본문 수정 불가</b>(심사 대상이 도중에 바뀌면 안 되므로), 액션은 <b>[이의 신청] 하나</b>로 통일했다(기존 [소명하기] · [수정 후 재검토 요청] 2안은 폐기 — 반려 시 영구 삭제이므로 "고쳐서 다시"라는 경로가 성립하지 않는다). 신청은 게시물당 <b>1회</b>. S8 → S10(신청) → S11(심사 중) → 재게시 또는 영구 삭제.<br>
+    <b>[영구 삭제의 정의 · 확정]</b> "영구 삭제"는 <b>인플루언서 기준의 삭제</b>다 — 목록 · 쇼룸 · 인사이트에서 사라지고 본인도 복구할 수 없으며 별도 화면을 두지 않는다. 다만 <b>즉시 완전 삭제(hard delete)하지 않는다</b>: 서버는 누구에게도 노출되지 않는 <b>비공개 상태로 N개월 보관</b>한 뒤 파기하고, 그동안은 <b>운영자 콘솔에서만</b> 조회할 수 있다. 이유는 셋 — ①플랫폼이 내린 삭제 판단의 <b>정당성 입증 자료</b>가 남아야 하고 ②표시광고 · 명예훼손 · 저작권 건은 사후 <b>수사 · 행정기관 자료 요청</b>이 들어오며 ③공구와 이어진 게시물은 <b>전자상거래법상 기록 보존 대상</b>과 겹칠 수 있다.<br>
+    <b>[중지 중 본인 삭제]</b> S8에서는 <b>[삭제]를 남긴다</b> — 다투고 싶지 않은 인플루언서에게 출구가 필요하고, 7일을 기다려 자동 삭제되는 것을 보고만 있게 하면 자기 콘텐츠에 대한 통제권을 빼앗는 셈이다. "증거 인멸" 우려는 성립하지 않는다(삭제해도 서버 비공개 보관 + 알림 이력 영구 보존). 단 <b>①심사 중(S11)에는 삭제 불가</b> — 신청 후 도중에 지우면 처리 결과가 붕 뜬다 — <b>②확인 모달에 "삭제하면 이의를 신청할 수 없고 되돌릴 수 없습니다"를 명시</b>한다.<br>
+    <b>[삭제 이력 · 유예]</b> 삭제 사실 · 사유 · 심사 이력은 <b>알림 이력에 영구 보존</b>한다(이건 사라지면 안 된다). 반려 통지 후 곧바로 지우지 않고 <b>유예 기간</b>을 두어, 그동안은 내려간 상태로 남기고 <b>본인만 사진 원본을 다운로드할 수 있게</b> 한다 — 인플루언서가 자기 콘텐츠 원본을 잃는 상황이 분쟁으로 이어지기 때문이다.<br>
+    <b>[정해진 것 · 운영정책]</b> 서비스 운영정책(커뮤니티 장)에 적는다: 이의 신청은 내린 날부터 7일(그날 23:59) · 게시물마다 한 번 · 심사 3영업일 · 받아들이지 않으면 사진 원본을 7일 동안 다운로드할 수 있음 · 삭제한 게시물은 소비자에게 보이지 않게 6개월 보관. 서버 설정값과 같다. 되풀이해서 어기면 스튜디오 약관 제22조에 따라 경고 · 이용 정지까지 할 수 있다. 내린 동안에도 좋아요 · 인사이트는 그대로 두고 다시 노출되면 이어진다. 이름은 공구 게시물과 같이 「노출 중지」.<br>
+    <b>[공구 게시물과의 차이 · 근거]</b> 공구 게시물은 제목 필수 · 본문 글만 · 게시 중 수정 잠금 · 대가관계 자동 삽입. 일반 게시물은 <b>제목 없음 · 사진 최대 20개 · 상시 수정 가능 · 대가관계 표시 없음</b>(광고가 아니므로). 그래서 두 화면은 같은 카드 · 폼 컴포넌트를 쓰되 <b>필드 구성이 다르다</b>.<br>
+    <b>[파트너센터와 다른 이유]</b> 파트너센터에는 대응 화면이 없다 — 게시물은 인플루언서 소유 콘텐츠이고 브랜드는 열람만 한다. 따라서 이 화면은 스튜디오 단독이며, 공유 컴포넌트는 <b>카드 · 폼 · 모달 · 빈 상태</b> 수준에서만 재사용한다.<br>
+    <b>[허용 파일 · 확정]</b> <b>JPG · PNG 사진만</b> — 영상 첨부는 지원하지 않는다. 장당 20MB · 게시물당 최대 20장. 와이어의 "이미지 · 영상 20개"에서 영상을 제외한 결정이며, 화면 문구 · 오류 메시지 · 빈 상태를 모두 사진 기준으로 통일했다.<br>
+    <b>[사진 넘기기 · 인터랙션]</b> 목록 카드와 미리보기 모두 <b>마우스를 올렸을 때만</b> 좌우 화살표가 나타나고, 클릭하면 다음 · 이전 사진으로 넘어간다(평상시 숨김 — 격자에 화살표가 상시 떠 있으면 시선이 분산된다). 첫 장 · 마지막 장에서는 해당 방향 화살표를 숨긴다. 사진이 1장이면 화살표 없음. 목록 카드 · 미리보기 모두 우측 상단에 <b>현재 / 총 장수</b> 카운터를 둔다(점 인디케이터는 장수가 많을 때 셀 수 없어 폐기). S1의 첫 카드만 화살표를 <b>고정 노출</b>해 스냅샷 문서에서 확인할 수 있게 했다.<br>
+    <b>[사진 정렬 · 인터랙션]</b> 왼쪽부터 순서대로 표시되고 <b>첫 번째가 대표</b>(쇼룸 격자 썸네일 · 게시물 비율의 기준). 순서 변경은 <b>셀 드래그</b> — 화면에 문구로 안내하지 않고 커서 · 드래그 상태로만 드러낸다.<br>
+    <b>[사진 비율 · 확정]</b> <b>[2026.12.08 변경]</b> 크롭 모달에 인스타와 같은 <b>비율 버튼(원본 · 1:1 · 4:5 · 16:9)</b>을 둔다 · 기본 = 원본. 「원본」은 아래 클램프 규칙을 따른다 — <b>허용 범위 1.91:1(가로) ~ 4:5(세로)</b> 안이면 <b>원본 비율 그대로</b>, 벗어나면 가장 가까운 경계값으로 자른다(3:2 → 3:2 유지, 16:9 → 1.91:1로 크롭, 9:16 → 4:5로 크롭). 게시물 단위 통일은 유지 — <b>첫 번째 사진의 비율이 나머지 전부에 적용</b>된다. 고른 비율도 게시물 전체에 적용된다. 컨트롤 = <b>비율 버튼 + 드래그 + 확대</b>(S9). 네 비율 모두 허용 범위 안이라 피드 구조는 바뀌지 않는다.<br>
+    <b>[따라오는 영향]</b> 소비자 쇼룸 피드는 <b>게시물마다 높이가 달라진다</b>(1.91:1 ~ 4:5 사이의 임의 값) — 고정 높이 카드로 구현하면 안 되고, 서버가 각 게시물의 비율값을 함께 내려줘야 한다. 반대로 스튜디오 목록 격자와 쇼룸 격자는 <b>균일 4:5 센터 크롭</b>을 유지한다.<br>
+    <b>[목록 격자는 별도 크롭]</b> 스튜디오 목록(S1 · S2)과 쇼룸 격자는 <b>비율과 무관하게 균일한 4:5 썸네일</b>로 센터 크롭한다 — 관리 목록에서 카드 높이가 제각각이면 훑어보기 어렵다. 인스타도 피드와 프로필 격자를 다른 비율로 자른다.<br>
+    <b>[정해진 것 · 비율]</b> 허용 범위는 4:5 ~ 1.91:1이고, 3:4 사진은 4:5로 자른다(서버와 같음). 격자 카드도 4:5. 영상은 받지 않는다(사진만). 게시한 뒤에도 수정 화면에서 비율을 바꿀 수 있다.<br>
+    <b>[인사이트 범위 · 확장]</b> 게시물 인사이트는 <b>①반응 ②조회 후 행동 ③본 사람</b> 3단으로 구성한다. ②는 게시물이 <b>쇼룸 방문 · 팔로우로 이어졌는지</b>를 보는 지표로, 게시물을 본 뒤 <b>24시간 이내</b> 행동만 귀속하고 복수 게시물을 본 경우 <b>마지막 조회 게시물</b>에 귀속한다(라스트 터치). ③은 쇼룸 관리(#8)의 팔로워 구성과 같은 규칙 — <b>집계값만</b> 표시하고 개인 식별 정보 · 개별 목록은 어떤 화면에도 두지 않는다. 매출 · 구매는 계속 성과 관리(#6) 소관이다.<br>
+    <b>[정해진 것 · 인사이트]</b> 게시물을 본 뒤 24시간 안의 행동만 그 게시물 덕으로 센다. 연령 · 성별은 본 사람이 30명 이상일 때만 보여 준다.<br>
+    <b>[용어 통일]</b> 와이어의 "조회수"는 쇼룸 관리(#8)의 인기 콘텐츠 지표와 어긋나므로 <b>노출</b>로 통일했다. 좋아요율 = 좋아요 ÷ 노출.<br>
+    <b>[버튼 활성 조건 · 확정]</b> <b>[임시저장]</b> = 사진 1장 <b>또는</b> 본문 1자 이상 — 무엇이든 남길 게 있어야 저장이 성립한다. <b>[게시하기]</b> = <b>사진 최소 1장 필수</b>. 본문은 <b>선택</b>이다(사진만 있는 게시물 허용 — 인스타의 캡션 없는 게시물과 같다). 두 조건 모두 <b>에러 문구 없이 비활성만</b>으로 표현한다.<br>
+    <b>[업로드 실패 처리 · 확정]</b> 형식 · 용량에 걸린 파일은 <b>그리드에 그대로 칸으로 남긴다</b> — 파일명과 사유(용량 초과 · 미지원 형식)를 칸 안에 적어, 어떤 파일이 걸렸는지 눈으로 바로 찾을 수 있게 한다. 문구로만 알리면 여러 장을 한꺼번에 올렸을 때 무엇을 다시 골라야 하는지 알 수 없다. 실패 칸은 <b>장수에 포함하지 않으며</b> 저장 · 게시 대상도 아니다. 다만 문구를 못 보고 그대로 게시해 버리는 일을 막기 위해, 오류가 떠 있는 동안에는 <b>[+] · [임시저장] · [게시하기]를 모두 잠근다</b>. 잠금을 푸는 경로는 <b>실패 칸의 [✕]</b>로 그 파일을 제외하는 것 하나뿐이다 — 확인하지 않고 빠져나갈 길은 두지 않되, 어디를 눌러야 할지는 칸 위에 그대로 보인다.<br>
+    <b>[에러 문구 범위]</b> 사진 · 본문 미입력은 <b>버튼 비활성만</b>(S3). 에러 문구는 <b>파일 형식 · 용량 오류</b>에만 사용한다(S5).<br>
+    <b>[GNB 명칭]</b> GNB #6은 <b>6. 성과 관리</b>로 확정됐다(2026.08 판매 현황 → 성과 관리 개칭).<br>
+    [정해진 것] 임시저장은 개수와 보관 기간을 막지 않는다(서버와 같음). 쇼룸 게시물은 사진만 받는다. 영상은 인스타그램에 올린다.<br>
+    <b>[스냅샷 높이]</b> 프레임은 1440×1024 기준이며, 세로로 잘리는 내용을 확인할 수 있도록 각 상태의 <code>.stage</code>는 콘텐츠 높이만큼 늘어난다.
+  </div>
+</div>
+
+<section class="state">
+  <div class="state-bar"><span class="state-id">S1</span><span class="state-label">게시물 목록 · 기본</span>
+  <span class="state-spec">일반 게시물만 — 공구 게시물은 공구 관리(#4) 소관 · 상태 <b>작성 중 / 게시 중 / 노출 중지 3종</b>(인플루언서 스스로 내리는 숨김은 없음) · 상태 전환은 <b>드롭다운이 아니라 탭</b> — 개수가 함께 보여야 조치가 필요한 게시물을 바로 찾는다 · 작성 중 카드는 <b>점선 · 회색조</b>, 노출 중지 카드는 <b>이미지 딤 처리</b>로 공개된 게시물과 구분 · 사진에 마우스를 올리면 <b>좌우 화살표</b>가 나타나 카드에서 바로 넘겨볼 수 있다(첫 카드만 고정 노출로 표시) · 카드 클릭 → 수정 화면</span></div>
+<div class="stage tall">
+<div class="side">
+<div class="side-brand"><svg viewBox="0 0 1863.4 200" width="112" height="12" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="var(--logo-dark)"/></svg><span class="sfx">쇼룸 스튜디오</span></div>
+<div class="side-nav">
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-5h4v5"/></svg></span><span class="gt">홈</span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></span><span class="gt">연결·소통</span><span class="gcnt"><span class="bnum">2</span></span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg></span><span class="gt">계약 관리</span><span class="gcnt"><span class="bnum">1</span></span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7h12l-1 13H7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg></span><span class="gt">공구 관리</span><span class="gcnt"><span class="bnum">2</span></span></div>
+<div class="gnb-item active"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg></span><span class="gt">게시물</span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span><span class="gt">성과 관리</span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 10h20"/><path d="M16 15h2"/></svg></span><span class="gt">정산 관리</span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9 4.5 4h15L21 9"/><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M5 12v8h14v-8"/></svg></span><span class="gt">쇼룸 관리</span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span><span class="gt">기본정보 관리</span></div>
+</div>
+</div>
+<div class="top"><div class="crumb">게시물</div><div class="sz-tr" style="display:flex;align-items:center;gap:14px;position:relative"><button class="bl" aria-label="새 알림 있음"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg><span class="n"></span></button><span class="tdiv" aria-hidden="true"></span><button class="pf" aria-haspopup="menu" aria-expanded="false"><span class="av" role="img" aria-label="프로필 사진"></span>뷰티 소연<svg class="cv" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>
+<div class="main">
+<div class="page-h ug-h"><div class="page-t">게시물</div><button class="btn btn-secondary ug-open"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4z"/><path d="M20 5h-6a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h6z"/></svg>사용 가이드</button></div><div class="page-body"><div class="tabbar"><div class="tabs"><div class="tab active">전체<span class="tn">8</span></div><div class="tab">게시 중<span class="tn">6</span></div><div class="tab">노출 중지<span class="tn">1</span></div><div class="tab">작성 중<span class="tn">1</span></div></div><button class="btn btn-primary">+ 게시물 작성</button></div><div class="glist"><div class="gcard draft"><div class="gc-img">사진 없음</div><div class="gc-b"><div class="gc-cap">(본문 미작성)</div><div class="gc-m"><span class="gc-d">임시저장 08.12</span><span class="badge b-neutral">작성 중</span></div></div></div><div class="gcard"><div class="gc-img">사진 1 / 4<span class="gc-n">1 / 4</span><span class="navb l show"><svg viewBox="0 0 24 24" fill="none" stroke="var(--n-700)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:11px;height:11px"><polyline points="15 18 9 12 15 6"></polyline></svg></span><span class="navb r show"><svg viewBox="0 0 24 24" fill="none" stroke="var(--n-700)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:11px;height:11px"><polyline points="9 18 15 12 9 6"></polyline></svg></span></div><div class="gc-b"><div class="gc-cap">요즘 아침 루틴에 넣은 것들. 세안 후 바로 이 순서로 발라요. 두 번째가 제일 만족스러워요</div><div class="gc-m"><span class="gc-d">2026.08.10 · ♥ 84</span><span class="badge b-success">게시 중</span></div></div></div><div class="gcard"><div class="gc-img">사진 1 / 12<span class="gc-n">1 / 12</span><span class="navb l"><svg viewBox="0 0 24 24" fill="none" stroke="var(--n-700)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:11px;height:11px"><polyline points="15 18 9 12 15 6"></polyline></svg></span><span class="navb r"><svg viewBox="0 0 24 24" fill="none" stroke="var(--n-700)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:11px;height:11px"><polyline points="9 18 15 12 9 6"></polyline></svg></span></div><div class="gc-b"><div class="gc-cap">이번 주말 촬영 비하인드! 다들 궁금해하셔서 올려봐요</div><div class="gc-m"><span class="gc-d">2026.08.07 · ♥ 156</span><span class="badge b-success">게시 중</span></div></div></div><div class="gcard stopped"><div class="gc-img">사진 1 / 3<span class="gc-n">1 / 3</span><span class="navb l"><svg viewBox="0 0 24 24" fill="none" stroke="var(--n-700)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:11px;height:11px"><polyline points="15 18 9 12 15 6"></polyline></svg></span><span class="navb r"><svg viewBox="0 0 24 24" fill="none" stroke="var(--n-700)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:11px;height:11px"><polyline points="9 18 15 12 9 6"></polyline></svg></span></div><div class="gc-b"><div class="gc-cap">여름 대비 클렌징 팁 정리해봤어요. 저는 이 순서로 씁니다</div><div class="gc-m"><span class="gc-d">08.02 게시 · 08.12 중지</span><span class="badge b-warning">노출 중지</span></div></div></div><div class="gcard"><div class="gc-img">사진 1 / 6<span class="gc-n">1 / 6</span><span class="navb l"><svg viewBox="0 0 24 24" fill="none" stroke="var(--n-700)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:11px;height:11px"><polyline points="15 18 9 12 15 6"></polyline></svg></span><span class="navb r"><svg viewBox="0 0 24 24" fill="none" stroke="var(--n-700)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:11px;height:11px"><polyline points="9 18 15 12 9 6"></polyline></svg></span></div><div class="gc-b"><div class="gc-cap">지난 공구 때 많이 물어보신 사용법, 영상으로 찍어봤어요</div><div class="gc-m"><span class="gc-d">2026.07.28 · ♥ 98</span><span class="badge b-success">게시 중</span></div></div></div><div class="gcard"><div class="gc-img">사진 1 / 2<span class="gc-n">1 / 2</span><span class="navb l"><svg viewBox="0 0 24 24" fill="none" stroke="var(--n-700)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:11px;height:11px"><polyline points="15 18 9 12 15 6"></polyline></svg></span><span class="navb r"><svg viewBox="0 0 24 24" fill="none" stroke="var(--n-700)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:11px;height:11px"><polyline points="9 18 15 12 9 6"></polyline></svg></span></div><div class="gc-b"><div class="gc-cap">제형 비교샷 — 왼쪽이 여름용, 오른쪽이 겨울용</div><div class="gc-m"><span class="gc-d">2026.07.21 · ♥ 61</span><span class="badge b-success">게시 중</span></div></div></div><div class="gcard"><div class="gc-img">사진 1 / 8<span class="gc-n">1 / 8</span><span class="navb l"><svg viewBox="0 0 24 24" fill="none" stroke="var(--n-700)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:11px;height:11px"><polyline points="15 18 9 12 15 6"></polyline></svg></span><span class="navb r"><svg viewBox="0 0 24 24" fill="none" stroke="var(--n-700)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:11px;height:11px"><polyline points="9 18 15 12 9 6"></polyline></svg></span></div><div class="gc-b"><div class="gc-cap">파우치 털기 2026 여름 ver.</div><div class="gc-m"><span class="gc-d">2026.07.14 · ♥ 203</span><span class="badge b-success">게시 중</span></div></div></div><div class="gcard"><div class="gc-img">사진 1 / 5<span class="gc-n">1 / 5</span><span class="navb l"><svg viewBox="0 0 24 24" fill="none" stroke="var(--n-700)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:11px;height:11px"><polyline points="15 18 9 12 15 6"></polyline></svg></span><span class="navb r"><svg viewBox="0 0 24 24" fill="none" stroke="var(--n-700)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:11px;height:11px"><polyline points="9 18 15 12 9 6"></polyline></svg></span></div><div class="gc-b"><div class="gc-cap">요즘 손이 자주 가는 것들만 모았어요</div><div class="gc-m"><span class="gc-d">2026.07.06 · ♥ 37</span><span class="badge b-success">게시 중</span></div></div></div></div><div class="note-i" style="margin-top:16px">여기에는 <b>일반 게시물</b>만 보여요. 공구 게시물은 공구별로 1개씩 묶여 있어 <b>공구 관리</b>에서 쓰고 확인해요.</div></div>
+</div>
+
+</div>
+</section>
+
+<section class="state">
+  <div class="state-bar"><span class="state-id">S2</span><span class="state-label">게시물 목록 · 빈 상태(신규)</span>
+  <span class="state-spec">신규 인플루언서 진입 · 상태 탭은 개수 0으로 그대로 두고 목록 자리만 빈 상태 · 주 버튼은 빈 상태의 [+ 게시물 작성] 하나만 — 툴바 버튼은 <b>보조 버튼으로 강등</b></span></div>
+<div class="stage tall">
+<div class="side">
+<div class="side-brand"><svg viewBox="0 0 1863.4 200" width="112" height="12" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="var(--logo-dark)"/></svg><span class="sfx">쇼룸 스튜디오</span></div>
+<div class="side-nav">
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-5h4v5"/></svg></span><span class="gt">홈</span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></span><span class="gt">연결·소통</span><span class="gcnt"><span class="bnum">2</span></span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg></span><span class="gt">계약 관리</span><span class="gcnt"><span class="bnum">1</span></span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7h12l-1 13H7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg></span><span class="gt">공구 관리</span><span class="gcnt"><span class="bnum">2</span></span></div>
+<div class="gnb-item active"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg></span><span class="gt">게시물</span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span><span class="gt">성과 관리</span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 10h20"/><path d="M16 15h2"/></svg></span><span class="gt">정산 관리</span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9 4.5 4h15L21 9"/><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M5 12v8h14v-8"/></svg></span><span class="gt">쇼룸 관리</span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span><span class="gt">기본정보 관리</span></div>
+</div>
+</div>
+<div class="top"><div class="crumb">게시물</div><div class="sz-tr" style="display:flex;align-items:center;gap:14px;position:relative"><button class="bl" aria-label="새 알림 있음"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg><span class="n"></span></button><span class="tdiv" aria-hidden="true"></span><button class="pf" aria-haspopup="menu" aria-expanded="false"><span class="av" role="img" aria-label="프로필 사진"></span>뷰티 소연<svg class="cv" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>
+<div class="main">
+<div class="page-h ug-h"><div class="page-t">게시물</div><button class="btn btn-secondary ug-open"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4z"/><path d="M20 5h-6a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h6z"/></svg>사용 가이드</button></div><div class="page-body"><div class="tabbar"><div class="tabs"><div class="tab active">전체<span class="tn">0</span></div><div class="tab">게시 중<span class="tn">0</span></div><div class="tab">노출 중지<span class="tn">0</span></div><div class="tab">작성 중<span class="tn">0</span></div></div><button class="btn btn-secondary">+ 게시물 작성</button></div><div class="card"><div class="empty u"><div class="empty-t">아직 게시물이 없어요</div><div class="empty-d">사진과 글을 올리면 내 쇼룸에 바로 보여요</div><button class="btn btn-primary">+ 게시물 작성</button></div></div><div class="note-i" style="margin-top:16px">여기에는 <b>일반 게시물</b>만 보여요. 공구 게시물은 공구별로 1개씩 묶여 있어 <b>공구 관리</b>에서 쓰고 확인해요.</div></div>
+</div>
+
+</div>
+</section>
+
+<section class="state">
+  <div class="state-bar"><span class="state-id">S3</span><span class="state-label">게시물 작성 · 신규(미입력)</span>
+  <span class="state-spec">제목 없음 · 사진도 본문도 없는 상태 → <b>[임시저장] · [게시하기] 모두 비활성</b> · 에러 문구 없이 비활성만으로 표현 · 미리보기는 빈 상태 그대로 유지</span></div>
+<div class="stage tall">
+<div class="side">
+<div class="side-brand"><svg viewBox="0 0 1863.4 200" width="112" height="12" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="var(--logo-dark)"/></svg><span class="sfx">쇼룸 스튜디오</span></div>
+<div class="side-nav">
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-5h4v5"/></svg></span><span class="gt">홈</span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></span><span class="gt">연결·소통</span><span class="gcnt"><span class="bnum">2</span></span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg></span><span class="gt">계약 관리</span><span class="gcnt"><span class="bnum">1</span></span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7h12l-1 13H7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg></span><span class="gt">공구 관리</span><span class="gcnt"><span class="bnum">2</span></span></div>
+<div class="gnb-item active"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg></span><span class="gt">게시물</span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span><span class="gt">성과 관리</span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 10h20"/><path d="M16 15h2"/></svg></span><span class="gt">정산 관리</span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9 4.5 4h15L21 9"/><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M5 12v8h14v-8"/></svg></span><span class="gt">쇼룸 관리</span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span><span class="gt">기본정보 관리</span></div>
+</div>
+</div>
+<div class="top"><div class="crumb">게시물 <span class="crumb-s">› 새 게시물</span></div><div class="sz-tr" style="display:flex;align-items:center;gap:14px;position:relative"><button class="bl" aria-label="새 알림 있음"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg><span class="n"></span></button><span class="tdiv" aria-hidden="true"></span><button class="pf" aria-haspopup="menu" aria-expanded="false"><span class="av" role="img" aria-label="프로필 사진"></span>뷰티 소연<svg class="cv" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>
+<div class="main">
+<div class="page-h"><button type="button" class="bk" aria-label="게시물 목록으로" title="게시물 목록으로"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 9h-11M8 4.5 3.5 9 8 13.5"/></svg></button><div class="page-t">새 게시물</div></div><div class="page-body"><div class="cols"><div class="col-l"><div class="card"><div class="card-h">게시물 작성<span class="badge b-neutral">작성 중</span></div><div class="sec"><div class="sec-t">사진<div style="display:flex;align-items:center;gap:9px"><div class="rseg" role="radiogroup" aria-label="사진 비율"><button class="on" role="radio" aria-checked="true">원본</button><button role="radio">1:1</button><button role="radio">4:5</button><button role="radio">16:9</button></div><span class="s">0 / 20</span></div></div><div class="mgrid"><div class="mcell add">+</div></div><div class="hint"><b>JPG · PNG 최대 20장</b> · 장당 20MB<br>비율은 <b>첫 번째 사진의 원본 비율</b>을 따라가요 · 세로가 <b>4:5</b>보다 길거나 가로가 <b>1.91:1</b>보다 넓으면 잘려요</div></div><div class="sec"><div class="sec-t">본문</div><div class="inp area" style="height:150px">사진과 함께 하고 싶은 이야기를 자유롭게 적어 주세요.</div><div class="cnt">0 / 2,000</div></div><div class="btn-row"><button class="btn btn-secondary" disabled>임시저장</button><button class="btn btn-primary" disabled>게시하기</button></div></div></div><div class="col-r"><div class="card"><div class="card-h">미리보기<span class="ch-s">소비자 쇼룸 기준</span></div><div class="sec"><div class="pcard"><div class="pc-head"><div class="av">IMG</div><div><div class="nm">뷰티 소연</div><div class="tm">방금</div></div></div><div class="pc-media">사진을 추가하면 여기에 보여요</div><div class="pc-act">♡ 좋아요</div><div class="pc-body" style="color:var(--n-400)">본문이 캡션으로 여기에 보여요</div></div><div class="note-i">쇼룸 피드는 <b>게시 중인 공구 게시물이 항상 위</b>에 오고, 일반 게시물은 그 아래에 최신순으로 쌓여요.</div></div></div></div></div></div>
+</div>
+
+</div>
+</section>
+
+<section class="state">
+  <div class="state-bar"><span class="state-id">S4</span><span class="state-label">게시물 작성 · 입력 완료</span>
+  <span class="state-spec">사진 4개 · 본문 입력 → [게시하기] 활성 · 첫 번째 사진에 <b>대표</b> 표시 · 미리보기는 입력값을 그대로 반영</span></div>
+<div class="stage tall">
+<div class="side">
+<div class="side-brand"><svg viewBox="0 0 1863.4 200" width="112" height="12" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="var(--logo-dark)"/></svg><span class="sfx">쇼룸 스튜디오</span></div>
+<div class="side-nav">
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-5h4v5"/></svg></span><span class="gt">홈</span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></span><span class="gt">연결·소통</span><span class="gcnt"><span class="bnum">2</span></span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg></span><span class="gt">계약 관리</span><span class="gcnt"><span class="bnum">1</span></span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7h12l-1 13H7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg></span><span class="gt">공구 관리</span><span class="gcnt"><span class="bnum">2</span></span></div>
+<div class="gnb-item active"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg></span><span class="gt">게시물</span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span><span class="gt">성과 관리</span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 10h20"/><path d="M16 15h2"/></svg></span><span class="gt">정산 관리</span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9 4.5 4h15L21 9"/><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M5 12v8h14v-8"/></svg></span><span class="gt">쇼룸 관리</span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span><span class="gt">기본정보 관리</span></div>
+</div>
+</div>
+<div class="top"><div class="crumb">게시물 <span class="crumb-s">› 새 게시물</span></div><div class="sz-tr" style="display:flex;align-items:center;gap:14px;position:relative"><button class="bl" aria-label="새 알림 있음"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg><span class="n"></span></button><span class="tdiv" aria-hidden="true"></span><button class="pf" aria-haspopup="menu" aria-expanded="false"><span class="av" role="img" aria-label="프로필 사진"></span>뷰티 소연<svg class="cv" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>
+<div class="main">
+<div class="page-h"><button type="button" class="bk" aria-label="게시물 목록으로" title="게시물 목록으로"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 9h-11M8 4.5 3.5 9 8 13.5"/></svg></button><div class="page-t">새 게시물</div></div><div class="page-body"><div class="cols"><div class="col-l"><div class="card"><div class="card-h">게시물 작성<span class="badge b-neutral">작성 중</span></div><div class="sec"><div class="sec-t">사진<div style="display:flex;align-items:center;gap:9px"><div class="rseg" role="radiogroup" aria-label="사진 비율"><button class="on" role="radio" aria-checked="true">원본</button><button role="radio">1:1</button><button role="radio">4:5</button><button role="radio">16:9</button></div><span class="s">4 / 20</span></div></div><div class="mgrid"><div class="mcell">IMG<span class="mc">⤢</span><span class="mx">✕</span><span class="rep">대표</span></div><div class="mcell">IMG<span class="mc">⤢</span><span class="mx">✕</span></div><div class="mcell">IMG<span class="mc">⤢</span><span class="mx">✕</span></div><div class="mcell">IMG<span class="mc">⤢</span><span class="mx">✕</span></div><div class="mcell add">+</div></div><div class="hint"><b>JPG · PNG 최대 20장</b> · 장당 20MB<br>비율은 <b>첫 번째 사진의 원본 비율</b>을 따라가요 · 세로가 <b>4:5</b>보다 길거나 가로가 <b>1.91:1</b>보다 넓으면 잘려요</div></div><div class="sec"><div class="sec-t">본문</div><div class="inp area filled" style="height:150px">요즘 아침 루틴에 넣은 것들. 세안 후 바로 이 순서로 발라요. 특히 두 번째 제품이 요즘 제일 만족스러워서 자세히 찍어봤어요. 끈적임 없이 마무리되는 게 여름엔 진짜 중요하더라고요.</div><div class="cnt">112 / 2,000</div></div><div class="btn-row"><button class="btn btn-secondary">임시저장</button><button class="btn btn-primary">게시하기</button></div></div></div><div class="col-r"><div class="card"><div class="card-h">미리보기<span class="ch-s">소비자 쇼룸 기준</span></div><div class="sec"><div class="pcard"><div class="pc-head"><div class="av">IMG</div><div><div class="nm">뷰티 소연</div><div class="tm">방금</div></div></div><div class="pc-media">사진 1 / 4<span class="navb l"><svg viewBox="0 0 24 24" fill="none" stroke="var(--n-700)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:11px;height:11px"><polyline points="15 18 9 12 15 6"></polyline></svg></span><span class="navb r"><svg viewBox="0 0 24 24" fill="none" stroke="var(--n-700)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:11px;height:11px"><polyline points="9 18 15 12 9 6"></polyline></svg></span><span class="pc-n">1 / 4</span></div><div class="pc-act">♡ 좋아요</div><div class="pc-body"><span class="who">뷰티 소연</span>요즘 아침 루틴에 넣은 것들. 세안 후 바로 이 순서로 발라요. 특히 두 번째 제품이 요즘 제일 만족스러워서 자세히 찍어봤어요. 끈적임 없이 마무리되는 게 여름엔 진짜 중요하더라고요.</div></div><div class="note-i">쇼룸 피드는 <b>게시 중인 공구 게시물이 항상 위</b>에 오고, 일반 게시물은 그 아래에 최신순으로 쌓여요.</div></div></div></div></div></div>
+</div>
+
+</div>
+</section>
+
+<section class="state">
+  <div class="state-bar"><span class="state-id">S5</span><span class="state-label">게시물 작성 · 파일 오류</span>
+  <span class="state-spec"><b>파일 형식 · 용량 오류만</b> 에러 문구 대상 · <b>실패한 파일도 그리드에 칸으로 남긴다</b> — 파일명 · 사유를 칸 안에 적어 어떤 파일이 걸렸는지 바로 찾게 한다 · 실패 칸이 남아 있는 동안 <b>[+] · [임시저장] · [게시하기] 잠금</b>, 칸의 <b>[✕]</b>로 제외하면 풀린다 · 실패 칸은 <b>장수(2 / 20)에 포함하지 않는다</b></span></div>
+<div class="stage tall">
+<div class="side">
+<div class="side-brand"><svg viewBox="0 0 1863.4 200" width="112" height="12" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="var(--logo-dark)"/></svg><span class="sfx">쇼룸 스튜디오</span></div>
+<div class="side-nav">
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-5h4v5"/></svg></span><span class="gt">홈</span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></span><span class="gt">연결·소통</span><span class="gcnt"><span class="bnum">2</span></span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg></span><span class="gt">계약 관리</span><span class="gcnt"><span class="bnum">1</span></span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7h12l-1 13H7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg></span><span class="gt">공구 관리</span><span class="gcnt"><span class="bnum">2</span></span></div>
+<div class="gnb-item active"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg></span><span class="gt">게시물</span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span><span class="gt">성과 관리</span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 10h20"/><path d="M16 15h2"/></svg></span><span class="gt">정산 관리</span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9 4.5 4h15L21 9"/><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M5 12v8h14v-8"/></svg></span><span class="gt">쇼룸 관리</span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span><span class="gt">기본정보 관리</span></div>
+</div>
+</div>
+<div class="top"><div class="crumb">게시물 <span class="crumb-s">› 새 게시물</span></div><div class="sz-tr" style="display:flex;align-items:center;gap:14px;position:relative"><button class="bl" aria-label="새 알림 있음"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg><span class="n"></span></button><span class="tdiv" aria-hidden="true"></span><button class="pf" aria-haspopup="menu" aria-expanded="false"><span class="av" role="img" aria-label="프로필 사진"></span>뷰티 소연<svg class="cv" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>
+<div class="main">
+<div class="page-h"><button type="button" class="bk" aria-label="게시물 목록으로" title="게시물 목록으로"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 9h-11M8 4.5 3.5 9 8 13.5"/></svg></button><div class="page-t">새 게시물</div></div><div class="page-body"><div class="cols"><div class="col-l"><div class="card"><div class="card-h">게시물 작성<span class="badge b-neutral">작성 중</span></div><div class="sec"><div class="sec-t">사진<div style="display:flex;align-items:center;gap:9px"><div class="rseg" role="radiogroup" aria-label="사진 비율"><button class="on" role="radio" aria-checked="true">원본</button><button role="radio">1:1</button><button role="radio">4:5</button><button role="radio">16:9</button></div><span class="s">2 / 20</span></div></div><div class="mgrid"><div class="mcell">IMG<span class="mc">⤢</span><span class="mx">✕</span><span class="rep">대표</span></div><div class="mcell">IMG<span class="mc">⤢</span><span class="mx">✕</span></div><div class="mcell bad"><span class="fn">IMG_2894.jpg</span><span class="why">34.2MB · 20MB 초과</span><span class="mx">✕</span></div><div class="mcell bad"><span class="fn">아침루틴_영상.mp4</span><span class="why">지원하지 않는 형식</span><span class="mx">✕</span></div><div class="mcell add off">+</div></div><div class="err">2장을 추가하지 못했어요. 위 <b>빨간 칸의 [✕]</b>를 눌러 빼 주세요 — 20MB 이하 JPG · PNG만 올릴 수 있어요.</div><div class="hint"><b>JPG · PNG 최대 20장</b> · 장당 20MB<br>비율은 <b>첫 번째 사진의 원본 비율</b>을 따라가요 · 세로가 <b>4:5</b>보다 길거나 가로가 <b>1.91:1</b>보다 넓으면 잘려요</div></div><div class="sec"><div class="sec-t">본문</div><div class="inp area filled" style="height:150px">요즘 아침 루틴에 넣은 것들. 세안 후 바로 이 순서로 발라요. 특히 두 번째 제품이 요즘 제일 만족스러워서 자세히 찍어봤어요. 끈적임 없이 마무리되는 게 여름엔 진짜 중요하더라고요.</div><div class="cnt">112 / 2,000</div></div><div class="btn-row"><button class="btn btn-secondary" disabled>임시저장</button><button class="btn btn-primary" disabled>게시하기</button></div></div></div><div class="col-r"><div class="card"><div class="card-h">미리보기<span class="ch-s">소비자 쇼룸 기준</span></div><div class="sec"><div class="pcard"><div class="pc-head"><div class="av">IMG</div><div><div class="nm">뷰티 소연</div><div class="tm">방금</div></div></div><div class="pc-media">사진 1 / 2<span class="navb l"><svg viewBox="0 0 24 24" fill="none" stroke="var(--n-700)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:11px;height:11px"><polyline points="15 18 9 12 15 6"></polyline></svg></span><span class="navb r"><svg viewBox="0 0 24 24" fill="none" stroke="var(--n-700)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:11px;height:11px"><polyline points="9 18 15 12 9 6"></polyline></svg></span><span class="pc-n">1 / 2</span></div><div class="pc-act">♡ 좋아요</div><div class="pc-body"><span class="who">뷰티 소연</span>요즘 아침 루틴에 넣은 것들. 세안 후 바로 이 순서로 발라요. 특히 두 번째 제품이 요즘 제일 만족스러워서 자세히 찍어봤어요. 끈적임 없이 마무리되는 게 여름엔 진짜 중요하더라고요.</div></div><div class="note-i">쇼룸 피드는 <b>게시 중인 공구 게시물이 항상 위</b>에 오고, 일반 게시물은 그 아래에 최신순으로 쌓여요.</div></div></div></div></div></div>
+</div>
+
+</div>
+</section>
+
+<section class="state">
+  <div class="state-bar"><span class="state-id">S6</span><span class="state-label">게시물 수정 · 게시 중</span>
+  <span class="state-spec">게시 중이어도 <b>수정 제한 없음</b>(공구 게시물의 게시 중 잠금과 다름) · 수정해도 팔로워 재알림 없음 · 내리는 방법은 삭제뿐 · <b>공개 상태는 우측 최상단</b>(지금 소비자에게 어떻게 보이는지 먼저 알려야 함) · 인사이트는 편집 영역 아래 · 인사이트는 <b>반응(노출 · 좋아요 · 좋아요율) · 조회 후 행동(쇼룸 방문 · 팔로우) · 본 사람(연령대 · 성별)</b></span></div>
+<div class="stage tall">
+<div class="side">
+<div class="side-brand"><svg viewBox="0 0 1863.4 200" width="112" height="12" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="var(--logo-dark)"/></svg><span class="sfx">쇼룸 스튜디오</span></div>
+<div class="side-nav">
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-5h4v5"/></svg></span><span class="gt">홈</span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></span><span class="gt">연결·소통</span><span class="gcnt"><span class="bnum">2</span></span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg></span><span class="gt">계약 관리</span><span class="gcnt"><span class="bnum">1</span></span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7h12l-1 13H7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg></span><span class="gt">공구 관리</span><span class="gcnt"><span class="bnum">2</span></span></div>
+<div class="gnb-item active"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg></span><span class="gt">게시물</span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span><span class="gt">성과 관리</span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 10h20"/><path d="M16 15h2"/></svg></span><span class="gt">정산 관리</span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9 4.5 4h15L21 9"/><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M5 12v8h14v-8"/></svg></span><span class="gt">쇼룸 관리</span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span><span class="gt">기본정보 관리</span></div>
+</div>
+</div>
+<div class="top"><div class="crumb">게시물 <span class="crumb-s">› 수정</span></div><div class="sz-tr" style="display:flex;align-items:center;gap:14px;position:relative"><button class="bl" aria-label="새 알림 있음"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg><span class="n"></span></button><span class="tdiv" aria-hidden="true"></span><button class="pf" aria-haspopup="menu" aria-expanded="false"><span class="av" role="img" aria-label="프로필 사진"></span>뷰티 소연<svg class="cv" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>
+<div class="main">
+<div class="page-h"><button type="button" class="bk" aria-label="게시물 목록으로" title="게시물 목록으로"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 9h-11M8 4.5 3.5 9 8 13.5"/></svg></button><div class="page-t">게시물 수정</div></div><div class="page-body"><div class="cols"><div class="col-l"><div class="card"><div class="card-h">게시물 수정<span class="badge b-success">게시 중</span></div><div class="sec"><div class="sec-t">사진<div style="display:flex;align-items:center;gap:9px"><div class="rseg" role="radiogroup" aria-label="사진 비율"><button class="on" role="radio" aria-checked="true">원본</button><button role="radio">1:1</button><button role="radio">4:5</button><button role="radio">16:9</button></div><span class="s">4 / 20</span></div></div><div class="mgrid"><div class="mcell">IMG<span class="mc">⤢</span><span class="mx">✕</span><span class="rep">대표</span></div><div class="mcell">IMG<span class="mc">⤢</span><span class="mx">✕</span></div><div class="mcell">IMG<span class="mc">⤢</span><span class="mx">✕</span></div><div class="mcell">IMG<span class="mc">⤢</span><span class="mx">✕</span></div><div class="mcell add">+</div></div><div class="hint"><b>JPG · PNG 최대 20장</b> · 장당 20MB<br>비율은 <b>첫 번째 사진의 원본 비율</b>을 따라가요 · 세로가 <b>4:5</b>보다 길거나 가로가 <b>1.91:1</b>보다 넓으면 잘려요</div></div><div class="sec"><div class="sec-t">본문</div><div class="inp area filled" style="height:150px">요즘 아침 루틴에 넣은 것들. 세안 후 바로 이 순서로 발라요. 특히 두 번째 제품이 요즘 제일 만족스러워서 자세히 찍어봤어요. 끈적임 없이 마무리되는 게 여름엔 진짜 중요하더라고요.</div><div class="cnt">112 / 2,000</div></div><div class="btn-row"><button class="btn btn-quiet" style="margin-right:auto">삭제</button><button class="btn btn-secondary">취소</button><button class="btn btn-primary">수정 완료</button></div></div><div class="card"><div class="card-h">인사이트<span class="ch-s">최근 30일</span></div><div class="sec"><div class="sec-t">반응</div><div class="stats"><div class="stat"><div class="num">2,140</div><div class="lb">노출</div></div><div class="stat key"><div class="num">84</div><div class="lb">좋아요</div></div><div class="stat"><div class="num">3.9%</div><div class="lb">좋아요율</div></div></div></div><div class="sec"><div class="sec-t">이 게시물을 보고 한 행동<span class="s">노출 2,140 기준</span></div><div class="stats"><div class="stat"><div class="num">148</div><div class="lb">쇼룸 방문 · 6.9%</div></div><div class="stat key"><div class="num">26</div><div class="lb">팔로우 · 1.2%</div></div></div><div class="note-i">게시물을 본 뒤 <b>24시간 안에</b> 일어난 행동만 이 게시물의 몫으로 세요. 여러 게시물을 보고 팔로우했다면 <b>마지막에 본 게시물</b>의 몫이에요.</div></div><div class="sec"><div class="sec-t">본 사람<span class="s">집계값만 · 개인 식별 정보 없음</span></div><div class="dist-2"><div class="dist-grp"><div class="dist-g">연령대</div><div class="dist"><div class="src-r"><div class="sl"><span>18–24세</span><span class="sv"><b>29%</b></span></div><div class="bar"><i style="width:29%"></i></div></div><div class="src-r"><div class="sl"><span>25–34세</span><span class="sv"><b>46%</b></span></div><div class="bar"><i style="width:46%"></i></div></div><div class="src-r"><div class="sl"><span>35–44세</span><span class="sv"><b>16%</b></span></div><div class="bar"><i style="width:16%"></i></div></div><div class="src-r"><div class="sl"><span>45세 이상</span><span class="sv"><b>5%</b></span></div><div class="bar"><i style="width:5%"></i></div></div><div class="src-r"><div class="sl"><span>미확인</span><span class="sv"><b>4%</b></span></div><div class="bar"><i style="width:4%"></i></div></div></div></div><div class="dist-grp"><div class="dist-g">성별</div><div class="dist"><div class="src-r"><div class="sl"><span>여성</span><span class="sv"><b>86%</b></span></div><div class="bar"><i style="width:86%"></i></div></div><div class="src-r"><div class="sl"><span>남성</span><span class="sv"><b>10%</b></span></div><div class="bar"><i style="width:10%"></i></div></div><div class="src-r"><div class="sl"><span>미확인</span><span class="sv"><b>4%</b></span></div><div class="bar"><i style="width:4%"></i></div></div></div></div></div><div class="note-i">소셜 로그인 시 <b>연령대 · 성별 제공에 동의한 소비자</b>만 집계해요. 동의하지 않았거나 로그인하지 않고 본 경우는 미확인으로 나눠요.</div><div class="note-i">일반 게시물은 <b>노출 · 반응 · 조회 후 행동</b>까지만 봐요 — 판매와 이어지지 않는 콘텐츠라 구매 · 매출은 집계하지 않아요. 공구 게시물의 성과는 성과 관리에서 봐요.</div></div></div></div><div class="col-r"><div class="card"><div class="card-h">공개 상태</div><div class="sec"><div class="row"><div class="lab">현재</div><div class="val"><span class="badge b-success">게시 중</span></div></div><div class="row"><div class="lab">게시일</div><div class="val">2026.08.10 14:22</div></div><div class="autobox lock" style="margin-top:12px"><span class="ic">i</span><div>게시물은 <b>언제든 수정할 수 있어요.</b> 수정해도 팔로워에게 알림이 다시 가지 않아요. 내리고 싶다면 <b>삭제</b>만 할 수 있고 되돌릴 수 없어요.</div></div></div></div><div class="card"><div class="card-h">미리보기<span class="ch-s">소비자 쇼룸 기준</span></div><div class="sec"><div class="pcard"><div class="pc-head"><div class="av">IMG</div><div><div class="nm">뷰티 소연</div><div class="tm">3일 전</div></div></div><div class="pc-media">사진 1 / 4<span class="navb l"><svg viewBox="0 0 24 24" fill="none" stroke="var(--n-700)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:11px;height:11px"><polyline points="15 18 9 12 15 6"></polyline></svg></span><span class="navb r"><svg viewBox="0 0 24 24" fill="none" stroke="var(--n-700)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:11px;height:11px"><polyline points="9 18 15 12 9 6"></polyline></svg></span><span class="pc-n">1 / 4</span></div><div class="pc-act">♡ 좋아요</div><div class="pc-body"><span class="who">뷰티 소연</span>요즘 아침 루틴에 넣은 것들. 세안 후 바로 이 순서로 발라요. 특히 두 번째 제품이 요즘 제일 만족스러워서 자세히 찍어봤어요. 끈적임 없이 마무리되는 게 여름엔 진짜 중요하더라고요.</div></div><div class="note-i">쇼룸 피드는 <b>게시 중인 공구 게시물이 항상 위</b>에 오고, 일반 게시물은 그 아래에 최신순으로 쌓여요.</div></div></div></div></div></div>
+</div>
+
+</div>
+</section>
+
+<section class="state">
+  <div class="state-bar"><span class="state-id">S7</span><span class="state-label">게시물 삭제 확인 모달</span>
+  <span class="state-spec">되돌릴 수 없는 액션 · 440px 모달 · 확정 버튼은 위험색 · 좋아요 수가 함께 사라진다는 사실을 고지</span></div>
+<div class="stage tall">
+<div class="side">
+<div class="side-brand"><svg viewBox="0 0 1863.4 200" width="112" height="12" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="var(--logo-dark)"/></svg><span class="sfx">쇼룸 스튜디오</span></div>
+<div class="side-nav">
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-5h4v5"/></svg></span><span class="gt">홈</span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></span><span class="gt">연결·소통</span><span class="gcnt"><span class="bnum">2</span></span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg></span><span class="gt">계약 관리</span><span class="gcnt"><span class="bnum">1</span></span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7h12l-1 13H7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg></span><span class="gt">공구 관리</span><span class="gcnt"><span class="bnum">2</span></span></div>
+<div class="gnb-item active"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg></span><span class="gt">게시물</span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span><span class="gt">성과 관리</span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 10h20"/><path d="M16 15h2"/></svg></span><span class="gt">정산 관리</span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9 4.5 4h15L21 9"/><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M5 12v8h14v-8"/></svg></span><span class="gt">쇼룸 관리</span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span><span class="gt">기본정보 관리</span></div>
+</div>
+</div>
+<div class="top"><div class="crumb">게시물 <span class="crumb-s">› 수정</span></div><div class="sz-tr" style="display:flex;align-items:center;gap:14px;position:relative"><button class="bl" aria-label="새 알림 있음"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg><span class="n"></span></button><span class="tdiv" aria-hidden="true"></span><button class="pf" aria-haspopup="menu" aria-expanded="false"><span class="av" role="img" aria-label="프로필 사진"></span>뷰티 소연<svg class="cv" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>
+<div class="main">
+<div class="page-h"><button type="button" class="bk" aria-label="게시물 목록으로" title="게시물 목록으로"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 9h-11M8 4.5 3.5 9 8 13.5"/></svg></button><div class="page-t">게시물 수정</div></div><div class="page-body"><div class="cols"><div class="col-l"><div class="card"><div class="card-h">게시물 수정<span class="badge b-success">게시 중</span></div><div class="sec"><div class="sec-t">사진<div style="display:flex;align-items:center;gap:9px"><div class="rseg" role="radiogroup" aria-label="사진 비율"><button class="on" role="radio" aria-checked="true">원본</button><button role="radio">1:1</button><button role="radio">4:5</button><button role="radio">16:9</button></div><span class="s">4 / 20</span></div></div><div class="mgrid"><div class="mcell">IMG<span class="mc">⤢</span><span class="mx">✕</span><span class="rep">대표</span></div><div class="mcell">IMG<span class="mc">⤢</span><span class="mx">✕</span></div><div class="mcell">IMG<span class="mc">⤢</span><span class="mx">✕</span></div><div class="mcell">IMG<span class="mc">⤢</span><span class="mx">✕</span></div><div class="mcell add">+</div></div><div class="hint"><b>JPG · PNG 최대 20장</b> · 장당 20MB<br>비율은 <b>첫 번째 사진의 원본 비율</b>을 따라가요 · 세로가 <b>4:5</b>보다 길거나 가로가 <b>1.91:1</b>보다 넓으면 잘려요</div></div><div class="sec"><div class="sec-t">본문</div><div class="inp area filled" style="height:150px">요즘 아침 루틴에 넣은 것들. 세안 후 바로 이 순서로 발라요. 특히 두 번째 제품이 요즘 제일 만족스러워서 자세히 찍어봤어요. 끈적임 없이 마무리되는 게 여름엔 진짜 중요하더라고요.</div><div class="cnt">112 / 2,000</div></div><div class="btn-row"><button class="btn btn-quiet" style="margin-right:auto">삭제</button><button class="btn btn-secondary">취소</button><button class="btn btn-primary">수정 완료</button></div></div><div class="card"><div class="card-h">인사이트<span class="ch-s">최근 30일</span></div><div class="sec"><div class="sec-t">반응</div><div class="stats"><div class="stat"><div class="num">2,140</div><div class="lb">노출</div></div><div class="stat key"><div class="num">84</div><div class="lb">좋아요</div></div><div class="stat"><div class="num">3.9%</div><div class="lb">좋아요율</div></div></div></div><div class="sec"><div class="sec-t">이 게시물을 보고 한 행동<span class="s">노출 2,140 기준</span></div><div class="stats"><div class="stat"><div class="num">148</div><div class="lb">쇼룸 방문 · 6.9%</div></div><div class="stat key"><div class="num">26</div><div class="lb">팔로우 · 1.2%</div></div></div><div class="note-i">게시물을 본 뒤 <b>24시간 안에</b> 일어난 행동만 이 게시물의 몫으로 세요. 여러 게시물을 보고 팔로우했다면 <b>마지막에 본 게시물</b>의 몫이에요.</div></div><div class="sec"><div class="sec-t">본 사람<span class="s">집계값만 · 개인 식별 정보 없음</span></div><div class="dist-2"><div class="dist-grp"><div class="dist-g">연령대</div><div class="dist"><div class="src-r"><div class="sl"><span>18–24세</span><span class="sv"><b>29%</b></span></div><div class="bar"><i style="width:29%"></i></div></div><div class="src-r"><div class="sl"><span>25–34세</span><span class="sv"><b>46%</b></span></div><div class="bar"><i style="width:46%"></i></div></div><div class="src-r"><div class="sl"><span>35–44세</span><span class="sv"><b>16%</b></span></div><div class="bar"><i style="width:16%"></i></div></div><div class="src-r"><div class="sl"><span>45세 이상</span><span class="sv"><b>5%</b></span></div><div class="bar"><i style="width:5%"></i></div></div><div class="src-r"><div class="sl"><span>미확인</span><span class="sv"><b>4%</b></span></div><div class="bar"><i style="width:4%"></i></div></div></div></div><div class="dist-grp"><div class="dist-g">성별</div><div class="dist"><div class="src-r"><div class="sl"><span>여성</span><span class="sv"><b>86%</b></span></div><div class="bar"><i style="width:86%"></i></div></div><div class="src-r"><div class="sl"><span>남성</span><span class="sv"><b>10%</b></span></div><div class="bar"><i style="width:10%"></i></div></div><div class="src-r"><div class="sl"><span>미확인</span><span class="sv"><b>4%</b></span></div><div class="bar"><i style="width:4%"></i></div></div></div></div></div><div class="note-i">소셜 로그인 시 <b>연령대 · 성별 제공에 동의한 소비자</b>만 집계해요. 동의하지 않았거나 로그인하지 않고 본 경우는 미확인으로 나눠요.</div><div class="note-i">일반 게시물은 <b>노출 · 반응 · 조회 후 행동</b>까지만 봐요 — 판매와 이어지지 않는 콘텐츠라 구매 · 매출은 집계하지 않아요. 공구 게시물의 성과는 성과 관리에서 봐요.</div></div></div></div><div class="col-r"><div class="card"><div class="card-h">공개 상태</div><div class="sec"><div class="row"><div class="lab">현재</div><div class="val"><span class="badge b-success">게시 중</span></div></div><div class="row"><div class="lab">게시일</div><div class="val">2026.08.10 14:22</div></div><div class="autobox lock" style="margin-top:12px"><span class="ic">i</span><div>게시물은 <b>언제든 수정할 수 있어요.</b> 수정해도 팔로워에게 알림이 다시 가지 않아요. 내리고 싶다면 <b>삭제</b>만 할 수 있고 되돌릴 수 없어요.</div></div></div></div><div class="card"><div class="card-h">미리보기<span class="ch-s">소비자 쇼룸 기준</span></div><div class="sec"><div class="pcard"><div class="pc-head"><div class="av">IMG</div><div><div class="nm">뷰티 소연</div><div class="tm">3일 전</div></div></div><div class="pc-media">사진 1 / 4<span class="navb l"><svg viewBox="0 0 24 24" fill="none" stroke="var(--n-700)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:11px;height:11px"><polyline points="15 18 9 12 15 6"></polyline></svg></span><span class="navb r"><svg viewBox="0 0 24 24" fill="none" stroke="var(--n-700)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:11px;height:11px"><polyline points="9 18 15 12 9 6"></polyline></svg></span><span class="pc-n">1 / 4</span></div><div class="pc-act">♡ 좋아요</div><div class="pc-body"><span class="who">뷰티 소연</span>요즘 아침 루틴에 넣은 것들. 세안 후 바로 이 순서로 발라요. 특히 두 번째 제품이 요즘 제일 만족스러워서 자세히 찍어봤어요. 끈적임 없이 마무리되는 게 여름엔 진짜 중요하더라고요.</div></div><div class="note-i">쇼룸 피드는 <b>게시 중인 공구 게시물이 항상 위</b>에 오고, 일반 게시물은 그 아래에 최신순으로 쌓여요.</div></div></div></div></div></div>
+</div>
+<div class="scrim"><div class="mdl"><div class="mdl-h">게시물을 삭제할까요?<span class="mdl-x">✕</span></div><div class="mdl-b"><p class="mdl-p">삭제하면 쇼룸에서 바로 사라지고 <b>되돌릴 수 없어요.</b></p></div><div class="mdl-f"><button class="btn btn-ghost">닫기</button><button class="btn btn-danger">삭제</button></div></div></div>
+</div>
+</section>
+
+
+<section class="state">
+  <div class="state-bar"><span class="state-id">S8</span><span class="state-label">게시물 · 노출 중지(운영팀 조치)</span>
+  <span class="state-spec">운영자 조치 = <b>노출 중지 + 이의 신청 기간</b> · <b>사유 · 근거 · 조치 시각 · 기한을 화면에 남기고 알림을 보낸다</b>(조용히 사라지는 경우 없음) · 중지 중에는 <b>수정 불가</b>(심사 대상이 도중에 바뀌면 안 됨) · 액션은 <b>[이의 신청]</b>과 <b>[삭제]</b> — 다투지 않고 스스로 정리할 출구를 남긴다(삭제해도 서버 비공개 보관 · 조치 이력은 알림에 영구 보존되므로 증거는 남는다) · 심사 중(S11)에는 삭제 불가 · 상태색은 <b>위험</b>(원칙①)</span></div>
+<div class="stage tall">
+<div class="side">
+<div class="side-brand"><svg viewBox="0 0 1863.4 200" width="112" height="12" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="var(--logo-dark)"/></svg><span class="sfx">쇼룸 스튜디오</span></div>
+<div class="side-nav">
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-5h4v5"/></svg></span><span class="gt">홈</span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></span><span class="gt">연결·소통</span><span class="gcnt"><span class="bnum">2</span></span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg></span><span class="gt">계약 관리</span><span class="gcnt"><span class="bnum">1</span></span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7h12l-1 13H7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg></span><span class="gt">공구 관리</span><span class="gcnt"><span class="bnum">2</span></span></div>
+<div class="gnb-item active"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg></span><span class="gt">게시물</span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span><span class="gt">성과 관리</span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 10h20"/><path d="M16 15h2"/></svg></span><span class="gt">정산 관리</span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9 4.5 4h15L21 9"/><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M5 12v8h14v-8"/></svg></span><span class="gt">쇼룸 관리</span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span><span class="gt">기본정보 관리</span></div>
+</div>
+</div>
+<div class="top"><div class="crumb">게시물 <span class="crumb-s">› 노출 중지</span></div><div class="sz-tr" style="display:flex;align-items:center;gap:14px;position:relative"><button class="bl" aria-label="새 알림 있음"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg><span class="n"></span></button><span class="tdiv" aria-hidden="true"></span><button class="pf" aria-haspopup="menu" aria-expanded="false"><span class="av" role="img" aria-label="프로필 사진"></span>뷰티 소연<svg class="cv" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>
+<div class="main">
+<div class="page-h ug-h"><button type="button" class="bk" aria-label="게시물 목록으로" title="게시물 목록으로"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 9h-11M8 4.5 3.5 9 8 13.5"/></svg></button><div class="page-t">게시물</div><button class="btn btn-secondary ug-open"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4z"/><path d="M20 5h-6a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h6z"/></svg>사용 가이드</button></div><div class="page-body"><div class="alert"><span class="ic">!</span><div class="tx"><b>이 게시물은 노출이 중지됐어요.</b> 소비자 쇼룸에서 보이지 않아요.
+<div class="rs">사유 <em>허위 · 과장 정보</em> · 서비스 운영정책 커뮤니티 장 3조 4항(의약품 · 의료기기 오인 표현) · 조치 2026.08.12 11:04 · 처리자 운영팀 · 알림 발송됨</div>
+<div class="dl">이의 신청 2026.08.19 23:59까지 · D-5</div>
+<div class="rs">기한 안에 신청하지 않거나 신청이 반려되면 <b>영구 삭제</b>돼요. 신청이 받아들여지면 좋아요 · 인사이트를 그대로 둔 채 다시 노출돼요.</div></div>
+<button class="btn btn-primary" style="flex-shrink:0">이의 신청</button></div><div class="cols"><div class="col-l"><div class="card"><div class="card-h">게시물<span class="badge b-warning">노출 중지</span></div><div class="sec"><div class="sec-t">사진 <span class="s" style="font-weight:400">수정 불가</span><div style="display:flex;align-items:center;gap:9px"><div class="rseg" role="radiogroup" aria-label="사진 비율"><button class="on" role="radio" aria-checked="true">원본</button><button role="radio">1:1</button><button role="radio">4:5</button><button role="radio">16:9</button></div><span class="s">4 / 20</span></div></div><div class="mgrid"><div class="mcell">IMG<span class="rep">대표</span></div><div class="mcell">IMG</div><div class="mcell">IMG</div><div class="mcell">IMG</div></div></div><div class="sec"><div class="sec-t">본문</div><div class="inp area filled ro" style="height:150px">요즘 아침 루틴에 넣은 것들. 세안 후 바로 이 순서로 발라요. 특히 두 번째 제품이 요즘 제일 만족스러워서 자세히 찍어봤어요. 끈적임 없이 마무리되는 게 여름엔 진짜 중요하더라고요.</div><div class="cnt">112 / 2,000</div></div></div><div class="card"><div class="card-h">인사이트<span class="ch-s">중지 시점까지 누적</span></div><div class="sec"><div class="sec-t">반응</div><div class="stats"><div class="stat"><div class="num">2,140</div><div class="lb">노출</div></div><div class="stat key"><div class="num">84</div><div class="lb">좋아요</div></div><div class="stat"><div class="num">3.9%</div><div class="lb">좋아요율</div></div></div></div><div class="sec"><div class="sec-t">이 게시물을 보고 한 행동<span class="s">노출 2,140 기준</span></div><div class="stats"><div class="stat"><div class="num">148</div><div class="lb">쇼룸 방문 · 6.9%</div></div><div class="stat key"><div class="num">26</div><div class="lb">팔로우 · 1.2%</div></div></div><div class="note-i">게시물을 본 뒤 <b>24시간 안에</b> 일어난 행동만 이 게시물의 몫으로 세요. 여러 게시물을 보고 팔로우했다면 <b>마지막에 본 게시물</b>의 몫이에요.</div></div><div class="sec"><div class="sec-t">본 사람<span class="s">집계값만 · 개인 식별 정보 없음</span></div><div class="dist-2"><div class="dist-grp"><div class="dist-g">연령대</div><div class="dist"><div class="src-r"><div class="sl"><span>18–24세</span><span class="sv"><b>29%</b></span></div><div class="bar"><i style="width:29%"></i></div></div><div class="src-r"><div class="sl"><span>25–34세</span><span class="sv"><b>46%</b></span></div><div class="bar"><i style="width:46%"></i></div></div><div class="src-r"><div class="sl"><span>35–44세</span><span class="sv"><b>16%</b></span></div><div class="bar"><i style="width:16%"></i></div></div><div class="src-r"><div class="sl"><span>45세 이상</span><span class="sv"><b>5%</b></span></div><div class="bar"><i style="width:5%"></i></div></div><div class="src-r"><div class="sl"><span>미확인</span><span class="sv"><b>4%</b></span></div><div class="bar"><i style="width:4%"></i></div></div></div></div><div class="dist-grp"><div class="dist-g">성별</div><div class="dist"><div class="src-r"><div class="sl"><span>여성</span><span class="sv"><b>86%</b></span></div><div class="bar"><i style="width:86%"></i></div></div><div class="src-r"><div class="sl"><span>남성</span><span class="sv"><b>10%</b></span></div><div class="bar"><i style="width:10%"></i></div></div><div class="src-r"><div class="sl"><span>미확인</span><span class="sv"><b>4%</b></span></div><div class="bar"><i style="width:4%"></i></div></div></div></div></div><div class="note-i">소셜 로그인 시 <b>연령대 · 성별 제공에 동의한 소비자</b>만 집계해요. 동의하지 않았거나 로그인하지 않고 본 경우는 미확인으로 나눠요.</div><div class="note-i">일반 게시물은 <b>노출 · 반응 · 조회 후 행동</b>까지만 봐요 — 판매와 이어지지 않는 콘텐츠라 구매 · 매출은 집계하지 않아요. 공구 게시물의 성과는 성과 관리에서 봐요.</div></div></div></div><div class="col-r"><div class="card"><div class="card-h">공개 상태</div><div class="sec"><div class="row"><div class="lab">현재</div><div class="val"><span class="badge b-warning">노출 중지</span></div></div><div class="row"><div class="lab">게시일</div><div class="val">2026.08.10 14:22</div></div><div class="autobox lock" style="margin-top:12px"><span class="ic">i</span><div>중지된 동안에는 <b>사진 · 본문을 수정할 수 없어요.</b> 심사가 완료돼야 다시 고칠 수 있어요.</div></div></div><div class="btn-row"><button class="btn btn-quiet">삭제</button></div></div><div class="card"><div class="card-h">미리보기<span class="ch-s">소비자 쇼룸 기준</span></div><div class="sec"><div class="pcard"><div class="pc-head"><div class="av">IMG</div><div><div class="nm">뷰티 소연</div><div class="tm">노출되지 않음</div></div></div><div class="pc-media">사진 1 / 4<span class="navb l"><svg viewBox="0 0 24 24" fill="none" stroke="var(--n-700)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:11px;height:11px"><polyline points="15 18 9 12 15 6"></polyline></svg></span><span class="navb r"><svg viewBox="0 0 24 24" fill="none" stroke="var(--n-700)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:11px;height:11px"><polyline points="9 18 15 12 9 6"></polyline></svg></span><span class="pc-n">1 / 4</span></div><div class="pc-act">♡ 좋아요</div><div class="pc-body"><span class="who">뷰티 소연</span>요즘 아침 루틴에 넣은 것들. 세안 후 바로 이 순서로 발라요. 특히 두 번째 제품이 요즘 제일 만족스러워서 자세히 찍어봤어요. 끈적임 없이 마무리되는 게 여름엔 진짜 중요하더라고요.</div></div><div class="note-i">지금 이 게시물은 <b>소비자 쇼룸에 노출되지 않아요.</b> 위 미리보기는 다시 노출됐을 때의 모습이에요.</div></div></div></div></div></div>
+</div>
+
+</div>
+</section>
+
+
+
+<section class="state">
+  <div class="state-bar"><span class="state-id">S9</span><span class="state-label">사진 비율 · 크롭 조정 모달</span>
+  <span class="state-spec">사진 셀의 <b>⤢</b>를 누르면 열림 · <b>비율 버튼 원본 · 1:1 · 4:5 · 16:9</b>(인스타와 동일 · 기본 = 원본) <span class="tag-tbd">[신규제안 · 2026.12.08 확정]</span> · 원본은 첫 번째 사진 비율 · <b>1.91:1 ~ 4:5 범위 밖이면 경계값으로 클램프</b>하고 버튼 아래 한 줄로 알린다 · 고른 비율은 게시물 전체 사진에 적용 · 격자 3분할 가이드 + 드래그 + 확대 슬라이더로 잘릴 영역 지정 · 하단 썸네일로 사진을 옮겨가며 각각 조정 · <b>모달 폭 560px</b> — 확인용 액션 모달(440px)과 달리 조작이 들어가는 편집 모달이라 예외</span></div>
+<div class="stage tall">
+<div class="side">
+<div class="side-brand"><svg viewBox="0 0 1863.4 200" width="112" height="12" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="var(--logo-dark)"/></svg><span class="sfx">쇼룸 스튜디오</span></div>
+<div class="side-nav">
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-5h4v5"/></svg></span><span class="gt">홈</span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></span><span class="gt">연결·소통</span><span class="gcnt"><span class="bnum">2</span></span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg></span><span class="gt">계약 관리</span><span class="gcnt"><span class="bnum">1</span></span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7h12l-1 13H7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg></span><span class="gt">공구 관리</span><span class="gcnt"><span class="bnum">2</span></span></div>
+<div class="gnb-item active"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg></span><span class="gt">게시물</span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span><span class="gt">성과 관리</span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 10h20"/><path d="M16 15h2"/></svg></span><span class="gt">정산 관리</span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9 4.5 4h15L21 9"/><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M5 12v8h14v-8"/></svg></span><span class="gt">쇼룸 관리</span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span><span class="gt">기본정보 관리</span></div>
+</div>
+</div>
+<div class="top"><div class="crumb">게시물 <span class="crumb-s">› 새 게시물</span></div><div class="sz-tr" style="display:flex;align-items:center;gap:14px;position:relative"><button class="bl" aria-label="새 알림 있음"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg><span class="n"></span></button><span class="tdiv" aria-hidden="true"></span><button class="pf" aria-haspopup="menu" aria-expanded="false"><span class="av" role="img" aria-label="프로필 사진"></span>뷰티 소연<svg class="cv" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>
+<div class="main">
+<div class="page-h"><button type="button" class="bk" aria-label="게시물 목록으로" title="게시물 목록으로"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 9h-11M8 4.5 3.5 9 8 13.5"/></svg></button><div class="page-t">새 게시물</div></div><div class="page-body"><div class="cols"><div class="col-l"><div class="card"><div class="card-h">게시물 작성<span class="badge b-neutral">작성 중</span></div><div class="sec"><div class="sec-t">사진<div style="display:flex;align-items:center;gap:9px"><div class="rseg" role="radiogroup" aria-label="사진 비율"><button class="on" role="radio" aria-checked="true">원본</button><button role="radio">1:1</button><button role="radio">4:5</button><button role="radio">16:9</button></div><span class="s">4 / 20</span></div></div><div class="mgrid"><div class="mcell">IMG<span class="mc">⤢</span><span class="mx">✕</span><span class="rep">대표</span></div><div class="mcell">IMG<span class="mc">⤢</span><span class="mx">✕</span></div><div class="mcell">IMG<span class="mc">⤢</span><span class="mx">✕</span></div><div class="mcell">IMG<span class="mc">⤢</span><span class="mx">✕</span></div><div class="mcell add">+</div></div><div class="hint"><b>JPG · PNG 최대 20장</b> · 장당 20MB<br>비율은 <b>첫 번째 사진의 원본 비율</b>을 따라가요 · 세로가 <b>4:5</b>보다 길거나 가로가 <b>1.91:1</b>보다 넓으면 잘려요</div></div><div class="sec"><div class="sec-t">본문</div><div class="inp area filled" style="height:150px">요즘 아침 루틴에 넣은 것들. 세안 후 바로 이 순서로 발라요. 특히 두 번째 제품이 요즘 제일 만족스러워서 자세히 찍어봤어요. 끈적임 없이 마무리되는 게 여름엔 진짜 중요하더라고요.</div><div class="cnt">112 / 2,000</div></div><div class="btn-row"><button class="btn btn-secondary">임시저장</button><button class="btn btn-primary">게시하기</button></div></div></div><div class="col-r"><div class="card"><div class="card-h">미리보기<span class="ch-s">소비자 쇼룸 기준</span></div><div class="sec"><div class="pcard"><div class="pc-head"><div class="av">IMG</div><div><div class="nm">뷰티 소연</div><div class="tm">방금</div></div></div><div class="pc-media">사진 1 / 4<span class="navb l"><svg viewBox="0 0 24 24" fill="none" stroke="var(--n-700)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:11px;height:11px"><polyline points="15 18 9 12 15 6"></polyline></svg></span><span class="navb r"><svg viewBox="0 0 24 24" fill="none" stroke="var(--n-700)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:11px;height:11px"><polyline points="9 18 15 12 9 6"></polyline></svg></span><span class="pc-n">1 / 4</span></div><div class="pc-act">♡ 좋아요</div><div class="pc-body"><span class="who">뷰티 소연</span>요즘 아침 루틴에 넣은 것들. 세안 후 바로 이 순서로 발라요. 특히 두 번째 제품이 요즘 제일 만족스러워서 자세히 찍어봤어요. 끈적임 없이 마무리되는 게 여름엔 진짜 중요하더라고요.</div></div><div class="note-i">쇼룸 피드는 <b>게시 중인 공구 게시물이 항상 위</b>에 오고, 일반 게시물은 그 아래에 최신순으로 쌓여요.</div></div></div></div></div></div>
+</div>
+
+<div class="scrim"><div class="mdl wide"><div class="mdl-h">비율 · 크롭 조정<span class="mdl-x">✕</span></div>
+<div class="mdl-b"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px">
+<div class="rseg" role="radiogroup" aria-label="사진 비율"><button class="on" role="radio" aria-checked="true">원본</button><button role="radio">1:1</button><button role="radio">4:5</button><button role="radio">16:9</button></div>
+<span style="font-size:var(--fs-micro);color:var(--n-500);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">사진 1 / 4 · IMG_2841.jpg</span></div>
+<div class="rhint">원본 3:4 → 세로 한도를 넘어 4:5로 맞췄어요</div>
+<div class="crop-stage"><div class="crop-src">3024 × 4032</div>
+<div class="crop-mask"><div class="box" style="aspect-ratio:4/5"><i class="v1"></i><i class="v2"></i><i class="h1"></i><i class="h2"></i></div></div></div>
+<div class="crop-ctl"><span class="lb">확대</span><div class="slider"><i></i><b></b></div><span class="lb">100%</span></div>
+<div class="thumbs"><div class="t on">1</div><div class="t">2</div><div class="t">3</div><div class="t">▶</div></div>
+<div class="note-i">고른 비율은 이 게시물의 <b>모든 사진에 똑같이</b> 적용돼요. 「원본」은 첫 번째 사진 비율을 따르고, 첫 번째를 바꾸면 이미 조정한 영역이 다시 계산돼요.</div></div>
+<div class="mdl-f"><button class="btn btn-ghost">닫기</button><button class="btn btn-primary">적용</button></div></div></div>
+</div>
+</section>
+
+
+
+
+
+
+<section class="state">
+  <div class="state-bar"><span class="state-id">S10</span><span class="state-label">이의 신청 모달</span>
+  <span class="state-spec">440px 확인 모달 · 인플루언서가 <b>왜 위반이 아닌지</b>를 적는 칸 하나만 · 결과가 <b>재게시 또는 영구 삭제</b> 둘 중 하나임을 신청 전에 고지 · 신청은 게시물당 <b>1회</b></span></div>
+<div class="stage tall">
+<div class="side">
+<div class="side-brand"><svg viewBox="0 0 1863.4 200" width="112" height="12" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="var(--logo-dark)"/></svg><span class="sfx">쇼룸 스튜디오</span></div>
+<div class="side-nav">
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-5h4v5"/></svg></span><span class="gt">홈</span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></span><span class="gt">연결·소통</span><span class="gcnt"><span class="bnum">2</span></span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg></span><span class="gt">계약 관리</span><span class="gcnt"><span class="bnum">1</span></span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7h12l-1 13H7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg></span><span class="gt">공구 관리</span><span class="gcnt"><span class="bnum">2</span></span></div>
+<div class="gnb-item active"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg></span><span class="gt">게시물</span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span><span class="gt">성과 관리</span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 10h20"/><path d="M16 15h2"/></svg></span><span class="gt">정산 관리</span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9 4.5 4h15L21 9"/><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M5 12v8h14v-8"/></svg></span><span class="gt">쇼룸 관리</span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span><span class="gt">기본정보 관리</span></div>
+</div>
+</div>
+<div class="top"><div class="crumb">게시물 <span class="crumb-s">› 노출 중지</span></div><div class="sz-tr" style="display:flex;align-items:center;gap:14px;position:relative"><button class="bl" aria-label="새 알림 있음"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg><span class="n"></span></button><span class="tdiv" aria-hidden="true"></span><button class="pf" aria-haspopup="menu" aria-expanded="false"><span class="av" role="img" aria-label="프로필 사진"></span>뷰티 소연<svg class="cv" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>
+<div class="main">
+<div class="page-h ug-h"><button type="button" class="bk" aria-label="게시물 목록으로" title="게시물 목록으로"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 9h-11M8 4.5 3.5 9 8 13.5"/></svg></button><div class="page-t">게시물</div><button class="btn btn-secondary ug-open"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4z"/><path d="M20 5h-6a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h6z"/></svg>사용 가이드</button></div><div class="page-body"><div class="alert"><span class="ic">!</span><div class="tx"><b>이 게시물은 노출이 중지됐어요.</b> 소비자 쇼룸에서 보이지 않아요.
+<div class="rs">사유 <em>허위 · 과장 정보</em> · 서비스 운영정책 커뮤니티 장 3조 4항(의약품 · 의료기기 오인 표현) · 조치 2026.08.12 11:04 · 처리자 운영팀 · 알림 발송됨</div>
+<div class="dl">이의 신청 2026.08.19 23:59까지 · D-5</div>
+<div class="rs">기한 안에 신청하지 않거나 신청이 반려되면 <b>영구 삭제</b>돼요. 신청이 받아들여지면 좋아요 · 인사이트를 그대로 둔 채 다시 노출돼요.</div></div>
+<button class="btn btn-primary" style="flex-shrink:0">이의 신청</button></div><div class="cols"><div class="col-l"><div class="card"><div class="card-h">게시물<span class="badge b-warning">노출 중지</span></div><div class="sec"><div class="sec-t">사진 <span class="s" style="font-weight:400">수정 불가</span><div style="display:flex;align-items:center;gap:9px"><div class="rseg" role="radiogroup" aria-label="사진 비율"><button class="on" role="radio" aria-checked="true">원본</button><button role="radio">1:1</button><button role="radio">4:5</button><button role="radio">16:9</button></div><span class="s">4 / 20</span></div></div><div class="mgrid"><div class="mcell">IMG<span class="rep">대표</span></div><div class="mcell">IMG</div><div class="mcell">IMG</div><div class="mcell">IMG</div></div></div><div class="sec"><div class="sec-t">본문</div><div class="inp area filled ro" style="height:150px">요즘 아침 루틴에 넣은 것들. 세안 후 바로 이 순서로 발라요. 특히 두 번째 제품이 요즘 제일 만족스러워서 자세히 찍어봤어요. 끈적임 없이 마무리되는 게 여름엔 진짜 중요하더라고요.</div><div class="cnt">112 / 2,000</div></div></div><div class="card"><div class="card-h">인사이트<span class="ch-s">중지 시점까지 누적</span></div><div class="sec"><div class="sec-t">반응</div><div class="stats"><div class="stat"><div class="num">2,140</div><div class="lb">노출</div></div><div class="stat key"><div class="num">84</div><div class="lb">좋아요</div></div><div class="stat"><div class="num">3.9%</div><div class="lb">좋아요율</div></div></div></div><div class="sec"><div class="sec-t">이 게시물을 보고 한 행동<span class="s">노출 2,140 기준</span></div><div class="stats"><div class="stat"><div class="num">148</div><div class="lb">쇼룸 방문 · 6.9%</div></div><div class="stat key"><div class="num">26</div><div class="lb">팔로우 · 1.2%</div></div></div><div class="note-i">게시물을 본 뒤 <b>24시간 안에</b> 일어난 행동만 이 게시물의 몫으로 세요. 여러 게시물을 보고 팔로우했다면 <b>마지막에 본 게시물</b>의 몫이에요.</div></div><div class="sec"><div class="sec-t">본 사람<span class="s">집계값만 · 개인 식별 정보 없음</span></div><div class="dist-2"><div class="dist-grp"><div class="dist-g">연령대</div><div class="dist"><div class="src-r"><div class="sl"><span>18–24세</span><span class="sv"><b>29%</b></span></div><div class="bar"><i style="width:29%"></i></div></div><div class="src-r"><div class="sl"><span>25–34세</span><span class="sv"><b>46%</b></span></div><div class="bar"><i style="width:46%"></i></div></div><div class="src-r"><div class="sl"><span>35–44세</span><span class="sv"><b>16%</b></span></div><div class="bar"><i style="width:16%"></i></div></div><div class="src-r"><div class="sl"><span>45세 이상</span><span class="sv"><b>5%</b></span></div><div class="bar"><i style="width:5%"></i></div></div><div class="src-r"><div class="sl"><span>미확인</span><span class="sv"><b>4%</b></span></div><div class="bar"><i style="width:4%"></i></div></div></div></div><div class="dist-grp"><div class="dist-g">성별</div><div class="dist"><div class="src-r"><div class="sl"><span>여성</span><span class="sv"><b>86%</b></span></div><div class="bar"><i style="width:86%"></i></div></div><div class="src-r"><div class="sl"><span>남성</span><span class="sv"><b>10%</b></span></div><div class="bar"><i style="width:10%"></i></div></div><div class="src-r"><div class="sl"><span>미확인</span><span class="sv"><b>4%</b></span></div><div class="bar"><i style="width:4%"></i></div></div></div></div></div><div class="note-i">소셜 로그인 시 <b>연령대 · 성별 제공에 동의한 소비자</b>만 집계해요. 동의하지 않았거나 로그인하지 않고 본 경우는 미확인으로 나눠요.</div><div class="note-i">일반 게시물은 <b>노출 · 반응 · 조회 후 행동</b>까지만 봐요 — 판매와 이어지지 않는 콘텐츠라 구매 · 매출은 집계하지 않아요. 공구 게시물의 성과는 성과 관리에서 봐요.</div></div></div></div><div class="col-r"><div class="card"><div class="card-h">공개 상태</div><div class="sec"><div class="row"><div class="lab">현재</div><div class="val"><span class="badge b-warning">노출 중지</span></div></div><div class="row"><div class="lab">게시일</div><div class="val">2026.08.10 14:22</div></div><div class="autobox lock" style="margin-top:12px"><span class="ic">i</span><div>중지된 동안에는 <b>사진 · 본문을 수정할 수 없어요.</b> 심사가 완료돼야 다시 고칠 수 있어요.</div></div></div></div><div class="card"><div class="card-h">미리보기<span class="ch-s">소비자 쇼룸 기준</span></div><div class="sec"><div class="pcard"><div class="pc-head"><div class="av">IMG</div><div><div class="nm">뷰티 소연</div><div class="tm">노출되지 않음</div></div></div><div class="pc-media">사진 1 / 4<span class="navb l"><svg viewBox="0 0 24 24" fill="none" stroke="var(--n-700)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:11px;height:11px"><polyline points="15 18 9 12 15 6"></polyline></svg></span><span class="navb r"><svg viewBox="0 0 24 24" fill="none" stroke="var(--n-700)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:11px;height:11px"><polyline points="9 18 15 12 9 6"></polyline></svg></span><span class="pc-n">1 / 4</span></div><div class="pc-act">♡ 좋아요</div><div class="pc-body"><span class="who">뷰티 소연</span>요즘 아침 루틴에 넣은 것들. 세안 후 바로 이 순서로 발라요. 특히 두 번째 제품이 요즘 제일 만족스러워서 자세히 찍어봤어요. 끈적임 없이 마무리되는 게 여름엔 진짜 중요하더라고요.</div></div><div class="note-i">지금 이 게시물은 <b>소비자 쇼룸에 노출되지 않아요.</b> 위 미리보기는 다시 노출됐을 때의 모습이에요.</div></div></div></div></div></div>
+</div>
+
+<div class="scrim"><div class="mdl"><div class="mdl-h">이의를 신청할까요?<span class="mdl-x">✕</span></div>
+<div class="mdl-b"><p class="mdl-p" style="margin-bottom:12px">중지 사유 <b>허위 · 과장 정보(의약품 오인 표현)</b>에 동의하지 않는 사유를 적어 주세요. 운영팀이 다시 확인해요.</p>
+<div class="inp area filled" style="height:96px">해당 문장은 제품 효능이 아니라 개인적인 사용 후기로, 치료 · 개선을 단정한 표현이 아닙니다.</div>
+<div class="cnt">51 / 500</div>
+<div class="note-i">신청은 게시물당 <b>한 번</b>만 할 수 있어요. 심사 결과에 따라 <b>다시 노출</b>되거나 <b>영구 삭제</b>돼요.</div></div>
+<div class="mdl-f"><button class="btn btn-ghost">닫기</button><button class="btn btn-primary">신청</button></div></div></div>
+</div>
+</section>
+
+<section class="state">
+  <div class="state-bar"><span class="state-id">S11</span><span class="state-label">이의 신청 · 심사 중</span>
+  <span class="state-spec">신청 접수 후 대기 — <b>대기는 정보색</b>(원칙①) · 카드 배지는 여전히 <b>노출 중지</b>(사실이 바뀐 게 아님) · 액션 없음, 상태와 예상 소요만 · 결과는 알림으로 통지</span></div>
+<div class="stage tall">
+<div class="side">
+<div class="side-brand"><svg viewBox="0 0 1863.4 200" width="112" height="12" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="var(--logo-dark)"/></svg><span class="sfx">쇼룸 스튜디오</span></div>
+<div class="side-nav">
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-5h4v5"/></svg></span><span class="gt">홈</span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></span><span class="gt">연결·소통</span><span class="gcnt"><span class="bnum">2</span></span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg></span><span class="gt">계약 관리</span><span class="gcnt"><span class="bnum">1</span></span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7h12l-1 13H7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg></span><span class="gt">공구 관리</span><span class="gcnt"><span class="bnum">2</span></span></div>
+<div class="gnb-item active"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg></span><span class="gt">게시물</span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span><span class="gt">성과 관리</span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 10h20"/><path d="M16 15h2"/></svg></span><span class="gt">정산 관리</span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9 4.5 4h15L21 9"/><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M5 12v8h14v-8"/></svg></span><span class="gt">쇼룸 관리</span></div>
+<div class="gnb-item"><span class="gn gi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span><span class="gt">기본정보 관리</span></div>
+</div>
+</div>
+<div class="top"><div class="crumb">게시물 <span class="crumb-s">› 노출 중지</span></div><div class="sz-tr" style="display:flex;align-items:center;gap:14px;position:relative"><button class="bl" aria-label="새 알림 있음"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg><span class="n"></span></button><span class="tdiv" aria-hidden="true"></span><button class="pf" aria-haspopup="menu" aria-expanded="false"><span class="av" role="img" aria-label="프로필 사진"></span>뷰티 소연<svg class="cv" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>
+<div class="main">
+<div class="page-h ug-h"><button type="button" class="bk" aria-label="게시물 목록으로" title="게시물 목록으로"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 9h-11M8 4.5 3.5 9 8 13.5"/></svg></button><div class="page-t">게시물</div><button class="btn btn-secondary ug-open"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4z"/><path d="M20 5h-6a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h6z"/></svg>사용 가이드</button></div><div class="page-body"><div class="alert info"><span class="ic">i</span><div class="tx"><b>이의 신청을 접수했어요.</b> 운영팀이 다시 확인하는 동안 게시물은 계속 노출되지 않아요.
+<div class="rs">신청 2026.08.14 09:12 · 사유 <em>허위 · 과장 정보</em>에 대한 이의</div>
+<div class="dl">심사 중 · 3영업일 이내 결과 통지</div>
+<div class="rs">받아들여지면 좋아요 · 인사이트를 그대로 둔 채 다시 노출되고, 반려되면 <b>영구 삭제</b>돼요.</div></div></div><div class="cols"><div class="col-l"><div class="card"><div class="card-h">게시물<span class="badge b-warning">노출 중지</span></div><div class="sec"><div class="sec-t">사진 <span class="s" style="font-weight:400">수정 불가</span><div style="display:flex;align-items:center;gap:9px"><div class="rseg" role="radiogroup" aria-label="사진 비율"><button class="on" role="radio" aria-checked="true">원본</button><button role="radio">1:1</button><button role="radio">4:5</button><button role="radio">16:9</button></div><span class="s">4 / 20</span></div></div><div class="mgrid"><div class="mcell">IMG<span class="rep">대표</span></div><div class="mcell">IMG</div><div class="mcell">IMG</div><div class="mcell">IMG</div></div></div><div class="sec"><div class="sec-t">본문</div><div class="inp area filled ro" style="height:150px">요즘 아침 루틴에 넣은 것들. 세안 후 바로 이 순서로 발라요. 특히 두 번째 제품이 요즘 제일 만족스러워서 자세히 찍어봤어요. 끈적임 없이 마무리되는 게 여름엔 진짜 중요하더라고요.</div><div class="cnt">112 / 2,000</div></div></div><div class="card"><div class="card-h">인사이트<span class="ch-s">중지 시점까지 누적</span></div><div class="sec"><div class="sec-t">반응</div><div class="stats"><div class="stat"><div class="num">2,140</div><div class="lb">노출</div></div><div class="stat key"><div class="num">84</div><div class="lb">좋아요</div></div><div class="stat"><div class="num">3.9%</div><div class="lb">좋아요율</div></div></div></div><div class="sec"><div class="sec-t">이 게시물을 보고 한 행동<span class="s">노출 2,140 기준</span></div><div class="stats"><div class="stat"><div class="num">148</div><div class="lb">쇼룸 방문 · 6.9%</div></div><div class="stat key"><div class="num">26</div><div class="lb">팔로우 · 1.2%</div></div></div><div class="note-i">게시물을 본 뒤 <b>24시간 안에</b> 일어난 행동만 이 게시물의 몫으로 세요. 여러 게시물을 보고 팔로우했다면 <b>마지막에 본 게시물</b>의 몫이에요.</div></div><div class="sec"><div class="sec-t">본 사람<span class="s">집계값만 · 개인 식별 정보 없음</span></div><div class="dist-2"><div class="dist-grp"><div class="dist-g">연령대</div><div class="dist"><div class="src-r"><div class="sl"><span>18–24세</span><span class="sv"><b>29%</b></span></div><div class="bar"><i style="width:29%"></i></div></div><div class="src-r"><div class="sl"><span>25–34세</span><span class="sv"><b>46%</b></span></div><div class="bar"><i style="width:46%"></i></div></div><div class="src-r"><div class="sl"><span>35–44세</span><span class="sv"><b>16%</b></span></div><div class="bar"><i style="width:16%"></i></div></div><div class="src-r"><div class="sl"><span>45세 이상</span><span class="sv"><b>5%</b></span></div><div class="bar"><i style="width:5%"></i></div></div><div class="src-r"><div class="sl"><span>미확인</span><span class="sv"><b>4%</b></span></div><div class="bar"><i style="width:4%"></i></div></div></div></div><div class="dist-grp"><div class="dist-g">성별</div><div class="dist"><div class="src-r"><div class="sl"><span>여성</span><span class="sv"><b>86%</b></span></div><div class="bar"><i style="width:86%"></i></div></div><div class="src-r"><div class="sl"><span>남성</span><span class="sv"><b>10%</b></span></div><div class="bar"><i style="width:10%"></i></div></div><div class="src-r"><div class="sl"><span>미확인</span><span class="sv"><b>4%</b></span></div><div class="bar"><i style="width:4%"></i></div></div></div></div></div><div class="note-i">소셜 로그인 시 <b>연령대 · 성별 제공에 동의한 소비자</b>만 집계해요. 동의하지 않았거나 로그인하지 않고 본 경우는 미확인으로 나눠요.</div><div class="note-i">일반 게시물은 <b>노출 · 반응 · 조회 후 행동</b>까지만 봐요 — 판매와 이어지지 않는 콘텐츠라 구매 · 매출은 집계하지 않아요. 공구 게시물의 성과는 성과 관리에서 봐요.</div></div></div></div><div class="col-r"><div class="card"><div class="card-h">공개 상태</div><div class="sec"><div class="row"><div class="lab">현재</div><div class="val"><span class="badge b-warning">노출 중지</span></div></div><div class="row"><div class="lab">게시일</div><div class="val">2026.08.10 14:22</div></div><div class="autobox lock" style="margin-top:12px"><span class="ic">i</span><div>중지된 동안에는 <b>사진 · 본문을 수정할 수 없어요.</b> 심사가 완료돼야 다시 고칠 수 있어요.</div></div></div></div><div class="card"><div class="card-h">미리보기<span class="ch-s">소비자 쇼룸 기준</span></div><div class="sec"><div class="pcard"><div class="pc-head"><div class="av">IMG</div><div><div class="nm">뷰티 소연</div><div class="tm">노출되지 않음</div></div></div><div class="pc-media">사진 1 / 4<span class="navb l"><svg viewBox="0 0 24 24" fill="none" stroke="var(--n-700)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:11px;height:11px"><polyline points="15 18 9 12 15 6"></polyline></svg></span><span class="navb r"><svg viewBox="0 0 24 24" fill="none" stroke="var(--n-700)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="width:11px;height:11px"><polyline points="9 18 15 12 9 6"></polyline></svg></span><span class="pc-n">1 / 4</span></div><div class="pc-act">♡ 좋아요</div><div class="pc-body"><span class="who">뷰티 소연</span>요즘 아침 루틴에 넣은 것들. 세안 후 바로 이 순서로 발라요. 특히 두 번째 제품이 요즘 제일 만족스러워서 자세히 찍어봤어요. 끈적임 없이 마무리되는 게 여름엔 진짜 중요하더라고요.</div></div><div class="note-i">지금 이 게시물은 <b>소비자 쇼룸에 노출되지 않아요.</b> 위 미리보기는 다시 노출됐을 때의 모습이에요.</div></div></div></div></div></div>
+</div>
+
+</div>
+</section>
+
+<script id="p0-js">
+/* P0 눌러 보기 — 아래 상태 화면을 복사해 이어 붙인다. 새 기능 없음, 개발 기준은 아래 상태 화면 */
+window.P0=function(C){
+  var P=document.getElementById('P0'),V=P.querySelector('.p0v'),B=P.querySelector('.pt-b'),O=P.querySelector('.pt-o'),K=P.querySelector('.pt-t'),N=P.querySelector('.p0n'),W=P.querySelector('.p0w');
+  var $=function(s,r){return (r||V).querySelector(s);},$$=function(s,r){return [].slice.call((r||V).querySelectorAll(s));};
+  var tx=function(e){return e?(e.innerText!==undefined&&e.isConnected?e.innerText:e.textContent).replace(/\s+/g,' ').trim():'';};
+  var num=function(s){return +String(s||'').replace(/[^0-9]/g,'')||0;},won=function(n){return n.toLocaleString('ko-KR');};
+  var esc=function(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});};
+  var SEC={};[].forEach.call(document.querySelectorAll('.state-id'),function(i){var s=i.closest('.state');if(s&&s!==P&&s.querySelector('.stage'))SEC[i.textContent.trim()]=s;});
+  var S,A,U=0,RS=C.rowSel||'.main tbody tr';
+  function clean(e){$$('[id]',e).forEach(function(x){x.removeAttribute('id');});if(e.id)e.removeAttribute('id');U++;$$('input[type=radio]',e).forEach(function(x){x.name='p0-'+U+'-'+x.name;});return e;}
+  function subst(e){if(!S.pairs.length)return e;var w=document.createTreeWalker(e,NodeFilter.SHOW_TEXT),n;
+    var ps=S.pairs,re=new RegExp(ps.map(function(p){return p[0].replace(/[.*+?^${}()|[\]\\]/g,'\\$&');}).join('|'),'g'),mp={};ps.forEach(function(p){mp[p[0]]=p[1];});
+    while(n=w.nextNode())if(!n.parentNode.closest('.side'))n.nodeValue=n.nodeValue.replace(re,function(m){return mp[m];});return e;}
+  function ovl(st){return [].slice.call(st.querySelectorAll('.overlay,.scrim')).filter(function(o){return !o.hidden;})[0];}
+  function fit(){var w=P.clientWidth-224-16,z=Math.max(.6,Math.min(1,w/1442));V.style.zoom=z;N.style.setProperty('--p0h',Math.round(902*z)+'px');}
+  function base(id){var sec=SEC[id],st=sec.querySelector('.stage').cloneNode(true);clean(st);$$('.overlay,.scrim,.toast-region,.tst-stack',st).forEach(function(o){o.remove();});
+    st.className='pt-s '+sec.className.split(/\s+/).filter(function(c){return c&&c!=='state';}).join(' ')+' '+st.className.split(/\s+/).filter(function(c){return !/^(stage|tall|xl|xxl|list\d)$/.test(c);}).join(' ');
+    st.removeAttribute('style');subst(st);B.innerHTML='';B.appendChild(st);S.base=id;live(st);$$('.chks .chk',st).forEach(function(x){x.classList.add('on');});rows();gates(B);if(C.onBase)C.onBase(id,st,A);return st;}
+  function pop(id){var o=clean(ovl(SEC[id]).cloneNode(true));o.hidden=false;subst(o);O.innerHTML='';O.className='pt-o '+SEC[id].className.replace(/\bstate\b/,'');O.appendChild(o);S.pop=id;live(o);mark(id);gates(O);if(C.onPop)C.onPop(id,o,A);return o;}
+  function close(){O.innerHTML='';S.pop=null;mark(S.base);}
+  function mark(id){S.cur=id;$$('.nb',N).forEach(function(b){var on=b.dataset.id===id;b.classList.toggle('on',on);if(on){var t=b.offsetTop-N.offsetTop;if(t<N.scrollTop+40||t>N.scrollTop+N.clientHeight-60)N.scrollTop=t-N.clientHeight/2;}});}
+  /* div로 그린 입력칸을 실제로 적을 수 있게 */
+  function live(R){$$('.inp',R).forEach(function(w){if(w.matches('.ro')||w.tagName!=='DIV'||w.querySelector('input,select,textarea'))return;var f=w.classList.contains('filled'),own=[].filter.call(w.childNodes,function(n){return n.nodeType===3||n.tagName==='BR';}),t=own.map(function(n){return n.tagName==='BR'?'\n':n.nodeValue.replace(/\s+/g,' ');}).join('').trim(),lb=w.parentNode.querySelector('.flabel'),L=lb?lb.textContent.replace(/\s*\*\s*$/,'').trim():'';
+      var op=C.opts&&C.opts[L],e=document.createElement(op?'select':w.classList.contains('area')?'textarea':'input');if(op){w.classList.add('sel');if(!f)op=[t].concat(op);else if(op.indexOf(t)<0)op=[t].concat(op);op.forEach(function(o){var x=document.createElement('option');x.textContent=o;e.appendChild(x);});if(f)e.value=t;}else{if(e.tagName==='INPUT')e.type='text';if(f)e.value=t;else e.placeholder=t;}
+      e.setAttribute('aria-label',L||t);own.forEach(function(n){n.remove();});w.insertBefore(e,w.firstChild);w.classList.add('p0i');});}
+  function count(t){var w=t.closest('.inp'),c=w&&w.querySelector('.cnt-in'),x=(w||t).nextElementSibling;if(!c&&x&&/^(cnt|mcount)/.test(x.className))c=x;if(!c)return;var m=c.textContent.match(/\/ ([\d,]+)/);if(!m)return;var mx=num(m[1]);if(t.value.length>mx)t.value=t.value.slice(0,mx);c.textContent=won(t.value.length)+' / '+m[1];}
+  function vals(R){return $$('input,select,textarea',R).map(function(i){return i.value;}).join('\u0001');}
+  /* 상태 열기: keep=true면 지금 화면 위에 창만 띄운다 */
+  function go(id,keep){var o=ovl(SEC[id]);if(o){if(!keep)base(id);pop(id);}else{O.innerHTML='';S.pop=null;var same=S.base===id,m=$('.main',B),y=same&&m?m.scrollTop:0;base(id);mark(id);m=$('.main',B);if(m)m.scrollTop=y;}
+    if(!o&&C.lists.indexOf(id)>=0)S.list=id;}
+  function toast(t,d,k){k=k||'s';var ic={s:'<polyline points="20 6 9 17 4 12"/>',i:'<path d="M12 11v7M12 6.2v.1"/>',n:'<polyline points="20 6 9 17 4 12"/>'}[k];
+    var st=$('.tst-stack',K);if(!st){st=document.createElement('div');st.className='tst-stack';K.appendChild(st);}
+    var e=document.createElement('div');e.className='tst '+k;e.setAttribute('role','status');
+    e.innerHTML='<span class="tst-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ic+'</svg></span><div class="tst-b"><div class="tst-t">'+esc(t)+'</div>'+(d?'<div class="tst-d">'+esc(d)+'</div>':'')+'</div><button type="button" class="tst-x" aria-label="닫기">✕</button>';
+    st.insertBefore(e,st.firstChild);while(st.children.length>3)st.lastChild.remove();setTimeout(function(){e.remove();},4000);}
+  function away(w){toast(w+' 화면으로 가는 버튼이에요','여기서는 '+C.name+' 화면만 눌러 볼 수 있어요','i');}
+  /* 목록 줄: 누를 수 있는 줄 표시 · 처리한 줄 반영 */
+  function rowKey(r){return C.key?C.key(r):tx($('td',r));}
+  function rows(){var L=C.rows&&C.rows[S.base];S.rs=S.rs||[];if(!L)return;
+    if(C.onList)C.onList(S.base,B,A);
+    var ds={};$$(RS,B).forEach(function(r){var k=rowKey(r),o=S.over[k];
+      if(o){if(o.gone){ds[bad(r)]=(ds[bad(r)]||0)-1;r.remove();return;}
+        if(o.badge){var bs=$$('.badge',r),b=bs[bs.length-1];if(b){var a=tx(b);if(a!==o.badge[1]){ds[a]=(ds[a]||0)-1;ds[o.badge[1]]=(ds[o.badge[1]]||0)+1;}b.className='badge '+o.badge[0];b.textContent=o.badge[1];}}
+        if(o.fn)o.fn(r,A);}
+      if(C.rowTo(tx(r),k,A,r))r.classList.add('p0r');});
+    if(C.tabs)$$('.tab',B).forEach(function(t){var n=$('.tn',t);if(!n)return;var m=C.tabs[lab(t)];if(m===undefined)return;var d=0;Object.keys(ds).forEach(function(k){if(m==='*'?1:Array.isArray(m)&&m.indexOf(k)>=0)d+=ds[k];});if(d)n.textContent=num(n.textContent)+d;});
+    if(S.tab&&S.tabOf===S.base)pick(S.tab);snap();}
+  function bad(r){var b=$$('.badge',r);return b.length?b[b.length-1].textContent.trim():'';}
+  function lab(t){return t.firstChild&&t.firstChild.nodeType===3?t.firstChild.nodeValue.trim():t.textContent.trim();}
+  function snap(){S.rs=$$(RS,B).filter(function(r){return r.classList.contains('p0r');}).filter(function(r){return !r.hidden&&r.style.display!=='none';}).map(function(r){return {k:rowKey(r),t:tx(r),r:r.cloneNode(true)};});}
+  function pick(name){var m=C.tabs[name];$$('.tab',B).forEach(function(t){t.classList.toggle('active',lab(t)===name);});S.tab=name;S.tabOf=S.base;filt();}
+  function filt(){var m=S.tab&&C.tabs?C.tabs[S.tab]:'*',q=(S.q||'').trim(),off=$$('.fp-item:not(.on),.chks .chk:not(.on)',B).map(lab2),sel=[];
+    $$('.toolbar select,.q1 select,.qline select,.qrow select',B).forEach(function(s){if(s.selectedIndex>0)sel.push(s.value||s.options[s.selectedIndex].text);});
+    var n=0,hid=false;$$(RS,B).forEach(function(r){var t=tx(r)||r.textContent,c=$$('td,.badge',r).map(function(x){return x.textContent.trim();});
+      var ok=(m==='*'||m===undefined||!Array.isArray(m)||m.indexOf(bad(r))>=0)&&(!q||r.textContent.indexOf(q)>=0)&&!c.some(function(x){return off.indexOf(x)>=0;})&&sel.every(function(v){return C.sel?C.sel(v,r,c):c.some(function(x){return x.indexOf(v)>=0;});});
+      r.style.display=ok?'':'none';if(ok)n++;else hid=true;});
+    var tl=$('.tbar-l b',B);if(tl){var at=$('.tab.active .tn',B);tl.dataset.o=tl.dataset.o||tl.textContent;tl.textContent=(q||sel.length||off.length)?n:at?at.textContent:tl.dataset.o;}
+    snap();if(!n&&hid&&C.none){var keep=S.tab,qq=q;S.tab=null;S.tabOf=null;base(C.none);mark(C.none);
+      $$('.tab',B).forEach(function(t){t.classList.toggle('active',lab(t)===(keep||'전체'));});var i=$('.toolbar input,.q1 input,.qline input,.qrow input',B);if(i)i.value=qq;var d=$('.empty-d',B);
+      if(d&&C.noneText)d.textContent=C.noneText(keep||'전체',qq);S.q='';}}
+  function lab2(e){return [].slice.call(e.childNodes).filter(function(x){return x.nodeType===3||(!/fp-n|fp-box|cn2/.test(x.className)&&x.tagName!=='I');}).map(function(x){return x.textContent;}).join('').trim();}
+  function open(k){for(var i=0;i<S.rs.length;i++)if(S.rs[i].k===k){var x=S.rs[i],o=S.over[k],to=(o&&o.to)||C.rowTo(x.t,k,A,x.r);S.ri=i;S.k=k;S.pairs=(o&&o.pairs)||(C.sub?C.sub(x.t,k,to,x.r):[]);go(to,C.detailPop);nav();return;}}
+  function nav(){var bs=$$('.nav-btn,.btn').filter(function(b){return /^(‹ 이전|다음 ›)$/.test(tx(b));});bs.forEach(function(b){var f=/이전/.test(tx(b));b.classList.toggle('p0x',S.ri>=0&&(f?S.ri===0:S.ri===S.rs.length-1));});}
+  function step(d){if(S.ri<0)S.ri=d>0?-1:S.rs.length;var x=S.rs[S.ri+d];if(!x)return;open(x.k);}
+  /* 필수 칸이 채워지면 버튼이 켜진다 */
+  function need(el){for(var n=el,i=0;n&&i<4&&n!==O&&n!==B;n=n.parentElement,i++){for(var p=n.previousElementSibling;p;p=p.previousElementSibling){var t=p.textContent.trim();if(/label|mk|k$|lb|fk|flabel|ml/.test(p.className)||p.tagName==='LABEL'||t.length<24){if(!t||/^[\d,\s/]+$/.test(t))continue;return t.indexOf('*')>=0;}}}return false;}
+  function gates(R){var m=C.gate&&C.gate[R===O?S.pop:S.base];if(m===undefined&&R===B)return;if(m===false)return;
+    var b=m?$$('button',R).filter(function(x){return tx(x)===m||x.textContent.trim()===m;})[0]:$$('.modal-f .btn,.mdl-f .btn',R).filter(function(x){return x.disabled;})[0];if(!b)return;
+    function chk(){var ok=true,et=false;$$('select',R).forEach(function(s){if(s.offsetParent===null&&s.isConnected)return;var t=s.options[s.selectedIndex];t=t?t.text:'';if(/기타/.test(t))et=true;if(/선택해 주세요|^은행 선택$/.test(t)&&(need(s)||C.selAll))ok=false;});
+      $$('textarea,input[type=password],input[type=text],input[type=email],input:not([type])',R).forEach(function(i){if(i.disabled||i.readOnly)return;var r=i.type==='password'||need(i)||(i.tagName==='TEXTAREA'&&et);if(r&&!i.value.trim())ok=false;});
+      $$('.btn,.btn-upload',R).forEach(function(x){if(/^파일 선택$/.test(x.textContent.trim()))ok=ok&&C.fileOpt===true;});
+      $$('.radio-g',R).forEach(function(g){if(!$('.radio-i.on',g))ok=false;});$$('.upz',R).forEach(function(u){if(!u.dataset.f)ok=false;});
+      if(C.check)ok=C.check(R===O?S.pop:S.base,R,ok,A);b.disabled=!ok;}
+    R._g=chk;chk();}
+  function regate(){if(O._g&&O.firstChild)O._g();if(B._g)B._g();}
+  function run(a,el){if(typeof a==='function')return a(el,A);if(Array.isArray(a)){a.forEach(function(x){run(x,el);});return;}
+    if(a==='close')return close();if(a==='list'){S.pairs=[];S.ri=-1;S.k=null;go(S.list);return;}
+    if(a.charAt(0)==='!'){var p=a.slice(1).split('|');toast(p[0],p[1],p[2]);return;}if(a.charAt(0)==='@'){away(a.slice(1));return;}
+    if(a.charAt(0)==='='){O.innerHTML='';S.pop=null;go(a.slice(1));nav();return;}go(a,true);nav();}
+  function act(id,w,el){var L=[C.on[id],C.on['*']];for(var j=0;j<2;j++)for(var i=0;L[j]&&i<L[j].length;i++){var m=L[j][i][0];if(typeof m==='string'?(m.charAt(0)==='.'?el.matches(m):m===w):m.test(w)){run(L[j][i][1],el);return true;}}return false;}
+  var HIT=(C.hit?C.hit+',':'')+'button,a,.btn,.tab,.modal-x,.nav-btn,.gnb-item,.subnav-item,.qb,.seg-i,.sg,.chk,.cb,.fp-item,.pbtn,.page-item,.flink,.dtrig,.addrow,.c-del,.xt,.kt li,.cal-nav,.cal-d,.p0h,.tplmenu .i,.tplmenu .m,tbody tr,.mdl-x,.gcard,.navb,.radio-i,.mcell .mx,.mcell .mc,.mcell.add,.upz,.pc-sl,.slider,.thumbs .t,.rseg button';
+  V.addEventListener('click',function(e){
+    var x=e.target.closest('.tst-x');if(x){x.closest('.tst').remove();return;}if(e.target.closest('.pt-t'))return;
+    if(e.target.closest('select,textarea,input'))return;var el=e.target.closest(HIT);
+    if(!el||!V.contains(el)){return;}if(el.disabled)return;var w=tx(el),c=el.classList,inO=!!el.closest('.pt-o'),id=inO?S.pop:S.base;
+    if(w==='복사'){toast('쇼룸 주소를 복사했어요.');return;}
+    if(el.closest('label')&&!c.contains('chk')&&el.tagName!=='BUTTON')return;
+    if(el.tagName==='A')e.preventDefault();
+    if(C.click&&C.click(el,w,id,A,e)===true){regate();return;}
+    if(act(id,w,el)){regate();return;}
+    if(inO){if(c.contains('modal-x')||c.contains('mdl-x')||/^(닫기|돌아가기|취소)$/.test(w)){close();return;}}
+    if(c.contains('nav-btn')||/^(‹ 이전|다음 ›)$/.test(w)){step(/이전/.test(w)?-1:1);return;}
+    if(c.contains('gnb-item')){var g=w.replace(/^\d+\s*/,'').replace(/\s*\d+$/,'');if(g===C.menu){S.tab=null;S.q='';S.list=C.home;run('list');}else away(g);return;}
+    if(c.contains('bl')){away('알림');return;}if(c.contains('pf')){away('프로필 메뉴의');return;}
+    if(c.contains('ug-open')||w==='사용 가이드'){away('사용 가이드');return;}
+    if(c.contains('bk')){run('list');return;}
+    if(c.contains('tab')){var n=lab(el),m=C.tabs&&C.tabs[n];S.q='';if(typeof m==='string'&&m!=='*'){S.tab=null;go(m);}else if(m){if(!C.rows[S.base]){S.tab=null;base(C.home);mark(C.home);}pick(n);}return;}
+    if(c.contains('page-item')||c.contains('pbtn')&&0)return;
+    if(c.contains('fp-item')){c.toggle('on');S.q=S.q||'';filt();return;}
+    if(c.contains('cb')){if(el.closest('thead')){var on=!c.contains('on');$$('.cb',B).forEach(function(y){y.classList.toggle('on',on);});}else c.toggle('on');if(C.onCheck)C.onCheck(A);return;}
+    if(c.contains('chk')){if($('input',el)||c.contains('off'))return;c.toggle('on');if(el.closest('.chks')){S.q=S.q||'';filt();return;}regate();if(C.onForm)C.onForm(el,A);return;}
+    if(c.contains('seg-i')||c.contains('sg')||c.contains('pbtn')){[].forEach.call(el.parentNode.children,function(y){y.classList.remove('on');});c.add('on');if(C.onForm)C.onForm(el,A);return;}
+    if(c.contains('rseg')||el.closest('.rseg')){[].forEach.call(el.parentNode.children,function(y){y.classList.remove('on');});c.add('on');if(C.onForm)C.onForm(el,A);return;}
+    if(c.contains('radio-i')){[].forEach.call(el.parentNode.children,function(y){y.classList.remove('on');});c.add('on');regate();if(C.onForm)C.onForm(el,A);return;}
+    if(c.contains('upz')){if(c.contains('p0f'))return;el._h=el.innerHTML;c.add('p0f');el.innerHTML='<b>'+esc(C.file||'증빙.pdf')+'</b><span>240KB · 누르면 다시 고를 수 있어요</span>';el.dataset.f=1;regate();if(C.onForm)C.onForm(el,A);return;}
+    var fb=el.closest('.filebox');if(fb&&/^(파일 선택|다시 선택)$/.test(w)){fb.className='filebox done';var fl=fb.parentNode.querySelector('.flabel'),nm=(C.fname&&C.fname(tx(fl).replace(/\s*\*$/,'')))||'사본.jpg';$('.fic',fb).textContent='';$('.fnm',fb).innerHTML=esc(nm)+' <span>740KB</span>';el.textContent='다시 선택';var er=fb.parentNode.querySelector('.err');if(er)er.remove();regate();if(C.onForm)C.onForm(el,A);return;}
+    if(/^(파일 선택|파일 추가|다시 선택)$/.test(w)){if(w==='파일 선택'){el.textContent='다시 선택';var f=document.createElement('span');f.textContent=C.file||'증빙_사진.jpg';f.style.cssText='margin-right:10px;font-size:13px;color:var(--n-800);';el.parentNode.insertBefore(f,el);regate();}else toast('파일을 고르는 창이 열려요','','n');return;}
+    if(w==='표시'||w==='숨기기'){var pi=$('input',el.parentNode);if(pi){pi.type=pi.type==='password'?'text':'password';el.textContent=pi.type==='password'?'표시':'숨기기';}return;}
+    if(w==='검색'){var q=$('input',el.parentNode)||$('input',el.closest('.filt,.qform')||B);S.q=q?q.value:'';if(!C.rows[S.base]){base(C.home);mark(C.home);var q2=$('.toolbar input,.q1 input,.qline input,.qrow input',B);if(q2)q2.value=S.q;}filt();return;}
+    if(w==='초기화'||w==='검색 조건 초기화'){S.q='';S.tab=null;go(C.rows[S.base]?S.base:C.home);return;}
+    if(el.tagName==='TR'||c.contains('gcard')){if(c.contains('p0r')&&!e.target.closest('button,select,input'))open(rowKey(el));return;}
+    if(/[›↗]$/.test(w)){away(w.replace(/에서.*|\s*[›↗]$|\s*보기.*/g,''));return;}
+  });
+  V.addEventListener('input',function(e){count(e.target);regate();if(C.onForm)C.onForm(e.target,A);});
+  V.addEventListener('change',function(e){var t=e.target;if(t.tagName==='SELECT'&&t.closest('.toolbar,.q1,.qline,.qrow')&&!t.closest('.tbar-r')&&C.rows[S.base]){filt();return;}regate();if(C.onForm)C.onForm(t,A);if(C.change)C.change(t,S.pop||S.base,A);});
+  V.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.closest('.toolbar,.q1,.qline,.qrow,.filt')&&e.target.tagName==='INPUT'){var b=$$('button',e.target.closest('.filt')||e.target.parentNode).filter(function(x){return tx(x)==='검색';})[0];if(b)b.click();}if(e.key==='Escape'&&O.firstChild)close();});
+  N.innerHTML='<div class="nh">상태별로 보기<button type="button" class="pt-re">처음으로</button></div>'+C.groups.map(function(g){return '<div class="ng">'+g[0]+'</div>'+g[1].map(function(b){return '<button type="button" class="nb" data-id="'+b[0]+'">'+b[1]+'</button>';}).join('');}).join('');
+  N.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;if(b.classList.contains('pt-re')){reset();return;}S.pairs=[];S.ri=-1;S.k=null;S.tab=null;S.q='';K.innerHTML='';if(C.onSide)C.onSide(b.dataset.id,A);O.innerHTML='';var ud=C.under&&C.under[b.dataset.id];if(ud){go(ud);go(b.dataset.id,true);}else go(b.dataset.id);var m=$('.main',B);if(m)m.scrollTop=0;});
+  function reset(){S={pairs:[],over:{},rs:[],ri:-1,list:C.home,k:null,tab:null,q:''};A.S=S;K.innerHTML='';if(C.onReset)C.onReset(A);go(C.home);}
+  A={$:$,$$:$$,tx:tx,num:num,won:won,esc:esc,go:go,pop:pop,base:base,close:close,toast:toast,away:away,run:run,open:open,SEC:SEC,B:B,O:O,V:V,regate:regate,mark:mark,filt:filt,rowKey:rowKey,nav:nav,vals:vals,live:live,count:count};
+  addEventListener('resize',fit);fit();reset();window.__p0=A;
+};
+(function(){
+var NV=null,ONE='요즘 아침 루틴에 넣은 것들. 세안 후 바로 이 순서로 발라요. 두 번째가 제일 만족스러워요',STOP='여름 대비 클렌징 팁 정리해봤어요. 저는 이 순서로 씁니다';
+function cell(i){return '<div class="mcell">IMG<span class="mc">⤢</span><span class="mx">✕</span>'+(i?'':'<span class="rep">대표</span>')+'</div>';}
+function ed(A){return /^S[3-6]$/.test(A.S.base);}
+function key(A){return A.S.k||(A.S.base==='S8'||A.S.base==='S11'?STOP:ONE);}
+function n(A){return A.$$('.mgrid .mcell:not(.add):not(.bad)',A.B).length;}
+function media(A){var m=A.$('.pc-media',A.B);if(!m)return;var c=n(A),i=Math.min(m._i||0,Math.max(0,c-1));m._i=i;if(!c){m.textContent='사진을 추가하면 여기에 보여요';return;}
+  m.innerHTML='사진 '+(i+1)+' / '+c+(c>1?NV:'')+'<span class="pc-n">'+(i+1)+' / '+c+'</span>';}
+function ratio(A,w){var m={'1:1':'1/1','4:5':'4/5','16:9':'16/9'}[w]||'4/5';var p=A.$('.pc-media',A.B);if(p)p.style.aspectRatio=m;}
+function upd(A){if(!A.$('.mgrid',A.B))return;var g=A.$('.mgrid',A.B),c=n(A),bad=A.$$('.mcell.bad',g).length,s=A.$$('.sec-t .s',A.B).filter(function(x){return /\/ 20/.test(x.textContent);})[0];if(s)s.textContent=c+' / 20';
+  A.$$('.mcell:not(.add):not(.bad)',g).forEach(function(x,i){var r=x.querySelector('.rep');if(!i&&!r){r=document.createElement('span');r.className='rep';r.textContent='대표';x.appendChild(r);}if(i&&r)r.remove();});
+  var ad=A.$('.mcell.add',g);if(ad)ad.classList.toggle('off',!!bad||c>=20);if(!bad)A.$$('.err',A.B).forEach(function(e){if(/추가하지 못했어요/.test(e.textContent))e.remove();});
+  media(A);var t=A.$('textarea',A.B),v=t?t.value.trim():'',pb=A.$('.pc-body',A.B);
+  if(t&&pb){pb.innerHTML=v?'<span class="who">뷰티 소연</span>'+A.esc(v).replace(/\n/g,'<br>'):'본문이 캡션으로 여기에 보여요';}
+  A.$$('.btn-row .btn',A.B).forEach(function(b){var w=b.textContent.trim();if(w==='임시저장')b.disabled=!!bad||(!c&&!v);if(w==='게시하기')b.disabled=!!bad||!c;if(w==='수정 완료')b.disabled=!!bad||!c||A.S.o0===c+'|'+v+'|'+(A.S.rt||'');});}
+function tn(A,B,l,d){A.$$('.tab',B).forEach(function(t){if(t.firstChild.nodeValue.trim()===l){var s=A.$('.tn',t);s.textContent=A.num(s.textContent)+d;}});}
+function keep(A,st){var c=n(A),v=A.$('textarea',A.B).value.trim(),k=A.S.k,o=k&&A.S.dt[k];
+  if(k&&k.indexOf('new')===0){o.t=v;o.n=c;o.st=st;}
+  else{if(k)A.S.over[k]={gone:1};var id='new'+(++A.S.nw);A.S.dt[id]={t:v,n:c,st:st};A.S.ord.unshift(id);}
+  A.S.tab=null;A.run('list');}
+P0({name:'게시물',menu:'게시물',home:'S1',lists:['S1','S2'],none:'S2',rowSel:'.main .gcard',
+ noneText:function(t){return t+' 게시물이 없어요';},
+ groups:[['목록',[['S1','기본'],['S2','게시물 없음']]],['작성',[['S3','새 게시물'],['S4','입력 완료'],['S5','파일 오류']]],['게시 후',[['S6','게시 중 · 수정'],['S8','노출 중지'],['S11','이의 신청 심사 중']]],['창',[['S9','사진 비율 · 크롭 조정'],['S7','게시물 삭제'],['S10','이의 신청']]]],
+ tabs:{'전체':'*','게시 중':['게시 중'],'노출 중지':['노출 중지'],'작성 중':['작성 중']},
+ rows:{S1:1},under:{S9:'S4',S7:'S6',S10:'S8'},
+ key:function(r){return r.dataset.k||r.querySelector('.gc-cap').textContent.trim();},
+ rowTo:function(t){return /작성 중$/.test(t)?'S3':/노출 중지$/.test(t)?'S8':/게시 중$/.test(t)?'S6':null;},
+ onReset:function(A){A.S.dt={};A.S.ord=[];A.S.nw=0;A.S.rt='';var v=A.SEC.S4.querySelectorAll('.pc-media .navb');NV=v[0].outerHTML+v[1].outerHTML;},
+ onList:function(id,B,A){if(id!=='S1')return;var g=A.$('.glist',B),T=g.querySelectorAll('.gcard')[1];
+   A.S.ord.slice().reverse().forEach(function(k){var d=A.S.dt[k];if(d.gone)return;var c=T.cloneNode(true),im=c.querySelector('.gc-img'),dr=d.st==='작성 중';c.dataset.k=k;c.className='gcard'+(dr?' draft':'');
+     im.innerHTML=d.n?'사진 1 / '+d.n+'<span class="gc-n">1 / '+d.n+'</span>'+(d.n>1?NV:''):'사진 없음';c.querySelector('.gc-cap').textContent=d.t.replace(/\n/g,' ')||'(본문 미작성)';c.querySelector('.gc-d').textContent=dr?'임시저장 방금':'방금 · ♥ 0';
+     var b=c.querySelector('.badge');b.className='badge '+(dr?'b-neutral':'b-success');b.textContent=d.st;g.insertBefore(c,g.firstChild);tn(A,B,'전체',1);tn(A,B,d.st,1);});},
+ onBase:function(id,st,A){A.S.rt='';if(!A.$('.mgrid',st))return;var g=A.$('.mgrid',st),k=A.S.k,d=k&&A.S.dt[k],row=k&&A.S.rs[A.S.ri],t=A.$('textarea',st),c=null,v=null;
+   if(d){c=d.n;v=d.t;}else if(row&&k!==ONE){var m=row.t.match(/1 \/ (\d+)/);c=m?+m[1]:0;v=/본문 미작성/.test(k)?'':k;}
+   if(k&&id==='S3'){A.$('.page-t',st).textContent='게시물 작성';}
+   if(c!==null){var lock=!A.$('.mcell.add',g),h='';for(var i=0;i<c;i++)h+=lock?'<div class="mcell">IMG'+(i?'':'<span class="rep">대표</span>')+'</div>':cell(i);if(!lock)h+='<div class="mcell add">+</div>';g.innerHTML=h;}
+   if(v!==null&&t){t.value=v;A.count(t);}
+   else if(v!==null){var ro=A.$('.inp.area',st),pb=A.$('.pc-body',st);if(ro){ro.textContent=v;var cn=ro.nextElementSibling;if(cn&&/^cnt/.test(cn.className))cn.textContent=v.length+' / 2,000';}if(pb)pb.innerHTML='<span class="who">뷰티 소연</span>'+A.esc(v);}
+   if(row){var m1=row.t.match(/2026\.\d\d\.\d\d/),m2=row.t.match(/(\d\d\.\d\d) 게시/),dt=m1?m1[0]+' 14:22':m2?'2026.'+m2[1]+' 14:22':'방금',w=document.createTreeWalker(A.$('.main',st),NodeFilter.SHOW_TEXT),x;while(x=w.nextNode())if(x.nodeValue.trim()==='2026.08.10 14:22')x.nodeValue=dt;}
+   if(d&&id==='S6')A.$$('.kv,.v,b,.n',st).length;
+   if(id==='S8'||id==='S11'){if(t){t.readOnly=true;}}
+   A.S.o0=n(A)+'|'+(t?t.value.trim():'')+'|';A.$$('.hint',st).forEach(function(){});upd(A);},
+ gate:{S10:'신청',S7:false,S9:false},
+ onPop:function(id,o,A){if(id!=='S9')return;var i=A.S.ci||0,c=n(A)||4,t=A.$('.thumbs',o);t.innerHTML='';for(var j=0;j<Math.min(c,10);j++)t.innerHTML+='<div class="t'+(j===i?' on':'')+'">'+(j+1)+'</div>';lb(A,o,i,c);var w=A.S.rt||'원본';A.$$('.rseg button',o).forEach(function(b){b.classList.toggle('on',b.textContent===w);});box(A,o,w);},
+ onForm:function(t,A){if(A.S.pop==='S9'){box(A,A.O,A.$('.rseg .on',A.O).textContent);return;}if(!A.S.pop&&ed(A)){if(t.closest('.rseg')){A.S.rt=t.textContent==='원본'?'':t.textContent;ratio(A,t.textContent);}upd(A);}},
+ click:function(el,w,id,A){var c=el.classList;
+   if(c.contains('navb')){var m=el.parentNode,x=m.firstChild.nodeValue.match(/(\d+) \/ (\d+)/),i=+x[1]+(c.contains('l')?-1:1);if(i<1||i>+x[2])return true;m.firstChild.nodeValue='사진 '+i+' / '+x[2];m._i=i-1;var p=m.querySelector('.gc-n,.pc-n');if(p)p.textContent=i+' / '+x[2];return true;}
+   if(c.contains('add')&&c.contains('mcell')){if(c.contains('off'))return true;var d=document.createElement('div');d.innerHTML=cell(n(A));el.parentNode.insertBefore(d.firstChild,el);upd(A);return true;}
+   if(c.contains('mx')){el.closest('.mcell').remove();upd(A);return true;}
+   if(c.contains('mc')){A.S.ci=A.$$('.mcell .mc',A.B).indexOf(el);A.run('S9');return true;}
+   if(c.contains('slider')){return true;}
+   if(c.contains('t')&&el.closest('.thumbs')){A.$$('.thumbs .t',A.O).forEach(function(y){y.classList.toggle('on',y===el);});A.S.ci=+w-1;lb(A,A.O,A.S.ci,n(A)||4);return true;}
+   return false;},
+ on:{
+  S1:[['+ 게시물 작성',nw]],S2:[[/게시물 작성/,nw]],
+  S9:[['적용',function(e,A){var w=A.$('.rseg .on',A.O).textContent;A.S.rt=w==='원본'?'':w;A.close();A.$$('.rseg button',A.B).forEach(function(b){b.classList.toggle('on',b.textContent===w);});ratio(A,w);upd(A);}]],
+  S7:[['삭제',function(e,A){var k=key(A);A.S.over[k]={gone:1};if(A.S.dt[k])A.S.dt[k].gone=1;A.S.tab=null;A.run('list');A.toast('게시물을 삭제했어요.');}]],
+  S10:[['신청',function(e,A){var k=A.S.k||STOP;A.S.over[k]={to:'S11'};A.S.k=k;A.run('=S11');A.toast('이의 신청을 접수했어요.');}]],
+  '*':[['임시저장',function(e,A){keep(A,'작성 중');A.toast('임시저장했어요.');}],['게시하기',function(e,A){keep(A,'게시 중');A.toast('게시물을 올렸어요.');}],
+   ['수정 완료',function(e,A){var k=key(A),d=A.S.dt[k],c=n(A),v=A.$('textarea',A.B).value.trim();if(d){d.t=v;d.n=c;}else{A.S.dt[k]={t:v,n:c};A.S.over[k]={fn:function(r){r.dataset.k=k;r.querySelector('.gc-cap').textContent=v.replace(/\n/g,' ')||'(본문 없음)';var m=r.querySelector('.gc-img');m.firstChild.nodeValue='사진 1 / '+c;var p=m.querySelector('.gc-n');if(p)p.textContent='1 / '+c;}};}A.run('list');A.toast('수정 내용을 저장했어요.');}],
+   ['취소','list'],['삭제','S7'],['이의 신청','S10']]}
+});
+function nw(e,A){A.S.k=null;A.S.ri=-1;A.S.pairs=[];A.run('=S3');}
+function lb(A,o,i,c){A.$$('span',o).forEach(function(s){if(/^사진 \d+ \/ \d+ · /.test(s.textContent))s.textContent='사진 '+(i+1)+' / '+c+' · IMG_'+(2841+i)+'.jpg';});}
+function box(A,o,w){var b=A.$('.crop-mask .box',o),h=A.$('.rhint',o),m={'원본':['4/5',264],'1:1':['1/1',198],'4:5':['4/5',247],'16:9':['16/9',111]}[w];b.style.aspectRatio=m[0];b.style.height=m[1]+'px';if(h)h.textContent=w==='원본'?'원본 3:4 → 세로 한도를 넘어 4:5로 맞췄어요':'모든 사진을 '+w+'로 맞춰요';}
+})();
+</script>
+</body>
+</html>

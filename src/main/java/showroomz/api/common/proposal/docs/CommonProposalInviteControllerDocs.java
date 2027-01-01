@@ -19,6 +19,7 @@ public interface CommonProposalInviteControllerDocs {
     @Operation(summary = "제안 링크 조회(I1 · I1d · I7)",
             description = "로그인 없이 부른다(로그인했으면 토큰을 함께 보낸다 — 이미 답한 사람을 알아본다). 코드는 대소문자 · 하이픈을 가리지 않고, HTTP 상태는 늘 200 이다.\n\n"
                     + "- `state`: OPEN · CLOSED(링크 닫힘 · 회신 기한 지남) · NOT_FOUND(없는 코드 · 지운 제안서 · 정지되거나 탈퇴한 브랜드)\n"
+                    + "- `snapshotId`: 지금 내용의 번호 — 수락 · 연락처 남기기에 그대로 보낸다\n"
                     + "- `viewerState` 가 NONE 이 아니면 결과 화면을 먼저 보여 준다(링크가 닫혀도)\n"
                     + "- 브라우저마다 한 번 「링크를 열어 본 사람」으로 센다. 쿠키로 구분하므로 이 화면의 모든 요청에 `credentials: 'include'` 를 넣는다. "
                     + "링크 미리보기 로봇 · 그 브랜드의 요청 · `preview=true` 는 세지 않는다\n\n**권한:** 없음")
@@ -54,7 +55,7 @@ public interface CommonProposalInviteControllerDocs {
                     + "그 브랜드만 볼 수 있고 6개월 뒤 지운다.\n\n조회의 `contactAcceptEnabled` 가 false 면(운영에서 받기를 멈춘 동안) 409 다.\n\n**권한:** 없음")
     @ApiResponses({@ApiResponse(responseCode = "204", description = "수락함"),
             @ApiResponse(responseCode = "400", description = "`INVALID_INPUT_VALUE` + `violations[{field, code, message}]`"),
-            @ApiResponse(responseCode = "409", description = "`PROPOSAL_CONTACT_CLOSED` — 연락처를 받지 않는 제안 · `PROPOSAL_INVITE_CLOSED`"),
+            @ApiResponse(responseCode = "409", description = "`PROPOSAL_CONTACT_CLOSED` — 연락처를 받지 않는 제안 · `PROPOSAL_INVITE_CLOSED` · `PROPOSAL_CONTENT_CHANGED` — 본 뒤에 브랜드가 제안서를 고침"),
             @ApiResponse(responseCode = "429", description = "`TOO_MANY_REQUESTS`")})
     ResponseEntity<Void> contact(@Parameter(description = "링크 코드") String code, ProposalInviteContactRequest body,
                                  @Parameter(hidden = true) HttpServletRequest request,

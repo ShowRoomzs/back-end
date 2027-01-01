@@ -20,6 +20,18 @@ public interface ProposalSendRepository extends JpaRepository<ProposalSend, Long
     @Query("SELECT s FROM ProposalSend s WHERE s.id = :id")
     Optional<ProposalSend> findByIdForUpdate(@Param("id") Long id);
 
+    /** 제안서를 고치면 내용이 바뀌는 건 — 인플루언서가 답을 기다리는 건. 가입 심사 중(APPLIED)은 빠진다. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT s FROM ProposalSend s WHERE s.proposalId = :proposalId AND s.creatorId IS NOT NULL " +
+           "AND s.status IN (showroomz.domain.proposal.type.ProposalSendStatus.PENDING, showroomz.domain.proposal.type.ProposalSendStatus.LINK_OPENED) ORDER BY s.id ASC")
+    List<ProposalSend> findWaitingForUpdate(@Param("proposalId") Long proposalId);
+
+    /** 위와 같은 건의 수 — 회신 기한이 지났는데 배치가 아직인 건은 뺀다. 저장 전 확인 창이 쓴다. */
+    @Query("SELECT COUNT(s) FROM ProposalSend s WHERE s.proposalId = :proposalId AND s.creatorId IS NOT NULL " +
+           "AND s.status IN (showroomz.domain.proposal.type.ProposalSendStatus.PENDING, showroomz.domain.proposal.type.ProposalSendStatus.LINK_OPENED) " +
+           "AND (s.replyDeadlineAt IS NULL OR s.replyDeadlineAt >= :now)")
+    long countWaiting(@Param("proposalId") Long proposalId, @Param("now") LocalDateTime now);
+
     /** 잠금 전에 쌍을 알아내는 스칼라 조회 — 건 엔티티를 잠금 전에 올리지 않는다(4-4). */
     interface Parties {
         Long getMarketId();

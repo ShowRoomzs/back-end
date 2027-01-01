@@ -29,6 +29,12 @@ public interface ProposalInviteLinkRepository extends JpaRepository<ProposalInvi
            "AND l.status = showroomz.domain.proposal.type.InviteLinkStatus.OPEN ORDER BY l.id DESC")
     List<ProposalInviteLink> findOpenPublicForUpdate(@Param("proposalId") Long proposalId);
 
+    /** 열린 링크 전부(옛 전용 링크도) — 제안서를 고칠 때 내용을 바꾼다. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT l FROM ProposalInviteLink l WHERE l.proposalId = :proposalId " +
+           "AND l.status = showroomz.domain.proposal.type.InviteLinkStatus.OPEN ORDER BY l.id ASC")
+    List<ProposalInviteLink> findOpenForUpdate(@Param("proposalId") Long proposalId);
+
     List<ProposalInviteLink> findByProposalIdAndStatus(Long proposalId, InviteLinkStatus status);
 
     List<ProposalInviteLink> findBySendIdAndStatus(Long sendId, InviteLinkStatus status);

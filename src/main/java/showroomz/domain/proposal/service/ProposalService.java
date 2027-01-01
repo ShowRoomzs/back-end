@@ -15,6 +15,7 @@ import showroomz.domain.proposal.repository.ProposalRepository;
 import showroomz.global.error.exception.BusinessException;
 import showroomz.global.error.exception.ErrorCode;
 
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -23,7 +24,8 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * 제안서 원본 저장(61 설계서 3-2 · 3-5). 사본은 여기서 만들지 않는다 — 보내거나 내려받을 때({@link ProposalSnapshotFactory}).
+ * 제안서 원본 저장(61 설계서 3-2 · 3-5). 사본은 보내거나 내려받을 때 만든다({@link ProposalSnapshotFactory}). 고칠 때만 열린 링크와
+ * 기다리는 건의 내용을 함께 바꾼다({@link ProposalRevisionService}).
  * 브랜드 소개도 제안서의 값이다 — 저장해도 프로필({@code Market.marketDescription})은 바뀌지 않는다(AK-79).
  */
 @Service
@@ -35,6 +37,7 @@ public class ProposalService {
     private final ProposalRepository proposalRepository;
     private final ProductRepository productRepository;
     private final ProposalProperties proposalProperties;
+    private final ProposalRevisionService revisionService;
     private final EntityManager entityManager;
 
     @Transactional
@@ -43,13 +46,17 @@ public class ProposalService {
             throw new BusinessException(ErrorCode.PROPOSAL_LIMIT_EXCEEDED);
         }
         ProposalForm form = ProposalValidator.normalize(raw);
-        ProposalValidator.validate(form, market.getId(), productsOf(form), proposalProperties.isContactAcceptEnabled());
-        return proposalRepository.save(Proposal.create(market.getId(), form));
+        Map<Long, Product> products = productsOf(form);
+        ProposalValidator.validate(form, market.getId(), products, proposalProperties.isContactAcceptEnabled());
+        return proposalRepository.save(Proposal.create(market.getId(), ProposalValidator.alignOptions(form, products)));
     }
 
-    /** 고침 — 행을 잡고 읽은 때의 버전과 비교한다(다르면 409). 행 잠금이 있으므로 같은 버전 두 요청이 동시에 와도 하나만 통과한다. */
+    /**
+     * 고침 — 행을 잡고 읽은 때의 버전과 비교한다(다르면 409). 행 잠금이 있으므로 같은 버전 두 요청이 동시에 와도 하나만 통과한다.
+     * 받는 사람에게 보이는 값이 바뀌었으면 공용 링크와 답을 기다리는 사람 것도 같은 트랜잭션에서 바꾼다(AK-120).
+     */
     @Transactional
-    public Proposal update(Market market, Long proposalId, ProposalForm raw) {
+    public Proposal update(Market market, Long proposalId, ProposalForm raw, LocalDateTime now) {
         Proposal proposal = proposalRepository.findByIdForUpdate(proposalId)
                 .filter(p -> !p.isDeleted() && Objects.equals(p.getMarketId(), market.getId()))
                 .orElseThrow(() -> new BusinessException(ErrorCode.PROPOSAL_NOT_FOUND));
@@ -57,10 +64,20 @@ public class ProposalService {
             throw new BusinessException(ErrorCode.PROPOSAL_VERSION_CONFLICT);
         }
         ProposalForm form = ProposalValidator.normalize(raw);
-        ProposalValidator.validate(form, market.getId(), productsOf(form), proposalProperties.isContactAcceptEnabled()
+        Map<Long, Product> products = productsOf(form);
+        ProposalValidator.validate(form, market.getId(), products, proposalProperties.isContactAcceptEnabled()
                 || proposal.getSaleMethod() == ProposalSaleMethod.EXTERNAL_LINK);
-        proposal.apply(form);
+        // 저장 전후를 지금 상품으로 견준다 — 사본 해시에는 제목이 들어 있어 제목만 고쳐도 달라진다.
+        ProposalForm before = ProposalForms.of(proposal, productsOf(proposal));
+        proposal.apply(ProposalValidator.alignOptions(form, products));
+        boolean contentChanged = !ProposalForms.sameForRecipient(before, ProposalForms.of(proposal, products));
+        if (contentChanged) {
+            proposal.markContentModified(now);
+        }
         proposalRepository.flush();
+        if (contentChanged) {
+            revisionService.spread(proposal, market, products, now);
+        }
         return proposal;
     }
 

@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>ui-studio-01b-signup — 쇼룸 스튜디오 회원가입 · 신청 rev.6</title>
+<style>
+:root{
+  --n-50:#FAFAFB; --n-100:#F1F2F4; --n-200:#E4E5E9; --n-300:#C7C9D1;
+  --n-400:#A8ACB4; --n-500:#7B7F89; --n-600:#5B5F68; --n-700:#3A3D45; --n-900:#1A1B1F;
+  --accent-50:#EEF1FC; --accent-100:#DCE2F8; --accent-500:#3B5BDB; --accent-600:#2E48B0;
+  --info-bg:#E9EAF6; --info-text:#3B5BDB;
+  --success-bg:#E4F1EA; --success-text:#1F7A54;
+  --warning-bg:#F3E7D2; --warning-text:#8F6620;
+  --danger-bg:#FBE6E6; --danger-text:#B23434;
+  --neutral-bg:#F1F2F4; --neutral-text:#5B5F68;
+  --fs-h1:20px; --fs-h2:16px; --fs-h3:13px; --fs-body:13px; --fs-caption:12px; --fs-micro:11px;
+  --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:20px; --sp-6:24px;
+  --r-sm:6px; --r-md:8px; --r-pill:10px;
+  --shadow-popover:0 8px 24px rgba(26,27,31,0.12), 0 2px 6px rgba(26,27,31,0.08);
+  --logo-dark:#1A1B1F;
+  --pt-sidebar-w:240px; --pt-topbar-h:56px; --pt-pad:24px;
+}
+*{box-sizing:border-box;}
+body{font-family:'Pretendard',-apple-system,BlinkMacSystemFont,'Malgun Gothic','맑은 고딕',sans-serif;
+  margin:0;padding:32px;background:var(--n-200);color:var(--n-900);font-size:var(--fs-body);line-height:1.6;}
+.doc-head{max-width:1440px;margin:0 auto 24px;}
+.doc-head h1{font-size:var(--fs-h1);font-weight:600;margin:0 0 4px;}
+.doc-head .meta{font-size:var(--fs-caption);color:var(--n-600);margin:0;}
+.rule{font-size:var(--fs-micro);color:var(--n-600);background:#fff;border:1px solid var(--n-300);
+  border-radius:var(--r-sm);padding:10px 12px;margin-top:12px;line-height:1.8;}
+.rule b{color:var(--n-900);} .rule code{font-family:monospace;background:var(--n-100);padding:1px 5px;border-radius:4px;}
+.rule.warn{border-color:var(--warning-text);background:#FFFDF8;}
+.state{max-width:1440px;margin:0 auto 32px;}
+.state-bar{display:flex;align-items:center;gap:8px;padding:0 0 8px;flex-wrap:wrap;}
+.state-id{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 5px;
+  background:var(--n-900);color:#fff;border-radius:var(--r-sm);font-size:var(--fs-micro);font-weight:600;}
+.state-label{font-size:var(--fs-h3);font-weight:600;display:inline-flex;align-items:center;gap:6px;}
+.state-spec{font-size:var(--fs-micro);color:var(--n-600);} .state-spec b{color:var(--n-900);}
+.stage{position:relative;width:1440px;min-height:1024px;background:var(--n-50);
+  border:1px solid var(--n-300);border-radius:var(--r-md);overflow:hidden;}
+.stage.tall{height:auto;}
+
+/* ══ 셸(ui-studio-04 동일) ══ */
+.side{position:absolute;left:0;top:0;bottom:0;width:var(--pt-sidebar-w);background:var(--n-100);
+  border-right:1px solid var(--n-200);display:flex;flex-direction:column;}
+.side-brand{height:var(--pt-topbar-h);display:flex;align-items:center;gap:8px;padding:0 var(--sp-4);
+  border-bottom:1px solid var(--n-200);flex-shrink:0;}
+.side-brand .sfx{font-size:var(--fs-micro);color:var(--n-500);font-weight:500;
+  border-left:1px solid var(--n-300);padding-left:8px;margin-left:2px;}
+.side-nav{flex:1;padding:var(--sp-2) var(--sp-2);}
+.gnb-item{display:flex;align-items:center;gap:8px;font-size:var(--fs-caption);color:var(--n-600);
+  padding:9px 10px;border-radius:var(--r-sm);margin-bottom:2px;}
+.gnb-item .gn{width:15px;color:var(--n-400);font-size:var(--fs-micro);text-align:center;flex-shrink:0;}
+.gnb-item .gt{flex:1;}
+.gnb-item .gcnt{font-size:10px;font-weight:600;background:var(--n-200);color:var(--n-700);border-radius:9px;
+  min-width:18px;height:18px;line-height:1;padding:1px 5px 0;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;}
+.gnb-item.active .gcnt{background:rgba(255,255,255,.24);color:#fff;}
+.gnb-item.active{background:var(--accent-500);color:#fff;font-weight:500;}
+.gnb-item.active .gn{color:rgba(255,255,255,.8);}
+.gcnt .bnum{display:inline-block;transform:translateY(-0.5px);}
+.top{position:absolute;left:var(--pt-sidebar-w);right:0;top:0;height:var(--pt-topbar-h);background:#fff;
+  border-bottom:1px solid var(--n-200);display:flex;align-items:center;justify-content:space-between;padding:0 var(--pt-pad);z-index:2;}
+.crumb{font-size:var(--fs-h2);font-weight:600;}
+.crumb-s{font-weight:400;color:var(--n-400);font-size:var(--fs-caption);}
+.brand-chip{display:flex;align-items:center;gap:7px;font-size:var(--fs-caption);color:var(--n-600);}
+.brand-chip .st{font-size:var(--fs-micro);font-weight:500;padding:2px 9px;border-radius:var(--r-pill);
+  background:var(--success-bg);color:var(--success-text);}
+.main{position:absolute;left:var(--pt-sidebar-w);right:0;top:var(--pt-topbar-h);bottom:0;overflow:hidden;
+  display:flex;flex-direction:column;}
+.stage.tall .main{position:static;margin:var(--pt-topbar-h) 0 0 var(--pt-sidebar-w);overflow:visible;}
+.page-h{display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:var(--pt-pad) var(--pt-pad) var(--sp-3);flex-shrink:0;}
+.page-t{font-size:var(--fs-h1);font-weight:600;}
+.page-body{flex:1;min-height:0;overflow-y:auto;padding:0 var(--pt-pad) var(--pt-pad);}
+
+/* ══ 버튼 ══ */
+.btn{font-family:inherit;font-size:var(--fs-caption);font-weight:500;border-radius:var(--r-sm);
+  padding:0 14px;height:32px;display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  border:none;cursor:pointer;white-space:nowrap;}
+.btn-primary{background:var(--accent-500);color:#fff;}
+.btn-secondary{background:#fff;color:var(--n-900);border:1px solid var(--n-300);}
+.btn-ghost{background:transparent;color:var(--n-600);}
+.btn-danger{background:var(--danger-text);color:#fff;}
+.btn-quiet{background:#fff;color:var(--danger-text);border:1px solid var(--n-300);}
+.btn:disabled{background:var(--n-100);color:var(--n-400);border:1px solid var(--n-200);cursor:not-allowed;}
+.btn-sm{height:28px;padding:0 10px;font-size:var(--fs-micro);}
+.btn-block{width:100%;}
+
+
+/* ══ 회원가입 · 신청 ══ */
+.stage{height:1024px;}
+.wrap{width:520px;margin:0 auto;padding:64px 0;}
+.brand{text-align:center;margin-bottom:28px;} .brand svg{display:block;margin:0 auto;} .brand p{font-size:12px;color:var(--n-500);margin:8px 0 0;}
+.panel{background:#fff;border:1px solid var(--n-200);border-radius:12px;padding:32px;}
+.steps{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;margin:0 0 32px;padding:0;list-style:none;font-size:var(--fs-caption);color:var(--n-500);}
+.steps li::before{content:"";display:block;height:4px;border-radius:2px;background:var(--n-200);margin-bottom:8px;}
+.steps .done::before,.steps .now::before{background:var(--accent-500);}
+.steps .done{color:var(--n-600);} .steps .now{color:var(--accent-500);font-weight:600;}
+.h{font-size:22px;font-weight:700;line-height:1.35;letter-spacing:-.3px;margin:0 0 24px;}
+.h.d{margin-bottom:8px;} .lead{font-size:14px;color:var(--n-600);line-height:1.65;margin:0 0 24px;word-break:keep-all;}
+.info{background:var(--n-50);border-radius:8px;padding:6px 18px;}
+.kv-r{display:flex;justify-content:space-between;gap:12px;padding:13px 0;border-bottom:1px solid var(--n-200);font-size:14px;} .kv-r:last-child{border-bottom:none;}
+.kv-r span{color:var(--n-600);} .kv-r b{font-weight:500;}
+.field{margin-bottom:18px;} .two{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:18px;} .two .field{margin:0;}
+.flabel{display:block;font-size:13px;color:var(--n-700);margin-bottom:7px;font-weight:500;} .flabel .req{color:var(--danger-text);margin-left:2px;}
+.iw{position:relative;}
+.inp{width:100%;height:44px;border:1px solid var(--n-300);border-radius:8px;background:#fff;padding:0 14px;font-family:inherit;font-size:14px;color:var(--n-900);outline:none;}
+.inp::placeholder{color:var(--n-400);} .inp:focus{border-color:var(--accent-500);box-shadow:0 0 0 3px var(--accent-50);}
+.inp.ro{background:var(--n-50);color:var(--n-600);border-color:var(--n-200);display:flex;align-items:center;}
+.inp.bad{border-color:var(--danger-text);}
+.iw .c{position:absolute;right:14px;top:0;line-height:44px;font-size:12px;color:var(--n-500);} .iw.cnt .inp{padding-right:56px;}
+.hint{font-size:12px;color:var(--n-500);margin:6px 0 0;word-break:keep-all;} .hint.ok{color:var(--success-text);} .hint.er{color:var(--danger-text);}
+.tl{margin-top:4px;} .tl>div{display:flex;align-items:center;gap:10px;padding:0 14px;min-height:40px;font-size:14px;}
+.tl .all{background:var(--n-50);border-radius:8px;font-weight:600;min-height:48px;margin-bottom:6px;}
+.tl small{font-size:12px;color:var(--n-500);margin-left:4px;} .tl small.r{color:var(--accent-500);}
+.tl a{margin-left:auto;font-size:12px;color:var(--n-500);text-decoration:underline;text-underline-offset:3px;white-space:nowrap;}
+.cb{width:18px;height:18px;border-radius:5px;border:1.5px solid var(--n-300);flex-shrink:0;background:#fff;display:grid;place-items:center;}
+.cb.on{background:var(--accent-500);border-color:var(--accent-500);}
+.cb.on::after{content:"";width:9px;height:5px;border:solid #fff;border-width:0 0 2px 2px;transform:rotate(-45deg) translate(1px,-1px);}
+.ck{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:500;background:var(--n-50);border-radius:8px;padding:0 14px;min-height:48px;}
+.acts{display:flex;gap:8px;margin-top:28px;} .acts .btn{height:46px;font-size:14px;font-weight:600;border-radius:8px;} .acts .btn-primary{flex:1;} .acts .btn-secondary{width:112px;}
+.fine{font-size:12px;color:var(--n-500);text-align:center;margin:12px 0 0;}
+.ok-ic{width:52px;height:52px;border-radius:50%;background:var(--success-bg);color:var(--success-text);display:grid;place-items:center;margin:0 auto 16px;} .ctr{text-align:center;}
+.btn-primary:hover:not(:disabled){background:var(--accent-600);}
+.spin{width:14px;height:14px;border-radius:50%;border:2px solid var(--n-300);border-top-color:var(--n-600);}
+.btn:focus-visible{outline:2px solid var(--accent-500);outline-offset:2px;}
+/* 창 */
+.scrim{position:absolute;inset:0;background:rgba(26,27,31,.45);display:flex;align-items:center;justify-content:center;z-index:10;}
+.mdl{width:400px;background:#fff;border-radius:16px;box-shadow:var(--shadow-popover);padding:28px 24px 24px;}
+.mdl-t{font-size:18px;font-weight:700;line-height:1.4;letter-spacing:-.2px;margin:0 0 8px;}
+.mdl-b{font-size:14px;color:var(--n-600);line-height:1.65;margin:0;word-break:keep-all;}
+.mdl-f{display:flex;gap:8px;margin-top:24px;} .mdl-f .btn{flex:1;height:44px;font-size:14px;font-weight:600;border-radius:8px;}
+.rule table{border-collapse:collapse;margin:8px 0;width:100%;} .rule th,.rule td{border:1px solid var(--n-200);padding:5px 8px;text-align:left;font-size:11px;vertical-align:top;} .rule th{background:var(--n-50);font-weight:600;color:var(--n-900);white-space:nowrap;}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><path id="sz-wm" d="M69 200Q54 200 43 196.5Q32 193 24.5 188.0Q17 183 12.5 178.0Q8 173 6 170Q1 164 0 159.5Q-1 155 1.5 150.0Q4 145 10 140Q16 135 21 134.5Q26 134 31 137.0Q36 140 41 146Q47 154 53.5 157.0Q60 160 68 160Q77 160 83.5 158.0Q90 156 93 151.0Q96 146 96 138Q96 132 91.5 128.5Q87 125 79.5 122.0Q72 119 62.5 116.5Q53 114 44 110Q38 108 32 104.5Q26 101 20.5 97.0Q15 93 11.5 87.0Q8 81 6 73.5Q4 66 4 57Q4 40 12 27.5Q20 15 34 7.5Q48 0 67 0Q80 0 89 2.0Q98 4 104.5 7.5Q111 11 114.5 13.5Q118 16 120 18Q128 25 128.5 30.5Q129 36 123 45Q116 54 109 55.5Q102 57 93 51Q90 48 86.5 45.5Q83 43 78.5 41.5Q74 40 67 40Q62 40 58.5 41.0Q55 42 52 44.5Q49 47 47.5 50.0Q46 53 46 57Q46 63 50 67.0Q54 71 61 73.5Q68 76 77 78.0Q86 80 95 83Q103 86 111 90.0Q119 94 125 100.0Q131 106 135 115.0Q139 124 139 138Q139 154 132.5 166.0Q126 178 115.5 185.5Q105 193 92.5 196.5Q80 200 69 200ZM310 197Q300 197 295.5 194.0Q291 191 290 186.0Q289 181 289 176V24Q289 19 290 14.0Q291 9 295.5 6.0Q300 3 310 3Q320 3 324.5 6.0Q329 9 330 14.0Q331 19 331 24V176Q331 181 330 186.0Q329 191 324.5 194.0Q320 197 310 197ZM192 197Q182 197 177.5 194.0Q173 191 172 186.0Q171 181 171 176V24Q171 19 172 14.0Q173 9 177.5 6.0Q182 3 192 3Q203 3 207 6.0Q211 9 212 14.0Q213 19 213 24V176Q213 181 212 186.0Q211 191 206.5 194.0Q202 197 192 197ZM206 118V81H293V118ZM459 200Q439 200 421 192.5Q403 185 390 171.5Q377 158 369.5 140.0Q362 122 362 102Q362 81 369 62.5Q376 44 389 30.5Q402 17 419.5 9.0Q437 1 456 1Q476 1 494 8.5Q512 16 525 30.0Q538 44 545.5 62.0Q553 80 553 101Q553 121 545.5 139.0Q538 157 525 170.5Q512 184 495 192.0Q478 200 459 200ZM457 158Q468 158 478 153.5Q488 149 495.5 141.5Q503 134 507 123.5Q511 113 511 101Q511 89 506.5 78.5Q502 68 495 60.0Q488 52 478 47.5Q468 43 457 43Q446 43 436.5 47.5Q427 52 420 60.0Q413 68 408.5 78.5Q404 89 404 101Q404 113 408.5 123.0Q413 133 420 141.0Q427 149 436.5 153.5Q446 158 457 158ZM652 197Q645 197 640.5 194.0Q636 191 634.5 187.5Q633 184 632 183L580 31Q576 19 578.5 13.5Q581 8 593 4Q601 2 606 2.0Q611 2 614 5.5Q617 9 620 17L654 120L683 19Q684 16 686 12.5Q688 9 692 6.0Q696 3 704 3Q712 3 716.5 6.0Q721 9 722.5 12.5Q724 16 725 18L755 121L789 18Q791 10 794.5 6.0Q798 2 803 1.5Q808 1 816 4Q824 7 827.5 10.5Q831 14 831 18.5Q831 23 829 31L777 183Q776 184 774.5 187.5Q773 191 769 194.0Q765 197 757 197Q749 197 744.5 193.5Q740 190 738.5 186.5Q737 183 736 181L704 78L672 181Q672 183 670 186.5Q668 190 664 193.5Q660 197 652 197ZM885 197Q875 197 870.5 194.0Q866 191 865 186.0Q864 181 864 176V24Q864 19 865 14.0Q866 9 870.5 6.0Q875 3 885 3H943Q955 3 966.5 7.0Q978 11 988 20.0Q998 29 1004.5 41.5Q1011 54 1011 72Q1011 83 1007.5 94.0Q1004 105 997 114.0Q990 123 979.5 129.5Q969 136 956 139H906V176Q906 181 905 186.0Q904 191 899.5 194.0Q895 197 885 197ZM1002 192Q992 199 986 197.5Q980 196 973 187L924 117L972 111L1008 162Q1012 169 1013.5 173.5Q1015 178 1012.5 182.0Q1010 186 1002 192ZM906 98H945Q949 98 953 96.0Q957 94 960.5 91.0Q964 88 966 83.0Q968 78 968 71Q968 63 965 57.5Q962 52 956 48.5Q950 45 943 45H906ZM1136 200Q1116 200 1098.5 192.5Q1081 185 1068 171.5Q1055 158 1047 140.0Q1039 122 1039 102Q1039 81 1046.5 62.5Q1054 44 1067 30.5Q1080 17 1097 9.0Q1114 1 1134 1Q1154 1 1171.5 8.5Q1189 16 1202 30.0Q1215 44 1223 62.0Q1231 80 1231 101Q1231 121 1223.5 139.0Q1216 157 1203 170.5Q1190 184 1173 192.0Q1156 200 1136 200ZM1135 158Q1146 158 1155.5 153.5Q1165 149 1172.5 141.5Q1180 134 1184 123.5Q1188 113 1188 101Q1188 89 1184 78.5Q1180 68 1172.5 60.0Q1165 52 1155.5 47.5Q1146 43 1135 43Q1124 43 1114.5 47.5Q1105 52 1097.5 60.0Q1090 68 1085.5 78.5Q1081 89 1081 101Q1081 113 1085.5 123.0Q1090 133 1097.5 141.0Q1105 149 1114.5 153.5Q1124 158 1135 158ZM1351 200Q1331 200 1313.5 192.5Q1296 185 1283 171.5Q1270 158 1262.5 140.0Q1255 122 1255 102Q1255 81 1262 62.5Q1269 44 1282 30.5Q1295 17 1312.5 9.0Q1330 1 1349 1Q1369 1 1387 8.5Q1405 16 1418 30.0Q1431 44 1438.5 62.0Q1446 80 1446 101Q1446 121 1438.5 139.0Q1431 157 1418 170.5Q1405 184 1388 192.0Q1371 200 1351 200ZM1350 158Q1361 158 1371 153.5Q1381 149 1388 141.5Q1395 134 1399 123.5Q1403 113 1403 101Q1403 89 1399 78.5Q1395 68 1387.5 60.0Q1380 52 1370.5 47.5Q1361 43 1350 43Q1339 43 1329.5 47.5Q1320 52 1312.5 60.0Q1305 68 1301 78.5Q1297 89 1297 101Q1297 113 1301 123.0Q1305 133 1312.5 141.0Q1320 149 1329.5 153.5Q1339 158 1350 158ZM1497 197Q1487 197 1483 194.0Q1479 191 1477.5 186.0Q1476 181 1476 176V24Q1476 19 1477.5 14.0Q1479 9 1483.5 6.0Q1488 3 1498 3Q1505 3 1508.5 4.0Q1512 5 1513.5 6.5Q1515 8 1517 10L1580 94H1576L1638 10Q1641 7 1643 5.5Q1645 4 1648.5 3.5Q1652 3 1658 3Q1668 3 1672.5 6.0Q1677 9 1678.5 14.0Q1680 19 1680 24V176Q1680 182 1678.5 186.5Q1677 191 1672.5 194.0Q1668 197 1658 197Q1648 197 1643.5 194.0Q1639 191 1638 186.0Q1637 181 1637 176V77L1596 135Q1595 137 1593 139.0Q1591 141 1587.5 143.0Q1584 145 1578 145Q1572 145 1568.5 143.0Q1565 141 1563 139.0Q1561 137 1560 135L1518 77V176Q1518 182 1517 186.5Q1516 191 1512 194.0Q1508 197 1497 197ZM1731 198Q1722 198 1716 192.0Q1710 186 1710 176Q1710 173 1711 170.5Q1712 168 1713 166L1799 44H1732Q1727 44 1722 43.5Q1717 43 1713.5 38.5Q1710 34 1710 24Q1710 14 1713 9.5Q1716 5 1721 4.0Q1726 3 1731 3H1839Q1848 3 1854 9.0Q1860 15 1860 24Q1860 28 1859 31.0Q1858 34 1856 36L1771 157H1843Q1848 157 1853 158.0Q1858 159 1860.5 163.0Q1863 167 1863 177Q1863 187 1860 191.5Q1857 196 1852.5 197.0Q1848 198 1842 198Z"/></defs></svg>
+
+<div class="doc-head">
+  <h1>쇼룸 스튜디오 회원가입 · 신청 <span style="color:var(--n-400);font-weight:400;">ui-studio-01b-signup · rev.6</span></h1>
+  <p class="meta">근거: 플랫폼 디자인 C0 · C0-1 · C0-2 · 소비자 앱 가입 화면 코드 · 스튜디오 신청서 코드 · 1440×1024 · 상태 14종</p>
+  <div class="rule">
+    <b class="new">[rev.6 · 2026.12.31 · 대표 결정 7-160]</b> 「N영업일 안」을 <b>「N영업일 내」</b>로 바꿈(글자만)<br>
+<b class="new">[rev.5 · 2026.12.30 · 대표 결정 7-125]</b> 회원가입 단계의 버튼 「동의하고 가입 완료」를 <b>「다음」</b>으로 바꿨다. 뒤에 활동 채널과 약관 동의가 남아 있어서다. 누르면 회원이 만들어지는 것은 그대로다<br>
+    <b class="new">[rev.3 · 2026.12.30 · 대표 결정 7-124]</b> 본인 인증 화면의 버튼 아래 안내 글을 뺐다<br>
+    <b class="new">[rev.2 · 2026.12.29 · 대표 결정 7-66]</b> 모양을 스튜디오에 맞춤. 흐름과 문구는 rev.1 그대로다. 주 버튼 · 체크 칸 · 단계 표시는 <b>인디고</b>(가입 화면은 검정이라는 앞선 규칙을 바꿈) · 연회색 바탕에 흰 카드 하나(520px) · 단계는 막대 · 제목 22px · 입력 칸 44px · 버튼 46px. 창은 400px에 제목 · 설명 · 버튼만 두고 [닫기]와 겹치는 ✕는 없음. 가입 전 화면이라 왼쪽 메뉴와 위쪽 막대를 두지 않는다<br>
+    <b class="new">[rev.1 · 2026.12.29 · 대표 결정 7-65]</b> 새 화면. 회원이 아닌 사람이 스튜디오 로그인을 누르면 <b>회원가입부터 하고 바로 스튜디오 신청으로 이어진다</b>. 스튜디오 신청서의 최신 시안도 이 파일이다(옛 ui-studio-02-signup을 대신함)<br>
+    <table>
+      <tr><th>누가</th><th>로그인 뒤</th><th>단계</th></tr>
+      <tr><td>회원이 아님</td><td>01 E → S1</td><td>본인 인증 → 회원가입 → 활동 채널 → 약관 동의</td></tr>
+      <tr><td>회원 · 신청한 적 없음</td><td>01 D → M1</td><td>본인 인증(가입 때 정보 확인) → 활동 채널 → 약관 동의</td></tr>
+      <tr><td>반려된 적 있음</td><td>01 C → M1</td><td>위와 같음</td></tr>
+      <tr><td>심사 중 · 승인됨</td><td>01 B · 스튜디오</td><td>신청서를 거치지 않음</td></tr>
+    </table>
+    <b>소비자 앱과 같은 것</b> — 순서(소셜 로그인 → 본인 인증 → 닉네임 · 약관), 닉네임 규칙과 문구, 약관 5줄, 이미 가입된 명의를 막는 것. 여기서 만든 회원은 소비자 앱에서도 그대로 쓴다.<br>
+    <b>다른 것</b> — 나이 기준이 만 14세가 아니라 <b>만 19세</b>(스튜디오 이용약관 제7조②), 주 버튼은 로즈 대신 인디고, 안내 화면은 전체 화면 대신 창.<br>
+    <b>제안 초대로 온 사람</b>은 휴대폰 화면 01m I2a ~ I2c를 쓴다. 단계와 문구는 같다.
+  </div>
+</div>
+
+<section class="state" id="s1">
+  <div class="state-bar"><span class="state-id">S1</span><span class="state-label">본인 인증</span>
+  <span class="state-spec">01 E의 [회원가입]에서 옴 · 소비자 앱의 본인인증(C0-2)과 같은 PASS 인증 · [본인 인증하기]를 누르면 인증 창이 바로 열린다(앱의 「PASS 열기」 창은 PC에서 필요 없어 뺌) · 이 단계에서는 저장된 것이 없어 브라우저 뒤로 가면 로그인 화면</span></div>
+  <div class="stage">
+    <div class="wrap"><div class="brand"><svg viewBox="0 0 1863.4 200" width="150" height="16" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="#1A1B1F"/></svg><p>쇼룸 스튜디오 신청</p></div><div class="panel"><ol class="steps"><li class="now" aria-current="step">본인 인증</li><li class="">회원가입</li><li class="">활동 채널</li><li class="">약관 동의</li></ol><h2 class="h d">본인 인증</h2><p class="lead">가입과 정산을 위해 본인 확인이 필요해요.</p><div class="info"><div class="kv-r"><span>이름</span><b>정산받는 분 확인</b></div><div class="kv-r"><span>생년월일</span><b>만 19세 이상 확인</b></div><div class="kv-r"><span>휴대폰 번호</span><b>본인 확인 · 연락</b></div></div><div class="acts"><button type="button" class="btn btn-primary">본인 인증하기</button></div></div></div>
+  </div>
+</section>
+<section class="state" id="s1a">
+  <div class="state-bar"><span class="state-id">S1a</span><span class="state-label">본인 인증 · 진행 중</span>
+  <span class="state-spec">인증 창이 열려 있는 동안 · 인증을 마치면 창이 닫히고 S2로 간다 · 휴대폰에서는 같은 탭이 인증 화면으로 바뀌었다가 돌아온다</span></div>
+  <div class="stage">
+    <div class="wrap"><div class="brand"><svg viewBox="0 0 1863.4 200" width="150" height="16" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="#1A1B1F"/></svg><p>쇼룸 스튜디오 신청</p></div><div class="panel"><ol class="steps"><li class="now" aria-current="step">본인 인증</li><li class="">회원가입</li><li class="">활동 채널</li><li class="">약관 동의</li></ol><h2 class="h d">본인 인증</h2><p class="lead">가입과 정산을 위해 본인 확인이 필요해요.</p><div class="info"><div class="kv-r"><span>이름</span><b>정산받는 분 확인</b></div><div class="kv-r"><span>생년월일</span><b>만 19세 이상 확인</b></div><div class="kv-r"><span>휴대폰 번호</span><b>본인 확인 · 연락</b></div></div><div class="acts"><button type="button" class="btn btn-primary" disabled><span class="spin"></span>인증 진행 중</button></div><p class="fine">열린 인증 창에서 계속해 주세요</p></div></div>
+  </div>
+</section>
+<section class="state" id="s1b">
+  <div class="state-bar"><span class="state-id">S1b</span><span class="state-label">인증 실패 (모달)</span>
+  <span class="state-spec">시간 초과 · 창을 닫음 · 통신사 정보가 다름을 하나로 안내(소비자 앱 1e와 같은 문구) · 인증 창이 열리지 않았으면 제목 「본인 인증 창을 열지 못했어요」</span></div>
+  <div class="stage">
+    <div class="wrap"><div class="brand"><svg viewBox="0 0 1863.4 200" width="150" height="16" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="#1A1B1F"/></svg><p>쇼룸 스튜디오 신청</p></div><div class="panel"><ol class="steps"><li class="now" aria-current="step">본인 인증</li><li class="">회원가입</li><li class="">활동 채널</li><li class="">약관 동의</li></ol><h2 class="h d">본인 인증</h2><p class="lead">가입과 정산을 위해 본인 확인이 필요해요.</p><div class="info"><div class="kv-r"><span>이름</span><b>정산받는 분 확인</b></div><div class="kv-r"><span>생년월일</span><b>만 19세 이상 확인</b></div><div class="kv-r"><span>휴대폰 번호</span><b>본인 확인 · 연락</b></div></div><div class="acts"><button type="button" class="btn btn-primary">본인 인증하기</button></div></div></div><div class="scrim"><div class="mdl" role="dialog" aria-label="인증이 완료되지 않았어요"><h3 class="mdl-t">인증이 완료되지 않았어요</h3><p class="mdl-b">시간이 초과되었거나 인증 창이 닫혔어요.<br>잠시 후 다시 시도해 주세요.</p><div class="mdl-f"><button type="button" class="btn btn-secondary">닫기</button><button type="button" class="btn btn-primary">다시 인증하기</button></div></div></div>
+  </div>
+</section>
+<section class="state" id="s1c">
+  <div class="state-bar"><span class="state-id">S1c</span><span class="state-label">이미 가입된 명의 (모달)</span>
+  <span class="state-spec">같은 사람이 다른 소셜 계정으로 이미 가입했을 때 · 회원가입으로 넘어가지 않는다 · [로그인 화면으로] → 01 A</span></div>
+  <div class="stage">
+    <div class="wrap"><div class="brand"><svg viewBox="0 0 1863.4 200" width="150" height="16" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="#1A1B1F"/></svg><p>쇼룸 스튜디오 신청</p></div><div class="panel"><ol class="steps"><li class="now" aria-current="step">본인 인증</li><li class="">회원가입</li><li class="">활동 채널</li><li class="">약관 동의</li></ol><h2 class="h d">본인 인증</h2><p class="lead">가입과 정산을 위해 본인 확인이 필요해요.</p><div class="info"><div class="kv-r"><span>이름</span><b>정산받는 분 확인</b></div><div class="kv-r"><span>생년월일</span><b>만 19세 이상 확인</b></div><div class="kv-r"><span>휴대폰 번호</span><b>본인 확인 · 연락</b></div></div><div class="acts"><button type="button" class="btn btn-primary">본인 인증하기</button></div></div></div><div class="scrim"><div class="mdl" role="dialog" aria-label="이미 가입된 명의예요"><h3 class="mdl-t">이미 가입된 명의예요</h3><p class="mdl-b">같은 명의로 가입한 계정이 있어요.<br>처음 가입한 계정으로 로그인해 주세요.</p><div class="mdl-f"><button type="button" class="btn btn-primary">로그인 화면으로</button></div></div></div>
+  </div>
+</section>
+<section class="state" id="s1d">
+  <div class="state-bar"><span class="state-id">S1d</span><span class="state-label">만 19세 미만 (모달)</span>
+  <span class="state-spec">스튜디오 신청 자격이 만 19세 이상이라 <b>가입 전에</b> 막는다 · 회원이 만들어지지 않고 인증 정보는 바로 지운다 · 만 14세 미만도 같은 창 · [확인] → 01 A</span></div>
+  <div class="stage">
+    <div class="wrap"><div class="brand"><svg viewBox="0 0 1863.4 200" width="150" height="16" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="#1A1B1F"/></svg><p>쇼룸 스튜디오 신청</p></div><div class="panel"><ol class="steps"><li class="now" aria-current="step">본인 인증</li><li class="">회원가입</li><li class="">활동 채널</li><li class="">약관 동의</li></ol><h2 class="h d">본인 인증</h2><p class="lead">가입과 정산을 위해 본인 확인이 필요해요.</p><div class="info"><div class="kv-r"><span>이름</span><b>정산받는 분 확인</b></div><div class="kv-r"><span>생년월일</span><b>만 19세 이상 확인</b></div><div class="kv-r"><span>휴대폰 번호</span><b>본인 확인 · 연락</b></div></div><div class="acts"><button type="button" class="btn btn-primary">본인 인증하기</button></div></div></div><div class="scrim"><div class="mdl" role="dialog" aria-label="만 19세 이상만 신청할 수 있어요"><h3 class="mdl-t">만 19세 이상만 신청할 수 있어요</h3><p class="mdl-b">본인 인증 결과 만 19세 미만으로 확인됐어요.<br>인증 정보는 바로 삭제돼요.</p><div class="mdl-f"><button type="button" class="btn btn-primary">확인</button></div></div></div>
+  </div>
+</section>
+<section class="state" id="s2">
+  <div class="state-bar"><span class="state-id">S2</span><span class="state-label">회원가입 · 적기 전</span>
+  <span class="state-spec">소비자 앱 회원가입(C0-1)과 받는 것이 같다: <b>닉네임 + 약관</b> · 닉네임은 소비자 앱에서만 쓰고 스튜디오에는 나오지 않는다(이름은 「앱 닉네임」) · 이름 · 생년월일 · 성별 · 휴대폰 번호는 본인 인증 결과로 저장하고 묻지 않는다 · 닉네임이 통과하고 필수 3개에 동의해야 버튼이 켜진다</span></div>
+  <div class="stage">
+    <div class="wrap"><div class="brand"><svg viewBox="0 0 1863.4 200" width="150" height="16" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="#1A1B1F"/></svg><p>쇼룸 스튜디오 신청</p></div><div class="panel"><ol class="steps"><li class="done">본인 인증</li><li class="now" aria-current="step">회원가입</li><li class="">활동 채널</li><li class="">약관 동의</li></ol><h2 class="h">회원가입</h2><div class="field"><label class="flabel">앱 닉네임<span class="req">*</span></label><div class="iw cnt"><input class="inp" type="text" maxlength="10" aria-label="앱 닉네임" placeholder="한글 · 영문 · 숫자 2~10자"><span class="c">0/10</span></div><p class="hint">SHOWROOMZ 앱에서만 써요. 쇼룸명은 승인된 뒤에 따로 정해요.</p></div><div class="tl"><div class="all"><span class="cb"></span>전체 동의</div><div><span class="cb"></span><span>만 14세 이상입니다<small class="r">(필수)</small></span></div><div><span class="cb"></span><span>서비스 이용약관 동의<small class="r">(필수)</small></span><a>보기</a></div><div><span class="cb"></span><span>개인정보 수집 및 이용 동의<small class="r">(필수)</small></span><a>보기</a></div><div><span class="cb"></span><span>광고성 정보 수신 동의<small>(선택)</small></span><a>보기</a></div><div><span class="cb"></span><span>마케팅 목적의 개인정보 수집 및 이용 동의<small>(선택)</small></span><a>보기</a></div></div><div class="acts"><button type="button" class="btn btn-secondary">나가기</button><button type="button" class="btn btn-primary" disabled>다음</button></div></div></div>
+  </div>
+</section>
+<section class="state" id="s2a">
+  <div class="state-bar"><span class="state-id">S2a</span><span class="state-label">회원가입 · 적은 뒤</span>
+  <span class="state-spec">닉네임은 입력을 멈추면 바로 확인한다 · [다음] → <b>이때 회원이 만들어지고</b> 로그인된 채로 S3</span></div>
+  <div class="stage">
+    <div class="wrap"><div class="brand"><svg viewBox="0 0 1863.4 200" width="150" height="16" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="#1A1B1F"/></svg><p>쇼룸 스튜디오 신청</p></div><div class="panel"><ol class="steps"><li class="done">본인 인증</li><li class="now" aria-current="step">회원가입</li><li class="">활동 채널</li><li class="">약관 동의</li></ol><h2 class="h">회원가입</h2><div class="field"><label class="flabel">앱 닉네임<span class="req">*</span></label><div class="iw cnt"><input class="inp" type="text" maxlength="10" aria-label="앱 닉네임" value="소연"><span class="c">2/10</span></div><p class="hint ok">사용할 수 있는 닉네임이에요</p></div><div class="tl"><div class="all"><span class="cb"></span>전체 동의</div><div><span class="cb on"></span><span>만 14세 이상입니다<small class="r">(필수)</small></span></div><div><span class="cb on"></span><span>서비스 이용약관 동의<small class="r">(필수)</small></span><a>보기</a></div><div><span class="cb on"></span><span>개인정보 수집 및 이용 동의<small class="r">(필수)</small></span><a>보기</a></div><div><span class="cb"></span><span>광고성 정보 수신 동의<small>(선택)</small></span><a>보기</a></div><div><span class="cb"></span><span>마케팅 목적의 개인정보 수집 및 이용 동의<small>(선택)</small></span><a>보기</a></div></div><div class="acts"><button type="button" class="btn btn-secondary">나가기</button><button type="button" class="btn btn-primary">다음</button></div></div></div>
+  </div>
+</section>
+<section class="state" id="s2b">
+  <div class="state-bar"><span class="state-id">S2b</span><span class="state-label">회원가입 · 닉네임 오류</span>
+  <span class="state-spec">중복 「이미 사용 중인 닉네임이에요」 · 형식 「한글·영문·숫자만 쓸 수 있어요」 · 1자 「2자 이상 입력해 주세요」 · 금지 단어 「사용할 수 없는 단어가 포함되어 있어요」 — 소비자 앱과 같은 규칙과 문구</span></div>
+  <div class="stage">
+    <div class="wrap"><div class="brand"><svg viewBox="0 0 1863.4 200" width="150" height="16" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="#1A1B1F"/></svg><p>쇼룸 스튜디오 신청</p></div><div class="panel"><ol class="steps"><li class="done">본인 인증</li><li class="now" aria-current="step">회원가입</li><li class="">활동 채널</li><li class="">약관 동의</li></ol><h2 class="h">회원가입</h2><div class="field"><label class="flabel">앱 닉네임<span class="req">*</span></label><div class="iw cnt"><input class="inp bad" type="text" maxlength="10" aria-label="앱 닉네임" value="뷰티소연"><span class="c">4/10</span></div><p class="hint er">이미 사용 중인 닉네임이에요</p></div><div class="tl"><div class="all"><span class="cb on"></span>전체 동의</div><div><span class="cb on"></span><span>만 14세 이상입니다<small class="r">(필수)</small></span></div><div><span class="cb on"></span><span>서비스 이용약관 동의<small class="r">(필수)</small></span><a>보기</a></div><div><span class="cb on"></span><span>개인정보 수집 및 이용 동의<small class="r">(필수)</small></span><a>보기</a></div><div><span class="cb on"></span><span>광고성 정보 수신 동의<small>(선택)</small></span><a>보기</a></div><div><span class="cb on"></span><span>마케팅 목적의 개인정보 수집 및 이용 동의<small>(선택)</small></span><a>보기</a></div></div><div class="acts"><button type="button" class="btn btn-secondary">나가기</button><button type="button" class="btn btn-primary" disabled>다음</button></div></div></div>
+  </div>
+</section>
+<section class="state" id="s2c">
+  <div class="state-bar"><span class="state-id">S2c</span><span class="state-label">회원가입 · 나가기 (모달)</span>
+  <span class="state-spec">[나가기]나 브라우저 뒤로 가기를 누를 때 · 아직 회원이 아니어서 다음에 로그인하면 01 E부터 다시 시작한다</span></div>
+  <div class="stage">
+    <div class="wrap"><div class="brand"><svg viewBox="0 0 1863.4 200" width="150" height="16" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="#1A1B1F"/></svg><p>쇼룸 스튜디오 신청</p></div><div class="panel"><ol class="steps"><li class="done">본인 인증</li><li class="now" aria-current="step">회원가입</li><li class="">활동 채널</li><li class="">약관 동의</li></ol><h2 class="h">회원가입</h2><div class="field"><label class="flabel">앱 닉네임<span class="req">*</span></label><div class="iw cnt"><input class="inp" type="text" maxlength="10" aria-label="앱 닉네임" value="소연"><span class="c">2/10</span></div><p class="hint ok">사용할 수 있는 닉네임이에요</p></div><div class="tl"><div class="all"><span class="cb"></span>전체 동의</div><div><span class="cb on"></span><span>만 14세 이상입니다<small class="r">(필수)</small></span></div><div><span class="cb on"></span><span>서비스 이용약관 동의<small class="r">(필수)</small></span><a>보기</a></div><div><span class="cb on"></span><span>개인정보 수집 및 이용 동의<small class="r">(필수)</small></span><a>보기</a></div><div><span class="cb"></span><span>광고성 정보 수신 동의<small>(선택)</small></span><a>보기</a></div><div><span class="cb"></span><span>마케팅 목적의 개인정보 수집 및 이용 동의<small>(선택)</small></span><a>보기</a></div></div><div class="acts"><button type="button" class="btn btn-secondary">나가기</button><button type="button" class="btn btn-primary">다음</button></div></div></div><div class="scrim"><div class="mdl" role="dialog" aria-label="회원가입을 그만두고 나갈까요?"><h3 class="mdl-t">회원가입을 그만두고 나갈까요?</h3><p class="mdl-b">지금까지 적은 내용은 저장되지 않아요.</p><div class="mdl-f"><button type="button" class="btn btn-secondary">닫기</button><button type="button" class="btn btn-primary">나가기</button></div></div></div>
+  </div>
+</section>
+<section class="state" id="s2d">
+  <div class="state-bar"><span class="state-id">S2d</span><span class="state-label">회원가입 · 시간 지남 (모달)</span>
+  <span class="state-spec">로그인하고 10분 안에 가입을 마치지 않았을 때 · S1에서도 같은 창 · [로그인 화면으로] → 01 A</span></div>
+  <div class="stage">
+    <div class="wrap"><div class="brand"><svg viewBox="0 0 1863.4 200" width="150" height="16" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="#1A1B1F"/></svg><p>쇼룸 스튜디오 신청</p></div><div class="panel"><ol class="steps"><li class="done">본인 인증</li><li class="now" aria-current="step">회원가입</li><li class="">활동 채널</li><li class="">약관 동의</li></ol><h2 class="h">회원가입</h2><div class="field"><label class="flabel">앱 닉네임<span class="req">*</span></label><div class="iw cnt"><input class="inp" type="text" maxlength="10" aria-label="앱 닉네임" value="소연"><span class="c">2/10</span></div><p class="hint ok">사용할 수 있는 닉네임이에요</p></div><div class="tl"><div class="all"><span class="cb"></span>전체 동의</div><div><span class="cb on"></span><span>만 14세 이상입니다<small class="r">(필수)</small></span></div><div><span class="cb on"></span><span>서비스 이용약관 동의<small class="r">(필수)</small></span><a>보기</a></div><div><span class="cb on"></span><span>개인정보 수집 및 이용 동의<small class="r">(필수)</small></span><a>보기</a></div><div><span class="cb"></span><span>광고성 정보 수신 동의<small>(선택)</small></span><a>보기</a></div><div><span class="cb"></span><span>마케팅 목적의 개인정보 수집 및 이용 동의<small>(선택)</small></span><a>보기</a></div></div><div class="acts"><button type="button" class="btn btn-secondary">나가기</button><button type="button" class="btn btn-primary">다음</button></div></div></div><div class="scrim"><div class="mdl" role="dialog" aria-label="가입 시간이 지났어요"><h3 class="mdl-t">가입 시간이 지났어요</h3><p class="mdl-b">처음부터 다시 로그인해 주세요.</p><div class="mdl-f"><button type="button" class="btn btn-primary">로그인 화면으로</button></div></div></div>
+  </div>
+</section>
+<section class="state" id="s3">
+  <div class="state-bar"><span class="state-id">S3</span><span class="state-label">활동 채널</span>
+  <span class="state-spec"><b>여기부터 쇼룸 스튜디오 신청</b> · 본인 인증은 S1에서 했으므로 다시 묻지 않는다 · 회원가입이 끝났으므로 [이전]은 없다 · 여기서 나가면 회원은 남고, 다음 로그인은 01 D → M1</span></div>
+  <div class="stage">
+    <div class="wrap"><div class="brand"><svg viewBox="0 0 1863.4 200" width="150" height="16" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="#1A1B1F"/></svg><p>쇼룸 스튜디오 신청</p></div><div class="panel"><ol class="steps"><li class="done">본인 인증</li><li class="done">회원가입</li><li class="now" aria-current="step">활동 채널</li><li class="">약관 동의</li></ol><h2 class="h">활동 채널</h2><div class="field"><label class="flabel">플랫폼</label><div class="inp ro">Instagram</div></div><div class="field"><label class="flabel">채널 주소<span class="req">*</span></label><input class="inp" type="text" aria-label="채널 주소" placeholder="https://www.instagram.com/"></div><div class="field"><label class="flabel">계정 아이디<span class="req">*</span></label><input class="inp" type="text" aria-label="계정 아이디" placeholder="아이디를 입력해 주세요"><p class="hint">채널 주소에서 자동으로 채워져요. 다르면 고쳐 주세요.</p></div><div class="field"><label class="flabel">팔로워 수<span class="req">*</span></label><input class="inp" type="text" aria-label="팔로워 수" placeholder="현재 팔로워 수를 입력해 주세요"><p class="hint">운영팀이 채널 주소로 확인해요.</p></div><div class="field"><label class="flabel">업무 이메일<span class="req">*</span></label><input class="inp" type="text" aria-label="업무 이메일" placeholder="example@email.com"><p class="hint">심사 결과를 이 이메일로 보내 드려요.</p></div><div class="acts"><button type="button" class="btn btn-primary" disabled>다음</button></div></div></div>
+  </div>
+</section>
+<section class="state" id="s4">
+  <div class="state-bar"><span class="state-id">S4</span><span class="state-label">약관 동의</span>
+  <span class="state-spec">S2의 SHOWROOMZ 약관과 별개로 받는 쇼룸 스튜디오 약관 · 필수 3개에 동의하면 [신청하기]가 켜진다 · [이전] → S3</span></div>
+  <div class="stage">
+    <div class="wrap"><div class="brand"><svg viewBox="0 0 1863.4 200" width="150" height="16" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="#1A1B1F"/></svg><p>쇼룸 스튜디오 신청</p></div><div class="panel"><ol class="steps"><li class="done">본인 인증</li><li class="done">회원가입</li><li class="done">활동 채널</li><li class="now" aria-current="step">약관 동의</li></ol><h2 class="h">쇼룸 스튜디오 약관</h2><div class="tl"><div class="all"><span class="cb"></span>전체 동의</div><div><span class="cb on"></span><span>쇼룸 스튜디오 이용약관 동의<small class="r">(필수)</small></span><a>보기</a></div><div><span class="cb on"></span><span>서비스 운영정책 동의<small class="r">(필수)</small></span><a>보기</a></div><div><span class="cb on"></span><span>개인정보 수집 및 이용 동의<small class="r">(필수)</small></span><a>보기</a></div><div><span class="cb"></span><span>마케팅 목적의 개인정보 수집 및 이용 동의<small>(선택)</small></span><a>보기</a></div><div><span>개인정보 처리방침</span><a>보기</a></div></div><div class="acts"><button type="button" class="btn btn-secondary">이전</button><button type="button" class="btn btn-primary">신청하기</button></div></div></div>
+  </div>
+</section>
+<section class="state" id="s5">
+  <div class="state-bar"><span class="state-id">S5</span><span class="state-label">신청 완료</span>
+  <span class="state-spec">[로그인 화면으로] → 01 A · 이때부터 로그인하면 01 B(심사 중)</span></div>
+  <div class="stage">
+    <div class="wrap"><div class="brand"><svg viewBox="0 0 1863.4 200" width="150" height="16" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="#1A1B1F"/></svg><p>쇼룸 스튜디오 신청</p></div><div class="panel"><ol class="steps"><li class="done">본인 인증</li><li class="done">회원가입</li><li class="done">활동 채널</li><li class="done">약관 동의</li></ol><div class="ctr"><div class="ok-ic"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><h2 class="h d">쇼룸 스튜디오 신청을 마쳤어요</h2><p class="lead">심사 결과는 3영업일 내에 업무 이메일로 보내 드려요.<br>SHOWROOMZ 앱은 지금부터 같은 계정으로 쓸 수 있어요.</p></div><div class="info"><div class="kv-r"><span>계정 아이디</span><b>@beauty_soyeon</b></div><div class="kv-r"><span>신청 일시</span><b>2026.12.29 14:32</b></div><div class="kv-r"><span>결과 받을 이메일</span><b>soyeon@example.com</b></div></div><div class="acts"><button type="button" class="btn btn-primary">로그인 화면으로</button></div></div></div>
+  </div>
+</section>
+<section class="state" id="m1">
+  <div class="state-bar"><span class="state-id">M1</span><span class="state-label">이미 회원인 사람의 신청 · 본인 인증</span>
+  <span class="state-spec">01 D의 [신청하기]와 01 C의 [새로 신청하기]에서 옴 · 회원가입이 없어 <b>3단계</b> · 다음은 S3(이때는 [이전]이 있음) → S4 → S5 · 만 19세 미만이면 S1d와 같은 창(인증 정보 삭제 문구는 뺌)</span></div>
+  <div class="stage">
+    <div class="wrap"><div class="brand"><svg viewBox="0 0 1863.4 200" width="150" height="16" role="img" aria-label="SHOWROOMZ"><use href="#sz-wm" fill="#1A1B1F"/></svg><p>쇼룸 스튜디오 신청</p></div><div class="panel"><ol class="steps"><li class="now" aria-current="step">본인 인증</li><li class="">활동 채널</li><li class="">약관 동의</li></ol><h2 class="h d">본인 인증</h2><p class="lead">SHOWROOMZ에 가입할 때 인증한 정보로 신청해요. 다시 인증하지 않아요.</p><div class="ck"><span class="cb on"></span>[필수] 가입할 때 인증한 본인 정보로 신청합니다</div><div class="acts"><button type="button" class="btn btn-secondary">이전</button><button type="button" class="btn btn-primary">다음</button></div></div></div>
+  </div>
+</section>
+
+</body>
+</html>

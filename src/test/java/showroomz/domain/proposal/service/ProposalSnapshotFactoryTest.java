@@ -49,6 +49,26 @@ class ProposalSnapshotFactoryTest {
     }
 
     @Test
+    @DisplayName("2판 사본(상품마다 리워드율) — 옵션의 1개당 금액으로 읽고, 옵션이 없으면 상품 금액 · 리워드율은 가져오기용으로 남되 응답에는 없다")
+    void rewardRateSnapshot() {
+        ProposalSnapshotContent c = ProposalSnapshotFactory.read("""
+                {"schemaVersion":2,"proposalId":5,"name":"수분 크림 60ml 외 1종 공구 제안","saleMethod":"SHOWROOM",
+                 "items":[{"productId":10,"name":"수분 크림 60ml","groupBuyPrice":22400,"rewardRate":15.5,"unitReward":3472,
+                           "options":[{"variantId":1,"unitReward":3472},{"variantId":2,"unitReward":7502}]},
+                          {"productId":11,"name":"진정 토너","groupBuyPrice":15200,"rewardRate":12.0,"unitReward":1824,"options":[]}],
+                 "conditions":{"rewardRateMin":12.0,"rewardRateMax":15.5,"fixedFeeAmount":300000}}
+                """);
+        assertThat(c.schemaVersion()).isEqualTo(3);
+        assertThat(c.items().get(0).unitRewardMin()).isEqualTo(3472);
+        assertThat(c.items().get(0).unitRewardMax()).isEqualTo(7502);
+        assertThat(c.items().get(1).unitRewardMin()).isEqualTo(1824);
+        assertThat(c.conditions().unitRewardMin()).isEqualTo(1824);
+        assertThat(c.conditions().unitRewardMax()).isEqualTo(7502);
+        assertThat(c.items().get(0).rewardRate()).isEqualByComparingTo("15.5");
+        assertThat(ProposalSnapshotFactory.toJson(c.withoutTitle())).doesNotContain("rewardRate");
+    }
+
+    @Test
     @DisplayName("응답에 싣는 모양에는 브랜드가 적은 제목이 없다")
     void withoutTitle() {
         ProposalSnapshotContent c = ProposalSnapshotFactory.read(v1("{\"type\":\"DAYS\",\"days\":7}", "[]", "NONE")).withoutTitle();

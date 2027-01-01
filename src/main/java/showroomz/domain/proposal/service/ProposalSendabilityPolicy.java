@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * 보내기 검사(61 설계서 3-4) — 저장한 뒤 상품이 바뀌었는지만 본다. 희망 공구 기간은 글이라 날짜로 막지 않는다(AK-70).
@@ -38,7 +39,7 @@ public final class ProposalSendabilityPolicy {
             String problem = ProposalItemRules.productProblem(product, proposal.getMarketId());
             if (problem == null) {
                 String price = ProposalItemRules.priceProblem(item.getGroupBuyPrice(), product.getRegularPrice());
-                problem = ProposalItemRules.PRICE_ABOVE_REGULAR.equals(price) ? price : null;
+                problem = ProposalItemRules.PRICE_ABOVE_REGULAR.equals(price) ? price : rewardProblem(item, product);
             }
             if (problem != null) {
                 invalid.add(new ProposalSendability.InvalidItem(item.getProductId(), product == null ? null : product.getName(),
@@ -49,6 +50,14 @@ public final class ProposalSendabilityPolicy {
             return new ProposalSendability(ProposalSendability.ITEMS_INVALID, deadline, deadlineDate, invalid);
         }
         return new ProposalSendability(ProposalSendability.OK, deadline, deadlineDate, null);
+    }
+
+    /** 저장한 뒤 옵션이 생겼거나 옵션 추가금이 바뀌었는가 — 문제가 있는 첫 옵션의 이유. */
+    private static String rewardProblem(ProposalItem item, Product product) {
+        return ProposalItemRules.variantsOf(product).stream()
+                .map(v -> ProposalItemRules.unitRewardProblem(item.unitRewardOf(v.getVariantId()),
+                        ProposalItemRules.optionSalePrice(product, v, item.getGroupBuyPrice())))
+                .filter(Objects::nonNull).findFirst().orElse(null);
     }
 
     /** 보내기 API 공통 — 상품이 바뀌었으면 409 {@code PROPOSAL_ITEMS_INVALID}. */

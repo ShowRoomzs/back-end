@@ -34,8 +34,8 @@ public record ProposalSnapshotContent(
         Shipping shipping,
         String note) {
 
-    /** 1 = 진행 일정 · 콘텐츠 가이드 · 특장점이 있던 모양 / 2 = 1230. */
-    public static final int CURRENT_SCHEMA = 2;
+    /** 1 = 진행 일정 · 콘텐츠 가이드 · 특장점이 있던 모양 / 2 = 1230(상품마다 리워드율) / 3 = 1231(옵션마다 1개당 리워드). */
+    public static final int CURRENT_SCHEMA = 3;
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -51,21 +51,30 @@ public record ProposalSnapshotContent(
     @JsonInclude(JsonInclude.Include.NON_NULL)
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Item(Long productId, String name, String thumbnailUrl, Integer regularPrice, Integer groupBuyPrice,
-                       Integer discountRate, BigDecimal rewardRate, Long unitReward,
+                       Integer discountRate,
+                       @Schema(hidden = true, description = "[옛 사본만] 리워드율 — 계약 가져오기만 읽는다. 응답에는 싣지 않는다") BigDecimal rewardRate,
+                       @Schema(description = "1개당 리워드 — 옵션 중 가장 낮은 금액", example = "3360") Long unitRewardMin,
+                       @Schema(description = "1개당 리워드 — 옵션 중 가장 높은 금액", example = "11010") Long unitRewardMax,
                        @Schema(description = "상품 소개 — 줄바꿈이 있을 수 있다") String introduction,
                        List<Option> options, Boolean optionPricesDiffer) {
+
+        private Item withoutRewardRate() {
+            return rewardRate == null ? this : new Item(productId, name, thumbnailUrl, regularPrice, groupBuyPrice, discountRate, null,
+                    unitRewardMin, unitRewardMax, introduction, options, optionPricesDiffer);
+        }
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Option(Long variantId, String name, Integer optionPrice, Integer regularPrice, Integer groupBuyPrice,
-                         Long unitReward, Boolean representative) {
+                         @Schema(description = "1개당 리워드(원)", example = "3360") Long unitReward, Boolean representative) {
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Conditions(BigDecimal rewardRateMin, BigDecimal rewardRateMax, Integer fixedFeeAmount, Period period,
-                             Sample sample) {
+    public record Conditions(@Schema(description = "1개당 리워드 — 모든 상품 · 옵션 중 가장 낮은 금액", example = "1630") Long unitRewardMin,
+                             @Schema(description = "1개당 리워드 — 모든 상품 · 옵션 중 가장 높은 금액", example = "11010") Long unitRewardMax,
+                             @Schema(description = "원고료(고정 지급)") Integer fixedFeeAmount, Period period, Sample sample) {
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -95,10 +104,10 @@ public record ProposalSnapshotContent(
         return saleMethod == ProposalSaleMethod.EXTERNAL_LINK;
     }
 
-    /** 응답에 싣는 모양 — 브랜드가 적은 제목(내부 메모)을 뺀다(AK-77). 사본을 그대로 응답에 싣지 않는다. */
+    /** 응답에 싣는 모양 — 브랜드가 적은 제목(내부 메모 · AK-77)과 옛 사본의 리워드율(AK-116)을 뺀다. 사본을 그대로 응답에 싣지 않는다. */
     public ProposalSnapshotContent withoutTitle() {
         return new ProposalSnapshotContent(schemaVersion, proposalId, null, name, saleMethod, replyDays, replyUntilClosed, contact,
-                brand, items, priceNegotiable, consumerBenefit, conditions, shipping, note);
+                brand, items == null ? null : items.stream().map(Item::withoutRewardRate).toList(), priceNegotiable, consumerBenefit, conditions, shipping, note);
     }
 
     /** 스튜디오 판 — 담당자 칸도 뺀다(스튜디오는 버튼으로 답한다). */

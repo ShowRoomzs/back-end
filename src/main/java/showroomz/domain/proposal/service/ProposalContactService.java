@@ -29,7 +29,7 @@ import java.util.regex.Pattern;
 
 /**
  * 공구 전용 링크 제안을 연락처로 수락(69 계획 3-9) — 로그인 없이 이름 · 휴대폰 번호 · 인스타그램 아이디를 남긴다. 값은 암호화해 두고,
- * 풀어 보는 곳은 그 브랜드의 연락처 창 하나다. 이름 · 번호 · 아이디는 로그에 남기지 않는다.
+ * 풀어 보는 곳은 그 브랜드의 연락처 창과 보낸 사람 목록뿐이다. 이름 · 번호 · 아이디는 로그에 남기지 않는다.
  */
 @Service
 @RequiredArgsConstructor
@@ -65,9 +65,11 @@ public class ProposalContactService {
     /**
      * 연락처를 남기고 수락한다. 같은 번호로 같은 제안서에 다시 남기면 새 내용으로 바꾼다 — 그 사실은 응답으로 알려 주지 않는다
      * (남의 번호로 확인할 수 있다).
+     *
+     * @param seenSnapshotId 화면에서 본 사본 — 그 사이 브랜드가 고쳤으면 409 {@code PROPOSAL_CONTENT_CHANGED}. null 이면 보지 않는다
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public void accept(String rawCode, Input raw, String visitorToken, LocalDateTime now) {
+    public void accept(String rawCode, Input raw, Long seenSnapshotId, String visitorToken, LocalDateTime now) {
         if (!properties.isContactAcceptEnabled()) {
             throw new BusinessException(ErrorCode.PROPOSAL_CONTACT_CLOSED);
         }
@@ -81,6 +83,7 @@ public class ProposalContactService {
         if (!content.soldByExternalLink()) {
             throw new BusinessException(ErrorCode.PROPOSAL_CONTACT_CLOSED);
         }
+        ProposalSendService.requireSeen(seenSnapshotId, link.getSnapshotId());
         Input input = normalizeAndValidate(raw);
 
         String phoneHash = cipher.hmac(input.phone());
@@ -103,14 +106,14 @@ public class ProposalContactService {
     public Contact get(Market market, Long proposalId, Long contactId) {
         return contactRepository.findById(contactId)
                 .filter(c -> Objects.equals(c.getMarketId(), market.getId()) && Objects.equals(c.getProposalId(), proposalId))
-                .map(c -> new Contact(c.getId(), cipher.decrypt(c.getNameEnc()), cipher.decrypt(c.getPhoneEnc()),
-                        cipher.decrypt(c.getInstagramIdEnc()), c.getAcceptedAt(), c.getPurgeAt()))
+                .map(this::open)
                 .orElseThrow(() -> new BusinessException(ErrorCode.PROPOSAL_CONTACT_NOT_FOUND));
     }
 
-    /** 보낸 사람 목록에 쓰는 이름만. */
-    public String nameOf(ProposalContact contact) {
-        return cipher.decrypt(contact.getNameEnc());
+    /** 풀어 읽는다 — 그 브랜드의 연락처 창과 보낸 사람 목록에서만 쓴다(AK-122). */
+    public Contact open(ProposalContact c) {
+        return new Contact(c.getId(), cipher.decrypt(c.getNameEnc()), cipher.decrypt(c.getPhoneEnc()),
+                cipher.decrypt(c.getInstagramIdEnc()), c.getAcceptedAt(), c.getPurgeAt());
     }
 
     private static Input normalizeAndValidate(Input raw) {

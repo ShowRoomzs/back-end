@@ -168,7 +168,7 @@ class CreatorConnectionServiceTest {
 
         creatorConnectionService.accept(CREATOR_EMAIL, 1L);
 
-        verify(connectionRequestService).accept(eq(me), eq(31L), eq(false), any());
+        verify(connectionRequestService).accept(eq(me), eq(31L), eq(false), any(), any());
     }
 
     @Test

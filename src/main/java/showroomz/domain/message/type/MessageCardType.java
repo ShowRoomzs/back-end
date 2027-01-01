@@ -52,10 +52,11 @@ public enum MessageCardType {
     CONNECTION_REQUEST_ACCEPTED("연결 요청 수락"),
     /** 제안서 카드(04 A16 · 스튜디오 S14) — 사본 요약(detail.proposalSend) + 상태 줄 · 버튼은 조회 때 보낸 건 행에서 붙는다. */
     PROPOSAL_SENT("제안서"),
-    /** 회색 한 줄(버튼 없음) — 수락 · 거절 · 보내기 취소. */
+    /** 회색 한 줄(버튼 없음) — 수락 · 거절 · 보내기 취소 · 제안서 수정(건마다 하루 하나). */
     PROPOSAL_ACCEPTED("제안 수락"),
     PROPOSAL_REJECTED("제안 거절"),
     PROPOSAL_CANCELED("제안 보내기 취소"),
+    PROPOSAL_MODIFIED("제안서를 수정했어요"),
 
     // 운영팀 채널(68 계획 3-17) — 브랜드 · 인플루언서의 운영팀 채널에만 붙는다.
     /** 운영자가 상품을 다시 진열함(AJ-58) — 버튼 없음. */

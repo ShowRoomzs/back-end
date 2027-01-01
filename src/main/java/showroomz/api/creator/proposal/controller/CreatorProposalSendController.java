@@ -6,8 +6,10 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 import showroomz.api.app.auth.entity.UserPrincipal;
+import showroomz.api.common.proposal.dto.ProposalAcceptRequest;
 import showroomz.api.common.proposal.dto.ProposalSendDetailResponse;
 import showroomz.api.common.proposal.dto.ProposalSendSummaryItem;
 import showroomz.api.creator.proposal.docs.CreatorProposalSendControllerDocs;
@@ -31,8 +33,9 @@ public class CreatorProposalSendController implements CreatorProposalSendControl
 
     @Override
     @PostMapping("/v1/creator/proposal-sends/{sendId}/accept")
-    public ResponseEntity<ProposalSendDetailResponse> accept(@PathVariable("sendId") Long sendId) {
-        return ResponseEntity.ok(service.accept(currentEmail(), sendId));
+    public ResponseEntity<ProposalSendDetailResponse> accept(@PathVariable("sendId") Long sendId,
+                                                             @RequestBody(required = false) ProposalAcceptRequest request) {
+        return ResponseEntity.ok(service.accept(currentEmail(), sendId, ProposalAcceptRequest.snapshotIdOf(request)));
     }
 
     @Override

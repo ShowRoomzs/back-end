@@ -87,18 +87,22 @@ public class ProposalRecipientReader {
         return sends.stream()
                 .map(s -> new ProposalRecipientItem(s.getId(), null, recipientOf(s, creators, users), s.getChannel(), s.getSentAt(),
                         s.displayStatus(now), s.getStatusAt(), s.getReplyDeadlineAt(), s.isReplyUntilClosed(),
-                        s.getStatus() == ProposalSendStatus.ACCEPTED ? s.getThreadId() : null))
+                        s.getStatus() == ProposalSendStatus.ACCEPTED ? s.getThreadId() : null, null))
                 .filter(i -> q == null || matches(i.recipient(), q))
                 .toList();
     }
 
-    /** 보낸 사람 = 보낸 건 + 링크에서 연락처를 남긴 사람, 최근 순(P4a · P4h). 연락처의 번호 · 아이디는 싣지 않는다. */
+    /**
+     * 보낸 사람 = 보낸 건 + 링크에서 연락처를 남긴 사람, 최근 순(P4a · P4h · P4j). 연락처는 이름 · 번호로 찾는다 — 번호는 암호문이라 제안서 하나의
+     * 연락처를 모두 풀어 견준다.
+     */
     public List<ProposalRecipientItem> merged(List<ProposalSend> sends, List<ProposalContact> contacts, String keyword, LocalDateTime now) {
         String q = normalizeKeyword(keyword);
-        List<ProposalRecipientItem> contactItems = contacts.stream().map(c -> new ProposalRecipientItem(null, c.getId(),
-                        new ProposalRecipientItem.Recipient("CONTACT", null, null, contactService.nameOf(c), null, true, false),
-                        ProposalSendChannel.PUBLIC_LINK, c.getAcceptedAt(), ProposalSendStatus.ACCEPTED, c.getAcceptedAt(), null, false, null))
-                .filter(i -> q == null || matches(i.recipient(), q)).toList();
+        List<ProposalRecipientItem> contactItems = contacts.stream().map(contactService::open).map(c -> new ProposalRecipientItem(null, c.contactId(),
+                        new ProposalRecipientItem.Recipient("CONTACT", null, null, c.name(), null, true, false),
+                        ProposalSendChannel.PUBLIC_LINK, c.acceptedAt(), ProposalSendStatus.ACCEPTED, c.acceptedAt(), null, false, null,
+                        new ProposalRecipientItem.ContactInfo(c.phone(), c.instagramId(), c.purgeAt())))
+                .filter(i -> q == null || matches(i.recipient(), q) || phoneMatches(i.contact().phone(), q)).toList();
         return Stream.concat(toItems(sends, keyword, now).stream(), contactItems.stream())
                 .sorted(Comparator.comparing(ProposalRecipientItem::sentAt, Comparator.reverseOrder())).toList();
     }
@@ -128,6 +132,12 @@ public class ProposalRecipientReader {
     private static boolean matches(ProposalRecipientItem.Recipient r, String q) {
         return (r.name() != null && r.name().toLowerCase(Locale.ROOT).contains(q))
                 || (r.handle() != null && r.handle().toLowerCase(Locale.ROOT).contains(q));
+    }
+
+    /** 「010-1234」처럼 적어도 찾는다 — 하이픈 · 빈칸은 빼고 숫자만 남을 때만 번호로 본다. */
+    private static boolean phoneMatches(String phone, String q) {
+        String digits = q.replaceAll("[\\s-]", "");
+        return !digits.isEmpty() && digits.chars().allMatch(Character::isDigit) && phone.contains(digits);
     }
 
     private static ProposalRecipientItem.Recipient recipientOf(ProposalSend s, Map<Long, Creator> creators, Map<Long, Users> users) {

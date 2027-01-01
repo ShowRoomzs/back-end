@@ -15,8 +15,12 @@ public interface ConnectionRequestListener {
     default void onRequested(ConnectionRequest request, LocalDateTime now) {
     }
 
-    /** 수락 직전 — 함께 수락할 건을 다시 판정한다(기다리는 중 · 기한 안). 막아야 하면 예외. */
-    default void beforeAccept(ConnectionRequest request, boolean acceptProposal, LocalDateTime now) {
+    /**
+     * 수락 직전 — 함께 수락할 건을 다시 판정한다(기다리는 중 · 기한 안). 막아야 하면 예외.
+     *
+     * @param seenSnapshotId 화면에서 본 제안서 사본 — 함께 수락할 때만 본다. 없으면 null
+     */
+    default void beforeAccept(ConnectionRequest request, boolean acceptProposal, Long seenSnapshotId, LocalDateTime now) {
     }
 
     default void onAccepted(ConnectionRequest request, boolean acceptProposal, MessageThread thread, LocalDateTime now) {

@@ -39,7 +39,7 @@ class ProposalIntegrationTest extends ProposalTestSupport {
 
         Map<String, Object> edit = form("겨울 보습 라인 공구 제안(수정)");
         edit.put("version", version);
-        edit.put("items", List.of(Map.of("productId", cream.getProductId(), "groupBuyPrice", 21000, "rewardRate", 14.5)));
+        edit.put("items", List.of(item(cream, 21000, 3050, null)));
         var updated = putJson(PROPOSALS + "/" + id, brandToken, edit).andExpect(status().isOk());
         assertThat(longAt(updated, "version")).isGreaterThan(version);
         getAs(PROPOSALS + "/" + id, brandToken)
@@ -56,7 +56,7 @@ class ProposalIntegrationTest extends ProposalTestSupport {
     void validation() throws Exception {
         Map<String, Object> bad = form("x");
         bad.put("replyDays", 10);
-        bad.put("items", List.of(Map.of("productId", cream.getProductId(), "groupBuyPrice", 30000, "rewardRate", 15.0)));
+        bad.put("items", List.of(item(cream, 30000, 4500, null)));
         postJson(PROPOSALS, brandToken, bad)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("PROPOSAL_VALIDATION_FAILED"))

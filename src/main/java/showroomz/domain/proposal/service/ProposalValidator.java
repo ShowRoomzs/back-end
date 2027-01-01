@@ -1,5 +1,6 @@
 package showroomz.domain.proposal.service;
 
+import showroomz.domain.product.entity.ProductVariant;
 import showroomz.domain.proposal.type.ProposalSampleType;
 import showroomz.domain.proposal.type.ProposalSaleMethod;
 import showroomz.domain.common.type.SampleFeeType;
@@ -7,7 +8,6 @@ import showroomz.domain.product.entity.Product;
 import showroomz.global.error.exception.DetailedBusinessException;
 import showroomz.global.error.exception.ErrorCode;
 
-import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -17,8 +17,8 @@ import java.util.regex.Pattern;
 
 /**
  * 제안서 저장 검증(61 설계서 3-2 · P2a) — 칸 단위 오류를 <b>한 번에</b> 모아 400 {@code PROPOSAL_VALIDATION_FAILED}({@code violations})로 돌려준다.
- * 비고의 연락처만 걸렸으면 400 {@code PROPOSAL_NOTE_CONTACT_NOT_ALLOWED}. 상품 판정(내 마켓 · 진열 · 정가 이하 · 10원 단위 · 리워드율 0 ~ 90)은
- * 계약 작성과 같은 식이다({@link ProposalItemRules}).
+ * 비고의 연락처만 걸렸으면 400 {@code PROPOSAL_NOTE_CONTACT_NOT_ALLOWED}. 상품 판정(내 마켓 · 진열 · 정가 이하 · 10원 단위)과
+ * 옵션마다 1개당 리워드는 {@link ProposalItemRules}.
  */
 public final class ProposalValidator {
 
@@ -49,7 +49,7 @@ public final class ProposalValidator {
     /** 앞뒤 공백 정리 · 빈 문자열 → null · 한 줄 칸의 줄바꿈 → 공백. */
     public static ProposalForm normalize(ProposalForm f) {
         List<ProposalForm.Item> items = f.items() == null ? List.of() : f.items().stream()
-                .map(i -> i == null ? null : new ProposalForm.Item(i.productId(), i.groupBuyPrice(), i.rewardRate(),
+                .map(i -> i == null ? null : new ProposalForm.Item(i.productId(), i.groupBuyPrice(), i.options(),
                         trimKeepLines(i.introduction())))
                 .toList();
         return new ProposalForm(f.version(), trim(f.title()), f.replyDeadlineType(), f.replyDays(), trim(f.contactName()),
@@ -85,7 +85,7 @@ public final class ProposalValidator {
         length(v, "consumerBenefit", f.consumerBenefit(), 0, 60, false);
         validateItems(v, f.items(), marketId, products);
         if (f.fixedFeeAmount() != null && (f.fixedFeeAmount() < 0 || f.fixedFeeAmount() > FIXED_FEE_MAX)) {
-            v.add(new ProposalViolation("fixedFeeAmount", "OUT_OF_RANGE", "고정 지급비는 0 ~ 1,000만 원이에요."));
+            v.add(new ProposalViolation("fixedFeeAmount", "OUT_OF_RANGE", "원고료(고정 지급)는 0 ~ 1,000만 원이에요."));
         }
         if (f.periodText() == null) {
             v.add(new ProposalViolation("periodText", "REQUIRED", "희망 공구 기간을 적어 주세요."));
@@ -142,12 +142,48 @@ public final class ProposalValidator {
             if (priceProblem != null) {
                 v.add(new ProposalViolation(prefix + ".groupBuyPrice", priceProblem, ProposalItemRules.messageOf(priceProblem)));
             }
-            String rateProblem = ProposalItemRules.rewardRateProblem(item.rewardRate());
-            if (rateProblem != null) {
-                v.add(new ProposalViolation(prefix + ".rewardRate", rateProblem, ProposalItemRules.messageOf(rateProblem)));
+            if (productProblem == null) {
+                validateOptions(v, prefix + ".options", item, product, priceProblem == null);
             }
             length(v, prefix + ".introduction", item.introduction(), 0, INTRODUCTION_MAX, false);
         }
+    }
+
+    /** 상품의 지금 옵션마다 리워드가 있어야 한다. 상품에 없는 옵션은 보지 않는다({@link #alignOptions} 가 뺀다). */
+    private static void validateOptions(List<ProposalViolation> v, String prefix, ProposalForm.Item item, Product product,
+                                        boolean priceValid) {
+        List<ProposalForm.Option> forms = item.options() == null ? List.of() : item.options();
+        for (ProductVariant variant : ProposalItemRules.variantsOf(product)) {
+            int index = indexOf(forms, variant.getVariantId());
+            String problem = ProposalItemRules.unitRewardProblem(index < 0 ? null : forms.get(index).unitReward(),
+                    priceValid ? ProposalItemRules.optionSalePrice(product, variant, item.groupBuyPrice()) : null);
+            if (problem != null) {
+                // 보내지 않은 옵션(작성하는 사이 상품에 생김)은 칸 위치가 없다 — 옵션 묶음에 단다.
+                v.add(new ProposalViolation(index < 0 ? prefix : prefix + "[" + index + "].unitReward", problem,
+                        index < 0 && variant.getName() != null ? "「" + variant.getName() + "」 옵션의 리워드를 적어 주세요." : ProposalItemRules.messageOf(problem)));
+            }
+        }
+    }
+
+    private static int indexOf(List<ProposalForm.Option> forms, Long variantId) {
+        for (int i = 0; i < forms.size(); i++) {
+            if (forms.get(i) != null && variantId.equals(forms.get(i).variantId())) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /** 검증을 마친 폼의 옵션 줄을 상품의 지금 옵션 순서로 — 없어진 옵션 · 겹친 줄은 빠진다. */
+    public static ProposalForm alignOptions(ProposalForm f, Map<Long, Product> products) {
+        List<ProposalForm.Item> items = f.items().stream().map(i -> new ProposalForm.Item(i.productId(), i.groupBuyPrice(),
+                ProposalItemRules.variantsOf(products.get(i.productId())).stream()
+                        .map(variant -> i.options().get(indexOf(i.options(), variant.getVariantId()))).toList(),
+                i.introduction())).toList();
+        return new ProposalForm(f.version(), f.title(), f.replyDeadlineType(), f.replyDays(), f.contactName(), f.contactEmail(),
+                f.contactPhone(), f.contactPhoneVisible(), f.brandIntro(), f.achievements(), items, f.priceNegotiable(),
+                f.consumerBenefit(), f.fixedFeeAmount(), f.periodText(), f.periodNegotiable(), f.saleMethod(), f.sampleType(),
+                f.sampleComposition(), f.sampleFeeType(), f.sampleFee(), f.preparedQuantity(), f.note());
     }
 
     /** 샘플을 주지 않으면 구성 · 비용은 보지 않는다(저장도 하지 않는다). */
@@ -194,9 +230,5 @@ public final class ProposalValidator {
 
     private static String trimKeepLines(String s) {
         return s == null ? null : trim(s.replace("\r\n", "\n"));
-    }
-
-    public static boolean rewardRateHasOneDecimal(BigDecimal rate) {
-        return rate.stripTrailingZeros().scale() <= 1;
     }
 }

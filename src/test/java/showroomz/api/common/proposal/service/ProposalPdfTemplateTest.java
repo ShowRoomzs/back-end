@@ -9,7 +9,6 @@ import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 import showroomz.domain.proposal.service.ProposalSnapshotContent;
 import showroomz.domain.proposal.type.ProposalSaleMethod;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -39,22 +38,22 @@ class ProposalPdfTemplateTest {
                 new ProposalSnapshotContent.Option(3L, "3개 세트", 52000, 80000, 64000, 9600L, false),
                 new ProposalSnapshotContent.Option(4L, "4개 세트", 78000, 106000, 84800, 12720L, false));
         var items = List.of(
-                new ProposalSnapshotContent.Item(10L, "수분 크림 60ml", null, 28000, 22400, 20, new BigDecimal("15"), 3360L,
+                new ProposalSnapshotContent.Item(10L, "수분 크림 60ml", null, 28000, 22400, 20, null, 3360L, 12720L,
                         "세라마이드 5종 보습 크림\n피부 자극 테스트 완료", options, optionPricesDiffer),
-                new ProposalSnapshotContent.Item(11L, "클렌징 폼 150ml", null, 16000, 13600, 15, new BigDecimal("12.0"), 1632L,
-                        null, List.of(), false));
+                new ProposalSnapshotContent.Item(11L, "클렌징 폼 150ml", null, 16000, 13600, 15, null, 1630L, 1630L,
+                        null, List.of(new ProposalSnapshotContent.Option(5L, null, 0, 16000, 13600, 1630L, true)), false));
         return new ProposalSnapshotContent(ProposalSnapshotContent.CURRENT_SCHEMA, 5L, "브랜드만 보는 메모", "수분 크림 60ml 외 1종 공구 제안",
                 saleMethod, 14, false,
                 new ProposalSnapshotContent.Contact("김민지", "md@purelab.co.kr", "010-1111-2222"),
                 new ProposalSnapshotContent.Brand(3L, "퓨어랩", null, "https://purelab.co.kr/", "건성·민감 피부를 위한 보습 브랜드예요.".repeat(30), "누적 판매 12만 개"),
                 items, true, "2만원 이상 구매 시 미니 토너 증정",
-                new ProposalSnapshotContent.Conditions(new BigDecimal("12"), new BigDecimal("15"), 300000,
+                new ProposalSnapshotContent.Conditions(1630L, 12720L, 300000,
                         new ProposalSnapshotContent.Period("1월 12일 ~ 1월 18일 (7일)", true), sample),
                 new ProposalSnapshotContent.Shipping(0, null, 3000, 3000, 2, 500), note);
     }
 
     @Test
-    @DisplayName("초대판 — 받는 분 · 메시지 · 섹션 6개 · 상품마다 소개 · 진행 조건 · 옵션 별표 · QR · 끝 두 줄")
+    @DisplayName("초대판 — 받는 분 · 메시지 · 섹션 6개 · 상품마다 소개 · 진행 조건 · 옵션마다 한 줄 · QR · 끝 두 줄")
     void inviteEdition() {
         String html = template().render(content("수량이 더 필요하면 말씀해 주세요.", true),
                 new ProposalPdfTemplate.Edition("@mint.haru", LocalDateTime.of(2026, 12, 15, 1, 0), LocalDateTime.of(2026, 12, 29, 14, 59, 59),
@@ -67,10 +66,17 @@ class ProposalPdfTemplateTest {
         assertThat(doc.select("h1").text()).isEqualTo("수분 크림 60ml 외 1종 공구 제안");
         assertThat(doc.text()).doesNotContain("브랜드만 보는 메모", "진행 일정", "콘텐츠 가이드");
         assertThat(doc.text()).contains("공구 종료 후 2영업일 이내").doesNotContain("출고");
-        assertThat(doc.select(".pt sup")).hasSize(1);
-        assertThat(doc.select(".pnote").text()).contains("옵션마다 가격이 달라요");
-        assertThat(doc.select(".pt .op").first().text()).isEqualTo("구성 단품 · 2개 세트 · 3개 세트 외 1개");
-        assertThat(doc.select(".kv").text()).contains("공구가의 12~15%", "300,000원", "1월 12일 ~ 1월 18일 (7일)", "제안 수락 후", "수분 크림 60ml 본품 1개",
+        // 견본 v0.21 — 리워드율 칸 없음 · 첫 옵션은 상품 줄에, 나머지는 한 줄씩 · 이미지 칸은 줄 수만큼
+        assertThat(doc.select(".pt thead th").eachText()).containsExactly("상품", "정가", "공구가", "할인", "1개당 리워드");
+        assertThat(doc.select(".pt tbody").get(0).select("tr").eachText()).containsExactly(
+                "상품 이미지 수분 크림 60ml단품 28,000 22,400 20% 3,360", "2개 세트 43,200 6,480", "3개 세트 64,000 9,600", "4개 세트 84,800 12,720",
+                "세라마이드 5종 보습 크림 피부 자극 테스트 완료");
+        assertThat(doc.select(".pt tbody").get(0).select("td.im").attr("rowspan")).isEqualTo("5");
+        assertThat(doc.select(".pt tbody").get(1).select("tr")).hasSize(1);
+        assertThat(doc.select(".pt tbody").get(1).select("tr").hasClass("one")).isTrue();
+        assertThat(doc.select(".pnote")).isEmpty();
+        assertThat(doc.text()).doesNotContain("리워드율", "고정 지급비");
+        assertThat(doc.select(".kv").text()).contains("판매 리워드 1개당 1,630원 ~ 12,720원", "상품별 금액은 위 표 · 협의할 수 있어요", "원고료(고정 지급) 300,000원", "1월 12일 ~ 1월 18일 (7일)", "제안 수락 후", "수분 크림 60ml 본품 1개",
                 "샘플 비용 무료", "쇼룸에서 판매", "제주 · 도서산간 3,000원 추가");
         assertThat(doc.select(".pt .ds")).hasSize(1);
         assertThat(doc.select(".pt .ds").first().wholeText()).isEqualTo("세라마이드 5종 보습 크림\n피부 자극 테스트 완료");

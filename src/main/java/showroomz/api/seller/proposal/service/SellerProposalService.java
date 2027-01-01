@@ -8,6 +8,7 @@ import showroomz.domain.proposal.entity.ProposalContact;
 import showroomz.domain.market.service.MarketDescriptionPolicy;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import showroomz.api.seller.auth.repository.SellerRepository;
 import showroomz.api.seller.contract.dto.ContractFormSourcesResponse;
@@ -89,7 +90,7 @@ public class SellerProposalService {
                     .map(Product::getThumbnailUrl).filter(Objects::nonNull).limit(3).toList();
             return new ProposalListResponse.Item(p.getId(), p.getTitle(), thumbs, p.getItems().size(),
                     accepted(p, sends, link, now),
-                    rejected(sends, link, now), p.getModifiedAt(),
+                    rejected(sends, now), p.getModifiedAt(),
                     ProposalSendabilityPolicy.evaluate(p, products, now));
         }).toList();
         return new ProposalListResponse(items, items.size(), ProposalService.MAX_LIVE_PROPOSALS);
@@ -115,10 +116,11 @@ public class SellerProposalService {
         return new ProposalSaveResponse(p.getId(), p.getVersion());
     }
 
-    @Transactional
+    /** 제안서를 잠근 뒤에 읽는 링크 · 보낸 건이 먼저 끝난 요청의 결과여야 한다 — 그래서 {@code READ_COMMITTED}. */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public ProposalSaveResponse update(String sellerEmail, Long proposalId, ProposalForm form) {
         Market market = getMyMarket(sellerEmail);
-        Proposal p = proposalService.update(market, proposalId, form);
+        Proposal p = proposalService.update(market, proposalId, form, LocalDateTime.now());
         return new ProposalSaveResponse(p.getId(), p.getVersion());
     }
 
@@ -136,16 +138,19 @@ public class SellerProposalService {
                 .sorted(Comparator.comparing(ProposalItem::getSortOrder))
                 .map(i -> products.get(i.getProductId())).filter(Objects::nonNull)
                 .map(SellerProposalService::productOption).toList();
-        return new ProposalDetailResponse(p.getId(), p.getVersion(), p.getCreatedAt(), p.getModifiedAt(), ProposalForms.of(p),
+        return new ProposalDetailResponse(p.getId(), p.getVersion(), p.getCreatedAt(), p.getModifiedAt(), ProposalForms.of(p, products),
                 itemProducts, ProposalBrandView.of(market), ProposalShippingView.of(market),
                 ProposalSendabilityPolicy.evaluate(p, products, now),
-                new ProposalDetailResponse.Stats(accepted(p, latest, link, now), rejected(latest, link, now)),
-                recent, latest.size() + contacts.size(), publicLink(p, link, now));
+                new ProposalDetailResponse.Stats(accepted(p, latest, link, now), rejected(latest, now)),
+                recent, latest.size() + contacts.size() + p.getPurgedContactCount(), publicLink(p, link, now),
+                sendRepository.countWaiting(p.getId(), now), inviteLinkRepository.findByProposalIdAndStatus(p.getId(), InviteLinkStatus.OPEN)
+                .stream().anyMatch(l -> !l.isPastDeadline(now)));
     }
 
     public ProposalForm duplicateForm(String sellerEmail, Long proposalId) {
         Market market = getMyMarket(sellerEmail);
-        return ProposalForms.duplicateOf(proposalService.getMine(market, proposalId));
+        Proposal p = proposalService.getMine(market, proposalId);
+        return ProposalForms.duplicateOf(p, proposalService.productsOf(p));
     }
 
     public ProposalRecipientListResponse recipients(String sellerEmail, Long proposalId, ProposalRecipientTab tab, String keyword) {
@@ -154,16 +159,14 @@ public class SellerProposalService {
         LocalDateTime now = LocalDateTime.now();
         List<ProposalSend> latest = recipientReader.latestPerRecipient(p.getId());
         ProposalRecipientTab t = tab == null ? ProposalRecipientTab.ALL : tab;
-        ProposalRecipientReader.LinkCounts link = recipientReader.linkCounts(List.of(p.getId())).get(p.getId());
-        boolean withContacts = t.getStatuses().contains(ProposalSendStatus.ACCEPTED);
         List<ProposalSend> inTab = latest.stream().filter(s -> t.getStatuses().contains(s.displayStatus(now))).toList();
-        List<ProposalContact> contacts = withContacts ? contactRepository.findByProposalIdOrderByAcceptedAtDescIdDesc(p.getId()) : List.of();
+        List<ProposalContact> contacts = contactRepository.findByProposalIdOrderByAcceptedAtDescIdDesc(p.getId());
+        // 탭 숫자는 목록에 보이는 줄 수다 — 이름 없는 거절 · 지운 연락처는 세지 않는다(AK-94 · 95).
         Map<ProposalRecipientTab, Long> tabs = ProposalRecipientReader.tabs(latest, now);
-        long answeredByContact = link.contacts() + p.getPurgedContactCount();
-        tabs.merge(ProposalRecipientTab.ALL, answeredByContact + link.declined(), Long::sum);
-        tabs.merge(ProposalRecipientTab.ACCEPTED, answeredByContact, Long::sum);
-        tabs.merge(ProposalRecipientTab.REJECTED, link.declined(), Long::sum);
-        return new ProposalRecipientListResponse(tabs, recipientReader.merged(inTab, contacts, keyword, now), link.declined());
+        tabs.merge(ProposalRecipientTab.ALL, (long) contacts.size(), Long::sum);
+        tabs.merge(ProposalRecipientTab.ACCEPTED, (long) contacts.size(), Long::sum);
+        return new ProposalRecipientListResponse(tabs, recipientReader.merged(inTab,
+                t.getStatuses().contains(ProposalSendStatus.ACCEPTED) ? contacts : List.of(), keyword, now));
     }
 
     /** 수락 인원 — 지운 연락처도 센다(줄은 사라져도 수는 남는다 · P4g). */
@@ -171,8 +174,9 @@ public class SellerProposalService {
         return ProposalRecipientReader.count(latest, ProposalSendStatus.ACCEPTED, now) + link.contacts() + p.getPurgedContactCount();
     }
 
-    private static long rejected(List<ProposalSend> latest, ProposalRecipientReader.LinkCounts link, LocalDateTime now) {
-        return ProposalRecipientReader.count(latest, ProposalSendStatus.REJECTED, now) + link.declined();
+    /** 거절 인원 — 보낸 사람 안에서만. 링크에서 이름 없이 거절한 사람은 「공용 링크」 칸에만 센다(AK-94). */
+    private static long rejected(List<ProposalSend> latest, LocalDateTime now) {
+        return ProposalRecipientReader.count(latest, ProposalSendStatus.REJECTED, now);
     }
 
     private ProposalDetailResponse.PublicLink publicLink(Proposal p, ProposalRecipientReader.LinkCounts link, LocalDateTime now) {
@@ -180,7 +184,8 @@ public class SellerProposalService {
                 InviteLinkKind.PUBLIC, InviteLinkStatus.OPEN).orElse(null);
         String status = open != null ? "OPEN" : p.getPublicLinkClosedAt() != null ? "CLOSED" : "NONE";
         return new ProposalDetailResponse.PublicLink(status, open == null ? null : inviteUrls.of(open.getCode()),
-                open == null ? null : open.getReplyDeadlineAt(), link.opened(), linkApplicationRepository.countApplicants(p.getId()),
+                open == null ? null : open.getReplyDeadlineAt(),
+                open != null && open.getReplyDeadlineAt() == null && p.isReplyUntilClosed(), open != null && open.isPastDeadline(now), link.opened(), linkApplicationRepository.countApplicants(p.getId()),
                 link.declined(), sendRepository.countByProposalIdAndReplyUntilClosedTrueAndStatusIn(p.getId(), ProposalSendStatus.WAITING), open == null ? p.getPublicLinkClosedAt() : null);
     }
 

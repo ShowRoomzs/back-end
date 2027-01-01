@@ -4,7 +4,6 @@ import showroomz.domain.proposal.type.ProposalSampleType;
 import showroomz.global.utils.KoreanJosa;
 import showroomz.global.utils.KstDates;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -82,14 +81,9 @@ public final class ProposalGuideTextRenderer {
     }
 
     static String reward(ProposalSnapshotContent.Conditions cond) {
-        if (cond == null || cond.rewardRateMin() == null) {
-            return null;
-        }
-        String min = pct(cond.rewardRateMin());
-        String max = cond.rewardRateMax() == null ? min : pct(cond.rewardRateMax());
-        String rate = "판매 금액의 " + (min.equals(max) ? min : min + "~" + max) + "%";
-        return cond.fixedFeeAmount() == null || cond.fixedFeeAmount() <= 0 ? rate
-                : rate + " + 고정 지급비 " + shortWon(cond.fixedFeeAmount());
+        String unit = cond == null ? null : ProposalCards.unitRewardText(cond.unitRewardMin(), cond.unitRewardMax());
+        return unit == null || cond.fixedFeeAmount() == null || cond.fixedFeeAmount() <= 0 ? unit
+                : unit + " + 원고료(고정 지급) " + shortWon(cond.fixedFeeAmount());
     }
 
     private static String period(ProposalSnapshotContent c) {
@@ -139,9 +133,5 @@ public final class ProposalGuideTextRenderer {
     /** 만 원으로 떨어지면 「30만 원」, 아니면 「35,500원」. */
     static String shortWon(long amount) {
         return amount >= 10_000 && amount % 10_000 == 0 ? won(amount / 10_000) + "만 원" : won(amount) + "원";
-    }
-
-    private static String pct(BigDecimal v) {
-        return v.stripTrailingZeros().toPlainString();
     }
 }
