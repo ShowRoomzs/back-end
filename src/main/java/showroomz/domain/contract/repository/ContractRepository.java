@@ -335,11 +335,12 @@ public interface ContractRepository extends JpaRepository<Contract, Long>, Contr
             + "ORDER BY c.signatureDeadlineAt ASC, c.id ASC")
     List<Contract> findCreatorSignatureTodos(@Param("creatorId") Long creatorId);
 
-    /** 대화 헤더 [계약 보기](개편정리 2026-12-09 2-3) — 이 브랜드와의 진행 중(서명 진행중) 계약 id · 최근 순. */
+    /** 대화 헤더 [계약 보기](개편정리 2026-12-09 2-3) — 이 브랜드와의 계약 id · 최근 순. */
     @org.springframework.data.jpa.repository.Query("SELECT c.id FROM Contract c WHERE c.creator.id = :creatorId "
-            + "AND c.market.id = :marketId AND c.status = showroomz.domain.contract.type.ContractStatus.SIGNING ORDER BY c.id DESC")
-    List<Long> findSigningIdsForPair(@org.springframework.data.repository.query.Param("creatorId") Long creatorId,
-                                     @org.springframework.data.repository.query.Param("marketId") Long marketId);
+            + "AND c.market.id = :marketId AND c.status IN :statuses ORDER BY c.id DESC")
+    List<Long> findIdsForPair(@org.springframework.data.repository.query.Param("creatorId") Long creatorId,
+                              @org.springframework.data.repository.query.Param("marketId") Long marketId,
+                              @org.springframework.data.repository.query.Param("statuses") Collection<ContractStatus> statuses);
 
     /**
      * 두 사람의 진행 중인 공구 이름(68 계획 AJ-56) — 체결 전 계약 · 끝나지 않은 공구 · 지급을 마치지 않은 정산. [marketId, creatorId, 공구 이름,

@@ -64,7 +64,8 @@ class ProposalSendIntegrationTest extends ProposalTestSupport {
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("PROPOSAL_ANSWER_IN_REQUEST_INBOX"));
         getAs("/v1/creator/proposal-sends/" + sendId, creatorToken)
                 .andExpect(jsonPath("$.actions.answerInRequestInbox").value(true))
-                .andExpect(jsonPath("$.content.contact").doesNotExist());
+                .andExpect(jsonPath("$.content.contact.email").value("md@purelab.co.kr"))
+                .andExpect(jsonPath("$.content.contact.phone").doesNotExist());
 
         var accepted = postJson("/v1/creator/connection-requests/" + requestId + "/accept", creatorToken,
                 Map.of("acceptProposal", true)).andExpect(status().isOk());

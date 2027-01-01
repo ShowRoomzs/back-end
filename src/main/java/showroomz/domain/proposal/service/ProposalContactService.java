@@ -12,12 +12,14 @@ import showroomz.domain.notification.type.NotificationTargetType;
 import showroomz.domain.notification.type.NotificationType;
 import showroomz.domain.proposal.entity.ProposalContact;
 import showroomz.domain.proposal.entity.ProposalInviteLink;
+import showroomz.domain.proposal.entity.ProposalLinkVisitor;
 import showroomz.domain.proposal.repository.ProposalContactRepository;
 import showroomz.domain.proposal.repository.ProposalSnapshotRepository;
 import showroomz.global.config.properties.ProposalProperties;
 import showroomz.global.error.exception.BusinessException;
 import showroomz.global.error.exception.DetailedBusinessException;
 import showroomz.global.error.exception.ErrorCode;
+import showroomz.global.utils.MaskingUtils;
 import showroomz.global.utils.PersonalDataCipher;
 
 import java.time.LocalDateTime;
@@ -29,7 +31,7 @@ import java.util.regex.Pattern;
 
 /**
  * 공구 전용 링크 제안을 연락처로 수락(69 계획 3-9) — 로그인 없이 이름 · 휴대폰 번호 · 인스타그램 아이디를 남긴다. 값은 암호화해 두고,
- * 풀어 보는 곳은 그 브랜드의 연락처 창과 보낸 사람 목록뿐이다. 이름 · 번호 · 아이디는 로그에 남기지 않는다.
+ * 풀어 보는 곳은 그 브랜드의 연락처 창과 보낸 사람 목록뿐이다(남긴 본인에게는 번호를 가려서만 보여 준다). 이름 · 번호 · 아이디는 로그에 남기지 않는다.
  */
 @Service
 @RequiredArgsConstructor
@@ -95,7 +97,7 @@ public class ProposalContactService {
         contact.write(link.getSnapshotId(), cipher.encrypt(input.name()), cipher.encrypt(input.phone()),
                 cipher.encrypt(input.instagramId()), properties.getContactConsentVersion(), now);
         contactRepository.save(contact);
-        visitors.contactLeft(link.getProposalId(), visitorToken, now);
+        visitors.contactLeft(link.getProposalId(), visitorToken, contact.getId(), now);
         if (first) {
             notifyLeft(contact, input.name(), content.name());
         }
@@ -108,6 +110,14 @@ public class ProposalContactService {
                 .filter(c -> Objects.equals(c.getMarketId(), market.getId()) && Objects.equals(c.getProposalId(), proposalId))
                 .map(this::open)
                 .orElseThrow(() -> new BusinessException(ErrorCode.PROPOSAL_CONTACT_NOT_FOUND));
+    }
+
+    /** 연락처를 남긴 브라우저에 보여 줄 가린 번호({@code 010-****-5678}) — 잇지 않았거나 지운 연락처면 null. */
+    @Transactional(readOnly = true)
+    public String maskedPhoneOf(ProposalLinkVisitor visitor) {
+        return visitor.getContactId() == null ? null : contactRepository.findById(visitor.getContactId())
+                .filter(c -> Objects.equals(c.getProposalId(), visitor.getProposalId()))
+                .map(c -> MaskingUtils.maskPhoneNumber(cipher.decrypt(c.getPhoneEnc()))).orElse(null);
     }
 
     /** 풀어 읽는다 — 그 브랜드의 연락처 창과 보낸 사람 목록에서만 쓴다(AK-122). */

@@ -756,7 +756,7 @@ public interface CreatorThreadControllerDocs {
                     | 필드 | 내용 |
                     |---|---|
                     | `brand` | 브랜드명 · 상호(사업자등록증 — 없으면 브랜드명) · 연결일(연결 수락 시각). 운영팀 채널이면 null |
-                    | `activeContractIds` | 이 브랜드와 **서명 대기** 계약 id(최근 순) — 비면 [계약 보기]를 그리지 않는다. 1건이면 바로 상세, 여러 건이면 목록으로 |
+                    | `activeContractIds` | 이 브랜드와 **서명 대기 · 성립**된 계약 id(최근 순 · 거절 · 만료 · 취소 · 해지는 없음) — 비면 [계약 보기]를 그리지 않는다. 1건이면 바로 상세, 여러 건이면 목록으로 |
                     | `activeGroupBuyIds` | 이 브랜드와 **진행 중 공구** id(최근 순) — 준비 중 · 준비 완료 · 판매 중 · 중단 예정, 그리고 종료 · 중단됐지만 아직 정산이 생기지 않은(주문 처리 중) 공구 |
 
                     정산 조정 · 공구 3자 스레드도 연결 쌍의 브랜드 기준으로 같은 값을 줍니다. 브랜드 활동 이력은 `GET /v1/creator/connections/threads/{threadId}/activity-history` 로 따로 받습니다.

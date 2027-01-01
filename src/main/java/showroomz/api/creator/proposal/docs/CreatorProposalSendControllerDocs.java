@@ -17,7 +17,7 @@ import java.util.List;
 public interface CreatorProposalSendControllerDocs {
 
     @Operation(summary = "받은 제안 상세(S19 · S19a)",
-            description = "제안서 내용 전체(담당자 칸 없음 · 기다리는 동안 브랜드가 고치면 고친 내용 — `contentModifiedAt`) · 받은 날 · 받은 길 · 상태 · 회신 기한. `actions.canRespond` 면 [거절] [수락]. "
+            description = "제안서 내용 전체(담당자 `content.contact` 포함 — 전화는 브랜드가 보여 주기를 켠 때만 · 탈퇴한 브랜드면 null · 기다리는 동안 브랜드가 고치면 고친 내용 — `contentModifiedAt`) · 받은 날 · 받은 길 · 상태 · 회신 기한. `actions.canRespond` 면 [거절] [수락]. "
                     + "연결 요청에 붙어 온 건이 아직 요청함에 있으면 `actions.answerInRequestInbox` — 요청함에서 답한다.\n\n**권한:** CREATOR")
     @ApiResponses({@ApiResponse(responseCode = "404", description = "`PROPOSAL_SEND_NOT_FOUND`")})
     ResponseEntity<ProposalSendDetailResponse> detail(Long sendId);

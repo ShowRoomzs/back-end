@@ -49,10 +49,10 @@ public class ProposalLinkVisitors {
         }
     }
 
-    public void contactLeft(Long proposalId, String token, LocalDateTime now) {
+    public void contactLeft(Long proposalId, String token, Long contactId, LocalDateTime now) {
         String hash = hash(token);
         repository.insertIfAbsent(proposalId, hash, now);
-        repository.markContactLeft(proposalId, hash, now);
+        repository.markContactLeft(proposalId, hash, contactId, now);
     }
 
     @Transactional(readOnly = true)

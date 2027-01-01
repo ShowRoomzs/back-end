@@ -33,9 +33,10 @@ public interface ProposalLinkVisitorRepository extends JpaRepository<ProposalLin
     void clearDeclined(@Param("proposalId") Long proposalId, @Param("hash") String hash);
 
     @Modifying(flushAutomatically = true)
-    @Query("UPDATE ProposalLinkVisitor v SET v.declinedAt = NULL, v.contactLeftAt = :now " +
+    @Query("UPDATE ProposalLinkVisitor v SET v.declinedAt = NULL, v.contactLeftAt = :now, v.contactId = :contactId " +
            "WHERE v.proposalId = :proposalId AND v.visitorHash = :hash")
-    void markContactLeft(@Param("proposalId") Long proposalId, @Param("hash") String hash, @Param("now") LocalDateTime now);
+    void markContactLeft(@Param("proposalId") Long proposalId, @Param("hash") String hash, @Param("contactId") Long contactId,
+                         @Param("now") LocalDateTime now);
 
     interface Counts {
         Long getProposalId();
