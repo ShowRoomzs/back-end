@@ -47,8 +47,8 @@ import showroomz.domain.product.repository.ProductVariantRepository;
 import showroomz.global.error.exception.BusinessException;
 import showroomz.global.error.exception.ContractValidationException;
 import showroomz.global.error.exception.ErrorCode;
+import showroomz.global.utils.RewardCalculator;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -172,7 +172,7 @@ public class SellerContractCommandService {
             contract.markImportedFrom(imported.send().getId());
         }
 
-        // 저장 결과를 그대로 돌려준다 — 서버가 초기화한 값(상품이 바뀐 행의 공구가·리워드율)과
+        // 저장 결과를 그대로 돌려준다 — 서버가 초기화한 값(상품이 바뀐 행의 공구가·리워드)과
         // 올라간 버전을 FE가 다시 조회하지 않고 화면에 반영할 수 있어야 한다.
         contractRepository.saveAndFlush(contract);
         return detailAssembler.assemble(contract);
@@ -505,7 +505,7 @@ public class SellerContractCommandService {
         copy.updateTerms(
                 source.getTitle(),
                 // 과거 날짜를 그대로 복사하면 H5(시작 일시 ≥ 검토 요청일 + 7일)에 즉시 걸린다.
-                // 게시 완료 기한은 기간에 연동되므로 함께 비운다(§26-5).
+                // 게시 완료 기한은 공구 종료일이라 함께 빈다(§26-5).
                 null, null,
                 source.getFixedFeeAmount(),
                 source.getFixedFeeTrigger(),
@@ -514,14 +514,13 @@ public class SellerContractCommandService {
                 source.getContentFeedCount(),
                 source.getContentReelsCount(),
                 source.getContentStoryCount(),
-                null,
                 source.getSecondaryUseAllowed(),
                 source.getSecondaryUsePeriodType(),
                 source.getSecondaryUseMonths(),
                 source.getBrandPreReview(),
                 source.getNote());
-        copy.updateAgreementTerms(source.getPostRetentionDays(), source.getSampleProvided(),
-                source.getSampleComposition(), source.getSampleFee(), source.getSecondaryUseScope());
+        copy.updateAgreementTerms(source.getSampleProvided(), source.getSampleComposition(),
+                source.getSampleFee(), source.getSecondaryUseScope());
         copy.markDuplicatedFrom(source.getId());
 
         List<ContractItem> copiedItems = new ArrayList<>();
@@ -531,7 +530,6 @@ public class SellerContractCommandService {
                     .productName(item.getProductName())
                     .regularPrice(item.getRegularPrice())
                     .groupBuyPrice(item.getGroupBuyPrice())
-                    .rewardRate(item.getRewardRate())
                     .sortOrder(item.getSortOrder())
                     .build();
             // 옵션 행도 복사한다. 그 사이 지워진 옵션(variant null)은 그대로 넘어가 검증 응답에
@@ -542,6 +540,7 @@ public class SellerContractCommandService {
                             .variantName(option.getVariantName())
                             .regularPrice(option.getRegularPrice())
                             .minQuantity(option.getMinQuantity())
+                            .unitReward(copiedUnitReward(item, option))
                             .sortOrder(option.getSortOrder())
                             .build())
                     .toList());
@@ -622,7 +621,6 @@ public class SellerContractCommandService {
                 request.contentFeedCount(),
                 request.contentReelsCount(),
                 request.contentStoryCount(),
-                request.contentDueDate(),
                 request.secondaryUseAllowed(),
                 request.secondaryUsePeriodType(),
                 request.secondaryUseMonths(),
@@ -630,7 +628,6 @@ public class SellerContractCommandService {
                 trimToNull(request.note()));
         // 2차 활용 허용 여부가 먼저 들어가야 범위를 지울지 정한다 — updateTerms 뒤에 부른다.
         contract.updateAgreementTerms(
-                request.postRetentionDays(),
                 request.sampleProvided(),
                 trimToNull(request.sampleComposition()),
                 SampleFeeType.feeToStore(request.sampleFeeType(), request.sampleFee()),
@@ -640,7 +637,7 @@ public class SellerContractCommandService {
     /**
      * 항목 배열을 통째로 다시 만든다. sort_order는 배열 index다.
      *
-     * <p>형식 위반(10원 단위·소수점 자릿수)만 400으로 막는다 — 값이 비어 있는 것은 막지 않는다.
+     * <p>형식 위반(공구가 10원 단위)만 400으로 막는다 — 값이 비어 있는 것은 막지 않는다.
      */
     private List<ContractItem> buildItems(Contract contract, Market market,
                                           List<ContractUpdateRequest.Item> requestItems) {
@@ -669,16 +666,11 @@ public class SellerContractCommandService {
                     && !Objects.equals(existing.getProductId(), request.productId());
 
             Integer groupBuyPrice = productChanged ? null : request.groupBuyPrice();
-            BigDecimal rewardRate = productChanged ? null : request.rewardRate();
             List<ContractUpdateRequest.Option> requestedOptions =
                     productChanged ? List.of() : request.optionsOrEmpty();
 
             if (groupBuyPrice != null && groupBuyPrice % 10 != 0) {
                 formViolations.add(ContractViolation.of(ContractViolationCode.H2, prefix + ".groupBuyPrice"));
-            }
-            if (rewardRate != null && rewardRate.stripTrailingZeros().scale() > 1) {
-                formViolations.add(ContractViolation.of(
-                        ContractViolationCode.ITEM_REWARD_RATE_SCALE, prefix + ".rewardRate"));
             }
 
             ContractItem item = ContractItem.builder()
@@ -687,7 +679,6 @@ public class SellerContractCommandService {
                     .productName(product == null ? null : product.getName())
                     .regularPrice(product == null ? null : product.getRegularPrice())
                     .groupBuyPrice(groupBuyPrice)
-                    .rewardRate(rewardRate)
                     .sortOrder(index)
                     .build();
             item.replaceOptions(buildOptions(product, requestedOptions, variantsByProduct));
@@ -716,10 +707,10 @@ public class SellerContractCommandService {
     }
 
     /**
-     * 옵션 행 = <b>상품의 현재 옵션 전량</b>(옵션 계획서 0절 「옵션 행의 집합」). 요청은 옵션별 수량만 싣는다.
+     * 옵션 행 = <b>상품의 현재 옵션 전량</b>(옵션 계획서 0절 「옵션 행의 집합」). 요청은 옵션별 수량 · 1개당 리워드만 싣는다.
      *
      * <p>행 집합을 FE가 아니라 상품이 정하게 하는 이유 — FE가 옵션 하나를 빠뜨려도 그 옵션이 계약에서 사라지지
-     * 않고 수량 null로 남아 검토 요청 때 잡힌다. 빼는 조작은 없다 — 수량 0은 「확보 약속 없음」이다.
+     * 않고 수량 · 금액 null로 남아 검토 요청 때 잡힌다. 빼는 조작은 없다 — 수량 0은 「확보 약속 없음」이다.
      *
      * <p>남의 상품 옵션·중복 옵션은 400이다 — 남의 옵션을 받으면 그 옵션명·정가가 이 계약에 스냅샷으로 들어온다
      * ({@link #resolveProduct}의 소유 검사와 같은 이유).
@@ -736,20 +727,29 @@ public class SellerContractCommandService {
         List<ProductVariant> variants = variantsByProduct.getOrDefault(product.getProductId(), List.of());
         Set<Long> variantIds = variants.stream().map(ProductVariant::getVariantId).collect(Collectors.toSet());
 
-        Map<Long, Integer> quantities = new HashMap<>();
+        Map<Long, ContractUpdateRequest.Option> byVariant = new HashMap<>();
         for (ContractUpdateRequest.Option option : requested) {
             if (!variantIds.contains(option.variantId())) {
                 throw new BusinessException(ErrorCode.CONTRACT_ITEM_OPTION_NOT_OF_PRODUCT);
             }
-            if (quantities.containsKey(option.variantId())) {
+            if (byVariant.containsKey(option.variantId())) {
                 throw new BusinessException(ErrorCode.CONTRACT_ITEM_OPTION_DUPLICATED);
             }
-            quantities.put(option.variantId(), option.minQuantity());
+            byVariant.put(option.variantId(), option);
         }
 
         return variants.stream()
-                .map(variant -> ContractItemOption.snapshotOf(variant, quantities.get(variant.getVariantId())))
+                .map(variant -> {
+                    ContractUpdateRequest.Option option = byVariant.get(variant.getVariantId());
+                    return ContractItemOption.snapshotOf(variant, option == null ? null : option.minQuantity(),
+                            option == null ? null : option.unitReward());
+                })
                 .toList();
+    }
+
+    /** 재작성의 1개당 리워드 — 금액 계약은 그대로, %로 서명한 계약은 계산한 값을 10원 단위로 반올림한다(71 계획 3-4). */
+    private static Integer copiedUnitReward(ContractItem item, ContractItemOption option) {
+        return item.getRewardRate() == null ? option.getUnitReward() : RewardCalculator.roundToTen(option.unitReward());
     }
 
     /**

@@ -36,7 +36,7 @@ public record CreatorGroupBuyDetailResponse(
         @Schema(description = "상대 브랜드 — 항상") Brand brand,
         @Schema(description = "원본 계약 — 항상") ContractRef contract,
         @Schema(description = "공구 상품 = 계약 상품 전부 — 항상") List<Item> items,
-        @Schema(description = "고정 지급비 — 항상(계약에 없으면 내부 필드가 null)") FixedFee fixedFee,
+        @Schema(description = "원고료(고정 지급) — 항상(계약에 없으면 내부 필드가 null)") FixedFee fixedFee,
         @Schema(description = "「내가 받는 금액」 — 비종료(준비 중·준비 완료·판매 중·중단 예정)에서만. 종료 4종은 null", nullable = true)
         Payout payout,
         @Schema(description = "준비 게이트 3개 — PREPARING·READY에서만", nullable = true) Readiness readiness,
@@ -127,7 +127,7 @@ public record CreatorGroupBuyDetailResponse(
             @Schema(example = "글로우 수분 세럼 50ml") String productName,
             @Schema(description = "공구가(원)", example = "28000") Integer groupBuyPrice,
             @Schema(description = "내 리워드율(%)", example = "15.0") BigDecimal myRewardRate,
-            @Schema(description = "상품(기본 옵션) 개당 리워드(원) = ⌊공구가 × 리워드율 ÷ 100⌋. 옵션가가 있는 옵션은 options[].unitReward(옵션 판매가 기준)가 정산과 같은 값이다",
+            @Schema(description = "상품(기본 옵션) 개당 리워드(원) = 계약에 적은 금액(%로 서명한 계약은 ⌊공구가 × 리워드율 ÷ 100⌋). 옵션가가 있는 옵션은 options[].unitReward(옵션 판매가 기준)가 정산과 같은 값이다",
                     example = "4200")
             Long unitReward,
             @Schema(description = "옵션별 판매가 — 최소 준비 물량은 싣지 않는다(브랜드 소관)")
@@ -140,25 +140,25 @@ public record CreatorGroupBuyDetailResponse(
             @Schema(example = "301", nullable = true) Long variantId,
             @Schema(description = "옵션명(계약 스냅샷)", example = "2개 세트", nullable = true) String variantName,
             @Schema(description = "옵션 판매가(원)", example = "50000", nullable = true) Integer salePrice,
-            @Schema(description = "옵션 개당 리워드(원) = ⌊옵션 판매가 × 리워드율 ÷ 100⌋ — 정산(주문 단가 × 리워드율) · 계약서 PDF와 같은 계산. 옵션가가 있으면 상품 개당 리워드와 다르다", example = "7500", nullable = true) Long unitReward
+            @Schema(description = "옵션 개당 리워드(원) = 계약에 적은 금액(%로 서명한 계약은 ⌊옵션 판매가 × 리워드율 ÷ 100⌋) — 정산(주문 단가 × 리워드율) · 계약서 PDF와 같은 계산. 옵션가가 있으면 상품 개당 리워드와 다르다", example = "7500", nullable = true) Long unitReward
     ) {
     }
 
     public record FixedFee(
-            @Schema(description = "고정 지급비(원) — 없으면 null", example = "300000", nullable = true) Integer amount,
+            @Schema(description = "원고료(고정 지급)(원) — 없으면 null", example = "300000", nullable = true) Integer amount,
             @Schema(description = "지급 시점 — CONTRACT_SIGNED(계약 체결 후) · POST_REGISTERED(공구 게시물 등록 후) · GROUP_BUY_ENDED(공구 종료 후) · "
                     + "SETTLEMENT_COMPLETED(정산 완료 후)", example = "POST_REGISTERED", nullable = true)
             FixedFeeTrigger trigger,
             @Schema(example = "공구 게시물 등록 후", nullable = true) String triggerLabel,
-            @Schema(description = "3서피스 문자 단위 동일 표준 표기 — FE가 조립하지 않는다. 고정 지급비가 없으면 null",
-                    example = "고정 지급비 300,000원 · 지급 시점: 공구 게시물 등록 후 · 브랜드 직접 지급", nullable = true)
+            @Schema(description = "3서피스 문자 단위 동일 표준 표기 — FE가 조립하지 않는다. 원고료(고정 지급)가 없으면 null",
+                    example = "원고료(고정 지급) 300,000원 · 지급 시점: 공구 게시물 등록 후 · 브랜드 직접 지급", nullable = true)
             String displayText
     ) {
     }
 
     @Schema(description = "「내가 받는 금액」 — 공제 전 금액이다. 공제·실지급액은 정산 관리 소관")
     public record Payout(
-            @Schema(description = "고정 지급비(원) — 브랜드 직접 지급", example = "300000", nullable = true) Integer fixedFeeAmount,
+            @Schema(description = "원고료(고정 지급)(원) — 브랜드 직접 지급", example = "300000", nullable = true) Integer fixedFeeAmount,
             @Schema(description = "판매 리워드(잠정) — 판매 중이고 판매 모듈이 값을 줄 때만(현재 항상 null)", nullable = true)
             SalesReward salesReward,
             @Schema(description = "플랫폼 지급 보증 여부 — 항상 false. FE는 이 값으로 미보증 고지(§29-9)를 붙인다", example = "false")
@@ -180,7 +180,7 @@ public record CreatorGroupBuyDetailResponse(
 
     public record Readiness(
             @Schema(description = "게이트 3개 — ① STOCK_CONFIRMED · ② POST_SUBMITTED · ③ OPEN_APPROVED 순서 고정") List<Gate> gates,
-            @Schema(description = "등록 마감일 — 제출 후 SLA 영업일 안에 승인이 나도 시작일 전날까지 끝나는 가장 늦은 날(서버 역산)",
+            @Schema(description = "등록 마감일 — 제출 후 SLA 영업일 내에 승인이 나도 시작일 전날까지 끝나는 가장 늦은 날(서버 역산)",
                     example = "2026-08-10")
             LocalDate registrationDeadline,
             @Schema(description = "등록 마감일이 지났고 게이트 ②가 아직이다") boolean registrationOverdue,
@@ -270,7 +270,7 @@ public record CreatorGroupBuyDetailResponse(
             Integer refundedCount,
             @Schema(description = "상품별 판매 — 수량 · 금액 · 내 리워드") List<ItemQuantity> itemQuantities,
             @Schema(description = "판매액(원)") long amount,
-            @Schema(description = "내 리워드(원) — Σ ⌊주문 단가(공구가 + 옵션가) × 리워드율⌋ × 수량. 정산과 같은 계산") long myReward,
+            @Schema(description = "내 리워드(원) — Σ 1개당 리워드 × 수량. 정산과 같은 계산") long myReward,
             @Schema(description = "노출 중지 이후 주문 수 — 노출 중지 중일 때만. 판매 모듈이 모르면 null(0이 아니다)", nullable = true)
             Long ordersSinceHidden
     ) {
@@ -400,12 +400,12 @@ public record CreatorGroupBuyDetailResponse(
 
     public record Settlement(
             @Schema(description = "정산 완료 시각", example = "2026-09-05T15:00:00", nullable = true) LocalDateTime settledAt,
-            @Schema(description = "**폐기 — 항상 null.** 고정 지급비 합산은 §41-1 #14 로 삭제됐다(44 어드민 설계서 8-7)",
+            @Schema(description = "**폐기 — 항상 null.** 원고료(고정 지급) 합산은 §41-1 #14 로 삭제됐다(44 어드민 설계서 8-7)",
                     nullable = true, deprecated = true)
             Integer fixedFeeAmount,
             @Schema(description = "정산 관리가 확정한 리워드(원 · 합의 후 · 차감 전) — 지급 완료 전이면 null", nullable = true)
             Long confirmedReward,
-            @Schema(description = "**폐기 — 항상 null.** 고정 지급비 합산 삭제(§41-1 #14)", nullable = true, deprecated = true)
+            @Schema(description = "**폐기 — 항상 null.** 원고료(고정 지급) 합산 삭제(§41-1 #14)", nullable = true, deprecated = true)
             Long totalBeforeDeduction,
             @Schema(description = "정산 — 「정산 관리 ↗」 링크(스튜디오 12 상세)", nullable = true) Long settlementId,
             @Schema(description = "정산 상태(수취자 화면 기준) — REVIEWING · ADJUSTING · PAYOUT_SCHEDULED · PAID", example = "REVIEWING", nullable = true)
@@ -424,7 +424,7 @@ public record CreatorGroupBuyDetailResponse(
     public record Fulfillment(
             @Schema(description = "내가 브랜드의 이행을 확인한 결과 — 미확인이면 null", nullable = true) FulfillmentCheck mine,
             @Schema(description = "브랜드가 내 이행을 확인한 결과 — 미확인이면 null", nullable = true) FulfillmentCheck theirs,
-            @Schema(description = "내가 확인할 대상 — 브랜드의 의무(주문 배송 · 고정 지급비 지급)") Target myTarget,
+            @Schema(description = "내가 확인할 대상 — 브랜드의 의무(주문 배송 · 원고료(고정 지급) 지급)") Target myTarget,
             @Schema(description = "상대가 확인할 대상 — 나의 콘텐츠 의무") Target theirTarget,
             @Schema(description = "확인 기한 = 종료 시각(endedAt) + 3일 — 기간 종료·조기 마감 모두", example = "2026-08-23T23:55:00", nullable = true)
             LocalDateTime dueAt,
@@ -446,7 +446,7 @@ public record CreatorGroupBuyDetailResponse(
 
     public record Target(
             @Schema(description = "BRAND · CREATOR", example = "BRAND") Party party,
-            @Schema(description = "의무 목록 — BRAND: ORDER_DELIVERY(주문 배송) · FIXED_FEE_PAYMENT(고정 지급비 지급 — 계약에 있을 때만) / "
+            @Schema(description = "의무 목록 — BRAND: ORDER_DELIVERY(주문 배송) · FIXED_FEE_PAYMENT(원고료(고정 지급) 지급 — 계약에 있을 때만) / "
                     + "CREATOR: SHOWROOM_POST(쇼룸 공구 게시물) · FEED · REELS · STORY(건수 0인 의무는 뺀다)")
             List<Duty> duties,
             @Schema(description = "콘텐츠 의무 수 — 인플루언서 대상일 때만", nullable = true) ContentCounts counts

@@ -228,7 +228,7 @@ public interface AdminGroupBuyControllerDocs {
                       `DERIVED`면 정산이 아직 생기지 않아 공구 상태에서 파생한 값이다 — 중간 단계를 확정값처럼 그리지 않는다. `preview.rewardAmount`는 항상 null(확정 대기).
                     - `afterEnd.fulfillment` — 방향 이름(`brandToCreator` · `creatorToBrand`). 미이행 행은 합의 후에도 `UNFULFILLED` 그대로다 —
                       「합의로 해소」는 `UNFULFILLED + agreedAt` 조합으로 FE가 만든다. `autoConfirmOnTimeout = false`면 「무응답은 이행으로 처리됩니다」를 쓰지 않는다.
-                    - `fixedFee.displayText` — 3서피스 동일 표준 표기. 지급 여부는 내리지 않는다. 고정 지급비 없는 계약이면 네 칸 모두 null.
+                    - `fixedFee.displayText` — 3서피스 동일 표준 표기. 지급 여부는 내리지 않는다. 원고료(고정 지급) 없는 계약이면 네 칸 모두 null.
                     - `permissions` — 실행 API가 같은 판정으로 409를 낸다. `noticeUnavailableReason`으로 통지 버튼이 왜 잠겼는지 보인다
                       (`STATUS` 판매 중 아님 · `REQUEST_PENDING` 검토 중 요청 먼저 · `NO_WINDOW_BEFORE_END` 종료 전 집행 창 없음 — 긴급 중단만 남는다).
                       집행 버튼처럼 시각이 여는 버튼은 서버 now로 판정한다.
@@ -366,7 +366,7 @@ public interface AdminGroupBuyControllerDocs {
                       - `PREPARING` — 브랜드 물량 확인 대기(「브랜드 물량 확인을 기다립니다」). `openAt = null`
                     - 두 경우 모두 `postStatus = SCHEDULED`(예약) — 게시물 노출은 이 API가 하지 않고 시작 시각에 스케줄러가 연다.
                       시작 시각이 이미 지났으면(`timeline.startOverdue`) 다음 tick에 단축된 기간으로 바로 열린다.
-                    - 브랜드 · 인플루언서 양측에 통지한다. 응답·통지·이력 어디에도 고정 지급비를 언급하지 않는다(§29-9)
+                    - 브랜드 · 인플루언서 양측에 통지한다. 응답·통지·이력 어디에도 원고료(고정 지급)를 언급하지 않는다(§29-9)
                     - 운영자 둘이 동시에 승인·반려하면 늦은 쪽이 409
                     """)
     @ApiResponses({

@@ -51,7 +51,7 @@ import static showroomz.api.common.performance.report.ReportFormats.rate;
  */
 final class CreatorPerformanceReportBuilder {
 
-    static final String CONFIDENTIAL = "본 보고서에는 거래 금액과 계약 조건(리워드율 · 고정 지급비)이 포함되어 있습니다. 공동구매 계약 제16조(비밀유지의무)에 "
+    static final String CONFIDENTIAL = "본 보고서에는 거래 금액과 계약 조건(1개당 리워드 · 원고료(고정 지급))이 포함되어 있습니다. 공동구매 계약 제16조(비밀유지의무)에 "
             + "따라 상대방의 동의 없이 제3자에게 공개할 수 없으며, 이 의무는 계약 종료일부터 1년간 유지됩니다.";
     static final String HIDDEN = "구매 소비자가 %d명 미만이라 분포를 공개하지 않습니다."
             .formatted(CreatorPerformanceDistribution.MINIMUM_SAMPLE_SIZE);
@@ -246,24 +246,21 @@ final class CreatorPerformanceReportBuilder {
         CreatorPerformanceDto.Reward r = detail.reward();
         long finalReward = r.finalRewardAmount();
         long total = finalReward + f.fixedFeeAmount();
-        List<TableRow> rows = new ArrayList<>();
-        long byProduct = 0;
-        for (PerformanceFacts.ProductLine p : f.products()) {
-            byProduct += p.rewardAmount();
-            rows.add(new TableRow("", List.of(Cell.of(p.productName()), Cell.of(number(p.confirmedAmount())),
-                    Cell.of(rate(p.rewardRate())), Cell.of(number(p.rewardAmount())))));
-        }
+        boolean byRate = f.hasRewardRate();
+        List<TableRow> rows = byRate ? rateRows() : unitRewardRows();
+        long byProduct = f.products().stream().mapToLong(PerformanceFacts.ProductLine::rewardAmount).sum();
         if (finalReward != byProduct) {
             rows.add(new TableRow("", List.of(new Cell("정산 조정", "합의 반영", ""), Cell.of(""), Cell.of(""),
                     Cell.of(signed(finalReward - byProduct)))));
         }
-        rows.add(new TableRow("sum", List.of(Cell.of("판매 리워드 소계"), Cell.of(number(f.orders().confirmedSalesAmount())),
+        rows.add(new TableRow("sum", List.of(Cell.of("판매 리워드 소계"),
+                Cell.of(byRate ? number(f.orders().confirmedSalesAmount()) : number(f.orders().confirmedQuantity()) + "개"),
                 Cell.of(""), Cell.of(number(finalReward)))));
-        rows.add(new TableRow("", List.of(new Cell("고정 지급비", f.fixedFeeAmount() > 0 ? "브랜드 직접 지급" : "계약에 없음", ""),
+        rows.add(new TableRow("", List.of(new Cell("원고료(고정 지급)", f.fixedFeeAmount() > 0 ? "브랜드 직접 지급" : "계약에 없음", ""),
                 Cell.of(""), Cell.of(""), Cell.of(number(f.fixedFeeAmount())))));
         rows.add(new TableRow("hi", List.of(Cell.of("리워드 합계(세전)"), Cell.of(""), Cell.of(""), Cell.of(number(total)))));
-        Table table = new Table(List.of(new Column("항목", "l", "42%"), new Column("확정 거래액", "r", null),
-                new Column("리워드율", "r", null), new Column("리워드(원)", "r", null)), rows);
+        Table table = new Table(List.of(new Column("항목", "l", "42%"), new Column(byRate ? "확정 거래액" : "확정 수량", "r", null),
+                new Column(byRate ? "리워드율" : "1개당 리워드", "r", null), new Column("리워드(원)", "r", null)), rows);
         Long salesPercent = Percent.whole(finalReward, total);
         Donut donut = new Donut(ReportCharts.donut(List.of(new ReportCharts.Slice(ReportCharts.BLUE, finalReward),
                 new ReportCharts.Slice(ReportCharts.NAVY, f.fixedFeeAmount())), compact(total), "리워드 합계"),
@@ -273,13 +270,46 @@ final class CreatorPerformanceReportBuilder {
                 "세전 · 계약 기준 금액. 원천징수 등을 반영한 실지급액은 쇼룸 스튜디오 정산 관리에서 확인"))), List.of(donut)));
     }
 
+    /** %로 서명한 계약 — 상품마다 거래액 × 율. */
+    private List<TableRow> rateRows() {
+        List<TableRow> rows = new ArrayList<>();
+        for (PerformanceFacts.ProductLine p : f.products()) {
+            rows.add(new TableRow("", List.of(Cell.of(p.productName()), Cell.of(number(p.confirmedAmount())),
+                    Cell.of(rate(p.rewardRate())), Cell.of(number(p.rewardAmount())))));
+        }
+        return rows;
+    }
+
+    /** 1개당 금액으로 적은 계약 — 상품마다 수량 × 금액. 옵션마다 금액이 다른 상품은 옵션마다 한 줄이다. */
+    private List<TableRow> unitRewardRows() {
+        List<TableRow> rows = new ArrayList<>();
+        for (int i = 0; i < f.products().size(); i++) {
+            PerformanceFacts.ProductLine p = f.products().get(i);
+            List<PerformanceDetailFacts.OptionLine> options = d.products().get(i).options();
+            if (p.unitReward() != null || options.isEmpty()) {
+                rows.add(unitRewardRow(Cell.of(p.productName()), p.confirmedQuantity(), p.unitReward(), p.rewardAmount()));
+                continue;
+            }
+            for (PerformanceDetailFacts.OptionLine o : options) {
+                rows.add(unitRewardRow(new Cell(p.productName(), o.name(), ""), o.confirmedQuantity(), o.unitReward(), o.rewardAmount()));
+            }
+        }
+        return rows;
+    }
+
+    private static TableRow unitRewardRow(Cell name, long quantity, Long unitReward, long amount) {
+        return new TableRow("", List.of(name, Cell.of(number(quantity) + "개"),
+                Cell.of(unitReward == null ? DASH : number(unitReward) + "원"), Cell.of(number(amount))));
+    }
+
     private Section definitions() {
         return ReportSections.section(no.next(), "지표 정의", null, new Definitions(List.of(
                 new Kv("확정 거래액", "구매확정된 주문의 결제 금액 합계(취소 · 반품 · 배송 예외 제외)"),
                 new Kv("구매전환율", "구매확정 건수 ÷ 쇼룸 고유 방문자 수"),
                 new Kv("재구매율", "구매 소비자 중 이 공구 시작 전 같은 쇼룸의 다른 공구에서 구매확정한 소비자의 비율"),
                 new Kv("게시물 → 주문", "공구 게시물에서 상품 상세로 이동한 뒤 발생한 주문. 게시물을 거치지 않은 주문은 포함하지 않음"),
-                new Kv("판매 리워드", "상품별 확정 거래액 × 상품별 리워드율의 합계"),
+                new Kv("판매 리워드", f.hasRewardRate() ? "상품별 확정 거래액 × 상품별 리워드율의 합계"
+                        : "상품(옵션)별 1개당 리워드 × 확정 수량의 합계"),
                 new Kv("팔로워 판정", "첫 방문 · 결제 시점에 내 쇼룸을 팔로우하고 있었는지 기준"))),
                 new Notes(ReportSections.COMMON_NOTES), new Confidential(CONFIDENTIAL));
     }

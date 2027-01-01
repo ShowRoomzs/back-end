@@ -382,7 +382,7 @@ public class SellerSettlementQueryService {
         return new SellerSettlementDto.Item(i.getOrderNumber(), i.getSubOrderNumber(), i.getConsumerNameMasked(),
                 i.getProductName(), i.getOptionName(), i.getQuantity(), i.getSettledQuantity(), i.getUnitPrice(),
                 i.getPaidAmount(), i.getStatus(), i.getStatus().getLabel(), i.getSettledAmount(), i.getRewardRate(),
-                i.getRewardAmount());
+                i.getUnitReward(), i.getRewardAmount());
     }
 
     // ------------------------------------------------------------------ 공통

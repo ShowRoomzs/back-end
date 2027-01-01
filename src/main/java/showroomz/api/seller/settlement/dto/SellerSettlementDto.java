@@ -161,12 +161,14 @@ public final class SellerSettlementDto {
             @Schema(description = "이번 지급액 — 브랜드 몫") long brandPayoutAmount,
             @Schema(description = "원천세로 낼 돈 — 비사업자 인플루언서에게서 뗀 세금. 브랜드가 신고 · 납부하므로 정산금과 함께 입금한다(AI-31). 사업자면 0")
             long withholdingAmount,
-            @Schema(description = "입금 금액 = 브랜드 몫 + 원천세로 낼 돈 — 브랜드 정산 계좌로 한 번에 들어가는 금액") long depositAmount
+            @Schema(description = "입금 금액 = 브랜드 몫 + 원천세로 낼 돈 — 브랜드 정산 계좌로 한 번에 들어가는 금액") long depositAmount,
+            @Schema(description = "1개당 리워드 × 반영 수량 — 1개당 금액으로 적은 계약만. %로 서명한 계약이면 []")
+            List<SettlementPartyDto.UnitReward> unitRewards
     ) {
     }
 
     @Schema(name = "SellerSettlementRateAmount")
-    public record RateAmount(@Schema(example = "0.0300") BigDecimal rate, long amount) {
+    public record RateAmount(@Schema(example = "0.0352") BigDecimal rate, long amount) {
     }
 
     @Schema(name = "SellerSettlementPlatformFee")
@@ -290,7 +292,8 @@ public final class SellerSettlementDto {
             SettlementItemStatus status,
             String statusLabel,
             long settledAmount,
-            BigDecimal rewardRate,
+            @Schema(description = "리워드율(%) — %로 서명한 계약만 · 1개당 금액으로 적은 계약이면 null", example = "10.0", nullable = true) BigDecimal rewardRate,
+            @Schema(description = "1개당 리워드(원)", example = "2000") long unitReward,
             long rewardAmount
     ) {
     }

@@ -16,7 +16,6 @@ import showroomz.domain.contract.type.ContractActorType;
 import showroomz.domain.contract.type.ContractCloseReasonLabels;
 import showroomz.domain.contract.type.ContractStatus;
 import showroomz.domain.contract.type.WithholdingType;
-import showroomz.global.utils.RewardCalculator;
 
 import java.util.List;
 
@@ -41,6 +40,8 @@ public class ContractDetailAssembler {
     private final showroomz.api.admin.contract.service.ContractDocumentStorage contractDocumentStorage;
     private final showroomz.domain.groupbuy.repository.GroupBuyRepository groupBuyRepository;
     private final showroomz.global.config.properties.ContractProperties contractProperties;
+    private final showroomz.global.config.properties.SettlementProperties settlementProperties;
+    private final showroomz.domain.contract.service.FixedFeeDueReader fixedFeeDueReader;
     private final showroomz.domain.contract.repository.ContractTerminationRequestRepository terminationRequestRepository;
     private final showroomz.domain.contract.repository.ContractDraftApprovalRepository draftApprovalRepository;
     private final showroomz.domain.contract.repository.ContractDraftSubmissionRepository draftSubmissionRepository;
@@ -167,7 +168,7 @@ public class ContractDetailAssembler {
                 item.getGroupBuyPrice(),
                 item.getRewardRate(),
                 // 저장하지 않는 파생값 — 계약·정산·계약서 PDF가 같은 유틸을 부른다(설계서 1-5).
-                RewardCalculator.calcUnitReward(item.getGroupBuyPrice(), item.getRewardRate()),
+                item.unitReward(),
                 item.getMinQuantity(),
                 item.getOptions().stream().map(this::toOption).toList());
     }
@@ -186,12 +187,15 @@ public class ContractDetailAssembler {
     }
 
     private ContractDetailResponse.FixedFee fixedFee(Contract contract) {
+        var dates = fixedFeeDueReader.datesOf(contract);
         return new ContractDetailResponse.FixedFee(
                 contract.getFixedFeeAmount(),
                 contract.getFixedFeeTrigger(),
                 contract.getFixedFeeTrigger() == null ? null : contract.getFixedFeeTrigger().getLabel(),
                 contract.getFixedFeeTrigger() == null ? null : contract.getFixedFeeTrigger().getDescription(),
                 contractProperties.getFixedFeePaymentBusinessDays(),
+                dates.baseDate(),
+                dates.dueDate(),
                 contract.getFixedFeeNoticeAgreedAt(),
                 contract.isObligationAlive());
     }
@@ -245,11 +249,10 @@ public class ContractDetailAssembler {
 
         return new ContractDetailResponse.Settlement(
                 PLATFORM_FEE_RATE,
-                // 자문 회신 전이라 null로 내린다. 0으로 내리면 화면이 「0%」로 읽어
-                // 수수료가 없다는 뜻이 되어버린다 — null과 0은 다르다(설계서 4-5).
-                null,
+                settlementProperties.getPgFeeRate().movePointRight(2).stripTrailingZeros(),
                 withholdingType,
-                withholdingRates.typeLabel(withholdingType));
+                withholdingRates.typeLabel(withholdingType),
+                contract.getCreator() == null ? null : contract.getCreator().getTaxType());
     }
 
     private ContractDetailResponse.Closure closure(Contract contract) {
@@ -271,11 +274,13 @@ public class ContractDetailAssembler {
     }
 
     private ContractDetailResponse.GroupBuy groupBuy(Contract contract) {
-        String groupBuyNumber = contract.getGroupBuyId() == null ? null
-                : groupBuyRepository.findById(contract.getGroupBuyId())
-                        .map(showroomz.domain.groupbuy.entity.GroupBuy::getGroupBuyNumber)
-                        .orElse(null);
-        return new ContractDetailResponse.GroupBuy(contract.getGroupBuyId(), groupBuyNumber);
+        var groupBuy = contract.getGroupBuyId() == null ? null
+                : groupBuyRepository.findById(contract.getGroupBuyId()).orElse(null);
+        if (groupBuy == null) {
+            return new ContractDetailResponse.GroupBuy(contract.getGroupBuyId(), null, null, null, null);
+        }
+        return new ContractDetailResponse.GroupBuy(groupBuy.getId(), groupBuy.getGroupBuyNumber(), groupBuy.getStatus(),
+                groupBuy.getStatus().getLabel(), groupBuy.getStatus().getTone());
     }
 
     private List<ContractDetailResponse.Document> documents(Contract contract) {

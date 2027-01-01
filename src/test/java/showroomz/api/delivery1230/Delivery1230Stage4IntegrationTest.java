@@ -277,7 +277,7 @@ class Delivery1230Stage4IntegrationTest extends ProposalLinkTestSupport {
         assertThat(contactRepository.findAll()).hasSize(1).noneMatch(c -> c.getId() == due);
         assertThat(detail(proposalId).at("/stats/acceptCount").asLong()).isEqualTo(2);
         getAs(PROPOSALS + "/" + proposalId + "/recipients", brandToken).andExpect(jsonPath("$.items.length()").value(1))
-                .andExpect(jsonPath("$.tabs.ACCEPTED").value(2));
+                .andExpect(jsonPath("$.tabs.ACCEPTED").value(1)); // 탭 숫자는 목록에 보이는 사람만(1231 AK-122)
         getAs(PROPOSALS + "/" + proposalId + "/contacts/" + due, brandToken).andExpect(status().isNotFound());
         assertThat(jdbc.queryForList("SELECT * FROM notification").toString()).doesNotContain("이유나").contains("박하루");
 
@@ -301,7 +301,7 @@ class Delivery1230Stage4IntegrationTest extends ProposalLinkTestSupport {
         });
         String body = mockMvc.perform(get(INVITES + code + "/products/" + cream.getProductId())).andExpect(status().isOk())
                 .andExpect(jsonPath("$.regularPrice").value(28000)).andExpect(jsonPath("$.groupBuyPrice").value(22400))
-                .andExpect(jsonPath("$.unitReward").value(3360)).andExpect(jsonPath("$.brandName").value("퓨어랩"))
+                .andExpect(jsonPath("$.unitRewardMin").value(3360)).andExpect(jsonPath("$.unitRewardMax").value(3360)).andExpect(jsonPath("$.brandName").value("퓨어랩"))
                 .andExpect(jsonPath("$.introduction").value("세라마이드 5종 보습 크림\n피부 자극 테스트 완료"))
                 .andExpect(jsonPath("$.description").value("<p>새 설명</p>"))
                 .andReturn().getResponse().getContentAsString();

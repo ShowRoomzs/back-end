@@ -393,7 +393,7 @@ final class CreatorSettlementDocsExamples {
               "settlementId": 26, "settlementNumber": "STL-2609-006", "canRequest": false, "cannotRequestReason": "REVIEW_CLOSED",
               "reviewEndsAt": "2026-10-05T23:59:59", "originalRewardAmount": 548000, "maxRewardAmount": 4832360,
               "input": null, "preview": null,
-              "original": {"rewardAmount": 548000, "rewardVatAmount": 54800, "withholdingAmount": 18084, "creatorNetAmount": 529916, "brandPayoutAmount": 4712800},
+              "original": {"rewardAmount": 548000, "rewardVatAmount": 54800, "withholdingAmount": 18084, "creatorNetAmount": 529916, "brandPayoutAmount": 4684304},
               "inRange": null
             }
             """;

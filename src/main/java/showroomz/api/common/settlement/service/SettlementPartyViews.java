@@ -199,7 +199,13 @@ public class SettlementPartyViews {
         return result;
     }
 
-    /** 「15%」 · 상품마다 다르면 「상품별」 · 명세가 없으면 null. */
+    /** 1개당 금액으로 적은 계약의 옵션별 리워드 × 반영 수량 — %로 서명한 계약이면 빈 목록(리워드율 표기를 쓴다). */
+    public List<SettlementPartyDto.UnitReward> unitRewardsOf(Long settlementId) {
+        return itemRepository.findUnitRewards(settlementId).stream().map(row -> new SettlementPartyDto.UnitReward((String) row[0],
+                (String) row[1], ((Number) row[2]).longValue(), ((Number) row[3]).longValue())).toList();
+    }
+
+    /** 「15%」 · 상품마다 다르면 「상품별」 · 명세가 없거나 1개당 금액으로 적은 계약이면 null. */
     public static String rewardRateLabel(List<RewardRate> rates) {
         if (rates == null || rates.isEmpty()) {
             return null;

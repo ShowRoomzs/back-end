@@ -27,7 +27,7 @@ final class AdminSettlementDocsExamples {
                   "settlementId": 29, "settlementNumber": "STL-2610-002", "groupBuyId": 55, "groupBuyTitle": "가을 립 틴트 공구",
                   "marketId": 17, "brandName": "데일리랩", "creatorId": 31, "showroomName": "민지의 뷰티룸", "creatorBusinessType": "BUSINESS",
                   "periodStartAt": "2026-09-15T00:00:00", "periodEndAt": "2026-09-21T23:59:59",
-                  "confirmedSalesAmount": 1960000, "brandPayoutAmount": 1577800, "creatorPayoutAmount": 323400,
+                  "confirmedSalesAmount": 1960000, "brandPayoutAmount": 1567608, "creatorPayoutAmount": 323400,
                   "status": "ADJUSTING", "statusLabel": "조정 협의", "statusTone": "WARNING",
                   "scheduleAt": "2026-10-20T23:59:59", "scheduleKind": "AGREEMENT_DUE"
                 },
@@ -43,7 +43,7 @@ final class AdminSettlementDocsExamples {
                   "settlementId": 26, "settlementNumber": "STL-2609-006", "groupBuyId": 41, "groupBuyTitle": "여름 수분 세럼 공구",
                   "marketId": 17, "brandName": "데일리랩", "creatorId": 7, "showroomName": "소연 쇼룸", "creatorBusinessType": "INDIVIDUAL",
                   "periodStartAt": "2026-09-01T00:00:00", "periodEndAt": "2026-09-07T23:59:59",
-                  "confirmedSalesAmount": 5480000, "brandPayoutAmount": 4712800, "creatorPayoutAmount": 529916,
+                  "confirmedSalesAmount": 5480000, "brandPayoutAmount": 4684304, "creatorPayoutAmount": 529916,
                   "status": "PAYOUT_SCHEDULED", "statusLabel": "지급 예정", "statusTone": "NEUTRAL",
                   "scheduleAt": "2026-10-12T00:00:00", "scheduleKind": "PAYOUT_DUE"
                 },
@@ -51,7 +51,7 @@ final class AdminSettlementDocsExamples {
                   "settlementId": 24, "settlementNumber": "STL-2609-004", "groupBuyId": 38, "groupBuyTitle": "산뜻 선크림 공구",
                   "marketId": 25, "brandName": "벨라코스", "creatorId": 19, "showroomName": "하늘의 화장대", "creatorBusinessType": "INDIVIDUAL",
                   "periodStartAt": "2026-09-08T00:00:00", "periodEndAt": "2026-09-14T23:59:59",
-                  "confirmedSalesAmount": 1280000, "brandPayoutAmount": 1100800, "creatorPayoutAmount": 123776,
+                  "confirmedSalesAmount": 1280000, "brandPayoutAmount": 1094144, "creatorPayoutAmount": 123776,
                   "status": "PAYOUT_FAILED", "statusLabel": "지급 실패", "statusTone": "DANGER",
                   "scheduleAt": "2026-10-07T10:00:12", "scheduleKind": "FAILED_AT"
                 },
@@ -59,14 +59,14 @@ final class AdminSettlementDocsExamples {
                   "settlementId": 25, "settlementNumber": "STL-2609-005", "groupBuyId": 39, "groupBuyTitle": "가을 쿠션 팩트 공구",
                   "marketId": 17, "brandName": "데일리랩", "creatorId": 27, "showroomName": "지우 스타일", "creatorBusinessType": "BUSINESS",
                   "periodStartAt": "2026-09-08T00:00:00", "periodEndAt": "2026-09-14T23:59:59",
-                  "confirmedSalesAmount": 5480000, "brandPayoutAmount": 4712800, "creatorPayoutAmount": 602800,
+                  "confirmedSalesAmount": 5480000, "brandPayoutAmount": 4684304, "creatorPayoutAmount": 602800,
                   "status": "PAYOUT_SCHEDULED", "statusLabel": "지급 예정", "statusTone": "NEUTRAL",
                   "scheduleAt": "2026-10-07T00:00:00", "scheduleKind": "PAYOUT_DUE"
                 }
               ],
               "pageInfo": {"currentPage": 1, "totalPages": 3, "totalResults": 12, "limit": 5, "hasNext": true},
               "footer": {
-                "count": 9, "confirmedSalesAmount": 31420000, "brandPayoutAmount": 25936600, "pgFeeAmount": 942600,
+                "count": 9, "confirmedSalesAmount": 31420000, "brandPayoutAmount": 25773216, "pgFeeAmount": 1105984,
                 "creatorPayoutAmount": 4129301, "withholdingAmount": 102099, "creatorVatAmount": 103400, "rewardVatAmount": 412800,
                 "platformFeeAmount": 0
               },
@@ -81,7 +81,7 @@ final class AdminSettlementDocsExamples {
                   "settlementId": 29, "settlementNumber": "STL-2610-002", "groupBuyId": 55, "groupBuyTitle": "가을 립 틴트 공구",
                   "marketId": 17, "brandName": "데일리랩", "creatorId": 31, "showroomName": "민지의 뷰티룸", "creatorBusinessType": "BUSINESS",
                   "periodStartAt": "2026-09-15T00:00:00", "periodEndAt": "2026-09-21T23:59:59",
-                  "confirmedSalesAmount": 1960000, "brandPayoutAmount": 1577800, "creatorPayoutAmount": 323400,
+                  "confirmedSalesAmount": 1960000, "brandPayoutAmount": 1567608, "creatorPayoutAmount": 323400,
                   "status": "ADJUSTING", "statusLabel": "조정 협의", "statusTone": "WARNING",
                   "scheduleAt": "2026-10-20T23:59:59", "scheduleKind": "AGREEMENT_DUE"
                 }
@@ -99,14 +99,14 @@ final class AdminSettlementDocsExamples {
                   "settlementId": 24, "settlementNumber": "STL-2609-004", "groupBuyId": 38, "groupBuyTitle": "산뜻 선크림 공구",
                   "marketId": 25, "brandName": "벨라코스", "creatorId": 19, "showroomName": "하늘의 화장대", "creatorBusinessType": "INDIVIDUAL",
                   "periodStartAt": "2026-09-08T00:00:00", "periodEndAt": "2026-09-14T23:59:59",
-                  "confirmedSalesAmount": 1280000, "brandPayoutAmount": 1100800, "creatorPayoutAmount": 123776,
+                  "confirmedSalesAmount": 1280000, "brandPayoutAmount": 1094144, "creatorPayoutAmount": 123776,
                   "status": "PAYOUT_FAILED", "statusLabel": "지급 실패", "statusTone": "DANGER",
                   "scheduleAt": "2026-10-07T10:00:12", "scheduleKind": "FAILED_AT"
                 }
               ],
               "pageInfo": {"currentPage": 1, "totalPages": 1, "totalResults": 1, "limit": 20, "hasNext": false},
               "footer": null,
-              "toolbar": {"undeliveredAmount": 1100800, "failedPayeeLabel": "브랜드 1", "elapsedDays": 3}
+              "toolbar": {"undeliveredAmount": 1094144, "failedPayeeLabel": "브랜드 1", "elapsedDays": 3}
             }
             """;
 
@@ -208,10 +208,10 @@ final class AdminSettlementDocsExamples {
                 "brand": {
                   "grossOrderAmount": 5600000, "cancel": {"amount": 72000, "count": 2}, "return": {"amount": 24000, "count": 1},
                   "deliveryException": {"amount": 24000, "count": 1}, "confirmedSalesAmount": 5480000,
-                  "pgFee": {"rate": 0.0300, "amount": 164400}, "platformFee": {"rate": 0.0000, "amount": 0},
+                  "pgFee": {"rate": 0.0352, "amount": 192896}, "platformFee": {"rate": 0.0000, "amount": 0},
                   "originalRewardAmount": 548000, "rewardAmount": 548000, "rewardVat": {"rate": 0.1000, "amount": 54800},
                   "reshipFee": {"amount": 0, "count": 0}, "consumerDeliveryFee": 0,
-                  "payoutBeforeClawback": 4712800, "clawbackAmount": 0, "payoutAmount": 4712800
+                  "payoutBeforeClawback": 4684304, "clawbackAmount": 0, "payoutAmount": 4684304
                 },
                 "creator": {
                   "businessType": "INDIVIDUAL", "rewardAmount": 548000, "clawbackAmount": 0,
@@ -224,7 +224,7 @@ final class AdminSettlementDocsExamples {
               "payouts": {
                 "rows": [
                   {
-                    "payoutId": 76, "payee": "BRAND", "payeeLabel": "브랜드", "payeeName": "데일리랩", "amount": 4712800,
+                    "payoutId": 76, "payee": "BRAND", "payeeLabel": "브랜드", "payeeName": "데일리랩", "amount": 4684304,
                     "bankName": "국민은행", "accountNumber": "******-**-**7890", "accountHolder": "주식회사 데일리랩", "accountSource": "CURRENT_PROFILE",
                     "status": "SCHEDULED", "statusLabel": "지급 예정", "statusTone": "NEUTRAL", "dueDate": "2026-10-12",
                     "requestedAt": null, "paidAt": null, "failedAt": null, "failCode": null, "failReason": null, "pgReference": null, "attempt": 0
@@ -242,7 +242,7 @@ final class AdminSettlementDocsExamples {
                     "requestedAt": null, "paidAt": null, "failedAt": null, "failCode": null, "failReason": null, "pgReference": null, "attempt": 0
                   }
                 ],
-                "pgFeeAmount": 164400,
+                "pgFeeAmount": 192896,
                 "check": {"total": 5480000, "inflowAmount": 5480000, "confirmedSalesAmount": 5480000, "withholdingAmount": 18084, "balanced": true}
               },
             """;
@@ -252,7 +252,7 @@ final class AdminSettlementDocsExamples {
               "taxDocuments": [
                 {
                   "documentId": 64, "type": "BRAND_TAX_INVOICE", "typeLabel": "수수료 세금계산서", "direction": "플랫폼 → 브랜드",
-                  "counterpartyName": "주식회사 데일리랩", "supplyAmount": 149454, "vatAmount": 14946, "totalAmount": 164400,
+                  "counterpartyName": "주식회사 데일리랩", "supplyAmount": 149454, "vatAmount": 14946, "totalAmount": 192896,
                   "status": "PENDING_ISSUE", "statusLabel": "발행 대기", "approvalNumber": null, "issuedDate": null, "dueDate": "2026-11-10",
                   "submittedAt": null, "verifiedAt": null, "rejectReason": null, "rejectReasonLabel": null, "fileName": null,
                   "actions": {"canVerify": false, "canRegister": true}
@@ -265,7 +265,7 @@ final class AdminSettlementDocsExamples {
               "taxDocuments": [
                 {
                   "documentId": 64, "type": "BRAND_TAX_INVOICE", "typeLabel": "수수료 세금계산서", "direction": "플랫폼 → 브랜드",
-                  "counterpartyName": "주식회사 데일리랩", "supplyAmount": 149454, "vatAmount": 14946, "totalAmount": 164400,
+                  "counterpartyName": "주식회사 데일리랩", "supplyAmount": 149454, "vatAmount": 14946, "totalAmount": 192896,
                   "status": "ISSUED", "statusLabel": "발행 완료", "approvalNumber": "20261010-********-****5920",
                   "issuedDate": "2026-10-10", "dueDate": "2026-11-10",
                   "submittedAt": null, "verifiedAt": null, "rejectReason": null, "rejectReasonLabel": null,
@@ -320,7 +320,7 @@ final class AdminSettlementDocsExamples {
               },
               "rail": {
                 "status": "PAYOUT_SCHEDULED", "statusLabel": "지급 예정", "statusTone": "NEUTRAL",
-                "confirmedSalesAmount": 5480000, "brandPayoutAmount": 4712800, "creatorPayoutAmount": 529916,
+                "confirmedSalesAmount": 5480000, "brandPayoutAmount": 4684304, "creatorPayoutAmount": 529916,
                 "reviewDueAt": "2026-10-05T23:59:59", "deadlineAt": null,
                 "confirmedAt": "2026-10-06T00:00:00", "confirmReason": "AUTO", "confirmReasonLabel": "자동 확정",
                 "payoutDueDate": "2026-10-12", "payoutBasis": "자동 확정 10.06 + 3영업일 · 10.09 한글날 제외", "paidAt": null,
@@ -394,7 +394,7 @@ final class AdminSettlementDocsExamples {
     private static final String B_RAIL = """
               "rail": {
                 "status": "ADJUSTING", "statusLabel": "조정 협의", "statusTone": "WARNING",
-                "confirmedSalesAmount": 1960000, "brandPayoutAmount": 1577800, "creatorPayoutAmount": 323400,
+                "confirmedSalesAmount": 1960000, "brandPayoutAmount": 1567608, "creatorPayoutAmount": 323400,
                 "reviewDueAt": "2026-10-06T23:59:59", "deadlineAt": "2026-10-20T23:59:59",
                 "confirmedAt": null, "confirmReason": null, "confirmReasonLabel": null,
                 "payoutDueDate": null, "payoutBasis": null, "paidAt": null, "blockReasons": [], "failedPayout": null
@@ -416,10 +416,10 @@ final class AdminSettlementDocsExamples {
                 "brand": {
                   "grossOrderAmount": 2040000, "cancel": {"amount": 52000, "count": 2}, "return": {"amount": 28000, "count": 1},
                   "deliveryException": {"amount": 0, "count": 0}, "confirmedSalesAmount": 1960000,
-                  "pgFee": {"rate": 0.0300, "amount": 58800}, "platformFee": {"rate": 0.0000, "amount": 0},
+                  "pgFee": {"rate": 0.0352, "amount": 68992}, "platformFee": {"rate": 0.0000, "amount": 0},
                   "originalRewardAmount": 294000, "rewardAmount": 294000, "rewardVat": {"rate": 0.1000, "amount": 29400},
                   "reshipFee": {"amount": 0, "count": 0}, "consumerDeliveryFee": 0,
-                  "payoutBeforeClawback": 1577800, "clawbackAmount": 0, "payoutAmount": 1577800
+                  "payoutBeforeClawback": 1567608, "clawbackAmount": 0, "payoutAmount": 1567608
                 },
                 "creator": {
                   "businessType": "BUSINESS", "rewardAmount": 294000, "clawbackAmount": 0, "withholding": null,
@@ -518,10 +518,10 @@ final class AdminSettlementDocsExamples {
                 "brand": {
                   "grossOrderAmount": 1280000, "cancel": {"amount": 0, "count": 0}, "return": {"amount": 0, "count": 0},
                   "deliveryException": {"amount": 0, "count": 0}, "confirmedSalesAmount": 1280000,
-                  "pgFee": {"rate": 0.0300, "amount": 38400}, "platformFee": {"rate": 0.0000, "amount": 0},
+                  "pgFee": {"rate": 0.0352, "amount": 45056}, "platformFee": {"rate": 0.0000, "amount": 0},
                   "originalRewardAmount": 128000, "rewardAmount": 128000, "rewardVat": {"rate": 0.1000, "amount": 12800},
                   "reshipFee": {"amount": 0, "count": 0}, "consumerDeliveryFee": 0,
-                  "payoutBeforeClawback": 1100800, "clawbackAmount": 0, "payoutAmount": 1100800
+                  "payoutBeforeClawback": 1094144, "clawbackAmount": 0, "payoutAmount": 1094144
                 },
                 "creator": {
                   "businessType": "INDIVIDUAL", "rewardAmount": 128000, "clawbackAmount": 0,
@@ -549,7 +549,7 @@ final class AdminSettlementDocsExamples {
                     "pgReference": "TRF-20261007-58214", "attempt": 0
                   }
                 ],
-                "pgFeeAmount": 38400,
+                "pgFeeAmount": 45056,
                 "check": {"total": 1280000, "inflowAmount": 1280000, "confirmedSalesAmount": 1280000, "withholdingAmount": 4224, "balanced": true}
               },
             """;
@@ -558,7 +558,7 @@ final class AdminSettlementDocsExamples {
               "payouts": {
                 "rows": [
                   {
-                    "payoutId": 70, "payee": "BRAND", "payeeLabel": "브랜드", "payeeName": "벨라코스", "amount": 1100800,
+                    "payoutId": 70, "payee": "BRAND", "payeeLabel": "브랜드", "payeeName": "벨라코스", "amount": 1094144,
                     "bankName": "신한은행", "accountNumber": "***-***-**7120", "accountHolder": "벨라코스", "accountSource": "SNAPSHOT",
                     "status": "FAILED", "statusLabel": "지급 실패", "statusTone": "DANGER", "dueDate": "2026-10-07",
                     "requestedAt": "2026-10-07T10:00:05", "paidAt": null, "failedAt": "2026-10-07T10:00:12",
@@ -571,7 +571,7 @@ final class AdminSettlementDocsExamples {
               "payouts": {
                 "rows": [
                   {
-                    "payoutId": 70, "payee": "BRAND", "payeeLabel": "브랜드", "payeeName": "벨라코스", "amount": 1100800,
+                    "payoutId": 70, "payee": "BRAND", "payeeLabel": "브랜드", "payeeName": "벨라코스", "amount": 1094144,
                     "bankName": "신한은행", "accountNumber": "***-***-**7120", "accountHolder": "벨라코스 주식회사", "accountSource": "SNAPSHOT",
                     "status": "REQUESTED", "statusLabel": "지급 처리 중", "statusTone": "INFO", "dueDate": "2026-10-10",
                     "requestedAt": "2026-10-10T11:00:01", "paidAt": null, "failedAt": "2026-10-07T10:00:12",
@@ -584,7 +584,7 @@ final class AdminSettlementDocsExamples {
               "taxDocuments": [
                 {
                   "documentId": 61, "type": "BRAND_TAX_INVOICE", "typeLabel": "수수료 세금계산서", "direction": "플랫폼 → 브랜드",
-                  "counterpartyName": "벨라코스 주식회사", "supplyAmount": 34909, "vatAmount": 3491, "totalAmount": 38400,
+                  "counterpartyName": "벨라코스 주식회사", "supplyAmount": 34909, "vatAmount": 3491, "totalAmount": 45056,
                   "status": "PENDING_ISSUE", "statusLabel": "발행 대기", "approvalNumber": null, "issuedDate": null, "dueDate": "2026-11-10",
                   "submittedAt": null, "verifiedAt": null, "rejectReason": null, "rejectReasonLabel": null, "fileName": null,
                   "actions": {"canVerify": false, "canRegister": true}
@@ -640,12 +640,12 @@ final class AdminSettlementDocsExamples {
     private static final String C_RAIL_FAILED = """
               "rail": {
                 "status": "PAYOUT_FAILED", "statusLabel": "지급 실패", "statusTone": "DANGER",
-                "confirmedSalesAmount": 1280000, "brandPayoutAmount": 1100800, "creatorPayoutAmount": 123776,
+                "confirmedSalesAmount": 1280000, "brandPayoutAmount": 1094144, "creatorPayoutAmount": 123776,
                 "reviewDueAt": "2026-10-02T23:59:59", "deadlineAt": null,
                 "confirmedAt": "2026-10-03T00:00:00", "confirmReason": "AUTO", "confirmReasonLabel": "자동 확정",
                 "payoutDueDate": "2026-10-07", "payoutBasis": "자동 확정 10.03 + 3영업일", "paidAt": null, "blockReasons": [],
                 "failedPayout": {
-                  "payoutId": 70, "payee": "BRAND", "payeeLabel": "브랜드", "amount": 1100800, "failedAt": "2026-10-07T10:00:12",
+                  "payoutId": 70, "payee": "BRAND", "payeeLabel": "브랜드", "amount": 1094144, "failedAt": "2026-10-07T10:00:12",
                   "failCode": "ACCOUNT_HOLDER_MISMATCH", "failReason": "예금주 불일치", "attempt": 0, "retryLimit": 3
                 }
               },
@@ -655,7 +655,7 @@ final class AdminSettlementDocsExamples {
     private static final String C_RAIL_RETRIED = """
               "rail": {
                 "status": "PAYOUT_SCHEDULED", "statusLabel": "지급 예정", "statusTone": "NEUTRAL",
-                "confirmedSalesAmount": 1280000, "brandPayoutAmount": 1100800, "creatorPayoutAmount": 123776,
+                "confirmedSalesAmount": 1280000, "brandPayoutAmount": 1094144, "creatorPayoutAmount": 123776,
                 "reviewDueAt": "2026-10-02T23:59:59", "deadlineAt": null,
                 "confirmedAt": "2026-10-03T00:00:00", "confirmReason": "AUTO", "confirmReasonLabel": "자동 확정",
                 "payoutDueDate": "2026-10-07", "payoutBasis": "자동 확정 10.03 + 3영업일", "paidAt": null, "blockReasons": [],
@@ -666,7 +666,7 @@ final class AdminSettlementDocsExamples {
 
     private static final String C_HISTORY_RETRIED = """
                 {"eventType": "PAYOUT_REQUESTED", "label": "지급 지시", "actorType": "SYSTEM", "actorLabel": "시스템",
-                 "detail": "브랜드 · 1,100,800원 지급 지시", "occurredAt": "2026-10-10T11:00:01"},
+                 "detail": "브랜드 · 1,094,144원 지급 지시", "occurredAt": "2026-10-10T11:00:01"},
                 {"eventType": "PAYOUT_RETRIED", "label": "재지급", "actorType": "ADMIN", "actorLabel": "김운영",
                  "detail": "브랜드 · 1회차 · 회원 정보 현재 계좌 · 확정 금액 그대로", "occurredAt": "2026-10-10T11:00:00"},
             """;
@@ -685,7 +685,7 @@ final class AdminSettlementDocsExamples {
                 {"eventType": "PAYOUT_REQUESTED", "label": "지급 지시", "actorType": "SYSTEM", "actorLabel": "시스템",
                  "detail": "인플루언서 · 123,776원 지급 지시", "occurredAt": "2026-10-07T10:00:05"},
                 {"eventType": "PAYOUT_REQUESTED", "label": "지급 지시", "actorType": "SYSTEM", "actorLabel": "시스템",
-                 "detail": "브랜드 · 1,100,800원 지급 지시", "occurredAt": "2026-10-07T10:00:05"},
+                 "detail": "브랜드 · 1,094,144원 지급 지시", "occurredAt": "2026-10-07T10:00:05"},
                 {"eventType": "TAX_INVOICE_REQUESTED", "label": "세금계산서 발행 요청", "actorType": "SYSTEM", "actorLabel": "시스템",
                  "detail": "수수료 세금계산서 발행 대기 · 기한 11.10", "occurredAt": "2026-10-03T00:00:00"},
                 {"eventType": "AUTO_CONFIRMED", "label": "자동 확정", "actorType": "SYSTEM", "actorLabel": "시스템",
@@ -717,10 +717,10 @@ final class AdminSettlementDocsExamples {
                 "brand": {
                   "grossOrderAmount": 5520000, "cancel": {"amount": 40000, "count": 1}, "return": {"amount": 0, "count": 0},
                   "deliveryException": {"amount": 0, "count": 0}, "confirmedSalesAmount": 5480000,
-                  "pgFee": {"rate": 0.0300, "amount": 164400}, "platformFee": {"rate": 0.0000, "amount": 0},
+                  "pgFee": {"rate": 0.0352, "amount": 192896}, "platformFee": {"rate": 0.0000, "amount": 0},
                   "originalRewardAmount": 548000, "rewardAmount": 548000, "rewardVat": {"rate": 0.1000, "amount": 54800},
                   "reshipFee": {"amount": 0, "count": 0}, "consumerDeliveryFee": 0,
-                  "payoutBeforeClawback": 4712800, "clawbackAmount": 0, "payoutAmount": 4712800
+                  "payoutBeforeClawback": 4684304, "clawbackAmount": 0, "payoutAmount": 4684304
                 },
                 "creator": {
                   "businessType": "BUSINESS", "rewardAmount": 548000, "clawbackAmount": 0, "withholding": null,
@@ -733,7 +733,7 @@ final class AdminSettlementDocsExamples {
               "payouts": {
                 "rows": [
                   {
-                    "payoutId": 73, "payee": "BRAND", "payeeLabel": "브랜드", "payeeName": "데일리랩", "amount": 4712800,
+                    "payoutId": 73, "payee": "BRAND", "payeeLabel": "브랜드", "payeeName": "데일리랩", "amount": 4684304,
                     "bankName": "국민은행", "accountNumber": "******-**-**7890", "accountHolder": "주식회사 데일리랩", "accountSource": "SNAPSHOT",
                     "status": "PAID", "statusLabel": "지급 완료", "statusTone": "SUCCESS", "dueDate": "2026-10-07",
                     "requestedAt": "2026-10-07T10:00:05", "paidAt": "2026-10-07T10:00:12", "failedAt": null, "failCode": null, "failReason": null,
@@ -767,14 +767,14 @@ final class AdminSettlementDocsExamples {
                     "requestedAt": null, "paidAt": null, "failedAt": null, "failCode": null, "failReason": null, "pgReference": null, "attempt": 0
                   }
                 ],
-                "pgFeeAmount": 164400,
+                "pgFeeAmount": 192896,
                 "check": {"total": 5480000, "inflowAmount": 5480000, "confirmedSalesAmount": 5480000, "withholdingAmount": 0, "balanced": true}
               },
               "unmask": {"allowed": true, "unmasked": false, "operatorName": null, "unmaskedAt": null, "expiresAt": null, "remainingSeconds": null},
               "taxDocuments": [
                 {
                   "documentId": 62, "type": "BRAND_TAX_INVOICE", "typeLabel": "수수료 세금계산서", "direction": "플랫폼 → 브랜드",
-                  "counterpartyName": "주식회사 데일리랩", "supplyAmount": 149454, "vatAmount": 14946, "totalAmount": 164400,
+                  "counterpartyName": "주식회사 데일리랩", "supplyAmount": 149454, "vatAmount": 14946, "totalAmount": 192896,
                   "status": "ISSUED", "statusLabel": "발행 완료", "approvalNumber": "20261008-********-****1234",
                   "issuedDate": "2026-10-08", "dueDate": "2026-11-10", "submittedAt": null, "verifiedAt": null,
                   "rejectReason": null, "rejectReasonLabel": null, "fileName": "세금계산서_STL-2609-005.pdf",
@@ -861,7 +861,7 @@ final class AdminSettlementDocsExamples {
     private static final String E_RAIL_BLOCKED = """
               "rail": {
                 "status": "PAYOUT_SCHEDULED", "statusLabel": "지급 예정", "statusTone": "NEUTRAL",
-                "confirmedSalesAmount": 5480000, "brandPayoutAmount": 4712800, "creatorPayoutAmount": 602800,
+                "confirmedSalesAmount": 5480000, "brandPayoutAmount": 4684304, "creatorPayoutAmount": 602800,
                 "reviewDueAt": "2026-10-02T23:59:59", "deadlineAt": null,
                 "confirmedAt": "2026-10-03T00:00:00", "confirmReason": "AUTO", "confirmReasonLabel": "자동 확정",
                 "payoutDueDate": "2026-10-07", "payoutBasis": "자동 확정 10.03 + 3영업일", "paidAt": null,
@@ -872,7 +872,7 @@ final class AdminSettlementDocsExamples {
     private static final String E_RAIL_RELEASED = """
               "rail": {
                 "status": "PAYOUT_SCHEDULED", "statusLabel": "지급 예정", "statusTone": "NEUTRAL",
-                "confirmedSalesAmount": 5480000, "brandPayoutAmount": 4712800, "creatorPayoutAmount": 602800,
+                "confirmedSalesAmount": 5480000, "brandPayoutAmount": 4684304, "creatorPayoutAmount": 602800,
                 "reviewDueAt": "2026-10-02T23:59:59", "deadlineAt": null,
                 "confirmedAt": "2026-10-03T00:00:00", "confirmReason": "AUTO", "confirmReasonLabel": "자동 확정",
                 "payoutDueDate": "2026-10-07", "payoutBasis": "자동 확정 10.03 + 3영업일", "paidAt": null,
@@ -904,9 +904,9 @@ final class AdminSettlementDocsExamples {
                 {"eventType": "BRAND_INVOICE_ISSUED", "label": "수수료 세금계산서 발행본 등록", "actorType": "ADMIN", "actorLabel": "김운영",
                  "detail": "수수료 세금계산서 발행본 등록 · 발행일 2026-10-08", "occurredAt": "2026-10-08T14:10:00"},
                 {"eventType": "PAYOUT_PAID", "label": "지급 완료", "actorType": "PG", "actorLabel": "PG",
-                 "detail": "브랜드 · 4,712,800원 · TRF-20261007-58209", "occurredAt": "2026-10-07T10:00:12"},
+                 "detail": "브랜드 · 4,684,304원 · TRF-20261007-58209", "occurredAt": "2026-10-07T10:00:12"},
                 {"eventType": "PAYOUT_REQUESTED", "label": "지급 지시", "actorType": "SYSTEM", "actorLabel": "시스템",
-                 "detail": "브랜드 · 4,712,800원 지급 지시", "occurredAt": "2026-10-07T10:00:05"},
+                 "detail": "브랜드 · 4,684,304원 지급 지시", "occurredAt": "2026-10-07T10:00:05"},
                 {"eventType": "TAX_INVOICE_REQUESTED", "label": "세금계산서 발행 요청", "actorType": "SYSTEM", "actorLabel": "시스템",
                  "detail": "수수료 세금계산서 발행 대기 · 기한 11.10 · 인플루언서 세금계산서 입력 대기", "occurredAt": "2026-10-03T00:00:00"},
                 {"eventType": "AUTO_CONFIRMED", "label": "자동 확정", "actorType": "SYSTEM", "actorLabel": "시스템",

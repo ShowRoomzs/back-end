@@ -97,7 +97,7 @@ class SettlementGenerationIntegrationTest extends SettlementTestSupport {
         long confirmedSales = 2L * CREAM_PRICE + SERUM_PRICE;
         long reward = 2L * (CREAM_PRICE * 12 / 100) + SERUM_PRICE * 10 / 100;   // 3,264 × 2 + 2,400
         long rewardVat = reward / 10;
-        long pgFee = confirmedSales * 3 / 100;
+        long pgFee = confirmedSales * 352 / 10_000;
         long withholding = reward * 3 / 100 + reward * 3 / 1000;
         assertThat(s.getConfirmedSalesAmount()).isEqualTo(confirmedSales);
         assertThat(s.getConsumerDeliveryFeeAmount()).isEqualTo(deliveryFees);

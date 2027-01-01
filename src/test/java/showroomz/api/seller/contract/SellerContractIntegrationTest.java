@@ -124,7 +124,7 @@ class SellerContractIntegrationTest extends IntegrationTestSupport {
         ContractUpdateRequest request = new ContractUpdateRequest(
                 0L, counterparty.getId(), "가을 앰플 신제품 공구",
                 null, null, null, null, null,
-                null, null, null, null,
+                null, null, null,
                 null, null, null, null, null,
                 List.of());
 
@@ -139,8 +139,7 @@ class SellerContractIntegrationTest extends IntegrationTestSupport {
                 // 원천징수는 상대 계정 정보에서 자동으로 따라온다(§25-5-6).
                 .andExpect(jsonPath("$.settlement.withholdingType").value("WITHHOLDING_3_3"))
                 .andExpect(jsonPath("$.settlement.platformFeeRate").value(2))
-                // PG 수수료율은 자문 회신 전이라 0이 아니라 null이어야 한다.
-                .andExpect(jsonPath("$.settlement.pgFeeRate").doesNotExist());
+                .andExpect(jsonPath("$.settlement.pgFeeRate").value(3.52));
     }
 
     @Test
@@ -191,20 +190,20 @@ class SellerContractIntegrationTest extends IntegrationTestSupport {
     }
 
     @Test
-    @DisplayName("예상 리워드는 저장하지 않고 1원 단위 버림으로 계산해 내린다")
-    void derivesUnitRewardByTruncation() throws Exception {
+    @DisplayName("1개당 리워드는 저장한 금액 그대로 내린다")
+    void returnsStoredUnitReward() throws Exception {
         long contractId = createDraft();
-        // 28,010 × 15.5% = 4,341.55 → 4,341원(버림)
+        // 금액 계약은 계산하지 않는다 — 4,340원으로 적었으면 4,340원이다.
         saveOk(contractId, fullRequest(0L)
                 .withItems(List.of(item(serum.getProductId(), 28_010, "15.5", 300))));
 
         mockMvc.perform(get(CONTRACTS + "/" + contractId).header(HttpHeaders.AUTHORIZATION, brandToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.items[0].unitReward").value(4341));
+                .andExpect(jsonPath("$.items[0].unitReward").value(4340));
     }
 
     @Test
-    @DisplayName("상품을 바꾼 행은 공구가·리워드율·최소 물량이 초기화된다")
+    @DisplayName("상품을 바꾼 행은 공구가·1개당 리워드·최소 물량이 초기화된다")
     void resetsNegotiatedValuesWhenProductChanges() throws Exception {
         long contractId = createDraft();
         String saved = saveOk(contractId, fullRequest(0L)
@@ -215,7 +214,7 @@ class SellerContractIntegrationTest extends IntegrationTestSupport {
 
         // 같은 행(contractItemId 유지)에서 상품만 바꾼다 — 값은 앞 상품 기준이라 살려두면 안 된다.
         ContractUpdateRequest.Item changed = new ContractUpdateRequest.Item(
-                itemId, cream.getProductId(), 28_000, new BigDecimal("15.0"), options(cream, 300));
+                itemId, cream.getProductId(), 28_000, options(cream, 300, 4_200));
 
         mockMvc.perform(put(CONTRACTS + "/" + contractId)
                         .header(HttpHeaders.AUTHORIZATION, brandToken)
@@ -225,7 +224,7 @@ class SellerContractIntegrationTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.items[0].productName").value("수분진정 크림 50ml"))
                 .andExpect(jsonPath("$.items[0].regularPrice").value(24_000))
                 .andExpect(jsonPath("$.items[0].groupBuyPrice").doesNotExist())
-                .andExpect(jsonPath("$.items[0].rewardRate").doesNotExist())
+                .andExpect(jsonPath("$.items[0].options[0].unitReward").doesNotExist())
                 .andExpect(jsonPath("$.items[0].minQuantity").doesNotExist())
                 // 옵션 행은 새 상품의 옵션으로 다시 만들어지되 수량은 비어 있다 — 앞 상품 옵션의 수량을 옮기지 않는다.
                 .andExpect(jsonPath("$.items[0].options.length()").value(1))
@@ -421,20 +420,21 @@ class SellerContractIntegrationTest extends IntegrationTestSupport {
         return new RequestBuilder(new ContractUpdateRequest(
                 version, counterparty.getId(), "가을 앰플 신제품 공구",
                 startAt, startAt.plusDays(9),
-                0, FixedFeeTrigger.POST_REGISTERED, false,
-                1, 1, 0, startAt.plusDays(12).toLocalDate(),
-                true, SecondaryUsePeriodType.FIXED, 12, false, null, 30, false, null, null, null, null,
+                0, null, false,
+                1, 1, 0,
+                true, SecondaryUsePeriodType.FIXED, 12, false, null, false, null, null, null, null,
                 List.of(), null));
     }
 
-    private ContractUpdateRequest.Item item(Long productId, int groupBuyPrice, String rewardRate, int minQuantity) {
+    private ContractUpdateRequest.Item item(Long productId, int groupBuyPrice, String rewardPercent, int minQuantity) {
         Product product = productRepository.findByProductId(productId).orElseThrow();
         return new ContractUpdateRequest.Item(
-                null, productId, groupBuyPrice, new BigDecimal(rewardRate), options(product, minQuantity));
+                null, productId, groupBuyPrice,
+                options(product, minQuantity, ContractOptions.unitReward(groupBuyPrice, rewardPercent)));
     }
 
-    private List<ContractUpdateRequest.Option> options(Product product, Integer minQuantity) {
-        return ContractOptions.request(ContractOptions.variantsOf(productVariantRepository, product), minQuantity);
+    private List<ContractUpdateRequest.Option> options(Product product, Integer minQuantity, Integer unitReward) {
+        return ContractOptions.request(ContractOptions.variantsOf(productVariantRepository, product), minQuantity, unitReward);
     }
 
     /** 레코드는 복사 생성자가 없어 항목만 갈아 끼우는 헬퍼를 둔다. */
@@ -445,9 +445,9 @@ class SellerContractIntegrationTest extends IntegrationTestSupport {
             return new RequestBuilder(new ContractUpdateRequest(
                     r.version(), r.creatorId(), r.title(), r.groupBuyStartAt(), r.groupBuyEndAt(),
                     r.fixedFeeAmount(), r.fixedFeeTrigger(), r.fixedFeeNoticeAgreed(),
-                    r.contentFeedCount(), r.contentReelsCount(), r.contentStoryCount(), r.contentDueDate(),
+                    r.contentFeedCount(), r.contentReelsCount(), r.contentStoryCount(),
                     r.secondaryUseAllowed(), r.secondaryUsePeriodType(), r.secondaryUseMonths(),
-                    r.brandPreReview(), r.note(), r.postRetentionDays(), r.sampleProvided(), r.sampleComposition(), r.sampleFeeType(), r.sampleFee(),
+                    r.brandPreReview(), r.note(), r.sampleProvided(), r.sampleComposition(), r.sampleFeeType(), r.sampleFee(),
                     r.secondaryUseScope(), items, r.proposalSendId()));
         }
     }

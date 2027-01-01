@@ -40,7 +40,6 @@ import showroomz.domain.groupbuy.type.GroupBuyStatus;
 import showroomz.domain.groupbuy.type.GroupBuyTone;
 import showroomz.global.config.properties.GroupBuyProperties;
 import showroomz.global.utils.BusinessCalendar;
-import showroomz.global.utils.RewardCalculator;
 import showroomz.global.utils.KstDates;
 
 import java.time.LocalDate;
@@ -92,7 +91,7 @@ public class CreatorGroupBuyDetailAssembler {
                 timeline(groupBuy, contract, now),
                 new Brand(groupBuy.getMarket().getId(), groupBuy.getMarket().getMarketName(), pairThreadId),
                 new ContractRef(contract.getId(), contract.getContractNumber(), contract.getConcludedAt(),
-                        contract.getContentDueDate(), groupBuy.concludedSignerName()),
+                        groupBuy.contentDueDate(), groupBuy.concludedSignerName()),
                 items(contract),
                 fixedFee(contract),
                 payout(groupBuy, contract, myReward, pairThreadId),
@@ -158,7 +157,7 @@ public class CreatorGroupBuyDetailAssembler {
                         item.getProductName(),
                         item.getGroupBuyPrice(),
                         item.getRewardRate(),
-                        RewardCalculator.calcUnitReward(item.getGroupBuyPrice(), item.getRewardRate()),
+                        item.unitReward(),
                         item.getOptions().stream()
                                 .map(option -> new ItemOption(option.getVariantId(), option.getVariantName(),
                                         option.salePrice(), option.unitReward()))

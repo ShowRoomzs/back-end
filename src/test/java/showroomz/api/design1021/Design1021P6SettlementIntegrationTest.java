@@ -85,7 +85,7 @@ class Design1021P6SettlementIntegrationTest extends SettlementTestSupport {
         Long refundTaskId = operatorRefund(cream, "POST_CONFIRM_DEFECT", CREAM_PRICE);
 
         List<SettlementClawback> rows = clawbackRepository.findByRefundTaskIdOrderByIdAsc(refundTaskId);
-        long brand = CREAM_PRICE - CREAM_PRICE * 3 / 100;   // 플랫폼 수수료 베타 0%
+        long brand = CREAM_PRICE - CREAM_PRICE * 352 / 10_000;   // 플랫폼 수수료 베타 0%
         assertThat(rows).extracting(SettlementClawback::getSide, SettlementClawback::getAmount)
                 .containsExactly(org.assertj.core.groups.Tuple.tuple(ClawbackSide.BRAND, brand));
     }

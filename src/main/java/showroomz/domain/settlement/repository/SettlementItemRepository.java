@@ -32,10 +32,20 @@ public interface SettlementItemRepository extends JpaRepository<SettlementItem, 
 
     List<SettlementItem> findBySettlementIdIn(Collection<Long> settlementIds);
 
-    /** 정산별 리워드율 — [settlementId, rate, productName]. 목록 「리워드율」 열(상품별로 다르면 「상품별」). */
+    /** 정산별 리워드율(%로 서명한 계약만) — [settlementId, rate, productName]. 목록 「리워드율」 열(상품별로 다르면 「상품별」). */
     @Query("SELECT DISTINCT i.settlementId, i.rewardRate, i.productName FROM SettlementItem i "
-            + "WHERE i.settlementId IN :settlementIds")
+            + "WHERE i.settlementId IN :settlementIds AND i.rewardRate IS NOT NULL")
     List<Object[]> findRewardRates(@Param("settlementIds") Collection<Long> settlementIds);
+
+    /**
+     * 1개당 금액으로 적은 계약의 옵션별 리워드(71 계획 3-8) — [상품명, 옵션명, 1개당 리워드, 반영 수량 합]. 명세에 처음 나온 순서.
+     * %로 서명한 계약이면 빈 목록이다.
+     */
+    @Query("SELECT i.productName, i.optionName, i.unitReward, SUM(i.settledQuantity) FROM SettlementItem i "
+            + "WHERE i.settlementId = :settlementId AND i.rewardRate IS NULL "
+            + "GROUP BY i.productId, i.productName, i.optionName, i.unitReward "
+            + "HAVING SUM(i.settledQuantity) > 0 ORDER BY MIN(i.id) ASC")
+    List<Object[]> findUnitRewards(@Param("settlementId") Long settlementId);
 
     /** 명세 합계 — [결제금 합, 정산 반영액 합, 항목 리워드 합, 하위주문 수]. 07b 명세 tfoot · 개요 「주문 n건」. */
     @Query("SELECT COALESCE(SUM(i.paidAmount), 0), COALESCE(SUM(i.settledAmount), 0), COALESCE(SUM(i.rewardAmount), 0), "

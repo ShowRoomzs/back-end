@@ -16,7 +16,7 @@ public class ProposalProperties {
      */
     private boolean contactAcceptEnabled = true;
     /** 연락처 화면의 동의 글 판 번호 — 받은 연락처와 함께 남긴다. */
-    private String contactConsentVersion = "v1.0";
+    private String contactConsentVersion = "v1.1";
     private VisitorCookie visitorCookie = new VisitorCookie();
     private RateLimit rateLimit = new RateLimit();
 

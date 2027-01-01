@@ -24,8 +24,8 @@ final class SellerSettlementDocsExamples {
                   "settlementId": 29, "settlementNumber": "STL-2610-002", "groupBuyId": 55, "groupBuyTitle": "가을 립 틴트 공구",
                   "influencer": {"creatorId": 31, "showroomName": "민지의 뷰티룸"},
                   "periodStartAt": "2026-09-15T00:00:00", "periodEndAt": "2026-09-21T23:59:59",
-                  "confirmedSalesAmount": 1960000, "feeAmount": 58800, "rewardAmount": 294000, "rewardVatAmount": 29400,
-                  "brandPayoutAmount": 1577800,
+                  "confirmedSalesAmount": 1960000, "feeAmount": 68992, "rewardAmount": 294000, "rewardVatAmount": 29400,
+                  "brandPayoutAmount": 1567608,
                   "status": "ADJUSTING", "statusLabel": "조정 협의", "statusTone": "WARNING",
                   "schedule": {"kind": "NONE", "date": null}
                 },
@@ -33,8 +33,8 @@ final class SellerSettlementDocsExamples {
                   "settlementId": 26, "settlementNumber": "STL-2609-006", "groupBuyId": 41, "groupBuyTitle": "여름 수분 세럼 공구",
                   "influencer": {"creatorId": 7, "showroomName": "소연 쇼룸"},
                   "periodStartAt": "2026-09-01T00:00:00", "periodEndAt": "2026-09-07T23:59:59",
-                  "confirmedSalesAmount": 5480000, "feeAmount": 164400, "rewardAmount": 548000, "rewardVatAmount": 54800,
-                  "brandPayoutAmount": 4712800,
+                  "confirmedSalesAmount": 5480000, "feeAmount": 192896, "rewardAmount": 548000, "rewardVatAmount": 54800,
+                  "brandPayoutAmount": 4684304,
                   "status": "PAYOUT_SCHEDULED", "statusLabel": "지급 예정", "statusTone": "NEUTRAL",
                   "schedule": {"kind": "PAYOUT_DUE", "date": "2026-10-12"}
                 },
@@ -42,8 +42,8 @@ final class SellerSettlementDocsExamples {
                   "settlementId": 25, "settlementNumber": "STL-2609-005", "groupBuyId": 39, "groupBuyTitle": "가을 쿠션 팩트 공구",
                   "influencer": {"creatorId": 27, "showroomName": "지우 스타일"},
                   "periodStartAt": "2026-09-08T00:00:00", "periodEndAt": "2026-09-14T23:59:59",
-                  "confirmedSalesAmount": 5480000, "feeAmount": 164400, "rewardAmount": 548000, "rewardVatAmount": 54800,
-                  "brandPayoutAmount": 4712800,
+                  "confirmedSalesAmount": 5480000, "feeAmount": 192896, "rewardAmount": 548000, "rewardVatAmount": 54800,
+                  "brandPayoutAmount": 4684304,
                   "status": "PAYOUT_SCHEDULED", "statusLabel": "지급 예정", "statusTone": "NEUTRAL",
                   "schedule": {"kind": "PAID", "date": "2026-10-07"}
                 }
@@ -55,7 +55,7 @@ final class SellerSettlementDocsExamples {
     static final String SUMMARY = """
             {
               "paid": {"amount": 10812600, "count": 4},
-              "scheduled": {"amount": 4712800, "count": 1},
+              "scheduled": {"amount": 4684304, "count": 1},
               "nextPayoutDate": "2026-10-12",
               "scheduledHasClawback": false,
               "reviewingCount": 0,
@@ -129,13 +129,13 @@ final class SellerSettlementDocsExamples {
               "breakdown": {
                 "grossOrderAmount": 5600000, "cancel": {"amount": 72000, "count": 2}, "return": {"amount": 24000, "count": 1},
                 "deliveryException": {"amount": 24000, "count": 1}, "confirmedSalesAmount": 5480000,
-                "pgFee": {"rate": 0.0300, "amount": 164400}, "platformFee": {"rate": 0.0000, "amount": 0, "normalRate": 0.0200},
+                "pgFee": {"rate": 0.0352, "amount": 192896}, "platformFee": {"rate": 0.0000, "amount": 0, "normalRate": 0.0200},
                 "originalRewardAmount": 548000, "rewardAmount": 548000, "rewardVat": {"rate": 0.1000, "amount": 54800},
                 "reshipFee": {"amount": 0, "count": 0}, "consumerDeliveryFee": 0,
-                "brandPayoutBeforeClawback": 4712800, "clawbacks": [], "brandClawbackAmount": 0, "brandPayoutAmount": 4712800
+                "brandPayoutBeforeClawback": 4684304, "clawbacks": [], "brandClawbackAmount": 0, "brandPayoutAmount": 4684304
               },
               "payouts": [
-                {"payee": "BRAND", "label": "우리", "amount": 4712800, "note": null,
+                {"payee": "BRAND", "label": "우리", "amount": 4684304, "note": null,
                  "status": "SCHEDULED", "statusLabel": "지급 예정", "dueDate": "2026-10-12", "paidAt": null},
                 {"payee": "CREATOR", "label": "소연 쇼룸", "amount": 535944, "note": "리워드 548,000 − 원천징수 12,056(2.2%)",
                  "status": "SCHEDULED", "statusLabel": "지급 예정", "dueDate": "2026-10-12", "paidAt": null},
@@ -149,7 +149,7 @@ final class SellerSettlementDocsExamples {
               "taxDocuments": [
                 {
                   "documentId": 64, "type": "BRAND_TAX_INVOICE", "typeLabel": "수수료 세금계산서",
-                  "supplyAmount": 149454, "vatAmount": 14946, "totalAmount": 164400,
+                  "supplyAmount": 149454, "vatAmount": 14946, "totalAmount": 192896,
                   "status": "PENDING_ISSUE", "statusLabel": "발행 대기 · 운영팀이 11.10까지 발행합니다",
                   "dueDate": "2026-11-10", "issuedDate": null, "approvalNumber": null, "downloadable": false
                 }
@@ -194,10 +194,10 @@ final class SellerSettlementDocsExamples {
               "breakdown": {
                 "grossOrderAmount": 2040000, "cancel": {"amount": 52000, "count": 2}, "return": {"amount": 28000, "count": 1},
                 "deliveryException": {"amount": 0, "count": 0}, "confirmedSalesAmount": 1960000,
-                "pgFee": {"rate": 0.0300, "amount": 58800}, "platformFee": {"rate": 0.0000, "amount": 0, "normalRate": 0.0200},
+                "pgFee": {"rate": 0.0352, "amount": 68992}, "platformFee": {"rate": 0.0000, "amount": 0, "normalRate": 0.0200},
                 "originalRewardAmount": 294000, "rewardAmount": 294000, "rewardVat": {"rate": 0.1000, "amount": 29400},
                 "reshipFee": {"amount": 0, "count": 0}, "consumerDeliveryFee": 0,
-                "brandPayoutBeforeClawback": 1577800, "clawbacks": [], "brandClawbackAmount": 0, "brandPayoutAmount": 1577800
+                "brandPayoutBeforeClawback": 1567608, "clawbacks": [], "brandClawbackAmount": 0, "brandPayoutAmount": 1567608
               },
               "payouts": null,
               "payment": null,
@@ -252,7 +252,7 @@ final class SellerSettlementDocsExamples {
               "settlementId": 29, "settlementNumber": "STL-2610-002", "canRequest": true, "cannotRequestReason": null,
               "reviewEndsAt": "2026-10-06T23:59:59", "originalRewardAmount": 294000, "maxRewardAmount": 1728360,
               "input": null, "preview": null,
-              "original": {"rewardAmount": 294000, "rewardVatAmount": 29400, "withholdingAmount": 0, "creatorNetAmount": 323400, "brandPayoutAmount": 1577800},
+              "original": {"rewardAmount": 294000, "rewardVatAmount": 29400, "withholdingAmount": 0, "creatorNetAmount": 323400, "brandPayoutAmount": 1567608},
               "inRange": null
             }
             """;
@@ -263,7 +263,7 @@ final class SellerSettlementDocsExamples {
               "reviewEndsAt": "2026-10-06T23:59:59", "originalRewardAmount": 294000, "maxRewardAmount": 1728360,
               "input": {"rewardAmount": 270000},
               "preview": {"rewardAmount": 270000, "rewardVatAmount": 27000, "withholdingAmount": 0, "creatorNetAmount": 297000, "brandPayoutAmount": 1604200},
-              "original": {"rewardAmount": 294000, "rewardVatAmount": 29400, "withholdingAmount": 0, "creatorNetAmount": 323400, "brandPayoutAmount": 1577800},
+              "original": {"rewardAmount": 294000, "rewardVatAmount": 29400, "withholdingAmount": 0, "creatorNetAmount": 323400, "brandPayoutAmount": 1567608},
               "inRange": true
             }
             """;
@@ -274,7 +274,7 @@ final class SellerSettlementDocsExamples {
               "reviewEndsAt": "2026-10-06T23:59:59", "originalRewardAmount": 294000, "maxRewardAmount": 1728360,
               "input": {"rewardAmount": 1800000},
               "preview": null,
-              "original": {"rewardAmount": 294000, "rewardVatAmount": 29400, "withholdingAmount": 0, "creatorNetAmount": 323400, "brandPayoutAmount": 1577800},
+              "original": {"rewardAmount": 294000, "rewardVatAmount": 29400, "withholdingAmount": 0, "creatorNetAmount": 323400, "brandPayoutAmount": 1567608},
               "inRange": false
             }
             """;
@@ -284,7 +284,7 @@ final class SellerSettlementDocsExamples {
               "settlementId": 26, "settlementNumber": "STL-2609-006", "canRequest": false, "cannotRequestReason": "REVIEW_CLOSED",
               "reviewEndsAt": "2026-10-05T23:59:59", "originalRewardAmount": 548000, "maxRewardAmount": 4832360,
               "input": null, "preview": null,
-              "original": {"rewardAmount": 548000, "rewardVatAmount": 54800, "withholdingAmount": 18084, "creatorNetAmount": 529916, "brandPayoutAmount": 4712800},
+              "original": {"rewardAmount": 548000, "rewardVatAmount": 54800, "withholdingAmount": 18084, "creatorNetAmount": 529916, "brandPayoutAmount": 4684304},
               "inRange": null
             }
             """;

@@ -144,7 +144,7 @@ final class CreatorGroupBuyDocsExamples {
                 {"productId": 102, "productName": "글로우 수분 크림 60ml", "groupBuyPrice": 32000, "myRewardRate": 12.5, "unitReward": 4000,
                   "options": [{"variantId": 311, "variantName": null, "salePrice": 32000}]}
               ],
-              "fixedFee": {"amount": 300000, "trigger": "POST_REGISTERED", "triggerLabel": "공구 게시물 등록 후", "displayText": "고정 지급비 300,000원 · 지급 시점: 공구 게시물 등록 후 · 브랜드 직접 지급"},
+              "fixedFee": {"amount": 300000, "trigger": "POST_REGISTERED", "triggerLabel": "공구 게시물 등록 후", "displayText": "원고료(고정 지급) 300,000원 · 지급 시점: 공구 게시물 등록 후 · 브랜드 직접 지급"},
             """;
 
     private static final String PAYOUT_OPEN = """

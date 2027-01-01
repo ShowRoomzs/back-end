@@ -282,8 +282,8 @@ settlement:
   payout-hour: 10                                   # 지급 배치 — 영업일 N시(KST)
   payout-cutoff-hour: 14                            # 마감 전 틱 — 영업일 N시(KST) · 이니시스 수정 마감(15시) 전 수렴 · 잔액 재검사(60 D-2′)
   payout-retry-limit: 3                             # 재지급 상한(M3)
-  pg-fee-rate: 0.03                                 # PG 수수료 [자문대기-PG]
-  pg-fee-rate-provisional: ${SETTLEMENT_PG_FEE_RATE_PROVISIONAL:true}  # 요율 잠정 표시 — 이니시스 계약 요율로 바꾸면 false
+  pg-fee-rate: 0.0352                               # 결제 수수료 3.52%(부가세 포함) — 2026-12-31 확정(AK-103). 이미 만든 정산은 저장된 요율을 쓴다
+  pg-fee-rate-provisional: ${SETTLEMENT_PG_FEE_RATE_PROVISIONAL:false}  # 요율 잠정 표시 — 확정되어 false
   platform-fee-rate: 0.00                           # 플랫폼 수수료 — 베타 0
   platform-fee-normal-rate: 0.02                    # 정상 요율(표시용)
   reward-vat-rate: 0.10
@@ -363,7 +363,7 @@ proposal:
   contact-accept-enabled: ${PROPOSAL_CONTACT_ACCEPT_ENABLED:true}
   # 받은 연락처 6개월 뒤 삭제(매일 04:20) — 연락처 받기를 꺼도 켜 둔다
   contact-purge-scheduler-enabled: ${PROPOSAL_CONTACT_PURGE_SCHEDULER_ENABLED:true}
-  contact-consent-version: v1.0
+  contact-consent-version: v1.1
   # 제안 링크를 연 브라우저를 구분하는 쿠키 — 스튜디오와 API 가 다른 사이트인 개발 환경은 None
   visitor-cookie:
     name: showroomz_pv

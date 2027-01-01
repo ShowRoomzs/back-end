@@ -26,7 +26,6 @@ import showroomz.domain.contract.type.WithholdingType;
 import showroomz.domain.message.entity.MessageThread;
 import showroomz.domain.message.repository.MessageThreadRepository;
 import showroomz.domain.message.type.ThreadKind;
-import showroomz.global.utils.RewardCalculator;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -53,6 +52,8 @@ public class CreatorContractDetailAssembler {
     private final MessageThreadRepository messageThreadRepository;
     private final ContractDocumentStorage contractDocumentStorage;
     private final showroomz.global.config.properties.ContractProperties contractProperties;
+    private final showroomz.domain.contract.service.FixedFeeDueReader fixedFeeDueReader;
+    private final showroomz.domain.groupbuy.repository.GroupBuyRepository groupBuyRepository;
     private final showroomz.domain.contract.repository.ContractTerminationRequestRepository terminationRequestRepository;
     private final showroomz.api.seller.contract.service.ContractDetailAssembler partnerAssembler;
     private final showroomz.domain.settlement.service.WithholdingRateSchedule withholdingRates;
@@ -172,7 +173,7 @@ public class CreatorContractDetailAssembler {
 
         List<CreatorContractDetailResponse.Payout.RewardRate> rewardRates = contract.getItems().stream()
                 .map(item -> new CreatorContractDetailResponse.Payout.RewardRate(
-                        item.getProductName(), item.getRewardRate()))
+                        item.getProductName(), item.getRewardRate(), item.unitReward()))
                 .toList();
 
         return new CreatorContractDetailResponse.Payout(
@@ -223,7 +224,7 @@ public class CreatorContractDetailAssembler {
                 item.getGroupBuyPrice(),
                 item.getRewardRate(),
                 // 파트너와 같은 공유 유틸을 호출한다 — 자체 계산을 두지 않는다(설계서 미결 #8 확정).
-                RewardCalculator.calcUnitReward(item.getGroupBuyPrice(), item.getRewardRate()),
+                item.unitReward(),
                 item.getMinQuantity(),
                 item.getOptions().stream().map(this::toOption).toList());
     }
@@ -241,12 +242,15 @@ public class CreatorContractDetailAssembler {
 
     /** 고정 지급비(설계서 4-4) — 플랫폼은 직접 지급을 기록하지 않아 지급 여부를 내리지 않는다(수정요청 J-6). */
     private CreatorContractDetailResponse.FixedFee fixedFee(Contract contract) {
+        var dates = fixedFeeDueReader.datesOf(contract);
         return new CreatorContractDetailResponse.FixedFee(
                 contract.getFixedFeeAmount(),
                 contract.getFixedFeeTrigger(),
                 contract.getFixedFeeTrigger() == null ? null : contract.getFixedFeeTrigger().getLabel(),
                 contract.getFixedFeeTrigger() == null ? null : contract.getFixedFeeTrigger().getDescription(),
-                contractProperties.getFixedFeePaymentBusinessDays());
+                contractProperties.getFixedFeePaymentBusinessDays(),
+                dates.baseDate(),
+                dates.dueDate());
     }
 
     /**
@@ -258,7 +262,7 @@ public class CreatorContractDetailAssembler {
 
         return new CreatorContractDetailResponse.Settlement(
                 PLATFORM_FEE_RATE,
-                // 자문 회신 전이라 null이다. 0으로 내리면 「수수료가 없다」는 뜻이 되어버린다.
+                // 결제 수수료는 브랜드가 부담한다 — 스튜디오에는 내리지 않는다.
                 null,
                 withholdingType,
                 withholdingLabel(withholdingType),
@@ -269,7 +273,7 @@ public class CreatorContractDetailAssembler {
 
     /** 리워드 지급자(2026-10-07 확정) — SHOWROOMZ 가 PG 분배로 지급한다. */
     private static final String REWARD_PAYER = "SHOWROOMZ";
-    private static final String FIXED_FEE_NOTE = "고정 지급비는 브랜드가 직접 지급해요 · 정산에 포함되지 않아요";
+    private static final String FIXED_FEE_NOTE = "원고료(고정 지급)는 브랜드가 직접 지급해요 · 정산에 포함되지 않아요";
     private static final long PREVIEW_GROSS = 100_000;
 
     /**
@@ -318,9 +322,12 @@ public class CreatorContractDetailAssembler {
     }
 
     private CreatorContractDetailResponse.GroupBuy groupBuy(Contract contract) {
+        var status = contract.getGroupBuyId() == null ? null
+                : groupBuyRepository.findById(contract.getGroupBuyId()).map(g -> g.getStatus()).orElse(null);
         return new CreatorContractDetailResponse.GroupBuy(
                 contract.getGroupBuyId(),
-                contract.getStatus() == ContractStatus.CONCLUDED && contract.getGroupBuyId() == null);
+                contract.getStatus() == ContractStatus.CONCLUDED && contract.getGroupBuyId() == null,
+                status, status == null ? null : status.getLabel(), status == null ? null : status.getTone());
     }
 
     /** 체결 전에는 계약서 생성본, 체결완료에서는 체결 문서 2종({@link PartyContractDocuments}). */

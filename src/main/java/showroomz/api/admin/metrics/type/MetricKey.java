@@ -22,7 +22,7 @@ public enum MetricKey {
     MIN_QUANTITY_RATE(Group.GROUP_BUY, "최소 물량 달성률", ValueType.RATE, "%", BetterWhen.UP, false, false,
             "기간 중 종료된 공구만 · 취소 수량은 뺌"),
     BRAND_ROI(Group.GROUP_BUY, "브랜드 ROI", ValueType.RATIO, "배", BetterWhen.UP, false, false,
-            "거래액 ÷ (리워드 + 고정 지급비) · 기간 중 종료된 공구의 가운데 값"),
+            "거래액 ÷ (리워드 + 원고료(고정 지급)) · 기간 중 종료된 공구의 가운데 값"),
     // 브랜드 · 인플루언서
     ACTIVE_CREATORS(Group.PARTNER, "판매한 인플루언서", ValueType.COUNT, "명", BetterWhen.UP, false, false,
             "기간 중 결제가 1건 이상 있는 공구 기준"),

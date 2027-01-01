@@ -37,7 +37,7 @@ public record GroupBuyDetailResponse(
         @Schema(description = "상대 인플루언서 — 항상") Counterparty counterparty,
         @Schema(description = "원본 계약 — 항상") ContractRef contract,
         @Schema(description = "공구 상품 = 계약 상품 전부 — 항상") List<Item> items,
-        @Schema(description = "고정 지급비 — 항상(값이 없으면 내부 필드가 null)") FixedFee fixedFee,
+        @Schema(description = "원고료(고정 지급) — 항상(값이 없으면 내부 필드가 null)") FixedFee fixedFee,
         @Schema(description = "인플루언서 콘텐츠 의무 — 항상") ContentDuty contentDuty,
         @Schema(description = "준비 게이트 3개 — PREPARING·READY에서만", nullable = true) Readiness readiness,
         @Schema(description = "공구 게시물 — 항상(미작성이면 status만 NOT_WRITTEN이고 나머지 null)") Post post,
@@ -145,19 +145,19 @@ public record GroupBuyDetailResponse(
             @Schema(description = "옵션명(계약 스냅샷)", example = "2개 세트", nullable = true) String variantName,
             @Schema(description = "옵션 판매가(원) = 공구가 + 옵션가", example = "50000", nullable = true) Integer salePrice,
             @Schema(description = "옵션별 최소 준비 물량(개)", example = "100") Integer minQuantity,
-            @Schema(description = "옵션 개당 리워드(원) = ⌊옵션 판매가 × 리워드율 ÷ 100⌋ — 정산(주문 단가 × 리워드율) · 계약서 PDF와 같은 계산. 옵션가가 있으면 상품 개당 리워드와 다르다", example = "7500", nullable = true) Long unitReward
+            @Schema(description = "옵션 개당 리워드(원) = 계약에 적은 금액(%로 서명한 계약은 ⌊옵션 판매가 × 리워드율 ÷ 100⌋) — 정산(주문 단가 × 리워드율) · 계약서 PDF와 같은 계산. 옵션가가 있으면 상품 개당 리워드와 다르다", example = "7500", nullable = true) Long unitReward
     ) {
     }
 
     public record FixedFee(
-            @Schema(description = "고정 지급비(원) — 없으면 null", example = "300000", nullable = true) Integer amount,
+            @Schema(description = "원고료(고정 지급)(원) — 없으면 null", example = "300000", nullable = true) Integer amount,
             @Schema(description = "지급 시점 — POST_REGISTERED(공구 게시물 등록 후) · GROUP_BUY_ENDED(공구 종료 후) · "
                     + "SETTLEMENT_COMPLETED(정산 완료 후)", nullable = true)
             FixedFeeTrigger trigger,
             @Schema(description = "지급 시점 문구", example = "공구 게시물 등록 후", nullable = true) String triggerLabel,
-            @Schema(description = "3서피스 문자 단위 동일 표준 표기 — 서버가 짓는다(§29-9). 고정 지급비가 없으면 null. "
+            @Schema(description = "3서피스 문자 단위 동일 표준 표기 — 서버가 짓는다(§29-9). 원고료(고정 지급)가 없으면 null. "
                     + "지급 여부(paidAt)는 싣지 않는다 — 공구 화면은 지급 배지를 두지 않는다",
-                    example = "고정 지급비 300,000원 · 지급 시점: 공구 게시물 등록 후 · 브랜드 직접 지급", nullable = true)
+                    example = "원고료(고정 지급) 300,000원 · 지급 시점: 공구 게시물 등록 후 · 브랜드 직접 지급", nullable = true)
             String displayText
     ) {
     }
@@ -223,7 +223,7 @@ public record GroupBuyDetailResponse(
             @Schema(description = "LIVE(실시간 · 판매 중/중단 예정) · SETTLED(정산 확정 실적) · AT_SUSPENSION(중단 시점 실적)") SalesBasis basis,
             @Schema(description = "주문 건수(취소·반품 반영)") int orderCount,
             @Schema(description = "판매 금액(원)") long amount,
-            @Schema(description = "예상 리워드 합계(원) — Σ ⌊주문 단가(공구가 + 옵션가) × 리워드율⌋ × 수량. 정산과 같은 계산") long rewardAmount,
+            @Schema(description = "예상 리워드 합계(원) — Σ 1개당 리워드 × 수량. 정산과 같은 계산") long rewardAmount,
             @Schema(description = "상품별 판매 수량") List<ItemQuantity> itemQuantities
     ) {
     }

@@ -136,7 +136,7 @@ public record AdminGroupBuyDetailResponse(
             @Schema(nullable = true) String variantName,
             @Schema(description = "옵션 판매가 = 공구가 + 옵션가", nullable = true) Integer salePrice,
             @Schema(description = "옵션별 최소 준비 물량") Integer minQuantity,
-            @Schema(description = "옵션 개당 리워드(원) = ⌊옵션 판매가 × 리워드율 ÷ 100⌋ — 정산(주문 단가 × 리워드율) · 계약서 PDF와 같은 계산. 옵션가가 있으면 상품 개당 리워드와 다르다", nullable = true) Long unitReward
+            @Schema(description = "옵션 개당 리워드(원) = 계약에 적은 금액(%로 서명한 계약은 ⌊옵션 판매가 × 리워드율 ÷ 100⌋) — 정산(주문 단가 × 리워드율) · 계약서 PDF와 같은 계산. 옵션가가 있으면 상품 개당 리워드와 다르다", nullable = true) Long unitReward
     ) {
     }
 
@@ -479,7 +479,8 @@ public record AdminGroupBuyDetailResponse(
     /** 리워드는 확정 대기 — 잠정 금액을 쓰지 않는다(§32-6). {@code rewardAmount}는 항상 null. */
     public record Preview(
             @Schema(description = "취소·반품 반영 매출 — 판매 포트가 비면 null", nullable = true) Long provisionalSalesAmount,
-            List<BigDecimal> rewardRates,
+            @Schema(description = "리워드율(%) — %로 서명한 계약만. 1개당 금액으로 적은 계약은 []") List<BigDecimal> rewardRates,
+            @Schema(description = "1개당 리워드(원) — 1개당 금액으로 적은 계약만. 작은 순 · 중복 없음. %로 서명한 계약은 []") List<Long> unitRewards,
             @Schema(nullable = true) Long rewardAmount
     ) {
     }

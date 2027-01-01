@@ -89,7 +89,7 @@ public class ContractNotifier {
         publisher.publish(NotificationCommand.toSeller(contract.getMarket().getId(), NotificationType.CONTRACT_DRAFT_SUBMITTED)
                 .actorType(NotificationActorType.CREATOR).actorName(creator)
                 .title(KoreanJosa.iGa(creator) + " 콘텐츠 초안을 보냈어요").emphasis(creator)
-                .body(titleOf(contract) + " · 3영업일 안에 회신해 주세요")
+                .body(titleOf(contract) + " · 3영업일 내에 회신해 주세요")
                 .targetType(threadId == null ? NotificationTargetType.CONTRACT : NotificationTargetType.THREAD)
                 .targetId(threadId == null ? contract.getId() : threadId)
                 .targetSub(threadId == null ? null : String.valueOf(threadMessageId))

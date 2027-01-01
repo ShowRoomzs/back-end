@@ -19,10 +19,14 @@ import showroomz.domain.contract.entity.ContractClauseVersion;
 import showroomz.domain.contract.entity.ContractDocument;
 import showroomz.domain.contract.repository.ContractItemRepository;
 import showroomz.domain.contract.repository.ContractRepository;
+import showroomz.domain.contract.repository.ContractTerminationRequestRepository;
+import showroomz.domain.contract.service.FixedFeeDueReader;
 import showroomz.domain.contract.type.ContractDocumentType;
 import showroomz.domain.contract.type.ContractStatus;
 import showroomz.domain.contract.type.CreatorContractSortType;
 import showroomz.domain.contract.type.CreatorContractTab;
+import showroomz.domain.groupbuy.repository.GroupBuyRepository;
+import showroomz.domain.groupbuy.type.GroupBuyStatus;
 import showroomz.domain.member.creator.entity.Creator;
 import showroomz.global.dto.PageResponse;
 import showroomz.global.dto.PagingRequest;
@@ -34,6 +38,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * 쇼룸 스튜디오 계약 조회(§27).
@@ -54,6 +59,9 @@ public class CreatorContractQueryService {
     private final ContractRepository contractRepository;
     private final ContractItemRepository contractItemRepository;
     private final CreatorContractDetailAssembler detailAssembler;
+    private final ContractTerminationRequestRepository terminationRequestRepository;
+    private final FixedFeeDueReader fixedFeeDueReader;
+    private final GroupBuyRepository groupBuyRepository;
     private final CreatorContractViewRecorder viewRecorder;
     private final ContractDocumentStorage contractDocumentStorage;
 
@@ -78,12 +86,27 @@ public class CreatorContractQueryService {
         // 경계에 걸친 두 행이 서로 다른 기준을 보게 되므로 한 번만 읽어 넘긴다.
         LocalDateTime now = LocalDateTime.now();
         Map<Long, Long> itemCounts = countItems(page.getContent());
-        List<CreatorContractListItem> content = page.getContent().stream()
+        List<Contract> contracts = page.getContent();
+        var terminating = terminationRequestRepository.findPendingByContractIds(contracts.stream().map(Contract::getId).toList()).keySet();
+        Map<Long, LocalDateTime> fixedFeeDue = fixedFeeDueReader.dueAt(contracts.stream().filter(Contract::isObligationAlive).toList());
+        Map<Long, GroupBuyStatus> groupBuyStatuses = groupBuyStatuses(contracts);
+        List<CreatorContractListItem> content = contracts.stream()
                 .map(contract -> CreatorContractListItem.of(
-                        contract, itemCounts.getOrDefault(contract.getId(), 0L), now))
+                        contract, itemCounts.getOrDefault(contract.getId(), 0L), terminating.contains(contract.getId()),
+                        fixedFeeDue.get(contract.getId()),
+                        contract.getGroupBuyId() == null ? null : groupBuyStatuses.get(contract.getGroupBuyId()), now))
                 .toList();
 
         return PageResponse.of(new PageImpl<>(content, pageable, page.getTotalElements()));
+    }
+
+    private Map<Long, GroupBuyStatus> groupBuyStatuses(List<Contract> contracts) {
+        List<Long> ids = contracts.stream().map(Contract::getGroupBuyId).filter(Objects::nonNull).toList();
+        Map<Long, GroupBuyStatus> statuses = new HashMap<>();
+        if (!ids.isEmpty()) {
+            groupBuyRepository.findAllById(ids).forEach(g -> statuses.put(g.getId(), g.getStatus()));
+        }
+        return statuses;
     }
 
     /** 행마다 items를 지연 로딩하면 20건 목록이 21번 쿼리된다 — 한 번에 묶어 센다. */

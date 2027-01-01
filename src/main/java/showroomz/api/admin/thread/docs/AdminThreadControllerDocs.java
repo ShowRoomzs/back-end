@@ -698,7 +698,7 @@ public interface AdminThreadControllerDocs {
             | 어디서 | 사유 |
             |---|---|
             | 이슈 | `AMOUNT_CHECK` 금액 사실 확인 · `INQUIRY_SUPPORT` 문의 응대 · `FRAUD_INVESTIGATION` 부정 거래 조사 · `AUTHORITY_COOPERATION` 수사기관 협조 |
-            | 스레드 | `TERMINATION_CHECK` 계약 해지 · 공구 중단 확인 · `FIXED_FEE_CHECK` 고정 지급비 확인 · `SANCTION_APPEAL_CHECK` 정지 이의 신청 확인 · `FRAUD_INVESTIGATION` · `AUTHORITY_COOPERATION` |
+            | 스레드 | `TERMINATION_CHECK` 계약 해지 · 공구 중단 확인 · `FIXED_FEE_CHECK` 원고료(고정 지급) 확인 · `SANCTION_APPEAL_CHECK` 정지 이의 신청 확인 · `FRAUD_INVESTIGATION` · `AUTHORITY_COOPERATION` |
 
             기록(누가 · 언제 · 어느 스레드 · 사유 · IP)은 2년 이상 보관합니다.
             """)

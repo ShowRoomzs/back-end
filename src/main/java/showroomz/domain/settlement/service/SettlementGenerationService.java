@@ -6,8 +6,8 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-import showroomz.domain.contract.entity.ContractItem;
 import showroomz.domain.contract.repository.ContractItemRepository;
+import showroomz.domain.contract.service.ContractUnitRewards;
 import showroomz.domain.groupbuy.entity.GroupBuy;
 import showroomz.domain.groupbuy.repository.GroupBuyRepository;
 import showroomz.domain.groupbuy.service.GroupBuyCommandService;
@@ -295,13 +295,8 @@ public class SettlementGenerationService {
 
     private Collect collect(GroupBuy groupBuy, List<SettlementSourceRow> rows) {
         Long groupBuyId = groupBuy.getId();
-        Map<Long, BigDecimal> rewardRates = new HashMap<>();
-        for (ContractItem item : contractItemRepository.findWithProductByContractIds(
-                List.of(groupBuy.getContract().getId()))) {
-            if (item.getProduct() != null && item.getRewardRate() != null) {
-                rewardRates.put(item.getProduct().getProductId(), item.getRewardRate());
-            }
-        }
+        ContractUnitRewards rewards = ContractUnitRewards.of(contractItemRepository.findWithProductByContractIds(
+                List.of(groupBuy.getContract().getId())));
 
         List<Draft> drafts = rows.stream().map(Draft::classify).toList();
         Map<Long, Long> deliveryFeeRefunded = applyOperatorRefunds(groupBuyId, drafts);
@@ -312,18 +307,15 @@ public class SettlementGenerationService {
         long gross = 0, cancel = 0, returned = 0, exception = 0, settled = 0, reward = 0;
         int cancelCount = 0, returnCount = 0, exceptionCount = 0;
         for (Draft draft : drafts) {
-            BigDecimal rate = rewardRates.get(draft.row.productId());
-            if (rate == null) {
-                if (draft.settledAmount > 0) {
-                    // 리워드율 없는 매출을 0% 로 간주하면 분쟁이 된다 — 생성 실패 · 다음 회차 재시도(13절 신규 #2).
-                    throw new BusinessException(ErrorCode.SETTLEMENT_GENERATION_INCONSISTENT,
-                            "계약 항목이 없는 상품의 매출 — groupBuyId=%d · productId=%d".formatted(groupBuyId,
-                                    draft.row.productId()));
-                }
-                rate = BigDecimal.ZERO.setScale(1);
+            Long unitReward = rewards.unitReward(draft.row.productId(), draft.row.variantId(), Math.toIntExact(draft.unitPrice));
+            if (unitReward == null && draft.settledAmount > 0) {
+                // 리워드를 모르는 매출을 0원으로 간주하면 분쟁이 된다 — 생성 실패 · 다음 회차 재시도(13절 신규 #2).
+                throw new BusinessException(ErrorCode.SETTLEMENT_GENERATION_INCONSISTENT,
+                        "계약에 리워드가 없는 상품의 매출 — groupBuyId=%d · productId=%d · variantId=%d".formatted(groupBuyId,
+                                draft.row.productId(), draft.row.variantId()));
             }
-            draft.rewardRate = rate;
-            draft.unitReward = calculator.unitReward(draft.unitPrice, rate);
+            draft.rewardRate = rewards.rewardRate(draft.row.productId());
+            draft.unitReward = unitReward == null ? 0 : unitReward;
             gross += draft.paidAmount();
             cancel += draft.cancelPart;
             returned += draft.returnPart;
@@ -407,7 +399,7 @@ public class SettlementGenerationService {
         return value == null ? 0 : value;
     }
 
-    /** 명세 한 줄의 작업본 — 분류(2-2 ①) 뒤 운영자 환불을 덜어 내고 리워드율을 붙여 {@link SettlementItem}이 된다. */
+    /** 명세 한 줄의 작업본 — 분류(2-2 ①) 뒤 운영자 환불을 덜어 내고 1개당 리워드를 붙여 {@link SettlementItem}이 된다. */
     private static final class Draft {
 
         private final SettlementSourceRow row;

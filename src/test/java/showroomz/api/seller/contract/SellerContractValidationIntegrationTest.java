@@ -75,7 +75,7 @@ class SellerContractValidationIntegrationTest extends SellerContractTestSupport 
         // 저장 자체는 막지 않는다 — 날짜를 아직 고르는 중일 수 있다(설계서 0-3).
         saveOk(contractId, validForm(0L)
                 .period(tooSoon, tooSoon.plusDays(9))
-                .content(1, 1, 0, tooSoon.plusDays(12).toLocalDate()));
+                .content(1, 1, 0));
 
         reviewRequest(contractId)
                 .andExpect(status().isBadRequest())
@@ -86,7 +86,7 @@ class SellerContractValidationIntegrationTest extends SellerContractTestSupport 
         LocalDateTime justInTime = LocalDateTime.now().plusDays(7).plusHours(1).withNano(0);
         saveOk(contractId, validForm(currentVersion(contractId))
                 .period(justInTime, justInTime.plusDays(9))
-                .content(1, 1, 0, justInTime.plusDays(12).toLocalDate()));
+                .content(1, 1, 0));
         reviewRequest(contractId).andExpect(status().isOk());
     }
 
@@ -129,21 +129,20 @@ class SellerContractValidationIntegrationTest extends SellerContractTestSupport 
     }
 
     @Test
-    @DisplayName("게시 포맷 수량 합계가 0이면 H6, 게시 완료 기한이 비면 CONTENT_DUE_DATE_REQUIRED다")
-    void requiresContentAmountAndDueDate() throws Exception {
+    @DisplayName("게시 포맷 수량 합계가 0이면 H6다 — 게시 완료 기한은 공구 종료일이라 묻지 않는다")
+    void requiresContentAmount() throws Exception {
         long contractId = createDraft();
 
-        saveOk(contractId, validForm(0L).content(0, 0, 0, baseStartAt().plusDays(12).toLocalDate()));
+        saveOk(contractId, validForm(0L).content(0, 0, 0));
         validate(contractId)
                 .andExpect(jsonPath("$.hardViolations[?(@.code == 'H6')].kind", hasItem("REQUIRED")))
                 .andExpect(jsonPath("$.hardViolations[?(@.code == 'H6')].field", hasItem("contentFeedCount")));
 
         // 셋 다 미입력도 합계 0과 같은 취급이다 — null을 0으로 읽는다.
-        saveOk(contractId, validForm(currentVersion(contractId)).content(null, null, null, null));
+        saveOk(contractId, validForm(currentVersion(contractId)).content(null, null, null));
         validate(contractId)
                 .andExpect(jsonPath("$.hardViolations[*].code", hasItem("H6")))
-                .andExpect(jsonPath("$.hardViolations[?(@.code == 'CONTENT_DUE_DATE_REQUIRED')].kind",
-                        hasItem("REQUIRED")));
+                .andExpect(jsonPath("$.hardViolations[?(@.code == 'CONTENT_DUE_DATE_REQUIRED')]").isEmpty());
     }
 
     @Test
@@ -185,11 +184,15 @@ class SellerContractValidationIntegrationTest extends SellerContractTestSupport 
     }
 
     @Test
-    @DisplayName("지급 시점은 0원이어도 필수다 — 계약서에 기재되는 항목이다")
-    void requiresFixedFeeTriggerEvenWithoutFee() throws Exception {
+    @DisplayName("지급 시점은 원고료가 있을 때만 필수다 — 0원(「없음」)이면 보내도 저장하지 않는다(1231 AK-113)")
+    void requiresFixedFeeTriggerOnlyWithFee() throws Exception {
         long contractId = createDraft();
 
-        saveOk(contractId, validForm(0L).fixedFee(0, null, false));
+        saveOk(contractId, validForm(0L).fixedFee(0, FixedFeeTrigger.POST_REGISTERED, false));
+        detail(contractId).andExpect(jsonPath("$.fixedFee.trigger").doesNotExist());
+        validate(contractId).andExpect(jsonPath("$.canSubmit").value(true));
+
+        saveOk(contractId, validForm(currentVersion(contractId)).fixedFee(500_000, null, true));
         validate(contractId)
                 .andExpect(jsonPath("$.hardViolations[?(@.code == 'FIXED_FEE_TRIGGER_REQUIRED')].kind",
                         hasItem("REQUIRED")));
@@ -221,19 +224,19 @@ class SellerContractValidationIntegrationTest extends SellerContractTestSupport 
     // ── 상품 항목 ──────────────────────────────────────────────────────────
 
     @Test
-    @DisplayName("항목의 공구가·리워드율이 비면 행 index와 함께 REQUIRED로 내려간다")
-    void requiresPriceAndRewardRatePerItem() throws Exception {
+    @DisplayName("항목의 공구가·1개당 리워드가 비면 행 index와 함께 REQUIRED로 내려간다")
+    void requiresPriceAndUnitRewardPerItem() throws Exception {
         long contractId = createDraft();
 
         saveOk(contractId, validForm(0L).items(
                 item(serum, 28_000, "15.0", 300),
-                new ContractUpdateRequest.Item(null, cream.getProductId(), null, null, null)));
+                new ContractUpdateRequest.Item(null, cream.getProductId(), null, null)));
 
         validate(contractId)
                 .andExpect(jsonPath("$.hardViolations[?(@.code == 'ITEM_GROUP_BUY_PRICE_REQUIRED')].field",
                         hasItem("items[1].groupBuyPrice")))
-                .andExpect(jsonPath("$.hardViolations[?(@.code == 'ITEM_REWARD_RATE_REQUIRED')].field",
-                        hasItem("items[1].rewardRate")))
+                .andExpect(jsonPath("$.hardViolations[?(@.code == 'ITEM_UNIT_REWARD_REQUIRED')].field",
+                        hasItem("items[1].options[0].unitReward")))
                 // 첫 행은 멀쩡하다 — 행 단위로 갈라 내리지 않으면 FE가 어느 줄을 붉힐지 모른다.
                 .andExpect(jsonPath("$.hardViolations[?(@.field == 'items[0].groupBuyPrice')]").isEmpty());
     }
@@ -296,28 +299,35 @@ class SellerContractValidationIntegrationTest extends SellerContractTestSupport 
                 .andExpect(jsonPath("$.code").value("CONTRACT_PRODUCT_NOT_OWNED"));
 
         save(contractId, validForm(0L).items(
-                new ContractUpdateRequest.Item(null, 999_999L, 20_000, new BigDecimal("10.0"), null)))
+                new ContractUpdateRequest.Item(null, 999_999L, 20_000, null)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("PRODUCT_NOT_FOUND"));
     }
 
     @Test
-    @DisplayName("리워드율은 소수점 첫째 자리까지다 — 둘째 자리는 임시저장에서 형식 위반으로 막는다")
-    void rejectsRewardRateWithTooManyDecimals() throws Exception {
+    @DisplayName("1개당 리워드는 10원 단위 · 옵션 판매가의 90% 까지(1231 AK-116) — 90% 는 통과, 넘으면 H3")
+    void checksUnitReward() throws Exception {
         long contractId = createDraft();
 
-        save(contractId, validForm(0L).items(item(serum, 28_000, "15.55", 300)))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("CONTRACT_VALIDATION_FAILED"))
-                .andExpect(jsonPath("$.hardViolations[0].code").value("ITEM_REWARD_RATE_SCALE"))
-                .andExpect(jsonPath("$.hardViolations[0].field").value("items[0].rewardRate"));
+        saveOk(contractId, validForm(0L).items(new ContractUpdateRequest.Item(
+                null, serum.getProductId(), 28_000, options(serum, 300, 4_205))));
+        validate(contractId)
+                .andExpect(jsonPath("$.canSubmit").value(false))
+                .andExpect(jsonPath("$.hardViolations[?(@.code == 'ITEM_UNIT_REWARD_UNIT')].field",
+                        hasItem("items[0].options[0].unitReward")));
 
-        // 15.50은 첫째 자리까지다 — 뒤에 붙은 0 때문에 막으면 안 된다.
-        saveOk(contractId, validForm(0L).items(item(serum, 28_000, "15.50", 300)));
+        saveOk(contractId, validForm(currentVersion(contractId)).items(new ContractUpdateRequest.Item(
+                null, serum.getProductId(), 28_000, options(serum, 300, 25_210))));
+        validate(contractId)
+                .andExpect(jsonPath("$.hardViolations[?(@.code == 'H3')].field", hasItem("items[0].options[0].unitReward")));
 
-        // 상한 90%를 넘는 값은 DTO가 먼저 막아 H3까지 가지 않는다.
-        save(contractId, validForm(currentVersion(contractId)).items(item(serum, 28_000, "90.1", 300)))
-                .andExpect(status().isBadRequest());
+        saveOk(contractId, validForm(currentVersion(contractId)).items(new ContractUpdateRequest.Item(
+                null, serum.getProductId(), 28_000, options(serum, 300, 25_200))));
+        validate(contractId).andExpect(jsonPath("$.canSubmit").value(true));
+        detail(contractId)
+                .andExpect(jsonPath("$.items[0].rewardRate").doesNotExist())
+                .andExpect(jsonPath("$.items[0].unitReward").value(25_200))
+                .andExpect(jsonPath("$.items[0].options[0].unitReward").value(25_200));
     }
 
     // ── 상대 ───────────────────────────────────────────────────────────────
@@ -358,7 +368,7 @@ class SellerContractValidationIntegrationTest extends SellerContractTestSupport 
     // ── 경고 ───────────────────────────────────────────────────────────────
 
     @Test
-    @DisplayName("할인율 70%·리워드율 40% 초과는 막지 않고 W1·W2로 알린다")
+    @DisplayName("할인율 70%·리워드 40% 초과는 막지 않고 W1·W2로 알린다")
     void warnsOnDeepDiscountAndHighRewardRate() throws Exception {
         long contractId = createDraft();
         // 정가 32,000 → 9,000 (할인율 71%) · 리워드율 45%
@@ -372,7 +382,7 @@ class SellerContractValidationIntegrationTest extends SellerContractTestSupport 
                 .andExpect(jsonPath("$.warnings[?(@.code == 'W1')].message",
                         hasItem(containsString("수분진정 세럼 30ml"))))
                 .andExpect(jsonPath("$.warnings[?(@.code == 'W1')].message", hasItem(containsString("71%"))))
-                .andExpect(jsonPath("$.warnings[?(@.code == 'W2')].message", hasItem(containsString("45%"))));
+                .andExpect(jsonPath("$.warnings[?(@.code == 'W2')].message", hasItem(containsString("40%"))));
     }
 
     @Test
@@ -383,7 +393,7 @@ class SellerContractValidationIntegrationTest extends SellerContractTestSupport 
 
         saveOk(contractId, validForm(0L)
                 .period(farStart, farStart.plusDays(14))
-                .content(1, 1, 0, farStart.plusDays(20).toLocalDate()));
+                .content(1, 1, 0));
 
         validate(contractId)
                 .andExpect(jsonPath("$.canSubmit").value(true))
@@ -440,22 +450,19 @@ class SellerContractValidationIntegrationTest extends SellerContractTestSupport 
     }
 
     @Test
-    @DisplayName("게시 유지 기간 · 샘플 제공 여부는 검토 요청에 필수다 — 기간은 30 · 60 · 90일만(수정요청 AC · 61 수정계획 2-5)")
-    void requiresPostRetentionAndSample() throws Exception {
+    @DisplayName("샘플 제공 여부는 검토 요청에 필수다 · 게시 유지는 30일, 게시 완료 기한은 공구 종료일로 서버가 적는다(1231 AK-111)")
+    void requiresSampleAndFixesRetention() throws Exception {
         long contractId = createDraft();
-        long version = readLong(saveOk(contractId, validForm(0L).postRetention(null).sample(null, null)), "$.version");
+        long version = readLong(saveOk(contractId, validForm(0L).sample(null, null)), "$.version");
         validate(contractId)
                 .andExpect(jsonPath("$.canSubmit").value(false))
-                .andExpect(jsonPath("$.hardViolations[?(@.code == 'POST_RETENTION_REQUIRED')].field", hasItem("postRetentionDays")))
                 .andExpect(jsonPath("$.hardViolations[?(@.code == 'SAMPLE_PROVIDED_REQUIRED')].field", hasItem("sampleProvided")));
 
-        version = readLong(saveOk(contractId, validForm(version).postRetention(45).sample(true, "본품 1개")), "$.version");
-        validate(contractId)
-                .andExpect(jsonPath("$.canSubmit").value(false))
-                .andExpect(jsonPath("$.hardViolations[*].code", hasItem("POST_RETENTION_INVALID")));
-
-        saveOk(contractId, validForm(version).postRetention(90).sample(true, "본품 1개"));
+        saveOk(contractId, validForm(version).sample(true, "본품 1개"));
         validate(contractId).andExpect(jsonPath("$.canSubmit").value(true));
+        var saved = contractRepository.findById(contractId).orElseThrow();
+        assertThat(saved.getPostRetentionDays()).isEqualTo(30);
+        assertThat(saved.getContentDueDate()).isEqualTo(showroomz.global.utils.KstDates.toKstDate(saved.getGroupBuyEndAt()));
     }
 
     @Test
@@ -485,7 +492,7 @@ class SellerContractValidationIntegrationTest extends SellerContractTestSupport 
         // W3(기간 15일) + W6(고정 지급비 100만원 초과) 둘.
         saveOk(contractId, validForm(0L)
                 .period(farStart, farStart.plusDays(14))
-                .content(1, 1, 0, farStart.plusDays(20).toLocalDate())
+                .content(1, 1, 0)
                 .fixedFee(1_500_000, FixedFeeTrigger.POST_REGISTERED, true));
 
         reviewRequest(contractId).andExpect(status().isConflict())

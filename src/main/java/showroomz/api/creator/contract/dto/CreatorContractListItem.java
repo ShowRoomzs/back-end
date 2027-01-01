@@ -7,7 +7,11 @@ import showroomz.domain.contract.entity.Contract;
 import showroomz.domain.contract.type.ContractDeadlinePolicy;
 import showroomz.domain.contract.type.ContractStatus;
 import showroomz.domain.contract.type.ContractStatusTone;
+import showroomz.domain.groupbuy.type.GroupBuyStatus;
+import showroomz.domain.groupbuy.type.GroupBuyTone;
+import showroomz.global.utils.KstDates;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
@@ -65,7 +69,22 @@ public record CreatorContractListItem(
         Deadline deadline,
 
         @Schema(description = "정지 보류 보조 배지 — 내 정지(MINE · 경고) · 상대 사정(COUNTERPARTY · 중립). 없으면 null(1017 설계서 8-4 · 8-5)", nullable = true)
-        SanctionHoldView sanctionHold
+        SanctionHoldView sanctionHold,
+
+        @Schema(description = "해지 요청이 처리 대기 중인가(1231 AK-133) — 어느 쪽이 보냈든 true", example = "false")
+        boolean terminationRequested,
+
+        @Schema(description = "원고료(고정 지급) 지급 기한(한국 날짜) — 지급 시점이 지난 계약만. 브랜드 · 어드민 화면과 같은 날짜", example = "2026-09-10", nullable = true)
+        LocalDate fixedFeePaymentDueDate,
+
+        @Schema(description = "공구 상태 — 공구가 만들어진 계약만", example = "IN_PROGRESS", nullable = true)
+        GroupBuyStatus groupBuyStatus,
+
+        @Schema(description = "공구 상태 이름", example = "판매 중", nullable = true)
+        String groupBuyStatusLabel,
+
+        @Schema(description = "공구 상태 배지 색", example = "SUCCESS", nullable = true)
+        GroupBuyTone groupBuyStatusTone
 ) {
 
     /**
@@ -91,7 +110,8 @@ public record CreatorContractListItem(
     ) {
     }
 
-    public static CreatorContractListItem of(Contract contract, long itemCount, LocalDateTime now) {
+    public static CreatorContractListItem of(Contract contract, long itemCount, boolean terminationRequested,
+                                             LocalDateTime fixedFeeDueAt, GroupBuyStatus groupBuyStatus, LocalDateTime now) {
         ContractStatus status = contract.getStatus();
         return new CreatorContractListItem(
                 contract.getId(),
@@ -106,7 +126,12 @@ public record CreatorContractListItem(
                 status.getLabel(),
                 status.getTone(),
                 deadlineOf(contract, now),
-                SanctionHoldView.forCreator(contract));
+                SanctionHoldView.forCreator(contract),
+                terminationRequested,
+                fixedFeeDueAt == null ? null : KstDates.toKstDate(fixedFeeDueAt),
+                groupBuyStatus,
+                groupBuyStatus == null ? null : groupBuyStatus.getLabel(),
+                groupBuyStatus == null ? null : groupBuyStatus.getTone());
     }
 
     /** 설계서 2-2의 여섯 갈래 표를 그대로 옮긴 곳 — 이 판정이 사는 유일한 자리다. */

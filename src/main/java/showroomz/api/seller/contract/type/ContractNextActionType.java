@@ -14,7 +14,9 @@ public enum ContractNextActionType {
     MY_SIGNED,
     /** 공구 생성 대기 — 「양측 서명 완료」. */
     BOTH_SIGNED,
-    /** 체결완료 · 고정 지급비 기한이 남음 — 「고정 지급비 MM.dd까지」. */
+    /** 해지 요청 처리 대기 — 「해지 요청 검토 중」. 원고료 기한보다 먼저다. */
+    TERMINATION_REVIEW,
+    /** 체결완료 · 원고료(고정 지급) 기한이 남음 — 「원고료 MM.dd까지」. */
     FIXED_FEE_DUE,
     /** 체결완료 — 「서명 완료」. */
     SIGNED,

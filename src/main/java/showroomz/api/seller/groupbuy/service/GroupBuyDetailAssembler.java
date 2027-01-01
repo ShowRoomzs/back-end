@@ -36,7 +36,6 @@ import showroomz.domain.groupbuy.type.GroupBuyEventType;
 import showroomz.domain.groupbuy.type.GroupBuyPostReviewStatus;
 import showroomz.domain.groupbuy.type.GroupBuyPostStatus;
 import showroomz.domain.groupbuy.type.GroupBuyStatus;
-import showroomz.global.utils.RewardCalculator;
 import showroomz.global.utils.KstDates;
 
 import java.time.LocalDateTime;
@@ -90,7 +89,7 @@ public class GroupBuyDetailAssembler {
                 items(contract),
                 fixedFee(contract),
                 new ContentDuty(contract.getContentFeedCount(), contract.getContentReelsCount(),
-                        contract.getContentStoryCount(), contract.getContentDueDate()),
+                        contract.getContentStoryCount(), groupBuy.contentDueDate()),
                 readiness(groupBuy, facts.post()),
                 post(groupBuy, facts.post(), history, now),
                 sales(groupBuy, contract),
@@ -156,7 +155,7 @@ public class GroupBuyDetailAssembler {
                         item.getRegularPrice(),
                         item.getGroupBuyPrice(),
                         item.getRewardRate(),
-                        RewardCalculator.calcUnitReward(item.getGroupBuyPrice(), item.getRewardRate()),
+                        item.unitReward(),
                         item.getMinQuantity(),
                         item.getOptions().stream()
                                 .map(option -> new ItemOption(option.getVariantId(), option.getVariantName(),

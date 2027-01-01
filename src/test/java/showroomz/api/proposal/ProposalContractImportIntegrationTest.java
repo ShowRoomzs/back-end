@@ -39,14 +39,11 @@ class ProposalContractImportIntegrationTest extends ProposalTestSupport {
                 .andExpect(jsonPath("$.values.groupBuyStartAt").doesNotExist())
                 .andExpect(jsonPath("$.values.fixedFeeAmount").value(0))
                 .andExpect(jsonPath("$.values.contentReelsCount").doesNotExist())
-                .andExpect(jsonPath("$.values.contentDueDate").doesNotExist())
-                .andExpect(jsonPath("$.values.postRetentionDays").value(30))
                 .andExpect(jsonPath("$.values.sampleProvided").value(false))
                 .andExpect(jsonPath("$.values.items.length()").value(2))
                 .andExpect(jsonPath("$.values.items[0].groupBuyPrice").value(22400))
                 .andExpect(jsonPath("$.values.items[0].options.length()").value(1))
-                // 계약이 1개당 금액을 받기 전까지(71 계획 1단계) 새 제안의 리워드는 비워 가져온다
-                .andExpect(jsonPath("$.values.items[0].rewardRate").doesNotExist())
+                .andExpect(jsonPath("$.values.items[0].options[0].unitReward").isNumber())
                 .andExpect(jsonPath("$.values.proposalSendId").value(sendId))
                 .andExpect(jsonPath("$.violations.length()").value(0));
 

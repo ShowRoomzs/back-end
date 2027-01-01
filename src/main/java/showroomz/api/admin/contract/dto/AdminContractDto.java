@@ -160,7 +160,7 @@ public final class AdminContractDto {
             @Schema(description = "계약서 HTML 문서 전체 — 다운로드하는 PDF와 같은 글이고, 치환한 값마다 `<span data-k=\"변수 이름\">`으로 감싸 있다. "
                     + "저장된 글이 없는 지난 계약은 null", nullable = true,
                     example = "<html>…<span data-k=\"공구_시작일시\">2026년 08월 24일 10:00</span>…</html>") String html,
-            @Schema(description = "양식 버전", nullable = true, example = "v1.8") String templateVersion,
+            @Schema(description = "양식 버전", nullable = true, example = "v1.9") String templateVersion,
             @Schema(description = "어느 제출본의 글인가 — 검토 요청 시각", nullable = true) LocalDateTime sourceReviewRequestedAt) {}
     /** @param groupBuyNumber 체결 처리 응답에만 — 체결 트랜잭션이 함께 만든 공구의 번호(공구 설계서 2-4). 그 외 null */
     @Schema(description = "관리자 조치 결과 — groupBuyNumber는 계약 성립 응답에서만 값이 있음")
@@ -229,7 +229,7 @@ public final class AdminContractDto {
                            Long sizeBytes,
                            LocalDateTime uploadedAt, LocalDateTime sourceReviewRequestedAt,
                            @Schema(description = "생성본(GENERATED_DRAFT)을 만든 계약서 양식 버전 — 업로드 문서 · 배포 전 생성본은 null",
-                                   example = "v1.6", nullable = true)
+                                   example = "v1.9", nullable = true)
                            String templateVersion) {}
     /**
      * 운영자 계약 취소의 요청 · 처리(C6 모달 · 취소 계약 우측 레일). 운영자 취소가 아니면 블록 자체가 null이다.
@@ -250,7 +250,10 @@ public final class AdminContractDto {
                          LocalDateTime lastRequestedAt, ContractActorType lastRequesterType) {}
     public record GroupBuy(@Schema(description = "체결과 함께 생성한 공구 ID. 체결 전 null", nullable = true) Long groupBuyId,
                            @Schema(description = "공구 번호. 체결 전 null", nullable = true) String groupBuyNumber,
-                           @Schema(description = "공구 상태. 체결 전 null", nullable = true) String status) {}
+                           @Schema(description = "공구 상태. 체결 전 null", nullable = true) String status,
+                           @Schema(description = "공구 상태 이름", example = "판매 중", nullable = true) String statusLabel,
+                           @Schema(description = "공구 상태 배지 색", example = "SUCCESS", nullable = true)
+                           showroomz.domain.groupbuy.type.GroupBuyTone statusTone) {}
     @Schema(description = "상세 화면 조치 활성화 여부 — 최종 실행 시 서버에서 다시 상태를 검사")
     public record Permissions(boolean canApprove, boolean canReject, boolean canUpdateSignature,
                                @Schema(description = "**폐지 예정** — canCreateGroupBuy 와 같은 값", deprecated = true)

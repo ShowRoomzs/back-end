@@ -6,7 +6,9 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import showroomz.domain.contract.entity.Contract;
 import showroomz.domain.contract.type.ContractStatus;
 import showroomz.domain.contract.type.ContractStatusTone;
+import showroomz.global.utils.KstDates;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /** 파트너 계약 목록 행(A1). */
@@ -57,7 +59,13 @@ public record ContractListItem(
         SanctionHoldView sanctionHold,
 
         @Schema(description = "「다음 할 일」 열의 판정(1226 AK-21) — 글은 화면이 고른다")
-        NextAction nextAction
+        NextAction nextAction,
+
+        @Schema(description = "해지 요청이 처리 대기 중인가(1231 AK-129) — 어느 쪽이 보냈든 true", example = "false")
+        boolean terminationRequested,
+
+        @Schema(description = "원고료(고정 지급) 지급 기한(한국 날짜) — 지급 시점이 지난 계약만. 기한이 지나도 값을 준다", example = "2026-09-10", nullable = true)
+        LocalDate fixedFeePaymentDueDate
 ) {
 
     public enum EntryMode { EDIT, VIEW }
@@ -65,7 +73,7 @@ public record ContractListItem(
     @Schema(name = "ContractNextAction", description = "「다음 할 일」 판정")
     public record NextAction(
             @Schema(description = "표시 종류", example = "SIGN") ContractNextActionType type,
-            @Schema(description = "기한 — `SIGN`(서명 기한) · `FIXED_FEE_DUE`(고정 지급비 지급 기한)일 때만 값이 있다", nullable = true)
+            @Schema(description = "기한 — `SIGN`(서명 기한) · `FIXED_FEE_DUE`(원고료(고정 지급) 지급 기한)일 때만 값이 있다", nullable = true)
             LocalDateTime deadlineAt,
             @Schema(description = "`FIX_AND_RESUBMIT` · `SIGN` 은 WARNING, 나머지는 NEUTRAL", example = "WARNING") ContractStatusTone tone
     ) {
@@ -77,7 +85,13 @@ public record ContractListItem(
      * @param fixedFeeDueAt 고정 지급비 지급 기한 — 지급 시점에 도달하지 않았으면 null. 기한이 지나면 「서명 완료」로 돌아간다
      *                      (플랫폼은 지급 여부를 모른다)
      */
-    public static NextAction nextActionOf(Contract contract, LocalDateTime fixedFeeDueAt, LocalDateTime now) {
+    public static NextAction nextActionOf(Contract contract, LocalDateTime fixedFeeDueAt, boolean terminationRequested,
+                                          LocalDateTime now) {
+        // 해지를 기다리는 동안은 원고료 기한보다 먼저다(1231 AK-129).
+        if (terminationRequested && (contract.getStatus() == ContractStatus.CONCLUSION_PENDING
+                || contract.getStatus() == ContractStatus.CONCLUDED)) {
+            return neutral(ContractNextActionType.TERMINATION_REVIEW);
+        }
         return switch (contract.getStatus()) {
             case DRAFT -> neutral(ContractNextActionType.CONTINUE_DRAFT);
             case REVIEW_PENDING -> neutral(ContractNextActionType.WAIT_REVIEW);
@@ -99,7 +113,8 @@ public record ContractListItem(
         return new NextAction(type, null, ContractStatusTone.NEUTRAL);
     }
 
-    public static ContractListItem of(Contract contract, long itemCount, LocalDateTime fixedFeeDueAt, LocalDateTime now) {
+    public static ContractListItem of(Contract contract, long itemCount, LocalDateTime fixedFeeDueAt, boolean terminationRequested,
+                                      LocalDateTime now) {
         ContractStatus status = contract.getStatus();
         return new ContractListItem(
                 contract.getId(),
@@ -115,7 +130,9 @@ public record ContractListItem(
                 status.getTone(),
                 status.isEditable() ? EntryMode.EDIT : EntryMode.VIEW,
                 SanctionHoldView.forBrand(contract),
-                nextActionOf(contract, fixedFeeDueAt, now)
+                nextActionOf(contract, fixedFeeDueAt, terminationRequested, now),
+                terminationRequested,
+                fixedFeeDueAt == null ? null : KstDates.toKstDate(fixedFeeDueAt)
         );
     }
 }

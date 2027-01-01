@@ -351,7 +351,7 @@ public interface CreatorContractControllerDocs {
 
     @Operation(summary = "사전 검수 콘텐츠 초안 제출(B-13)", description = """
             브랜드 사전 검수가 있는 계약에서 콘텐츠 초안을 제출합니다(계약서 제8조). **제출 시각이 브랜드의 수령 시각**이고,
-            브랜드가 3영업일 안에 승인 · 수정 요청으로 회신하지 않으면 시스템이 **승인 간주**를 기록합니다(`draftApprovals[]`).
+            브랜드가 3영업일 내에 승인 · 수정 요청으로 회신하지 않으면 시스템이 **승인 간주**를 기록합니다(`draftApprovals[]`).
 
             - 사전 검수 계약 ∧ 계약 성립(양측 서명 완료) 이후만 — 아니면 409 `CONTRACT_STATUS_CONFLICT`
             - 초안 본문은 스레드에 올리고, 그 메시지 ID 를 `threadMessageId` 로 넣을 수 있습니다

@@ -79,10 +79,10 @@ final class CreatorPerformanceDocsExamples {
               "rewardBar": {
                 "salesReward": {"stage": "CONFIRMED", "amount": 603600, "originalAmount": 603600, "note": "확정 거래액 × 리워드율(상품별)"},
                 "fixedFee": {"stage": "CONFIRMED", "amount": 400000, "originalAmount": null, "note": "브랜드 직접 지급"},
-                "totalReward": {"stage": "CONFIRMED", "amount": 1003600, "originalAmount": null, "note": "판매 리워드 + 고정 지급비"}
+                "totalReward": {"stage": "CONFIRMED", "amount": 1003600, "originalAmount": null, "note": "판매 리워드 + 원고료(고정 지급)"}
               },
               "kpi": {
-                "myReward": {"stage": "CONFIRMED", "amount": 1003600, "originalAmount": null, "note": "판매 리워드 + 고정 지급비"},
+                "myReward": {"stage": "CONFIRMED", "amount": 1003600, "originalAmount": null, "note": "판매 리워드 + 원고료(고정 지급)"},
                 "confirmedSales": {"value": 5480000, "basis": "구매확정 291건 기준", "estimated": false},
                 "conversionRate": {"value": 5.8, "basis": "쇼룸 방문 5,010명 대비 구매확정", "estimated": false},
                 "repeatRate": {"value": 28.5, "basis": "구매 소비자 288명 중 82명", "estimated": false},
@@ -173,10 +173,10 @@ final class CreatorPerformanceDocsExamples {
               "rewardBar": {
                 "salesReward": {"stage": "AFTER_SETTLEMENT", "amount": null, "originalAmount": 677400, "note": "확정 거래액 × 리워드율(상품별) · 예정"},
                 "fixedFee": {"stage": "CONFIRMED", "amount": 300000, "originalAmount": null, "note": "브랜드 직접 지급"},
-                "totalReward": {"stage": "AFTER_SETTLEMENT", "amount": null, "originalAmount": null, "note": "판매 리워드 + 고정 지급비"}
+                "totalReward": {"stage": "AFTER_SETTLEMENT", "amount": null, "originalAmount": null, "note": "판매 리워드 + 원고료(고정 지급)"}
               },
               "kpi": {
-                "myReward": {"stage": "AFTER_SETTLEMENT", "amount": null, "originalAmount": null, "note": "판매 리워드 + 고정 지급비"},
+                "myReward": {"stage": "AFTER_SETTLEMENT", "amount": null, "originalAmount": null, "note": "판매 리워드 + 원고료(고정 지급)"},
                 "confirmedSales": {"value": 6120000, "basis": "구매확정 318건 기준", "estimated": true},
                 "conversionRate": {"value": 6.4, "basis": "쇼룸 방문 4,980명 대비 구매확정", "estimated": true},
                 "repeatRate": {"value": 24.1, "basis": "구매 소비자 315명 중 76명", "estimated": true},
@@ -210,7 +210,7 @@ final class CreatorPerformanceDocsExamples {
               "rewardBar": {
                 "salesReward": {"stage": "AFTER_AGREEMENT", "amount": null, "originalAmount": 1577040, "note": "확정 거래액 × 리워드율(상품별)"},
                 "fixedFee": {"stage": "CONFIRMED", "amount": 0, "originalAmount": null, "note": "브랜드 직접 지급"},
-                "totalReward": {"stage": "AFTER_AGREEMENT", "amount": null, "originalAmount": null, "note": "판매 리워드 + 고정 지급비"}
+                "totalReward": {"stage": "AFTER_AGREEMENT", "amount": null, "originalAmount": null, "note": "판매 리워드 + 원고료(고정 지급)"}
               },
               "sales": {"estimated": false, "contractRewardAmount": 1577040, "adjustmentDelta": null},
               "reward": {
@@ -238,7 +238,7 @@ final class CreatorPerformanceDocsExamples {
               "rewardBar": {
                 "salesReward": {"stage": "CONFIRMED", "amount": 1591512, "originalAmount": 1577040, "note": "원래 1,577,040원 + 조정 +14,472원"},
                 "fixedFee": {"stage": "CONFIRMED", "amount": 0, "originalAmount": null, "note": "브랜드 직접 지급"},
-                "totalReward": {"stage": "CONFIRMED", "amount": 1591512, "originalAmount": null, "note": "판매 리워드 + 고정 지급비 · 조정 합의 반영"}
+                "totalReward": {"stage": "CONFIRMED", "amount": 1591512, "originalAmount": null, "note": "판매 리워드 + 원고료(고정 지급) · 조정 합의 반영"}
               },
               "sales": {"estimated": false, "contractRewardAmount": 1577040, "adjustmentDelta": 14472},
               "reward": {

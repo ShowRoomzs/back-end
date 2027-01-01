@@ -10,16 +10,17 @@ import showroomz.api.admin.metrics.service.MetricsSource.Task;
 import showroomz.api.admin.metrics.type.MetricsTaskKind;
 import showroomz.domain.common.AdminDuePolicy;
 import showroomz.domain.contract.entity.ContractItem;
+import showroomz.domain.contract.service.ContractUnitRewards;
 import showroomz.domain.metrics.repository.MetricsQueryRepository;
 import showroomz.domain.metrics.repository.MetricsQueryRepository.ClaimLine;
 import showroomz.domain.metrics.repository.MetricsQueryRepository.Event;
 import showroomz.domain.metrics.repository.MetricsQueryRepository.GroupBuyLine;
 import showroomz.domain.metrics.repository.MetricsQueryRepository.PaidLine;
 import showroomz.domain.metrics.repository.MetricsQueryRepository.TaskSource;
+import showroomz.domain.metrics.repository.MetricsQueryRepository.VariantSold;
 import showroomz.global.utils.BusinessCalendar;
 import showroomz.global.utils.KstDates;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -134,11 +135,13 @@ public class MetricsSourceLoader {
         Map<Long, Long> gross = repository.grossByGroupBuy(ids);
         Map<Long, List<ContractItem>> items = repository.contractItemsByGroupBuy(ids);
         Map<Long, Long> rewards = repository.rewardByGroupBuy(ids);
+        Map<Long, List<VariantSold>> soldByVariant = repository.soldByVariant(ids.stream().filter(id -> !rewards.containsKey(id)).toList());
         Map<Long, Result> results = new HashMap<>();
         for (GroupBuyLine g : ended) {
             List<ContractItem> contractItems = items.getOrDefault(g.id(), List.of());
             long amount = gross.getOrDefault(g.id(), 0L);
-            long reward = rewards.containsKey(g.id()) ? rewards.get(g.id()) : estimatedReward(contractItems, amount);
+            long reward = rewards.containsKey(g.id()) ? rewards.get(g.id())
+                    : estimatedReward(contractItems, soldByVariant.getOrDefault(g.id(), List.of()));
             long cost = reward + g.fixedFee();
             results.put(g.id(), new Result(minQuantity(contractItems), sold.getOrDefault(g.id(), 0L), amount, reward,
                     g.fixedFee(), cost > 0 ? (double) amount / cost : null));
@@ -153,10 +156,12 @@ public class MetricsSourceLoader {
         return items.stream().mapToInt(ContractItem::getMinQuantity).sum();
     }
 
-    /** 정산 전 리워드 추정 — 계약 항목 리워드율 평균 × 거래액. */
-    private static long estimatedReward(List<ContractItem> items, long gross) {
-        double rate = items.stream().map(ContractItem::getRewardRate).filter(r -> r != null)
-                .mapToDouble(BigDecimal::doubleValue).average().orElse(0);
-        return Math.round(gross * rate / 100.0);
+    /** 정산 전 리워드 추정 — 1개당 리워드 × 판매 수량(취소 제외). 1개당 리워드는 정산과 같은 곳에서 찾는다. */
+    private static long estimatedReward(List<ContractItem> items, List<VariantSold> sold) {
+        ContractUnitRewards rewards = ContractUnitRewards.of(items);
+        return sold.stream().mapToLong(line -> {
+            Long unit = rewards.unitReward(line.productId(), line.variantId(), line.unitPrice());
+            return unit == null ? 0 : unit * line.quantity();
+        }).sum();
     }
 }

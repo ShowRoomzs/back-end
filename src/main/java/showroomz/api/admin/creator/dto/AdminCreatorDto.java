@@ -306,7 +306,7 @@ public final class AdminCreatorDto {
             ContractStatus status,
             String statusLabel,
             String tone,
-            @Schema(description = "고정 지급비 — null 이면 「없음」") Integer fixedFeeAmount,
+            @Schema(description = "원고료(고정 지급) — null 이면 「없음」") Integer fixedFeeAmount,
             FixedFeeTrigger fixedFeeTrigger,
             String fixedFeeTriggerLabel,
             @Schema(description = "지급 시점 도래 시각(사실) — 미도래면 null") LocalDateTime fixedFeeTriggerReachedAt) {
@@ -345,7 +345,7 @@ public final class AdminCreatorDto {
     }
 
     public record MemoRequest(
-            @NotNull @Size(max = 300) @Schema(description = "300자 이내", example = "벨라코스 고정 지급비 미지급 문의 — 계약서상 지급 시점을 근거로 브랜드 확인 안내")
+            @NotNull @Size(max = 300) @Schema(description = "300자 이내", example = "벨라코스 원고료(고정 지급) 미지급 문의 — 계약서상 지급 시점을 근거로 브랜드 확인 안내")
             String content) {
     }
 

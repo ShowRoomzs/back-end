@@ -220,7 +220,7 @@ public abstract class GroupBuyTestSupport extends IntegrationTestSupport {
             Contract contract = Contract.createDraft(owner.market(), counterparty, null);
             contract.updateTerms(title, startAt, endAt,
                     300_000, FixedFeeTrigger.POST_REGISTERED, LocalDateTime.now().withNano(0),
-                    1, 1, 3, endAt.toLocalDate().plusDays(3),
+                    1, 1, 3,
                     true, SecondaryUsePeriodType.FIXED, 12, false, null);
             List<ContractItem> items = new ArrayList<>();
             items.add(item(first, 27_200, "12.0", 300));

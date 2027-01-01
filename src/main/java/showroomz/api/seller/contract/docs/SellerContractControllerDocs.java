@@ -185,9 +185,9 @@ public interface SellerContractControllerDocs {
                                     {"clauseVersionId":2,"versionNumber":"1.6","effectiveDate":"2026-12-29",
                                      "clauses":[{"code":"PURPOSE","summaryTitle":null,"summaryDescription":null,
                                        "fullTitle":"제1조 (목적)","fullBody":"본 계약은 을이 갑의 상품을 추천하는 콘텐츠를 제작 및 게시하고, …"},
-                                      {"code":"FIXED_FEE","summaryTitle":"제7조 고정 지급비",
-                                       "summaryDescription":"지급 시점부터 7영업일 안에 브랜드가 직접 지급 · …",
-                                       "fullTitle":"제7조 (고정 지급비)","fullBody":"① 갑은 을에게 고정 지급비 금 [ ]원(₩       )을 지급한다. …"}]}
+                                      {"code":"FIXED_FEE","summaryTitle":"제7조 원고료(고정 지급)",
+                                       "summaryDescription":"지급 시점부터 7영업일 내에 브랜드가 직접 지급 · …",
+                                       "fullTitle":"제7조 (원고료(고정 지급))","fullBody":"① 갑은 을에게 원고료(고정 지급) 금 [ ]원(₩       )을 지급한다. …"}]}
                                     """))),
             @ApiResponse(responseCode = "404", description = "시행중인 표준 조항 버전 없음",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
@@ -205,8 +205,7 @@ public interface SellerContractControllerDocs {
                     - `permissions` — 버튼 노출 판정을 서버가 내려준다. FE가 상태 × 서명 조합 × 지급 여부 판정을
                       복제하면 서버 허용 집합과 어긋나는 버튼이 생긴다.
                     - `signature.asOf` — 서명 값은 어드민이 모두싸인에서 손으로 옮겨 적은 것이므로 「언제 기준」인지를 함께 내린다.
-                    - `settlement.pgFeeRate` — 자문 회신 전이라 **항상 null**이다. 0으로 내리면 화면이 「0%」로 읽어
-                      수수료가 없다는 뜻이 되어버린다.
+                    - `settlement.pgFeeRate` — 결제 수수료율(%) `3.52` — 카드 · 간편결제 · 부가세 포함.
                     - `fixedFee.obligationAlive` — 종료 3종이면 false. 화면이 「지급 의무 소멸」로 바뀌는 근거다.
                     - `version` — 임시저장(PUT)에 그대로 되돌려 보낸다.
                     """)
@@ -344,13 +343,12 @@ public interface SellerContractControllerDocs {
                                      "groupBuyStartAt":"2026-09-01T10:00:00","groupBuyEndAt":"2026-09-17T23:59:00",
                                      "fixedFeeAmount":100000,"fixedFeeTrigger":"POST_REGISTERED",
                                      "fixedFeeNoticeAgreed":true,"contentFeedCount":1,"contentReelsCount":1,
-                                     "contentStoryCount":0,"contentDueDate":"2026-09-03",
+                                     "contentStoryCount":0,
                                      "secondaryUseAllowed":true,"secondaryUsePeriodType":"FIXED",
                                      "secondaryUseMonths":3,"brandPreReview":true,"note":"제품 특징을 소개해 주세요.",
                                      "items":[{"contractItemId":42,"productId":87,"groupBuyPrice":22000,
-                                               "rewardRate":15.0,
-                                               "options":[{"variantId":301,"minQuantity":200},
-                                                          {"variantId":302,"minQuantity":100}]}]}
+                                               "options":[{"variantId":301,"minQuantity":200,"unitReward":3300},
+                                                          {"variantId":302,"minQuantity":100,"unitReward":4200}]}]}
                                     """)))
             @Valid @RequestBody ContractUpdateRequest request);
 
@@ -523,9 +521,9 @@ public interface SellerContractControllerDocs {
 
                     | 구분 | 처리 |
                     |---|---|
-                    | 복사 | 계약 상대 · 공구명 · 상품 항목 4열 · 고정 지급비 · 콘텐츠 의무 · 비고 |
+                    | 복사 | 계약 상대 · 공구명 · 상품 항목 4열 · 원고료(고정 지급) · 콘텐츠 의무 · 비고 |
                     | 비운다 | 공구 시작·종료 일시 · 게시 완료 기한 |
-                    | 다시 받는다 | 고정 지급비 고지 확인 |
+                    | 다시 받는다 | 원고료(고정 지급) 고지 확인 |
                     | 승계 안 함 | 서명 이력 · 기한 · 계약번호 · 상태 · 경고 · 문서 |
 
                     응답에 **복사 직후 재검증 결과**가 함께 실린다 — 상품이 미진열로 바뀌었거나 정가가 내려갔을 수 있다.
@@ -589,7 +587,7 @@ public interface SellerContractControllerDocs {
             기록 전용입니다 — 계약 · 공구 상태를 바꾸지 않습니다. 계약 성립(양측 서명 완료) 이후에만.
 
             **사전 검수 회신(B-13 · 계약서 제8조)** — `submissionId` 를 넣으면 그 초안 제출(`draftSubmissions[]`)이 「승인」으로 닫힙니다.
-            제출(= 수령) + 3영업일 안에 승인 · 수정 요청이 없으면 시스템이 **승인 간주**를 기록합니다(`sourceLabel` 「초안 수령 후 3영업일 무회신 · 승인 간주」).
+            제출(= 수령) + 3영업일 내에 승인 · 수정 요청이 없으면 시스템이 **승인 간주**를 기록합니다(`sourceLabel` 「초안 수령 후 3영업일 무회신 · 승인 간주」).
             이미 회신했거나 승인 간주된 제출이면 409.""")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "기록 완료 — 상세(draftApprovals)",

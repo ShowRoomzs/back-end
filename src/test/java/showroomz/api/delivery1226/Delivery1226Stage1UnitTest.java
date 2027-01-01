@@ -51,9 +51,9 @@ class Delivery1226Stage1UnitTest {
     }
 
     @Test
-    @DisplayName("AG-22 — V255 는 28개 조(요약 18줄)를 넣고, 조 제목은 모두 계약서 양식에 있다 · 1.0 은 지우지 않는다")
+    @DisplayName("AG-22 · AK-132 — 지금 적용하는 조항(V293 · 1.9)은 28개 조(요약 18줄)를 넣고, 조 제목은 모두 계약서 양식에 있다 · 지난 조항은 지우지 않는다")
     void clauseMigration() throws Exception {
-        String sql = Files.readString(Path.of("src/main/resources/db/migration/V255__contract_clause_v1_6.sql"));
+        String sql = Files.readString(Path.of("src/main/resources/db/migration/V293__contract_clause_v1_9.sql"));
         String form = Jsoup.parse(Files.readString(Path.of("src/main/resources/templates/contracts/draft.html"))).text().replaceAll("\\s", "");
 
         List<String> summaries = Pattern.compile("^\\(@v, '\\w+', \\d+, (NULL|')", Pattern.MULTILINE).matcher(sql).results()

@@ -15,6 +15,7 @@ import showroomz.domain.market.entity.Market;
 import showroomz.domain.member.creator.entity.Creator;
 import showroomz.global.utils.KstDates;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 
@@ -246,5 +247,13 @@ public class GroupBuy extends BaseTimeEntity {
     /** 정산 관리 통보 — 보류 해제. 합의가 먼저여야 한다는 가드는 호출자가 건다(제20조⑤). */
     public void applyFulfillmentHoldReleased(LocalDateTime releasedAt) {
         this.fulfillmentResolvedAt = releasedAt;
+    }
+
+    /**
+     * 콘텐츠 게시 완료 기한(한국 날짜). 조항 1.9 계약은 공구가 끝날 때까지라 연장 · 조기 마감 · 중단을 따라간다(계약서 제4조③ · 제8조①).
+     * 그 전에 서명한 계약은 계약서에 적힌 날짜다.
+     */
+    public LocalDate contentDueDate() {
+        return contract.isUnitRewardContract() ? KstDates.toKstDate(endedAt != null ? endedAt : endAt) : contract.getContentDueDate();
     }
 }

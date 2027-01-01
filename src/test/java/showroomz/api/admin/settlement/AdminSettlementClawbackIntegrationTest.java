@@ -39,8 +39,8 @@ class AdminSettlementClawbackIntegrationTest extends SettlementTestSupport {
     private static final String SETTLEMENTS = "/v1/admin/settlements";
     /** 크림 27,200 · 리워드 12% → 단위 리워드 3,264. */
     private static final long CREAM_REWARD = 3_264;
-    /** 브랜드 측 = 환불분 − PG 수수료 floor(27,200 × 3%) − 플랫폼 수수료(베타 0%). 리워드를 빼지 않는다(12-03_1 G-2). */
-    private static final long CREAM_BRAND = 27_200 - 816;
+    /** 브랜드 측 = 환불분 − PG 수수료 floor(27,200 × 3.52%) − 플랫폼 수수료(베타 0%). 리워드를 빼지 않는다(12-03_1 G-2). */
+    private static final long CREAM_BRAND = 27_200 - 957;
 
     @Autowired private SettlementClawbackRepository clawbackRepository;
     @Autowired private SettlementTaxDocumentRepository documentRepository;
@@ -254,12 +254,12 @@ class AdminSettlementClawbackIntegrationTest extends SettlementTestSupport {
 
         assertThat(clawbackRepository.findByRefundTaskIdOrderByIdAsc(taskId))
                 .extracting(SettlementClawback::getSide, SettlementClawback::getAmount)
-                .containsExactly(tuple(ClawbackSide.BRAND, 9_700L));   // 원래 지급액 역산 — PG 수수료 3% 300 을 뺀다(1021 기-13)
+                .containsExactly(tuple(ClawbackSide.BRAND, 9_648L));   // 원래 지급액 역산 — 결제 수수료 3.52% 352 를 뺀다(1021 기-13)
         adminGet(ADMIN_ORDERS + "/" + creamGroup.getOrder().getId())
                 .andExpect(jsonPath("$.groups[0].settlement.clawbacks.length()").value(1))
                 .andExpect(jsonPath("$.groups[0].settlement.clawbacks[0].side").value("BRAND"));
         // [46-5-1] 06c 측별 금액 — 인플루언서 측 행이 없으면 null.
-        adminGet(ADMIN_REFUNDS + "/" + taskId).andExpect(jsonPath("$.settlement.clawback.brandAmount").value(9_700))
+        adminGet(ADMIN_REFUNDS + "/" + taskId).andExpect(jsonPath("$.settlement.clawback.brandAmount").value(9_648))
                 .andExpect(jsonPath("$.settlement.clawback.creatorAmount").doesNotExist());
     }
 

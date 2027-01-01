@@ -1,15 +1,16 @@
 package showroomz.domain.contract.service;
 
 import jakarta.persistence.EntityManager;
-import org.springframework.beans.factory.annotation.Value;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import showroomz.domain.contract.entity.Contract;
 import showroomz.domain.contract.type.FixedFeeTrigger;
-import showroomz.domain.groupbuy.type.GroupBuyPostReviewStatus;
+import showroomz.global.config.properties.ContractProperties;
 import showroomz.global.utils.BusinessCalendar;
 import showroomz.global.utils.KstDates;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.Collection;
@@ -19,12 +20,14 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * 고정 지급비의 지급 시점 도달일과 지급 기한. 어드민 인플루언서 계약 목록과 파트너 계약 목록(1226 AK-21)이 같은 판정을 쓴다.
+ * 원고료(고정 지급)의 지급 시점 도달일과 지급 기한. 계약 목록 · 상세(세 서피스)와 어드민 인플루언서 상세가 같은 판정을 쓴다
+ * — 게시물을 올리거나 승인한 날이 아니라 공구가 실제로 열린 때({@code GroupBuy.openedAt})가 「공구 게시물 등록 후」다(1231 AK-130).
  *
  * <p>지급 기한 = 도달일 다음 날부터 N영업일(기본 7) · 23:59. 저장하지 않고 읽을 때 계산한다. 고정 지급비는 브랜드가 직접 보내므로
  * 플랫폼은 지급했는지 알지 못한다(J-6) — 기한만 안내한다.
  */
 @Component
+@RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class FixedFeeDueReader {
 
@@ -32,13 +35,30 @@ public class FixedFeeDueReader {
 
     private final EntityManager em;
     private final BusinessCalendar businessCalendar;
-    private final int dueBusinessDays;
+    private final ContractProperties contractProperties;
 
-    public FixedFeeDueReader(EntityManager em, BusinessCalendar businessCalendar,
-                             @Value("${showroomz.contract.fixed-fee-due-business-days:7}") int dueBusinessDays) {
-        this.em = em;
-        this.businessCalendar = businessCalendar;
-        this.dueBusinessDays = dueBusinessDays;
+    /**
+     * 지급 시점이 지난 날과 지급 기한(한국 날짜) — 계약 상세.
+     *
+     * @param baseDate 지급 시점에 도달한 날
+     * @param dueDate  그다음 날부터 N영업일
+     */
+    public record PaymentDates(LocalDate baseDate, LocalDate dueDate) {
+
+        public static final PaymentDates NONE = new PaymentDates(null, null);
+    }
+
+    /** 계약 하나의 지급 날짜 — 원고료가 없거나, 아직 도달하지 않았거나, 계약이 끝나 지급 의무가 없으면 둘 다 null. */
+    public PaymentDates datesOf(Contract contract) {
+        if (contract.getId() == null || !contract.isObligationAlive()) {
+            return PaymentDates.NONE;
+        }
+        LocalDateTime at = reachedAt(List.of(contract)).get(contract.getId());
+        return at == null ? PaymentDates.NONE : new PaymentDates(KstDates.toKstDate(at), dueDate(at));
+    }
+
+    private LocalDate dueDate(LocalDateTime reachedAt) {
+        return businessCalendar.addBusinessDays(KstDates.toKstDate(reachedAt), contractProperties.getFixedFeePaymentBusinessDays());
     }
 
     /** [계약 ID → 지급 시점 도달 일시]. 고정 지급비가 없거나 아직 도달하지 않은 계약은 들어 있지 않다. */
@@ -49,12 +69,13 @@ public class FixedFeeDueReader {
                 groupBuyIds(targets, FixedFeeTrigger.GROUP_BUY_ENDED));
         Map<Long, LocalDateTime> paidAt = pairs("SELECT s.groupBuy.id, s.paidAt FROM Settlement s WHERE s.groupBuy.id IN :ids",
                 groupBuyIds(targets, FixedFeeTrigger.SETTLEMENT_COMPLETED));
-        Map<Long, LocalDateTime> postApprovedAt = postApprovedAt(groupBuyIds(targets, FixedFeeTrigger.POST_REGISTERED));
+        Map<Long, LocalDateTime> openedAt = pairs("SELECT g.id, g.openedAt FROM GroupBuy g WHERE g.id IN :ids",
+                groupBuyIds(targets, FixedFeeTrigger.POST_REGISTERED));
         Map<Long, LocalDateTime> reached = new HashMap<>();
         for (Contract contract : targets) {
             LocalDateTime at = switch (contract.getFixedFeeTrigger()) {
                 case CONTRACT_SIGNED -> contract.getEstablishedAt();
-                case POST_REGISTERED -> postApprovedAt.get(contract.getGroupBuyId());
+                case POST_REGISTERED -> openedAt.get(contract.getGroupBuyId());
                 case GROUP_BUY_ENDED -> endedAt.get(contract.getGroupBuyId());
                 case SETTLEMENT_COMPLETED -> paidAt.get(contract.getGroupBuyId());
             };
@@ -68,25 +89,13 @@ public class FixedFeeDueReader {
     /** [계약 ID → 지급 기한]. 지급 시점에 도달한 계약만 들어 있다(기한이 지난 것도 포함). */
     public Map<Long, LocalDateTime> dueAt(Collection<Contract> contracts) {
         Map<Long, LocalDateTime> due = new HashMap<>();
-        reachedAt(contracts).forEach((contractId, at) -> due.put(contractId, KstDates.at(
-                businessCalendar.addBusinessDays(KstDates.toKstDate(at), dueBusinessDays), DUE_TIME)));
+        reachedAt(contracts).forEach((contractId, at) -> due.put(contractId, KstDates.at(dueDate(at), DUE_TIME)));
         return due;
     }
 
     private static List<Long> groupBuyIds(List<Contract> contracts, FixedFeeTrigger trigger) {
         return contracts.stream().filter(c -> c.getFixedFeeTrigger() == trigger)
                 .map(Contract::getGroupBuyId).filter(Objects::nonNull).toList();
-    }
-
-    private Map<Long, LocalDateTime> postApprovedAt(List<Long> groupBuyIds) {
-        if (groupBuyIds.isEmpty()) {
-            return new HashMap<>();
-        }
-        return collect(em.createQuery("SELECT p.groupBuy.id, p.reviewedAt FROM GroupBuyPost p WHERE p.groupBuy.id IN :ids "
-                        + "AND p.reviewStatus = :approved", Object[].class)
-                .setParameter("ids", groupBuyIds)
-                .setParameter("approved", GroupBuyPostReviewStatus.APPROVED)
-                .getResultList());
     }
 
     private Map<Long, LocalDateTime> pairs(String jpql, List<Long> groupBuyIds) {

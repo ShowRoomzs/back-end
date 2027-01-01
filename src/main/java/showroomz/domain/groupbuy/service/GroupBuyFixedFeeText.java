@@ -19,7 +19,7 @@ public final class GroupBuyFixedFeeText {
         if (!contract.hasFixedFee() || contract.getFixedFeeTrigger() == null) {
             return null;
         }
-        return "고정 지급비 %s원 · 지급 시점: %s · 브랜드 직접 지급".formatted(
+        return "원고료(고정 지급) %s원 · 지급 시점: %s · 브랜드 직접 지급".formatted(
                 NumberFormat.getNumberInstance(Locale.KOREA).format(contract.getFixedFeeAmount()),
                 contract.getFixedFeeTrigger().getLabel());
     }

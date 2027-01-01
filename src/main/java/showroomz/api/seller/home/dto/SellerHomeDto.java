@@ -213,7 +213,7 @@ public final class SellerHomeDto {
 
     @Schema(name = "SellerHomeSettlement")
     public record Settlement(
-            @Schema(description = "다음 지급 예정 금액 — 지급 예정이 없으면 null", example = "4712800", nullable = true) Long nextPayoutAmount,
+            @Schema(description = "다음 지급 예정 금액 — 지급 예정이 없으면 null", example = "4684304", nullable = true) Long nextPayoutAmount,
             @Schema(nullable = true) LocalDate nextPayoutDate,
             @Schema(description = "정산 확인 중(요청 가능 창 열림)", example = "1") long reviewingCount,
             @Schema(description = "조정 협의 「내 응답 필요」", example = "1") long adjustmentMyTurn

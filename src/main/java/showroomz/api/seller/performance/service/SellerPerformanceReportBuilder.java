@@ -126,7 +126,7 @@ final class SellerPerformanceReportBuilder {
         Long acquisition = detail.consumers().acquisitionCost().value();
         List<List<Span>> lines = new ArrayList<>();
         lines.add(ReportSections.conversionSentence(f, "전환율", "확정 거래액"));
-        lines.add(perWon() == null ? List.of(Span.of("고정 지급비와 판매 리워드가 모두 0원이라 ROAS는 계산하지 않음"))
+        lines.add(perWon() == null ? List.of(Span.of("원고료(고정 지급)와 판매 리워드가 모두 0원이라 ROAS는 계산하지 않음"))
                 : List.of(Span.of("총 비용 %s으로 ".formatted(compactWon(spendAmount()))),
                         Span.accent("ROAS " + percent(detail.kpi().roas().value())), Span.of(", 비용 1원당 거래액 " + perWon())));
         lines.add(List.of(Span.of("구매 소비자 %s명 중 ".formatted(number(buyers))),
@@ -279,11 +279,12 @@ final class SellerPerformanceReportBuilder {
         long reward = f.settlement().getRewardAmount();
         long spend = spendAmount();
         String rewardBasis = SellerPerformanceMoney.agreed(f) ? "조정 합의 금액"
+                : !f.hasRewardRate() ? ReportSections.unitRewardBasis(f)
                 : ReportSections.rewardRates(f).contains("~") ? "상품별 거래액 × 리워드율" : "거래액 × " + ReportSections.rewardRates(f);
         List<TableRow> rows = List.of(
                 new TableRow("", List.of(Cell.of("확정 거래액 (A)", "b"), Cell.of(number(f.orders().confirmedSalesAmount()) + "원"),
                         Cell.of("구매확정 %s건".formatted(number(f.orders().confirmedCount())), "m"))),
-                new TableRow("", List.of(Cell.of("고정 지급비"), Cell.of(number(f.fixedFeeAmount()) + "원"),
+                new TableRow("", List.of(Cell.of("원고료(고정 지급)"), Cell.of(number(f.fixedFeeAmount()) + "원"),
                         Cell.of(f.fixedFeeAmount() > 0 ? "브랜드 직접 지급" : "계약에 없음", "m"))),
                 new TableRow("", List.of(Cell.of("판매 리워드"), Cell.of(number(reward) + "원"), Cell.of(rewardBasis, "m"))),
                 new TableRow("sum", List.of(Cell.of("총 비용 (B)"), Cell.of(number(spend) + "원"), Cell.of("고정 + 리워드", "m"))),
@@ -307,7 +308,7 @@ final class SellerPerformanceReportBuilder {
                 new Kv("전환율", "구매확정 건수 ÷ 쇼룸 고유 방문자 수"),
                 new Kv("구매확정률", "구매확정 건수 ÷ 주문 건수"),
                 new Kv("AOV", "확정 거래액 ÷ 구매확정 주문 건수"),
-                new Kv("ROAS", "확정 거래액 ÷ 총 비용(고정 지급비 + 판매 리워드)"),
+                new Kv("ROAS", "확정 거래액 ÷ 총 비용(원고료(고정 지급) + 판매 리워드)"),
                 new Kv("재구매율", "구매 소비자 중 이 공구 시작 전 같은 브랜드의 다른 공구에서 구매확정한 소비자의 비율"),
                 new Kv("게시물 → 주문", "공구 게시물에서 상품 상세로 이동한 뒤 발생한 주문. 게시물을 거치지 않은 주문은 포함하지 않음"))),
                 new Notes(ReportSections.COMMON_NOTES));
@@ -329,13 +330,13 @@ final class SellerPerformanceReportBuilder {
         Ledger ledger = new Ledger(sales);
         ledger.start("확정 거래액", "구매확정 %s건".formatted(number(f.orders().confirmedCount())));
         ledger.add("판매 리워드", "리워드", -s.getRewardAmount(), SellerPerformanceMoney.agreed(f) ? "조정 합의 금액"
-                : "확정 거래액 × " + ReportSections.rewardRates(f), true);
+                : f.hasRewardRate() ? "확정 거래액 × " + ReportSections.rewardRates(f) : ReportSections.unitRewardBasis(f), true);
         ledger.add("리워드 부가세", "리워드 부가세", -s.getRewardVatAmount(), "판매 리워드의 부가세", false);
-        ledger.add("결제 수수료", "결제 수수료", -s.getPgFeeAmount(), "카드 · 간편결제 " + ratePercent(s.getPgFeeRate()), true);
+        ledger.add("결제 수수료", "결제 수수료", -s.getPgFeeAmount(), "카드 · 간편결제 " + ratePercent(s.getPgFeeRate()) + " · 부가세 포함", true);
         ledger.add("플랫폼 이용료", "이용료", -s.getPlatformFeeAmount(), "확정 거래액 × " + ratePercent(s.getPlatformFeeRate()), false);
-        ledger.add("배송비 · 재발송비", "배송비 수입", delivery, "소비자 부담 배송비 등", true);
+        ledger.add("배송비 합계", "배송비 합계", delivery, "소비자가 낸 배송비 · 교환 · 재발송 · 반품 배송비", true);
         ledger.total("정산액", payout, "정산 관리 " + s.getSettlementNumber(), "sum");
-        ledger.add("고정 지급비", "고정 지급비", -f.fixedFeeAmount(), "계약 금액 · 브랜드 직접 지급", true);
+        ledger.add("원고료(고정 지급)", "원고료", -f.fixedFeeAmount(), "계약 금액 · 브랜드 직접 지급", true);
         String firstInput = ledger.nextLetter();
         ledger.add("상품 원가", "상품 원가", -productCost, "개당 원가 × 확정 수량 %s개".formatted(number(f.orders().confirmedQuantity())), true);
         ledger.add("부자재비", "부자재비", -zero(cost.packagingCost()), "박스 · 완충재 · 증정품 · 인쇄물", true);
@@ -389,7 +390,7 @@ final class SellerPerformanceReportBuilder {
             if (amount == 0 && !always) {
                 return;
             }
-            formula.append(amount > 0 || label.startsWith("배송비 · ") ? " + " : " − ").append(letter);
+            formula.append(amount > 0 || label.startsWith("배송비 합계") ? " + " : " − ").append(letter);
             rows.add(new TableRow("", List.of(Cell.of(letter++ + ". " + label),
                     Cell.of((amount > 0 ? "+" : "") + number(amount)), Cell.of(percent(Percent.oneDecimal(Math.abs(amount), sales)), "m"),
                     Cell.of(basis, "m"))));

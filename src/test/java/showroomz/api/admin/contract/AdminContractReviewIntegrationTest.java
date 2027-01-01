@@ -42,7 +42,7 @@ class AdminContractReviewIntegrationTest extends AdminContractTestSupport {
         jdbc.update("UPDATE contract SET warning_flags = 'W1,W6,ZZ' WHERE contract_id = ?", c.getId());
         detail(c).andExpect(jsonPath("$.warnings.length()").value(2))
                 .andExpect(jsonPath("$.warnings[0].code").value("W1"))
-                .andExpect(jsonPath("$.warnings[1].message").value("고정 지급비가 1,000,000원을 넘습니다."));
+                .andExpect(jsonPath("$.warnings[1].message").value("원고료(고정 지급)가 1,000,000원을 넘습니다."));
     }
 
     @Test
@@ -92,7 +92,7 @@ class AdminContractReviewIntegrationTest extends AdminContractTestSupport {
                 .andExpect(jsonPath("$.items[0].productName").value("리페어 크림 60ml"))
                 .andExpect(jsonPath("$.items[0].regularPrice").value(48_000))
                 .andExpect(jsonPath("$.items[0].groupBuyPrice").value(33_600))
-                .andExpect(jsonPath("$.items[0].rewardRate").value(45.0))
+                .andExpect(jsonPath("$.items[0].options[0].unitReward").value(15_120))
                 .andExpect(jsonPath("$.items[0].unitReward").value(15_120))
                 .andExpect(jsonPath("$.items[0].minQuantity").value(200))
                 // 고정 지급비 1,500,000원 · 공구 종료 후

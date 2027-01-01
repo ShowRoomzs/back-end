@@ -82,7 +82,7 @@ public class CreatorPerformanceDetailAssembler {
         CreatorPerformanceDto.Money fixedMoney = new CreatorPerformanceDto.Money(RewardStage.CONFIRMED,
                 f.fixedFeeAmount(), null, "브랜드 직접 지급");
         CreatorPerformanceDto.Money totalMoney = new CreatorPerformanceDto.Money(stage, totalReward, null,
-                agreed ? "판매 리워드 + 고정 지급비 · 조정 합의 반영" : "판매 리워드 + 고정 지급비");
+                agreed ? "판매 리워드 + 원고료(고정 지급) · 조정 합의 반영" : "판매 리워드 + 원고료(고정 지급)");
 
         long buyers = f.buyers().size();
         long repeat = f.buyers().stream().filter(PerformanceFacts.Buyer::repeatWithCreator).count();
@@ -194,11 +194,11 @@ public class CreatorPerformanceDetailAssembler {
             PerformanceFacts.ProductLine p = f.products().get(i);
             PerformanceDetailFacts.ProductInfo info = d.products().get(i);
             rows.add(new CreatorPerformanceDto.ProductRow(p.productId(), p.productName(), p.detailViewCount(),
-                    p.orderCount(), p.confirmedQuantity(), p.confirmedAmount(), p.rewardRate(), p.rewardAmount(),
+                    p.orderCount(), p.confirmedQuantity(), p.confirmedAmount(), p.rewardRate(), p.unitReward(), p.rewardAmount(),
                     info.regularPrice(), info.groupBuyPrice(), info.discountRate(),
                     Percent.oneDecimal(p.confirmedQuantity(), allQuantity),
                     info.options().stream().map(o -> new CreatorPerformanceDto.OptionRow(o.variantId(), o.name(),
-                            o.extraPrice(), o.orderCount(), o.confirmedQuantity(), o.confirmedAmount(), o.rewardAmount(),
+                            o.extraPrice(), o.unitReward(), o.orderCount(), o.confirmedQuantity(), o.confirmedAmount(), o.rewardAmount(),
                             Percent.oneDecimal(o.confirmedQuantity(), p.confirmedQuantity()))).toList()));
         }
         return new CreatorPerformanceDto.Sales(estimated, rows, f.orders().contractRewardAmount(), agreedDelta,

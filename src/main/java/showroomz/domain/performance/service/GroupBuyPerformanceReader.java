@@ -6,6 +6,7 @@ import org.springframework.transaction.annotation.Transactional;
 import showroomz.domain.contract.entity.ContractItem;
 import showroomz.domain.contract.entity.ContractItemOption;
 import showroomz.domain.contract.repository.ContractItemRepository;
+import showroomz.domain.contract.service.ContractUnitRewards;
 import showroomz.domain.groupbuy.entity.GroupBuy;
 import showroomz.domain.groupbuy.entity.GroupBuyPost;
 import showroomz.domain.groupbuy.repository.GroupBuyPostRepository;
@@ -35,7 +36,6 @@ import showroomz.domain.settlement.entity.Settlement;
 import showroomz.domain.settlement.entity.SettlementItem;
 import showroomz.domain.settlement.repository.SettlementItemRepository;
 import showroomz.domain.settlement.repository.SettlementRepository;
-import showroomz.domain.settlement.service.SettlementCalculator;
 import showroomz.domain.settlement.service.SettlementItemClassifier;
 import showroomz.domain.settlement.service.SettlementItemClassifier.Classification;
 import showroomz.domain.settlement.type.SettlementItemStatus;
@@ -57,9 +57,11 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * 공구 성과 리더(48 파트너 설계서 7-2) — 파트너 12 · 스튜디오 10 공용. <b>조회 시 계산</b>한다(0-12). 예외는 유입 숫자(쇼룸 방문 · 상품 상세
@@ -85,7 +87,6 @@ public class GroupBuyPerformanceReader {
 
     private final SettlementRepository settlementRepository;
     private final SettlementItemRepository settlementItemRepository;
-    private final SettlementCalculator settlementCalculator;
     private final OrderProductRepository orderProductRepository;
     private final OrderDeliveryGroupRepository deliveryGroupRepository;
     private final OrderClaimRepository claimRepository;
@@ -180,15 +181,8 @@ public class GroupBuyPerformanceReader {
 
         List<ContractItem> contractItems = contractItemRepository.findWithProductByContractIds(
                 List.of(groupBuy.getContract().getId()));
-        Map<Long, BigDecimal> rateByProduct = new HashMap<>();
-        for (ContractItem item : contractItems) {
-            if (item.getProduct() != null && item.getRewardRate() != null) {
-                rateByProduct.put(item.getProduct().getProductId(), item.getRewardRate());
-            }
-        }
-
         List<Line> lines = lines(orderProductRepository.findPerformanceSourceByGroupBuy(groupBuyId), settlement,
-                rateByProduct);
+                ContractUnitRewards.of(contractItems));
         List<Group> groups = groups(lines);
         GroupBuyPost groupBuyPost = groupBuyPostRepository.findByGroupBuyId(groupBuyId).orElse(null);
         Long postId = groupBuyPost == null ? null : groupBuyPost.getPostId();
@@ -285,7 +279,7 @@ public class GroupBuyPerformanceReader {
             if (variantId != null && !seen.add(variantId)) {
                 continue;
             }
-            options.add(option(variantId, option.getVariantName(), option.optionExtraPrice(),
+            options.add(option(variantId, option.getVariantName(), option.optionExtraPrice(), option.unitReward(),
                     variantId == null ? List.of() : byVariant.getOrDefault(variantId, List.of())));
         }
         if (item.getProduct() != null) {
@@ -297,13 +291,14 @@ public class GroupBuyPerformanceReader {
                     rest.computeIfAbsent(variantId, k -> new ArrayList<>()).add(line);
                 }
             }
-            rest.forEach((variantId, sold) -> options.add(option(variantId, sold.get(0).row().optionName(), null, sold)));
+            rest.forEach((variantId, sold) -> options.add(option(variantId, sold.get(0).row().optionName(), null, null, sold)));
         }
         return options.size() <= 1 ? List.of() : options;
     }
 
-    private static PerformanceDetailFacts.OptionLine option(Long variantId, String name, Integer extraPrice, List<Line> sold) {
-        return new PerformanceDetailFacts.OptionLine(variantId, name, extraPrice,
+    private static PerformanceDetailFacts.OptionLine option(Long variantId, String name, Integer extraPrice, Long unitReward,
+                                                            List<Line> sold) {
+        return new PerformanceDetailFacts.OptionLine(variantId, name, extraPrice, unitReward,
                 (int) sold.stream().map(line -> line.row().deliveryGroupId()).distinct().count(),
                 sold.stream().mapToLong(line -> line.c().settledQuantity()).sum(),
                 sold.stream().mapToLong(line -> line.c().settledAmount()).sum(),
@@ -338,7 +333,7 @@ public class GroupBuyPerformanceReader {
         }
     }
 
-    private List<Line> lines(List<PerformanceSourceRow> rows, Settlement settlement, Map<Long, BigDecimal> rates) {
+    private List<Line> lines(List<PerformanceSourceRow> rows, Settlement settlement, ContractUnitRewards rewards) {
         Map<Long, SettlementItem> items = settlement == null ? Map.of()
                 : settlementItemRepository.findAllBySettlementId(settlement.getId()).stream()
                 .collect(Collectors.toMap(SettlementItem::getOrderProductId, Function.identity(), (a, b) -> a));
@@ -351,9 +346,8 @@ public class GroupBuyPerformanceReader {
             }
             Classification c = SettlementItemClassifier.classify(row.itemStatus(), row.itemCancelType(),
                     row.groupStatus(), row.groupCancelType(), row.price(), row.quantity(), row.returnedQuantity());
-            BigDecimal rate = rates.get(row.productId());
-            long reward = rate == null ? 0 : settlementCalculator.unitReward(c.unitPrice(), rate) * c.settledQuantity();
-            lines.add(new Line(row, c, reward));
+            Long unitReward = rewards.unitReward(row.productId(), row.variantId(), Math.toIntExact(c.unitPrice()));
+            lines.add(new Line(row, c, unitReward == null ? 0 : unitReward * c.settledQuantity()));
         }
         return lines;
     }
@@ -501,7 +495,7 @@ public class GroupBuyPerformanceReader {
             long[] view = productId == null ? null : views.get(productId);
             String name = item.getProductName() != null ? item.getProductName()
                     : item.getProduct() == null ? null : item.getProduct().getName();
-            products.add(new PerformanceFacts.ProductLine(item.getId(), productId, name, item.getRewardRate(),
+            products.add(new PerformanceFacts.ProductLine(item.getId(), productId, name, item.getRewardRate(), unitRewards(item),
                     view == null ? 0 : view[0], view == null ? 0 : view[1],
                     (int) productLines.stream().map(line -> line.row().deliveryGroupId()).distinct().count(),
                     productLines.stream().mapToLong(line -> line.c().quantity()).sum(),
@@ -511,6 +505,12 @@ public class GroupBuyPerformanceReader {
                     productLines.stream().mapToLong(Line::returnedUnits).sum()));
         }
         return products;
+    }
+
+    /** 상품의 1개당 리워드 — 옵션마다 적은 금액(같은 금액은 한 번). %로 서명한 계약은 상품 공구가 × 리워드율 하나다. */
+    private static List<Long> unitRewards(ContractItem item) {
+        return (item.getRewardRate() != null ? Stream.of(item).map(ContractItem::unitReward)
+                : item.getOptions().stream().map(ContractItemOption::unitReward)).filter(Objects::nonNull).distinct().sorted().toList();
     }
 
     private PerformanceFacts.Delivery delivery(List<Group> groups, List<ContractItem> contractItems,

@@ -126,7 +126,7 @@ public final class AdminSettlementDto {
             @Schema(description = "3자 분배 — 확정 전(REVIEWING · ADJUSTING) null(「확정 후 표시」)", nullable = true) Payouts payouts,
             @Schema(description = "계좌번호 마스킹 해제 상태(AF-2)") Unmask unmask,
             @Schema(description = "증빙 — 확정 시 생긴다(없으면 [])") List<TaxDocument> taxDocuments,
-            @Schema(description = "고정 지급비 — 계약 읽기 전용 · 정산 대상 아님", nullable = true) FixedFee fixedFee,
+            @Schema(description = "원고료(고정 지급) — 계약 읽기 전용 · 정산 대상 아님", nullable = true) FixedFee fixedFee,
             Items items,
             Rail rail,
             Actions actions,
@@ -177,8 +177,10 @@ public final class AdminSettlementDto {
     @Schema(name = "AdminSettlementBreakdown", description = "금액 분해(두 축) — 요율은 정산 행의 스냅샷")
     public record Breakdown(BrandAxis brand, CreatorAxis creator,
                             @Schema(description = "플랫폼 몫") long platformShareAmount,
-                            @Schema(description = "리워드율 표기(기-11 · 58 계획 5-18) — 계약 상품의 율이 하나면 「10%」, 여럿이면 「상품별」 · 없으면 null",
-                                    example = "10%", nullable = true) String rewardRateLabel) {
+                            @Schema(description = "리워드율 표기(기-11 · 58 계획 5-18) — 계약 상품의 율이 하나면 「10%」, 여럿이면 「상품별」 · 1개당 금액으로 적은 계약이면 null",
+                                    example = "10%", nullable = true) String rewardRateLabel,
+                            @Schema(description = "1개당 리워드 × 반영 수량 — 1개당 금액으로 적은 계약만. %로 서명한 계약이면 []")
+                            List<SettlementPartyDto.UnitReward> unitRewards) {
     }
 
     @Schema(name = "AdminSettlementReshipFee", description = "+ 재발송비 — 건수를 청구 종류별로 나눈다(58 계획 5-16)")
@@ -441,7 +443,8 @@ public final class AdminSettlementDto {
             SettlementItemStatus status,
             String statusLabel,
             long settledAmount,
-            BigDecimal rewardRate,
+            @Schema(description = "리워드율(%) — %로 서명한 계약만 · 1개당 금액으로 적은 계약이면 null", example = "10.0", nullable = true) BigDecimal rewardRate,
+            @Schema(description = "1개당 리워드(원)", example = "2000") long unitReward,
             long rewardAmount) {
     }
 

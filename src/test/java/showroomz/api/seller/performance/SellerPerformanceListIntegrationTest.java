@@ -413,7 +413,7 @@ class SellerPerformanceListIntegrationTest extends SettlementTestSupport {
         JsonNode zeroDetail = json(sellerGet(PERF + "/group-buys/" + groupBuy.getId()));
         assertThat(zeroDetail.at("/contract/fixedFeeAmount").isNull()).isTrue(); // HB-03
         assertThat(zeroDetail.at("/kpi/roas/value").isNull()).isTrue();
-        assertThat(zeroDetail.at("/kpi/roas/basis").asText()).isEqualTo("고정 지급비 · 리워드가 모두 0원");
+        assertThat(zeroDetail.at("/kpi/roas/basis").asText()).isEqualTo("원고료(고정 지급) · 리워드가 모두 0원");
         assertThat(zeroDetail.at("/consumers/acquisitionCost/value").asLong()).isZero(); // 0 ÷ 신규 1 = 측정된 0
 
         // 정상 공구 하나 추가 — ROAS 는 그 공구로만 · 거래액 합은 둘 다

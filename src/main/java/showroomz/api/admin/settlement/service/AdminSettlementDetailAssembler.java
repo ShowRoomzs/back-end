@@ -137,7 +137,8 @@ public class AdminSettlementDetailAssembler {
                         s.getWithholdingIncomeAmount(), s.getWithholdingLocalAmount(),
                         s.getWithholdingAgent() == null ? showroomz.domain.settlement.type.WithholdingAgent.BRAND : s.getWithholdingAgent()),
                 s.getCreatorVatAmount(), s.getCreatorPayoutAmount(), s.getCreatorTaxType(), s.getEvidenceTypeOrDefault());
-        return new AdminSettlementDto.Breakdown(brand, creator, s.getPlatformShareAmount(), rewardRateLabel(s));
+        return new AdminSettlementDto.Breakdown(brand, creator, s.getPlatformShareAmount(), rewardRateLabel(s),
+                views.unitRewardsOf(s.getId()));
     }
 
     /** 재발송비 — 정산 행은 합계만 들어 건수를 청구 종류별로 조회해 나눈다(58 계획 5-16 · 생성과 같은 결제 · 차감 상태). */
@@ -163,7 +164,7 @@ public class AdminSettlementDetailAssembler {
         return new AdminSettlementDto.FreightAdjustment(s.getFreightAdjustmentAmount(), s.getFreightAdjustmentCount(), items);
     }
 
-    /** 리워드율 표기(기-11 · 58 계획 5-18) — 계약 상품의 율이 하나면 「10%」, 여럿이면 「상품별」. */
+    /** 리워드율 표기(기-11 · 58 계획 5-18) — 계약 상품의 율이 하나면 「10%」, 여럿이면 「상품별」. 1개당 금액으로 적은 계약이면 null. */
     static String rewardRateLabel(Settlement s) {
         List<java.math.BigDecimal> rates = s.getContract().getItems().stream()
                 .map(showroomz.domain.contract.entity.ContractItem::getRewardRate).filter(Objects::nonNull)
@@ -300,7 +301,7 @@ public class AdminSettlementDetailAssembler {
         return new AdminSettlementDto.Item(i.getId(), i.getOrderId(), i.getDeliveryGroupId(), i.getOrderNumber(),
                 i.getSubOrderNumber(), i.getConsumerNameMasked(), i.getProductName(), i.getOptionName(),
                 i.getQuantity(), i.getReturnedQuantity(), i.getSettledQuantity(), i.getUnitPrice(), i.getPaidAmount(),
-                i.getStatus(), i.getStatus().getLabel(), i.getSettledAmount(), i.getRewardRate(), i.getRewardAmount());
+                i.getStatus(), i.getStatus().getLabel(), i.getSettledAmount(), i.getRewardRate(), i.getUnitReward(), i.getRewardAmount());
     }
 
     private AdminSettlementDto.Rail rail(Settlement s, Map<SettlementPayee, SettlementPayout> payouts,

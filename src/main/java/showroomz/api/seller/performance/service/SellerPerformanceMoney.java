@@ -57,7 +57,7 @@ class SellerPerformanceMoney {
             return new PerformanceFigure<>(null, FigureState.NEGOTIATING, original, "합의 후 변동");
         }
         return new PerformanceFigure<>(spendOf(f, s.getRewardAmount()), FigureState.FINAL,
-                agreed(f) ? original : null, "고정 지급비 + 리워드");
+                agreed(f) ? original : null, "원고료(고정 지급) + 리워드");
     }
 
     static PerformanceFigure<Long> roasFigure(PerformanceFacts f) {
@@ -74,7 +74,7 @@ class SellerPerformanceMoney {
         long spend = spendOf(f, s.getRewardAmount());
         return new PerformanceFigure<>(roas(sales, spend), FigureState.FINAL,
                 agreed(f) ? roas(sales, originalSpend) : null,
-                spend == 0 ? "고정 지급비 · 리워드가 모두 0원" : "확정 거래액 ÷ 총 비용 %,d원".formatted(spend));
+                spend == 0 ? "원고료(고정 지급) · 리워드가 모두 0원" : "확정 거래액 ÷ 총 비용 %,d원".formatted(spend));
     }
 
     static PerformanceFigure<Long> acquisitionCost(PerformanceFacts f, long newBuyers) {

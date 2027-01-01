@@ -286,7 +286,7 @@ abstract class CreatorContractTestSupport extends IntegrationTestSupport {
                     "여름 수분 세럼 공구",
                     LocalDateTime.now().plusDays(10), LocalDateTime.now().plusDays(26),
                     1_200_000, FixedFeeTrigger.POST_REGISTERED, LocalDateTime.now(),
-                    1, 1, 3, LocalDate.now().plusDays(30),
+                    1, 1, 3,
                     true, SecondaryUsePeriodType.FIXED, 12, false, "비고");
             contract.replaceItems(new ArrayList<>(List.of(item(serum, 28_000, "15.0", 300))));
 
@@ -308,7 +308,7 @@ abstract class CreatorContractTestSupport extends IntegrationTestSupport {
         contract.updateTerms(
                 title, startAt, endAt,
                 1_200_000, FixedFeeTrigger.POST_REGISTERED, LocalDateTime.now(),
-                1, 1, 3, endAt.toLocalDate(),
+                1, 1, 3,
                 true, SecondaryUsePeriodType.FIXED, 12, true,
                 "2차 활용 범위: 자사 상세페이지·인스타 광고 소재로 게시 후 12개월간 사용. 스토리 3회는 공구 기간 중 균등 분배.");
         contract.replaceItems(new ArrayList<>(List.of(
@@ -339,8 +339,8 @@ abstract class CreatorContractTestSupport extends IntegrationTestSupport {
     }
 
     /** 임시저장 요청의 옵션별 최소 물량 — 첫 옵션에 전량. */
-    protected List<ContractUpdateRequest.Option> options(Product product, Integer minQuantity) {
-        return ContractOptions.request(ContractOptions.variantsOf(productVariantRepository, product), minQuantity);
+    protected List<ContractUpdateRequest.Option> options(Product product, Integer minQuantity, Integer unitReward) {
+        return ContractOptions.request(ContractOptions.variantsOf(productVariantRepository, product), minQuantity, unitReward);
     }
 
     protected void saveHistory(Contract contract, ContractEventType eventType,

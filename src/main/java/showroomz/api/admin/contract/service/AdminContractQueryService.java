@@ -269,10 +269,10 @@ public class AdminContractQueryService {
 
     /** 체결 트랜잭션이 만든 공구(공구 설계서 2-1). 체결 전에는 id·번호·상태 모두 null이다. */
     private GroupBuy groupBuy(Contract c) {
-        if (c.getGroupBuyId() == null) return new GroupBuy(null, null, null);
+        if (c.getGroupBuyId() == null) return new GroupBuy(null, null, null, null, null);
         return groupBuys.findById(c.getGroupBuyId())
-                .map(g -> new GroupBuy(g.getId(), g.getGroupBuyNumber(), g.getStatus().name()))
-                .orElse(new GroupBuy(c.getGroupBuyId(), null, null));
+                .map(g -> new GroupBuy(g.getId(), g.getGroupBuyNumber(), g.getStatus().name(), g.getStatus().getLabel(), g.getStatus().getTone()))
+                .orElse(new GroupBuy(c.getGroupBuyId(), null, null, null, null));
     }
 
     private String actor(List<ContractHistory> entries, ContractEventType type) {

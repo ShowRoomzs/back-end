@@ -23,7 +23,7 @@ public record PolicyValuesResponse(
         int settlementPayoutBusinessDays,
         @Schema(description = "정산 조정 합의 기한 — 개설 + N영업일(settlement.adjustment.deadline-business-days)", example = "10")
         int adjustmentDeadlineBusinessDays,
-        @Schema(description = "고정비 입금 기한 N영업일 — 정책값 미정이면 null", nullable = true)
+        @Schema(description = "원고료(고정 지급) 지급 기한 — 지급 시점 + N영업일(contract.fixed-fee-payment-business-days)", example = "7")
         Integer fixedFeePaymentBusinessDays,
         @Schema(description = "이용 정지 이의 신청 기한(브랜드 · 인플루언서) — 통지 + N영업일(member.sanction.appeal-business-days). "
                 + "소비자는 userSanctionAppealDays", example = "3")

@@ -11,6 +11,7 @@ import showroomz.domain.settlement.entity.Settlement;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.LongSummaryStatistics;
 import java.util.Map;
 
 /**
@@ -49,6 +50,22 @@ public record PerformanceFacts(
         Delivery delivery,
         Breakdown breakdown
 ) {
+
+    /** %로 서명한 계약인가 — 리워드율이 있는 상품이 하나라도 있으면 그렇다. */
+    public boolean hasRewardRate() {
+        return products.stream().anyMatch(p -> p.rewardRate() != null);
+    }
+
+    /** 1개당 리워드 표기 — 「1개당 2,000원」 · 금액이 여럿이면 「1개당 1,630원 ~ 11,010원」 · 없으면 null. */
+    public String unitRewardText() {
+        LongSummaryStatistics amounts = products.stream().flatMap(p -> p.unitRewards().stream())
+                .mapToLong(Long::longValue).summaryStatistics();
+        if (amounts.getCount() == 0) {
+            return null;
+        }
+        return amounts.getMin() == amounts.getMax() ? "1개당 %,d원".formatted(amounts.getMin())
+                : "1개당 %,d원 ~ %,d원".formatted(amounts.getMin(), amounts.getMax());
+    }
 
     /**
      * @param unclosedCount    종결되지 않은 하위주문 수
@@ -97,12 +114,20 @@ public record PerformanceFacts(
     /**
      * 계약 상품 1개 — 팔리지 않은 상품도 행이 있다.
      *
+     * @param rewardRate       %로 서명한 계약의 리워드율 — 1개당 금액으로 적은 계약이면 null
+     * @param unitRewards      1개당 리워드(작은 순 · 중복 없음) — 옵션마다 금액이 다르면 여럿
      * @param orderCount       이 상품이 든 하위주문(건)
      * @param returnedQuantity 반품 수량(전량 반품 항목 수량 + 부분 반품 수량) — 취소 · 배송 예외는 넣지 않는다
      */
     public record ProductLine(Long contractItemId, Long productId, String productName, BigDecimal rewardRate,
+                              List<Long> unitRewards,
                               long detailViewCount, long detailViewerCount, int orderCount, long orderedQuantity,
                               long confirmedQuantity, long confirmedAmount, long rewardAmount, long returnedQuantity) {
+
+        /** 상품 줄에 보일 1개당 리워드 — 옵션마다 금액이 다르면 null(옵션 줄이 금액을 가진다). */
+        public Long unitReward() {
+            return unitRewards.size() == 1 ? unitRewards.get(0) : null;
+        }
     }
 
     /**

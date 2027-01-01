@@ -85,9 +85,9 @@ class CreatorPerformanceRulesTest {
     void highlights() {
         List<CreatorPerformanceDto.ProductRow> rows = List.of(
                 new CreatorPerformanceDto.ProductRow(1L, "데일리 선크림 50ml", 4280, 251, 220, 4_400_000,
-                        new BigDecimal("12.0"), 528_000, null, null, null, null, List.of()),
+                        new BigDecimal("12.0"), 2_400L, 528_000, null, null, null, null, List.of()),
                 new CreatorPerformanceDto.ProductRow(2L, "데일리 선크림 리필", 1640, 62, 54, 1_080_000,
-                        new BigDecimal("7.0"), 75_600, null, null, null, null, List.of()));
+                        new BigDecimal("7.0"), 1_400L, 75_600, null, null, null, null, List.of()));
 
         CreatorPerformanceDto.Highlights h = CreatorPerformanceHighlights.of(rows, false);
 
@@ -96,7 +96,7 @@ class CreatorPerformanceRulesTest {
         assertThat(h.topReward().basis()).isEqualTo("528,000원 · 계약 기준 판매 리워드의 87%");
 
         List<CreatorPerformanceDto.ProductRow> empty = List.of(new CreatorPerformanceDto.ProductRow(1L, "x", 0, 0, 0, 0,
-                BigDecimal.TEN, 0, null, null, null, null, List.of()));
+                BigDecimal.TEN, null, 0, null, null, null, null, List.of()));
         CreatorPerformanceDto.Highlights none = CreatorPerformanceHighlights.of(empty, true);
         assertThat(none.mostViewed()).isNull();
         assertThat(none.bestConversion()).isNull();

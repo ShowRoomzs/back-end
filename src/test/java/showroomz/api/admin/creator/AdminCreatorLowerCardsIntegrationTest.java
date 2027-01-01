@@ -274,14 +274,18 @@ class AdminCreatorLowerCardsIntegrationTest extends AdminCreatorTestSupport {
     }
 
     @Test
-    @DisplayName("[CT-02 · CT-03 · CT-04] 지급 시점 도래 — 게시물 승인 · 공구 종료 · 정산 지급 완료 시각(사실만) · 미도래 null · 지급 기록은 없다(J-6)")
+    @DisplayName("[CT-02 · CT-03 · CT-04] 지급 시점 도래 — 공구 오픈 · 공구 종료 · 정산 지급 완료 시각(사실만) · 미도래 null · 지급 기록은 없다(J-6)")
     void fixedFeeTrigger() throws Exception {
         Long postContract = contractIdOf(groupBuy.getId());
         assertThat(row(postContract).get("fixedFeeTrigger").asText()).isEqualTo("POST_REGISTERED");
+        jdbc.update("UPDATE group_buy SET opened_at = NULL WHERE group_buy_id = ?", groupBuy.getId());
+        // 게시물을 승인해도 공구가 열리기 전이면 아직 도래하지 않았다(1231 AK-130).
+        seedPost(groupBuy.getId(), GroupBuyPostReviewStatus.APPROVED, false);
         assertThat(row(postContract).get("fixedFeeTriggerReachedAt").isNull()).isTrue();
         assertThat(row(postContract).has("fixedFeePaidAt")).isFalse();
 
-        GroupBuyPost approved = seedPost(groupBuy.getId(), GroupBuyPostReviewStatus.APPROVED, false);
+        LocalDateTime openedAt = LocalDateTime.now().minusDays(3).withNano(0);
+        jdbc.update("UPDATE group_buy SET opened_at = ? WHERE group_buy_id = ?", openedAt, groupBuy.getId());
 
         GroupBuy endedBuy = seedIn(GroupBuyStatus.ENDED);
         Long endedContract = contractIdOf(endedBuy.getId());
@@ -295,7 +299,7 @@ class AdminCreatorLowerCardsIntegrationTest extends AdminCreatorTestSupport {
 
         JsonNode post = row(postContract);
         assertThat(post.get("fixedFeeAmount").asInt()).isEqualTo(300_000);
-        assertThat(at(post.get("fixedFeeTriggerReachedAt"))).isEqualTo(approved.getReviewedAt());
+        assertThat(at(post.get("fixedFeeTriggerReachedAt"))).isEqualTo(openedAt);
 
         JsonNode ended = row(endedContract);
         assertThat(ended.get("fixedFeeTrigger").asText()).isEqualTo("GROUP_BUY_ENDED");

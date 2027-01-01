@@ -24,7 +24,7 @@ class SettlementPropertiesBindingTest {
         assertThat(properties.getPayoutBusinessDays()).isEqualTo(3);
         assertThat(properties.getPayoutHour()).isEqualTo(10);
         assertThat(properties.getPayoutRetryLimit()).isEqualTo(3);
-        assertThat(properties.getPgFeeRate()).isEqualByComparingTo("0.03");
+        assertThat(properties.getPgFeeRate()).isEqualByComparingTo("0.0352");
         assertThat(properties.getPlatformFeeRate()).isEqualByComparingTo("0");
         assertThat(properties.getRewardVatRate()).isEqualByComparingTo("0.10");
         // 원천징수 세율표(AI-29) — 2027-01-01 지급분부터 2.2%
