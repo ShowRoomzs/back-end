@@ -18,6 +18,8 @@ public record ProposalInviteViewResponse(
                 + "ACCEPTED(수락함). 링크가 닫혀도 이 값으로 결과 화면을 보여 준다") ProposalInviteService.ViewerState viewerState,
         @Schema(description = "답한 때 — 거절한 날 · 수락한 날", nullable = true) LocalDateTime answeredAt,
         @Schema(description = "[ACCEPTED] 스레드", nullable = true) Long threadId,
+        @Schema(description = "[CONTACT_LEFT] 이 브라우저에서 남긴 휴대폰 번호 — 가린 값. 링크가 닫혀도 준다. 연락처를 지웠거나 잇기 전에 남긴 것이면 null",
+                example = "010-****-5678", nullable = true) String contactPhoneMasked,
         Brand brand,
         @Schema(description = "제안서 이름", example = "수분 크림 60ml 외 2종 공구 제안") String proposalName,
         @Schema(description = "회신 기한 — 「링크를 닫을 때까지」면 null(「마감 전까지」)", nullable = true) LocalDateTime replyDeadlineAt,
@@ -46,16 +48,16 @@ public record ProposalInviteViewResponse(
         ProposalSnapshotContent c = v.content();
         if (r.link() == null || c == null) {
             return new ProposalInviteViewResponse(ProposalLinkResolver.State.NOT_FOUND, ProposalInviteService.ViewerState.NONE, null,
-                    null, null, null, null, null, null, null, null, null, null, null);
+                    null, null, null, null, null, null, null, null, null, null, null, null);
         }
         Brand brand = new Brand(r.market().getId(), r.market().getMarketName(), r.market().getMarketImageUrl());
         LocalDateTime deadline = r.link().getReplyDeadlineAt();
         boolean deadlinePassed = r.link().isOpen() && !r.isOpen();
         if (!r.isOpen()) {
-            return new ProposalInviteViewResponse(r.state(), v.viewerState(), v.answeredAt(), v.threadId(), brand, c.name(), deadline,
+            return new ProposalInviteViewResponse(r.state(), v.viewerState(), v.answeredAt(), v.threadId(), v.contactPhoneMasked(), brand, c.name(), deadline,
                     deadline == null, deadlinePassed, null, null, null, null, null);
         }
-        return new ProposalInviteViewResponse(r.state(), v.viewerState(), v.answeredAt(), v.threadId(), brand, c.name(), deadline,
+        return new ProposalInviteViewResponse(r.state(), v.viewerState(), v.answeredAt(), v.threadId(), v.contactPhoneMasked(), brand, c.name(), deadline,
                 deadline == null, deadlinePassed, r.link().getSnapshotId(), c.saleMethod(), contactAcceptEnabled, c.withoutTitle(), c.items() == null ? List.of()
                 : c.items().stream().map(i -> new ProductState(i.productId(), detailAvailable.test(i.productId()))).toList());
     }

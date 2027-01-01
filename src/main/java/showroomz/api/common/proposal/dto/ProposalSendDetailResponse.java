@@ -10,8 +10,8 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * 보낸 제안 한 건(04 A15 · 스튜디오 S19 · 61 설계서 7-2 · 7-4) — 제안서 내용 전체 + 건의 상태. 스튜디오 판은 담당자(회신 방법) 칸이 없다
- * (스튜디오는 버튼으로 답한다). 회신 줄(회신 기한)은 건마다 다르므로 사본이 아니라 {@code replyDeadlineAt} 에 있다.
+ * 보낸 제안 한 건(04 A15 · 스튜디오 S19 · 61 설계서 7-2 · 7-4) — 제안서 내용 전체 + 건의 상태. 스튜디오 판에도 담당자를 준다
+ * (이름 · 이메일 · 보여 주기를 켠 전화 — 탈퇴한 브랜드면 뺀다). 회신 줄(회신 기한)은 건마다 다르므로 사본이 아니라 {@code replyDeadlineAt} 에 있다.
  */
 @Schema(description = "보낸 제안 상세 — 사본 + 상태")
 public record ProposalSendDetailResponse(
@@ -31,7 +31,7 @@ public record ProposalSendDetailResponse(
         List<ConnectionRequestAttachmentItem> attachments,
         @Schema(description = "지금 내용의 사본 번호 — 수락할 때 그대로 보낸다", example = "512") Long snapshotId,
         @Schema(description = "보낸 뒤 브랜드가 내용을 고친 때 — 없으면 null", nullable = true) LocalDateTime contentModifiedAt,
-        @Schema(description = "제안서 내용 — 기다리는 동안 브랜드가 고치면 고친 내용, 답한 뒤에는 답한 때 내용. 스튜디오 판은 contact 가 null") ProposalSnapshotContent content,
+        @Schema(description = "제안서 내용 — 기다리는 동안 브랜드가 고치면 고친 내용, 답한 뒤에는 답한 때 내용. contact 는 담당자 이름 · 이메일 · (보여 주기를 켠 때) 전화 — 스튜디오 판에서 탈퇴한 브랜드면 null") ProposalSnapshotContent content,
         Actions actions) {
 
     @Schema(name = "ProposalSendParty")

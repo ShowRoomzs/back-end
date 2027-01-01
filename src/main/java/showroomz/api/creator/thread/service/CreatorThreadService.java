@@ -165,7 +165,7 @@ public class CreatorThreadService {
         return new ThreadHeaderResponse(thread.getId(), thread.getKind(), false,
                 new ThreadHeaderResponse.Brand(market.getId(), market.getMarketName(), companyName,
                         connectedAtOf(creator, market, connection), market.getBrandSiteUrl()),
-                contractRepository.findSigningIdsForPair(creator.getId(), market.getId()),
+                contractRepository.findIdsForPair(creator.getId(), market.getId(), ContractStatus.SHOWN_IN_THREAD_HEADER),
                 groupBuyRepository.findActiveIdsForPair(creator.getId(), market.getId()));
     }
 

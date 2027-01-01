@@ -110,7 +110,7 @@ public record ProposalSnapshotContent(
                 brand, items == null ? null : items.stream().map(Item::withoutRewardRate).toList(), priceNegotiable, consumerBenefit, conditions, shipping, note);
     }
 
-    /** 스튜디오 판 — 담당자 칸도 뺀다(스튜디오는 버튼으로 답한다). */
+    /** 담당자 칸을 뺀다 — 스튜디오 PDF · 탈퇴한 브랜드의 제안. */
     public ProposalSnapshotContent withoutContact() {
         return new ProposalSnapshotContent(schemaVersion, proposalId, title, name, saleMethod, replyDays, replyUntilClosed, null,
                 brand, items, priceNegotiable, consumerBenefit, conditions, shipping, note);

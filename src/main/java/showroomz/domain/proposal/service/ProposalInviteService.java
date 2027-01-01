@@ -74,6 +74,7 @@ public class ProposalInviteService {
     private final ProposalLinkResolver linkResolver;
     private final ProposalLinkAcceptService linkAcceptService;
     private final ProposalLinkVisitors visitors;
+    private final ProposalContactService contactService;
     private final ProposalInviteUrls inviteUrls;
     private final MarketRepository marketRepository;
     private final CreatorRepository creatorRepository;
@@ -97,9 +98,15 @@ public class ProposalInviteService {
      * @param content    사본 — NOT_FOUND 면 null. CLOSED 면 화면에는 이름만 쓴다
      * @param answeredAt 답한 때 — 거절한 날 · 연락처를 남긴 날 · 수락한 날
      * @param threadId   [ACCEPTED] 스레드
+     * @param contactPhoneMasked [CONTACT_LEFT] 이 브라우저에서 남긴 번호 — 가린 값
      */
     public record InviteView(ProposalLinkResolver.Resolved resolved, ProposalSnapshotContent content, ViewerState viewerState,
-                             LocalDateTime answeredAt, Long threadId) {
+                             LocalDateTime answeredAt, Long threadId, String contactPhoneMasked) {
+
+        InviteView(ProposalLinkResolver.Resolved resolved, ProposalSnapshotContent content, ViewerState viewerState,
+                   LocalDateTime answeredAt, Long threadId) {
+            this(resolved, content, viewerState, answeredAt, threadId, null);
+        }
     }
 
     public record ClaimResult(ClaimOutcome outcome, Long sendId, Long threadId, Long messageId) {
@@ -184,7 +191,8 @@ public class ProposalInviteService {
         }
         ProposalLinkVisitor visitor = visitors.find(proposalId, visitorToken).orElse(null);
         if (visitor != null && visitor.getContactLeftAt() != null) {
-            return new InviteView(r, content, ViewerState.CONTACT_LEFT, visitor.getContactLeftAt(), null);
+            return new InviteView(r, content, ViewerState.CONTACT_LEFT, visitor.getContactLeftAt(), null,
+                    contactService.maskedPhoneOf(visitor));
         }
         if (visitor != null && visitor.getDeclinedAt() != null) {
             return new InviteView(r, content, ViewerState.DECLINED, visitor.getDeclinedAt(), null);

@@ -41,13 +41,13 @@ public class ProposalSendViews {
     }
 
     /**
-     * @param forCreator 스튜디오 판 — 담당자 칸을 뺀다
+     * @param forCreator 스튜디오 판 — 담당자는 브랜드가 보여 주기로 한 값만(사본이 그렇게 굳어 있다). 탈퇴한 브랜드의 담당자는 뺀다
      */
     public ProposalSendDetailResponse detail(ProposalSend send, boolean forCreator, ProposalSendDetailResponse.Party recipient,
                                              ProposalSendDetailResponse.Party brand) {
         LocalDateTime now = LocalDateTime.now();
         ProposalSnapshotContent content = content(send).withoutTitle();
-        if (forCreator) {
+        if (forCreator && (brand == null || brand.withdrawn())) {
             content = content.withoutContact();
         }
         ProposalSendStatus status = send.displayStatus(now);

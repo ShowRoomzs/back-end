@@ -79,6 +79,9 @@ public enum ContractStatus {
     public static final Set<ContractStatus> RECEIVED_BY_CREATOR =
             Set.of(SIGNING, CONCLUSION_PENDING, CONCLUDED, DECLINED, EXPIRED, CANCELED, TERMINATED);
 
+    /** 스튜디오 대화 헤더의 [계약 보기] — 서명 대기 · 성립(공구 생성 대기 포함). 거절 · 만료 · 취소 · 해지는 넣지 않는다. */
+    public static final Set<ContractStatus> SHOWN_IN_THREAD_HEADER = Set.of(SIGNING, CONCLUSION_PENDING, CONCLUDED);
+
     /**
      * 체결 전 진행 구간 — 아직 종결되지 않았고 체결도 되지 않은 계약. 이 계약들의 상품 옵션은 곧 계약서에
      * 박히거나(검토·서명) 브랜드가 다시 고칠 것이라 상품 관리에서 옵션 구조를 바꾸면 안 된다(옵션 계획서 6-1).

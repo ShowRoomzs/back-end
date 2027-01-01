@@ -20,7 +20,7 @@ public interface CommonProposalInviteControllerDocs {
             description = "로그인 없이 부른다(로그인했으면 토큰을 함께 보낸다 — 이미 답한 사람을 알아본다). 코드는 대소문자 · 하이픈을 가리지 않고, HTTP 상태는 늘 200 이다.\n\n"
                     + "- `state`: OPEN · CLOSED(링크 닫힘 · 회신 기한 지남) · NOT_FOUND(없는 코드 · 지운 제안서 · 정지되거나 탈퇴한 브랜드)\n"
                     + "- `snapshotId`: 지금 내용의 번호 — 수락 · 연락처 남기기에 그대로 보낸다\n"
-                    + "- `viewerState` 가 NONE 이 아니면 결과 화면을 먼저 보여 준다(링크가 닫혀도)\n"
+                    + "- `viewerState` 가 NONE 이 아니면 결과 화면을 먼저 보여 준다(링크가 닫혀도). `CONTACT_LEFT` 면 같은 브라우저에만 남긴 번호를 가려 준다(`contactPhoneMasked`)\n"
                     + "- 브라우저마다 한 번 「링크를 열어 본 사람」으로 센다. 쿠키로 구분하므로 이 화면의 모든 요청에 `credentials: 'include'` 를 넣는다. "
                     + "링크 미리보기 로봇 · 그 브랜드의 요청 · `preview=true` 는 세지 않는다\n\n**권한:** 없음")
     @ApiResponses({@ApiResponse(responseCode = "200", description = "조회"),
