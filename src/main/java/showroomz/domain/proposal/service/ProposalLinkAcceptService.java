@@ -51,8 +51,11 @@ class ProposalLinkAcceptService {
     record Accepted(Long sendId, Long threadId, Long messageId) {
     }
 
-    /** 무엇을 수락하는가 — {@code requireOpen} 이면 잠근 뒤 링크가 아직 열려 있는지 다시 본다(가입 승인은 닫혔어도 수락한다). */
-    record Target(Proposal proposal, Market market, Long snapshotId, Long linkId, boolean requireOpen) {
+    /** 무엇을 수락하는가 — {@code requireOpen} 이면 잠근 뒤 링크가 아직 열려 있는지 다시 본다(가입 승인은 닫혔어도 수락한다).
+     *
+     * @param seenSnapshotId 화면에서 본 사본 — 잠근 뒤의 링크 내용과 다르면 409. null 이면 보지 않는다
+     */
+    record Target(Proposal proposal, Market market, Long snapshotId, Long linkId, boolean requireOpen, Long seenSnapshotId) {
     }
 
     @Transactional
@@ -97,7 +100,9 @@ class ProposalLinkAcceptService {
         boolean thisProposal = attached != null && attached.isWaiting()
                 && attached.getProposalId().equals(target.proposal().getId());
         if (thisProposal) {
-            requireOpen(target, now);
+            Long snapshotId = requireOpen(target, now);
+            ProposalSendService.requireSeen(target.seenSnapshotId(), snapshotId);
+            showSeen(sendService.lockSend(attached.getId()), snapshotId, now);
         }
         ConnectionRequestService.AcceptResult result = connectionRequestService.acceptFromLink(creator, requestId, thisProposal, now);
         return thisProposal ? Optional.of(new Accepted(attached.getId(), result.threadId(), null)) : Optional.empty();
@@ -113,7 +118,11 @@ class ProposalLinkAcceptService {
             if (accepted.isPresent()) {
                 return new Accepted(accepted.get().getId(), thread.getId(), accepted.get().getThreadMessageId());
             }
+            ProposalSendService.requireSeen(target.seenSnapshotId(), snapshotId);
             send = newSend(target, snapshotId, creator, now);
+        } else {
+            ProposalSendService.requireSeen(target.seenSnapshotId(), snapshotId);
+            showSeen(send, snapshotId, now);
         }
         if (send.getThreadId() == null) {
             sendService.postProposalCard(thread, send, target.market().getId());
@@ -126,15 +135,25 @@ class ProposalLinkAcceptService {
         ProposalSend[] holder = new ProposalSend[1];
         ConnectionRequestService.AcceptResult result = connectionRequestService.connectFromLink(target.market(), creator, request -> {
             Long snapshotId = requireOpen(target, now);
+            ProposalSendService.requireSeen(target.seenSnapshotId(), snapshotId);
             ProposalSend send = waiting(target, creator, now);
             if (send == null) {
                 send = newSend(target, snapshotId, creator, now);
+            } else {
+                showSeen(send, snapshotId, now);
             }
             send.linkToRequest(request.getId());
             request.attachProposal(send.getId(), null);
             holder[0] = send;
         }, now);
         return new Accepted(holder[0].getId(), result.threadId(), null);
+    }
+
+    /** 기다리던 건의 내용을 링크에서 본 것으로 맞춘다 — 계약으로 가져오는 값이 본 것과 같아야 한다. 수락하며 건을 다시 읽으므로 바로 쓴다. */
+    private void showSeen(ProposalSend send, Long snapshotId, LocalDateTime now) {
+        if (send.replaceContent(snapshotId, now)) {
+            entityManager.flush();
+        }
     }
 
     /** @return 수락할 사본 — 잠근 뒤의 링크 내용 */

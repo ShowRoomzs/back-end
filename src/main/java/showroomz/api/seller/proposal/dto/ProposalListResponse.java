@@ -16,7 +16,7 @@ public record ProposalListResponse(List<Item> items, @Schema(example = "3") int 
             @Schema(description = "상품 썸네일 앞 3개") List<String> thumbnails,
             @Schema(example = "3") int productCount,
             @Schema(description = "수락 인원 — 사람마다 최신 건 + 링크에서 연락처로 수락한 사람(지운 연락처 포함)", example = "2") long acceptCount,
-            @Schema(description = "거절 인원 — 사람마다 최신 건 + 링크에서 거절한 사람", example = "1") long rejectCount,
+            @Schema(description = "거절 인원 — 사람마다 최신 건(링크에서 이름 없이 거절한 사람은 세지 않는다)", example = "1") long rejectCount,
             LocalDateTime modifiedAt,
             @Schema(description = "오늘 보낼 수 있는가 — OK 가 아니면 고칠 상품이 있다") ProposalSendability sendability) {
     }

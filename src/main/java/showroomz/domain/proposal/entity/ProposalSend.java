@@ -80,6 +80,10 @@ public class ProposalSend extends BaseTimeEntity {
     @Column(name = "last_sent_at", nullable = false)
     private LocalDateTime lastSentAt;
 
+    /** 보낸 뒤 내용이 바뀐 때 — 카드의 「12.15 수정」(71 계획 3-10). 바뀐 적이 없으면 null. */
+    @Column(name = "content_modified_at")
+    private LocalDateTime contentModifiedAt;
+
     @Column(name = "link_opened_at")
     private LocalDateTime linkOpenedAt;
 
@@ -169,6 +173,21 @@ public class ProposalSend extends BaseTimeEntity {
             case CANCELED -> canceledAt;
             case EXPIRED -> expiredAt;
         };
+    }
+
+    /**
+     * 기다리는 동안 내용이 바뀜 — 브랜드가 제안서를 고쳤거나, 받은 사람이 링크에서 새 내용을 보고 수락했다.
+     *
+     * @return 이번에 바뀌었는가
+     */
+    public boolean replaceContent(Long snapshotId, LocalDateTime now) {
+        requireWaiting();
+        if (this.snapshotId.equals(snapshotId)) {
+            return false;
+        }
+        this.snapshotId = snapshotId;
+        this.contentModifiedAt = now;
+        return true;
     }
 
     public void linkToRequest(Long connectionRequestId) {

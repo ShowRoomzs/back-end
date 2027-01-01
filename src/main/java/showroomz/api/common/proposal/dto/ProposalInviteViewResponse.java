@@ -22,6 +22,9 @@ public record ProposalInviteViewResponse(
         @Schema(description = "제안서 이름", example = "수분 크림 60ml 외 2종 공구 제안") String proposalName,
         @Schema(description = "회신 기한 — 「링크를 닫을 때까지」면 null(「마감 전까지」)", nullable = true) LocalDateTime replyDeadlineAt,
         @Schema(description = "회신 기한이 날짜 없이 링크를 닫을 때까지인가") Boolean replyUntilClosed,
+        @Schema(description = "[CLOSED] 링크는 열려 있지만 회신 기한이 지난 것인가 — 브랜드가 다시 복사하면 답할 수 있게 된다. 브랜드가 닫은 링크는 false",
+                nullable = true) Boolean deadlinePassed,
+        @Schema(description = "[OPEN] 지금 내용의 사본 번호 — 수락 · 연락처 남기기에 그대로 보낸다", example = "512", nullable = true) Long snapshotId,
         @Schema(description = "[OPEN] 판매 방식 — SHOWROOM 이면 [수락] → 로그인, EXTERNAL_LINK 면 [수락] → 연락처", nullable = true)
         ProposalSaleMethod saleMethod,
         @Schema(description = "[OPEN] 연락처를 받는 중인가 — false 면 연락처 화면을 열지 않는다", nullable = true) Boolean contactAcceptEnabled,
@@ -43,16 +46,17 @@ public record ProposalInviteViewResponse(
         ProposalSnapshotContent c = v.content();
         if (r.link() == null || c == null) {
             return new ProposalInviteViewResponse(ProposalLinkResolver.State.NOT_FOUND, ProposalInviteService.ViewerState.NONE, null,
-                    null, null, null, null, null, null, null, null, null);
+                    null, null, null, null, null, null, null, null, null, null, null);
         }
         Brand brand = new Brand(r.market().getId(), r.market().getMarketName(), r.market().getMarketImageUrl());
         LocalDateTime deadline = r.link().getReplyDeadlineAt();
+        boolean deadlinePassed = r.link().isOpen() && !r.isOpen();
         if (!r.isOpen()) {
             return new ProposalInviteViewResponse(r.state(), v.viewerState(), v.answeredAt(), v.threadId(), brand, c.name(), deadline,
-                    deadline == null, null, null, null, null);
+                    deadline == null, deadlinePassed, null, null, null, null, null);
         }
         return new ProposalInviteViewResponse(r.state(), v.viewerState(), v.answeredAt(), v.threadId(), brand, c.name(), deadline,
-                deadline == null, c.saleMethod(), contactAcceptEnabled, c.withoutTitle(), c.items() == null ? List.of()
+                deadline == null, deadlinePassed, r.link().getSnapshotId(), c.saleMethod(), contactAcceptEnabled, c.withoutTitle(), c.items() == null ? List.of()
                 : c.items().stream().map(i -> new ProductState(i.productId(), detailAvailable.test(i.productId()))).toList());
     }
 }

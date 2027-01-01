@@ -46,7 +46,7 @@ public class CreatorConnectionRequestController implements CreatorConnectionRequ
     public ResponseEntity<ConnectionRequestAcceptResponse> accept(@PathVariable("requestId") Long requestId,
                                                                   @RequestBody(required = false) ConnectionRequestAcceptRequest request) {
         boolean withProposal = request != null && request.withProposal();
-        return ResponseEntity.ok(service.accept(currentEmail(), requestId, withProposal));
+        return ResponseEntity.ok(service.accept(currentEmail(), requestId, withProposal, withProposal ? request.snapshotId() : null));
     }
 
     @Override

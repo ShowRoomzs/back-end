@@ -274,6 +274,8 @@ public enum ErrorCode {
     PROPOSAL_ALREADY_PENDING(HttpStatus.CONFLICT, "PROPOSAL_ALREADY_PENDING", "이 제안서의 답을 기다리는 중이에요."),
     PROPOSAL_SEND_NOT_FOUND(HttpStatus.NOT_FOUND, "PROPOSAL_SEND_NOT_FOUND", "보낸 제안을 찾을 수 없습니다."),
     PROPOSAL_SEND_NOT_PENDING(HttpStatus.CONFLICT, "PROPOSAL_SEND_NOT_PENDING", "이미 답했거나 끝난 제안이에요."),
+    /** 수락하려는 사이 브랜드가 제안서를 고침(71 계획 3-10) — 새 내용을 보고 다시 답한다. */
+    PROPOSAL_CONTENT_CHANGED(HttpStatus.CONFLICT, "PROPOSAL_CONTENT_CHANGED", "브랜드가 조금 전에 제안서를 수정했어요. 새 내용을 확인하고 답해 주세요."),
     PROPOSAL_REPLY_EXPIRED(HttpStatus.CONFLICT, "PROPOSAL_REPLY_EXPIRED", "회신 기한이 지났어요."),
     PROPOSAL_ANSWER_IN_REQUEST_INBOX(HttpStatus.CONFLICT, "PROPOSAL_ANSWER_IN_REQUEST_INBOX", "연결 요청함에서 답해 주세요."),
     PROPOSAL_INVITE_CLOSED(HttpStatus.CONFLICT, "PROPOSAL_INVITE_CLOSED", "더 이상 답할 수 없는 제안이에요."),

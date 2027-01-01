@@ -21,4 +21,9 @@ public abstract class BaseTimeEntity {
 
     @LastModifiedDate
     private LocalDateTime modifiedAt;
+
+    /** 하위 행만 바뀐 저장도 이 행의 수정으로 남긴다 — 수정 시각과 {@code @Version} 이 함께 오른다(값은 감사 리스너가 다시 적는다). */
+    protected void markModified(LocalDateTime now) {
+        this.modifiedAt = now;
+    }
 }

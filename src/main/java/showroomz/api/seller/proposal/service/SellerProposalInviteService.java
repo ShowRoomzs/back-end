@@ -66,6 +66,6 @@ public class SellerProposalInviteService {
     private static ProposalInviteResponse response(ProposalInviteService.InviteResult r) {
         LocalDateTime deadline = r.link().getReplyDeadlineAt();
         return new ProposalInviteResponse(r.code(), r.url(), deadline,
-                ProposalGuideTextView.of(ProposalGuideTextRenderer.render(r.content(), r.url(), deadline)));
+                ProposalGuideTextView.of(ProposalGuideTextRenderer.render(r.content(), r.url(), r.guideDeadline())));
     }
 }

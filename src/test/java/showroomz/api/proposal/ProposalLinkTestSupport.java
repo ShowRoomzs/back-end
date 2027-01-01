@@ -76,6 +76,10 @@ public abstract class ProposalLinkTestSupport extends ProposalTestSupport {
                 .header(HttpHeaders.AUTHORIZATION, tokenOf(user)));
     }
 
+    protected ResultActions claimSeen(String code, Users user, long snapshotId) throws Exception {
+        return postJson("/v1/user/proposal-invites/" + code + "/claim", tokenOf(user), Map.of("snapshotId", snapshotId));
+    }
+
     protected ResultActions claim(String code, Users user) throws Exception {
         return claim(code, user, null);
     }

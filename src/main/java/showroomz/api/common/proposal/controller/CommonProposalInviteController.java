@@ -79,7 +79,7 @@ public class CommonProposalInviteController implements CommonProposalInviteContr
                                         HttpServletRequest request, HttpServletResponse response) {
         limitAnswer("proposal-contact", request);
         String visitor = visitorCookie.readOrIssue(request, response);
-        LockConflictRetry.run(() -> contactService.accept(code, body.toInput(), visitor, LocalDateTime.now()));
+        LockConflictRetry.run(() -> contactService.accept(code, body.toInput(), body.snapshotId(), visitor, LocalDateTime.now()));
         return ResponseEntity.noContent().build();
     }
 

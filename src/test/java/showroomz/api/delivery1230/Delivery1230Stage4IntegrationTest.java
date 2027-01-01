@@ -175,14 +175,16 @@ class Delivery1230Stage4IntegrationTest extends ProposalLinkTestSupport {
         decline(code, visitor).andExpect(status().isNoContent());
         open(code, visitor).andExpect(jsonPath("$.viewerState").value("DECLINED")).andExpect(jsonPath("$.answeredAt").exists());
         assertThat(notificationRepository.findAll()).isEmpty();
-        assertThat(detail(proposalId).at("/stats/rejectCount").asLong()).isEqualTo(1);
+        // 이름 없는 거절은 「공용 링크」 칸에만 센다(1231 AK-94)
+        assertThat(detail(proposalId).at("/stats/rejectCount").asLong()).isZero();
         assertThat(detail(proposalId).at("/publicLink/declinedCount").asLong()).isEqualTo(1);
-        getAs(PROPOSALS, brandToken).andExpect(jsonPath("$.items[0].rejectCount").value(1));
+        getAs(PROPOSALS, brandToken).andExpect(jsonPath("$.items[0].rejectCount").value(0));
         getAs(PROPOSALS + "/" + proposalId + "/recipients?tab=REJECTED", brandToken).andExpect(jsonPath("$.items.length()").value(0))
-                .andExpect(jsonPath("$.tabs.REJECTED").value(1)).andExpect(jsonPath("$.anonymousDeclineCount").value(1));
+                .andExpect(jsonPath("$.tabs.REJECTED").value(0)).andExpect(jsonPath("$.tabs.ALL").value(0))
+                .andExpect(jsonPath("$.anonymousDeclineCount").doesNotExist());
 
         claim(code, creator.getUser(), visitor).andExpect(jsonPath("$.outcome").value("ACCEPTED"));
-        assertThat(detail(proposalId).at("/stats/rejectCount").asLong()).isZero();
+        assertThat(detail(proposalId).at("/publicLink/declinedCount").asLong()).isZero();
         assertThat(detail(proposalId).at("/stats/acceptCount").asLong()).isEqualTo(1);
         // 쿠키 없이 바로 거절해도 한 명으로 센다
         decline(code, null).andExpect(status().isNoContent());
@@ -218,11 +220,12 @@ class Delivery1230Stage4IntegrationTest extends ProposalLinkTestSupport {
         assertThat(notifications(NotificationType.PROPOSAL_CONTACT_LEFT)).hasSize(1);
         assertThat(detail(proposalId).at("/stats/acceptCount").asLong()).isEqualTo(1);
         assertThat(detail(proposalId).at("/stats/rejectCount").asLong()).isZero();
-        String recipients = getAs(PROPOSALS + "/" + proposalId + "/recipients?tab=ACCEPTED", brandToken)
+        getAs(PROPOSALS + "/" + proposalId + "/recipients?tab=ACCEPTED", brandToken)
                 .andExpect(jsonPath("$.items[0].recipient.type").value("CONTACT")).andExpect(jsonPath("$.items[0].recipient.name").value("이 유나"))
                 .andExpect(jsonPath("$.items[0].contactId").value(contactId)).andExpect(jsonPath("$.tabs.ACCEPTED").value(1))
-                .andReturn().getResponse().getContentAsString();
-        assertThat(recipients).doesNotContain("01012345678", "new.yuna");
+                .andExpect(jsonPath("$.items[0].contact.phone").value("01012345678"))
+                .andExpect(jsonPath("$.items[0].contact.instagramId").value("new.yuna"))
+                .andExpect(jsonPath("$.items[0].contact.purgeAt").exists());
 
         String url = PROPOSALS + "/" + proposalId + "/contacts/" + contactId;
         getAs(url, brandToken).andExpect(status().isOk()).andExpect(jsonPath("$.phone").value("01012345678"))

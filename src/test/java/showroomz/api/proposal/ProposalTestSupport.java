@@ -108,6 +108,24 @@ public abstract class ProposalTestSupport extends IntegrationTestSupport {
         });
     }
 
+    /** 상품 한 줄 — 모든 옵션에 같은 리워드. */
+    protected Map<String, Object> item(Product product, int groupBuyPrice, Integer unitReward, String introduction) {
+        Map<String, Object> item = new HashMap<>();
+        item.put("productId", product.getProductId());
+        item.put("groupBuyPrice", groupBuyPrice);
+        item.put("introduction", introduction);
+        item.put("options", ContractOptions.variantsOf(productVariantRepository, product).stream()
+                .map(v -> option(v.getVariantId(), unitReward)).toList());
+        return item;
+    }
+
+    protected static Map<String, Object> option(Long variantId, Integer unitReward) {
+        Map<String, Object> option = new HashMap<>();
+        option.put("variantId", variantId);
+        option.put("unitReward", unitReward);
+        return option;
+    }
+
     /** 저장 검증을 통과하는 폼(쇼룸 판매 · 샘플 없음) — 이름은 {@link #NAME}. */
     protected Map<String, Object> form(String title) {
         Map<String, Object> f = new HashMap<>();
@@ -117,9 +135,8 @@ public abstract class ProposalTestSupport extends IntegrationTestSupport {
         f.put("contactEmail", "md@purelab.co.kr");
         f.put("contactPhoneVisible", false);
         f.put("items", List.of(
-                Map.of("productId", cream.getProductId(), "groupBuyPrice", 22400, "rewardRate", 15.0,
-                        "introduction", "세라마이드 5종 보습 크림\n피부 자극 테스트 완료"),
-                Map.of("productId", toner.getProductId(), "groupBuyPrice", 15200, "rewardRate", 12.0)));
+                item(cream, 22400, 3360, "세라마이드 5종 보습 크림\n피부 자극 테스트 완료"),
+                item(toner, 15200, 1820, null)));
         f.put("priceNegotiable", true);
         f.put("periodText", "1월 셋째 주부터 7일");
         f.put("periodNegotiable", true);

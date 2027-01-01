@@ -1,11 +1,13 @@
 package showroomz.api.app.proposal.controller;
 
 import jakarta.servlet.http.HttpServletRequest;
+import showroomz.api.common.proposal.dto.ProposalAcceptRequest;
 import showroomz.api.common.proposal.service.ProposalVisitorCookie;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.RequestBody;
 import showroomz.api.app.auth.entity.UserPrincipal;
 import showroomz.api.app.proposal.docs.UserProposalInviteControllerDocs;
 import showroomz.api.app.proposal.dto.ProposalInviteClaimResponse;
@@ -31,6 +33,7 @@ public class UserProposalInviteController implements UserProposalInviteControlle
     @PostMapping("/{code}/claim")
     public ResponseEntity<ProposalInviteClaimResponse> claim(@AuthenticationPrincipal UserPrincipal principal,
                                                              @PathVariable("code") String code,
+                                                             @RequestBody(required = false) ProposalAcceptRequest body,
                                                              HttpServletRequest request) {
         if (principal == null || principal.getUserId() == null) {
             throw new BusinessException(ErrorCode.INVALID_AUTH_INFO);
@@ -39,6 +42,7 @@ public class UserProposalInviteController implements UserProposalInviteControlle
                 .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
         String visitor = visitorCookie.read(request);
         return ResponseEntity.ok(ProposalInviteClaimResponse.of(
-                LockConflictRetry.call(() -> inviteService.claim(code, user, visitor, LocalDateTime.now()))));
+                LockConflictRetry.call(() -> inviteService.claim(code, user,
+                        ProposalAcceptRequest.snapshotIdOf(body), visitor, LocalDateTime.now()))));
     }
 }

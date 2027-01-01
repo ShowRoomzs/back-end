@@ -3,6 +3,7 @@ package showroomz.api.creator.proposal.service;
 import showroomz.api.common.proposal.service.ProposalPdfService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import showroomz.api.app.user.repository.UserRepository;
 import showroomz.api.common.proposal.dto.ProposalSendDetailResponse;
@@ -51,14 +52,15 @@ public class CreatorProposalSendService {
         return views.detail(send, true, null, brand);
     }
 
-    @Transactional
-    public ProposalSendDetailResponse accept(String creatorEmail, Long sendId) {
+    /** 건을 잠근 뒤에 읽는 사본이 먼저 끝난 「제안서 수정」의 것이어야 한다 — 그래서 답하기는 {@code READ_COMMITTED}. */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public ProposalSendDetailResponse accept(String creatorEmail, Long sendId, Long seenSnapshotId) {
         Creator creator = getMyCreator(creatorEmail);
-        sendService.accept(creator, sendId, LocalDateTime.now());
+        sendService.accept(creator, sendId, seenSnapshotId, LocalDateTime.now());
         return detail(creatorEmail, sendId);
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public ProposalSendDetailResponse reject(String creatorEmail, Long sendId) {
         Creator creator = getMyCreator(creatorEmail);
         sendService.reject(creator, sendId, LocalDateTime.now());

@@ -39,7 +39,14 @@ class ProposalPublicLinks {
         return link;
     }
 
-    /** 「링크를 닫을 때까지」로 보냄 — 열린 링크가 없으면 만든다. 있던 링크의 내용은 복사할 때만 바뀐다(Q8). */
+    /** [새 링크 만들기] — 회신 기한은 처음 복사할 때 정한다(71 계획 3-11). 열린 링크가 있으면 그 링크를 그대로 준다. */
+    ProposalInviteLink renew(Proposal lockedProposal, Long snapshotId) {
+        lockedProposal.reopenPublicLinks();
+        return findOpen(lockedProposal.getId()).orElseGet(
+                () -> linkRepository.save(ProposalInviteLink.publicLink(newCode(), lockedProposal, snapshotId, null)));
+    }
+
+    /** 「링크를 닫을 때까지」로 보냄 — 열린 링크가 없으면 만든다. 있던 링크의 내용은 이미 지금 내용이다(고칠 때 함께 바뀐다). */
     void keepOpen(Proposal lockedProposal, Long snapshotId) {
         requireNotClosed(lockedProposal);
         findOpen(lockedProposal.getId()).ifPresentOrElse(ProposalInviteLink::keepOpenUntilClosed,

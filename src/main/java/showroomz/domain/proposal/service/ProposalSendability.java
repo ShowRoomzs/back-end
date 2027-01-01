@@ -13,7 +13,7 @@ import java.util.List;
  */
 @Schema(description = "보내기 가능 판정")
 public record ProposalSendability(
-        @Schema(description = "OK · ITEMS_INVALID(저장 뒤 상품이 바뀜 — 진열 내림 · 정가가 공구가 아래로)", example = "OK") String code,
+        @Schema(description = "OK · ITEMS_INVALID(저장 뒤 상품이 바뀜 — 진열 내림 · 정가가 공구가 아래로 · 옵션이 생김)", example = "OK") String code,
         @Schema(description = "오늘 보내면 회신 기한(KST 23:59:59를 서버 시각으로) — 「링크를 닫을 때까지」면 null", nullable = true) LocalDateTime replyDeadlineIfSentToday,
         @Schema(description = "오늘 보내면 회신 기한 날짜(KST)", nullable = true) LocalDate replyDeadlineDateIfSentToday,
         @Schema(description = "[ITEMS_INVALID] 고쳐야 할 상품", nullable = true) List<InvalidItem> invalidItems) {
@@ -26,6 +26,6 @@ public record ProposalSendability(
     }
 
     public record InvalidItem(Long productId, String name,
-                              @Schema(description = "NOT_DISPLAYED · PRICE_ABOVE_REGULAR · PRODUCT_NOT_FOUND") String reason) {
+                              @Schema(description = "NOT_DISPLAYED · PRICE_ABOVE_REGULAR · PRODUCT_NOT_FOUND · REWARD_REQUIRED(리워드를 적지 않은 옵션이 있음) · REWARD_UNIT · REWARD_OUT_OF_RANGE(옵션 가격이 바뀌어 90%를 넘음)") String reason) {
     }
 }

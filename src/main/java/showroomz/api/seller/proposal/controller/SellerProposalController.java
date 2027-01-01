@@ -65,7 +65,7 @@ public class SellerProposalController implements SellerProposalControllerDocs {
     @Override
     @PutMapping("/{proposalId}")
     public ResponseEntity<ProposalSaveResponse> update(@PathVariable("proposalId") Long proposalId, @RequestBody ProposalForm form) {
-        return ResponseEntity.ok(service.update(CurrentSeller.email(), proposalId, form));
+        return ResponseEntity.ok(LockConflictRetry.call(() -> service.update(CurrentSeller.email(), proposalId, form)));
     }
 
     @Override

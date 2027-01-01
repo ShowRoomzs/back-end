@@ -26,7 +26,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * 연결 요청 화면 ↔ 제안서(61 설계서 4-1 · 7-3 · 7-4) — 요청함이 붙은 제안서를 사본에서 읽는다(받는 사람에게는 늘 보낸 때 내용).
+ * 연결 요청 화면 ↔ 제안서(61 설계서 4-1 · 7-3 · 7-4) — 요청함이 붙은 제안서를 사본에서 읽는다(기다리는 동안 브랜드가 고치면 사본도 바뀐다).
  */
 @Component
 @RequiredArgsConstructor
@@ -71,10 +71,11 @@ public class ProposalConnectionRequestPorts implements SellerConnectionRequestPr
 
     @Override
     public ReceivedConnectionRequestDetail.Proposal proposalSummaryForCreator(ConnectionRequest request) {
-        return attached(request).map(a -> {
-            return new ReceivedConnectionRequestDetail.Proposal(a.send().getId(), a.content().name(), a.content().productCount(),
-                    ProposalCards.periodText(a.content()), a.content().saleMethod(), a.send().isReplyUntilClosed());
-        }).orElse(null);
+        return attached(request).map(a -> new ReceivedConnectionRequestDetail.Proposal(a.send().getId(), a.send().getSnapshotId(),
+                a.content().name(), a.content().productCount(), ProposalCards.periodText(a.content()), a.content().saleMethod(),
+                a.send().isReplyUntilClosed(), a.content().conditions() == null ? null : a.content().conditions().unitRewardMin(),
+                a.content().conditions() == null ? null : a.content().conditions().unitRewardMax(),
+                a.send().getContentModifiedAt())).orElse(null);
     }
 
     @Override

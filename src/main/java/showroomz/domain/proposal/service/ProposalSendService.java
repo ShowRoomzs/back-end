@@ -181,13 +181,25 @@ public class ProposalSendService implements ConnectionRequestListener {
 
     // ── 응답(스튜디오 · 대화방 건) ─────────────────────────────────────────
 
-    /** 대화방 제안 수락(5-2) — 연결 요청이 아직 기다리는 중이면 요청함에서 답해야 한다. */
+    /**
+     * 대화방 제안 수락(5-2) — 연결 요청이 아직 기다리는 중이면 요청함에서 답해야 한다.
+     *
+     * @param seenSnapshotId 화면에서 본 사본 — 그 사이 브랜드가 고쳤으면 409 {@code PROPOSAL_CONTENT_CHANGED}. null 이면 보지 않는다
+     */
     @Transactional
-    public ProposalSend accept(Creator creator, Long sendId, LocalDateTime now) {
+    public ProposalSend accept(Creator creator, Long sendId, Long seenSnapshotId, LocalDateTime now) {
         ProposalSend send = lockForCreator(creator, sendId, now);
+        requireSeen(seenSnapshotId, send.getSnapshotId());
         creatorSanctionGuard.requireNotSuspended(creator, CreatorBlockedAction.PROPOSAL_ACCEPT);
         acceptInThread(send, creator, now);
         return send;
+    }
+
+    /** 본 내용과 지금 내용이 같은가(71 계획 3-10) — 건 · 링크를 잠근 뒤 부른다. 본 사본을 보내지 않는 옛 화면은 그대로 통과시킨다. */
+    static void requireSeen(Long seenSnapshotId, Long currentSnapshotId) {
+        if (seenSnapshotId != null && !seenSnapshotId.equals(currentSnapshotId)) {
+            throw new BusinessException(ErrorCode.PROPOSAL_CONTENT_CHANGED);
+        }
     }
 
     /** 스레드에 카드가 있는 건을 수락한다 — 잠금과 판정은 부른 쪽이 마쳤다. */
@@ -347,7 +359,7 @@ public class ProposalSendService implements ConnectionRequestListener {
     // ── 연결 요청과 같이 움직이기(ConnectionRequestListener) ──────────────
 
     @Override
-    public void beforeAccept(ConnectionRequest request, boolean acceptProposal, LocalDateTime now) {
+    public void beforeAccept(ConnectionRequest request, boolean acceptProposal, Long seenSnapshotId, LocalDateTime now) {
         if (!acceptProposal || request.getProposalSendId() == null) {
             return;
         }
@@ -355,6 +367,7 @@ public class ProposalSendService implements ConnectionRequestListener {
         if (!send.isWaiting() || send.isPastDeadline(now)) {
             throw new BusinessException(ErrorCode.PROPOSAL_SEND_NOT_PENDING);
         }
+        requireSeen(seenSnapshotId, send.getSnapshotId());
         creatorSanctionGuard.requireNotSuspended(request.getCreator(), CreatorBlockedAction.PROPOSAL_ACCEPT);
     }
 

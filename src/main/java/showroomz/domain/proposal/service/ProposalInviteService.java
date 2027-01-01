@@ -88,7 +88,9 @@ public class ProposalInviteService {
 
     public enum ClaimOutcome { ACCEPTED, APPLICATION_PENDING, NEED_APPLICATION, CLOSED }
 
-    public record InviteResult(String code, String url, ProposalInviteLink link, ProposalSnapshotContent content) {
+    /** @param guideDeadline 안내문에 적을 회신 기한 — 새로 만들고 아직 복사하지 않은 링크면 오늘 복사한 때의 기한 */
+    public record InviteResult(String code, String url, ProposalInviteLink link, ProposalSnapshotContent content,
+                               LocalDateTime guideDeadline) {
     }
 
     /**
@@ -115,7 +117,7 @@ public class ProposalInviteService {
         return copy(market, proposalId, false, now);
     }
 
-    /** [새 링크 만들기](AK-52) — 닫은 제안서를 새 코드로 다시 연다. 열린 링크가 있으면 그 링크를 돌려준다. 닫은 링크는 다시 열리지 않는다. */
+    /** [새 링크 만들기](AK-52) — 닫은 제안서를 새 코드로 다시 연다. 열린 링크가 있으면 그 링크를 돌려준다. 닫은 링크는 다시 열리지 않는다. 회신 기한은 처음 복사할 때 정한다. */
     @Transactional
     public InviteResult renewPublicLink(Market market, Long proposalId, LocalDateTime now) {
         return copy(market, proposalId, true, now);
@@ -126,12 +128,10 @@ public class ProposalInviteService {
         Proposal proposal = proposalService.lockMine(market, proposalId);
         Map<Long, Product> products = proposalService.productsOf(proposal);
         ProposalSendabilityPolicy.require(proposal, products, now);
-        if (reopen) {
-            proposal.reopenPublicLinks();
-        }
         ProposalSnapshot snapshot = snapshotFactory.obtain(proposal, market, products, now);
-        ProposalInviteLink link = publicLinks.copy(proposal, snapshot.getId(), now);
-        return new InviteResult(link.getCode(), inviteUrls.of(link.getCode()), link, ProposalSnapshotFactory.read(snapshot));
+        ProposalInviteLink link = reopen ? publicLinks.renew(proposal, snapshot.getId()) : publicLinks.copy(proposal, snapshot.getId(), now);
+        return new InviteResult(link.getCode(), inviteUrls.of(link.getCode()), link, ProposalSnapshotFactory.read(snapshot),
+                link.getReplyDeadlineAt() != null ? link.getReplyDeadlineAt() : ProposalSendabilityPolicy.replyDeadline(proposal, now));
     }
 
     /**
@@ -207,9 +207,11 @@ public class ProposalInviteService {
     /**
      * [수락] 뒤 로그인을 마침 — 이미 입점한 사람은 여기서 연결과 수락이 끝난다. 심사 중이면 그 신청에 묶어 승인된 때 수락하고, 신청한 적이
      * 없으면(반려된 신청만 있어도) 신청이 필요하다고 답한다. 여러 번 불러도 같다.
+     *
+     * @param seenSnapshotId 화면에서 본 사본 — 그 사이 브랜드가 고쳤으면 409 {@code PROPOSAL_CONTENT_CHANGED}. null 이면 보지 않는다
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public ClaimResult claim(String rawCode, Users user, String visitorToken, LocalDateTime now) {
+    public ClaimResult claim(String rawCode, Users user, Long seenSnapshotId, String visitorToken, LocalDateTime now) {
         ProposalLinkResolver.Resolved r = linkResolver.resolve(rawCode, now);
         if (r.link() == null) {
             return ClaimResult.of(ClaimOutcome.CLOSED);
@@ -224,7 +226,7 @@ public class ProposalInviteService {
                         .orElseGet(() -> ClaimResult.of(ClaimOutcome.CLOSED));
             }
             ProposalLinkAcceptService.Accepted a = linkAcceptService.accept(new ProposalLinkAcceptService.Target(r.proposal(), r.market(),
-                    r.link().getSnapshotId(), r.link().getId(), true), creator, now);
+                    r.link().getSnapshotId(), r.link().getId(), true, seenSnapshotId), creator, now);
             result = new ClaimResult(ClaimOutcome.ACCEPTED, a.sendId(), a.threadId(), a.messageId());
         } else {
             CreatorApplication pending = pendingApplication(user).orElse(null);
@@ -233,7 +235,7 @@ public class ProposalInviteService {
             } else if (!r.isOpen()) {
                 return ClaimResult.of(ClaimOutcome.CLOSED);
             } else if (pending != null) {
-                bindToApplication(r, pending, now);
+                bindToApplication(r, pending, seenSnapshotId, now);
                 result = ClaimResult.of(ClaimOutcome.APPLICATION_PENDING);
             } else {
                 result = ClaimResult.of(ClaimOutcome.NEED_APPLICATION);
@@ -250,7 +252,7 @@ public class ProposalInviteService {
     public void onApplicationSubmitted(CreatorApplication application, String rawCode, LocalDateTime now) {
         ProposalLinkResolver.Resolved r = linkResolver.resolve(rawCode, now);
         if (r.isOpen()) {
-            bindToApplication(r, application, now);
+            bindToApplication(r, application, null, now);
         }
     }
 
@@ -271,7 +273,7 @@ public class ProposalInviteService {
                 continue;
             }
             linkAcceptService.accept(new ProposalLinkAcceptService.Target(proposal, market, applied.getSnapshotId(), applied.getLinkId(),
-                    false), creator, now);
+                    false, null), creator, now);
             brands.add(market.getMarketName());
         }
         return new ArrayList<>(brands);
@@ -300,9 +302,11 @@ public class ProposalInviteService {
     }
 
     /** 신청에 묶는다 — 신청 하나에 제안서마다 한 줄. 같은 요청이 겹쳐도 하나만 남게 제안서를 잠근다. */
-    private void bindToApplication(ProposalLinkResolver.Resolved r, CreatorApplication application, LocalDateTime now) {
+    private void bindToApplication(ProposalLinkResolver.Resolved r, CreatorApplication application, Long seenSnapshotId,
+                                   LocalDateTime now) {
         ProposalInviteLink link = linkResolver.lockOpen(r.link().getId(), now).link();
         if (!linkApplicationRepository.existsByCreatorApplicationIdAndProposalId(application.getId(), link.getProposalId())) {
+            ProposalSendService.requireSeen(seenSnapshotId, link.getSnapshotId());
             linkApplicationRepository.save(ProposalLinkApplication.of(link, application.getUser().getId(), application.getId(), now));
         }
     }

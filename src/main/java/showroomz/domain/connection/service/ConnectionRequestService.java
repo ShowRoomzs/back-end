@@ -133,25 +133,26 @@ public class ConnectionRequestService {
         ConnectionRequest request = open(market, creator, ConnectionRequestOrigin.INVITE, null, now);
         attachProposal.accept(request);
         listeners().forEach(l -> l.onRequested(request, now));
-        return accept(request, creator, true, false, now);
+        return accept(request, creator, true, null, false, now);
     }
 
     /** 제안 링크에서 수락했는데 기다리던 요청이 있음 — 그 요청을 수락한다. 알림은 {@link #connectFromLink} 와 같다. */
     @Transactional
     public AcceptResult acceptFromLink(Creator creator, Long requestId, boolean acceptProposal, LocalDateTime now) {
-        return accept(lockForCreator(creator, requestId), creator, acceptProposal, false, now);
+        return accept(lockForCreator(creator, requestId), creator, acceptProposal, null, false, now);
     }
 
     /**
      * 수락(5-1 · S12b ~ S12d) — 요청 ACCEPTED · 쌍 CONNECTED · 대화방 활성 · 첫 카드 {@code CONNECTION_REQUEST_ACCEPTED} · 브랜드 알림.
-     * {@code acceptProposal} 은 붙은 제안서를 함께 수락할지다 — 붙은 것이 없으면 400.
+     * {@code acceptProposal} 은 붙은 제안서를 함께 수락할지다 — 붙은 것이 없으면 400. {@code seenSnapshotId} 는 화면에서 본 제안서 사본이다
+     * (함께 수락할 때만 보고, null 이면 보지 않는다).
      */
     @Transactional
-    public AcceptResult accept(Creator creator, Long requestId, boolean acceptProposal, LocalDateTime now) {
-        return accept(lockForCreator(creator, requestId), creator, acceptProposal, true, now);
+    public AcceptResult accept(Creator creator, Long requestId, boolean acceptProposal, Long seenSnapshotId, LocalDateTime now) {
+        return accept(lockForCreator(creator, requestId), creator, acceptProposal, seenSnapshotId, true, now);
     }
 
-    private AcceptResult accept(ConnectionRequest request, Creator creator, boolean acceptProposal, boolean notifyBrand,
+    private AcceptResult accept(ConnectionRequest request, Creator creator, boolean acceptProposal, Long seenSnapshotId, boolean notifyBrand,
                                 LocalDateTime now) {
         if (request.isPastDeadline(now)) {
             throw new BusinessException(ErrorCode.CONNECTION_REQUEST_EXPIRED);
@@ -165,7 +166,7 @@ public class ConnectionRequestService {
             throw new BusinessException(ErrorCode.BRAND_COUNTERPARTY_SUSPENDED);
         }
         for (ConnectionRequestListener l : listeners()) {
-            l.beforeAccept(request, acceptProposal, now);
+            l.beforeAccept(request, acceptProposal, seenSnapshotId, now);
         }
         request.accept(acceptProposal, now);
         connection.markConnected();

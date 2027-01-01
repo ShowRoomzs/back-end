@@ -179,7 +179,7 @@ public class Proposal extends BaseTimeEntity {
             if (item == null) {
                 item = ProposalItem.of(this, f.productId());
             }
-            item.update(i, f.groupBuyPrice(), f.rewardRate(), f.introduction());
+            item.update(i, f.groupBuyPrice(), f.introduction(), f.options());
             next.add(item);
         }
         items.removeIf(item -> existing.containsKey(item.getProductId()));
@@ -189,6 +189,11 @@ public class Proposal extends BaseTimeEntity {
             }
         }
         items.sort(java.util.Comparator.comparing(ProposalItem::getSortOrder));
+    }
+
+    /** 상품 · 옵션 줄만 고치면 이 행은 그대로라 버전이 오르지 않는다 — 옛 화면의 저장이 새 내용을 덮지 않게 올린다. */
+    public void markContentModified(LocalDateTime now) {
+        markModified(now);
     }
 
     public boolean isDeleted() {

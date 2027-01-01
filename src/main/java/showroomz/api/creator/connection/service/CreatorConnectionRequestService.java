@@ -3,6 +3,7 @@ package showroomz.api.creator.connection.service;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import showroomz.api.app.user.repository.UserRepository;
 import showroomz.api.common.connection.dto.ConnectionRequestAttachmentItem;
@@ -81,10 +82,11 @@ public class CreatorConnectionRequestService {
                 new ReceivedConnectionRequestDetail.Actions(open && !m.isSuspended(), open, proposalOpen && !m.isSuspended()));
     }
 
-    @Transactional
-    public ConnectionRequestAcceptResponse accept(String creatorEmail, Long requestId, boolean acceptProposal) {
+    /** 쌍을 잠근 뒤에 읽는 사본이 먼저 끝난 「제안서 수정」의 것이어야 한다 — 그래서 {@code READ_COMMITTED}. */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public ConnectionRequestAcceptResponse accept(String creatorEmail, Long requestId, boolean acceptProposal, Long seenSnapshotId) {
         Creator creator = getMyCreator(creatorEmail);
-        ConnectionRequestService.AcceptResult result = connectionRequestService.accept(creator, requestId, acceptProposal,
+        ConnectionRequestService.AcceptResult result = connectionRequestService.accept(creator, requestId, acceptProposal, seenSnapshotId,
                 LocalDateTime.now());
         return new ConnectionRequestAcceptResponse(result.request().getId(), result.threadId());
     }
@@ -100,7 +102,7 @@ public class CreatorConnectionRequestService {
     public void acceptByConnection(String creatorEmail, Long connectionId) {
         Creator creator = getMyCreator(creatorEmail);
         Long requestId = connectionRequestService.findPendingRequestId(creator, connectionId);
-        connectionRequestService.accept(creator, requestId, false, LocalDateTime.now());
+        connectionRequestService.accept(creator, requestId, false, null, LocalDateTime.now());
     }
 
     @Transactional

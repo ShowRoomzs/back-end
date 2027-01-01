@@ -61,7 +61,7 @@ public class ProposalSendViews {
                 !forCreator && status == ProposalSendStatus.ACCEPTED && !content.soldByExternalLink());
         return new ProposalSendDetailResponse(send.getId(), send.getProposalId(), status, send.getChannel(), send.getSentAt(),
                 send.getReplyDeadlineAt(), send.isReplyUntilClosed(), send.getStatusAt(), recipient, brand, send.getThreadId(), send.getConnectionRequestId(),
-                attachments, content, actions);
+                attachments, send.getSnapshotId(), send.getContentModifiedAt(), content, actions);
     }
 
     public List<ProposalSendSummaryItem> summaries(List<ProposalSend> sends) {
@@ -79,10 +79,10 @@ public class ProposalSendViews {
             ProposalSnapshotContent.Conditions cond = c == null ? null : c.conditions();
             return new ProposalSendSummaryItem(s.getId(), s.getProposalId(), c == null ? null : c.name(), c == null ? null : c.saleMethod(), s.getSentAt(),
                     s.getChannel(), s.displayStatus(now), s.getReplyDeadlineAt(), s.isReplyUntilClosed(), s.getStatusAt(), items.size(), minPrice,
-                    maxDiscount, cond == null ? null : cond.rewardRateMin(), cond == null ? null : cond.rewardRateMax(),
+                    maxDiscount, cond == null ? null : cond.unitRewardMin(), cond == null ? null : cond.unitRewardMax(),
                     cond == null ? null : cond.fixedFeeAmount(), c == null ? null : ProposalCards.periodText(c),
                     cond == null || cond.sample() == null ? null : cond.sample().type(),
-                    c == null || c.shipping() == null ? null : c.shipping().deliveryFee());
+                    c == null || c.shipping() == null ? null : c.shipping().deliveryFee(), s.getSnapshotId(), s.getContentModifiedAt());
         }).toList();
     }
 }

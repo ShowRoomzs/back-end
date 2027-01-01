@@ -62,6 +62,8 @@ public enum NotificationType {
     CONNECTION_REJECTED("연결·소통", false),
     /** 스튜디오 — 대화방으로 제안서가 옴(61 설계서 10-1). */
     PROPOSAL_RECEIVED("연결", false),
+    /** 스튜디오 — 답을 기다리는 제안서를 브랜드가 고침(71 계획 3-10). 건마다 하루 하나. */
+    PROPOSAL_MODIFIED("연결", false),
     /** 브랜드 — 제안 수락 · 거절. */
     PROPOSAL_ACCEPTED("연결·소통", false),
     PROPOSAL_REJECTED("연결·소통", false),

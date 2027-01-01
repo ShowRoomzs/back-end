@@ -19,8 +19,8 @@ import showroomz.domain.proposal.type.InviteLinkStatus;
 import java.time.LocalDateTime;
 
 /**
- * 제안 링크(61 설계서 0-7 · 69 계획 3-5) — 제안서마다 열린 공용 링크 하나를 누구에게나 건넨다. 다시 복사하면 코드는 그대로 두고 내용만
- * 그때 사본으로 바꾼다. 받는 사람마다 만들던 전용 링크({@code DEDICATED})는 새로 만들지 않고, 이미 건넨 것은 공용처럼 다룬다.
+ * 제안 링크(61 설계서 0-7 · 69 계획 3-5) — 제안서마다 열린 공용 링크 하나를 누구에게나 건넨다. 다시 복사하거나 제안서를 고치면 코드는
+ * 그대로 두고 내용만 새 사본으로 바꾼다. 받는 사람마다 만들던 전용 링크({@code DEDICATED})는 새로 만들지 않고, 이미 건넨 것은 공용처럼 다룬다.
  */
 @Entity
 @Table(name = "proposal_invite_link")
@@ -53,7 +53,7 @@ public class ProposalInviteLink extends BaseTimeEntity {
     @Column(name = "send_id")
     private Long sendId;
 
-    /** 회신 기한 — 복사한 날 + N일. 비어 있으면 닫을 때까지 열려 있다. */
+    /** 회신 기한 — 마지막으로 복사한 날 + N일(AK-124). 「링크를 닫을 때까지」거나 아직 복사하지 않은 새 링크면 비어 있다. */
     @Column(name = "reply_deadline_at")
     private LocalDateTime replyDeadlineAt;
 
@@ -78,6 +78,11 @@ public class ProposalInviteLink extends BaseTimeEntity {
         l.status = InviteLinkStatus.OPEN;
         l.replyDeadlineAt = replyDeadlineAt;
         return l;
+    }
+
+    /** 제안서를 고침 — 내용만 바꾸고 회신 기한은 그대로 둔다. */
+    public void replaceContent(Long snapshotId) {
+        this.snapshotId = snapshotId;
     }
 
     /** 다시 복사함 — 지금 내용 · 새 회신 기한. */

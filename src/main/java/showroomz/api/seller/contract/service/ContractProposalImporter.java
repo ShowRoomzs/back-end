@@ -70,7 +70,10 @@ public class ContractProposalImporter {
         return new Importable(send, connection, content);
     }
 
-    /** 칸 매핑(9-2). 옵션 행은 상품의 지금 옵션 전량 · 최소 물량은 비움. */
+    /**
+     * 칸 매핑(9-2). 옵션 행은 상품의 지금 옵션 전량 · 최소 물량은 비움. 계약은 아직 리워드율을 받으므로 1개당 금액으로 보낸 제안(사본 3판)의
+     * 리워드는 비워 가져온다 — 계약이 금액을 받으면 옵션 번호로 옮긴다(71 계획 3-4).
+     */
     public Imported toValues(Importable in) {
         ProposalSnapshotContent c = in.content();
         ProposalSnapshotContent.Conditions cond = c.conditions();

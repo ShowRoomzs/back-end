@@ -7,7 +7,6 @@ import showroomz.domain.proposal.type.ProposalReplyDeadlineType;
 import showroomz.domain.proposal.type.ProposalSaleMethod;
 import showroomz.domain.proposal.type.ProposalSampleType;
 
-import java.math.BigDecimal;
 import java.util.List;
 
 /**
@@ -31,9 +30,9 @@ public record ProposalForm(
                 nullable = true) String brandIntro,
         @Schema(description = "[1] 대표 실적 60자", nullable = true) String achievements,
         @Schema(description = "[2] 상품 1 ~ 10개") List<Item> items,
-        @Schema(description = "[2] 공구가 · 리워드율은 협의할 수 있어요") Boolean priceNegotiable,
+        @Schema(description = "[2] 공구가 · 리워드는 협의할 수 있어요") Boolean priceNegotiable,
         @Schema(description = "[2] 소비자 혜택 60자", nullable = true) String consumerBenefit,
-        @Schema(description = "[3] 고정 지급비(원) — null = 없음 · 0 ~ 10,000,000", nullable = true) Integer fixedFeeAmount,
+        @Schema(description = "[3] 원고료(고정 지급)(원) — null = 없음 · 0 ~ 10,000,000", nullable = true) Integer fixedFeeAmount,
         @Schema(description = "[3] 희망 공구 기간 — 글 30자 · 필수", example = "1월 셋째 주부터 7일") String periodText,
         @Schema(description = "[3] 기간 조율할 수 있어요") Boolean periodNegotiable,
         @Schema(description = "[3] 판매 방식 — SHOWROOM(쇼룸에서 판매) · EXTERNAL_LINK(공구 전용 링크로 판매) · 필수") ProposalSaleMethod saleMethod,
@@ -50,8 +49,16 @@ public record ProposalForm(
     public record Item(
             @Schema(example = "87") Long productId,
             @Schema(description = "공구가 — 정가 이하 · 10원 단위", example = "22400") Integer groupBuyPrice,
-            @Schema(description = "리워드율 0.0 ~ 90.0", example = "15.0") BigDecimal rewardRate,
+            @Schema(description = "옵션마다 1개당 리워드 — 상품의 지금 옵션을 모두 보낸다(옵션이 없는 상품도 products[].variants 의 한 줄)")
+            List<Option> options,
             @Schema(description = "상품 소개 100자 · 줄바꿈 허용", nullable = true) String introduction) {
+    }
+
+    @Schema(name = "ProposalFormOption")
+    public record Option(
+            @Schema(example = "301") Long variantId,
+            @Schema(description = "1개당 리워드(원) — 10원 단위 · 옵션 판매가(공구가 + 옵션 추가금)의 90%까지. 읽을 때 null 이면 아직 적지 않은 옵션",
+                    example = "3360", nullable = true) Integer unitReward) {
     }
 
     @JsonIgnore
