@@ -502,7 +502,7 @@ final class CreatorSettlementDocsExamples {
     static final String VIEW_ACCEPTED = """
             {
               "adjustmentId": 4, "threadId": 812, "status": "AGREED", "statusLabel": "합의 · 금액 변경",
-              "turn": "CLOSED", "turnLabel": "종결", "turnTone": "NEUTRAL",
+              "turn": "CLOSED", "turnLabel": "종료", "turnTone": "NEUTRAL",
             """ + V_REFS + LATEST + P3_ACCEPTED + NEXT + """
               "agreedRewardAmount": 276000, "finalRewardAmount": 276000,
               "openedAt": "2026-10-05T15:20:00", "deadlineAt": "2026-10-20T23:59:59", "remainingBusinessDays": null,
@@ -572,7 +572,7 @@ final class CreatorSettlementDocsExamples {
             """;
 
     static final String ERR_STATEMENT_NOT_READY = """
-            {"code": "SETTLEMENT_STATEMENT_NOT_READY", "message": "정산이 확정된 뒤에 명세를 내려받을 수 있습니다."}
+            {"code": "SETTLEMENT_STATEMENT_NOT_READY", "message": "정산이 확정된 뒤에 명세를 다운로드할 수 있습니다."}
             """;
 
     static final String ERR_RECEIPT_NOT_READY = """
@@ -652,6 +652,6 @@ final class CreatorSettlementDocsExamples {
             """;
 
     static final String ERR_ADJUSTMENT_CLOSED = """
-            {"code": "SETTLEMENT_ADJUSTMENT_CLOSED", "message": "종결된 이슈 스레드입니다. 메시지를 보낼 수 없습니다."}
+            {"code": "SETTLEMENT_ADJUSTMENT_CLOSED", "message": "종료된 이슈입니다. 메시지를 보낼 수 없습니다."}
             """;
 }

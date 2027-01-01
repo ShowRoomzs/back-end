@@ -122,11 +122,11 @@ class SellerCompleteRegistrationRequestValidationTest {
         for (String invalid : List.of("김담당😀", "김담당!", "김담당1")) {
             request.setRecipientName(invalid);
             assertThat(messages(validator.validateProperty(request, "recipientName"))).as(invalid)
-                    .containsExactly("수취인 이름은 한글·영문·공백만 입력할 수 있습니다.");
+                    .containsExactly("받는 사람 이름은 한글·영문·공백만 입력할 수 있습니다.");
         }
         request.setRecipientName("   ");
         assertThat(messages(validator.validateProperty(request, "recipientName")))
-                .containsExactly("수취인 이름을 입력해 주세요.");
+                .containsExactly("받는 사람 이름을 입력해 주세요.");
     }
 
     @Test
@@ -144,7 +144,7 @@ class SellerCompleteRegistrationRequestValidationTest {
         }
         request.setContact(null);
         assertThat(messages(validator.validateProperty(request, "contact")))
-                .containsExactly("수취인 연락처를 입력해 주세요.");
+                .containsExactly("받는 사람 연락처를 입력해 주세요.");
     }
 
     @Test

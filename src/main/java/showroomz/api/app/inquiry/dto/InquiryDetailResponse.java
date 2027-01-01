@@ -36,7 +36,7 @@ public class InquiryDetailResponse {
     @Schema(description = "반려 이의 대상 클레임 ID — 「이의 제기」로 쓴 문의만, 아니면 null")
     private Long claimId;
 
-    @Schema(description = "계정 이용 정지 소명 문의인가 — true 면 typeName 이 「계정 이용 정지」이고 유형 · 주문은 고칠 수 없다(C20 1d)")
+    @Schema(description = "이용 정지 이의 신청 문의인가 — true 면 typeName 이 「이용 정지」이고 유형 · 주문은 고칠 수 없다(C20 1d)")
     private boolean sanctionAppeal;
 
     @Schema(description = "운임 환급 계좌 안내 대상 환불 건 — 「환불 계좌 안내」 문의만(typeName 도 그 문장), 아니면 null(1021 설계서 4-5)",
@@ -52,7 +52,7 @@ public class InquiryDetailResponse {
     @Schema(description = "작성자 프로필 이미지 URL (미설정이면 null)")
     private String writerProfileImageUrl;
 
-    @Schema(description = "답변 상태 (WAITING: 접수, ANSWERED: 답변완료)", allowableValues = {"WAITING", "ANSWERED"})
+    @Schema(description = "답변 상태 (WAITING: 접수, ANSWERED: 답변 완료)", allowableValues = {"WAITING", "ANSWERED"})
     private InquiryStatus status;
 
     @Schema(description = "답변자 표시명 — 1:1 문의 답변 주체는 항상 운영팀이다", example = "쇼룸즈 고객센터")

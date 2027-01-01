@@ -94,11 +94,11 @@ public final class SellerHomeDto {
     @Schema(name = "SellerHomeGuideContract")
     public record GuideContract(
             @Schema(description = "가장 앞선 계약 id — 계약이 없으면 null", nullable = true) Long contractId,
-            @Schema(description = "가장 앞선 계약의 상태 — CONCLUSION_PENDING(공구 생성 대기) · SIGNING(서명 진행중) · REVIEW_PENDING(검토 대기) · "
+            @Schema(description = "가장 앞선 계약의 상태 — CONCLUSION_PENDING(공구 생성 대기) · SIGNING(서명 대기) · REVIEW_PENDING(검토 대기) · "
                     + "REVIEW_REJECTED(검토 반려) · DRAFT(작성중). 계약이 없으면 null(작성 전)", example = "SIGNING", nullable = true)
             ContractStatus status,
-            @Schema(description = "[서명 진행중] 브랜드가 서명했는가", nullable = true) Boolean brandSigned,
-            @Schema(description = "[서명 진행중] 서명 기한", nullable = true) LocalDateTime signatureDeadlineAt) {
+            @Schema(description = "[서명 대기] 브랜드가 서명했는가", nullable = true) Boolean brandSigned,
+            @Schema(description = "[서명 대기] 서명 기한", nullable = true) LocalDateTime signatureDeadlineAt) {
     }
 
     @Schema(name = "SellerHomeGuideOpen")
@@ -106,7 +106,7 @@ public final class SellerHomeDto {
             @Schema(description = "가장 먼저 열릴 공구 id — 오픈을 기다리는 공구가 없으면 null", nullable = true) Long groupBuyId,
             @Schema(description = "오픈 예정 시각", nullable = true) LocalDateTime startAt,
             @Schema(description = "공구 게시물 상태", example = "PENDING_APPROVAL", nullable = true) GroupBuyPostStatus postStatus,
-            @Schema(example = "승인대기", nullable = true) String postStatusLabel) {
+            @Schema(example = "오픈 승인 대기", nullable = true) String postStatusLabel) {
     }
 
     @Schema(name = "SellerHomeGuideStep")
@@ -123,7 +123,7 @@ public final class SellerHomeDto {
             Inquiry inquiry,
             ContractTasks contract,
             SettlementTasks settlement,
-            @Schema(description = "합계 — 기한 경과 · 지연(`shipOverdue` · `inspectOverdue`)은 이미 각 칸에 든 건이라 더하지 않는다. "
+            @Schema(description = "합계 — 기한 지남 · 지연(`shipOverdue` · `inspectOverdue`)은 이미 각 칸에 든 건이라 더하지 않는다. "
                     + "0 이면 H2 「처리할 일 없음」", example = "31") long total
     ) {
     }
@@ -132,9 +132,9 @@ public final class SellerHomeDto {
     public record Sales(
             @Schema(description = "준비 시작 — 진입 `/orders?tab=NEW`", example = "12") long prepareStart,
             @Schema(description = "송장 등록 — 진입 `tab=PREPARING`", example = "7") long invoiceRegister,
-            @Schema(description = "발송 기한 경과(경고) — 진입 `tab=ALL&shipOverdue=true`", example = "1") long shipOverdue,
+            @Schema(description = "발송 기한 지남(경고) — 진입 `tab=ALL&shipOverdue=true`", example = "1") long shipOverdue,
             @Schema(description = "취소 요청 — 진입 `tab=CANCEL_REQUESTED`", example = "2") long cancelRequests,
-            @Schema(description = "배송 이상(집화 확인 필요 · 추적 정지 · 반송중) — 진입 `tab=SHIPPING` · `RETURNING`", example = "3")
+            @Schema(description = "배송 이상(택배 수거 확인 필요 · 배송 조회 멈춤 · 반송 중) — 진입 `tab=SHIPPING` · `RETURNING`", example = "3")
             long deliveryIssue
     ) {
     }
@@ -143,7 +143,7 @@ public final class SellerHomeDto {
     public record Claims(
             @Schema(description = "회수 대기 — 진입 `/claims?tab=COLLECT_WAIT`", example = "3") long collectWait,
             @Schema(description = "입고 · 검수 — 진입 `tab=INSPECTION`", example = "2") long inspection,
-            @Schema(description = "검수 기한 경과(경고) — 회수 대기 방치는 세지 않는다", example = "1") long inspectOverdue,
+            @Schema(description = "검수 기한 지남(경고) — 회수 대기 방치는 세지 않는다", example = "1") long inspectOverdue,
             @Schema(description = "재발송 · 교환 — 진입 `tab=RESHIP`", example = "1") long reship
     ) {
     }
@@ -156,7 +156,7 @@ public final class SellerHomeDto {
 
     @Schema(name = "SellerHomeContractTasks")
     public record ContractTasks(
-            @Schema(description = "내 서명 필요 — 상대만 서명한 서명 진행중", example = "1") long mySignatureNeeded,
+            @Schema(description = "내 서명 필요 — 상대만 서명한 서명 대기", example = "1") long mySignatureNeeded,
             @Schema(description = "검토 반려", example = "1") long reviewRejected
     ) {
     }
@@ -167,7 +167,7 @@ public final class SellerHomeDto {
     ) {
     }
 
-    @Schema(name = "SellerHomeContractsInProgress", description = "계약 진행 — 체결 전 4상태(검토 대기 · 검토 반려 · 서명 진행중 · 공구 생성 대기)")
+    @Schema(name = "SellerHomeContractsInProgress", description = "계약 진행 — 체결 전 4상태(검토 대기 · 검토 반려 · 서명 대기 · 공구 생성 대기)")
     public record ContractsInProgress(
             @Schema(example = "4") long count,
             @Schema(description = "공구 시작일 순 최대 5건") List<ContractRow> items
@@ -181,13 +181,13 @@ public final class SellerHomeDto {
             Long creatorId,
             @Schema(example = "뷰티로그") String creatorName,
             ContractStatus status,
-            @Schema(example = "서명 진행중") String statusLabel,
+            @Schema(example = "서명 대기") String statusLabel,
             @Schema(nullable = true) LocalDateTime groupBuyStartAt,
             @Schema(description = "정지 보류 배지(체결 보류 · 검토 보류)", nullable = true) SanctionHoldView hold
     ) {
     }
 
-    @Schema(name = "SellerHomeUpcomingGroupBuys", description = "오픈 예정 — 준비중 · 준비완료")
+    @Schema(name = "SellerHomeUpcomingGroupBuys", description = "오픈 예정 — 준비 중 · 준비 완료")
     public record UpcomingGroupBuys(
             @Schema(example = "2") long count,
             @Schema(description = "오픈일 순 최대 5건") List<UpcomingRow> items
@@ -202,7 +202,7 @@ public final class SellerHomeDto {
             @Schema(example = "뷰티로그") String creatorName,
             LocalDateTime startAt,
             GroupBuyStatus status,
-            @Schema(example = "준비중") String statusLabel,
+            @Schema(example = "준비 중") String statusLabel,
             GroupBuyPostStatus postStatus,
             @Schema(example = "반려") String postStatusLabel,
             @Schema(description = "막힌 이유 — 게시물 반려 · 최소 준비 물량 미확인 · 운영팀 검토 중. 없으면 null",
@@ -322,7 +322,7 @@ public final class SellerHomeDto {
     public record Badges(
             @Schema(description = "연결·소통 — 안 읽은 메시지", example = "2") long connections,
             @Schema(description = "계약 — 내 서명 필요 + 검토 반려", example = "2") long contracts,
-            @Schema(description = "공구 — 최소 물량 확인 대기 + 소명 가능한 운영자 중단", example = "2") long groupBuys,
+            @Schema(description = "공구 — 최소 물량 확인 대기 + 이의 신청 가능한 운영자 중단", example = "2") long groupBuys,
             @Schema(description = "판매 — 준비 시작 + 송장 등록 + 취소 요청 + 배송 이상 + 회수 대기 + 입고·검수 + 재발송·교환", example = "23")
             long sales,
             @Schema(description = "정산 — 조정 협의 「내 응답 필요」", example = "1") long settlements,

@@ -61,6 +61,9 @@ class InquiryServiceTest {
     @Mock
     private UserSanctionRepository sanctionRepository;
 
+    @Mock
+    private showroomz.domain.inquiry.service.InquiryBrandCheckService inquiryBrandCheckService;
+
     @InjectMocks
     private InquiryService inquiryService;
 

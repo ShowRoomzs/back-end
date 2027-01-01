@@ -215,7 +215,7 @@ public interface UserProductControllerDocs {
                                                     "  },\n" +
                                                     "  \"delivery\": {\n" +
                                                     "    \"shippingLeadDays\": 3,\n" +
-                                                    "    \"shipDueText\": \"공구 마감 후 3영업일 이내 발송 (주말·공휴일 제외)\",\n" +
+                                                    "    \"shipDueText\": \"공구 종료 후 3영업일 이내 발송 (주말·공휴일 제외)\",\n" +
                                                     "    \"deliveryFee\": 3000,\n" +
                                                     "    \"freeShippingThreshold\": 30000,\n" +
                                                     "    \"jejuSurcharge\": 3000,\n" +

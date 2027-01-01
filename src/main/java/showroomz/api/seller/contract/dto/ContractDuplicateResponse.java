@@ -13,7 +13,7 @@ public record ContractDuplicateResponse(
 
         @Schema(description = "새로 만들어진 계약 ID", example = "131") Long contractId,
 
-        @Schema(description = "복사 출처 계약 ID — 원 계약은 그대로 종결 상태로 남는다", example = "128")
+        @Schema(description = "복사 출처 계약 ID — 원 계약은 그대로 종료 상태로 남는다", example = "128")
         Long sourceContractId,
 
         @Schema(description = "복사 직후 재검증 결과") ContractValidationResponse validation

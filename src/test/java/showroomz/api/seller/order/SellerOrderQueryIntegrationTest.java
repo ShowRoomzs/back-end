@@ -384,7 +384,7 @@ class SellerOrderQueryIntegrationTest extends SellerOrderTestSupport {
                             contains("INVOICE_REGISTERED", "PREPARE_STARTED", "PAID")))
                     .andExpect(jsonPath("$.history[0].actorLabel").value("브랜드"))
                     .andExpect(jsonPath("$.history[0].detail").value("CJ대한통운 123456789012 · 형식 검증 생략(연동 전)"))
-                    .andExpect(jsonPath("$.history[1].label").value("준비 시작 · 소비자 취소권 종료"))
+                    .andExpect(jsonPath("$.history[1].label").value("준비 시작 · 소비자 취소 불가"))
                     .andExpect(jsonPath("$.timeline.prepareStartedAt").value(notNullValue()))
                     .andExpect(jsonPath("$.timeline.shippedAt").value(notNullValue()))
                     .andExpect(jsonPath("$.timeline.carrier").value("CJ"))

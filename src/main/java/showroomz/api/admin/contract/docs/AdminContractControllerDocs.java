@@ -26,8 +26,8 @@ public interface AdminContractControllerDocs {
 
             - `REVIEW`: 검토 대기(당사자 정지로 멈춘 계약 제외), 검토 요청이 오래된 순
             - `CONCLUSION`: 공구 생성 대기(정지로 멈춘 계약 · 해지 요청이 걸린 계약 제외), 서명 확인 기준 시각이 오래된 순
-            - `SIGNATURE`: 서명 확인 — 서명 기한이 24시간 안으로 남았거나 지난 서명 진행중 계약(정지로 기한이 멈춘 계약 제외), 기한이 이른 순
-            - `RESEND`: 미처리 재발송 요청이 있는 서명 진행중 계약, 최초 미처리 요청이 오래된 순
+            - `SIGNATURE`: 서명 확인 — 서명 기한이 24시간 안으로 남았거나 지난 서명 대기 계약(정지로 기한이 멈춘 계약 제외), 기한이 이른 순
+            - `RESEND`: 미처리 재발송 요청이 있는 서명 대기 계약, 최초 미처리 요청이 오래된 순
             - `TERMINATION`: 처리 대기 해지 요청이 있는 계약(1021 설계서 1-4). 정렬은 `sort`를 따릅니다
 
             큐가 없으면 `tab`(기본 `ALL`)과 `sort`(기본 `REVIEW_REQUESTED_ASC`)를 적용합니다.
@@ -89,7 +89,7 @@ public interface AdminContractControllerDocs {
     })
     DocumentHtml documentHtml(@Parameter(description = "계약 ID", example = "12") Long id);
 
-    @Operation(summary = "조치 큐·상태 탭 건수", description = "검색어와 무관한 전체 계약 기준입니다. `actionRequiredCount`는 조치 큐의 건수를 합한 값이며(재발송 요청 `RESEND` 는 소통 스레드에서 끝나 뺀다 · rev.8 ②), 한 계약은 할 일 하나입니다 — 해지 요청이 걸린 공구 생성 대기는 해지 요청으로만 세고, 당사자가 정지된 검토 · 서명 확인 · 공구 생성은 세지 않습니다(68 계획 · AG-23). 사이드바 「계약 관리」 배지(`GET /v1/admin/badges`의 `contracts`)와 같은 값입니다. 작성중·삭제된 계약은 제외합니다.")
+    @Operation(summary = "조치 큐·상태 탭 건수", description = "검색어와 무관한 전체 계약 기준입니다. `actionRequiredCount`는 조치 큐의 건수를 합한 값이며(재발송 요청 `RESEND` 는 스레드에서 끝나 뺀다 · rev.8 ②), 한 계약은 할 일 하나입니다 — 해지 요청이 걸린 공구 생성 대기는 해지 요청으로만 세고, 당사자가 정지된 검토 · 서명 확인 · 공구 생성은 세지 않습니다(68 계획 · AG-23). 사이드바 「계약 관리」 배지(`GET /v1/admin/badges`의 `contracts`)와 같은 값입니다. 작성중·삭제된 계약은 제외합니다.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "큐·탭별 건수",
                     content = @Content(schema = @Schema(implementation = Summary.class), examples = @ExampleObject(value = """
@@ -123,7 +123,7 @@ public interface AdminContractControllerDocs {
             시각은 서버에서 발송하는 값이 아니라 운영자가 외부 발송 결과를 입력한 값입니다.
             """)
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "승인 및 서명 진행중 전환", content = @Content(schema = @Schema(implementation = ProcessResponse.class), examples = @ExampleObject(value = """
+            @ApiResponse(responseCode = "200", description = "승인 및 서명 대기 전환", content = @Content(schema = @Schema(implementation = ProcessResponse.class), examples = @ExampleObject(value = """
                     {"contractId":12,"status":"SIGNING","version":2,"groupBuyNumber":null}
                     """))),
             @ApiResponse(responseCode = "400", description = "체크리스트 미확인 (`CONTRACT_CHECKLIST_REQUIRED`) 또는 발송·기한 시각 오류 (`CONTRACT_SIGNATURE_TIME_INVALID`)", content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
@@ -171,7 +171,7 @@ public interface AdminContractControllerDocs {
             @ApiResponse(responseCode = "401", description = "인증 실패", content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
             @ApiResponse(responseCode = "403", description = "관리자 권한 없음", content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
             @ApiResponse(responseCode = "404", description = "계약 없음 (`CONTRACT_NOT_FOUND`)", content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
-            @ApiResponse(responseCode = "409", description = "version 불일치 (`CONTRACT_MODIFIED_ELSEWHERE`), 상태 불일치 (`CONTRACT_STATUS_CONFLICT`) 또는 체결 완료 (`CONTRACT_SIGNATURE_UPDATE_LOCKED`)", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+            @ApiResponse(responseCode = "409", description = "version 불일치 (`CONTRACT_MODIFIED_ELSEWHERE`), 상태 불일치 (`CONTRACT_STATUS_CONFLICT`) 또는 계약 성립 (`CONTRACT_SIGNATURE_UPDATE_LOCKED`)", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     ProcessResponse signatures(@Parameter(description = "계약 ID", example = "12") Long id,
             @io.swagger.v3.oas.annotations.parameters.RequestBody(required = true, content = @Content(
@@ -180,10 +180,10 @@ public interface AdminContractControllerDocs {
                     """))) SignatureRequest request,
             @Parameter(hidden = true) UserPrincipal principal);
 
-    @Operation(summary = "[폐지 예정] 체결 완료 및 공구 생성", deprecated = true,
+    @Operation(summary = "[폐지 예정] 계약 성립 및 공구 생성", deprecated = true,
             description = "`POST /{id}/group-buy`(공구 생성)와 같습니다 — 1021 결정 노트 기-05 로 「체결 처리」가 「공구 생성」이 됐습니다. 1릴리스 뒤 제거합니다.")
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "체결 완료와 생성된 공구 번호", content = @Content(schema = @Schema(implementation = ProcessResponse.class), examples = @ExampleObject(value = """
+            @ApiResponse(responseCode = "200", description = "계약 성립와 생성된 공구 번호", content = @Content(schema = @Schema(implementation = ProcessResponse.class), examples = @ExampleObject(value = """
                     {"contractId":12,"status":"CONCLUDED","version":4,"groupBuyNumber":"GB-20260927-001"}
                     """))),
             @ApiResponse(responseCode = "401", description = "인증 실패", content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
@@ -195,7 +195,7 @@ public interface AdminContractControllerDocs {
 
     @Operation(summary = "공구 생성(C4)", description = """
             1021 결정 노트 기-05 【잠정】 — 계약은 **양측 서명이 끝난 순간 성립**합니다(상세 `stepper.establishedAt`). 운영자는 「공구 생성 대기」 계약의
-            체결 문서 2종(`SIGNED_PDF` · `AUDIT_TRAIL`)을 확인하고 공구를 만듭니다. 공구는 준비중으로 시작합니다.
+            체결 문서 2종(`SIGNED_PDF` · `AUDIT_TRAIL`)을 확인하고 공구를 만듭니다. 공구는 준비 중으로 시작합니다.
 
             - 조건: `CONCLUSION_PENDING` ∧ 양측 서명 ∧ 문서 2종 ∧ 당사자 정지 아님
             - 결과: `CONCLUDED` · `concludedAt` = 이 처리 시각 · 응답 `groupBuyNumber`
@@ -210,13 +210,13 @@ public interface AdminContractControllerDocs {
     ProcessResponse createGroupBuy(@Parameter(description = "계약 ID", example = "12") Long id, @Parameter(hidden = true) UserPrincipal principal);
 
     @Operation(summary = "계약 해지(C7)", description = """
-            1021 결정 노트 기-05 【잠정】 — 계약 성립 뒤(공구 생성 대기 · 체결완료) **공구가 오픈되기 전**에만 해지합니다. 생성된 공구도 함께 종결(`TERMINATED`)되고
+            1021 결정 노트 기-05 【잠정】 — 계약 성립 뒤(공구 생성 대기 · 계약 성립) **공구가 오픈되기 전**에만 해지합니다. 생성된 공구도 함께 종료(`TERMINATED`)되고
             되돌릴 수 없습니다. 주문이 없으므로 환불 · 정산은 없습니다.
 
             - 체크 2개 필수: `counterpartyConsentConfirmed`(상대방 동의를 운영팀 채널에서 확인) · `groupBuyNotOpenedConfirmed`
             - 사유 4종 + 양측에 전달할 설명(필수) — 양측 운영팀 채널에 「계약 해지 처리됨」 카드로 나갑니다
             - 브랜드 해지 요청이 있으면 `requestId` 로 그 요청을 처리합니다. 요청 없이 처리할 수도 있습니다(운영자 직권)
-            - 당사자 계정 이용 정지 중이어도 해지할 수 있습니다""")
+            - 당사자 이용 정지 중이어도 해지할 수 있습니다""")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "해지 완료", content = @Content(schema = @Schema(implementation = ProcessResponse.class), examples = @ExampleObject(value = """
                     {"contractId":12,"status":"TERMINATED","version":5,"groupBuyNumber":null}
@@ -242,11 +242,11 @@ public interface AdminContractControllerDocs {
                                              @Parameter(hidden = true) UserPrincipal principal);
 
     @Operation(summary = "계약 취소 동의 확인 카드 발송", description = """
-            1021 결정 노트 기-06 【잠정】 — 서명 진행중 계약의 취소 요청이 들어오면, 요청하지 않은 쪽 운영팀 채널에 「계약 취소 동의 확인」 카드를 보냅니다.
+            1021 결정 노트 기-06 【잠정】 — 서명 대기 계약의 취소 요청이 들어오면, 요청하지 않은 쪽 운영팀 채널에 「계약 취소 동의 확인」 카드를 보냅니다.
             카드에는 버튼이 없습니다 — 동의는 답글로 받고, 확인한 뒤 [계약 취소]에서 `counterpartyConsentConfirmed=true` 로 처리합니다.""")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "발송 완료", content = @Content(schema = @Schema(implementation = CardResponse.class))),
-            @ApiResponse(responseCode = "409", description = "서명 진행중이 아님 (`CONTRACT_STATUS_CONFLICT`)", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+            @ApiResponse(responseCode = "409", description = "서명 대기가 아님 (`CONTRACT_STATUS_CONFLICT`)", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     CardResponse sendCancelConsentCard(@Parameter(description = "계약 ID", example = "12") Long id, CancelConsentCardRequest request,
                                        @Parameter(hidden = true) UserPrincipal principal);
@@ -312,7 +312,7 @@ public interface AdminContractControllerDocs {
             @ApiResponse(responseCode = "401", description = "인증 실패", content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
             @ApiResponse(responseCode = "403", description = "관리자 권한 없음", content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
             @ApiResponse(responseCode = "404", description = "계약 없음 (`CONTRACT_NOT_FOUND`)", content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
-            @ApiResponse(responseCode = "409", description = "서명 진행중이 아님 (`CONTRACT_STATUS_CONFLICT`)", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+            @ApiResponse(responseCode = "409", description = "서명 대기가 아님 (`CONTRACT_STATUS_CONFLICT`)", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     ProcessResponse resend(@Parameter(description = "계약 ID", example = "12") Long id, @Parameter(hidden = true) UserPrincipal principal);
 
@@ -378,13 +378,13 @@ public interface AdminContractControllerDocs {
                             examples = @ExampleObject(value = """
                                     {"code":"CONTRACT_NOT_FOUND","message":"존재하지 않는 계약입니다."}
                                     """))),
-            @ApiResponse(responseCode = "409", description = "업로드할 수 없는 상태 — 체결 대기(`CONCLUSION_PENDING`)가 아님(`CONTRACT_STATUS_CONFLICT`) · 이미 체결 완료(`CONTRACT_DOCUMENT_LOCKED`)",
+            @ApiResponse(responseCode = "409", description = "업로드할 수 없는 상태 — 체결 대기(`CONCLUSION_PENDING`)가 아님(`CONTRACT_STATUS_CONFLICT`) · 이미 계약 성립(`CONTRACT_DOCUMENT_LOCKED`)",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = {
                             @ExampleObject(name = "체결 대기가 아님", value = """
                                     {"code":"CONTRACT_STATUS_CONFLICT","message":"계약 상태가 이미 변경되었습니다. 새로고침 후 다시 시도해 주세요."}
                                     """),
-                            @ExampleObject(name = "체결 완료", value = """
-                                    {"code":"CONTRACT_DOCUMENT_LOCKED","message":"체결 완료된 계약의 문서는 변경할 수 없습니다."}
+                            @ExampleObject(name = "계약 성립", value = """
+                                    {"code":"CONTRACT_DOCUMENT_LOCKED","message":"성립된 계약의 문서는 변경할 수 없습니다."}
                                     """)
                     }))
     })
@@ -413,7 +413,7 @@ public interface AdminContractControllerDocs {
             @ApiResponse(responseCode = "401", description = "인증 실패", content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
             @ApiResponse(responseCode = "403", description = "관리자 권한 없음", content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
             @ApiResponse(responseCode = "404", description = "계약 없음 (`CONTRACT_NOT_FOUND`)", content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
-            @ApiResponse(responseCode = "409", description = "체결 대기 상태가 아님 (`CONTRACT_STATUS_CONFLICT`) 또는 체결 완료 (`CONTRACT_DOCUMENT_LOCKED`)", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+            @ApiResponse(responseCode = "409", description = "체결 대기 상태가 아님 (`CONTRACT_STATUS_CONFLICT`) 또는 계약 성립 (`CONTRACT_DOCUMENT_LOCKED`)", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     DownloadResponse register(@Parameter(description = "계약 ID", example = "12") Long id,
             @io.swagger.v3.oas.annotations.parameters.RequestBody(required = true, content = @Content(
@@ -429,7 +429,7 @@ public interface AdminContractControllerDocs {
             @ApiResponse(responseCode = "401", description = "인증 실패", content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
             @ApiResponse(responseCode = "403", description = "관리자 권한 없음", content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
             @ApiResponse(responseCode = "404", description = "계약 또는 문서 없음 (`CONTRACT_NOT_FOUND`, `CONTRACT_DOCUMENT_NOT_FOUND`)", content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
-            @ApiResponse(responseCode = "409", description = "체결 대기 상태가 아님 (`CONTRACT_STATUS_CONFLICT`) 또는 체결 완료 (`CONTRACT_DOCUMENT_LOCKED`)", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+            @ApiResponse(responseCode = "409", description = "체결 대기 상태가 아님 (`CONTRACT_STATUS_CONFLICT`) 또는 계약 성립 (`CONTRACT_DOCUMENT_LOCKED`)", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     ResponseEntity<Void> delete(@Parameter(description = "계약 ID", example = "12") Long id,
             @Parameter(description = "삭제할 문서 종류", example = "SIGNED_PDF") ContractDocumentType type,

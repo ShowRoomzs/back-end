@@ -39,17 +39,18 @@ public class AdminDuePolicy {
         return due == null || groupBuyStartAt == null || due.isBefore(groupBuyStartAt) ? due : groupBuyStartAt;
     }
 
-    /** 1:1 문의 답변 — 보통 문의는 영업일 24시간, 반려 이의 · 정지 소명은 접수 + 3영업일. */
+    /** 1:1 문의 답변 — 보통 문의는 영업일 24시간, 반려 이의 · 정지 소명 · 브랜드에 확인을 부탁한 문의(AJ-28)는 접수 + 3영업일. */
     public LocalDateTime inquiryDueAt(OneToOneInquiry inquiry) {
-        return inquiryDueAt(inquiry.getCreatedAt(), inquiry.getClaimId() != null || inquiry.getSanctionId() != null);
+        return inquiryDueAt(inquiry.getCreatedAt(), inquiry.getClaimId() != null || inquiry.getSanctionId() != null
+                || inquiry.getBrandCheckRequestedAt() != null);
     }
 
-    /** @param appeal 반려 이의(claimId) 또는 정지 소명(sanctionId) */
-    public LocalDateTime inquiryDueAt(LocalDateTime createdAt, boolean appeal) {
+    /** @param extended 반려 이의(claimId) · 정지 소명(sanctionId) · 브랜드 확인 요청(brandCheckRequestedAt) — 접수 + 3영업일 */
+    public LocalDateTime inquiryDueAt(LocalDateTime createdAt, boolean extended) {
         if (createdAt == null) {
             return null;
         }
-        return appeal ? reviewDueAt(createdAt)
+        return extended ? reviewDueAt(createdAt)
                 : businessDays.plusBusinessSeconds(createdAt, adminProperties.getInquirySlaHours() * 3600L);
     }
 

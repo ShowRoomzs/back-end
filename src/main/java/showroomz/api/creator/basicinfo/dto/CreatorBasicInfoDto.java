@@ -59,7 +59,7 @@ public class CreatorBasicInfoDto {
         private String state;
         @Schema(description = "정지 때문에 신청할 수 없을 때의 안내 — 정지 중 ∧ 설정 `member.sanction.allow-withdrawal-while-suspended = false` "
                 + "일 때만(BLOCKED 는 조건과 무관 · REJECTED 면 재신청 불가), PENDING 과 그 밖에는 null(55 계획서 S11)",
-                example = "계정 이용 정지 중에는 탈퇴를 신청할 수 없습니다.", nullable = true)
+                example = "이용 정지 중에는 탈퇴를 신청할 수 없습니다.", nullable = true)
         private String suspensionBlockedReason;
         @Schema(example = "0")
         private int satisfiedCount;
@@ -85,7 +85,7 @@ public class CreatorBasicInfoDto {
         private long count;
         @Schema(description = "count == 0", example = "false")
         private boolean satisfied;
-        @Schema(description = "해소 방법 안내 문구", example = "주문이 모두 종결되어야 합니다")
+        @Schema(description = "해소 방법 안내 문구", example = "주문이 모두 종료되어야 합니다")
         private String resolution;
         @Schema(description = "상태별 건수 — 0 건 키는 내리지 않는다")
         private List<ConditionBreakdown> breakdown;
@@ -96,7 +96,7 @@ public class CreatorBasicInfoDto {
     public static class ConditionBreakdown {
         @Schema(example = "IN_PROGRESS")
         private String key;
-        @Schema(example = "진행중")
+        @Schema(example = "판매 중")
         private String label;
         @Schema(example = "1")
         private long count;

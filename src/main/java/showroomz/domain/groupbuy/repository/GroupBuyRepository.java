@@ -275,6 +275,19 @@ public interface GroupBuyRepository extends JpaRepository<GroupBuy, Long>, Group
     List<GroupBuy> findOverlappingForCreator(@Param("creatorId") Long creatorId, @Param("from") LocalDateTime from,
                                              @Param("to") LocalDateTime to);
 
+    /** 채널 정보의 「진행 중」 공구(68 계획 AJ-55) — 회원 하나의 공구. 둘 중 하나는 null 이다. */
+    @Query("SELECT g FROM GroupBuy g JOIN FETCH g.contract JOIN FETCH g.market JOIN FETCH g.creator WHERE g.status IN :statuses "
+            + "AND (:marketId IS NULL OR g.market.id = :marketId) AND (:creatorId IS NULL OR g.creator.id = :creatorId) "
+            + "ORDER BY g.id ASC")
+    List<GroupBuy> findOfMemberByStatuses(@Param("marketId") Long marketId, @Param("creatorId") Long creatorId,
+                                          @Param("statuses") Collection<GroupBuyStatus> statuses);
+
+    @Query("SELECT DISTINCT g.market.id FROM GroupBuy g WHERE g.status IN :statuses")
+    List<Long> findMarketIdsByStatuses(@Param("statuses") Collection<GroupBuyStatus> statuses);
+
+    @Query("SELECT DISTINCT g.creator.id FROM GroupBuy g WHERE g.status IN :statuses")
+    List<Long> findCreatorIdsByStatuses(@Param("statuses") Collection<GroupBuyStatus> statuses);
+
     /**
      * 대화 헤더 [공구 보기](개편정리 2026-12-09 2-3) — 이 브랜드와의 진행 중 공구 id · 최근 순. 진행 중 = 오픈 준비(준비중 · 준비완료) ~ 주문 처리 중
      * (진행중 · 중단 예정 · 그리고 종료 · 중단됐지만 아직 정산이 생기지 않은 공구 — 구매확정 · 클레임이 남아 있다).

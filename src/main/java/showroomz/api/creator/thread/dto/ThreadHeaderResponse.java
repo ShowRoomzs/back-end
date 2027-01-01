@@ -17,7 +17,7 @@ public record ThreadHeaderResponse(
         @Schema(description = "CONNECTION · SETTLEMENT_ADJUSTMENT · GROUP_BUY_ISSUE · GROUP_BUY_FULFILLMENT") ThreadKind kind,
         @Schema(description = "운영팀 채널이면 true — brand = null") boolean operatorChannel,
         @Schema(description = "브랜드 정보 — 운영팀 채널이면 null", nullable = true) Brand brand,
-        @Schema(description = "이 브랜드와의 진행 중 계약(서명 진행중) id · 최근 순 — 비어 있으면 [계약 보기]를 그리지 않는다",
+        @Schema(description = "이 브랜드와의 진행 중 계약(서명 대기) id · 최근 순 — 비어 있으면 [계약 보기]를 그리지 않는다",
                 example = "[41]") List<Long> activeContractIds,
         @Schema(description = "이 브랜드와의 진행 중 공구(오픈 준비 ~ 주문 처리 중 · 정산 생성 전) id · 최근 순 — 비어 있으면 [공구 보기]를 그리지 않는다",
                 example = "[88, 72]") List<Long> activeGroupBuyIds

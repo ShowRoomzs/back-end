@@ -20,7 +20,7 @@ public record ContractCreateRequest(
                 + "남의 연결을 계약의 근거로 붙일 수 있다", example = "54", nullable = true)
         Long connectionId,
 
-        @Schema(description = "수락한 제안(보낸 건) ID — 대화방 [이 조건으로 계약 작성] 길(61 설계서 9-1). 보내면 상대를 그 건의 인플루언서로 고정하고 "
+        @Schema(description = "수락한 제안(보낸 건) ID — 스레드 [이 조건으로 계약 작성] 길(61 설계서 9-1). 보내면 상대를 그 건의 인플루언서로 고정하고 "
                 + "제안서 값으로 초안을 채운다. creatorId 를 함께 보내면 같아야 한다", example = "88", nullable = true)
         Long proposalSendId
 ) {

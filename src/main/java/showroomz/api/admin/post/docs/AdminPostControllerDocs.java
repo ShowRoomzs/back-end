@@ -48,20 +48,20 @@ public interface AdminPostControllerDocs {
                     **모니터링 상태(`monitoringStatus`)는 저장하지 않는 파생값**이다.
                     | 값 | 조건 | 색 |
                     | --- | --- | --- |
-                    | `PUBLISHED` 게시중 | 게시중 · 대기 신고 0 | 성공 |
-                    | `REPORTED` 신고 접수 | 게시중 · 대기 신고 ≥ 1 | 경고 |
+                    | `PUBLISHED` 게시 중 | 게시 중 · 대기 신고 0 | 성공 |
+                    | `REPORTED` 신고 접수 | 게시 중 · 대기 신고 ≥ 1 | 경고 |
                     | `SUSPENDED` 노출 중지 | 이의 신청 전 · 공구 게시물은 내려가 있음 | 위험 |
                     | `ENDED` 종료 | 끝난 공구의 게시물(대기 신고 0) | 중립 |
                     | `PRIVATE` 비공개 | 탈퇴한 인플루언서의 게시물 | 중립 |
                     | `UNDER_REVIEW` 이의 신청 심사 중 | — | 경고 |
                     | `CLOSED` 영구 삭제 | 비공개 보관 중 | 중립 |
 
-                    - **정렬 `ACTION_FIRST`(기본)** — 심사 중 · 신고 접수(오래 기다린 순) → 노출 중지(기한 급한 순) → 게시중(최신) → 영구 삭제(최신)
+                    - **정렬 `ACTION_FIRST`(기본)** — 심사 중 · 신고 접수(오래 기다린 순) → 노출 중지(기한 급한 순) → 게시 중(최신) → 영구 삭제(최신)
                     - **`tab=HANDLED` 처리한 게시물** — 신고나 이의가 있었고 지금은 처리할 것이 없는 게시물을 **최근 처리한 순**으로.
                       `handled` = 마지막 처리(`REPORTS_CLOSED` 신고 종료 · `SUSPENDED` 노출 중지 · `RESTORED` 다시 노출 · `DELETED` 삭제됨)와 시각
                     - **검색** — 쇼룸명(없으면 닉네임) · 공구명 · 게시물 제목 · 브랜드명 · 본문 부분 일치
                     - **기한은 절대 시각**(`appealDeadline` · `reviewDueAt` · `purgeAt`)만 내린다 — D-n은 FE가 센다
-                    - `reportCount`는 목록의 「신고」 열이다(대기 + 조치로 이어진 신고). 신고 종결로 닫은 신고는 빠져 0으로 돌아간다
+                    - `reportCount`는 목록의 「신고」 열이다(대기 + 조치로 이어진 신고). 신고 종료로 닫은 신고는 빠져 0으로 돌아간다
                     - `editedAfterFirstReport` — 최초 대기 신고 뒤에 본문이 고쳐졌는가(조치 판단 재료)
                     """
     )
@@ -119,7 +119,7 @@ public interface AdminPostControllerDocs {
                     - `metrics` — 스튜디오 인사이트와 같은 집계. 노출 중지 · 심사 중이면 조치 시각, 삭제면 삭제 시각으로 **동결**(`frozenAt`)
                     - `reports.items[]` — 처리분 포함 전부 · 신고자는 **마스킹(한*준)** + 회원 상세용 id
                     - `suspensions[]` — 조치 기록 5항목(사유 · 근거 규정 · 조치 시각 · 처리자 · 기한) · `deadlinePaused` = 이의 신청 접수로 정지
-                    - `deletion` — 삭제 유형 · 반려 사유 · 유예 · **원본 내려받기 기록** · 보관 만료(영구 삭제만)
+                    - `deletion` — 삭제 유형 · 반려 사유 · 유예 · **원본 다운로드 기록** · 보관 만료(영구 삭제만)
                     - `author` — 앱 내 팔로워 수 · **작성자 조치 이력(횟수만)** — 판단 지표로 가공하지 않는다
                     - `timeline[]` — 처리 이력(최신순). 알림 이력은 영구 보존
                     - `navigation` — **상세를 연 목록의 순서**로 바로 앞 · 뒤 게시물(이전 · 다음 버튼). 목록은 탭 · 정렬 · 검색어마다 순서가 달라
@@ -204,7 +204,7 @@ public interface AdminPostControllerDocs {
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
             @ApiResponse(responseCode = "404", description = "게시물 없음",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
-            @ApiResponse(responseCode = "409", description = "게시중이 아님 · 공구 게시물",
+            @ApiResponse(responseCode = "409", description = "게시 중이 아님 · 공구 게시물",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     ResponseEntity<AdminPostDto.AdminPostActionResponse> suspend(
@@ -214,20 +214,20 @@ public interface AdminPostControllerDocs {
             @Valid @RequestBody AdminPostDto.SuspendRequest request);
 
     @Operation(
-            summary = "신고 종결 (C3)",
+            summary = "신고 종료 (C3)",
             description = """
                     확인했으나 조치가 필요 없을 때 — 이 게시물의 **대기 신고 전부를 반려로 닫는다**.
-                    게시물에는 아무 일도 일어나지 않고 게시중으로 돌아간다(목록 신고 수 0). 신고 이력은 남는다.
+                    게시물에는 아무 일도 일어나지 않고 게시 중으로 돌아간다(목록 신고 수 0). 신고 이력은 남는다.
                     **공구 게시물도 받는다** — 내려가 있거나 공구가 끝났어도 남은 신고를 닫을 수 있다.
 
                     신고한 소비자에게는 「신고하신 게시물의 검토를 마쳤어요」만 간다. 작성자에게는 알리지 않는다. 메모(`note`)는 선택이며 저장하지 않는다.
                     """
     )
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "종결 완료 — closedReportCount에 닫은 건수"),
+            @ApiResponse(responseCode = "200", description = "종료 완료 — closedReportCount에 닫은 건수"),
             @ApiResponse(responseCode = "404", description = "게시물 없음",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
-            @ApiResponse(responseCode = "409", description = "대기 신고 없음 · 게시중 아님(POST_REPORT_NOTHING_TO_CLOSE)",
+            @ApiResponse(responseCode = "409", description = "대기 신고 없음 · 게시 중 아님(POST_REPORT_NOTHING_TO_CLOSE)",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     ResponseEntity<AdminPostDto.AdminPostActionResponse> closeReports(
@@ -322,7 +322,7 @@ public interface AdminPostControllerDocs {
 
     @Operation(summary = "신고 1건 반려 (보조)",
             description = """
-                    게시물 단위 「신고 종결」(`POST /posts/{postId}/reports/close`)이 주 경로다. 이건 대기열에서 한 건만 내릴 때 쓴다.
+                    게시물 단위 「신고 종료」(`POST /posts/{postId}/reports/close`)이 주 경로다. 이건 대기열에서 한 건만 내릴 때 쓴다.
                     게시물에는 아무 일도 일어나지 않고, 신고자에게 알리지 않는다.
                     """)
     @ApiResponses({
@@ -373,7 +373,7 @@ public interface AdminPostControllerDocs {
             description = """
                     **반려 사유(`comment`) 필수** — 작성자에게 그대로 전달되고 알림 이력에 영구 보존된다.
 
-                    반려 시각에 영구 삭제로 확정된다. 이후 **유예(기본 7일)** 동안 작성자만 사진 원본을 내려받을 수 있고,
+                    반려 시각에 영구 삭제로 확정된다. 이후 **유예(기본 7일)** 동안 작성자만 사진 원본을 다운로드할 수 있고,
                     원문은 운영자 콘솔에서만 조회되다가 보관 기간이 지나면 파기된다. 되돌릴 수 없다.
                     """)
     @ApiResponses({

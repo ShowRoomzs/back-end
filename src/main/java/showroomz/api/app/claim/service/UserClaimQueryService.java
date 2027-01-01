@@ -415,11 +415,11 @@ public class UserClaimQueryService {
         } else {
             state = "FAULT_CHANGED";
             int refund = rows.stream().mapToInt(showroomz.domain.order.service.OrderClaimService::freightRefundOf).sum();
-            headline = refund == 0 ? "판매자 귀책으로 변경되었어요 · "
+            headline = refund == 0 ? "판매자 책임으로 변경되었어요 · "
                     + (collection.getType() == ClaimType.EXCHANGE ? "결제한 교환 배송비를 돌려드려요" : "배송비 차감 취소")
                     : restored > 0 && refund == prepaid
-                    ? String.format("판매자 귀책으로 변경되었어요 · 최초 배송비 차감 취소 · 운임 환급 +%,d원", refund)
-                    : String.format("판매자 귀책으로 변경되었어요 · 운임 환급 +%,d원", refund);
+                    ? String.format("판매자 책임으로 변경되었어요 · 최초 배송비 차감 취소 · 운임 환급 +%,d원", refund)
+                    : String.format("판매자 책임으로 변경되었어요 · 운임 환급 +%,d원", refund);
         }
         UserClaimDto.OverturnPayment payment = null;
         if (overturnCharge) {

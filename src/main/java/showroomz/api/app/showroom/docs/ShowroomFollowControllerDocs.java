@@ -148,7 +148,7 @@ public interface ShowroomFollowControllerDocs {
                     "- DEFAULT (기본): 최근에 게시물을 올린 쇼룸 순, 게시물이 없는 쇼룸은 뒤로 밀림\n" +
                     "- FOLLOW_LATEST: 팔로우한 날짜 최신순\n" +
                     "- FOLLOW_OLDEST: 팔로우한 날짜 오래된순\n\n" +
-                    "**hasOngoingGroupBuy:** 쇼룸과 연결된 브랜드 상품 중 공구 상태가 진행중(IN_PROGRESS)인 건이 있으면 true (아바타 링 표시용)\n\n" +
+                    "**hasOngoingGroupBuy:** 쇼룸과 연결된 브랜드 상품 중 공구 상태가 판매 중(IN_PROGRESS)인 건이 있으면 true (아바타 링 표시용)\n\n" +
                     "**팔로잉 수:** pageInfo.totalResults가 팔로우한 쇼룸 총 개수입니다.\n\n" +
                     "**권한:** USER/CREATOR (로그인 필수)\n" +
                     "**요청 헤더:** Authorization: Bearer {accessToken}",

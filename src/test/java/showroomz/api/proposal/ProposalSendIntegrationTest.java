@@ -118,7 +118,7 @@ class ProposalSendIntegrationTest extends ProposalTestSupport {
     @DisplayName("대화방으로 보내기 → 카드 · 같은 멱등키는 같은 카드 · 같은 제안서 겹침 409 · 수락 · 연결 안 된 상대는 409")
     void threadSend() throws Exception {
         long threadId = connect(creator);
-        long proposalId = createProposal("대화방 제안");
+        long proposalId = createProposal("스레드 제안");
         Map<String, Object> body = Map.of("creatorId", creator.getId(), "message", "이번 시즌 제안드려요", "clientMessageId", "c-1");
         var first = postJson(PROPOSALS + "/" + proposalId + "/thread-sends", brandToken, body)
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.threadId").value(threadId));

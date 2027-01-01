@@ -524,7 +524,7 @@ class AdminCreatorDetailIntegrationTest extends AdminCreatorTestSupport {
         assertThat(options.get("suspensionReasons").get(4).get("label").asText()).isEqualTo("정산 정보 불일치");
 
         assertThat(codes(options.get("releaseReasons"))).containsExactly("RESOLVED", "MISTAKE");
-        assertThat(options.get("releaseReasons").get(0).get("label").asText()).isEqualTo("소명 · 시정 확인");
+        assertThat(options.get("releaseReasons").get(0).get("label").asText()).isEqualTo("이의 신청 · 시정 확인");
 
         assertThat(codes(options.get("withdrawalRejectReasons"))).containsExactly("GROUP_BUY_REMAINING",
                 "UNFINISHED_CONTRACTS", "SETTLEMENT_IN_PROGRESS", "DISPUTE_IN_PROGRESS", "OTHER");

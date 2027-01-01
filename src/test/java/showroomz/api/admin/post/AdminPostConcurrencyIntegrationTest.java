@@ -65,7 +65,7 @@ class AdminPostConcurrencyIntegrationTest extends AdminPostScenarioSupport {
     @Test
     @DisplayName("[CN-02] 노출 중지와 신고 종결이 동시에 — 어느 쪽이 이기든 신고는 한 상태로만 닫힌다")
     void suspendVersusClose() throws Exception {
-        Long postId = publish(soyeon, "중지 대 종결", LocalDateTime.now().minusDays(1));
+        Long postId = publish(soyeon, "중지 대 종료", LocalDateTime.now().minusDays(1));
         report(postId, "cn2-1", "한지준", LocalDateTime.now().minusHours(2));
         report(postId, "cn2-2", "오서린", LocalDateTime.now().minusHours(1));
 

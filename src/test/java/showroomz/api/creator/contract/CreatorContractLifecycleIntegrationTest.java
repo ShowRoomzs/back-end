@@ -299,7 +299,7 @@ class CreatorContractLifecycleIntegrationTest extends CreatorContractTestSupport
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("DECLINED"))
                 .andExpect(jsonPath("$.closure.actorType").value("CREATOR"))
-                .andExpect(jsonPath("$.closure.reasonLabel").value("조건 재협의 필요"))
+                .andExpect(jsonPath("$.closure.reasonLabel").value("조건 다시 협의"))
                 .andExpect(jsonPath("$.closure.memo").value(memo));
 
         // 「연결은 유지되므로 브랜드가 조건을 고쳐 새 계약을 다시 보낼 수 있습니다」

@@ -187,7 +187,7 @@ class ConsumerSanctionEdgeIntegrationTest extends IntegrationTestSupport {
                 .andExpect(status().isBadRequest());
         mockMvc.perform(get("/v1/user/inquiries/" + inquiryId).header(HttpHeaders.AUTHORIZATION, miaToken))
                 .andExpect(jsonPath("$.content").value("주문 내역을 다시 확인해 주세요"))
-                .andExpect(jsonPath("$.typeName").value("계정 이용 정지"));
+                .andExpect(jsonPath("$.typeName").value("이용 정지"));
     }
 
     @Test
@@ -203,7 +203,7 @@ class ConsumerSanctionEdgeIntegrationTest extends IntegrationTestSupport {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content.length()").value(1))
                 .andExpect(jsonPath("$.content[0].type").value("ACCOUNT"))
-                .andExpect(jsonPath("$.content[0].typeName").value("계정 이용 정지"))
+                .andExpect(jsonPath("$.content[0].typeName").value("이용 정지"))
                 .andExpect(jsonPath("$.content[0].sanctionAppeal").value(true));
     }
 

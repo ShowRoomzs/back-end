@@ -81,7 +81,7 @@ class AdminOrderIntegrationTest extends OrderFlowTestSupport {
 
         LocalDateTime corrected = deliveredAt.plusDays(1);
         correct(delivered, corrected).andExpect(status().isOk())
-                .andExpect(jsonPath("$.groups[0].shipping.deliveredSourceLabel").value("운영자 정정"));
+                .andExpect(jsonPath("$.groups[0].shipping.deliveredSourceLabel").value("운영자 수정"));
 
         Map<String, Object> row = groupRow(delivered);
         assertThat(((Timestamp) row.get("delivered_at")).toLocalDateTime()).isEqualTo(corrected);
@@ -483,7 +483,7 @@ class AdminOrderIntegrationTest extends OrderFlowTestSupport {
         assertThat(open.at("/claim/claimNumber").asText()).isEqualTo("CLM-" + claimId);
         assertThat(open.at("/claim/type").asText()).isEqualTo("RETURN");
         assertThat(open.at("/claim/result").isNull()).isTrue();
-        assertThat(open.at("/claim/label").asText()).isEqualTo("반품 진행중");
+        assertThat(open.at("/claim/label").asText()).isEqualTo("반품 진행 중");
         assertThat(open.at("/claim/count").asInt()).isEqualTo(1);
 
         consumerPut("/v1/user/claims/" + claimId + "/collection-invoice", Map.of("carrier", "CJ", "trackingNumber", "500060017001"))

@@ -254,7 +254,7 @@ class SellerGroupBuyCommandIntegrationTest extends GroupBuyTestSupport {
                 .andExpect(jsonPath("$.permissions.canSubmitAppeal").value(false))
                 .andExpect(jsonPath("$.history[:1].eventType").value(contains("APPEAL_SUBMITTED")));
 
-        action(groupBuy.getId(), "appeal", Map.of("content", "추가 소명")).andExpect(status().isConflict())
+        action(groupBuy.getId(), "appeal", Map.of("content", "추가 의견")).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("GROUP_BUY_APPEAL_ALREADY_SUBMITTED"));
         summary().andExpect(jsonPath("$.actionRequiredCount").value(0));
     }
@@ -264,11 +264,11 @@ class SellerGroupBuyCommandIntegrationTest extends GroupBuyTestSupport {
     void appealWindow() throws Exception {
         GroupBuy overdue = seedIn(GroupBuyStatus.IN_PROGRESS);
         seedNotice(overdue.getId(), LocalDateTime.now().minusHours(1).withNano(0));
-        action(overdue.getId(), "appeal", Map.of("content", "늦은 소명")).andExpect(status().isConflict())
+        action(overdue.getId(), "appeal", Map.of("content", "늦은 의견")).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("GROUP_BUY_APPEAL_DEADLINE_PASSED"));
 
         GroupBuy selling = seedIn(GroupBuyStatus.IN_PROGRESS);
-        action(selling.getId(), "appeal", Map.of("content", "소명")).andExpect(status().isConflict())
+        action(selling.getId(), "appeal", Map.of("content", "의견")).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("GROUP_BUY_APPEAL_NOT_OPEN"));
 
         GroupBuy noticed = seedIn(GroupBuyStatus.IN_PROGRESS);

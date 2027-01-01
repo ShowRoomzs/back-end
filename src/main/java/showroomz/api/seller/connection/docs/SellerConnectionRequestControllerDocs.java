@@ -24,7 +24,7 @@ public interface SellerConnectionRequestControllerDocs {
     @Operation(summary = "연결 요청 보내기",
             description = "쇼룸 검색(`GET /v1/seller/connections/creators`)에서 고른 쇼룸에게 연결 요청을 보낸다. 메시지 200자 · 첨부 3개(PDF · JPG · PNG · 20MB)는 선택.\n\n"
                     + "03a 보내기 창에서 `proposalId` 를 주면 제안서를 붙여 보낸다 — 회신 기한은 제안서의 회신 기한(보낸 날 KST + 7 · 14 · 30일 23:59:59).\n\n"
-                    + "- 이미 연결된 쇼룸 → 409 `CONNECTION_ALREADY_CONNECTED`(대화방으로 보내기를 써야 함)\n"
+                    + "- 이미 연결된 쇼룸 → 409 `CONNECTION_ALREADY_CONNECTED`(스레드로 보내기를 써야 함)\n"
                     + "- 이미 요청 중 → 409 `CONNECTION_ALREADY_EXISTS`\n"
                     + "- 정지 중인 브랜드 → 409 `BRAND_SUSPENDED` · 정지된 쇼룸 → 409 `CREATOR_COUNTERPARTY_SUSPENDED`\n\n"
                     + "**권한:** SELLER")
@@ -44,7 +44,7 @@ public interface SellerConnectionRequestControllerDocs {
             PagingRequest pagingRequest);
 
     @Operation(summary = "보낸 요청 상세(B7 · B7a 오른쪽)",
-            description = "메시지 · 첨부 · 붙인 제안서 요약 · 회신 기한 · 상태 · 수락됐으면 대화방 id · [요청 취소] · [다시 요청] 가능 여부. 남의 요청은 404.\n\n**권한:** SELLER")
+            description = "메시지 · 첨부 · 붙인 제안서 요약 · 회신 기한 · 상태 · 수락됐으면 스레드 id · [요청 취소] · [다시 요청] 가능 여부. 남의 요청은 404.\n\n**권한:** SELLER")
     @ApiResponses({@ApiResponse(responseCode = "404", description = "`CONNECTION_REQUEST_NOT_FOUND`")})
     ResponseEntity<SentConnectionRequestDetail> detail(Long requestId);
 
@@ -66,7 +66,7 @@ public interface SellerConnectionRequestControllerDocs {
             description = "S3 에 실제로 올라간 크기 · 형식을 다시 본다. 규칙 밖이면 `status = REJECTED`(다시 올려야 함). 아직 안 올라갔으면 400 `ATTACHMENT_NOT_UPLOADED`.\n\n**권한:** SELLER")
     ResponseEntity<ConnectionRequestAttachmentItem> complete(Long attachmentId);
 
-    @Operation(summary = "첨부 내려받기",
+    @Operation(summary = "첨부 다운로드",
             description = "원래 파일 이름으로 저장되는 5분짜리 URL. 내가 올린 첨부만.\n\n**권한:** SELLER")
     ResponseEntity<AttachmentDownloadResponse> download(Long attachmentId);
 }

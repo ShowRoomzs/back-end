@@ -234,7 +234,7 @@ class SellerOrderAssemblerTest {
         assertThat(same.requesterName()).isEqualTo("김수민");
         assertThat(same.requesterIsRecipient()).isTrue();
         assertThat(same.groupBuyStatus()).isEqualTo(GroupBuyStatus.IN_PROGRESS);
-        assertThat(same.groupBuyStatusLabel()).isEqualTo("진행중");
+        assertThat(same.groupBuyStatusLabel()).isEqualTo("판매 중");
 
         OrderDeliveryGroup nicknameOnly = group(FulfillmentStatus.PREPARING);
         ReflectionTestUtils.setField(nicknameOnly.getOrder(), "user", user(" ", "수민이"));
@@ -301,7 +301,7 @@ class SellerOrderAssemblerTest {
         assertThat(actions.canPrepareStart()).as(label + " · 준비 시작").isEqualTo(prepareStart);
         assertThat(actions.canRegisterInvoice()).as(label + " · 송장 등록").isEqualTo(registerInvoice);
         assertThat(actions.canUpdateInvoice()).as(label + " · 송장 수정").isEqualTo(updateInvoice);
-        assertThat(actions.canCancelDirectly()).as(label + " · 직권 취소").isEqualTo(cancelDirectly);
+        assertThat(actions.canCancelDirectly()).as(label + " · 브랜드 취소").isEqualTo(cancelDirectly);
         assertThat(actions.canDecideCancelRequest()).as(label + " · 요청 처리").isEqualTo(decideCancelRequest);
     }
 

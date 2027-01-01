@@ -72,7 +72,7 @@ class Plan1009ScenarioIntegrationTest extends OrderFlowTestSupport {
         assertThat(group.getShipDueAt()).isNull();
         assertThat(group.getShipDueBusinessDays()).isEqualTo(SHIPPING_LEAD_DAYS);
         appOrder(purchase.orderId())
-                .andExpect(jsonPath("$.items[0].statusSub").value("공구 마감 후 2영업일 이내 발송 (주말·공휴일 제외)"));
+                .andExpect(jsonPath("$.items[0].statusSub").value("공구 종료 후 2영업일 이내 발송 (주말·공휴일 제외)"));
 
         // 브랜드가 설정을 바꿔도 접수된 주문은 주문 시점 N 그대로다.
         jdbc.update("UPDATE market SET shipping_lead_days = 5 WHERE market_id = ?", brand.marketId());

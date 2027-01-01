@@ -462,7 +462,7 @@ class AdminPostServiceTest {
     }
 
     private PostAppeal pendingAppeal(Post post) {
-        PostAppeal appeal = new PostAppeal(suspension(post), post, "소명합니다", LocalDateTime.now());
+        PostAppeal appeal = new PostAppeal(suspension(post), post, "이의 신청합니다", LocalDateTime.now());
         ReflectionTestUtils.setField(appeal, "id", APPEAL_ID);
         given(postAppealRepository.findByIdForUpdate(APPEAL_ID)).willReturn(Optional.of(appeal));
         return appeal;

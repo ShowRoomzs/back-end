@@ -79,7 +79,7 @@ class PurchaseOrderExcelWriterTest {
         try (Workbook workbook = read(writer.write(columns, List.of(line, line)))) {
             Sheet sheet = workbook.getSheetAt(0);
             assertThat(sheet.getRow(0).getCell(0).getStringCellValue()).isEqualTo("수량");
-            assertThat(sheet.getRow(0).getCell(3).getStringCellValue()).isEqualTo("수취인");
+            assertThat(sheet.getRow(0).getCell(3).getStringCellValue()).isEqualTo("받는 사람");
             assertThat(sheet.getLastRowNum()).isEqualTo(2);
             Row row = sheet.getRow(2);
             assertThat(row.getCell(1).getStringCellValue()).isEmpty();

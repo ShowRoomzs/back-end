@@ -18,14 +18,14 @@ import java.util.Set;
 @RequiredArgsConstructor
 public enum GroupBuyStatus {
 
-    PREPARING("준비중", GroupBuyTone.NEUTRAL),
-    READY("준비완료", GroupBuyTone.INFO),
-    IN_PROGRESS("진행중", GroupBuyTone.SUCCESS),
+    PREPARING("준비 중", GroupBuyTone.NEUTRAL),
+    READY("준비 완료", GroupBuyTone.INFO),
+    IN_PROGRESS("판매 중", GroupBuyTone.SUCCESS),
     /** 직권 중단 통지 — 아직 팔린다. */
     SUSPENSION_SCHEDULED("중단 예정", GroupBuyTone.WARNING),
     /** 조기 마감도 여기다. 색은 §29-2 상태표·시안의 「정보」로 집행한다(설계서 7-1 #6). */
     ENDED("종료", GroupBuyTone.INFO),
-    SETTLED("정산완료", GroupBuyTone.SUCCESS),
+    SETTLED("정산 완료", GroupBuyTone.SUCCESS),
     /** 재개 불가(제16조③). */
     SUSPENDED("중단", GroupBuyTone.DANGER),
     /** 계약 해지로 오픈 전 종결(1021 결정 노트 기-05 · 설계서 1-4) — 주문이 없어 정산 · 성과가 생기지 않는다. */

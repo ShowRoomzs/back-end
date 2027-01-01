@@ -60,7 +60,7 @@ class UserOrderItemAssemblerTest {
         assertStatus(FulfillmentStatus.NEW, UserOrderItemStatus.PAID, "결제완료", UserOrderTone.ACTIVE);
         assertStatus(FulfillmentStatus.PREPARING, UserOrderItemStatus.PREPARING, "상품준비중", UserOrderTone.MUTED);
         assertStatus(FulfillmentStatus.SHIPPING, UserOrderItemStatus.SHIPPING, "배송중", UserOrderTone.ACTIVE);
-        assertStatus(FulfillmentStatus.RETURNING, UserOrderItemStatus.RETURNING, "반송중", UserOrderTone.MUTED);
+        assertStatus(FulfillmentStatus.RETURNING, UserOrderItemStatus.RETURNING, "반송 중", UserOrderTone.MUTED);
         assertStatus(FulfillmentStatus.DELIVERED, UserOrderItemStatus.DELIVERED, "배송완료", UserOrderTone.ACTIVE);
         assertStatus(FulfillmentStatus.CONFIRMED, UserOrderItemStatus.CONFIRMED, "구매확정", UserOrderTone.MUTED);
         assertStatus(FulfillmentStatus.PENDING, UserOrderItemStatus.PAYMENT_PENDING, "결제 대기", UserOrderTone.MUTED);
@@ -126,7 +126,7 @@ class UserOrderItemAssemblerTest {
         assertThat(sub(paid, View.LIST)).isEqualTo("09.15 발송 예정");
         // 공구 진행 중 — 기한은 마감 뒤에 확정되므로 「마감 후 N영업일」 약정을 보여 준다(1009 기획 수정본 1-3).
         assertThat(sub(group(FulfillmentStatus.PREPARING), View.LIST))
-                .isEqualTo("공구 마감 후 3영업일 이내 발송 (주말·공휴일 제외)");
+                .isEqualTo("공구 종료 후 3영업일 이내 발송 (주말·공휴일 제외)");
         assertThat(sub(group(FulfillmentStatus.RETURNING), View.LIST)).isEqualTo("반송 처리 중");
         assertThat(sub(confirmed, View.LIST)).isEqualTo("09.23 확정");
         assertThat(sub(group(FulfillmentStatus.CONFIRMED), View.LIST)).isNull();

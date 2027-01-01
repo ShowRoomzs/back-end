@@ -24,7 +24,7 @@ import static showroomz.domain.contract.service.ContractSanctionHoldService.isMa
 @Schema(description = "정지 보류 보조 배지 — 상태 옆에 붙는다. 없으면 null")
 public record SanctionHoldView(
         @Schema(description = "MINE · COUNTERPARTY · ADMIN", example = "MINE") String kind,
-        @Schema(description = "배지 문구", example = "체결 보류 · 계정 이용 정지") String label,
+        @Schema(description = "배지 문구", example = "체결 보류 · 이용 정지") String label,
         @Schema(description = "WARNING(내 정지 · 어드민) · NEUTRAL(상대 사정 · 편집 불가)", example = "WARNING") String tone,
         @Schema(description = "어드민만 — 정지 당사자 BRAND · CREATOR · BOTH", nullable = true) String party) {
 
@@ -45,7 +45,7 @@ public record SanctionHoldView(
         }
         String stage = stage(status);
         if (mine) {
-            return new SanctionHoldView("MINE", stage + " · 계정 이용 정지", WARNING, null);
+            return new SanctionHoldView("MINE", stage + " · 이용 정지", WARNING, null);
         }
         if (isCreatorSuspended(contract.getCreator())) {
             return new SanctionHoldView("COUNTERPARTY", stage + " · 상대 계정", NEUTRAL, null);
@@ -60,7 +60,7 @@ public record SanctionHoldView(
         }
         String stage = stage(contract.getStatus());
         if (isCreatorSuspended(contract.getCreator())) {
-            return new SanctionHoldView("MINE", stage + " · 계정 이용 정지", WARNING, null);
+            return new SanctionHoldView("MINE", stage + " · 이용 정지", WARNING, null);
         }
         if (isMarketSuspended(contract.getMarket())) {
             return new SanctionHoldView("COUNTERPARTY", stage + " · 상대 브랜드 사정", NEUTRAL, null);
@@ -78,7 +78,7 @@ public record SanctionHoldView(
             return null;
         }
         String stage = stage(contract.getStatus());
-        return new SanctionHoldView("ADMIN", stage + " · 계정 이용 정지", WARNING, party);
+        return new SanctionHoldView("ADMIN", stage + " · 이용 정지", WARNING, party);
     }
 
     /** 서명 기한이 멈춰 있는가 — 서명 진행중 ∧ 보류(「정지 중 멈춤 · 해제 후 남은 기한부터」). */
@@ -96,7 +96,7 @@ public record SanctionHoldView(
             return null;
         }
         if (isMarketSuspended(groupBuy.getMarket())) {
-            return new SanctionHoldView("MINE", "승인 보류 · 계정 이용 정지", WARNING, null);
+            return new SanctionHoldView("MINE", "승인 보류 · 이용 정지", WARNING, null);
         }
         if (isCreatorSuspended(groupBuy.getCreator())) {
             return new SanctionHoldView("COUNTERPARTY", "승인 보류 · 상대 계정", NEUTRAL, null);
@@ -109,7 +109,7 @@ public record SanctionHoldView(
             return null;
         }
         if (isCreatorSuspended(groupBuy.getCreator())) {
-            return new SanctionHoldView("MINE", "승인 보류 · 계정 이용 정지", WARNING, null);
+            return new SanctionHoldView("MINE", "승인 보류 · 이용 정지", WARNING, null);
         }
         if (isMarketSuspended(groupBuy.getMarket())) {
             return new SanctionHoldView("COUNTERPARTY", "오픈 보류 · 상대 브랜드 사정", NEUTRAL, null);
@@ -122,7 +122,7 @@ public record SanctionHoldView(
             return null;
         }
         String party = party(groupBuy.getMarket(), groupBuy.getCreator());
-        return party == null ? null : new SanctionHoldView("ADMIN", "승인 보류 · 계정 이용 정지", WARNING, party);
+        return party == null ? null : new SanctionHoldView("ADMIN", "승인 보류 · 이용 정지", WARNING, party);
     }
 
     // ------------------------------------------------------------------

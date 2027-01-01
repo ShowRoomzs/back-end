@@ -24,13 +24,13 @@ public interface AdminHomeControllerDocs {
                     | 블록 | 내용 |
                     |---|---|
                     | `integrations` | 연동 3종 — PG(결제 운영 지표 임계 초과면 `DEGRADED`) · 택배 추적(꺼짐 `DISABLED` · 호출 장애 `DEGRADED` — 이 동안 **배송 예외 판정 · 집계 일시 중지**, `affectedQueues`) · 전자서명(`NOT_INTEGRATED` · 수동) |
-                    | `todo` | 할 일 — `total` = 사이드바 배지 합(회원 수 제외). `failed · overdue · dueSoon(집행 대기 + 기한 임박) · waiting` 으로 나뉘고 `rows` 는 급한 순 |
-                    | `todaySchedule` | 오늘 일정 — 공구 오픈 · 종료 · 정산 지급(배치 시각) · 확인 마감 · 조정 기한 · 직권 중단 집행 예정(**운영자 집행 필요**) |
+                    | `todo` | 할 일 — `total` = 사이드바 배지 합(회원 수 제외). `failed · overdue · dueSoon(환불 대기 + 기한 임박) · waiting` 으로 나뉘고 `rows` 는 급한 순 |
+                    | `todaySchedule` | 오늘 일정 — 공구 오픈 · 종료 · 정산 지급(배치 시각) · 확인 마감 · 조정 기한 · 중단 예정(**운영자 중단 집행**) |
                     | `paidSales` | 이번 달 결제 거래액 · 최근 14일 하루 거래액(결제 시각 · 취소 포함) |
                     | `sellingGroupBuys` | 판매 중인 공구 — 끝나는 날이 가까운 5건과 전체 수 |
                     | `metricsToday` | 주문 · 결제 거래액(취소 포함) · 신규 가입 · 반품·교환 접수 — 오늘 vs 어제 같은 시각 |
 
-                    **할 일 행** — 실패(환불 재시도 · 재지급) · 기한 초과 · 집행 대기(사유 환불) · 기한 임박(기한이 다음 영업일 이내 · 수수료 세금계산서는 5영업일 이내)은 **건별 행**,
+                    **할 일 행** — 실패(환불 재시도 · 재지급) · 기한 지남 · 환불 대기(사유 환불) · 기한 임박(기한이 다음 영업일 이내 · 수수료 세금계산서는 5영업일 이내)은 **건별 행**,
                     나머지는 큐별 대기 행 하나(`count` · 가장 오래된 건의 `ageText` · 가장 이른 `dueAt`). 건별 행이 20건을 넘으면 「외 N건」 행으로 접습니다.
                     기한은 `dueAt` · `overdue` 로 내려갑니다. 심사 · 검토는 접수 + 3영업일 23:59, 1:1 문의는 영업일 24시간, 상품 재검토는 수정일 + 7일입니다.
                     `target.type = QUEUE` 면 `filter` 의 목록으로 이동합니다.
@@ -93,14 +93,14 @@ public interface AdminHomeControllerDocs {
                     | `onboarding` | 브랜드 · 인플루언서 입점 심사 대기 + 정보 변경 요청 검토 |
                     | `members.todo` | 탈퇴 승인 검토(브랜드 + 인플루언서) — 하위 메뉴 숫자는 `brandWithdrawalPending · creatorWithdrawalPending`. `brandCount · creatorCount · userCount`(회원 수)는 화면이 바뀔 때까지만 남깁니다 |
                     | `contracts` | 계약 검토 · 서명 확인 · 공구 생성 · 해지 요청(계약 요약 `actionRequiredCount` 와 같다) |
-                    | `groupBuys` | 오픈 승인 · 중단 요청 · 조기 마감 요청 · 소명 검토 · 게시물 수정 확인(공구 요약 `actionRequiredCount` 와 같다) |
-                    | `transactions` | 환불 실패 · 사유 환불 집행 대기 · 처리 지연 · 배송 예외(배지 범위 ALL 일 때) · 반려 이의 |
+                    | `groupBuys` | 오픈 승인 · 중단 요청 · 조기 마감 요청 · 의견 검토 · 게시물 수정 확인(공구 요약 `actionRequiredCount` 와 같다) |
+                    | `transactions` | 환불 실패 · 사유 환불 대기 · 처리 지연 · 배송 예외(배지 범위 ALL 일 때) · 반려 이의 |
                     | `settlements` | 지급 실패 · 세금계산서 발행 · 대조 · 차감 미회수(정산 요약 배지와 같다) |
                     | `products` | 상품 재검토 대기 |
-                    | `urgent` | 메뉴마다 실패 · 기한 초과가 있는가 — true 인 메뉴만 빨강 |
+                    | `urgent` | 메뉴마다 실패 · 기한 지남이 있는가 — true 인 메뉴만 빨강 |
                     | `cs` | 1:1 문의 답변 대기 + 상품 문의 삭제 요청 |
                     | `posts` | 신고 접수 + 이의 신청 심사 중 |
-                    | `posts.threads` | 소통 스레드 — 브랜드 · 인플루언서 운영팀 채널의 운영팀 기준 **안 읽은 메시지 합**(채널 수 아님 · 이슈 탭 제외 · 소통 스레드 탭 배지 `unreadCount` 의 합). 할 일이 아니라 `posts.total` · 홈 할 일 합계에는 **더하지 않습니다** |
+                    | `posts.threads` | 스레드 — 브랜드 · 인플루언서 운영팀 채널의 운영팀 기준 **안 읽은 메시지 합**(채널 수 아님 · 이슈 탭 제외 · 스레드 탭 배지 `unreadCount` 의 합). 할 일이 아니라 `posts.total` · 홈 할 일 합계에는 **더하지 않습니다** |
 
                     **권한:** ADMIN"""
     )

@@ -106,7 +106,7 @@ class AdminGroupBuyScenarioIntegrationTest extends AdminGroupBuyTestSupport {
         adminSummary().andExpect(jsonPath("$.queues.APPEAL_REVIEW").value(1));
         adminDetail(groupBuy.getId()).andExpect(jsonPath("$.permissions.canExecuteSuspension").value(true));
 
-        adminAction(groupBuy.getId(), "admin-suspension/execute", Map.of("executionNote", "소명을 검토했으나 위반이 확인되었습니다."))
+        adminAction(groupBuy.getId(), "admin-suspension/execute", Map.of("executionNote", "의견을 검토했으나 위반이 확인되었습니다."))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("SUSPENDED"));
 
         assertThat(adminSuspensionRepository.findById(notice.getId()).orElseThrow().getStatus())

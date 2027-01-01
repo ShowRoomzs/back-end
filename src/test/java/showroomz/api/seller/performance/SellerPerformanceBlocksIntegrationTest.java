@@ -256,7 +256,7 @@ class SellerPerformanceBlocksIntegrationTest extends SettlementTestSupport {
         assertThat(b.at("/cancel/amount").asLong()).isEqualTo(CREAM_PRICE + SERUM);
         assertLine(b.at("/cancel/lines"), "AFTER_PAYMENT", "결제 직후", 1, SERUM, 1);
         assertLine(b.at("/cancel/lines"), "PREPARING", "상품준비중", 0, 0, 0);
-        assertLine(b.at("/cancel/lines"), "SELLER_DIRECT", "직권 취소", 1, CREAM_PRICE, 1);
+        assertLine(b.at("/cancel/lines"), "SELLER_DIRECT", "브랜드 취소", 1, CREAM_PRICE, 1);
         assertThat(keys(b.at("/cancel/lines"))).doesNotContain("OTHER");
         assertThat(b.at("/returned/count").asInt()).isEqualTo(1);
         assertThat(b.at("/returned/amount").asLong()).isEqualTo(CREAM_PRICE + SERUM);

@@ -7,10 +7,10 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 /** 소명 증빙 업로드 URL 발급(C9) — PNG · JPG · PDF · 10MB 이하. */
-@Schema(description = "소명 증빙 업로드 URL 발급 요청 — PNG · JPG · PDF · 10MB 이하. 발급 횟수 제한은 없다(개수 상한 5개는 소명 제출 때만 본다)")
+@Schema(description = "의견 증빙 업로드 URL 발급 요청 — PNG · JPG · PDF · 10MB 이하. 발급 횟수 제한은 없다(개수 상한 5개는 의견 제출 때만 본다)")
 public record GroupBuyAppealAttachmentPresignRequest(
 
-        @Schema(description = "원본 파일명 — 필수 · 255자. 운영자가 내려받을 때 이 이름으로 받는다", example = "시험성적서.pdf")
+        @Schema(description = "원본 파일명 — 필수 · 255자. 운영자가 다운로드할 때 이 이름으로 받는다", example = "시험성적서.pdf")
         @NotBlank @Size(max = 255)
         String fileName,
 

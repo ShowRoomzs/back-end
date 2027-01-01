@@ -351,15 +351,15 @@ class AdminThreadMessageIntegrationTest extends AdminThreadTestSupport {
     // ------------------------------------------------------------------ 접근
 
     @Test
-    @DisplayName("운영팀 채널만 열린다 — 브랜드↔인플루언서 쌍 스레드는 조회 · 전송 · 읽음 모두 403이다")
+    @DisplayName("브랜드↔인플루언서 쌍 스레드 — 사유 없이는 조회 403 · 전송은 항상 403 · 읽음은 아무 일도 하지 않는다(68 계획 AJ-56)")
     void pairThreadIsNotOpened() throws Exception {
         sellerSend(thread, "하윤님, 촬영 일정 공유드려요.").andExpect(status().isCreated());
 
         adminMessages(thread.getId(), adminToken).andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("THREAD_ACCESS_DENIED"));
+                .andExpect(jsonPath("$.code").value("THREAD_VIEW_REASON_REQUIRED"));
         adminSend(thread, adminToken, "쌍 스레드에는 쓸 수 없다").andExpect(status().isForbidden());
         mockMvc.perform(post(ADMIN_THREADS + thread.getId() + "/read").header(HttpHeaders.AUTHORIZATION, adminToken))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isNoContent());
 
         assertThat(countMessagesWithContent("쌍 스레드에는 쓸 수 없다")).isZero();
     }

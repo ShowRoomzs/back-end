@@ -8,8 +8,8 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public enum TodoUrgency {
     FAILED("실패"),
-    OVERDUE("기한 초과"),
-    EXECUTION_PENDING("집행 대기"),
+    OVERDUE("기한 지남"),
+    EXECUTION_PENDING("환불 대기"),
     DUE_SOON("기한 임박"),
     WAITING("대기");
 

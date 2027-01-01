@@ -66,7 +66,7 @@ public interface UserAdminControllerDocs {
                     ),
                     @Parameter(
                             name = "sort",
-                            description = "정렬 — 기본은 확인할 일 먼저. 탈퇴한 소비자는 항상 맨 아래",
+                            description = "정렬 — 기본은 처리할 일 먼저. 탈퇴한 소비자는 항상 맨 아래",
                             example = "TODO_FIRST",
                             in = ParameterIn.QUERY,
                             schema = @Schema(allowableValues = {"TODO_FIRST", "ORDER_COUNT_DESC", "CLAIM_COUNT_DESC", "RECENT_ORDER", "RECENT_JOINED"})
@@ -191,7 +191,7 @@ public interface UserAdminControllerDocs {
                                     "    { \"code\": \"OTHER\", \"label\": \"기타(직접 입력)\", \"detailRequired\": true, \"holdsPayout\": null }\n" +
                                     "  ],\n" +
                                     "  \"releaseReasons\": [\n" +
-                                    "    { \"code\": \"RESOLVED\", \"label\": \"소명 확인 완료\", \"detailRequired\": false, \"holdsPayout\": null },\n" +
+                                    "    { \"code\": \"RESOLVED\", \"label\": \"이의 신청 확인 완료\", \"detailRequired\": false, \"holdsPayout\": null },\n" +
                                     "    { \"code\": \"MISTAKE\", \"label\": \"오처리 정정\", \"detailRequired\": false, \"holdsPayout\": null },\n" +
                                     "    { \"code\": \"TERM_ENDED\", \"label\": \"제재 기간 종료\", \"detailRequired\": false, \"holdsPayout\": null }\n" +
                                     "  ],\n" +
@@ -231,13 +231,13 @@ public interface UserAdminControllerDocs {
                     "**칩 `count` = `links[].count` 합 = 그 목록들의 `pageInfo.totalResults` 합**입니다. 열린 문의는 1:1 문의 · 상품 문의 두 목록으로 갈릴 수 있습니다(0건인 쪽은 빠짐). " +
                     "**판단 메타(`judgement`)** — 누적 주문 · 누적 구매액 · 반품·교환 주문 수와 비율(÷ 누적 주문) · 정지 이력(user_sanction 행 수 · 직전 해제된 정지) · 가입 후 경과.\n\n" +
                     "**탈퇴 회원** — 본인확인 · 알림 수신은 `destroyed = true`, 최근 로그인 null(「— 파기됨」). 주문 · 문의 기록은 보존이라 그대로이고, 판단 메타는 거래 값이 null 이며 가입 후 경과 · 정지 이력만 남습니다.\n\n" +
-                    "**현재 상태 카드(`statusCard`)** — 정지 상태면 사유 · 처리자 · 일시 · 상세 사유 · **소명 문의**(`appealInquiries` — 해제 모달의 「소명 문의 번호」 · " +
+                    "**현재 상태 카드(`statusCard`)** — 정지 상태면 사유 · 처리자 · 일시 · 상세 사유 · **이의 신청 문의**(`appealInquiries` — 해제 모달의 「이의 신청 문의 번호」 · " +
                     "`inquiryNumber`는 1:1 문의 관리와 같은 INQ-YYYYMMDD-NNN)가 함께 내려갑니다. " +
                     "`actions.canSuspend` = 정상일 때만 · `actions.canRelease` = 정지일 때만 · 탈퇴 회원은 둘 다 false(운영자 액션 없음). " +
                     "탈퇴 회원은 `withdrawal.withdrawnAt`(탈퇴 일시 — 처리 이력 「회원 탈퇴」 행과 같은 시각)이 함께 오고, 그 밖에는 `withdrawal = null` 입니다. " +
                     "탈퇴 회원도 열린 정지가 있으면 그대로 보입니다 — 같은 계정으로 재가입하면 그 정지로 돌아옵니다.\n\n" +
                     "**메모(`memos`)** — 최신 3건 + 전체 건수. `mine` = 요청 운영자가 쓴 메모. 메모는 저장하면 고치거나 지울 수 없습니다(AF-59).\n\n" +
-                    "**처리 이력(`histories`)** — 최신 5건 + 전체 건수. 저장 사건(정지 · 해제 · 개인정보 열람)과 파생 사건(가입 · 탈퇴 · 재가입 · 정지 소명 문의 접수)을 합친 최신순입니다.\n\n" +
+                    "**처리 이력(`histories`)** — 최신 5건 + 전체 건수. 저장 사건(정지 · 해제 · 개인정보 열람)과 파생 사건(가입 · 탈퇴 · 재가입 · 정지 이의 신청 문의 접수)을 합친 최신순입니다.\n\n" +
                     "**권한:** ADMIN\n" +
                     "**요청 헤더:** Authorization: Bearer {accessToken}"
     )
@@ -335,7 +335,7 @@ public interface UserAdminControllerDocs {
     );
 
     @Operation(
-            summary = "소비자 계정 이용 정지",
+            summary = "소비자 이용 정지",
             description = "정지 모달(M1)의 실행입니다. 「변경할 상태」를 받지 않습니다 — 버튼이 이미 목적지를 말합니다(§25-4).\n\n" +
                     "**사유 6종** — `ABUSIVE_LANGUAGE`(욕설·비방) · `RETURN_ABUSE`(반품 남용) · `FRAUDULENT_ORDER_SUSPECTED`(부정 주문 의심) · " +
                     "`PAYMENT_FRAUD_SUSPECTED`(결제 도용 의심) · `MULTIPLE_REPORTS`(신고 다수 접수) · `OTHER`(기타 — `reasonDetail` 필수)\n\n" +
@@ -374,7 +374,7 @@ public interface UserAdminControllerDocs {
                                     "  \"histories\": {\n" +
                                     "    \"total\": 4,\n" +
                                     "    \"content\": [\n" +
-                                    "      { \"historyId\": 52, \"eventType\": \"SUSPENDED\", \"label\": \"계정 이용 정지\", \"tone\": \"DANGER\",\n" +
+                                    "      { \"historyId\": 52, \"eventType\": \"SUSPENDED\", \"label\": \"이용 정지\", \"tone\": \"DANGER\",\n" +
                                     "        \"detail\": \"욕설·비방 — 상품 문의 3건에 욕설 · 비방 반복\", \"actorType\": \"ADMIN\", \"actorName\": \"김운영\",\n" +
                                     "        \"refType\": \"SANCTION\", \"refId\": 17, \"occurredAt\": \"2026-10-10T14:20:00\" },\n" +
                                     "      { \"historyId\": null, \"eventType\": \"SIGNED_UP\", \"label\": \"가입\", \"tone\": \"NEUTRAL\",\n" +
@@ -404,7 +404,7 @@ public interface UserAdminControllerDocs {
 
     @Operation(
             summary = "소비자 정지 해제",
-            description = "해제 모달의 실행입니다. **사유 필수 · 상세 사유란 없음**(§25-4) — `RESOLVED`(소명 확인 완료) · `MISTAKE`(오처리 정정) · `TERM_ENDED`(제재 기간 종료).\n\n" +
+            description = "해제 모달의 실행입니다. **사유 필수 · 상세 사유란 없음**(§25-4) — `RESOLVED`(이의 신청 확인 완료) · `MISTAKE`(오처리 정정) · `TERM_ENDED`(제재 기간 종료).\n\n" +
                     "정지 기간(`endsOn`)이 있는 정지는 종료일 다음 날 시스템이 `TERM_ENDED`로 **자동 해제**합니다(1021 기-02 · 운영자 해제와 같은 푸시 · 토스트). " +
                     "`TERM_ENDED`는 운영자도 고를 수 있습니다 — 기간 없이 정지했다가 합의한 기간이 지나 수동으로 푸는 경우입니다(55 계획서 D18 · 브랜드 · 인플루언서 해제 사유에는 없습니다).\n\n" +
                     "해제는 회원 상세에서만 합니다(1:1 문의 답변 화면에 해제 버튼을 두지 않습니다). 즉시 모든 기능이 다시 열리고, 해제 푸시가 나가며, 앱은 다음 진입 때 해제 토스트를 1회 띄웁니다. " +
@@ -429,9 +429,9 @@ public interface UserAdminControllerDocs {
                                     "    \"total\": 6,\n" +
                                     "    \"content\": [\n" +
                                     "      { \"historyId\": 58, \"eventType\": \"SUSPENSION_RELEASED\", \"label\": \"정지 해제\", \"tone\": \"INFO\",\n" +
-                                    "        \"detail\": \"소명 확인 완료\", \"actorType\": \"ADMIN\", \"actorName\": \"김운영\",\n" +
+                                    "        \"detail\": \"이의 신청 확인 완료\", \"actorType\": \"ADMIN\", \"actorName\": \"김운영\",\n" +
                                     "        \"refType\": \"SANCTION\", \"refId\": 17, \"occurredAt\": \"2026-10-14T09:00:00\" },\n" +
-                                    "      { \"historyId\": null, \"eventType\": \"APPEAL_RECEIVED\", \"label\": \"정지 소명 문의 접수\", \"tone\": \"NEUTRAL\",\n" +
+                                    "      { \"historyId\": null, \"eventType\": \"APPEAL_RECEIVED\", \"label\": \"정지 이의 신청 문의 접수\", \"tone\": \"NEUTRAL\",\n" +
                                     "        \"detail\": null, \"actorType\": \"CONSUMER\", \"actorName\": \"소비자 본인\",\n" +
                                     "        \"refType\": \"INQUIRY\", \"refId\": 903, \"occurredAt\": \"2026-10-11T08:30:00\" }\n" +
                                     "    ]\n" +
@@ -457,7 +457,7 @@ public interface UserAdminControllerDocs {
 
     @Operation(
             summary = "소비자 처리 이력",
-            description = "처리 이력 전체(최신순)입니다. 저장 사건 — 정지 · 해제 · 메모 기입/수정/삭제. 파생 사건(`historyId = null`) — 가입 · 탈퇴 · 재가입 · 정지 소명 문의 접수(`refType = INQUIRY`).\n\n" +
+            description = "처리 이력 전체(최신순)입니다. 저장 사건 — 정지 · 해제 · 메모 기입/수정/삭제. 파생 사건(`historyId = null`) — 가입 · 탈퇴 · 재가입 · 정지 이의 신청 문의 접수(`refType = INQUIRY`).\n\n" +
                     "옛 상태 변경 API로 처리된 정지 · 활성 전이도 이관돼 있습니다(처리자 · 사유 미기록).\n\n" +
                     "**권한:** ADMIN"
     )
@@ -469,10 +469,10 @@ public interface UserAdminControllerDocs {
                                     "  \"page\": 1,\n" +
                                     "  \"size\": 20,\n" +
                                     "  \"content\": [\n" +
-                                    "    { \"historyId\": 53, \"eventType\": \"MEMO_CREATED\", \"label\": \"관리자 메모 기입\", \"tone\": \"NEUTRAL\",\n" +
+                                    "    { \"historyId\": 53, \"eventType\": \"MEMO_CREATED\", \"label\": \"운영자 메모 기입\", \"tone\": \"NEUTRAL\",\n" +
                                     "      \"detail\": null, \"actorType\": \"ADMIN\", \"actorName\": \"김운영\", \"refType\": \"MEMO\", \"refId\": 3,\n" +
                                     "      \"occurredAt\": \"2026-10-10T14:25:00\" },\n" +
-                                    "    { \"historyId\": 52, \"eventType\": \"SUSPENDED\", \"label\": \"계정 이용 정지\", \"tone\": \"DANGER\",\n" +
+                                    "    { \"historyId\": 52, \"eventType\": \"SUSPENDED\", \"label\": \"이용 정지\", \"tone\": \"DANGER\",\n" +
                                     "      \"detail\": \"욕설·비방 — 상품 문의 3건에 욕설 · 비방 반복\", \"actorType\": \"ADMIN\", \"actorName\": \"김운영\",\n" +
                                     "      \"refType\": \"SANCTION\", \"refId\": 17, \"occurredAt\": \"2026-10-10T14:20:00\" },\n" +
                                     "    { \"historyId\": null, \"eventType\": \"SIGNED_UP\", \"label\": \"가입\", \"tone\": \"NEUTRAL\",\n" +
@@ -514,7 +514,7 @@ public interface UserAdminControllerDocs {
     ResponseEntity<AdminUserDto.ConsentList> getConsents(@Parameter(description = "소비자 id", example = "1") Long userId);
 
     @Operation(
-            summary = "관리자 메모 목록",
+            summary = "운영자 메모 목록",
             description = "누적 메모(최신순)입니다(§25-6). `mine` = 요청 운영자가 쓴 메모. 메모는 저장하면 아무도 고치거나 지울 수 없습니다(AF-59). " +
                     "옛 단일 메모는 「이전 단일 메모(작성자 미기록)」 한 건으로 이관돼 있습니다.\n\n" +
                     "**권한:** ADMIN"
@@ -542,7 +542,7 @@ public interface UserAdminControllerDocs {
     );
 
     @Operation(
-            summary = "관리자 메모 기입",
+            summary = "운영자 메모 기입",
             description = "덮어쓰기가 아니라 누적입니다. 공백 제거 후 1 ~ 300자(서버 검증). 소비자에게 노출되지 않지만 개인정보 열람청구 시 제공 대상이 될 수 있습니다. 탈퇴 회원은 조회 전용(409).\n\n" +
                     "**권한:** ADMIN"
     )
@@ -551,7 +551,7 @@ public interface UserAdminControllerDocs {
                     schema = @Schema(implementation = AdminUserDto.MemoRequest.class),
                     examples = @ExampleObject(value = "{\n  \"content\": \"반품 사유 반복 — 기준 미달이라 정지하지 않음, 다음 반품 시 재검토\"\n}")))
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "기입 성공 — 처리 이력에 「관리자 메모 기입」이 남는다",
+            @ApiResponse(responseCode = "200", description = "기입 성공 — 처리 이력에 「운영자 메모 기입」이 남는다",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = AdminUserDto.Memo.class),
                             examples = @ExampleObject(value = "{\n" +
                                     "  \"memoId\": 3,\n" +

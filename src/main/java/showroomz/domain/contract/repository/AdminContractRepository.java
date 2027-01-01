@@ -105,6 +105,15 @@ public class AdminContractRepository {
                 .orderBy(c.id.asc()).fetch();
     }
 
+    /** 채널 정보의 「진행 중」 계약(68 계획 AJ-55) — {@link #findBoardOpen}과 같은 조건을 회원 하나로 좁힌다. 둘 중 하나는 null 이다. */
+    public List<Contract> findBoardOpenOf(Long marketId, Long creatorId) {
+        BooleanBuilder where = new BooleanBuilder(c.deletedAt.isNull()).and(c.status.in(BOARD_OPEN).or(pendingTermination()));
+        if (marketId != null) where.and(c.market.id.eq(marketId));
+        if (creatorId != null) where.and(c.creator.id.eq(creatorId));
+        return queries.selectFrom(c).leftJoin(c.market).fetchJoin().leftJoin(c.creator).fetchJoin().where(where)
+                .orderBy(c.id.asc()).fetch();
+    }
+
     public long countBoardDone(AdminContractBoardGroup group, String keyword) {
         Long count = queries.select(c.count()).from(c).leftJoin(c.market).leftJoin(c.creator)
                 .where(boardDone(group, keyword)).fetchOne();

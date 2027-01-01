@@ -60,7 +60,7 @@ public interface SellerClaimControllerDocs {
                     | `INSPECTION` 입고·검수 | `ARRIVED` · `RECEIVED` | 도착 오래된순(도착 시각이 없으면 입고 확인 시각) — 입고 확인을 눌러도 순서가 밀리지 않는다 |
                     | `RESHIP` 재발송 대기 | `RESHIP_READY` | 단계 진입 오래된순 |
                     | `REJECT_HOLD` 거절 보류 | `REJECT_HOLD` | 거절 오래된순 |
-                    | `DONE` 완료 | `REFUND_PENDING` · `RESHIPPING` · `COMPLETED` | 종결 최신순 |
+                    | `DONE` 완료 | `REFUND_PENDING` · `RESHIPPING` · `COMPLETED` | 종료 최신순 |
 
                     **필터**
                     - `types` — 유형 복수 선택(`types=RETURN&types=EXCHANGE`). 생략 시 전체
@@ -74,18 +74,18 @@ public interface SellerClaimControllerDocs {
                     - `page`(1부터 · 1 미만은 첫 페이지) · `size`(기본 20 · **1~100** — 밖이면 400)
 
                     **행의 값**
-                    - 라벨 · 버튼 가능 여부(`actions`) · 기한 초과(`overdue`) · 보관 기한(`storage`)은 서버가 계산해 내린다 — FE 가 매핑하지 않는다
+                    - 라벨 · 버튼 가능 여부(`actions`) · 기한 지남(`overdue`) · 보관 기한(`storage`)은 서버가 계산해 내린다 — FE 가 매핑하지 않는다
                     - `statusTone` 은 전부 `NEUTRAL` 이다 — 단계는 진행 순서일 뿐 경고가 아니다. 경고는 `overdue` 로만 표시한다
-                    - `overdue` — ① 회수 대기 방치(신청 + 2영업일 경과 · 소비자 미발송) ② 검수 기한 경과(반품을 돌려받은 날 + 2영업일 · 브랜드 귀책 · 반품은 기한이 지나면 자동 승인).
+                    - `overdue` — ① 회수 대기 방치(신청 + 2영업일 지남 · 소비자 미발송) ② 검수 기한 지남(반품을 돌려받은 날 + 2영업일 · 브랜드 책임 · 반품은 기한이 지나면 자동 승인).
                       `elapsedDays`(「경과」 열 · 단계 진입부터의 달력일)와 섞지 않는다
                     - `shipLabel` 은 재발송 대기 · 재발송 중 · 거절 보류 단계에서 **실제로 보낼(보관 중인) 물건**이다 —
                       교환 재발송은 새 옵션, 거절은 원래 옵션. 그 밖의 단계는 `null`
                     - `reshipReason` — `EXCHANGE` 교환 재발송 · `REJECT_RETURN` 반려 반송. 재발송 단계가 아니면 `null`
-                    - `reshipFee` — 「재발송비」 열(결정 14). 반려 건은 반려 재발송 배송비, 교환은 고객 귀책 교환의 선결제분.
+                    - `reshipFee` — 「재발송비」 열(결정 14). 반려 건은 반려 재발송 배송비, 교환은 고객 책임 교환의 선결제분.
                       `status` = `PENDING` 결제 대기 · `PAID` 결제됨 · `DEDUCTED` 환불액에서 차감 · `COVERED` 교환 결제분으로 충당 ·
-                      `VOID` 소멸 · `REFUNDED` 결제 취소. 청구가 없으면 `null`(브랜드 귀책 교환 · 반려 판정 전)
+                      `VOID` 소멸 · `REFUNDED` 결제 취소. 청구가 없으면 `null`(브랜드 책임 교환 · 반려 판정 전)
                     - `storage` 는 거절 보류만. `storageDueAt` 은 미결제 고지가 2회 쌓여야 생긴다(최종 고지일 + 3개월) ·
-                      `phase` = `NOTICE_PENDING` 고지 부족 · `STORING` 보관 중 · `EXPIRED` 기한 경과
+                      `phase` = `NOTICE_PENDING` 고지 부족 · `STORING` 보관 중 · `EXPIRED` 기한 지남
                     - `outcome` 은 완료 탭만 — `REFUND_PENDING` · `RESHIPPING`(`finalized: false`) ·
                       `REFUNDED` · `EXCHANGED` · `REJECTED` · `CANCELLED`(`finalized: true`)
                     - `amount` 는 환불로 가는 반품만 — 환불 확정액, 환불 대기면 그 항목의 상품 금액(단가 × 수량). 교환 · 거절은 `null`
@@ -152,7 +152,7 @@ public interface SellerClaimControllerDocs {
                     - `kpi.collectWait` = `tabCounts.COLLECT_WAIT`, `kpi.inspection` = `tabCounts.INSPECTION`(입고 확인 전 + 검수 대기),
                       `kpi.receiveWait` = 입고 확인 전, `kpi.inspectWait` = 검수 대기(둘을 더하면 `kpi.inspection`),
                       `kpi.reship` = `tabCounts.RESHIP`
-                    - `kpi.overdue` = 회수 대기 방치(신청 + 2영업일 경과) + 검수 기한 경과. 0이면 경고 톤을 뺀다
+                    - `kpi.overdue` = 회수 대기 방치(신청 + 2영업일 지남) + 검수 기한 지남. 0이면 경고 톤을 뺀다
                     - 재발송 배송비 결제를 기다리는 교환 요청(아직 접수 전)은 어디에도 세지 않는다
                     - 주문 관리 요약(`GET /v1/seller/orders/summary`)의 `incomingCheck` · `reshipExchange` 는 각각
                       여기의 `tabCounts.INSPECTION` · `tabCounts.RESHIP` 과 같은 수다
@@ -188,15 +188,15 @@ public interface SellerClaimControllerDocs {
                     - `consumerPhone` 은 마스킹된 값이다(`010-****-4412`). **재발송 수취 정보(원문)는 여기 없다** — 재발송 목록
                       엑셀(`POST /reshipments/export`)에만 나간다
                     - `reasonDetail` — 소비자가 적은 상세 내용(브랜드 부담 사유는 필수) · `consumerAttachments` — 소비자 첨부 사진 URL
-                    - `reshipFeeCharged`(교환만) — 고객 귀책 교환이라 요청 때 교환 배송비(왕복)를 결제했으면 `true`. 반품은 `null`. 구 이름 `exchangeFeeCharged` 는 한 릴리스 동안 같은 값으로 남는다(1021 기-18)
-                    - `inspection` — 검수 판정(통과 · 사유 번복 · 반려) · 자동 입고(2026-11-10 폐지 전 건) · 운임 정산 행(브랜드 정산 「± 운임 정산」과 같은 행) · 교환 사유 번복 결제 금액. `actions.canOverturn` 은 입고 확인 뒤 착불(브랜드 귀책) 신청 건
+                    - `reshipFeeCharged`(교환만) — 고객 책임 교환이라 요청 때 교환 배송비(왕복)를 결제했으면 `true`. 반품은 `null`. 구 이름 `exchangeFeeCharged` 는 한 릴리스 동안 같은 값으로 남는다(1021 기-18)
+                    - `inspection` — 검수 판정(통과 · 사유 번복 · 반려) · 자동 입고(2026-11-10 폐지 전 건) · 운임 정산 행(브랜드 정산 「± 운임 정산」과 같은 행) · 교환 사유 번복 결제 금액. `actions.canOverturn` 은 입고 확인 뒤 착불(브랜드 책임) 신청 건
                     - `refund`(반품만) — 환불 예정액은 **요청(박스) 단위**다. `itemAmount`(이 항목의 상품 금액)와
                       `requestDeduction`(요청의 배송비 차감 — 요청당 한 번) · `requestExpectedAmount`(요청 예정액 —
                       판정이 다 끝났으면 확정액)를 따로 내린다. 묶음의 항목마다 같은 차감을 반복해 그리지 않는다.
                       `requestDeduction` 은 `returnFee`(반품 배송비 3,000원 고정) + `initialDeliveryFee`(무료배송 주문의 최초 배송비)다.
                       `basisLabel` = 「상품 금액 − 반품 배송비 − 최초 배송비」 · 「상품 금액(배송비 차감 없음)」 · 「브랜드 부담 사유 — 배송비 차감 없음」
                     - `sellerEvidences` · `rejectDetail` — 검수 거절 때 브랜드가 올린 증빙과 설명(소비자에게 그대로 보인다)
-                    - `result`(완료 단계만) — 교환 완료면 `confirmDueAt`(구매확정 재시작 예정), 거절 종결이면
+                    - `result`(완료 단계만) — 교환 완료면 `confirmDueAt`(구매확정 재시작 예정), 거절 종료이면
                       `rejectionEnd`(`RETURNED` 반송 완료 · `DISPOSED` 보관 기간 만료 후 폐기)
                     - `notices`(거절 보류만 · 그 밖은 빈 배열) — 미결제 고지 회차. 보관 기한은 `summary.storage`
                     - `history` — 처리 이력 최신순. `eventType` 예: `REQUESTED` 신청 접수 · `RECEIVED` 입고 확인 ·
@@ -300,7 +300,7 @@ public interface SellerClaimControllerDocs {
 
                     **권한:** SELLER · **버튼 노출:** `actions.canPass`
 
-                    - **반품** → `REFUND_PENDING` 환불 대기. 그 항목의 반품 수량이 이 순간 반영된다(전량이면 항목이 반품으로 종결).
+                    - **반품** → `REFUND_PENDING` 환불 대기. 그 항목의 반품 수량이 이 순간 반영된다(전량이면 항목이 반품으로 종료).
                       돌아온 상품의 재고는 자동으로 원복하지 않는다 — 다시 팔지는 브랜드가 정한다.
                       **환불은 브랜드가 실행하지 않는다** — 같은 박스의 판정이 전부 끝나면 환불 큐에 **요청당 1건** 오르고 **PG 가 즉시 자동 환불**한다(되돌릴 수 없다)
                     - **교환** → `RESHIP_READY` 재발송 대기. 재발송 송장을 등록하면 된다
@@ -327,26 +327,26 @@ public interface SellerClaimControllerDocs {
     ResponseEntity<SellerClaimDetailResponse> passInspection(
             @Parameter(description = "클레임 id", example = "3021") @PathVariable Long claimId,
             @io.swagger.v3.oas.annotations.parameters.RequestBody(required = false,
-                    description = "M1 귀책 선택(1021 기-17 · 기-93) — 생략하면 신청 때 귀책 그대로")
+                    description = "M1 책임 선택(1021 기-17 · 기-93) — 생략하면 신청 때 책임 그대로")
             showroomz.api.seller.claim.dto.SellerClaimPassRequest request);
 
     @Operation(
             summary = "검수 사유 번복 (단건)",
             description = """
-                    B2b — 착불(브랜드 귀책 · 불량 · 오배송)로 신청했는데 검수 결과 소비자 귀책인 경우(1021 결정 노트 기-17 【잠정】). 반려가 아니다 — 상품은 받아들인다.
+                    B2b — 착불(브랜드 책임 · 불량 · 오배송)로 신청했는데 검수 결과 소비자 책임인 경우(1021 결정 노트 기-17 【잠정】). 반려가 아니다 — 상품은 받아들인다.
 
                     - 판정 근거 설명 · 증빙 사진 필수 — 소비자에게 그대로 전달된다
                     - 브랜드가 낸 착불 운임(3,000원 고정 + 제주 · 도서산간 추가비)을 소비자가 부담한다(기-93)
                     - **반품** — 무료배송 주문이면 최초 배송비 차감도 다시 판정해, 환불액 = 상품액 − 최초 배송비 − 착불 운임. 바로 환불 대기
                     - **교환** — 재발송 배송비 + 착불 운임(합 6,000원)을 소비자가 결제해야 새 상품이 나간다(결제 대기 · 미결제면 받은 상품을 돌려보낸다)
-                    - 소비자 귀책 신청이면 409 CLAIM_OVERTURN_NOT_APPLICABLE
+                    - 소비자 책임 신청이면 409 CLAIM_OVERTURN_NOT_APPLICABLE
                     """)
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "사유 번복 — 갱신된 상세"),
             @ApiResponse(responseCode = "400", description = "CLAIM_OVERTURN_EVIDENCE_REQUIRED — 설명 · 증빙 누락",
                     content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
                             schema = @Schema(implementation = ErrorResponse.class))),
-            @ApiResponse(responseCode = "409", description = "CLAIM_OVERTURN_NOT_APPLICABLE(소비자 귀책 신청) · CLAIM_STATE_CHANGED(검수 대기 아님)",
+            @ApiResponse(responseCode = "409", description = "CLAIM_OVERTURN_NOT_APPLICABLE(소비자 책임 신청) · CLAIM_STATE_CHANGED(검수 대기 아님)",
                     content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
                             schema = @Schema(implementation = ErrorResponse.class)))
     })
@@ -376,13 +376,13 @@ public interface SellerClaimControllerDocs {
                     - `rejectedQuantity` — 반려 범위. 생략하거나 신청 수량과 같으면 **전체 반려**, 작으면 **일부 반려** — 나머지 수량은
                       검수 통과로 처리되고(반품이면 PG 자동 환불), 반려 수량은 같은 요청의 새 접수번호로 갈라진다(상세
                       `rejection.splitFromClaimNumber`). 1 미만 · 신청 수량 초과는 400 `CLAIM_QUANTITY_EXCEEDED`
-                    - `faultChangedToSeller` — `true` 면 **브랜드 귀책으로 인정**: 반품 배송비 차감이 환불에 돌아오고, 반려 재발송비는
-                      브랜드가 진다(0원 — 반려 상품이 바로 「재발송 대기」로 간다). 기본 `false`(변경 없음 · 소비자 귀책)
+                    - `faultChangedToSeller` — `true` 면 **브랜드 책임으로 인정**: 반품 배송비 차감이 환불에 돌아오고, 반려 재발송비는
+                      브랜드가 진다(0원 — 반려 상품이 바로 「재발송 대기」로 간다). 기본 `false`(변경 없음 · 소비자 책임)
 
                     **검사 순서:** 입력 누락(400) → 클레임 소유(404) → 상태(409) → 반려 수량(400)
 
-                    **반려 뒤 흐름** — 반려된 상품은 소비자에게 돌려보낸다. 왕복 배송비(재발송 + 착불 회수 운임)는 소비자 부담이다(브랜드 귀책 인정이면 0원)
-                    - 소비자 귀책 반품의 회수 운임은 통과분이 있으면 환불액에서 이미 빼고, 전체 반려면 재발송비와 합쳐 결제받는다
+                    **반려 뒤 흐름** — 반려된 상품은 소비자에게 돌려보낸다. 왕복 배송비(재발송 + 착불 회수 운임)는 소비자 부담이다(브랜드 책임 인정이면 0원)
+                    - 소비자 책임 반품의 회수 운임은 통과분이 있으면 환불액에서 이미 빼고, 전체 반려면 재발송비와 합쳐 결제받는다
                     - 같은 박스에 통과된 반품이 있으면 재발송비를 그 환불액에서 빼고 → 바로 「재발송 대기」
                     - 교환 요청 때 낸 배송비가 있으면 그것으로 충당하고 → 바로 「재발송 대기」
                     - 둘 다 아니면 소비자 결제를 기다린다 → 「반려 보류」(결제 기한 14일 · 이후 미결제 고지 2회 · 마지막 고지 + 3개월 보관 뒤 브랜드가 폐기 기록)
@@ -434,17 +434,17 @@ public interface SellerClaimControllerDocs {
     @Operation(
             summary = "반려 상품 폐기 기록 (보관 기간 만료 후)",
             description = """
-                    반려 보류 상품의 보관 기간이 끝난 뒤 브랜드가 **폐기를 기록**해 건을 종결한다(약관 제24조 · 12-03_1 수정요청 C-2). 본문 없음.
+                    반려 보류 상품의 보관 기간이 끝난 뒤 브랜드가 **폐기를 기록**해 건을 종료한다(약관 제24조 · 12-03_1 수정요청 C-2). 본문 없음.
 
                     **흐름** — 반려 → 재발송비 결제 기한(판정 종료 + 14일) → 미결제 고지(앱 알림 + 이메일 · 7일 간격 · 2회) →
                     마지막 고지일 + 3개월 보관 → 이 API로 폐기 기록
-                    - 목록 · 상세의 `storage.phase` 가 `EXPIRED`(기한 경과)일 때만 받는다 — 화면은 이때 「폐기 완료 기록」 버튼을 연다
+                    - 목록 · 상세의 `storage.phase` 가 `EXPIRED`(기한 지남)일 때만 받는다 — 화면은 이때 「폐기 완료 기록」 버튼을 연다
                     - 기한이 지나도 자동으로 닫지 않는다. 폐기 기록 전에는 소비자가 재발송비를 결제할 수 있다(결제하면 재발송 대기로 간다)
                     - 기록하면 `COMPLETED` · 결과 `REJECTED` · `result.rejectionEnd = DISPOSED` · `result.disposedAt`. 같은 박스에 보류 중인
                       다른 반려 상품이 없으면 미결제 재발송비 청구가 소멸한다. 이력 `DISPOSED`(처리자 = 브랜드)
                     - 소비자 앱에는 「보관 기간이 끝났어요」(`REJECTED_DISPOSED`)로 보인다
 
-                    **검사 순서:** 클레임 소유(404) → 반려 보류 · 고지 2회 이상 · 보관 기한 경과 · 반려 이의 처리 중 아님(409)
+                    **검사 순서:** 클레임 소유(404) → 반려 보류 · 고지 2회 이상 · 보관 기한 지남 · 반려 이의 처리 중 아님(409)
                     """)
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "폐기 기록 — 갱신된 상세"),
@@ -476,7 +476,7 @@ public interface SellerClaimControllerDocs {
 
                     **권한:** SELLER · **버튼 노출:** `actions.canRegisterReshipment`
 
-                    - **등록하면 완료가 아니라 「재발송 중」(`RESHIPPING`)으로 넘어간다.** 도착이 확인되면 완료된다(교환 완료 / 거절 종결)
+                    - **등록하면 완료가 아니라 「재발송 중」(`RESHIPPING`)으로 넘어간다.** 도착이 확인되면 완료된다(교환 완료 / 거절 종료)
                     - 다건 · **행 단위 부분 성공** — 처리되지 않은 행만 `skipped` 에 사유와 함께 돌려준다. 전부 제외돼도 200
                     - 송장번호는 숫자만 남기고 판정한다(`6400-1234-5678` → `640012345678`). 빈 값 행은 에러 없이 조용히 건너뛴다
                       (`succeeded` · `skipped` 어디에도 세지 않는다)
@@ -582,7 +582,7 @@ public interface SellerClaimControllerDocs {
     @Operation(
             summary = "재발송 목록 다운로드 (xlsx)",
             description = """
-                    「재발송 대기」 건의 수취 정보를 엑셀로 내려받는다. **재발송 수취인의 연락처·주소가 나가는 유일한 경로**이고
+                    「재발송 대기」 건의 수취 정보를 엑셀로 다운로드하는다. **재발송 받는 사람의 연락처·주소가 나가는 유일한 경로**이고
                     다운로드는 반출 이력으로 기록된다(같은 트랜잭션). **상태를 바꾸지 않는다** — 주문 발주서와 달리 다운로드가
                     다음 단계로의 전이가 아니다.
 
@@ -605,7 +605,7 @@ public interface SellerClaimControllerDocs {
                     |---|---|---|
                     | `CLAIM_NUMBER` | 접수번호 | ✔ |
                     | `BUNDLE` | 묶음(같은 박스의 대표 접수번호 — 같은 묶음은 같은 값 · 붙여서 정렬) | ✔ |
-                    | `RECIPIENT` | 수취인 | ✔ |
+                    | `RECIPIENT` | 받는 사람 | ✔ |
                     | `PHONE` | 연락처 | ✔ |
                     | `ZIP_CODE` | 우편번호 | ✔ |
                     | `ADDRESS` | 주소(주소 + 상세 주소) | ✔ |
@@ -645,14 +645,14 @@ public interface SellerClaimControllerDocs {
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "xlsx 바이너리(Content-Disposition attachment)",
                     content = @Content(mediaType = XLSX, schema = @Schema(type = "string", format = "binary"))),
-            @ApiResponse(responseCode = "400", description = "CLAIM_EXPORT_EMPTY — 내려받을 재발송 대기 건 없음 · "
+            @ApiResponse(responseCode = "400", description = "CLAIM_EXPORT_EMPTY — 다운로드할 재발송 대기 건 없음 · "
                     + "INVALID_INPUT — `columns` 비었음 · 정의되지 않은 컬럼 코드",
                     content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
                             schema = @Schema(implementation = ErrorResponse.class),
                             examples = @ExampleObject(name = "대상 없음", value = """
                                     {
                                       "code": "CLAIM_EXPORT_EMPTY",
-                                      "message": "내려받을 재발송 대기 건이 없습니다."
+                                      "message": "다운로드할 재발송 대기 건이 없습니다."
                                     }
                                     """)))
     })
@@ -660,7 +660,7 @@ public interface SellerClaimControllerDocs {
 
     @Operation(summary = "재발송 목록 컬럼 기본값 조회",
             description = """
-                    저장한 구성(없으면 기본 8종 — 접수번호 · 묶음 · 수취인 · 연락처 · 우편번호 · 주소 · 상품명 · 옵션)과
+                    저장한 구성(없으면 기본 8종 — 접수번호 · 묶음 · 받는 사람 · 연락처 · 우편번호 · 주소 · 상품명 · 옵션)과
                     고를 수 있는 컬럼 전체 14종(`available` · enum 선언 순서)을 내린다. 코드표는 다운로드 API 참고.
 
                     **권한:** SELLER
@@ -674,7 +674,7 @@ public interface SellerClaimControllerDocs {
                                       "available": [
                                         { "code": "CLAIM_NUMBER", "header": "접수번호", "basic": true },
                                         { "code": "BUNDLE", "header": "묶음", "basic": true },
-                                        { "code": "RECIPIENT", "header": "수취인", "basic": true },
+                                        { "code": "RECIPIENT", "header": "받는 사람", "basic": true },
                                         { "code": "QUANTITY", "header": "수량", "basic": false },
                                         { "code": "CLAIM_TYPE", "header": "유형", "basic": false }
                                       ]

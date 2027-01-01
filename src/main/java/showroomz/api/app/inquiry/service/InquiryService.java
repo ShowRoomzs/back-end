@@ -51,6 +51,7 @@ import showroomz.global.error.exception.ErrorCode;
 public class InquiryService {
 
     private final OneToOneInquiryRepository inquiryRepository;
+    private final showroomz.domain.inquiry.service.InquiryBrandCheckService inquiryBrandCheckService;
     private final ProductInquiryRepository productInquiryRepository;
     private final UserRepository userRepository;
     private final OrderRepository orderRepository;
@@ -300,6 +301,7 @@ public class InquiryService {
             claimRepository.findById(inquiry.getClaimId())
                     .ifPresent(claim -> claimDisputeService.withdraw(claim, inquiryId, LocalDateTime.now()));
         }
+        inquiryBrandCheckService.closeByDeletion(inquiryId, LocalDateTime.now());
         inquiryRepository.delete(inquiry);
     }
 

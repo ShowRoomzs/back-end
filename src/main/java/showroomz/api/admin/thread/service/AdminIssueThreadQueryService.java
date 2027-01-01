@@ -1,5 +1,6 @@
 package showroomz.api.admin.thread.service;
 
+import showroomz.domain.settlement.adjustment.type.SettlementParty;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -49,7 +50,7 @@ public class AdminIssueThreadQueryService {
     private final MarketRepository markets;
     private final CreatorRepository creators;
 
-    /** 공구명 · 브랜드명 · 쇼룸명 부분 일치 · 마지막 메시지 최신순(메시지 없는 스레드는 맨 아래). */
+    /** 공구명 · 브랜드명 · 쇼룸명 · 정산번호 부분 일치. 진행 중은 합의 기한이 가까운 순, 종료는 종료 시각 최신순(68 계획 AJ-47). */
     public PageResponse<ChannelListItem> list(AdminIssueState state, String keyword, PagingRequest paging) {
         Pageable pageable = paging.toPageable(Sort.unsorted());
         String pattern = keyword == null || keyword.isBlank() ? null : "%" + keyword.trim() + "%";
@@ -94,10 +95,19 @@ public class AdminIssueThreadQueryService {
         IssueListItem issue = new IssueListItem(a.getId(), a.getStatus().name(), a.getStatus().getLabel(), badge[0],
                 badge[1], AdminIssuePanelAssembler.subtitleOf(brandName, showroomName), a.getSettlementId(),
                 a.getSettlementNumber(), a.getGroupBuyId(), a.getMarketId(), brandName, a.getCreatorId(), showroomName,
-                a.getDeadlineAt(), summary == null ? null : summary.remainingBusinessDays());
+                a.getDeadlineAt(), summary == null ? null : summary.remainingBusinessDays(),
+                responderOf(a, summary, brandName, showroomName), a.getAgreedRewardAmount(), a.getClosedAt());
         return new ChannelListItem(a.getThreadId(), AdminChannelTab.ISSUE, title, null, null, null, null, null, null,
                 thread == null ? null : thread.getLastMessagePreview(), false,
                 thread == null ? null : thread.getLastMessageAt(), 0, false, false, issue, false, null, null);
+    }
+
+    /** 답할 쪽 — 마지막 제안을 받은 쪽. 협의 중일 때만 있다. */
+    private static String responderOf(SettlementAdjustment a, AdjustmentSummary summary, String brandName, String showroomName) {
+        if (a.getStatus() != AdjustmentStatus.OPEN || summary == null || summary.latestProposal() == null) {
+            return null;
+        }
+        return summary.latestProposal().proposerType().counterpart() == SettlementParty.SELLER ? brandName : showroomName;
     }
 
     private static List<Long> ids(Collection<SettlementAdjustment> rows, Function<SettlementAdjustment, Long> key) {

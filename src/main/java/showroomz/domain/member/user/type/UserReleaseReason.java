@@ -16,7 +16,7 @@ import lombok.RequiredArgsConstructor;
 @Getter
 @RequiredArgsConstructor
 public enum UserReleaseReason {
-    RESOLVED("소명 확인 완료"),
+    RESOLVED("이의 신청 확인 완료"),
     MISTAKE("오처리 정정"),
     TERM_ENDED("제재 기간 종료");
 

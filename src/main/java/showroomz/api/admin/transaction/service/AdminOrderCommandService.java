@@ -71,7 +71,7 @@ public class AdminOrderCommandService {
                 && (group.getFulfillmentStatus() == FulfillmentStatus.PREPARING
                 || group.getFulfillmentStatus() == FulfillmentStatus.SHIPPING);
         if (!delivered && !partlyArrived) {
-            throw new BusinessException(ErrorCode.ORDER_STATE_CHANGED, "배송완료 상태에서만 정정할 수 있습니다.");
+            throw new BusinessException(ErrorCode.ORDER_STATE_CHANGED, "배송완료 상태에서만 수정할 수 있습니다.");
         }
         boolean single = delivered && shipments.size() <= 1; // 송장이 한 장이면 하위주문의 칸이 기준이다
         LocalDateTime shippedAt = shipment != null && !single ? shipment.getShippedAt() : group.getShippedAt();
@@ -223,7 +223,7 @@ public class AdminOrderCommandService {
         FulfillmentStatus status = group.getFulfillmentStatus();
         if (status == FulfillmentStatus.PENDING || status == FulfillmentStatus.NEW
                 || status == FulfillmentStatus.PREPARING || status == FulfillmentStatus.CANCELLED) {
-            throw new BusinessException(ErrorCode.ORDER_STATE_CHANGED, "발송 전 주문은 직권 취소로 환불합니다.");
+            throw new BusinessException(ErrorCode.ORDER_STATE_CHANGED, "발송 전 주문은 운영자 취소로 환불합니다.");
         }
         if (status == FulfillmentStatus.RETURNING) {
             // 반송은 완료 감지 때 PG 자동 환불로 끝난다 — 운영자 편입이 끼면 같은 돈이 두 길로 나간다.

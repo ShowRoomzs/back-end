@@ -17,9 +17,9 @@ public enum BrandAdminEventType implements AdminHistoryEventType {
     WITHDRAWAL_CANCELED("탈퇴 신청 취소", "NEUTRAL", true),
     WITHDRAWAL_APPROVED("탈퇴 승인 · 계정 해지", "NEUTRAL", true),
     WITHDRAWAL_REJECTED("탈퇴 신청 반려", "INFO", true),
-    MEMO_CREATED("관리자 메모 기입", "NEUTRAL", true),
-    MEMO_UPDATED("관리자 메모 수정", "NEUTRAL", true),
-    MEMO_DELETED("관리자 메모 삭제", "NEUTRAL", true),
+    MEMO_CREATED("운영자 메모 기입", "NEUTRAL", true),
+    MEMO_UPDATED("운영자 메모 수정", "NEUTRAL", true),
+    MEMO_DELETED("운영자 메모 삭제", "NEUTRAL", true),
 
     SIGNED_UP("가입 신청", "INFO", false),
     ONBOARDING_APPROVED("입점 승인", "SUCCESS", false),

@@ -22,7 +22,7 @@ public interface CreatorProposalSendControllerDocs {
     ResponseEntity<ProposalSendDetailResponse> detail(Long sendId);
 
     @Operation(summary = "제안 수락(S16)",
-            description = "기다리는 중 · 기한 안 · 연결된 대화방의 건만. 대화에 회색 한 줄이 남고 브랜드에게 알림이 간다. 되돌릴 수 없다.\n\n"
+            description = "기다리는 중 · 기한 안 · 연결된 스레드의 건만. 대화에 회색 한 줄이 남고 브랜드에게 알림이 간다. 되돌릴 수 없다.\n\n"
                     + "- 기한 지남 → 409 `PROPOSAL_REPLY_EXPIRED` · 이미 답함 → 409 `PROPOSAL_SEND_NOT_PENDING`\n"
                     + "- 연결 요청이 아직 기다리는 중 → 409 `PROPOSAL_ANSWER_IN_REQUEST_INBOX`\n"
                     + "- 정지 중 → 409 `CREATOR_SUSPENDED`(거절은 된다)\n\n**권한:** CREATOR")
@@ -32,7 +32,7 @@ public interface CreatorProposalSendControllerDocs {
     @Operation(summary = "제안 거절(S17)", description = "수락과 같은 조건 · 이유는 받지 않는다 · 정지 중에도 된다.\n\n**권한:** CREATOR")
     ResponseEntity<ProposalSendDetailResponse> reject(Long sendId);
 
-    @Operation(summary = "대화방 제안 패널(S15)", description = "이 대화방 브랜드에게 받은 제안(최신 순).\n\n**권한:** CREATOR")
+    @Operation(summary = "스레드 제안 패널(S15)", description = "이 스레드 브랜드에게 받은 제안(최신 순).\n\n**권한:** CREATOR")
     ResponseEntity<List<ProposalSendSummaryItem>> threadProposals(Long threadId);
 
     @Operation(summary = "받은 제안 PDF(S15 · S19)", description = "스튜디오판 — 담당자 칸 · 회신 방법 없음. 취소 · 마감된 건도 받은 때 사본이라 받을 수 있다.\n\n응답은 `application/pdf` 바이트(`Content-Disposition: attachment` · 파일 이름 `{브랜드}_{제목}_제안서.pdf` · "

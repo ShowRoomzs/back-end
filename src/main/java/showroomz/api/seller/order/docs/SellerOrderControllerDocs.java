@@ -69,8 +69,8 @@ public interface SellerOrderControllerDocs {
 
                     **행 필드 해석**
                     - `statusLabel` · `statusTone`(NEUTRAL/INFO/WARNING/SUCCESS/DANGER)은 서버 배지 값이다 — FE가 매핑하지 않는다.
-                    - `overlays` — 이행 상태와 별 축: `cancelRequested`(취소 요청 검토 중) · `trackingAlert`(집화 확인 필요/추적 정지) ·
-                      `shipOverdue`(발송기한 경과 · 브랜드 귀책) · `openClaimCount`(진행 중인 반품·교환 건수). 한 행에 여럿이 함께 뜰 수 있다.
+                    - `overlays` — 이행 상태와 별 축: `cancelRequested`(취소 요청 검토 중) · `trackingAlert`(택배 수거 확인 필요/배송 조회 멈춤) ·
+                      `shipOverdue`(발송기한 지남 · 브랜드 책임) · `openClaimCount`(진행 중인 반품·교환 건수). 한 행에 여럿이 함께 뜰 수 있다.
                     - `confirmRemainingDays`는 거절되지 않은 진행 중 반품·교환이 있으면 `null`이다 — 그 건이 끝날 때까지 구매확정이 선다.
                     - `recipientName`은 전체 표기(rev.6). 연락처·주소는 목록에 없다 — 상세·발주서에만(§34-11).
                     - `settlementLabel`은 정산 모듈 전이라 `null`이다 — 0이 아니다.
@@ -107,7 +107,7 @@ public interface SellerOrderControllerDocs {
             @Parameter(description = "정렬 — OLDEST_FIRST(작업 큐 기본) · LATEST_FIRST(조회 탭 기본) · SHIP_DUE_ASC(발송기한 빠른순)",
                     example = "OLDEST_FIRST")
             @RequestParam(required = false) OrderSortType sort,
-            @Parameter(description = "발송 기한 경과만 — 신규 · 상품준비중 중 발송기한이 지난 건(홈 「발송 기한 경과」 진입 · `tab=ALL&shipOverdue=true`)",
+            @Parameter(description = "발송 기한 지남만 — 신규 · 상품준비중 중 발송기한이 지난 건(홈 「발송 기한 지남」 진입 · `tab=ALL&shipOverdue=true`)",
                     example = "false")
             @RequestParam(required = false) boolean shipOverdue,
             @ModelAttribute PagingRequest pagingRequest);
@@ -123,12 +123,12 @@ public interface SellerOrderControllerDocs {
                     - `tabCounts` — 탭 코드 9종이 **항상 모두** 들어 있다(0건도 0으로).
                       `NEW` · `PREPARING`은 검토 중 취소 요청이 걸린 건을 뺀 수이고, 그 건들은 `CANCEL_REQUESTED`로 센다.
                     - `actionBar.prepareStart` = `tabCounts.NEW`, `actionBar.invoiceRegister` = `tabCounts.PREPARING`
-                    - `deliveryIssue` = 집화 확인 필요 + 추적 정지 + 반송중 **합산** — 구분은 목록이 한다.
+                    - `deliveryIssue` = 택배 수거 확인 필요 + 배송 조회 멈춤 + 반송 중 **합산** — 구분은 목록이 한다.
                     - `incomingCheck` · `reshipExchange`는 반품·교환 **클레임(항목) 건수**다 — 하위주문 수가 아니다.
                       `incomingCheck` = 검수 단계(브랜드 도착 + 입고 확인 후 검수 대기), `reshipExchange` = 재발송 대기.
                       각각 `GET /v1/seller/claims/summary` 의 `tabCounts.INSPECTION` · `tabCounts.RESHIP` 과 같은 수다.
                     - `shipOverdue` = 신규 · 상품준비중 중 발송기한이 지난 건(취소 요청 건 포함) — 위 칸들에 이미 든 건이라 따로 더하지 않는다.
-                      목록 진입은 `tab=ALL&shipOverdue=true`(파트너 홈 「발송 기한 경과」).
+                      목록 진입은 `tab=ALL&shipOverdue=true`(파트너 홈 「발송 기한 지남」).
                     - 「배송완료 처리」 칸은 없다 — 자동 전환이라 상시 대기 항목이 아니다.
                     """)
     @ApiResponses({
@@ -171,15 +171,15 @@ public interface SellerOrderControllerDocs {
                     | `canPrepareStart` 준비 시작 | `NEW` ∧ 검토 중 취소 요청 없음 |
                     | `canRegisterInvoice` 송장 등록 | `PREPARING` ∧ 검토 중 취소 요청 없음 |
                     | `canUpdateInvoice` 송장 수정 | `SHIPPING` |
-                    | `canCancelDirectly` 직권 취소 | `NEW` · `PREPARING` ∧ 검토 중 취소 요청 없음 |
-                    | `canDecideCancelRequest` 승인·거부 | 검토 중 취소 요청 있음(`cancelRequest` 블록이 채워진다) |
+                    | `canCancelDirectly` 운영팀 취소 | `NEW` · `PREPARING` ∧ 검토 중 취소 요청 없음 |
+                    | `canDecideCancelRequest` 승인·거절 | 검토 중 취소 요청 있음(`cancelRequest` 블록이 채워진다) |
 
                     - `timeline` — 아직 일어나지 않은 시각은 `null`이다. `lastTrackingLocation` · `lastTrackingDescription`은
-                      지금 송장의 마지막 스캔(택배사 원문) — 「배송중 · 대전 허브 출발」 · 추적 정지의 「마지막 위치」. 스캔 전이면 `null`.
-                    - `cancelRequest` — `requesterName`(주문한 소비자) · `requesterIsRecipient`(「수취인과 동일」) ·
+                      지금 송장의 마지막 스캔(택배사 원문) — 「배송중 · 대전 허브 출발」 · 배송 조회 멈춤의 「마지막 위치」. 스캔 전이면 `null`.
+                    - `cancelRequest` — `requesterName`(주문한 소비자) · `requesterIsRecipient`(「받는 사람과 동일」) ·
                       `groupBuyStatusLabel`(「진행중」 — 검토 중 요청은 발송 전 하위주문에만 걸리므로 「· 발송 전」은 FE 가 붙인다).
                     - `history` — 최신순. `detail`에 송장(「CJ대한통운 640012345678」) · 수정 전후(「구 → 신」) · 취소 사유 등이 남는다.
-                    - 실행 API(송장 수정 · 취소 요청 승인/거부)도 성공 시 이 응답을 그대로 돌려준다.
+                    - 실행 API(송장 수정 · 취소 요청 승인/거절)도 성공 시 이 응답을 그대로 돌려준다.
                     """)
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "조회 성공"),
@@ -202,17 +202,17 @@ public interface SellerOrderControllerDocs {
             summary = "준비 시작",
             description = """
                     신규 → 상품준비중(E8). 효과는 하나 — **소비자 단순 취소권 종료**(약관 제17조② · 제18조①).
-                    이후 소비자는 취소 요청 → 브랜드 승인·거부 경로만 남는다.
+                    이후 소비자는 취소 요청 → 브랜드 승인·거절 경로만 남는다.
 
                     **권한:** SELLER · **버튼 노출:** `actions.canPrepareStart`
 
-                    **되돌리기는 없다**(§34-4) — 되돌림을 열면 소비자 취소권이 열렸다 닫혔다 한다. 문제는 직권 취소로 푼다.
+                    **되돌리기는 없다**(§34-4) — 되돌림을 열면 소비자 취소권이 열렸다 닫혔다 한다. 문제는 운영팀 취소로 푼다.
 
                     다건 부분 성공 — 취소 요청이 걸렸거나 상태가 변한 행은 `skipped`에 사유와 함께 빠지고 나머지는 진행된다.
                     중복 id 는 한 번만 처리한다. 성공한 건마다 처리 이력에 「준비 시작」이 남는다.
 
                     **`skipped[].code`**
-                    - `CANCEL_REQUEST_PENDING_EXISTS` — 검토 중 취소 요청이 있다(먼저 승인·거부)
+                    - `CANCEL_REQUEST_PENDING_EXISTS` — 검토 중 취소 요청이 있다(먼저 승인·거절)
                     - `ORDER_STATE_CHANGED` — 이미 신규가 아니다(그 사이 준비 시작·취소됨). **없는 id · 타 브랜드 주문도 같은 사유다**
                       (존재 비노출)
                     """)
@@ -249,7 +249,7 @@ public interface SellerOrderControllerDocs {
     @Operation(
             summary = "발주서 다운로드",
             description = """
-                    xlsx 를 내려받는다(E1 · §34-4). 고정 양식 없음 — `columns` 선택 순서 = 엑셀 좌→우 열 순서.
+                    xlsx 를 다운로드하는다(E1 · §34-4). 고정 양식 없음 — `columns` 선택 순서 = 엑셀 좌→우 열 순서.
                     행 단위는 **주문 항목**(SKU)이고 취소 항목은 빠진다.
 
                     **권한:** SELLER
@@ -266,7 +266,7 @@ public interface SellerOrderControllerDocs {
                     - 대상 상한 2,000건 — 넘으면 잘라 내려보내지 않고 400 `PURCHASE_ORDER_TOO_MANY`(기간·검색으로 나눠 받는다).
 
                     **발주서 = 준비 시작**
-                    - 발주서를 내려받으면 대상 중 **신규 주문이 항상 준비 시작**된다 — 발주서를 뽑는 것은 보내겠다는 결정이다.
+                    - 발주서를 다운로드하면 대상 중 **신규 주문이 항상 준비 시작**된다 — 발주서를 뽑는 것은 보내겠다는 결정이다.
                       이력 `detail`에 「발주서 다운로드」가 남는다. **소비자 단순 취소권과 배송지 변경이 이 순간 닫힌다**
                       (되돌리기 없음) — 그래서 발주서에 실린 주소는 그 뒤 바뀌지 않는다.
                     - 「다운로드만」은 없다. `startPreparation` 은 보내지 않는다 — `false` 를 보내면 400 `INVALID_INPUT`.
@@ -305,7 +305,7 @@ public interface SellerOrderControllerDocs {
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "xlsx 바이너리(Content-Disposition attachment)",
                     content = @Content(mediaType = XLSX, schema = @Schema(type = "string", format = "binary"))),
-            @ApiResponse(responseCode = "400", description = "PURCHASE_ORDER_EMPTY — 내려받을 대상 없음(취소 요청 건 · 준비 시작이 안 된 건 제외 후 0건 포함) · "
+            @ApiResponse(responseCode = "400", description = "PURCHASE_ORDER_EMPTY — 다운로드할 대상 없음(취소 요청 건 · 준비 시작이 안 된 건 제외 후 0건 포함) · "
                     + "PURCHASE_ORDER_TOO_MANY — 대상 2,000건 초과 · "
                     + "ORDER_SEARCH_RANGE_EXCEEDED — 필터 기간 1년 초과 · INVALID_INPUT — `columns` 비었음 · 정의되지 않은 enum 값 · `startPreparation: false` · "
                     + "시작일 > 종료일",
@@ -314,7 +314,7 @@ public interface SellerOrderControllerDocs {
                             examples = @ExampleObject(name = "대상 없음", value = """
                                     {
                                       "code": "PURCHASE_ORDER_EMPTY",
-                                      "message": "발주서로 내려받을 주문이 없습니다."
+                                      "message": "발주서로 다운로드할 주문이 없습니다."
                                     }
                                     """))),
             @ApiResponse(responseCode = "404", description = "SELLER_NOT_FOUND · MARKET_NOT_FOUND",
@@ -333,7 +333,7 @@ public interface SellerOrderControllerDocs {
                     | 코드 | 헤더 | 기본 8종 |
                     |---|---|---|
                     | `ORDER_NUMBER` | 주문번호 | ✔ |
-                    | `RECIPIENT` | 수취인 | ✔ |
+                    | `RECIPIENT` | 받는 사람 | ✔ |
                     | `PHONE` | 연락처 | ✔ |
                     | `ZIP_CODE` | 우편번호 | ✔ |
                     | `ADDRESS` | 전체주소(주소 + 상세주소 한 칸) | ✔ |
@@ -573,7 +573,7 @@ public interface SellerOrderControllerDocs {
     @Operation(
             summary = "송장 수정",
             description = """
-                    배송중에서만 · 반송중 불가 · **배송완료 전까지**(§34-6). 형식은 맞지만 다른 주문의 송장을 붙여넣은
+                    배송중에서만 · 반송 중 불가 · **배송완료 전까지**(§34-6). 형식은 맞지만 다른 주문의 송장을 붙여넣은
                     경우를 고치는 경로다. 수정 이력(구 → 신)이 기록되고, `shipped_at`은 유지된다 — 수정으로 발송기한
                     위반이 세탁되면 안 된다. 수정 후 감시 배치가 새 송장 기준으로 다시 판정한다.
 
@@ -603,7 +603,7 @@ public interface SellerOrderControllerDocs {
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
             @ApiResponse(responseCode = "404", description = "ORDER_GROUP_NOT_FOUND — 없는 주문 · 타 브랜드 주문",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
-            @ApiResponse(responseCode = "409", description = "ORDER_STATE_CHANGED — 배송중이 아님(반송중 · 배송완료 등) · "
+            @ApiResponse(responseCode = "409", description = "ORDER_STATE_CHANGED — 배송중이 아님(반송 중 · 배송완료 등) · "
                     + "INVOICE_DUPLICATE — 다른 진행 중 주문에 이미 등록된 번호",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class),
                             examples = @ExampleObject(name = "상태 변경", value = """
@@ -618,12 +618,12 @@ public interface SellerOrderControllerDocs {
             @Valid @RequestBody ShipmentUpdateRequest request);
 
     @Operation(summary = "소비자 환불 선택 처리 (10c C7b · 1021 기-15)", description = """
-            추적 정지 건에서 소비자가 **환불**을 골랐을 때(`stallChoice.choice = REFUND` · `canRefund = true`) 처리한다.
+            배송 조회 멈춤 건에서 소비자가 **환불**을 골랐을 때(`stallChoice.choice = REFUND` · `canRefund = true`) 처리한다.
             분실 판정과 같은 효과 — 하위주문 취소(재고 원복 없음) · 항목 + 배송비 PG 자동 환불 · 이력 「배송 분실 처리」.
-            운영자 분실 판정의 「추적 정지 N일」 조건은 면제된다(소비자 선택이 근거).
+            운영자 분실 판정의 「배송 조회 멈춤 N일」 조건은 면제된다(소비자 선택이 근거).
 
             소비자가 **재발송**을 골랐으면 이 API 가 아니라 송장 수정(`PATCH /{deliveryGroupId}/shipment`)으로 새 송장을 등록한다 — 이력
-            「추적 정지 후 재발송」이 남는다.
+            「배송 조회 멈춤 후 재발송」이 남는다.
 
             **송장이 여러 장이면** 그 송장의 상품 금액만 환불한다(`shipments[].stall.choice = REFUND` 인 송장의 `shipmentId`). 배송비는 하위주문의
             모든 상품이 끝나는 마지막 환불에 더한다. 환불을 고른 송장이 하나면 `shipmentId` 를 비워도 된다.
@@ -634,7 +634,7 @@ public interface SellerOrderControllerDocs {
             @ApiResponse(responseCode = "200", description = "처리 후 상세"),
             @ApiResponse(responseCode = "404", description = "ORDER_GROUP_NOT_FOUND — 없는 주문 · 타 브랜드 주문",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
-            @ApiResponse(responseCode = "409", description = "ORDER_STATE_CHANGED — 소비자가 환불을 고르지 않았거나 추적 정지 · 배송중이 아님",
+            @ApiResponse(responseCode = "409", description = "ORDER_STATE_CHANGED — 소비자가 환불을 고르지 않았거나 배송 조회 멈춤 · 배송중이 아님",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     ResponseEntity<SellerOrderDetailResponse> refundStallChoice(
@@ -644,7 +644,7 @@ public interface SellerOrderControllerDocs {
     @Operation(summary = "송장 지우기 — 고른 상품을 상품준비중으로 (AH-15)", description = """
             송장을 잘못 넣은 상품을 다시 「보내지 않음」으로 되돌린다. 하위주문은 상품준비중이 되고 **발송 기한은 원래대로**다. 처리 이력에 남는다.
 
-            - 택배사의 집화 기록이 있으면 지울 수 없다 — 송장번호를 고친다(`PATCH /{deliveryGroupId}/shipment`)
+            - 택배사의 택배 수거 기록이 있으면 지울 수 없다 — 송장번호를 고친다(`PATCH /{deliveryGroupId}/shipment`)
             - 보낸 상품이 하나는 남아야 한다
 
             **권한:** SELLER (내 브랜드 주문만)
@@ -655,7 +655,7 @@ public interface SellerOrderControllerDocs {
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
             @ApiResponse(responseCode = "404", description = "ORDER_GROUP_NOT_FOUND — 없는 주문 · 타 브랜드 주문",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
-            @ApiResponse(responseCode = "409", description = "ORDER_STATE_CHANGED — 집화됨 · 도착함 · 남는 상품이 없음",
+            @ApiResponse(responseCode = "409", description = "ORDER_STATE_CHANGED — 택배 수거됨 · 도착함 · 남는 상품이 없음",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     ResponseEntity<SellerOrderDetailResponse> unshipItems(
@@ -666,7 +666,7 @@ public interface SellerOrderControllerDocs {
     // ── 취소 ────────────────────────────────────────────────────────────────
 
     @Operation(
-            summary = "직권 취소(판매 취소)",
+            summary = "운영팀 취소(판매 취소)",
             description = """
                     품절·하자 대응(E5 · §34-8). 하위주문 전 항목이 취소되고 재고가 돌아간다. **되돌릴 수 없다.**
                     환불은 **PG 가 즉시 자동 처리**한다(환불 큐 적재 → 커밋 직후 부분 취소 · 배송비 포함 전액) · 취소율에 반영된다.
@@ -739,7 +739,7 @@ public interface SellerOrderControllerDocs {
             @ApiResponse(responseCode = "200", description = "처리 후 상세"),
             @ApiResponse(responseCode = "404", description = "ORDER_GROUP_NOT_FOUND — 없는 취소 요청 · 타 브랜드 주문의 요청",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
-            @ApiResponse(responseCode = "409", description = "CANCEL_REQUEST_ALREADY_DECIDED — 이미 승인·거부된 요청 · "
+            @ApiResponse(responseCode = "409", description = "CANCEL_REQUEST_ALREADY_DECIDED — 이미 승인·거절된 요청 · "
                     + "ORDER_STATE_CHANGED — 하위주문이 신규·상품준비중이 아님(발송 뒤 취소는 반품 경로)",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class),
                             examples = @ExampleObject(name = "이미 처리됨", value = """
@@ -754,20 +754,20 @@ public interface SellerOrderControllerDocs {
             @PathVariable Long cancelRequestId);
 
     @Operation(
-            summary = "취소 요청 거부",
+            summary = "취소 요청 거절",
             description = """
                     E7 — 사유 필수(소비자에게 그대로 전달 · 약관 제18조①). 사유는 드롭다운 `reasonCode` —
-                    `ALREADY_PACKED`(이미 포장·출고가 완료됨) · `PICKED_UP`(택배사 집화가 완료됨) · (`MADE_TO_ORDER` 는 1021 기-33 으로 삭제 — 400) ·
+                    `ALREADY_PACKED`(이미 포장·출고가 완료됨) · `PICKED_UP`(택배사 택배 수거가 완료됨) · (`MADE_TO_ORDER` 는 1021 기-33 으로 삭제 — 400) ·
                     `ETC`(기타 — `detail` 필수). **환불은 일어나지 않는다.** 전 항목 배송이 진행되고 소비자는 수령 후 반품으로만 돌릴 수
                     있다(단순 변심 반품이면 반송 배송비는 소비자 부담 · 기-18).
 
                     **응답 기한 2영업일**(주말·공휴일 제외) — 목록 · 상세의 `cancelRequest.respondDueAt` 가 그 시각이다. **자동 승인은 없다**
-                    (2026-11-10) — 기한이 지나면 운영팀이 브랜드에 확인한 뒤 취소(승인)한다. 그 전까지는 브랜드가 계속 승인 · 거부할 수 있다.
+                    (2026-11-10) — 기한이 지나면 운영팀이 브랜드에 확인한 뒤 취소(승인)한다. 그 전까지는 브랜드가 계속 승인 · 거절할 수 있다.
 
                     **권한:** SELLER · **버튼 노출:** `actions.canDecideCancelRequest`
 
-                    처리 후 하위주문은 원래 탭(신규/상품준비중)으로 복귀한다. 이력 `detail`에 거부 사유가 그대로 남는다.
-                    일괄 거부는 없다.
+                    처리 후 하위주문은 원래 탭(신규/상품준비중)으로 복귀한다. 이력 `detail`에 거절 사유가 그대로 남는다.
+                    일괄 거절은 없다.
                     """)
     @io.swagger.v3.oas.annotations.parameters.RequestBody(
             required = true,

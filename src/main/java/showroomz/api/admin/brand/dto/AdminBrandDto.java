@@ -76,7 +76,7 @@ public final class AdminBrandDto {
             Operations operations,
             @Schema(description = "진행 중 공구 — 끝나는 날이 가까운 순 · operations.activeGroupBuyCount 와 같은 기준")
             List<showroomz.api.admin.common.AdminMemberRows.OngoingGroupBuy> ongoingGroupBuys,
-            @Schema(description = "체결 전 계약 — 검토 대기 · 서명 진행중 · 검토 반려")
+            @Schema(description = "체결 전 계약 — 검토 대기 · 서명 대기 · 검토 반려")
             List<showroomz.api.admin.common.AdminMemberRows.PreContract> preContracts,
             @Schema(description = "미정산 목록 — amount 의 합이 operations.unsettledAmount 와 같다")
             List<showroomz.api.admin.common.AdminMemberRows.UnpaidSettlement> unsettledSettlements,
@@ -139,7 +139,7 @@ public final class AdminBrandDto {
 
     @Schema(name = "AdminBrandOperations")
     public record Operations(long connectedCreatorCount,
-                             @Schema(description = "진행중 · 중단 예정 공구") long activeGroupBuyCount,
+                             @Schema(description = "판매 중 · 중단 예정 공구") long activeGroupBuyCount,
                              @Schema(description = "누적 정산액 = 브랜드 몫 지급 완료 합") long settledAmountTotal,
                              @Schema(description = "미정산액 = 브랜드 몫 지급 전 합 — 0 이 아니면 경고색") long unsettledAmount,
                              @Schema(description = "지급 정지 중 — 미정산액에 「지급 정지 중」") boolean payoutHeld,
@@ -166,7 +166,7 @@ public final class AdminBrandDto {
                                    @Schema(example = "CONNECTED") String status, String statusLabel) {
     }
 
-    @Schema(name = "AdminBrandOperatorThread", description = "운영팀 소통 스레드 — 소명 · 문의 경로. 채널이 아직 없으면 null")
+    @Schema(name = "AdminBrandOperatorThread", description = "운영팀 스레드 — 이의 신청 · 문의 경로. 채널이 아직 없으면 null")
     public record OperatorThread(Long threadId, long unreadByOperator, LocalDateTime lastMessageAt) {
     }
 
@@ -193,8 +193,8 @@ public final class AdminBrandDto {
                            String reasonLabel, @Schema(description = "상세 사유 전문") String reasonDetail,
                            @Schema(description = "브랜드 몫 지급 정지 — 사유가 정한다") boolean payoutHeld,
                            LocalDateTime suspendedAt, String suspendedByName,
-                           @Schema(description = "소명 경로 — 운영팀 스레드") Long threadId,
-                           @Schema(description = "정지 기간 · 자동 해제 · 이의 신청 기한 · 소명 검토 일수(1021 기-02) — 파트너 · 스튜디오 · 앱 배너와 같은 꼴 · 55 계획서 M5")
+                           @Schema(description = "이의 신청 경로 — 운영팀 스레드") Long threadId,
+                           @Schema(description = "정지 기간 · 자동 해제 · 이의 신청 기한 · 이의 신청 검토 일수(1021 기-02) — 파트너 · 스튜디오 · 앱 배너와 같은 꼴 · 55 계획서 M5")
                            showroomz.api.common.account.dto.MemberAccountStatusResponse.Term term) {
     }
 
@@ -221,7 +221,7 @@ public final class AdminBrandDto {
     @Schema(name = "AdminBrandWithdrawalConditions")
     public record WithdrawalConditions(@Schema(description = "진행 중 · 준비 중 공구", example = "0") long activeGroupBuys,
                                        @Schema(description = "체결 전 계약", example = "0") long contractsBeforeConclusion,
-                                       @Schema(description = "미종결 주문", example = "0") long unclosedOrders,
+                                       @Schema(description = "남은 주문", example = "0") long unclosedOrders,
                                        @Schema(description = "진행 중 정산 — 브랜드 몫 기준 + 회수 대기 차감", example = "0")
                                        long unsettled) {
     }
@@ -286,7 +286,7 @@ public final class AdminBrandDto {
     @Schema(name = "AdminBrandReasonOptions", description = "모달 셀렉트 사유 목록 — 정지 · 해제 · 탈퇴 반려. 인플루언서 상세와 같은 모양")
     public record ReasonOptions(List<AdminReasonOption> suspensionReasons, List<AdminReasonOption> releaseReasons,
                                 List<AdminReasonOption> withdrawalRejectReasons,
-                                @Schema(description = "정지 모달(M1) 미리보기 — 이의 신청 기한 영업일 · 지금 정지하면 잡힐 기한 · 소명 검토 영업일")
+                                @Schema(description = "정지 모달(M1) 미리보기 — 이의 신청 기한 영업일 · 지금 정지하면 잡힐 기한 · 이의 신청 검토 영업일")
                                 AdminSuspensionTermPreview suspensionTerm) {
     }
 }

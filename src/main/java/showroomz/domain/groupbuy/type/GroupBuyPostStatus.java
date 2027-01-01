@@ -17,10 +17,10 @@ public enum GroupBuyPostStatus {
 
     NOT_WRITTEN("미작성", GroupBuyTone.NEUTRAL),
     WRITING("작성중", GroupBuyTone.NEUTRAL),
-    PENDING_APPROVAL("승인대기", GroupBuyTone.INFO),
+    PENDING_APPROVAL("오픈 승인 대기", GroupBuyTone.INFO),
     REJECTED("반려", GroupBuyTone.WARNING),
     SCHEDULED("예약", GroupBuyTone.INFO),
-    EXPOSED("노출중", GroupBuyTone.SUCCESS),
+    EXPOSED("게시 중", GroupBuyTone.SUCCESS),
     /**
      * 노출 중지 — 운영자 조치(1021 설계서 2-1 · 기-08 「숨김」→「노출 중지」 · 위험색). 일반 게시물의 {@code PostStatus.SUSPENDED}
      * (「노출 중지」 · 이의 기한 뒤 삭제)와 다른 조치라 값 이름을 {@code EXPOSURE_} 로 구분한다. 이력 · 알림 · 열 이름(hidden_*)은

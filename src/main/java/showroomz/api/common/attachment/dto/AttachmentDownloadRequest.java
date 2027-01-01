@@ -23,7 +23,7 @@ import java.util.List;
 @AllArgsConstructor
 public class AttachmentDownloadRequest {
 
-    @ArraySchema(arraySchema = @Schema(description = "내려받을 첨부 ID — 응답이 이 순서를 따른다. 중복은 한 번만 발급한다. "
+    @ArraySchema(arraySchema = @Schema(description = "다운로드할 첨부 ID — 응답이 이 순서를 따른다. 중복은 한 번만 발급한다. "
             + "「전체 다운로드」는 메시지의 attachments를 sortOrder 순서 그대로 넣는다",
             example = "[501, 502, 503]", requiredMode = Schema.RequiredMode.REQUIRED),
             minItems = 1, maxItems = AllowedAttachmentExtensions.MAX_ATTACHMENT_COUNT)

@@ -124,7 +124,7 @@ public class UserOrderDto {
         @Schema(description = "공구 종료 시각 — NOT_SHIPPED 일 때만")
         @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = OrderDto.TIME_PATTERN)
         private LocalDateTime groupBuyEndAt;
-        @Schema(description = "추적 정지 · 소비자 선택(1d · 1021 기-15) — 추적 정지가 아니고 선택도 없으면 null", nullable = true)
+        @Schema(description = "배송 조회 멈춤 · 소비자 선택(1d · 1021 기-15) — 배송 조회 멈춤이 아니고 선택도 없으면 null", nullable = true)
         private StallChoiceResponse stall;
     }
 
@@ -132,15 +132,15 @@ public class UserOrderDto {
     @NoArgsConstructor
     @AllArgsConstructor
     @Builder
-    @Schema(description = "C10-2 1d 추적 정지 · 소비자 선택(1021 결정 노트 기-15 【잠정】)")
+    @Schema(description = "C10-2 1d 배송 조회 멈춤 · 소비자 선택(1021 결정 노트 기-15 【잠정】)")
     public static class StallChoiceResponse {
         private Long deliveryGroupId;
         @Schema(description = "송장 id — 상품이 여러 송장으로 나뉘면 선택도 송장마다다. 선택 요청에 그대로 보낸다", nullable = true, example = "88")
         private Long shipmentId;
-        @Schema(description = "NONE(추적 정지 아님) · WAITING(선택 개방 전 — 「N일 뒤 선택할 수 있어요」) · OPEN(재발송 · 환불 선택 가능) · "
+        @Schema(description = "NONE(배송 조회 멈춤 아님) · WAITING(선택 개방 전 — 「N일 뒤 선택할 수 있어요」) · OPEN(재발송 · 환불 선택 가능) · "
                 + "CHOSEN(선택함 — 브랜드 처리 대기 또는 처리됨)", example = "OPEN")
         private String state;
-        @Schema(description = "선택 개방 시각 — 추적 정지 판정 + N일", nullable = true)
+        @Schema(description = "선택 개방 시각 — 배송 조회 멈춤 판정 + N일", nullable = true)
         @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = OrderDto.TIME_PATTERN)
         private LocalDateTime opensAt;
         @Schema(description = "개방까지 남은 일수(올림) — WAITING 일 때만 1 이상", nullable = true, example = "3")
@@ -183,7 +183,7 @@ public class UserOrderDto {
     @Getter
     @NoArgsConstructor
     @AllArgsConstructor
-    @Schema(description = "추적 정지 소비자 선택")
+    @Schema(description = "배송 조회 멈춤 소비자 선택")
     public static class StallChoiceRequest {
         @jakarta.validation.constraints.NotNull(message = "재발송 또는 환불을 선택해 주세요.")
         @Schema(description = "RESHIP(재발송) · REFUND(환불)", example = "REFUND")
@@ -247,7 +247,7 @@ public class UserOrderDto {
     @NoArgsConstructor
     @AllArgsConstructor
     @Builder
-    @Schema(description = "반품·교환 반려 줄 — 검수 거절이 종결돼 배송완료로 돌아온 항목. 구매확정에서 사라진다")
+    @Schema(description = "반품·교환 반려 줄 — 검수 거절이 종료돼 배송완료로 돌아온 항목. 구매확정에서 사라진다")
     public static class ClaimRejection {
         private Long claimId;
         @Schema(description = "RETURN | EXCHANGE", example = "RETURN")
@@ -288,7 +288,7 @@ public class UserOrderDto {
         private LocalDateTime shipDueAt;
         @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = OrderDto.TIME_PATTERN)
         private LocalDateTime shippedAt;
-        @Schema(description = "도착 예정일 — 배송중 · 집화 후 · 예정일이 지나지 않았을 때만", example = "2026-09-17")
+        @Schema(description = "도착 예정일 — 배송중 · 택배 수거 후 · 예정일이 지나지 않았을 때만", example = "2026-09-17")
         @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
         private LocalDate arrivalDueDate;
         @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = OrderDto.TIME_PATTERN)

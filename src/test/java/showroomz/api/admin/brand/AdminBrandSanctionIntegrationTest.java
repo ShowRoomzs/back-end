@@ -40,7 +40,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @DisplayName("어드민 브랜드 정지 · 해제 · 지급 정지 · 차단 가드(52 시나리오 SP · RL · PH · GD)")
 class AdminBrandSanctionIntegrationTest extends AdminBrandTestSupport {
 
-    private static final String BLOCKED_SUFFIX = " 수 없습니다. 운영팀 소통 스레드로 문의해 주세요.";
+    private static final String BLOCKED_SUFFIX = " 수 없습니다. 운영팀 스레드로 문의해 주세요.";
 
     @Autowired private MessageSanctionChannelGateway channelGateway;
 
@@ -147,13 +147,13 @@ class AdminBrandSanctionIntegrationTest extends AdminBrandTestSupport {
 
         suspend(id, "REPEATED_SHIPPING_DELAY", null).andExpect(status().isOk());
         postAs(adminToken, base(id) + "/release", null).andExpect(status().isOk())
-                .andExpect(jsonPath("$.histories.items[0].detail").value("소명 · 시정 확인"));
+                .andExpect(jsonPath("$.histories.items[0].detail").value("이의 신청 · 시정 확인"));
         assertThat(latestSanction(id).getReleaseReason().name()).isEqualTo("RESOLVED");
 
         suspend(id, "REPEATED_SHIPPING_DELAY", null).andExpect(status().isOk());
         release(id, Map.of("reason", "WITHDRAWN")).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
-                .andExpect(jsonPath("$.message").value("탈퇴 종결은 운영자가 고를 수 있는 해제 사유가 아닙니다."));
+                .andExpect(jsonPath("$.message").value("탈퇴 종료는 운영자가 고를 수 있는 해제 사유가 아닙니다."));
         release(id, Map.of("note", "가".repeat(501))).andExpect(status().isBadRequest());
         assertThat(marketStatus(id)).isEqualTo(MarketStatus.SUSPENDED);
         release(id, Map.of("reason", "MISTAKE", "note", "사업자 정보 재확인")).andExpect(status().isOk())
@@ -166,7 +166,7 @@ class AdminBrandSanctionIntegrationTest extends AdminBrandTestSupport {
 
         suspend(id, "REPEATED_SHIPPING_DELAY", null).andExpect(status().isOk());
         release(id, Map.of("note", "   ")).andExpect(status().isOk())
-                .andExpect(jsonPath("$.histories.items[0].detail").value("소명 · 시정 확인"));
+                .andExpect(jsonPath("$.histories.items[0].detail").value("이의 신청 · 시정 확인"));
         assertThat(latestSanction(id).getReleaseNote()).isNull();
     }
 
@@ -412,16 +412,16 @@ class AdminBrandSanctionIntegrationTest extends AdminBrandTestSupport {
 
         postAs(brandToken, "/v1/seller/products", productBody()).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("BRAND_SUSPENDED"))
-                .andExpect(jsonPath("$.message").value("계정 이용 정지 중에는 상품을 등록할" + BLOCKED_SUFFIX));
+                .andExpect(jsonPath("$.message").value("이용 정지 중에는 상품을 등록할" + BLOCKED_SUFFIX));
         postAs(brandToken, "/v1/seller/contracts/" + draftId + "/review-request", Map.of())
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.message").value("계정 이용 정지 중에는 계약 검토를 요청할" + BLOCKED_SUFFIX));
+                .andExpect(jsonPath("$.message").value("이용 정지 중에는 계약 검토를 요청할" + BLOCKED_SUFFIX));
         postAs(brandToken, "/v1/seller/connections", Map.of("creatorId", stranger.getId()))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.message").value("계정 이용 정지 중에는 인플루언서에게 연결을 요청할" + BLOCKED_SUFFIX));
+                .andExpect(jsonPath("$.message").value("이용 정지 중에는 인플루언서에게 연결을 요청할" + BLOCKED_SUFFIX));
         postAs(brandToken, "/v1/seller/contracts", Map.of("creatorId", creator.getId()))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.message").value("계정 이용 정지 중에는 새 계약을 작성할" + BLOCKED_SUFFIX));
+                .andExpect(jsonPath("$.message").value("이용 정지 중에는 새 계약을 작성할" + BLOCKED_SUFFIX));
         assertThat(productRepository.count()).isEqualTo(productsBefore);
         assertThat(jdbc.queryForObject("SELECT status FROM contract WHERE contract_id = ?", String.class, draftId))
                 .isEqualTo("DRAFT");

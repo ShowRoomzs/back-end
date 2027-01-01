@@ -181,7 +181,7 @@ public class SettlementGenerationService {
                 SettlementPayout.waiting(settlementId, SettlementPayee.PLATFORM, amounts.platformShareAmount())));
         clawbackLedger.applyTo(settlement, amounts, now);
         historyRecorder.recordBySystem(settlementId, SettlementEventType.CREATED,
-                "공구 종료 · 주문 %d건 종결 · 금액 공개 · 확인 기간 %s까지".formatted(closure.totalCount(),
+                "공구 종료 · 주문 %d건 완료 · 금액 공개 · 확인 기간 %s까지".formatted(closure.totalCount(),
                         KstDates.toKst(reviewDueAt).format(DUE_FORMAT)), now);
         groupBuyCommandService.recordSalesFinalized(groupBuyId, now);
         AfterCommit.run(() -> notifier.settlementGenerated(settlementId));

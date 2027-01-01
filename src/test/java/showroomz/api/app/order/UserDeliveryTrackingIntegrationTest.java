@@ -44,7 +44,7 @@ class UserDeliveryTrackingIntegrationTest extends SellerOrderTestSupport {
     void notShipped() throws Exception {
         OrderDeliveryGroup group = preparingGroup();
         tracking(group).andExpect(jsonPath("$.shipDueAt").value(nullValue()))
-                .andExpect(jsonPath("$.headline.sub").value("공구 마감 후 2영업일 이내 발송 (주말·공휴일 제외)"));
+                .andExpect(jsonPath("$.headline.sub").value("공구 종료 후 2영업일 이내 발송 (주말·공휴일 제외)"));
         closeGroupBuy(LocalDateTime.now().minusDays(1));
 
         tracking(group).andExpect(status().isOk())

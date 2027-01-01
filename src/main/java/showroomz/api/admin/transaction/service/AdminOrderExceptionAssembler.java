@@ -108,7 +108,7 @@ public class AdminOrderExceptionAssembler {
         long days = elapsedHours / 24;
         String basisLabel = switch (kind) {
             case PICKUP_UNCONFIRMED -> "등록 후 " + trackerProperties.getPickupAlertHours() + "시간";
-            case TRACKING_STALLED -> "집화 후 " + trackerProperties.getStallAlertDays() + "일";
+            case TRACKING_STALLED -> "택배 수거 후 " + trackerProperties.getStallAlertDays() + "일";
             case RETURNING -> "반송 감지";
             default -> "등록 후 " + orderProperties.getException().getCollectionUnscannedHours() + "시간";
         };
@@ -120,7 +120,7 @@ public class AdminOrderExceptionAssembler {
         String handlerLabel = switch (kind) {
             case PICKUP_UNCONFIRMED -> "브랜드 확인 · 시스템 알림";
             case TRACKING_STALLED -> row.actOnBehalf()
-                    ? "소비자·브랜드가 택배사 조회 · " + stalledPolicy.days() + "일 경과 — 운영자 판정(분실 · 배송완료) 주문 상세"
+                    ? "소비자·브랜드가 택배사 조회 · " + stalledPolicy.days() + "일 지남 — 운영자 판정(분실 · 배송완료) 주문 상세"
                     : "소비자·브랜드가 택배사 조회";
             case RETURNING -> "완료 감지 시 PG 자동 환불";
             default -> "소비자가 회수 송장을 확인 · 수정";
@@ -178,7 +178,7 @@ public class AdminOrderExceptionAssembler {
         if (noticeCount == null || !actOnBehalfPolicy.thresholdReached(noticeCount)) {
             return null;
         }
-        return kind == ExceptionKind.SHIP_OVERDUE ? "송장 대행 · 직권 취소 — 주문 상세"
+        return kind == ExceptionKind.SHIP_OVERDUE ? "송장 대행 · 운영자 취소 — 주문 상세"
                 : "운영자 사유 환불 편입 — 클레임 상세(검수는 대신하지 않는다)";
     }
 

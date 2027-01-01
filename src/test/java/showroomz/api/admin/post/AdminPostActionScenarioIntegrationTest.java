@@ -213,7 +213,7 @@ class AdminPostActionScenarioIntegrationTest extends AdminPostScenarioSupport {
         @Test
         @DisplayName("[RC-01 · RC-02 · RC-03] 대기 신고 전부 반려 · 처리자 · 시각 동일 · 게시물 그대로 · 누구에게도 알리지 않는다")
         void closesQuietly() throws Exception {
-            Long postId = publish(soyeon, "종결", LocalDateTime.now().minusDays(1));
+            Long postId = publish(soyeon, "종료", LocalDateTime.now().minusDays(1));
             for (int n = 0; n < 3; n++) {
                 report(postId, "rc-" + n, "가나다", LocalDateTime.now().minusHours(3 - n));
             }
@@ -344,7 +344,7 @@ class AdminPostActionScenarioIntegrationTest extends AdminPostScenarioSupport {
             appeal(review);
             Long deleted = publish(soyeon, "삭제", LocalDateTime.now().minusDays(1));
             softDelete(deleted, PostDeleteReason.SELF, LocalDateTime.now());
-            Long published = publish(harin, "게시중", LocalDateTime.now().minusDays(1));
+            Long published = publish(harin, "게시 중", LocalDateTime.now().minusDays(1));
             Long draft = draft(harin, "작성중");
             for (Long postId : List.of(review, deleted, published, draft)) {
                 expectError(cancelSuspension(postId, null), 409, "POST_SUSPENSION_NOT_CANCELABLE");
@@ -725,7 +725,7 @@ class AdminPostActionScenarioIntegrationTest extends AdminPostScenarioSupport {
         @Test
         @DisplayName("[OD-01 · OD-02] 반려 유예 중 호출마다 1행 — 어느 반려의 유예인지 · 몇 장인지 남고 어드민 삭제 경위에 오래된 순으로 실린다")
         void recordsEachDownload() throws Exception {
-            Long postId = publish(soyeon, "내려받기", LocalDateTime.now().minusDays(2), 3);
+            Long postId = publish(soyeon, "다운로드", LocalDateTime.now().minusDays(2), 3);
             Long appealId = rejectedPost(postId, "재게시할 수 없습니다.");
             String token = creatorToken(soyeon);
 
@@ -749,7 +749,7 @@ class AdminPostActionScenarioIntegrationTest extends AdminPostScenarioSupport {
         @DisplayName("[OD-03 ~ OD-06] 살아 있는 게시물은 기록하지 않고, 유예가 지났거나 반려 삭제가 아니면 403, 남의 게시물은 403이다")
         void notRecordedOtherwise() throws Exception {
             String token = creatorToken(soyeon);
-            Long published = publish(soyeon, "게시중", LocalDateTime.now().minusDays(1));
+            Long published = publish(soyeon, "게시 중", LocalDateTime.now().minusDays(1));
             Long suspended = publish(soyeon, "중지", LocalDateTime.now().minusDays(1));
             suspend(suspended);
             downloadOriginals(published, token).andExpect(status().isOk());
@@ -760,7 +760,7 @@ class AdminPostActionScenarioIntegrationTest extends AdminPostScenarioSupport {
             setGraceUntil(overdue, LocalDateTime.now().minusMinutes(1));
             expectError(downloadOriginals(overdue, token), 403, "POST_ORIGINAL_DOWNLOAD_UNAVAILABLE");
 
-            Long expired = publish(soyeon, "기한 경과", LocalDateTime.now().minusDays(9));
+            Long expired = publish(soyeon, "기한 지남", LocalDateTime.now().minusDays(9));
             suspend(expired);
             expireSuspension(expired);
             Long self = publish(soyeon, "본인 삭제", LocalDateTime.now().minusDays(1));
@@ -785,7 +785,7 @@ class AdminPostActionScenarioIntegrationTest extends AdminPostScenarioSupport {
         @Test
         @DisplayName("[BT-01] 기한 경과 — 기한 경과 삭제 · 보관 만료 = +6개월 · 통지 · 요약이 노출 중지에서 종결로 옮긴다")
         void expire() throws Exception {
-            Long postId = publish(soyeon, "기한 경과", LocalDateTime.now().minusDays(9));
+            Long postId = publish(soyeon, "기한 지남", LocalDateTime.now().minusDays(9));
             suspend(postId);
             assertThat(summary().get("suspended").asLong()).isEqualTo(1);
 
@@ -1006,7 +1006,7 @@ class AdminPostActionScenarioIntegrationTest extends AdminPostScenarioSupport {
 
             JsonNode body = detail(postId);
             assertThat(body.get("deletion").get("originalDownloads").size()).isEqualTo(1);
-            assertThat(texts(body.get("timeline"), "label")).contains("원본 내려받기 (2장)");
+            assertThat(texts(body.get("timeline"), "label")).contains("원본 다운로드 (2장)");
 
             setGraceUntil(postId, LocalDateTime.now().minusMinutes(1));
             expectError(downloadOriginals(postId, token), 403, "POST_ORIGINAL_DOWNLOAD_UNAVAILABLE");

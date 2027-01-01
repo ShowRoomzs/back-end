@@ -298,7 +298,7 @@ class AdminBrandWithdrawalIntegrationTest extends AdminBrandTestSupport {
         assertThat(systemClose.path("type").asText()).isEqualTo("SUSPENSION_RELEASED");
         assertThat(systemClose.path("actorType").asText()).isEqualTo("SYSTEM");
         assertThat(systemClose.path("actorName").asText()).isEqualTo("시스템");
-        assertThat(systemClose.path("detail").asText()).isEqualTo("탈퇴 승인으로 종결");
+        assertThat(systemClose.path("detail").asText()).isEqualTo("탈퇴 승인으로 종료");
 
         assertThat(marketStatus(owner.marketId())).isEqualTo(MarketStatus.WITHDRAWN);
         Map<String, Object> market = jdbc.queryForMap("SELECT * FROM market WHERE market_id = ?", owner.marketId());
@@ -511,7 +511,7 @@ class AdminBrandWithdrawalIntegrationTest extends AdminBrandTestSupport {
         assertThat(withdrawalRepository.findById(first).orElseThrow().isPending()).isTrue();
 
         reject(owner.marketId(), first, Map.of("reason", "UNCLOSED_ORDERS")).andExpect(status().isOk())
-                .andExpect(jsonPath("$.histories.items[0].detail").value("미종결 주문 잔존"));
+                .andExpect(jsonPath("$.histories.items[0].detail").value("남은 주문 있음"));
         for (BrandWithdrawalRejectReason reason : BrandWithdrawalRejectReason.values()) {
             if (reason == BrandWithdrawalRejectReason.UNCLOSED_ORDERS) {
                 continue;
@@ -561,7 +561,7 @@ class AdminBrandWithdrawalIntegrationTest extends AdminBrandTestSupport {
                 .andExpect(jsonPath("$.currentStatus.actions.canReviewWithdrawal").value(false))
                 .andExpect(jsonPath("$.histories.items[0].type").value("WITHDRAWAL_REJECTED"))
                 .andExpect(jsonPath("$.histories.items[0].tone").value("INFO"))
-                .andExpect(jsonPath("$.histories.items[0].detail").value("미종결 주문 잔존 — 반품 1건 수취 확인 후 다시 신청해 주세요."));
+                .andExpect(jsonPath("$.histories.items[0].detail").value("남은 주문 있음 — 반품 1건 수취 확인 후 다시 신청해 주세요."));
 
         BrandWithdrawalRequest rejected = withdrawalRepository.findById(requestId).orElseThrow();
         assertThat(rejected.getStatus()).isEqualTo(MemberWithdrawalStatus.REJECTED);
@@ -572,7 +572,7 @@ class AdminBrandWithdrawalIntegrationTest extends AdminBrandTestSupport {
         getAs(sellerToken(owner.seller()), "/v1/seller/basic-info/account")
                 .andExpect(jsonPath("$.withdrawal.lastRejection.requestId").value(requestId))
                 .andExpect(jsonPath("$.withdrawal.lastRejection.reasonCode").value("UNCLOSED_ORDERS"))
-                .andExpect(jsonPath("$.withdrawal.lastRejection.reasonLabel").value("미종결 주문 잔존"))
+                .andExpect(jsonPath("$.withdrawal.lastRejection.reasonLabel").value("남은 주문 있음"))
                 .andExpect(jsonPath("$.withdrawal.lastRejection.rejectedAt").exists());
     }
 

@@ -68,6 +68,10 @@ public enum NotificationType {
     /** 브랜드 — 공구 전용 링크 제안에서 연락처를 남기고 수락함(69 계획 3-9). */
     PROPOSAL_CONTACT_LEFT("연결·소통", false),
     OPERATOR_CHANNEL_REPLY("연결·소통", false),
+    /** 브랜드 — 소비자 문의 확인 요청(68 계획 AK-44). 「운영팀이 답변했어요」 대신 이 알림만 간다. */
+    CONSUMER_INQUIRY_CHECK("연결·소통", false),
+    /** 브랜드 · 인플루언서 — 운영팀 공지(68 계획 AK-48 ②). 제목은 운영팀이 쓴 그대로 · 이메일 없음. */
+    OPERATOR_BROADCAST("연결·소통", false),
 
     CONTRACT_REVIEW_PASSED("계약", false),
     CONTRACT_REVIEW_REJECTED("계약", false),

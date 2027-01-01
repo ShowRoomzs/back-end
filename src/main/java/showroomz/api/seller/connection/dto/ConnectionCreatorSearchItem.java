@@ -38,7 +38,7 @@ public class ConnectionCreatorSearchItem {
     @Schema(description = "요청 중(REQUESTED)일 때 보낸 시각 — 「12.14에 보냈어요」. 그 외에는 null", nullable = true)
     private final LocalDateTime requestedAt;
 
-    @Schema(description = "연결됨(CONNECTED)일 때 대화방 id — [대화방 열기]. 그 외에는 null", example = "301", nullable = true)
+    @Schema(description = "연결됨(CONNECTED)일 때 스레드 id — [스레드 열기]. 그 외에는 null", example = "301", nullable = true)
     private final Long threadId;
 
     @Schema(description = "connectable=false 의 이유 코드 — UNAVAILABLE(상대 계정 사정). 요청 가능하면 null", nullable = true)

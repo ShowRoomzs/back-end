@@ -150,15 +150,15 @@ public interface OrderControllerDocs {
                     "**항목 행은 서버가 그릴 것을 전부 내린다** — 앱이 상태→색·버튼 매핑을 들지 않는다.\n" +
                     "- `status` · `statusLabel` · `statusTone`(`ACTIVE` 로즈 / `MUTED` 회색) · `dimmed`(취소 행 탈색)\n" +
                     "- `statusSub`: 상태 보조 문구 완성 문자열(「09.15 발송 예정」 「09.17 도착 예정」 「09.23 구매확정 예정」 「브랜드 확인 중」 「환불 처리 중」 「완료」). " +
-                    "다른 형식이 필요하면 `dates` 의 원시 시각을 쓴다. **배송중**은 집화 후에만 「도착 예정」(집화일 + 3배송일 · 일요일·공휴일 제외 · " +
-                    "택배사별 실제 소요일로 보정)이 붙고, 집화 전이거나 예정일이 지났으면 `statusSub` 가 null 이다 — 「배송중」만 그린다\n" +
+                    "다른 형식이 필요하면 `dates` 의 원시 시각을 쓴다. **배송중**은 택배 수거 후에만 「도착 예정」(택배 수거일 + 3배송일 · 일요일·공휴일 제외 · " +
+                    "택배사별 실제 소요일로 보정)이 붙고, 택배 수거 전이거나 예정일이 지났으면 `statusSub` 가 null 이다 — 「배송중」만 그린다\n" +
                     "- `amountLabel`: 「24,900원」, 결제 후 취소 항목은 「환불 24,900원」\n" +
                     "- `cancelRejection`: 취소 요청이 반려된 항목의 회색 줄(「취소 요청 반려 · 사유 보기」) — 구매확정되면 사라진다\n" +
                     "- `cancelRequestId`: `CANCEL_REQUESTED` 일 때 검토 중인 요청\n" +
                     "- `actions[]`: **내려온 버튼만 그린다.** 지금은 `CANCEL`(주문 취소 — 주문 전체가 준비 시작 전일 때만) 하나다. " +
                     "취소 요청·배송 조회·반품/교환·취소 상세는 해당 API 가 배포될 때 함께 내려간다\n" +
                     "- `claim` · `claimRejection` · `returnedQuantity`: 반품·교환 모듈 배포 전에는 null · null · 0\n\n" +
-                    "**status 값:** `PAID`(결제완료) · `PREPARING`(상품준비중) · `SHIPPING`(배송중) · `RETURNING`(반송중) · `DELIVERED`(배송완료) · " +
+                    "**status 값:** `PAID`(결제완료) · `PREPARING`(상품준비중) · `SHIPPING`(배송중) · `RETURNING`(반송 중) · `DELIVERED`(배송완료) · " +
                     "`CONFIRMED`(구매확정) · `CANCEL_REQUESTED`(취소 요청중) · `CANCELLED`(취소) — " +
                     "`RETURN_IN_PROGRESS` · `EXCHANGE_IN_PROGRESS` · `RETURNED` 는 반품·교환 모듈과 함께 나온다.\n\n" +
                     "**페이지:** `page` 1부터 · `size` 1~50(밖이면 400). 필터는 없다. 빈 상태는 `content: []`.\n\n" +
@@ -224,7 +224,7 @@ public interface OrderControllerDocs {
                     "**`state`**\n" +
                     "- `NOT_SHIPPED`: 송장 없음(결제완료 · 상품준비중) — `stageIndex = -1` · `carrier` · `trackingNumber` null · " +
                     "`shipDueAt` · `groupBuyEndAt` 을 내린다\n" +
-                    "- `IN_TRANSIT`: 송장 있음 · 미완료 — `headline.date` 는 도착 예정일(집화 전·예정일 경과면 null), " +
+                    "- `IN_TRANSIT`: 송장 있음 · 미완료 — `headline.date` 는 도착 예정일(택배 수거 전·예정일 경과면 null), " +
                     "`stageIndex` 는 이력 0건이면 0, 있으면 1\n" +
                     "- `DELIVERED`: 배송완료 — `headline.date` 는 배송완료일 · `stageIndex = 2`\n\n" +
                     "**`scans[]`** 는 최신순 전체다 — 접기(최근 N건)는 앱이 한다. 위치·문구는 택배사 원문 그대로다.\n\n" +
@@ -245,10 +245,10 @@ public interface OrderControllerDocs {
             @Parameter(description = "주문 항목 ID", example = "1501") @PathVariable("orderProductId") Long orderProductId);
 
     @Operation(
-            summary = "추적 정지 · 소비자 선택 조회 (C10-2 1d · 1021 기-15)",
-            description = "배송 추적이 멈춘 하위주문의 선택 상태. 추적 정지 판정 + N일(`delivery.tracker.consumer-choice-days` · 잠정 7)에 " +
+            summary = "배송 조회 멈춤 · 소비자 선택 조회 (C10-2 1d · 1021 기-15)",
+            description = "배송 추적이 멈춘 하위주문의 선택 상태. 배송 조회 멈춤 판정 + N일(`delivery.tracker.consumer-choice-days` · 잠정 7)에 " +
                     "재발송 · 환불 선택이 열린다. 배송 조회 응답의 `stall` 과 같은 값이다.\n\n" +
-                    "**`state`** — `NONE`(추적 정지 아님) · `WAITING`(개방 전 · `daysUntilOpen`) · `OPEN`(선택 가능) · `CHOSEN`(선택함)\n\n" +
+                    "**`state`** — `NONE`(배송 조회 멈춤 아님) · `WAITING`(개방 전 · `daysUntilOpen`) · `OPEN`(선택 가능) · `CHOSEN`(선택함)\n\n" +
                     "**권한:** USER (본인 주문만)"
     )
     @ApiResponses({
@@ -262,7 +262,7 @@ public interface OrderControllerDocs {
             @Parameter(description = "송장 ID — 상품이 여러 송장으로 나뉜 주문. 비우면 선택이 걸린 송장", example = "88") Long shipmentId);
 
     @Operation(
-            summary = "추적 정지 · 소비자 선택 (C10-2 1d · 1021 기-15)",
+            summary = "배송 조회 멈춤 · 소비자 선택 (C10-2 1d · 1021 기-15)",
             description = "재발송(`RESHIP`) · 환불(`REFUND`) 중 하나를 고른다. **한 번만** — 바꿀 수 없다. 처리는 브랜드가 한다" +
                     "(재발송 = 새 송장 · 환불 = 하위주문 취소 + 항목 · 배송비 PG 환불). 브랜드에 알림이 간다.\n\n" +
                     "상품이 여러 송장으로 나뉜 주문은 **송장마다** 고른다 — `shipmentId` 를 함께 보낸다(배송 조회 `stall.shipmentId`). 환불은 그 송장의 상품만이다.\n\n" +
@@ -274,7 +274,7 @@ public interface OrderControllerDocs {
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))),
             @ApiResponse(responseCode = "404", description = "ORDER_GROUP_NOT_FOUND — 없는 하위주문 · 남의 주문",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))),
-            @ApiResponse(responseCode = "409", description = "ORDER_STALL_CHOICE_NOT_OPEN — 추적 정지가 아니거나 개방 전 · "
+            @ApiResponse(responseCode = "409", description = "ORDER_STALL_CHOICE_NOT_OPEN — 배송 조회 멈춤이 아니거나 개방 전 · "
                     + "ORDER_STALL_CHOICE_ALREADY_MADE — 이미 선택함",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class)))
     })
@@ -288,7 +288,7 @@ public interface OrderControllerDocs {
             description = "주문의 배송지를 내 배송지 중 하나로 바꾼다. 주문은 배송지를 참조하지 않고 값을 복사해 든다 — " +
                     "바꾼 뒤 그 배송지를 수정·삭제해도 주문은 그대로다. 배송 요청사항도 고른 배송지의 것으로 바뀐다.\n\n" +
                     "**조건:** 결제된 주문이고 **취소되지 않은 하위 주문이 전부 결제완료(준비 시작 전)** 일 때만. " +
-                    "브랜드가 하나라도 상품 준비를 시작했으면(발주서를 내려받은 것 포함) 409 `ORDER_ADDRESS_NOT_CHANGEABLE`. " +
+                    "브랜드가 하나라도 상품 준비를 시작했으면(발주서를 다운로드한 것 포함) 409 `ORDER_ADDRESS_NOT_CHANGEABLE`. " +
                     "버튼은 주문 상세의 `addressChangeable` 이 true 일 때만 그린다.\n\n" +
                     "새 주소는 `POST /v1/user/delivery-addresses` 로 먼저 만들고 응답의 `id` 를 넘긴다. " +
                     "배송비는 다시 계산하지 않는다.\n\n" +
@@ -375,7 +375,7 @@ public interface OrderControllerDocs {
                     - **요청 단위다** — 그 요청에 담긴 항목이 함께 결제완료(상품준비중)로 돌아간다
                     - 발송 보류가 풀린다 — 브랜드가 다시 송장을 등록할 수 있다
                     - 철회 뒤 다시 요청할 수 있다(검토 중 요청이 없으면 낼 수 있다는 조건 그대로)
-                    - 브랜드 승인 · 거부 · 운영자 승인과 동시에 들어오면 한쪽만 성공한다 — 진 쪽은 409
+                    - 브랜드 승인 · 거절 · 운영자 승인과 동시에 들어오면 한쪽만 성공한다 — 진 쪽은 409
 
                     **권한:** USER (본인 주문만)
                     """)
@@ -384,7 +384,7 @@ public interface OrderControllerDocs {
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = UserCancelDto.WithdrawResponse.class))),
             @ApiResponse(responseCode = "404", description = "ORDER_NOT_FOUND — 남의 주문 · 다른 주문의 요청 · 없는 요청",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))),
-            @ApiResponse(responseCode = "409", description = "CANCEL_REQUEST_ALREADY_DECIDED — 이미 승인 · 거부 · 운영자 승인 · 철회됐다",
+            @ApiResponse(responseCode = "409", description = "CANCEL_REQUEST_ALREADY_DECIDED — 이미 승인 · 거절 · 운영자 승인 · 철회됐다",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class)))
     })
     ResponseEntity<UserCancelDto.WithdrawResponse> withdrawCancelRequest(
@@ -398,7 +398,7 @@ public interface OrderControllerDocs {
                     주문 항목의 [취소 상세] — 그 항목이 어떤 경로로 취소됐는지에 따라 같은 화면이 다른 값을 그린다.
 
                     - `kind` — `REQUEST`(취소 요청) · `CONSUMER_CANCEL`(준비 시작 전 직접 취소) · `SELLER_CANCEL`(브랜드 판매 취소)
-                    - `phase` — `REVIEWING`(확인 중 · `respondDueAt` 까지 확인하지 않으면 자동 취소) · `CANCELLED` · `REJECTED`(거부 — 상품 발송)
+                    - `phase` — `REVIEWING`(확인 중 · `respondDueAt` 까지 확인하지 않으면 자동 취소) · `CANCELLED` · `REJECTED`(거절 — 상품 발송)
                     - `phaseLabel` — 시안 문구 그대로: 「취소 요청 · 브랜드 확인 중」 · 「취소 반려」 · 「취소 완료」 · 「판매 취소」
                     - `withdrawable` — 확인 중인 취소 요청만 true. [취소 요청 철회] → `POST /{orderId}/cancel-requests/{cancelRequestId}/withdraw`
                     - `notices` — 상단 안내 문구(서버 문장 그대로). 확인 중이면 자동 취소(+ 철회 가능) · 발송 보류 안내 두 줄

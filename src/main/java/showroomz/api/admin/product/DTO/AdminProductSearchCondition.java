@@ -22,7 +22,7 @@ public class AdminProductSearchCondition {
     private ProductDisplayStatus displayStatus;
 
     @Schema(
-            description = "공구 상태 필터 (PREPARING: 준비중, READY: 준비완료, IN_PROGRESS: 진행중, NOT_CONNECTED: 연결없음, 미입력 시 전체)",
+            description = "공구 상태 필터 (PREPARING: 준비 중, READY: 준비 완료, IN_PROGRESS: 판매 중, NOT_CONNECTED: 연결없음, 미입력 시 전체)",
             example = "PREPARING",
             allowableValues = {"PREPARING", "READY", "IN_PROGRESS", "NOT_CONNECTED"}
     )
@@ -35,7 +35,7 @@ public class AdminProductSearchCondition {
     private Long marketId;
 
     @Schema(
-            description = "정렬 (REVIEW_FIRST: 확인할 일 먼저 — 재검토 기한이 이른 순 → 미진열 → 진열(최근 등록순) → 삭제됨, CREATED_AT: 등록일순, MODIFIED_AT: 수정일순, STOCK_ASC: 재고 적은순, 미입력 시 CREATED_AT)",
+            description = "정렬 (REVIEW_FIRST: 처리할 일 먼저 — 재검토 기한이 이른 순 → 미진열 → 진열(최근 등록순) → 삭제됨, CREATED_AT: 등록일순, MODIFIED_AT: 수정일순, STOCK_ASC: 재고 적은순, 미입력 시 CREATED_AT)",
             example = "CREATED_AT",
             allowableValues = {"REVIEW_FIRST", "CREATED_AT", "MODIFIED_AT", "STOCK_ASC"}
     )

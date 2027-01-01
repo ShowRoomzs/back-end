@@ -296,7 +296,7 @@ public class CreatorApplicationService {
             } else if (statusHistory.getNewStatus() == CreatorApplicationStatus.REJECTED) {
                 history.add(ProcessingHistoryItem.builder()
                         .type("APPLICATION_REJECTED")
-                        .label("반려 처리")
+                        .label("반려")
                         .processedAt(statusHistory.getCreatedAt())
                         .processorEmail(statusHistory.getProcessorEmail())
                         .build());

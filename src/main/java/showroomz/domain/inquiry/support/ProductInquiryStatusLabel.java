@@ -16,6 +16,6 @@ public final class ProductInquiryStatusLabel {
         if (exposureStatus != null && exposureStatus != InquiryExposureStatus.NORMAL) {
             return exposureStatus.getDescription();
         }
-        return status == InquiryStatus.ANSWERED ? "답변완료" : "답변대기";
+        return status == InquiryStatus.ANSWERED ? "답변 완료" : "답변 대기";
     }
 }

@@ -145,7 +145,7 @@ class OrderShippingScenarioIntegrationTest extends OrderFlowTestSupport {
             sellerSummary().andExpect(jsonPath("$.actionBar.deliveryIssue").value(1));
             sellerOrders("tab=SHIPPING")
                     .andExpect(jsonPath("$.content[0].overlays.trackingAlert").value("PICKUP_UNCONFIRMED"))
-                    .andExpect(jsonPath("$.content[0].overlays.trackingAlertLabel").value("집화 확인 필요"));
+                    .andExpect(jsonPath("$.content[0].overlays.trackingAlertLabel").value("택배 수거 확인 필요"));
 
             // [D-06] 다른 주문의 송장을 붙여넣은 경우 — 수정하면 배지가 풀리고 판정값은 그대로다.
             LocalDateTime shippedAt = reloadGroup(group).getShippedAt();
@@ -173,8 +173,8 @@ class OrderShippingScenarioIntegrationTest extends OrderFlowTestSupport {
         }
 
         @Test
-        @Disabled("확인 대기 — §34-6 「발송기한 경과와 배송 이상은 별 축 · 한 행에 둘 다 뜰 수 있다(늦게 보낸 데다 픽업도 안 된 건)」와 "
-                + "현행 판정(발송기한 경과는 신규·상품준비중에서만 · 34 설계서 0-5)이 어긋난다. 기획 쪽으로 확정되면 판정을 "
+        @Disabled("확인 대기 — §34-6 「발송기한 지남과 배송 이상은 별 축 · 한 행에 둘 다 뜰 수 있다(늦게 보낸 데다 픽업도 안 된 건)」와 "
+                + "현행 판정(발송기한 지남은 신규·상품준비중에서만 · 34 설계서 0-5)이 어긋난다. 기획 쪽으로 확정되면 판정을 "
                 + "「발송됐으면 shipped_at > ship_due_at」으로 바꾸고 이 테스트를 켠다.")
         @DisplayName("[D-08] 늦게 발송했고 집화도 안 된 건 — 한 행에 「발송기한 경과」와 「집화 확인 필요」가 함께 뜬다")
         void lateShipmentShowsBothBadges() throws Exception {

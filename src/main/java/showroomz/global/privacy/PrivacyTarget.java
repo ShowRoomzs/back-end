@@ -9,5 +9,9 @@ public enum PrivacyTarget {
     /** 게시물 신고 목록 · 처리 — 신고자 이름(AF-42). */
     POST_REPORT,
     /** 계약서 글 · 생성본 — 당사자 연락처 · 주소가 나온다(68 계획 · AG-25). */
-    CONTRACT
+    CONTRACT,
+    /** 운영팀 채널 정보 — 담당자 이름 · 휴대폰(68 계획 · AJ-55). id 는 스레드. */
+    OPERATOR_CHANNEL,
+    /** 전체 메시지 상세 — 받은 곳의 담당자 이름 · 휴대폰(68 계획 · AJ-52). */
+    BROADCAST
 }

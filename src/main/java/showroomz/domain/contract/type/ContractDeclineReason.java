@@ -19,7 +19,7 @@ import lombok.RequiredArgsConstructor;
 @Getter
 @RequiredArgsConstructor
 public enum ContractDeclineReason {
-    CONDITION_RENEGOTIATION("조건 재협의 필요"),
+    CONDITION_RENEGOTIATION("조건 다시 협의"),
     SCHEDULE_MISMATCH("일정이 맞지 않음"),
     NOT_FIT_SHOWROOM("상품이 내 쇼룸과 맞지 않음"),
     CONTENT_BURDEN("콘텐츠 의무가 과함"),

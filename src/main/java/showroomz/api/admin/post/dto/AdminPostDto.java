@@ -62,14 +62,14 @@ public class AdminPostDto {
         private String comment;
     }
 
-    @Schema(description = "신고 종결 · 조치 취소 요청 — 메모는 선택")
+    @Schema(description = "신고 종료 · 조치 취소 요청 — 메모는 선택")
     @Getter
     @Setter
     @NoArgsConstructor
     @AllArgsConstructor
     public static class ActionNoteRequest {
 
-        @Schema(description = "운영 메모 — 신고 종결은 저장하지 않고, 조치 취소는 작성자 알림에 실린다", maxLength = 200,
+        @Schema(description = "운영 메모 — 신고 종료는 저장하지 않고, 조치 취소는 작성자 알림에 실린다", maxLength = 200,
                 example = "근거 규정 적용 오류 — 개인 사용감 표현으로 재검토")
         @Size(max = 200)
         private String note;
@@ -92,7 +92,7 @@ public class AdminPostDto {
         @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss'Z'")
         private LocalDateTime appealDeadline;
 
-        @Schema(description = "닫은 신고 수 — 신고 종결 · 노출 중지에만", example = "3")
+        @Schema(description = "닫은 신고 수 — 신고 종료 · 노출 중지에만", example = "3")
         private Integer closedReportCount;
     }
 
@@ -163,7 +163,7 @@ public class AdminPostDto {
         @Schema(description = "심사 의견 · 반려 사유")
         private String reviewComment;
 
-        @Schema(description = "원본 내려받기 유예 만료 — 반려된 건에만")
+        @Schema(description = "원본 다운로드 유예 만료 — 반려된 건에만")
         @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss'Z'")
         private LocalDateTime graceUntil;
     }

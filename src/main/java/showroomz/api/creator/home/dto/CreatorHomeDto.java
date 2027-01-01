@@ -56,7 +56,7 @@ public final class CreatorHomeDto {
                     + "GROUP_BUY_POST_WRITE · GROUP_BUY_POST_RESUBMIT · GROUP_BUY_POST_HIDDEN_FIX · PROPOSAL_RESPOND · CONNECTION_REQUESTS. "
                     + "SETTLEMENT_ADJUSTMENT_RESPOND — 내 차례인 열린 정산 조정마다 1장 · dueAt = 합의 기한 · target THREAD(threadId) · "
                     + "extra = adjustmentId · settlementId · groupBuyName · brandName · proposedAmount(최근 제안 금액) · originalAmount. "
-                    + "PROPOSAL_RESPOND(61 설계서 10-2) — 대화방으로 받은 기다리는 제안마다 1장 · dueAt = 회신 기한 · target THREAD(threadId) · "
+                    + "PROPOSAL_RESPOND(61 설계서 10-2) — 스레드로 받은 기다리는 제안마다 1장 · dueAt = 회신 기한 · target THREAD(threadId) · "
                     + "extra = proposalSendId · messageId(그 카드) · brandName · acceptBlocked(정지 중 수락만 막힘) · acceptBlockedMessage. "
                     + "CONNECTION_REQUESTS — extra = count · withProposalCount · earliestProposalDeadlineAt(제안서가 붙은 요청의 가장 이른 기한 · dueLabel 에도) · 정렬은 맨 아래 그대로",
                     example = "CONTRACT_SIGN")
@@ -81,7 +81,7 @@ public final class CreatorHomeDto {
 
     @Schema(name = "CreatorHomeTarget")
     public record Target(
-            @Schema(description = "SETTLEMENT · CONTRACT · GROUP_BUY · THREAD(정산 조정 · 제안 답하기 대화방) · CONNECTION_REQUESTS", example = "CONTRACT") String type,
+            @Schema(description = "SETTLEMENT · CONTRACT · GROUP_BUY · THREAD(정산 조정 · 제안 답하기 스레드) · CONNECTION_REQUESTS", example = "CONTRACT") String type,
             @Schema(nullable = true) Long id
     ) {
     }
@@ -97,7 +97,7 @@ public final class CreatorHomeDto {
             @Schema(example = "종료 후 주문이 모두 끝나면 정산이 생성돼요") String description,
             Target target,
             @Schema(description = "GROUP_BUY_OPEN(공구 오픈) · GROUP_BUY_END(공구 종료)", example = "GROUP_BUY_OPEN") String kind,
-            @Schema(description = "공구 상태 — 오픈 카드는 PREPARING(준비중) · READY(준비완료)", example = "READY")
+            @Schema(description = "공구 상태 — 오픈 카드는 PREPARING(준비 중) · READY(준비 완료)", example = "READY")
             GroupBuyStatus groupBuyStatus,
             @Schema(description = "공구 게시물 상태(공구 관리 · 파트너 홈과 같은 파생값) — 오픈 카드 문구의 재료: "
                     + "SCHEDULED 「게시물 승인 완료 · 오픈 대기」 · PENDING_APPROVAL 「운영자가 게시물을 검토하고 있어요」 · "

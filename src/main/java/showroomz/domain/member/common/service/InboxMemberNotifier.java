@@ -45,7 +45,7 @@ public class InboxMemberNotifier implements MemberNotifier {
         Channel channel = channel(type, memberId, true);
         publish(type, memberId, NotificationType.ACCOUNT_SUSPENDED,
                 type == MemberType.BRAND ? "계정 이용이 정지됐어요"
-                        : "계정 이용이 정지됐어요 · 사유: " + reasonLabel + " · 운영팀 채널에서 소명할 수 있어요",
+                        : "계정 이용이 정지됐어요 · 사유: " + reasonLabel + " · 운영팀 채널에서 이의 신청할 수 있어요",
                 type == MemberType.BRAND ? "사유와 해제 방법을 확인해 주세요" : null,
                 NotificationTargetType.THREAD, channel.threadId(), channel.cardId());
     }
@@ -55,7 +55,7 @@ public class InboxMemberNotifier implements MemberNotifier {
     public void released(MemberType type, Long memberId) {
         Channel channel = channel(type, memberId, false);
         publish(type, memberId, NotificationType.ACCOUNT_RELEASED,
-                type == MemberType.BRAND ? "계정 이용 정지가 풀렸어요" : "계정 이용 정지가 해제됐어요",
+                type == MemberType.BRAND ? "이용 정지가 풀렸어요" : "이용 정지가 해제됐어요",
                 type == MemberType.BRAND ? "이제 모든 기능을 쓸 수 있어요" : null,
                 NotificationTargetType.THREAD, channel.threadId(), channel.cardId());
     }

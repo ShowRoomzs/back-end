@@ -162,7 +162,7 @@ class MessageCardReaderTest {
         CardView view = reader.read(List.of(cancelCard(200L))).get(200L);
 
         assertThat(view.cardType()).isEqualTo(MessageCardType.CONTRACT_ADMIN_CANCELED);
-        assertThat(view.title()).isEqualTo("계약 직권 취소 처리됨");
+        assertThat(view.title()).isEqualTo("계약 취소 처리됨");
         assertThat(view.tone()).isEqualTo(MessageCardTone.NEUTRAL);
         assertThat(view.actionState()).isNull();
         assertThat(view.reasonLabel()).isEqualTo("공구 일정 변경 — 조건 재협의");

@@ -162,10 +162,10 @@ public final class AdminSettlementDto {
             CreatorBusinessType creatorBusinessType,
             LocalDateTime periodStartAt,
             LocalDateTime periodEndAt,
-            @Schema(description = "주문 종결 시각") LocalDateTime ordersClosedAt,
+            @Schema(description = "주문 완료 시각") LocalDateTime ordersClosedAt,
             @Schema(description = "정산 생성 시각") LocalDateTime createdAt,
             @Schema(description = "하위주문 수") long orderCount,
-            @Schema(description = "종결 하위주문 수 — 정산은 전부 종결된 뒤 생기므로 orderCount 와 같다") long closedCount) {
+            @Schema(description = "종료 하위주문 수 — 정산은 전부 종료된 뒤 생기므로 orderCount 와 같다") long closedCount) {
     }
 
     @Schema(name = "AdminSettlementStage", description = "단계 줄 — 생성 · 확인 → (조정) → 확정 → 지급")
@@ -219,7 +219,7 @@ public final class AdminSettlementDto {
             RateAmount rewardVat,
             ReshipFee reshipFee,
             long consumerDeliveryFee,
-            @Schema(description = "+ 반품 시 차감한 배송비 — 무료배송 주문의 최초 배송비 + 반품 배송비(고정 금액) · 소비자 귀책") SettlementPartyDto.AmountCount returnDeductionFee,
+            @Schema(description = "+ 반품 시 차감한 배송비 — 무료배송 주문의 최초 배송비 + 반품 배송비(고정 금액) · 소비자 책임") SettlementPartyDto.AmountCount returnDeductionFee,
             @Schema(description = "± 운임 정산(1021 기-93) — 부호 있음") FreightAdjustment freightAdjustment,
             long payoutBeforeClawback,
             long clawbackAmount,
@@ -270,10 +270,10 @@ public final class AdminSettlementDto {
                                   String productName, String reasonLabel, long brandAmount, long creatorAmount) {
     }
 
-    @Schema(name = "AdminSettlementAdjustment", description = "조정 내역 — 이슈 스레드 설계서 AdjustmentSummary + 제안별 미리보기")
+    @Schema(name = "AdminSettlementAdjustment", description = "조정 내역 — 이슈 설계서 AdjustmentSummary + 제안별 미리보기")
     public record Adjustment(
             Long adjustmentId,
-            @Schema(description = "20b 이슈 스레드 — 어드민 소통 스레드 이슈 탭으로 연다") Long threadId,
+            @Schema(description = "20b 이슈 — 어드민 스레드 이슈 탭으로 연다") Long threadId,
             @Schema(description = "OPEN · AGREED · EXPIRED · WITHDRAWN") String status,
             String statusLabel,
             @Schema(description = "SELLER · CREATOR") String requesterType,
@@ -464,7 +464,7 @@ public final class AdminSettlementDto {
             @Schema(nullable = true) LocalDateTime paidAt,
             @Schema(description = "지급 보류 사유(인플루언서 행) — 확정 전 · 보류 없음이면 []") List<BlockReason> blockReasons,
             @Schema(description = "지급 실패 행 — PAYOUT_FAILED 일 때 첫 실패 행", nullable = true) FailedPayout failedPayout,
-            @Schema(description = "계정 이용 정지로 지급이 보류된 수취자(통합 요청 C9) — BRAND · CREATOR. 둘 다면 브랜드. 정지 보류가 없으면 null",
+            @Schema(description = "이용 정지로 지급이 보류된 수취자(통합 요청 C9) — BRAND · CREATOR. 둘 다면 브랜드. 정지 보류가 없으면 null",
                     nullable = true, example = "BRAND") SettlementPayee suspensionPayee,
             @Schema(description = "그 정지의 사유 라벨 — 브랜드 상세 sanction.reasonLabel 과 같다", nullable = true, example = "정산 정보 불일치")
             String suspensionReasonLabel,

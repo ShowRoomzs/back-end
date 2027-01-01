@@ -340,4 +340,20 @@ public interface ContractRepository extends JpaRepository<Contract, Long>, Contr
             + "AND c.market.id = :marketId AND c.status = showroomz.domain.contract.type.ContractStatus.SIGNING ORDER BY c.id DESC")
     List<Long> findSigningIdsForPair(@org.springframework.data.repository.query.Param("creatorId") Long creatorId,
                                      @org.springframework.data.repository.query.Param("marketId") Long marketId);
+
+    /**
+     * 두 사람의 진행 중인 공구 이름(68 계획 AJ-56) — 체결 전 계약 · 끝나지 않은 공구 · 지급을 마치지 않은 정산. [marketId, creatorId, 공구 이름,
+     * 계약 id]. 넘긴 브랜드와 인플루언서의 모든 조합이 나오므로 부르는 쪽이 쌍으로 묶는다.
+     */
+    @Query("SELECT c.market.id, c.creator.id, c.title, c.id FROM Contract c WHERE c.market.id IN :marketIds AND c.creator.id IN :creatorIds "
+            + "AND c.deletedAt IS NULL AND (c.status IN (showroomz.domain.contract.type.ContractStatus.REVIEW_PENDING, "
+            + "  showroomz.domain.contract.type.ContractStatus.REVIEW_REJECTED, showroomz.domain.contract.type.ContractStatus.SIGNING, "
+            + "  showroomz.domain.contract.type.ContractStatus.CONCLUSION_PENDING) "
+            + "OR EXISTS (SELECT 1 FROM GroupBuy g WHERE g.contract = c AND g.status IN ("
+            + "  showroomz.domain.groupbuy.type.GroupBuyStatus.PREPARING, showroomz.domain.groupbuy.type.GroupBuyStatus.READY, "
+            + "  showroomz.domain.groupbuy.type.GroupBuyStatus.IN_PROGRESS, showroomz.domain.groupbuy.type.GroupBuyStatus.SUSPENSION_SCHEDULED)) "
+            + "OR EXISTS (SELECT 1 FROM Settlement s WHERE s.contract = c "
+            + "  AND s.status <> showroomz.domain.settlement.type.SettlementStatus.PAID))")
+    List<Object[]> findOngoingTitles(@Param("marketIds") java.util.Collection<Long> marketIds,
+                                     @Param("creatorIds") java.util.Collection<Long> creatorIds);
 }

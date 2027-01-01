@@ -92,19 +92,19 @@ public interface SettlementAdjustmentRepository extends JpaRepository<Settlement
     /**
      * 이슈 탭 목록(4-1) — 공구명 · 브랜드명 · 쇼룸명 부분 일치 · 마지막 메시지 최신순(메시지 없는 스레드는 맨 아래).
      */
-    @Query(value = "SELECT a FROM SettlementAdjustment a, MessageThread t, GroupBuy g JOIN g.contract c, "
+    @Query(value = "SELECT a FROM SettlementAdjustment a, GroupBuy g JOIN g.contract c, "
             + "Market m, Creator cr "
-            + "WHERE t.id = a.threadId AND g.id = a.groupBuyId AND m.id = a.marketId AND cr.id = a.creatorId "
+            + "WHERE g.id = a.groupBuyId AND m.id = a.marketId AND cr.id = a.creatorId "
             + "AND a.status IN :statuses "
             + "AND (:pattern IS NULL OR c.title LIKE :pattern OR m.marketName LIKE :pattern "
-            + "     OR cr.showroomName LIKE :pattern) "
-            + "ORDER BY CASE WHEN t.lastMessageAt IS NULL THEN 1 ELSE 0 END ASC, t.lastMessageAt DESC, a.id DESC",
+            + "     OR cr.showroomName LIKE :pattern OR a.settlementNumber LIKE :pattern) "
+            + "ORDER BY CASE WHEN a.closedAt IS NULL THEN 0 ELSE 1 END ASC, a.closedAt DESC, a.deadlineAt ASC, a.id DESC",
             countQuery = "SELECT COUNT(a) FROM SettlementAdjustment a, GroupBuy g JOIN g.contract c, "
                     + "Market m, Creator cr "
                     + "WHERE g.id = a.groupBuyId AND m.id = a.marketId AND cr.id = a.creatorId "
                     + "AND a.status IN :statuses "
                     + "AND (:pattern IS NULL OR c.title LIKE :pattern OR m.marketName LIKE :pattern "
-                    + "     OR cr.showroomName LIKE :pattern)")
+                    + "     OR cr.showroomName LIKE :pattern OR a.settlementNumber LIKE :pattern)")
     Page<SettlementAdjustment> searchForAdmin(@Param("statuses") Collection<AdjustmentStatus> statuses,
                                               @Param("pattern") String pattern, Pageable pageable);
 

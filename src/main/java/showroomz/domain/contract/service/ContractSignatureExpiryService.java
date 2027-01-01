@@ -44,7 +44,7 @@ public class ContractSignatureExpiryService {
         }
         c.expire(now, ContractActorType.SYSTEM);
         history.record(c, ContractEventType.EXPIRED, ContractActorType.SYSTEM, null, null,
-                "서명 기한 경과 · 불성립", now);
+                "서명 기한 지남 · 불성립", now);
         channelRequests.signingEnded(c.getId(), "계약이 만료됨", null, now);
         notifier.notifyBothParties(c, "EXPIRED");
         return true;

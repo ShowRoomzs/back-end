@@ -42,7 +42,7 @@ public class UserCancelService {
     static final String NOTICE_RESPOND_DUE = "브랜드가 2영업일(주말·공휴일 제외) 안에 확인하지 않으면 운영팀이 브랜드에 확인한 뒤 "
             + "취소해 드려요. 확인 전까지는 요청을 철회할 수 있어요";
     static final String NOTICE_SHIPMENT_HOLD = "취소 요청이 처리될 때까지 이 주문의 상품은 발송되지 않아요";
-    static final String NOTICE_REJECTED = "브랜드가 취소 요청을 거부해 상품이 발송돼요. 받은 뒤 반품을 신청할 수 있어요";
+    static final String NOTICE_REJECTED = "브랜드가 취소 요청을 거절해 상품이 발송돼요. 받은 뒤 반품을 신청할 수 있어요";
 
     private final OrderCancelRequestService cancelRequestService;
     private final OrderCancelRequestRepository cancelRequestRepository;

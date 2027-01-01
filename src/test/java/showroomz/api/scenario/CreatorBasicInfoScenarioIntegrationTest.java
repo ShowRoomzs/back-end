@@ -64,7 +64,7 @@ class CreatorBasicInfoScenarioIntegrationTest extends SettlementTestSupport {
 
         long secondRequest = requestWithdrawal("다른 채널 집중");
         adminPost("/v1/admin/creators/" + creator.getId() + "/withdrawal-requests/" + secondRequest + "/reject",
-                Map.of("reason", "DISPUTE_IN_PROGRESS", "note", "분쟁 종결 후 다시 신청해 주세요")).andExpect(status().isOk());
+                Map.of("reason", "DISPUTE_IN_PROGRESS", "note", "분쟁 종료 후 다시 신청해 주세요")).andExpect(status().isOk());
         account().andExpect(jsonPath("$.withdrawal.state").value("REJECTED"))
                 .andExpect(jsonPath("$.withdrawal.rejection.requestId").value(secondRequest))
                 .andExpect(jsonPath("$.withdrawal.satisfiedCount").value(3));

@@ -21,7 +21,7 @@ public record ReceivedConnectionRequestDetail(
         @Schema(nullable = true) String message,
         List<ConnectionRequestAttachmentItem> attachments,
         @Schema(description = "붙은 제안서 요약 — 없으면 null", nullable = true) Proposal proposal,
-        @Schema(description = "수락해 연결된 대화방 id", nullable = true) Long threadId,
+        @Schema(description = "수락해 연결된 스레드 id", nullable = true) Long threadId,
         Actions actions) {
 
     public record Brand(@Schema(example = "3") Long marketId, @Schema(example = "퓨어랩") String name, String logoUrl,

@@ -43,7 +43,7 @@ public class SellerInquiryDto {
     @Schema(description = "등록일 — 날짜 + 시:분까지 표기한다", example = "2026-08-11T09:12:00")
     private LocalDateTime createdAt;
 
-    @Schema(description = "답변일 — 미답변이면 null", example = "2026-08-11T14:20:00")
+    @Schema(description = "답변일 — 답변 대기이면 null", example = "2026-08-11T14:20:00")
     private LocalDateTime answeredAt;
 
     @Schema(description = "답변 축", example = "WAITING")
@@ -52,7 +52,7 @@ public class SellerInquiryDto {
     @Schema(description = "노출 축", example = "NORMAL")
     private InquiryExposureStatus exposureStatus;
 
-    @Schema(description = "두 축을 합친 표시 상태", example = "답변대기")
+    @Schema(description = "두 축을 합친 표시 상태", example = "답변 대기")
     private String statusLabel;
 
     @Schema(description = "답변 기한(68 계획 · AJ-30) — 문의한 날(삭제 요청이 반려됐으면 반려된 날) + 3영업일 23:59:59. 답변 대기가 아니거나 삭제 요청 검토 중이면 null", nullable = true)

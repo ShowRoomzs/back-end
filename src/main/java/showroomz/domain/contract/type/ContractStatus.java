@@ -23,7 +23,7 @@ public enum ContractStatus {
     DRAFT("작성중", ContractStatusTone.NEUTRAL, false),
     REVIEW_PENDING("검토 대기", ContractStatusTone.INFO, false),
     REVIEW_REJECTED("검토 반려", ContractStatusTone.WARNING, false),
-    SIGNING("서명 진행중", ContractStatusTone.INFO, false),
+    SIGNING("서명 대기", ContractStatusTone.INFO, false),
     CONCLUSION_PENDING("공구 생성 대기", ContractStatusTone.INFO, false),
     CONCLUDED("계약 성립", ContractStatusTone.SUCCESS, true),
     DECLINED("거절", ContractStatusTone.DANGER, true),

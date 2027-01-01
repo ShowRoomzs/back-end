@@ -6,9 +6,9 @@ import lombok.Getter;
 @Getter
 @AllArgsConstructor
 public enum ProductGroupBuyStatus {
-    PREPARING("준비중"),
-    READY("준비완료"),
-    IN_PROGRESS("진행중"),
+    PREPARING("준비 중"),
+    READY("준비 완료"),
+    IN_PROGRESS("판매 중"),
     NOT_CONNECTED("연결없음");
 
     private final String description;

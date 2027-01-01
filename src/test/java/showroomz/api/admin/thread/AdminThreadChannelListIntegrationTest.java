@@ -399,7 +399,7 @@ class AdminThreadChannelListIntegrationTest extends AdminThreadTestSupport {
                 .andExpect(jsonPath("$.content[0].awaitingRequest.label").value("서명 안내 다시 받기 요청"))
                 .andExpect(jsonPath("$.content[0].appealUnconfirmed").value(false));
 
-        sellerSend(brandChannel, "재발송 요청 드린 계약 건 소명 자료입니다.").andExpect(status().isCreated());
+        sellerSend(brandChannel, "재발송 요청 드린 계약 건 이의 신청 자료입니다.").andExpect(status().isCreated());
         backdateLastMessage(brandChannel, now.minusDays(3));
         channels("BRAND")
                 .andExpect(jsonPath("$.content[*].name").value(contains("글로우랩", "무드코스메틱")))

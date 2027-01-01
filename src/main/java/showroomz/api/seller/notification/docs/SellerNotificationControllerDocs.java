@@ -21,7 +21,7 @@ public interface SellerNotificationControllerDocs {
 
                     - 줄 머리 `actorLabel`(운영팀 · 인플루언서 쇼룸명 · 시스템) · 안 읽은 줄은 `read=false`(연한 인디고 면 + 점)
                     - 누르면 `POST /{id}/read` 후 `target` 의 **상세**로 이동하고 드롭다운을 닫는다(목록이 아니다 · 지금 상태의 상세)
-                    - 정지 · 직권 중단 사전통지는 운영팀 채널 카드로 간다(`target.type = THREAD`, `target.sub` = 카드 message id)
+                    - 정지 · 운영팀 중단 예고는 운영팀 채널 카드로 간다(`target.type = THREAD`, `target.sub` = 카드 message id)
 
                     **권한:** SELLER""")
     @ApiResponses({@ApiResponse(responseCode = "200", description = "조회 성공"),

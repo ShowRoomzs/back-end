@@ -49,7 +49,7 @@ public interface SellerContractControllerDocs {
 
                     **권한:** SELLER
 
-                    - `tab`: `ALL`(기본) · `DRAFT` · `REVIEW`(검토 대기+반려) · `SIGNING`(서명 진행중+공구 생성 대기) · `CONCLUDED` · `CLOSED`(거절+만료+취소).
+                    - `tab`: `ALL`(기본) · `DRAFT` · `REVIEW`(검토 대기+반려) · `SIGNING`(서명 대기+공구 생성 대기) · `CONCLUDED` · `CLOSED`(거절+만료+취소).
                       탭은 필터일 뿐이며 응답의 `status`는 항상 9종 중 하나로 내려간다.
                     - `page`는 1부터 시작하고 `size` 기본값은 20이다. 응답은 `content`와 `pageInfo`를 갖는다.
                     - `entryMode`로 행 클릭 시 진입 모드(EDIT/VIEW)를 서버가 판정해 내려준다. FE가 상태표를 다시 들 필요가 없다.
@@ -207,7 +207,7 @@ public interface SellerContractControllerDocs {
                     - `signature.asOf` — 서명 값은 어드민이 모두싸인에서 손으로 옮겨 적은 것이므로 「언제 기준」인지를 함께 내린다.
                     - `settlement.pgFeeRate` — 자문 회신 전이라 **항상 null**이다. 0으로 내리면 화면이 「0%」로 읽어
                       수수료가 없다는 뜻이 되어버린다.
-                    - `fixedFee.obligationAlive` — 종결 3종이면 false. 화면이 「지급 의무 소멸」로 바뀌는 근거다.
+                    - `fixedFee.obligationAlive` — 종료 3종이면 false. 화면이 「지급 의무 소멸」로 바뀌는 근거다.
                     - `version` — 임시저장(PUT)에 그대로 되돌려 보낸다.
                     """)
     @ApiResponses({
@@ -239,11 +239,11 @@ public interface SellerContractControllerDocs {
 
                     | 상태 | 받을 수 있는 문서 |
                     |---|---|
-                    | `REVIEW_PENDING` · `SIGNING` · `CONCLUSION_PENDING` | `GENERATED_DRAFT` 계약서 생성본 — 운영자가 내려받는 것과 같은 파일 |
+                    | `REVIEW_PENDING` · `SIGNING` · `CONCLUSION_PENDING` | `GENERATED_DRAFT` 계약서 생성본 — 운영자가 다운로드하는 것과 같은 파일 |
                     | `CONCLUDED` | `SIGNED_PDF` 서명 완료 계약서 · `AUDIT_TRAIL` 감사 추적 인증서 |
                     | 그 외 | 없음 |
 
-                    생성본은 검토 요청 시점에 만들어진다. 그때 생성이 실패했으면(인프라 장애) 운영자가 처음 내려받을 때
+                    생성본은 검토 요청 시점에 만들어진다. 그때 생성이 실패했으면(인프라 장애) 운영자가 처음 다운로드할 때
                     만들어지고, 그 전이면 404다.
                     요청 취소 후 재제출한 경우 이전 제출본의 생성본은 내려가지 않는다.
 
@@ -277,7 +277,7 @@ public interface SellerContractControllerDocs {
                     **권한:** SELLER
 
                     스레드 경유 진입이면 `creatorId`를 함께 보낸다 — 상대가 **고정**되고 이후 PUT에서
-                    상대 변경이 거부된다(§25-5-1 "자동 지정 · 변경 불가").
+                    상대 변경이 거절된다(§25-5-1 "자동 지정 · 변경 불가").
 
                     계약번호는 여기서 부여하지 않는다. 초안마다 번호를 태우면 **버려진 초안이 번호를 먹어**
                     일련번호에 구멍이 생긴다 — 번호는 검토 요청 시점에 붙는다(설계서 1-7).
@@ -433,7 +433,7 @@ public interface SellerContractControllerDocs {
                     - **계약서 생성본(제출본 PDF)**은 커밋 이후 서버가 백그라운드에서 만든다(10초 안팎).
                       그래서 이 응답의 `documents`에는 `GENERATED_DRAFT`가 **아직 없다** — 상세를 다시 조회하면 실린다.
                       생성이 실패해도 요청은 성공한다 — 실패 원인은 입력이 아니라 인프라다.
-                      그 경우 생성본은 운영자가 처음 내려받을 때 만들어진다.
+                      그 경우 생성본은 운영자가 처음 다운로드할 때 만들어진다.
                     """)
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "검토 대기로 변경된 계약 상세. 제출본 PDF는 비동기 생성",
@@ -470,10 +470,10 @@ public interface SellerContractControllerDocs {
 
                     **권한:** SELLER · **허용 상태:** `REVIEW_PENDING` **만**
 
-                    **종결이 아니다.** 사유를 받지 않고 상대에게 통지하지 않는다 — 상대에게는 아직 아무것도 가지 않았다.
+                    **종료가 아니다.** 사유를 받지 않고 상대에게 통지하지 않는다 — 상대에게는 아직 아무것도 가지 않았다.
                     어드민에는 통지한다(이미 검토를 시작했을 수 있다).
 
-                    브랜드에게 **계약 취소(종결)는 없다** — 발송 전의 되돌림은 이 API뿐이고,
+                    브랜드에게 **계약 취소(종료)는 없다** — 발송 전의 되돌림은 이 API뿐이고,
                     서명 요청이 나간 뒤의 취소는 운영자만 한다(어드민 `/cancel`). 서명 요청이 나간 뒤로는 이 API가 409다.
 
                     계약번호는 반납하지 않는다 — 이미 어드민 큐·통지에 나간 번호를 재사용하면
@@ -507,7 +507,7 @@ public interface SellerContractControllerDocs {
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "요청 접수 또는 기존 미처리 요청 반환",
                     content = @Content(schema = @Schema(implementation = ContractResendRequestResponse.class))),
-            @ApiResponse(responseCode = "409", description = "서명 진행중이 아님",
+            @ApiResponse(responseCode = "409", description = "서명 대기가 아님",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     ResponseEntity<ContractResendRequestResponse> requestResend(
@@ -517,7 +517,7 @@ public interface SellerContractControllerDocs {
             summary = "이 조건으로 새 계약 작성 (재작성)",
             description = """
                     같은 조건의 **새 초안**을 만든다(§26-5). 복사가 아니라 새 행 생성이라
-                    원 계약은 그대로 종결 상태로 남는다.
+                    원 계약은 그대로 종료 상태로 남는다.
 
                     **권한:** SELLER · **허용 상태:** `CONCLUDED`·`DECLINED`·`EXPIRED`·`CANCELED`
 
@@ -555,13 +555,13 @@ public interface SellerContractControllerDocs {
             @Parameter(description = "복사할 원본 계약 ID", example = "128") @PathVariable Long contractId);
 
     @Operation(summary = "해지 요청(B5 · C9)", description = """
-            1021 결정 노트 기-05 【잠정】 — 계약 성립 뒤(공구 생성 대기 · 체결완료) **공구가 오픈되기 전**에만 해지를 요청합니다.
+            1021 결정 노트 기-05 【잠정】 — 계약 성립 뒤(공구 생성 대기 · 계약 성립) **공구가 오픈되기 전**에만 해지를 요청합니다.
 
-            - 요청만으로 계약은 바뀌지 않습니다(체결완료 유지). 운영자가 상대 의사를 운영팀 채널에서 확인해 해지 처리하면 종결됩니다
+            - 요청만으로 계약은 바뀌지 않습니다(계약 성립 유지). 운영자가 상대 의사를 운영팀 채널에서 확인해 해지 처리하면 종료됩니다
             - 인플루언서 운영팀 채널에 「계약 해지 동의 확인」 카드가 붙습니다(메모가 그대로 보입니다)
             - 공구가 오픈되면 요청은 닫힙니다 — 그 뒤는 공구 관리의 중단 요청입니다
             - 사유는 공구 중단 요청과 같은 4종 · ETC 면 memo 필수
-            - 계정 이용 정지 중에도 요청할 수 있습니다""")
+            - 이용 정지 중에도 요청할 수 있습니다""")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "요청 완료 — 상세(terminationRequest.status = PENDING)",
                     content = @Content(schema = @Schema(implementation = ContractDetailResponse.class))),
@@ -585,7 +585,7 @@ public interface SellerContractControllerDocs {
             @Parameter(description = "계약 ID", example = "128") @PathVariable Long contractId);
 
     @Operation(summary = "초안 승인 기록 추가", description = """
-            1021 결정 노트 기-30 — 인플루언서 콘텐츠 초안을 브랜드가 승인한 사실을 기록합니다(체결완료 상세의 「초안 승인 기록」 카드).
+            1021 결정 노트 기-30 — 인플루언서 콘텐츠 초안을 브랜드가 승인한 사실을 기록합니다(계약 성립 상세의 「초안 승인 기록」 카드).
             기록 전용입니다 — 계약 · 공구 상태를 바꾸지 않습니다. 계약 성립(양측 서명 완료) 이후에만.
 
             **사전 검수 회신(B-13 · 계약서 제8조)** — `submissionId` 를 넣으면 그 초안 제출(`draftSubmissions[]`)이 「승인」으로 닫힙니다.

@@ -30,7 +30,7 @@ public enum ThreadEventCode {
     POST_REJECTED("E9", MessageRefType.GROUP_BUY, ParticipantType.CREATOR, "%s 게시물이 운영팀 검토에서 반려되었어요"),
     SETTLEMENT_CREATED("E10", MessageRefType.SETTLEMENT, null, "%s 정산이 만들어졌어요 · %s까지 확인할 수 있어요"),
     /** 정산 조정 요청 — 할 일은 요청받은 쪽이라 발행할 때 정한다. */
-    ADJUSTMENT_REQUESTED("E11", MessageRefType.SETTLEMENT, null, "정산 조정 요청이 들어와 이슈 스레드가 열렸어요"),
+    ADJUSTMENT_REQUESTED("E11", MessageRefType.SETTLEMENT, null, "정산 조정 요청이 들어와 이슈가 열렸어요"),
     SETTLEMENT_CONFIRMED("E12", MessageRefType.SETTLEMENT, null, "%s 정산이 확정되었어요"),
     TAX_INVOICE_REQUESTED("E12", MessageRefType.SETTLEMENT, ParticipantType.CREATOR, "%s 세금계산서를 올려 주세요"),
     TAX_INVOICE_SUBMITTED("E13", MessageRefType.SETTLEMENT, null, "%s 세금계산서가 제출되었어요"),

@@ -80,7 +80,7 @@ public interface SellerPerformanceControllerDocs {
 
                     **권한:** SELLER
 
-                    평균은 공구 평균이 아니라 **합산 비율**(Σ분자 ÷ Σ분모)입니다 — 평균 전환율 = Σ구매확정 ÷ Σ방문 · 평균 ROAS = Σ확정 거래액 ÷ Σ총 집행비(집행비 0원 공구 제외).
+                    평균은 공구 평균이 아니라 **합산 비율**(Σ분자 ÷ Σ분모)입니다 — 평균 전환율 = Σ구매확정 ÷ Σ방문 · 평균 ROAS = Σ확정 거래액 ÷ Σ총 비용(집행비 0원 공구 제외).
                     평균 AOV = Σ확정 거래액 ÷ Σ확정 주문 · 평균 구매확정률 = Σ구매확정 ÷ Σ주문 · 평균 재구매율 = Σ재구매 ÷ Σ구매확정 소비자.
                     지급 완료에는 지급 실패 건도 포함됩니다.
 
@@ -108,7 +108,7 @@ public interface SellerPerformanceControllerDocs {
                     |---|---|
                     | `AGGREGATING`(D2) | `aggregating` 배너(미처리 반품 N건) · 판매 · 소비자 값 `PROJECTED` · 돈 값 `PENDING_SETTLEMENT` · `cost.editable = false` · `settlement = null` |
                     | `REVIEWING` · `PAYOUT_SCHEDULED` · `PAID`(D1) | 전부 `FINAL` |
-                    | `ADJUSTING`(D3) | 판매 · 유입 · 소비자는 `FINAL` · 리워드에 걸린 값(정산액 · ROAS · 획득 단가 · 수익 · 수익률 · 총 집행비)만 `NEGOTIATING` + `original` · `settlement.adjustment` 에 협의 이력 |
+                    | `ADJUSTING`(D3) | 판매 · 유입 · 소비자는 `FINAL` · 리워드에 걸린 값(정산액 · ROAS · 획득 단가 · 수익 · 수익률 · 총 비용)만 `NEGOTIATING` + `original` · `settlement.adjustment` 에 협의 이력 |
                     | `PAID` + 합의 반영(D4) | 배지는 D1 과 같다 · 리워드에 걸린 값이 `FINAL` + `original`(원래 값) |
                     | 원가 미입력(D1-C) | `cost.items[].unitCost = null` · `totalCost · profit · profitRate` 의 `value = null` + basis 「개당 원가를 입력하면 수익이 계산됩니다」 |
 
@@ -118,7 +118,7 @@ public interface SellerPerformanceControllerDocs {
                     - 재구매는 **이 브랜드**의 이전 공구 기준입니다(스튜디오 성과는 같은 인플루언서 기준이라 같은 공구라도 값이 다를 수 있다).
 
                     정산 연결 `settlement.breakdown` 은 정산 관리(13) 분해 그대로입니다 — 이 화면은 돈을 계산하지 않습니다.
-                    응답 버튼(동의 · 제안 · 반대)은 없습니다 — 조정 협의 응답은 이슈 스레드(`settlement.adjustment.threadId`)에서만 합니다.
+                    응답 버튼(동의 · 제안 · 반대)은 없습니다 — 조정 협의 응답은 이슈(`settlement.adjustment.threadId`)에서만 합니다.
                     원가(`cost`)는 이 응답에만 있고 인플루언서 · 운영자 API 에는 없습니다.
 
                     **콘텐츠 성과 · 옵션별(1220 · AD)** — `daily.days[]` 는 공구 기간 하루 1줄(KST · 숫자 0 인 날 포함)이고 `hours` 24칸이 시간대 그래프입니다.

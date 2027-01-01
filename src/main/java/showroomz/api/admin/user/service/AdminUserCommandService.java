@@ -29,7 +29,7 @@ public class AdminUserCommandService {
     private static final int HISTORY_LIMIT = 5;
 
     private final UserSanctionService sanctionService;
-    static final String RELEASE_ANSWER = "보내 주신 소명을 확인해 계정 이용 정지를 해제했어요. 지금부터 다시 이용하실 수 있어요.";
+    static final String RELEASE_ANSWER = "보내 주신 이의 신청을 확인해 이용 정지를 해제했어요. 지금부터 다시 이용하실 수 있어요.";
 
     private final UserRepository userRepository;
     private final showroomz.domain.inquiry.repository.OneToOneInquiryRepository inquiryRepository;

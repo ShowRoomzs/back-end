@@ -312,7 +312,7 @@ public class AdminContractCommandService {
         }
         if (type == ContractActorType.ADMIN) {
             if (request.requestChannel() != null || request.requestedAt() != null) {
-                invalidRequester("운영자 직권 취소에는 요청 경로·시각을 입력하지 않습니다.");
+                invalidRequester("운영자 취소에는 요청 경로·시각을 입력하지 않습니다.");
             }
             return ContractCancelRequester.byAdmin();
         }

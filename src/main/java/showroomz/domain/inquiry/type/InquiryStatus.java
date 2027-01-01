@@ -11,7 +11,7 @@ import lombok.Getter;
 public enum InquiryStatus {
 
     WAITING("접수"),
-    ANSWERED("답변완료");
+    ANSWERED("답변 완료");
 
     private final String description;
 }

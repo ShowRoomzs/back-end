@@ -8,7 +8,7 @@ import showroomz.domain.proposal.type.ProposalSendStatus;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
-@Schema(description = "대화방 제안 패널 한 줄(04 A13 · 스튜디오 S15) — 이 상대와 주고받은 제안(최신 순)")
+@Schema(description = "스레드 제안 패널 한 줄(04 A13 · 스튜디오 S15) — 이 상대와 주고받은 제안(최신 순)")
 public record ProposalSendSummaryItem(
         @Schema(example = "88") Long sendId,
         @Schema(example = "12") Long proposalId,

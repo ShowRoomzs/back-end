@@ -82,7 +82,7 @@ public final class SellerPerformanceDto {
             @Schema(description = "쇼룸 방문 누적(명) — 공구별 고유 방문의 합") PerformanceFigure<Long> visitors,
             @Schema(description = "평균 객단가(원) = Σ확정 거래액 ÷ Σ확정 주문") PerformanceFigure<Long> avgAov,
             @Schema(description = "평균 전환율(%) = Σ구매확정 ÷ Σ쇼룸 방문") PerformanceFigure<BigDecimal> avgConversionRate,
-            @Schema(description = "평균 ROAS(% 정수) = Σ확정 거래액 ÷ Σ총 집행비 — 총 집행비 0원 공구는 분자 · 분모 모두 제외") PerformanceFigure<Long> avgRoas,
+            @Schema(description = "평균 ROAS(% 정수) = Σ확정 거래액 ÷ Σ총 비용 — 총 비용 0원 공구는 분자 · 분모 모두 제외") PerformanceFigure<Long> avgRoas,
             @Schema(description = "성비") GenderRatio genderRatio,
             @Schema(description = "평균 구매확정률(%) = Σ구매확정 ÷ Σ주문") PerformanceFigure<BigDecimal> avgConfirmRate,
             @Schema(description = "평균 재구매율(%) = Σ재구매 소비자 ÷ Σ구매확정 소비자") PerformanceFigure<BigDecimal> avgRepurchaseRate,
@@ -140,7 +140,7 @@ public final class SellerPerformanceDto {
             @Schema(description = "⑤ 원가 · 수익 — 브랜드 전용") Cost cost,
             @Schema(description = "⑥ 정산 연결 — 집계 중이면 null", nullable = true) SettlementLink settlement,
             @Schema(description = "콘텐츠 성과 — 날짜별 · 시간대별 조회와 주문") PerformanceDailyDto.Daily daily,
-            @Schema(description = "주문이 전부 종결된 시각 — 집계 중이면 null", example = "2026-10-01T02:00:00Z", nullable = true) LocalDateTime ordersClosedAt,
+            @Schema(description = "주문이 전부 종료된 시각 — 집계 중이면 null", example = "2026-10-01T02:00:00Z", nullable = true) LocalDateTime ordersClosedAt,
             @Schema(description = "정산 확정 시각 — 확정 전이면 null", example = "2026-10-06T14:59:59Z", nullable = true) LocalDateTime settlementConfirmedAt,
             @Schema(description = "[성과 보고서 다운로드]") Report report
     ) {
@@ -153,18 +153,18 @@ public final class SellerPerformanceDto {
                     example = "false") boolean profitabilityAvailable) {
     }
 
-    @Schema(name = "SellerPerformanceAggregating", description = "D2 배너 — 「미처리 반품 N건이 남아 있습니다」. 미종결 0 이면 배너 없이 「예정」만")
+    @Schema(name = "SellerPerformanceAggregating", description = "D2 배너 — 「미처리 반품 N건이 남아 있습니다」. 미종료 0 이면 배너 없이 「예정」만")
     public record Aggregating(
-            @Schema(description = "종결되지 않은 하위주문(건)", example = "4") int unclosedCount,
+            @Schema(description = "종료되지 않은 하위주문(건)", example = "4") int unclosedCount,
             @Schema(description = "미처리 반품(건) — 결과가 나지 않은 반품 클레임 수", example = "3") long openReturnCount,
-            @Schema(description = "미종결 하위주문의 이행 단계별 건수") List<Stage> unclosedStages
+            @Schema(description = "미종료 하위주문의 이행 단계별 건수") List<Stage> unclosedStages
     ) {
     }
 
-    @Schema(name = "SellerPerformanceStage", description = "미종결 단계 한 줄")
+    @Schema(name = "SellerPerformanceStage", description = "미종료 단계 한 줄")
     public record Stage(
             @Schema(description = "하위주문 이행 상태 키", example = "RETURNING") String stage,
-            @Schema(description = "단계 라벨", example = "반송중") String label,
+            @Schema(description = "단계 라벨", example = "반송 중") String label,
             @Schema(description = "건수", example = "3") int count) {
     }
 
@@ -176,7 +176,7 @@ public final class SellerPerformanceDto {
             @Schema(description = "고정 지급비 문장", example = "고정 지급비 400,000원 · 지급 시점: 공구 게시물 등록 후 · 브랜드 직접 지급", nullable = true) String fixedFeeText,
             @Schema(description = "리워드율 표기 — 상품마다 같으면 「10%」 · 다르면 「상품별」", example = "10%", nullable = true) String rewardRateLabel,
             @Schema(description = "리워드(원) — 집계 중 PROJECTED(상품별 리워드율 × 확정 수량) · 조정 협의 NEGOTIATING · 합의 반영이면 original 에 원래 값") PerformanceFigure<Long> reward,
-            @Schema(description = "총 집행비(원) = 고정 지급비 + 리워드 · 리워드 부가세 제외") PerformanceFigure<Long> totalSpend,
+            @Schema(description = "총 비용(원) = 고정 지급비 + 리워드 · 리워드 부가세 제외") PerformanceFigure<Long> totalSpend,
             @Schema(description = "공구 기간(일 · 시작일 · 종료일 포함)", example = "8") int periodDays
     ) {
     }
@@ -190,7 +190,7 @@ public final class SellerPerformanceDto {
             @Schema(description = "확정 수량(개) — basis 「주문 수량 N개」") PerformanceFigure<Long> confirmedQuantity,
             @Schema(description = "주문 수량(개 · 보조줄)", example = "326") long orderedQuantity,
             @Schema(description = "객단가(원) = 확정 거래액 ÷ 구매확정 하위주문") PerformanceFigure<Long> aov,
-            @Schema(description = "ROAS(% 정수) = 확정 거래액 ÷ 총 집행비 — 총 집행비 0원이면 null") PerformanceFigure<Long> roas,
+            @Schema(description = "ROAS(% 정수) = 확정 거래액 ÷ 총 비용 — 총 비용 0원이면 null") PerformanceFigure<Long> roas,
             @Schema(description = "재구매율(%) = 이 브랜드 이전 공구 구매자 ÷ 구매확정 소비자") PerformanceFigure<BigDecimal> repurchaseRate
     ) {
     }
@@ -307,7 +307,7 @@ public final class SellerPerformanceDto {
             @Schema(description = "발송기한 준수율(%) = 기한 안 발송 ÷ 발송 · basis 「발송 N건 중」") PerformanceFigure<BigDecimal> shipOnTimeRate,
             @Schema(description = "평균 발송 소요(일 · 소수 1자리) — 결제완료 → 송장 등록 · 발송 0 이면 null") PerformanceFigure<BigDecimal> avgShipDays,
             @Schema(description = "배송 클레임률(%) = 반송 · 분실 건 ÷ 주문") PerformanceFigure<BigDecimal> claimRate,
-            @Schema(description = "문의 응답 평균(시간 · 소수 1자리) — 계약 상품의 상품 문의 · 기간 + 7일 · 미답변 제외") PerformanceFigure<BigDecimal> avgInquiryHours
+            @Schema(description = "문의 응답 평균(시간 · 소수 1자리) — 계약 상품의 상품 문의 · 기간 + 7일 · 답변 대기 제외") PerformanceFigure<BigDecimal> avgInquiryHours
     ) {
     }
 
@@ -315,7 +315,7 @@ public final class SellerPerformanceDto {
     public record Breakdown(
             @Schema(description = "총 건수(취소 + 반품 + 배송 예외)", example = "22") int totalCount,
             @Schema(description = "「거래액 차감 −N원 반영」 합(원)") PerformanceFigure<Long> deductionTotal,
-            @Schema(description = "취소 — 줄 키 AFTER_PAYMENT(결제 직후) · PREPARING(상품준비중) · SELLER_DIRECT(직권 취소) · OTHER(기타 · 있을 때만)") BreakdownGroup cancel,
+            @Schema(description = "취소 — 줄 키 AFTER_PAYMENT(결제 직후) · PREPARING(상품준비중) · SELLER_DIRECT(운영팀 취소) · OTHER(기타 · 있을 때만)") BreakdownGroup cancel,
             @Schema(description = "반품 — 줄 키 = 반품 사유(CHANGE_OF_MIND · ORDER_MISTAKE · SIZE_MISMATCH · DAMAGED_OR_DEFECTIVE · WRONG_OR_LATE_DELIVERY · OTHER). 부분 반품은 개수 · 금액에만 넣고 건수에는 넣지 않는다") BreakdownGroup returned,
             @Schema(description = "배송 예외 — 줄 키 RETURNED_TO_SENDER(반송) · LOST(분실) · OPERATOR_REFUND(운영자 사유 환불 · 있을 때만)") BreakdownGroup deliveryException,
             @Schema(description = "미처리 반품(건) — 집계 중일 때만", example = "3", nullable = true) Long pendingReturnCount
@@ -347,7 +347,7 @@ public final class SellerPerformanceDto {
             @Schema(description = "재구매 소비자(명) — 이 공구 시작 전 이 브랜드의 다른 공구에서 구매확정한 소비자") PerformanceFigure<Long> repurchaseBuyerCount,
             @Schema(description = "쇼룸 팔로워 구매 비중(%) — 결제 시각 팔로워 · 언제나 FINAL") PerformanceFigure<BigDecimal> followerShare,
             @Schema(description = "쇼룸 팔로워 구매 소비자(명)", example = "128") long followerBuyerCount,
-            @Schema(description = "신규 고객 획득 단가(원) = 총 집행비 ÷ 신규 소비자 — 신규 0 이면 null") PerformanceFigure<Long> acquisitionCost,
+            @Schema(description = "신규 고객 획득 단가(원) = 총 비용 ÷ 신규 소비자 — 신규 0 이면 null") PerformanceFigure<Long> acquisitionCost,
             @Schema(description = "성별 인원 · 비율") Gender gender,
             @Schema(description = "연령대 × 성별 — 10대 · 20대 · 30대 · 40대 · 50대+ 순 · 구간 5명 미만은 「기타」 합산(merged) · 미확인은 마지막 별도 행 · 0명 구간은 없다") List<AgeBand> ageBands
     ) {
@@ -409,7 +409,7 @@ public final class SellerPerformanceDto {
             @Schema(description = "정산 확인 기한 — 「확인 중 · {reviewDueAt}까지」", example = "2026-07-31T23:59:59") LocalDateTime reviewDueAt,
             @Schema(description = "지급 예정일", example = "2026-08-05", nullable = true) LocalDate payoutDueDate,
             @Schema(description = "지급 완료 시각", example = "2026-08-05T10:00:00", nullable = true) LocalDateTime paidAt,
-            @Schema(description = "조정 협의 · 합의 이력 — 응답 버튼 · 권한은 없다(이슈 스레드에서만) · [이슈 스레드 열기] = threadId", nullable = true)
+            @Schema(description = "조정 협의 · 합의 이력 — 응답 버튼 · 권한은 없다(이슈에서만) · [이슈 열기] = threadId", nullable = true)
             SettlementPartyDto.AdjustmentBlock adjustment
     ) {
     }

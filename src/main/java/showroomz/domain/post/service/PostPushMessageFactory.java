@@ -42,7 +42,7 @@ public class PostPushMessageFactory {
             case APPEAL_APPROVED -> creatorMessage(notificationLog, event,
                     "게시물이 다시 노출돼요", "이의 신청이 승인되었어요.");
             case APPEAL_REJECTED -> creatorMessage(notificationLog, event,
-                    "이의 신청이 반려되었어요", "원본을 내려받을 수 있는 기간을 확인해 주세요.");
+                    "이의 신청이 반려되었어요", "원본을 다운로드할 수 있는 기간을 확인해 주세요.");
             case SUSPENSION_CANCELED -> creatorMessage(notificationLog, event,
                     "게시물이 다시 노출돼요", "운영팀이 노출 중지 조치를 취소했어요.");
             case DELETED_BY_EXPIRE -> creatorMessage(notificationLog, event,

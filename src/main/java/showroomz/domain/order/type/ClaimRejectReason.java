@@ -14,7 +14,7 @@ public enum ClaimRejectReason {
     /** 고를 수 없다(제17조②1호 단서 — 내용을 확인하려고 포장을 훼손한 것은 제한 사유가 아니다). 이미 반려된 행을 읽으려고 남긴다. */
     PACKAGE_DAMAGED("포장 훼손", null, false),
     PRODUCT_MISMATCH("상품 불일치", null, true),
-    PERIOD_EXPIRED("기간 경과", ClaimRejectLegalBasis.ART17_1, true),
+    PERIOD_EXPIRED("기간 지남", ClaimRejectLegalBasis.ART17_1, true),
     ETC("기타", null, true);
 
     private final String label;

@@ -291,7 +291,7 @@ public class RefundTransitions {
         }
         return switch (task.getSource()) {
             case CANCEL_REQUEST_APPROVED -> "취소 요청 승인";
-            case SELLER_DIRECT_CANCEL -> "브랜드 직권 취소";
+            case SELLER_DIRECT_CANCEL -> "브랜드 취소";
             case RETURN_COMPLETED -> "반송 완료";
             case CLAIM_RETURN_PASSED -> "반품 검수 통과";
             case OPERATOR_REASON -> "운영자 사유 환불";
@@ -299,7 +299,7 @@ public class RefundTransitions {
             case LOST_IN_TRANSIT -> "배송 분실 처리";
             case CLAIM_PAYMENT_CANCELLED -> "재발송 배송비";
             case FREIGHT_REFUND -> "운임 환급";
-            case STALL_REFUND_CHOSEN -> "추적 정지 · 소비자 환불 선택";
+            case STALL_REFUND_CHOSEN -> "배송 조회 멈춤 · 소비자 환불 선택";
         };
     }
 }

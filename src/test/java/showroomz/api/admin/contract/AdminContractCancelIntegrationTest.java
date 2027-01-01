@@ -195,7 +195,7 @@ class AdminContractCancelIntegrationTest extends AdminContractTestSupport {
         assertThat(brandRequest.get("requesterType").asText()).isEqualTo("SELLER");
         assertThat(brandRequest.get("requesterName").asText()).isEqualTo("글로우랩");
         assertThat(brandRequest.get("requestChannel").asText()).isEqualTo("THREAD");
-        assertThat(brandRequest.get("requestChannelLabel").asText()).isEqualTo("소통 스레드");
+        assertThat(brandRequest.get("requestChannelLabel").asText()).isEqualTo("스레드");
         assertThat(at(brandRequest.get("requestedAt"))).isEqualTo(brandAskedAt);
         assertThat(brandRequest.get("processedByName").asText()).isEqualTo(OPERATOR_NAME);
         assertThat(at(brandRequest.get("processedAt")))

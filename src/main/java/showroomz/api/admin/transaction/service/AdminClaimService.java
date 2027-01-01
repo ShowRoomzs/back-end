@@ -249,7 +249,7 @@ public class AdminClaimService {
      */
     private static String deductionReason(OrderClaim claim) {
         int returnFee = claim.getCollection().getReturnFeeDeduction();
-        String returnFeeReason = returnFee <= 0 ? null : String.format("반품 배송비 %,d원 차감(소비자 귀책 반품 · 착불 회수)", returnFee);
+        String returnFeeReason = returnFee <= 0 ? null : String.format("반품 배송비 %,d원 차감(소비자 책임 반품 · 착불 회수)", returnFee);
         Integer deduction = claim.getCollection().getReturnDeduction();
         if (deduction == null || deduction <= 0) {
             return returnFeeReason;
@@ -261,8 +261,8 @@ public class AdminClaimService {
     private static String initialFeeReason(OrderClaim claim, int deduction) {
         Integer threshold = claim.getDeliveryGroup().getFreeShippingThreshold();
         return threshold == null
-                ? String.format("무료배송으로 발송된 주문이라 최초 배송비 %,d원 차감(소비자 귀책 반품)", deduction)
-                : String.format("무료배송 기준 %,d원 미만이 되어 최초 배송비 %,d원 차감(소비자 귀책 반품)", threshold, deduction);
+                ? String.format("무료배송으로 발송된 주문이라 최초 배송비 %,d원 차감(소비자 책임 반품)", deduction)
+                : String.format("무료배송 기준 %,d원 미만이 되어 최초 배송비 %,d원 차감(소비자 책임 반품)", threshold, deduction);
     }
 
     /**
@@ -345,6 +345,6 @@ public class AdminClaimService {
     }
 
     private static String feeBearerLabel(ClaimFeeBearer bearer) {
-        return bearer == ClaimFeeBearer.SELLER ? "브랜드 귀책" : "소비자 귀책";
+        return bearer == ClaimFeeBearer.SELLER ? "브랜드 책임" : "소비자 책임";
     }
 }

@@ -16,7 +16,7 @@ public enum PurchaseOrderColumn {
     ORDER_NUMBER("주문번호", true),
     /** 상품주문번호(하위주문번호-N) — 발주서가 항목마다 한 줄이라 송장 파일에 그대로 옮겨 적는다(68 계획 · AH-15 요청서 10번). */
     PRODUCT_ORDER_NUMBER("상품주문번호", false),
-    RECIPIENT("수취인", true),
+    RECIPIENT("받는 사람", true),
     PHONE("연락처", true),
     ZIP_CODE("우편번호", true),
     /** 기본주소 + 상세주소 한 칸 — 헤더는 「전체주소」, 칸을 나눠 받는 택배사 양식은 아래 두 컬럼을 쓴다. */

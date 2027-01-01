@@ -9,7 +9,7 @@ import showroomz.domain.groupbuy.type.ExtensionRejectReason;
 public record CreatorExtensionRejectRequest(
 
         @Schema(description = "거절 사유 — 선택. NEXT_SCHEDULE_BOOKED(다음 일정이 잡혀 있음) · CONTENT_PLAN_MISMATCH(콘텐츠 계획과 맞지 않음) · "
-                + "TERMS_RENEGOTIATION(조건 재협의 필요) · ETC(기타 — memo 필수)",
+                + "TERMS_RENEGOTIATION(조건 다시 협의) · ETC(기타 — memo 필수)",
                 example = "NEXT_SCHEDULE_BOOKED", nullable = true)
         ExtensionRejectReason reasonCode,
 

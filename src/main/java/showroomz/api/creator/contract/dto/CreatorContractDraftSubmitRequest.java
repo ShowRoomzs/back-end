@@ -9,6 +9,6 @@ import jakarta.validation.constraints.Size;
 public record CreatorContractDraftSubmitRequest(
         @Schema(description = "대상 — 100자", example = "릴스 1차 초안", requiredMode = Schema.RequiredMode.REQUIRED)
         @NotBlank @Size(max = 100) String title,
-        @Schema(description = "연결·소통 스레드에 올린 초안 메시지 ID(선택)", nullable = true) Long threadMessageId,
+        @Schema(description = "스레드에 올린 초안 메시지 ID(선택)", nullable = true) Long threadMessageId,
         @Schema(description = "메모 — 300자", nullable = true) @Size(max = 300) String note) {
 }

@@ -46,7 +46,7 @@ public final class CreatorSettlementDto {
             @Schema(description = "내 행의 지급 예정일 · 지급일 — 확인 중 · 협의 · 보류 · 실패면 null", nullable = true) LocalDate payoutDate,
             @Schema(description = "SCHEDULED(「09.09 예정」) · PAID(「09.02」) · RETRY(내 몫 지급 실패 — 「재지급 예정」 · payoutDate null · Z-8 ①)",
                     nullable = true) String payoutDateKind,
-            @Schema(description = "내 지급 행 보류 이유 — 상태는 「지급 예정」 그대로 · 보조 배지 「계정 이용 정지 · 지급 정지」(S6). 보류가 아니면 null", nullable = true) PayoutHoldView payoutHold,
+            @Schema(description = "내 지급 행 보류 이유 — 상태는 「지급 예정」 그대로 · 보조 배지 「이용 정지 · 지급 정지」(S6). 보류가 아니면 null", nullable = true) PayoutHoldView payoutHold,
             @Schema(description = "현금영수증 — 간이과세자(세금계산서 발급 불가) 정산 ∧ 인플루언서 몫 지급 완료 후만 · 그 밖 null(1222 S-4)", nullable = true)
             SettlementPartyDto.CashReceiptSummary cashReceipt
     ) {

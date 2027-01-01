@@ -230,7 +230,7 @@ class AdminMetricsIntegrationTest extends SettlementTestSupport {
         JsonNode metric = metric(JULY, "ON_TIME_RATE");
         assertThat(rate(metric)).isEqualTo("5/8");
         JsonNode table = json(adminGet(METRICS + "/ON_TIME_RATE/table" + JULY));
-        assertThat(texts(table.get("columns"))).containsExactly("할 일", "처리", "평균 걸린 시간", "기한 지나 처리");
+        assertThat(texts(table.get("columns"))).containsExactly("처리할 일", "처리", "평균 걸린 시간", "기한 지나 처리");
         List<List<String>> rows = new ArrayList<>();
         table.get("rows").forEach(r -> rows.add(texts(r.get("cells"))));
         assertThat(rows).containsExactly(

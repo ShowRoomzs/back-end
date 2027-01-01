@@ -18,7 +18,7 @@ public interface CommonPolicyValuesControllerDocs {
                     + "화면에 숫자를 고정해 두지 않고 이 값을 그린다(58 계획 6-1).\n\n"
                     + "- 값은 서버 설정 그대로다 — 기한 자체(마감 시각)는 각 상세 응답의 `…Deadline` · `…DueAt` 필드를 쓴다\n"
                     + "- 정책값이 정해지지 않은 항목은 null 이다 — 「[정책값 미정]」으로 그린다\n"
-                    + "- 추적 정지 소비자 선택: 마지막 추적 이벤트 + `trackingStallAlertDays` 에 정지 판정, 그로부터 + `stallConsumerChoiceDays` 에 선택이 열린다\n\n"
+                    + "- 배송 조회 멈춤 소비자 선택: 마지막 추적 이벤트 + `trackingStallAlertDays` 에 정지 판정, 그로부터 + `stallConsumerChoiceDays` 에 선택이 열린다\n\n"
                     + "인증 불요."
     )
     @ApiResponses(value = {

@@ -216,7 +216,7 @@ class AdminCreatorWithdrawalIntegrationTest extends AdminCreatorTestSupport {
         }
         assertThat(released).isNotNull();
         assertThat(released.get("actorType").asText()).isEqualTo("SYSTEM");
-        assertThat(released.get("detail").asText()).isEqualTo("탈퇴 승인으로 종결");
+        assertThat(released.get("detail").asText()).isEqualTo("탈퇴 승인으로 종료");
     }
 
     @Test
@@ -294,19 +294,19 @@ class AdminCreatorWithdrawalIntegrationTest extends AdminCreatorTestSupport {
 
         adminPost(base + "/suspend", Map.of("reason", "CONSUMER_RESPONSE_NEGLECT")).andExpect(status().isOk());
         CreatorWithdrawalRequest second = savePendingRequest("다시 신청", LocalDateTime.now());
-        reject(second.getId(), Map.of("reason", "OTHER", "note", "  분쟁 종결 후 다시 신청해 주세요 ")).andExpect(status().isOk())
+        reject(second.getId(), Map.of("reason", "OTHER", "note", "  분쟁 종료 후 다시 신청해 주세요 ")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("SUSPENDED"))
                 .andExpect(jsonPath("$.rail.currentStatus.suspension.reasonLabel").value("소비자 응대 불이행"));
         assertThat(sanctions.existsByCreatorIdAndReleasedAtIsNull(creator.getId())).isTrue();
         adminGet(base + "/histories").andExpect(jsonPath("$.content[0].detail")
-                .value("기타(직접 입력) — 분쟁 종결 후 다시 신청해 주세요"));
+                .value("기타(직접 입력) — 분쟁 종료 후 다시 신청해 주세요"));
         String businessEmail = jdbc.queryForObject("SELECT business_email FROM creator WHERE creator_id = ?", String.class,
                 creator.getId());
         org.mockito.Mockito.verify(mailService).sendMemberWithdrawalRejectedEmail(
                 org.mockito.ArgumentMatchers.eq(businessEmail),
                 org.mockito.ArgumentMatchers.eq(showroomz.global.service.MailService.WithdrawalAudience.CREATOR),
                 org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq("기타(직접 입력)"),
-                org.mockito.ArgumentMatchers.eq("분쟁 종결 후 다시 신청해 주세요"),
+                org.mockito.ArgumentMatchers.eq("분쟁 종료 후 다시 신청해 주세요"),
                 org.mockito.ArgumentMatchers.any(LocalDateTime.class));
     }
 
@@ -315,7 +315,7 @@ class AdminCreatorWithdrawalIntegrationTest extends AdminCreatorTestSupport {
     void reRequestAfterRejection() throws Exception {
         moveTo(groupBuy.getId(), GroupBuyStatus.ENDED);
         CreatorWithdrawalRequest first = withdrawalService.request(creator.getId(), "첫 신청", LocalDateTime.now());
-        reject(first.getId(), Map.of("reason", "DISPUTE_IN_PROGRESS", "note", "분쟁 종결 후")).andExpect(status().isOk());
+        reject(first.getId(), Map.of("reason", "DISPUTE_IN_PROGRESS", "note", "분쟁 종료 후")).andExpect(status().isOk());
 
         CreatorWithdrawalRequest second = withdrawalService.request(creator.getId(), "다시 신청", LocalDateTime.now());
         assertThat(second.getId()).isNotEqualTo(first.getId());

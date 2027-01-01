@@ -695,7 +695,7 @@ public class AdminPostQueryService {
             }
             for (PostOriginalDownload d : downloads) {
                 add(TimelineType.ORIGINAL_DOWNLOADED, d.getDownloadedAt(), TimelineActor.CREATOR, showroomName,
-                        "원본 내려받기 (" + d.getImageCount() + "장)", null, "NEUTRAL", d.getId());
+                        "원본 다운로드 (" + d.getImageCount() + "장)", null, "NEUTRAL", d.getId());
             }
             addDeletion(post, appeal);
             addGroupBuyPost(groupBuyHistories);
@@ -724,7 +724,7 @@ public class AdminPostQueryService {
             for (List<PostReport> group : closedGroups.values()) {
                 PostReport first = group.get(0);
                 add(TimelineType.REPORTS_CLOSED, first.getHandledAt(), TimelineActor.ADMIN,
-                        nameOf(operatorNames, first.getHandledBy()), "신고 종결 (" + group.size() + "건)", null, "NEUTRAL",
+                        nameOf(operatorNames, first.getHandledBy()), "신고 종료 (" + group.size() + "건)", null, "NEUTRAL",
                         first.getId());
             }
         }
@@ -759,7 +759,7 @@ public class AdminPostQueryService {
                         "영구 삭제 · 비공개 보관 전환", null, "NEUTRAL", post.getId());
             } else {
                 add(TimelineType.DELETED, post.getDeletedAt(), TimelineActor.SYSTEM, null,
-                        "기한 경과 · 영구 삭제 · 비공개 보관 전환", null, "NEUTRAL", post.getId());
+                        "기한 지남 · 영구 삭제 · 비공개 보관 전환", null, "NEUTRAL", post.getId());
             }
         }
 
@@ -770,7 +770,7 @@ public class AdminPostQueryService {
                 case APPEAL_RECEIVED -> "이의 신청 접수 안내";
                 case APPEAL_APPROVED -> "재게시 안내";
                 case APPEAL_REJECTED -> "반려 안내";
-                case DELETED_BY_EXPIRE -> "기한 경과 삭제 안내";
+                case DELETED_BY_EXPIRE -> "기한 지남 · 삭제 안내";
                 case SUSPENSION_CANCELED -> "조치 취소 안내";
                 case DELETED_BY_SELF, PUBLISHED_TO_FOLLOWERS -> null;
             };

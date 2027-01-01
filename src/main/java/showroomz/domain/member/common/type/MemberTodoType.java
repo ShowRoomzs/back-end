@@ -19,7 +19,7 @@ public enum MemberTodoType {
     GROUP_BUY_OPEN_REVIEW("공구 오픈 승인", true, "GROUP_BUYS", "queue", "OPEN_REVIEW"),
     GROUP_BUY_SUSPEND_REQUEST("공구 중단 요청", true, "GROUP_BUYS", "queue", "SUSPEND_REQUEST"),
     GROUP_BUY_EARLY_CLOSE_REQUEST("공구 조기 마감 요청", true, "GROUP_BUYS", "queue", "EARLY_CLOSE_REQUEST"),
-    GROUP_BUY_APPEAL_REVIEW("공구 소명 검토", true, "GROUP_BUYS", "queue", "APPEAL_REVIEW"),
+    GROUP_BUY_APPEAL_REVIEW("공구 의견 검토", true, "GROUP_BUYS", "queue", "APPEAL_REVIEW"),
     GROUP_BUY_POST_FIX_REVIEW("공구 게시물 수정 확인", true, "GROUP_BUYS", "queue", "POST_FIX_REVIEW"),
     POST_REPORT_REVIEW("게시물 신고 검토", true, "POSTS", "tab", "REPORTED"),
     POST_APPEAL_REVIEW("게시물 이의 신청 심사", true, "POSTS", "tab", "UNDER_REVIEW"),
@@ -46,18 +46,18 @@ public enum MemberTodoType {
 
     // 브랜드가 할 일
     CANCEL_RESPONSE_PENDING("취소 요청 응답 대기", false, "ORDERS", "tab", "CANCEL", "cancelRequested", "true"),
-    SHIP_OVERDUE("발송 기한 경과", false, "ORDERS", "shipOverdue", "true"),
+    SHIP_OVERDUE("발송 기한 지남", false, "ORDERS", "shipOverdue", "true"),
     INSPECTION_PENDING("검수 대기", false, "CLAIMS", "tab", "INSPECTION"),
     RESHIP_PENDING("재발송 대기", false, "CLAIMS", "tab", "RESHIP"),
     SETTLEMENT_ADJUSTING("조정 협의", false, "SETTLEMENTS", "tab", "ADJUSTING"),
-    PRODUCT_INQUIRY_UNANSWERED("상품 문의 미답변", false, "PRODUCT_INQUIRIES", "status", "WAITING"),
+    PRODUCT_INQUIRY_UNANSWERED("상품 문의 답변 대기", false, "PRODUCT_INQUIRIES", "status", "WAITING"),
 
     // 인플루언서가 할 일
     CONTRACT_SIGN("계약 서명", false, "CONTRACTS", "tab", "SIGNING"),
     GROUP_BUY_POST_WRITE("공구 게시물 작성", false, "GROUP_BUYS", "tab", "PREPARING"),
     GROUP_BUY_POST_RESUBMIT("공구 게시물 다시 올리기", false, "GROUP_BUYS", "tab", "PREPARING"),
-    GROUP_BUY_POST_HIDDEN_FIX("노출 중지된 공구 게시물 고치기", false, "GROUP_BUYS"),
-    POST_HIDDEN_FIX("노출 중지된 일반 게시물 고치기", false, "POSTS", "tab", "SUSPENDED"),
+    GROUP_BUY_POST_HIDDEN_FIX("노출 중지된 공구 게시물 수정", false, "GROUP_BUYS"),
+    POST_HIDDEN_FIX("노출 중지된 일반 게시물 수정", false, "POSTS", "tab", "SUSPENDED"),
     EXTENSION_RESPOND("기간 연장 답하기", false, "GROUP_BUYS", "tab", "IN_PROGRESS"),
     ADJUSTMENT_RESPOND("정산 조정 답하기", false, "SETTLEMENTS", "tab", "ADJUSTING"),
     TAX_INVOICE_ISSUE("세금계산서 발행", false, "SETTLEMENTS", "tab", "EVIDENCE");

@@ -107,7 +107,7 @@ public final class ReportSections {
         lines.add(new FactLine("계약 조건", terms));
         StringBuilder progress = new StringBuilder(monthDay(f.periodEnd())).append(" 종료");
         if (d.ordersClosedAt() != null) {
-            progress.append(" → ").append(monthDay(d.ordersClosedAt())).append(" 주문 종결");
+            progress.append(" → ").append(monthDay(d.ordersClosedAt())).append(" 주문 완료");
         }
         if (d.settlementConfirmedAt() != null) {
             progress.append(" → ").append(monthDay(d.settlementConfirmedAt())).append(" 정산 확정");

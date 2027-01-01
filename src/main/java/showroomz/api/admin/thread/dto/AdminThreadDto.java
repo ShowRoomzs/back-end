@@ -54,7 +54,7 @@ public final class AdminThreadDto {
             @Schema(description = "운영팀 기준 안 읽은 수 — 어느 운영자가 읽든 함께 줄어든다", example = "1") long unreadCount,
             @Schema(description = "메시지를 보낼 수 있는가 — 탈퇴 회원의 채널은 false(열람만)", example = "true")
             boolean writable,
-            @Schema(description = "「소명 미확인」 — 정지 회원이 정지 카드 뒤에 보낸 말풍선을 운영팀이 아직 읽지 않았다. "
+            @Schema(description = "「이의 신청 미확인」 — 정지 회원이 정지 카드 뒤에 보낸 말풍선을 운영팀이 아직 읽지 않았다. "
                     + "true 인 채널이 목록 맨 위에 고정되고 보조 줄에 경고 배지를 붙인다(55 계획서 A8). 이슈 탭은 항상 false",
                     example = "false") boolean appealUnconfirmed,
             @Schema(description = "[이슈 탭] 정산 조정 협의 — tab = ISSUE 일 때만", nullable = true) IssueListItem issue,
@@ -87,7 +87,7 @@ public final class AdminThreadDto {
                     example = "9013", nullable = true) Long lastMessageId) {
     }
 
-    @Schema(description = "이슈 탭 행 — 정산 조정 협의(44 이슈 스레드 설계서 4-1). 행의 name = 공구명")
+    @Schema(description = "이슈 탭 행 — 정산 조정 협의(44 이슈 설계서 4-1). 행의 name = 공구명")
     public record IssueListItem(
             @Schema(example = "77") Long adjustmentId,
             @Schema(description = "OPEN · AGREED · EXPIRED · WITHDRAWN", example = "OPEN") String status,
@@ -105,14 +105,18 @@ public final class AdminThreadDto {
             Long creatorId,
             @Schema(example = "소연 쇼룸") String showroomName,
             @Schema(description = "합의 기한", example = "2026-09-17T23:59:59") LocalDateTime deadlineAt,
-            @Schema(description = "D-N — 종결 뒤 null", nullable = true) Integer remainingBusinessDays) {
+            @Schema(description = "D-N — 종료 뒤 null", nullable = true) Integer remainingBusinessDays,
+            @Schema(description = "[진행 중] 답할 쪽 이름 — 「{이름}이 답할 차례」. 종료 뒤 null", example = "소연 쇼룸", nullable = true)
+            String responderName,
+            @Schema(description = "[합의] 합의 금액 — 「165,528원으로 합의」", example = "165528", nullable = true) Long agreedRewardAmount,
+            @Schema(description = "[종료] 종료 시각", nullable = true) LocalDateTime closedAt) {
     }
 
     @Schema(description = "탭 배지 — 탭 숫자의 뜻이 확정되기 전이라 두 값을 함께 내린다")
     public record Summary(
             TabSummary brand,
             TabSummary influencer,
-            @Schema(description = "이슈 스레드 탭 — 진행 중 · 종결 seg 숫자. 게시물·소통 GNB 배지에는 더하지 않는다") IssueTabSummary issue) {
+            @Schema(description = "이슈 탭 — 진행 중 · 종료 seg 숫자. 게시물·소통 GNB 배지에는 더하지 않는다") IssueTabSummary issue) {
     }
 
     @Schema(description = "이슈 탭 배지 — 운영팀은 참가자가 아니라 안 읽은 수 · 미처리 카드는 항상 0")
@@ -120,7 +124,7 @@ public final class AdminThreadDto {
             @Schema(example = "0") long unreadCount,
             @Schema(example = "0") long pendingCardCount,
             @Schema(description = "진행 중(OPEN) 협의 수", example = "1") long openCount,
-            @Schema(description = "종결(AGREED · EXPIRED · WITHDRAWN) 협의 수", example = "8") long closedCount) {
+            @Schema(description = "종료(AGREED · EXPIRED · WITHDRAWN) 협의 수", example = "8") long closedCount) {
     }
 
     public record TabSummary(
@@ -145,13 +149,44 @@ public final class AdminThreadDto {
             @Schema(description = "[정지 회원] 열린 정지의 사유 · 일시 — 정지 행이 없으면 null(55 계획서 A11)", nullable = true)
             OpenSanction sanction,
             @Schema(description = "그 회원이 당사자인 열린 공구 3자 스레드") List<OpenIssueThread> openIssueThreads,
-            @Schema(description = "[이슈 스레드] 정산 조정 패널 — tab = ISSUE 일 때만", nullable = true) IssuePanel issue,
+            @Schema(description = "[이슈] 정산 조정 패널 — tab = ISSUE 일 때만", nullable = true) IssuePanel issue,
             @Schema(description = "[브랜드–인플루언서 1:1 스레드 열람] 그 쌍 — 이슈 패널의 링크로 들어온 PAIR 스레드일 때만(tab = null)",
                     nullable = true) PairInfo pair,
-            @Schema(description = "[운영팀 채널] 「답할 것」과 확인 완료 — 그 밖의 스레드는 null", nullable = true) AwaitingState awaiting) {
+            @Schema(description = "[운영팀 채널] 「답할 것」과 확인 완료 — 그 밖의 스레드는 null", nullable = true) AwaitingState awaiting,
+            @Schema(description = "[운영팀 채널] 진행 중인 요청 · 계약 · 공구 · 정산 — 그 밖의 스레드는 null", nullable = true) Ongoing ongoing,
+            @Schema(description = "[탈퇴 회원의 운영팀 채널] 탈퇴 시각과 대화 삭제 예정일 — 그 밖은 null", nullable = true)
+            Withdrawal withdrawal) {
     }
 
-    @Schema(description = "이슈 패널(44 이슈 스레드 설계서 4-3) — 정산 영향 · 이슈 정보 · 진행 단계 · 참고 링크")
+    @Schema(description = "진행 중인 일(68 계획 AJ-55) — 묶음이 비면 제목째 그리지 않는다. 넷 다 비면 「진행 중인 계약, 공구, 정산이 없습니다」")
+    public record Ongoing(
+            List<OngoingItem> requests,
+            List<OngoingItem> contracts,
+            List<OngoingItem> groupBuys,
+            List<OngoingItem> settlements) {
+    }
+
+    @Schema(description = "진행 중인 일 한 줄 — 「제목 · 상대 · 단계 · 기한」")
+    public record OngoingItem(
+            @Schema(description = "그 건의 id — 변경 · 탈퇴 요청 · 계약 · 공구 · 정산", example = "31") Long id,
+            @Schema(description = "공구명. 요청이면 요청 이름", example = "여름 수분 세럼 공구") String title,
+            @Schema(description = "상대 이름 — 브랜드 채널이면 쇼룸명, 인플루언서 채널이면 브랜드명. 요청은 null", example = "소연 쇼룸",
+                    nullable = true) String counterpart,
+            @Schema(description = "단계 코드 — 요청이면 요청 유형", example = "SELLING") String stage,
+            @Schema(description = "단계 이름 — 요청은 null(제목이 곧 이름)", example = "판매 중", nullable = true) String stageLabel,
+            @Schema(description = "기한 — 「~까지」. 없으면 null", nullable = true) LocalDateTime dueAt,
+            @Schema(description = "[정산] 지급일 — 「지급 예정 · 08.19」", example = "2026-08-19", nullable = true) LocalDate payDate,
+            @Schema(description = "[계약] 이용 정지로 멈췄을 때 — 기한 대신 그린다", example = "브랜드 정지로 멈춤", nullable = true) String note) {
+    }
+
+    @Schema(description = "탈퇴한 회원의 채널 — 읽기만 하고 삭제 예정일에 대화와 첨부를 지운다(AJ-17)")
+    public record Withdrawal(
+            @Schema(example = "2026-08-06T14:20:00") LocalDateTime withdrawnAt,
+            @Schema(description = "대화 · 첨부를 지우는 날 — 탈퇴일 + 1년", example = "2027-08-06") LocalDate deletesOn,
+            @Schema(description = "지운 시각 — 지우기 전이면 null", nullable = true) LocalDateTime deletedAt) {
+    }
+
+    @Schema(description = "이슈 패널(44 이슈 설계서 4-3) — 정산 영향 · 이슈 정보 · 진행 단계 · 참고 링크")
     public record IssuePanel(
             Long adjustmentId,
             @Schema(description = "OPEN · AGREED · EXPIRED · WITHDRAWN", example = "OPEN") String status,
@@ -166,10 +201,11 @@ public final class AdminThreadDto {
             @Schema(description = "처음 요청한 쪽 — SELLER · CREATOR", example = "CREATOR") String requesterType,
             LocalDateTime openedAt,
             @Schema(description = "합의 기한 — 개설 + 10영업일 23:59:59", example = "2026-09-17T23:59:59") LocalDateTime deadlineAt,
-            @Schema(description = "D-N — 종결 뒤 null", nullable = true) Integer remainingBusinessDays,
+            @Schema(description = "D-N — 종료 뒤 null", nullable = true) Integer remainingBusinessDays,
             @Schema(nullable = true) LocalDateTime closedAt,
             @Schema(description = "진행 단계 4칸 — REQUESTED · OPEN · AGREED · CLOSED") List<IssueStep> steps,
-            IssueLinks links) {
+            IssueLinks links,
+            @Schema(description = "그 쌍의 스레드를 본 기록 — 최근 순(68 계획 AJ-48)") List<ThreadView> threadViews) {
     }
 
     @Schema(description = "정산 영향")
@@ -181,9 +217,10 @@ public final class AdminThreadDto {
             @Schema(description = "WARNING · SUCCESS", example = "WARNING") String holdTone,
             @Schema(description = "원래 리워드(공급가)", example = "150528") long originalRewardAmount,
             @Schema(description = "최신 제안", nullable = true) IssueProposal currentProposal,
+            @Schema(description = "요청과 제안 전부 — 들어온 순서(68 계획 AJ-47)") List<IssueProposalRow> proposals,
             @Schema(description = "합의 금액 — AGREED 일 때", nullable = true) Long agreedRewardAmount,
-            @Schema(description = "확정 리워드 — 종결 뒤", nullable = true) Long finalRewardAmount,
-            @Schema(description = "확정 리워드 기준 인플루언서 실지급 — 종결 뒤", nullable = true) Long finalCreatorNetAmount) {
+            @Schema(description = "확정 리워드 — 종료 뒤", nullable = true) Long finalRewardAmount,
+            @Schema(description = "확정 리워드 기준 인플루언서 실지급 — 종료 뒤", nullable = true) Long finalCreatorNetAmount) {
     }
 
     public record IssueProposal(
@@ -194,6 +231,20 @@ public final class AdminThreadDto {
             @Schema(example = "벨라코스") String proposerName,
             @Schema(description = "답할 쪽 이름", example = "소연 쇼룸") String responderName,
             @Schema(description = "PENDING · ACCEPTED · REJECTED · COUNTERED · CLOSED", example = "PENDING") String status) {
+    }
+
+    @Schema(description = "요청 · 제안 한 줄 — 「소연 쇼룸 요청 09.04 · 180,528원 · +30,000」")
+    public record IssueProposalRow(
+            Long proposalId,
+            int seq,
+            @Schema(description = "REQUEST(처음 요청) · PROPOSAL(다른 금액 제안)", example = "REQUEST") String kind,
+            @Schema(description = "SELLER · CREATOR", example = "CREATOR") String proposerType,
+            @Schema(example = "소연 쇼룸") String proposerName,
+            @Schema(example = "180528") long rewardAmount,
+            @Schema(description = "원래 금액과의 차이 — 줄면 음수", example = "30000") long difference,
+            @Schema(nullable = true) String reason,
+            LocalDateTime proposedAt,
+            @Schema(description = "PENDING · ACCEPTED · REJECTED · COUNTERED · CLOSED", example = "COUNTERED") String status) {
     }
 
     public record IssueGroupBuy(Long groupBuyId, @Schema(example = "GB-20260814-041") String groupBuyNumber,
@@ -217,16 +268,68 @@ public final class AdminThreadDto {
     }
 
     public record IssueLinks(
-            @Schema(description = "그 쌍의 브랜드–인플루언서 1:1 스레드 — 열람 전용 · 끊긴 연결이면 null", nullable = true)
+            @Schema(description = "그 쌍의 브랜드–인플루언서 스레드 — [스레드 보기]. 대화가 지워졌으면(연결이 끊긴 지 1년) null", nullable = true)
             Long pairThreadId,
             Long settlementId,
             Long marketId,
-            Long creatorId) {
+            Long creatorId,
+            @Schema(description = "브랜드의 운영팀 채널", nullable = true) Long brandChannelThreadId,
+            @Schema(description = "인플루언서의 운영팀 채널", nullable = true) Long creatorChannelThreadId) {
     }
 
-    @Schema(description = "브랜드–인플루언서 1:1 스레드 열람 헤더 — 읽기 전용")
-    public record PairInfo(Long marketId, @Schema(example = "벨라코스") String brandName,
-                           Long creatorId, @Schema(example = "소연 쇼룸") String showroomName) {
+    @Schema(description = "브랜드–인플루언서 스레드의 오른쪽 정보 — 읽기 전용. 대화는 사유를 골라야 열린다")
+    public record PairInfo(
+            Long marketId,
+            @Schema(example = "벨라코스") String brandName,
+            Long creatorId,
+            @Schema(example = "소연 쇼룸") String showroomName,
+            @Schema(description = "연결 중인지", example = "true") boolean connected,
+            @Schema(description = "연결일", nullable = true) LocalDateTime connectedAt,
+            @Schema(description = "[연결 종료] 종료 시각", nullable = true) LocalDateTime disconnectedAt,
+            @Schema(description = "[연결 종료] 대화 삭제 예정일 — 종료일 + 1년", example = "2027-08-06", nullable = true) LocalDate deletesOn,
+            @Schema(description = "정산 이슈가 있었는지 — true 면 이슈에서 여는 사유도 고를 수 있다", example = "false") boolean hadIssue,
+            @Schema(description = "브랜드의 운영팀 채널", nullable = true) Long brandChannelThreadId,
+            @Schema(description = "인플루언서의 운영팀 채널", nullable = true) Long creatorChannelThreadId,
+            @Schema(description = "두 사람의 공구 — 진행 중인 계약 · 공구 · 정산. counterpart 는 null") List<OngoingItem> groupBuys,
+            @Schema(description = "스레드를 본 기록 — 최근 순") List<ThreadView> threadViews) {
+    }
+
+    @Schema(description = "스레드를 본 기록 한 줄")
+    public record ThreadView(
+            @Schema(example = "김운영") String operatorName,
+            showroomz.domain.message.type.ThreadViewReason reason,
+            @Schema(example = "금액 사실 확인") String reasonLabel,
+            LocalDateTime viewedAt) {
+    }
+
+    @Schema(description = "스레드 열람 사유")
+    public record ViewSessionRequest(
+            @Schema(description = "이슈에서 — AMOUNT_CHECK 금액 사실 확인 · INQUIRY_SUPPORT 문의 응대. 「스레드」에서 — TERMINATION_CHECK 계약 해지 · 공구 중단 확인 · "
+                    + "FIXED_FEE_CHECK 고정 지급비 확인 · SANCTION_APPEAL_CHECK 정지 이의 신청 확인. 둘 다 — FRAUD_INVESTIGATION 부정 거래 조사 · "
+                    + "AUTHORITY_COOPERATION 수사기관 협조", example = "AMOUNT_CHECK")
+            @jakarta.validation.constraints.NotNull(message = "열람 사유를 선택해 주세요.")
+            showroomz.domain.message.type.ThreadViewReason reason) {
+    }
+
+    @Schema(description = "열린 스레드")
+    public record ViewSession(
+            Long threadId,
+            @Schema(description = "이 시각까지 메시지 · 첨부를 읽을 수 있다 — 지나면 사유를 다시 고른다") LocalDateTime expiresAt,
+            @Schema(description = "스레드를 본 기록 — 방금 연 것 포함 · 최근 순") List<ThreadView> threadViews) {
+    }
+
+    @Schema(description = "찾은 스레드 · 최근에 본 스레드 한 줄")
+    public record PairThreadItem(
+            Long threadId,
+            Long marketId,
+            @Schema(example = "글로우랩") String brandName,
+            Long creatorId,
+            @Schema(example = "예린 뷰티") String showroomName,
+            @Schema(description = "두 사람의 진행 중인 공구 이름") List<String> groupBuyTitles,
+            @Schema(example = "true") boolean connected,
+            @Schema(description = "[연결 종료] 종료 시각 — 「08.06 연결 종료」", nullable = true) LocalDateTime disconnectedAt,
+            @Schema(description = "[연결 종료] 대화 삭제 예정일", nullable = true) LocalDate deletesOn,
+            @Schema(description = "마지막으로 본 사람 · 사유 — 본 적 없으면 null", nullable = true) ThreadView lastView) {
     }
 
     @Schema(description = "① 정보 — 브랜드와 인플루언서가 채우는 칸이 다르다. 해당 없는 값은 null")
@@ -237,16 +340,18 @@ public final class AdminThreadDto {
             @Schema(description = "[인플루언서] 과세유형(12-10) — GENERAL · SIMPLIFIED_INVOICE · SIMPLIFIED_RECEIPT. 비사업자 · 미입력은 null", nullable = true) String taxType,
             @Schema(description = "[인플루언서] 업무용 이메일", nullable = true) String businessEmail,
             @Schema(description = "[인플루언서] 인스타그램 링크", nullable = true) String instagramUrl,
-            @Schema(description = "가입일", nullable = true) LocalDateTime joinedAt) {
+            @Schema(description = "가입일", nullable = true) LocalDateTime joinedAt,
+            @Schema(description = "[인플루언서] 이름 — 가리지 않는다", example = "김소연", nullable = true) String name,
+            @Schema(description = "[인플루언서] 휴대폰 — 가리지 않는다", example = "010-1234-5678", nullable = true) String phoneNumber) {
     }
 
     @Schema(description = "② 진행 중 — 각 모듈의 집계값. null은 0이 아니라 「집계할 수 없음」이다(그 행을 그리지 않는다)")
     public record Progress(
-            @Schema(description = "서명 진행중 계약 수(서명 진행중 + 공구 생성 대기)", nullable = true) Long contractSigning,
-            @Schema(description = "체결 완료 계약 수", nullable = true) Long contractConcluded,
-            @Schema(description = "진행중 공구 수", nullable = true) Long groupBuyOngoing,
+            @Schema(description = "서명 대기 계약 수(서명 대기 + 공구 생성 대기)", nullable = true) Long contractSigning,
+            @Schema(description = "계약 성립 계약 수", nullable = true) Long contractConcluded,
+            @Schema(description = "판매 중 공구 수", nullable = true) Long groupBuyOngoing,
             @Schema(description = "[인플루언서] 종료 공구 수", nullable = true) Long groupBuyEnded,
-            @Schema(description = "중단 예정 공구 수 — 직권 중단 사전 통지 뒤 집행 · 철회 전(NOTICED). 셀러의 중단 요청은 세지 않는다"
+            @Schema(description = "중단 예정 공구 수 — 운영자 중단 예고 뒤 집행 · 철회 전(NOTICED). 셀러의 중단 요청은 세지 않는다"
                     + "(55 계획서 A10 · D23)", nullable = true) Long groupBuySuspensionScheduled,
             @Schema(description = "미정산 건수 — 회원 상세 탈퇴 조건 「미정산」과 같은 숫자. 브랜드는 브랜드 몫 기준(지급 실패 · 보류 포함) + 회수 대기 차감 · "
                     + "인플루언서는 지급 완료 전 정산", example = "1") Long unsettledCount,
@@ -347,24 +452,28 @@ public final class AdminThreadDto {
             @Schema(description = "[재발송 요청] 요청자 — SELLER · CREATOR", example = "CREATOR") String requesterType,
             @Schema(description = "[재발송 요청] 요청자 이름", example = "뷰티 소연") String requesterName,
             @Schema(description = "[재발송 요청] 요청 시각") LocalDateTime requestedAt,
-            @Schema(description = "[직권 취소] 사유 라벨 + 메모 — 당사자에게도 같은 문구가 나간다") String reasonLabel,
-            @Schema(description = "[직권 취소] 처리 시각") LocalDateTime processedAt,
-            @Schema(description = "[직권 취소] 처리 운영자 — 어드민에만 내려간다", example = "김운영") String processedByName,
-            @Schema(description = "[직권 취소] 양측 통지 여부") Boolean notifiedBothParties,
+            @Schema(description = "[운영자 취소] 사유 라벨 + 메모 — 당사자에게도 같은 문구가 나간다") String reasonLabel,
+            @Schema(description = "[운영자 취소] 처리 시각") LocalDateTime processedAt,
+            @Schema(description = "[운영자 취소] 처리 운영자 — 어드민에만 내려간다", example = "김운영") String processedByName,
+            @Schema(description = "[운영자 취소] 양측 통지 여부") Boolean notifiedBothParties,
             @Schema(description = "[정산 조정] 카드의 사실 — 파트너센터 · 스튜디오와 같은 스냅샷") MessageCardResponse.AdjustmentDetail adjustment,
-            @Schema(description = "[계정 이용 정지 · 해제] 사유 · 상세 · 지급 정지 · (정지 카드) 정지 기간 · 이의 신청 기한 — 당사자 화면과 같은 스냅샷")
+            @Schema(description = "[이용 정지 · 해제] 사유 · 상세 · 지급 정지 · (정지 카드) 정지 기간 · 이의 신청 기한 — 당사자 화면과 같은 스냅샷")
             MessageCardResponse.SanctionDetail sanction,
-            @Schema(description = "[취소 · 해지 동의 확인 · 해지 결과 · 직권 중단 사전 통지] 안내 카드의 사실 — 당사자 화면과 같은 스냅샷(1021)")
+            @Schema(description = "[취소 · 해지 동의 확인 · 해지 결과 · 운영자 중단 예고] 안내 카드의 사실 — 당사자 화면과 같은 스냅샷(1021)")
             MessageCardResponse.NoticeDetail notice,
             @Schema(description = "[상품 다시 진열 · cardType = PRODUCT_RELISTED] 처리한 상품", nullable = true)
-            MessageCardResponse.ProductDetail product) {
+            MessageCardResponse.ProductDetail product,
+            @Schema(description = "[소비자 문의 확인 · cardType = CONSUMER_INQUIRY_CHECK](68 계획 AK-44) — inquiryId로 1:1 문의에 간다", nullable = true)
+            MessageCardResponse.InquiryCheckDetail inquiryCheck,
+            @Schema(description = "[공지 · cardType = OPERATOR_BROADCAST](68 계획 AJ-52) — 보낸 운영자는 processedByName · 보낸 시각은 processedAt", nullable = true)
+            MessageCardResponse.BroadcastDetail broadcast) {
 
         public CardDetail(String requesterType, String requesterName, LocalDateTime requestedAt, String reasonLabel,
                           LocalDateTime processedAt, String processedByName, Boolean notifiedBothParties,
                           MessageCardResponse.AdjustmentDetail adjustment, MessageCardResponse.SanctionDetail sanction,
                           MessageCardResponse.NoticeDetail notice) {
             this(requesterType, requesterName, requestedAt, reasonLabel, processedAt, processedByName, notifiedBothParties,
-                    adjustment, sanction, notice, null);
+                    adjustment, sanction, notice, null, null, null);
         }
     }
 

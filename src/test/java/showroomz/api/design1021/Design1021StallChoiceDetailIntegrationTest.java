@@ -134,14 +134,14 @@ class Design1021StallChoiceDetailIntegrationTest extends SettlementTestSupport {
     }
 
     @Test
-    @DisplayName("기-16 — 운영자 대행 직권 취소(하자 · 위해성은 대행 조건 없이)는 cancel_actor_type = ADMIN · 라벨은 같은 「직권 취소」")
+    @DisplayName("기-16 — 운영자 대행 직권 취소(하자 · 위해성은 대행 조건 없이)는 cancel_actor_type = ADMIN · 라벨은 「운영자 취소」(AJ-66)")
     void adminDirectCancelActor() throws Exception {
         OrderDeliveryGroup group = preparingGroup();
 
         adminPost(ADMIN_ORDERS + "/groups/" + group.getId() + "/cancel",
                 Map.of("reasonCode", "DEFECT", "consumerMessage", "위해성 확인으로 취소합니다."))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.groups[0].cancel.cancelTypeLabel").value("직권 취소"));
+                .andExpect(jsonPath("$.groups[0].cancel.cancelTypeLabel").value("운영자 취소"));
 
         assertThat(jdbc.queryForObject("SELECT cancel_actor_type FROM order_delivery_group WHERE delivery_group_id = ?",
                 String.class, group.getId())).isEqualTo("ADMIN");

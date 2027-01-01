@@ -218,7 +218,7 @@ public class OrderCancelRequestService {
         fulfillmentService.enqueueRefund(reloaded, RefundTaskSource.CANCEL_REQUEST_APPROVED, cancelRequestId,
                 refundAmount);
         fulfillmentService.appendHistory(groupId, FulfillmentEventType.CANCEL_REQUEST_APPROVED, actorType, actorId,
-                (operator ? "운영자 승인 · 응답 기한 경과 · 브랜드 확인: " + note + " · " : "") + "요청 " + cancelled.size()
+                (operator ? "운영자 승인 · 응답 기한 지남 · 브랜드 확인: " + note + " · " : "") + "요청 " + cancelled.size()
                         + "건 취소 · 환불 " + String.format("%,d", refundAmount) + "원(PG 자동)"
                         + (deductedShippingFee > 0 ? " · 배송비 " + String.format("%,d", deductedShippingFee) + "원 차감" : ""),
                 now);
@@ -231,7 +231,7 @@ public class OrderCancelRequestService {
                        LocalDateTime now) {
         String trimmed = detail == null || detail.isBlank() ? null : detail.trim();
         if (reasonCode == null || (reasonCode == CancelRejectReason.ETC && trimmed == null)) {
-            throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE, "거부 사유를 입력해 주세요.");
+            throw new BusinessException(ErrorCode.INVALID_INPUT_VALUE, "거절 사유를 입력해 주세요.");
         }
         OrderCancelRequest request = cancelRequestRepository.findWithGroup(cancelRequestId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.ORDER_GROUP_NOT_FOUND));

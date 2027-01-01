@@ -55,7 +55,7 @@ public record CreatorContractDetailResponse(
         @Schema(description = "상태 — 도착한 계약의 6종 중 하나", example = "SIGNING")
         ContractStatus status,
 
-        @Schema(description = "상태 라벨", example = "서명 진행중")
+        @Schema(description = "상태 라벨", example = "서명 대기")
         String statusLabel,
 
         @Schema(description = "상태 배지 색", example = "INFO")
@@ -69,13 +69,13 @@ public record CreatorContractDetailResponse(
         Stepper stepper,
         Signature signature,
 
-        @Schema(description = "「내가 받는 금액」 — **종결 3종에서는 null**이다(설계서 0-5). "
+        @Schema(description = "「내가 받는 금액」 — **종료 3종에서는 null**이다(설계서 0-5). "
                 + "값을 내리고 FE가 숨기는 방식은, 숨기는 조건을 FE가 틀리면 "
                 + "성립하지 않은 계약의 금액이 「내가 받는 금액」으로 보이는 사고가 된다",
                 nullable = true)
         Payout payout,
 
-        @Schema(description = "「내가 해야 할 일」 — 종결 3종에서도 **그대로 내리고** "
+        @Schema(description = "「내가 해야 할 일」 — 종료 3종에서도 **그대로 내리고** "
                 + "obligationAlive=false를 함께 준다. 카드는 남기되 「효력 없음」으로 표기하는 것이 §27-6이다")
         Content content,
 
@@ -152,7 +152,7 @@ public record CreatorContractDetailResponse(
             @Schema(description = "운영자 검토 통과", nullable = true) LocalDateTime reviewApprovedAt,
             @Schema(description = "서명 요청 발송", nullable = true) LocalDateTime signatureRequestedAt,
             @Schema(description = "서명 완료 수(0~2)", example = "1") int signedCount,
-            @Schema(description = "공구 생성 처리(운영자) — 1021 이후 「체결 완료」 단계는 공구 생성이다", nullable = true) LocalDateTime concludedAt,
+            @Schema(description = "공구 생성 처리(운영자) — 1021 이후 「계약 성립」 단계는 공구 생성이다", nullable = true) LocalDateTime concludedAt,
             @Schema(description = "계약 성립 = 양측 서명 완료(1021 기-05) — 3단계 「양측 서명 완료 · 계약 성립」", nullable = true)
             LocalDateTime establishedAt
     ) {
@@ -202,7 +202,7 @@ public record CreatorContractDetailResponse(
         ) {
         }
 
-        @Schema(description = "분쟁 경로 — 이슈 스레드 · 운영자 중재 · 계약서가 근거")
+        @Schema(description = "분쟁 경로 — 이슈 · 운영자 중재 · 계약서가 근거")
         public record DisputeChannel(
                 @Schema(description = "스레드가 없으면 null", example = "4012", nullable = true) Long threadId
         ) {
@@ -227,7 +227,7 @@ public record CreatorContractDetailResponse(
             @Schema(description = "샘플 구성 — 비어 있으면 「따로 정하지 않음」 · 제공 안 함이면 null", nullable = true) String sampleComposition,
             @Schema(description = "샘플 비용 종류 — FREE 무료 · PAID 유료 · 제공 안 함이면 null", example = "PAID", nullable = true) SampleFeeType sampleFeeType,
             @Schema(description = "샘플 비용(원, 배송비와 부가가치세 포함) — 무료 0 · 제공 안 함이면 null. 정산에서 빼지 않는다", example = "30000", nullable = true) Integer sampleFee,
-            @Schema(description = "의무가 살아 있는지 — 종결 3종이면 false. "
+            @Schema(description = "의무가 살아 있는지 — 종료 3종이면 false. "
                     + "카드는 남기되 「효력 없음」으로 표기한다(§27-6)", example = "true")
             boolean obligationAlive
     ) {
@@ -269,7 +269,7 @@ public record CreatorContractDetailResponse(
     ) {
     }
 
-    @Schema(description = "고정 지급비 — 「체결완료 = 지급 전」을 못박는 자리(설계서 4-4)")
+    @Schema(description = "고정 지급비 — 「계약 성립 = 지급 전」을 못박는 자리(설계서 4-4)")
     public record FixedFee(
             @Schema(example = "1200000", nullable = true) Integer amount,
             @Schema(nullable = true) FixedFeeTrigger trigger,
@@ -313,7 +313,7 @@ public record CreatorContractDetailResponse(
      * 화면 문구의 주체 전환(「내가」 / 「브랜드가」)은 {@code actorType} 하나로 FE가 고른다 —
      * <b>문구를 서버가 짓지 않는다.</b>
      */
-    @Schema(description = "종결 정보 — 진행 중이면 필드가 모두 null")
+    @Schema(description = "종료 정보 — 진행 중이면 필드가 모두 null")
     public record Closure(
             @Schema(nullable = true) LocalDateTime closedAt,
             @Schema(description = "CREATOR=내가 거절 · ADMIN=운영자가 만료·취소(status로 구분). "
@@ -328,13 +328,13 @@ public record CreatorContractDetailResponse(
     @Schema(description = "연결된 공구")
     public record GroupBuy(
             @Schema(nullable = true) Long groupBuyId,
-            @Schema(description = "체결완료인데 아직 공구가 없는 상태 — 시안 S6 「브랜드 생성 대기」. "
+            @Schema(description = "계약 성립인데 아직 공구가 없는 상태 — 시안 S6 「브랜드 생성 대기」. "
                     + "공구는 체결 트랜잭션에서 자동 생성되므로(공구 설계서 0-2) 공구 모듈 이전에 체결돼 "
                     + "백필 전인 계약에서만 true다", example = "false") boolean awaitingBrandCreation
     ) {
     }
 
-    @Schema(description = "계약 문서 — 서명 진행중·공구 생성 대기는 계약서 생성본, 체결완료는 체결 문서 2종")
+    @Schema(description = "계약 문서 — 서명 대기·공구 생성 대기는 계약서 생성본, 계약 성립는 체결 문서 2종")
     public record Document(
             ContractDocumentType documentType,
             @Schema(example = "서명 완료 계약서") String documentTypeLabel,
@@ -354,14 +354,14 @@ public record CreatorContractDetailResponse(
             @Schema(description = "canDecline과 조건이 같다 — 둘 다 「내 서명이 아직 남아 있을 때」다. "
                     + "S3b에서 액션이 [스레드에서 협의하기] 하나로 줄어드는 것이 §27-2의 규칙이고, "
                     + "재발송도 이미 서명한 사람에게는 보낼 이유가 없다") boolean canRequestResend,
-            @Schema(description = "연결이 살아 있고 스레드가 있으면 **항상 true** — 종결 3종 포함. "
+            @Schema(description = "연결이 살아 있고 스레드가 있으면 **항상 true** — 종료 3종 포함. "
                     + "「회복 경로는 [스레드에서 협의하기] 하나」가 §27-1 #5의 결론이다")
             boolean canOpenThread,
             @Schema(description = "CONCLUDED이고 문서 2종이 있을 때") boolean canDownloadDocuments,
             @Schema(description = "이미 생성된 공구로 **이동**할 뿐이다") boolean canOpenGroupBuy,
-            @Schema(description = "계정 이용 정지로 막힌 버튼의 안내 — 정지 중이면 `canRequestResend` 가 false 이고 이 문구를 함께 보인다"
+            @Schema(description = "이용 정지로 막힌 버튼의 안내 — 정지 중이면 `canRequestResend` 가 false 이고 이 문구를 함께 보인다"
                     + "(거절은 정지 중에도 된다 · 58 계획 3-2). 정지가 아니면 null",
-                    example = "계정 이용 정지 중에는 서명 안내 재발송을 요청할 수 없습니다.", nullable = true)
+                    example = "이용 정지 중에는 서명 안내 재발송을 요청할 수 없습니다.", nullable = true)
             String suspensionBlockedMessage
     ) {
     }

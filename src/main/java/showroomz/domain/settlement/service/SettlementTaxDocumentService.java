@@ -312,7 +312,7 @@ public class SettlementTaxDocumentService implements SettlementTaxDocumentHook {
         Long creatorId = settlement == null ? null : settlement.getCreatorId();
         if (blockPolicy.isCreatorSuspended(creatorId)) {
             historyRecorder.record(settlementId, event, actorType, actorId,
-                    what + " · 계정 이용 정지 중 — 정지 해제 후 지급", now);
+                    what + " · 이용 정지 중 — 정지 해제 후 지급", now);
             AfterCommit.run(notify);
             return;
         }

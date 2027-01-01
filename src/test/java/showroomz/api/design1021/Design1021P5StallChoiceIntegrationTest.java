@@ -140,7 +140,7 @@ class Design1021P5StallChoiceIntegrationTest extends SettlementTestSupport {
 
         assertThat(jdbc.queryForObject("SELECT cancel_actor_type FROM order_delivery_group WHERE delivery_group_id = ?",
                 String.class, group.getId())).isEqualTo("SELLER");
-        assertThat(OrderCancelType.SELLER_DIRECT.getLabel()).isEqualTo("직권 취소");
+        assertThat(OrderCancelType.SELLER_DIRECT.getLabel()).isEqualTo("브랜드 취소");
     }
 
     // ------------------------------------------------------------------ helpers

@@ -253,7 +253,7 @@ public class AdminUserDetailAssembler {
         if (status == null) {
             return null;
         }
-        return status == InquiryStatus.ANSWERED ? "답변완료" : "접수";
+        return status == InquiryStatus.ANSWERED ? "답변 완료" : "접수";
     }
 
     // ------------------------------------------------------------------ 최근 반품 · 교환

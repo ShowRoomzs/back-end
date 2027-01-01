@@ -101,7 +101,7 @@ public interface UserShowroomControllerDocs {
                     조회되지 않아 판별자가 필요 없다), 대표 카테고리, `snsLinks` 배열(쇼룸이 소비자에게
                     공개하는 채널은 인스타그램 하나다).
 
-                    - **postCount** — 게시중인 게시물만 센다(작성중·노출 중지·삭제 제외)
+                    - **postCount** — 게시 중인 게시물만 센다(작성중·노출 중지·삭제 제외)
                     - **followerCount** — 이 쇼룸을 팔로우한 사용자 수. 크리에이터가 가입 시 신고한
                       SNS 팔로워 수와는 다른 값이다
                     - **hasOngoingGroupBuy** — `false`면 아바타 로즈 링과 진행 중 공구 섹션을 모두 감춘다

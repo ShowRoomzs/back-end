@@ -409,7 +409,7 @@ class AdminPostDetailScenarioIntegrationTest extends AdminPostScenarioSupport {
         @Test
         @DisplayName("[ST-01] C2 게시중 — 신고 · 조치 · 이의 · 삭제 경위 없음 · 지표 동결 없음")
         void published() throws Exception {
-            Long postId = publish(soyeon, "게시중", LocalDateTime.now().minusDays(1));
+            Long postId = publish(soyeon, "게시 중", LocalDateTime.now().minusDays(1));
 
             JsonNode body = detail(postId);
             assertThat(body.get("monitoringStatus").asText()).isEqualTo("PUBLISHED");
@@ -490,7 +490,7 @@ class AdminPostDetailScenarioIntegrationTest extends AdminPostScenarioSupport {
         @Test
         @DisplayName("[ST-06] C8' 기한 경과 삭제 — 원 조치만 있고 처리자 · 반려 사유 · 유예 · 내려받기는 없다")
         void expired() throws Exception {
-            Long postId = publish(soyeon, "기한 경과", LocalDateTime.now().minusDays(9));
+            Long postId = publish(soyeon, "기한 지남", LocalDateTime.now().minusDays(9));
             suspend(postId);
             expireSuspension(postId);
 
@@ -826,7 +826,7 @@ class AdminPostDetailScenarioIntegrationTest extends AdminPostScenarioSupport {
             rejectedPost(rejected, "재게시할 수 없습니다.");
             downloadOriginals(rejected, creatorToken(soyeon)).andExpect(status().isOk());
             downloadOriginals(rejected, creatorToken(soyeon)).andExpect(status().isOk());
-            Long expired = publish(soyeon, "기한 경과", LocalDateTime.now().minusDays(9));
+            Long expired = publish(soyeon, "기한 지남", LocalDateTime.now().minusDays(9));
             suspend(expired);
             expireSuspension(expired);
             Long self = publish(harin, "본인 삭제", LocalDateTime.now().minusDays(1));
@@ -834,7 +834,7 @@ class AdminPostDetailScenarioIntegrationTest extends AdminPostScenarioSupport {
 
             JsonNode rejectedTimeline = detail(rejected).get("timeline");
             assertThat(count(rejectedTimeline, "ORIGINAL_DOWNLOADED")).isEqualTo(2);
-            assertThat(item(rejectedTimeline, "ORIGINAL_DOWNLOADED", 0).get("label").asText()).isEqualTo("원본 내려받기 (2장)");
+            assertThat(item(rejectedTimeline, "ORIGINAL_DOWNLOADED", 0).get("label").asText()).isEqualTo("원본 다운로드 (2장)");
             assertThat(item(rejectedTimeline, "ORIGINAL_DOWNLOADED", 0).get("actorType").asText()).isEqualTo("CREATOR");
             JsonNode rejectedDeletion = item(rejectedTimeline, "DELETED", 0);
             assertThat(rejectedDeletion.get("label").asText()).isEqualTo("영구 삭제 · 비공개 보관 전환");
@@ -843,10 +843,10 @@ class AdminPostDetailScenarioIntegrationTest extends AdminPostScenarioSupport {
 
             JsonNode expiredTimeline = detail(expired).get("timeline");
             JsonNode expiredDeletion = item(expiredTimeline, "DELETED", 0);
-            assertThat(expiredDeletion.get("label").asText()).isEqualTo("기한 경과 · 영구 삭제 · 비공개 보관 전환");
+            assertThat(expiredDeletion.get("label").asText()).isEqualTo("기한 지남 · 영구 삭제 · 비공개 보관 전환");
             assertThat(expiredDeletion.get("actorType").asText()).isEqualTo("SYSTEM");
             assertThat(expiredDeletion.get("actorName").isNull()).isTrue();
-            assertThat(texts(expiredTimeline, "detail")).contains("기한 경과 삭제 안내");
+            assertThat(texts(expiredTimeline, "detail")).contains("기한 지남 · 삭제 안내");
 
             JsonNode selfDeletion = item(detail(self).get("timeline"), "DELETED", 0);
             assertThat(selfDeletion.get("label").asText()).isEqualTo("작성자 삭제 · 비공개 보관 전환");
@@ -968,7 +968,7 @@ class AdminPostDetailScenarioIntegrationTest extends AdminPostScenarioSupport {
         @DisplayName("[SC-02] 삭제는 제재로 끝난 것만 — 반려 + 기한 경과 · 본인 삭제는 세지 않는다")
         void sanctionDeleteCount() throws Exception {
             rejectedPost(publish(soyeon, "반려", LocalDateTime.now().minusDays(3)), "재게시할 수 없습니다.");
-            Long expired = publish(soyeon, "기한 경과", LocalDateTime.now().minusDays(9));
+            Long expired = publish(soyeon, "기한 지남", LocalDateTime.now().minusDays(9));
             suspend(expired);
             expireSuspension(expired);
             Long self = publish(soyeon, "본인 삭제", LocalDateTime.now().minusDays(2));

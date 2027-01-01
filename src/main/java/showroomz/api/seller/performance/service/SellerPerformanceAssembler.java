@@ -141,7 +141,7 @@ public class SellerPerformanceAssembler {
                 PerformanceFigure.fin(div(sales, confirmed), "확정 거래액 ÷ 확정 주문 %,d건".formatted(confirmed)),
                 PerformanceFigure.fin(pct(confirmed, visitors),
                         "방문 %,d명 대비 구매확정 %,d건".formatted(visitors, confirmed)),
-                PerformanceFigure.fin(roas(roasSales, spend), "확정 거래액 ÷ 총 집행비 %,d원".formatted(spend)),
+                PerformanceFigure.fin(roas(roasSales, spend), "확정 거래액 ÷ 총 비용 %,d원".formatted(spend)),
                 split == null ? new SellerPerformanceDto.GenderRatio(null, null, scope)
                         : new SellerPerformanceDto.GenderRatio(split.femalePercent(), split.malePercent(), scope),
                 PerformanceFigure.fin(pct(confirmed, orders), "주문 %,d건 중 %,d건 확정".formatted(orders, confirmed)),

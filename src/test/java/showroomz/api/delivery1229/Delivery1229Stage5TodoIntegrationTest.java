@@ -88,7 +88,7 @@ class Delivery1229Stage5TodoIntegrationTest extends ClaimTestSupport {
         adminGet(ORDERS + "?q=남").andExpect(jsonPath("$.content.length()").value(0));
 
         adminGet(ORDERS + "?cancelType=SELLER_DIRECT").andExpect(jsonPath("$.content.length()").value(1))
-                .andExpect(jsonPath("$.content[0].groups[0].cancel.cancelTypeLabel").value("직권 취소"))
+                .andExpect(jsonPath("$.content[0].groups[0].cancel.cancelTypeLabel").value("브랜드 취소"))
                 .andExpect(jsonPath("$.content[0].groups[0].cancel.cancelledAt").isNotEmpty())
                 .andExpect(jsonPath("$.content[0].groups[0].refund.statusLabel").isNotEmpty());
         adminGet(ORDERS + "?cancelType=CONSUMER").andExpect(jsonPath("$.content.length()").value(0));

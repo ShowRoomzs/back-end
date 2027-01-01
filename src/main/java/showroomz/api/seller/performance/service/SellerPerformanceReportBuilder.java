@@ -127,8 +127,8 @@ final class SellerPerformanceReportBuilder {
         List<List<Span>> lines = new ArrayList<>();
         lines.add(ReportSections.conversionSentence(f, "전환율", "확정 거래액"));
         lines.add(perWon() == null ? List.of(Span.of("고정 지급비와 판매 리워드가 모두 0원이라 ROAS는 계산하지 않음"))
-                : List.of(Span.of("총 집행비 %s으로 ".formatted(compactWon(spendAmount()))),
-                        Span.accent("ROAS " + percent(detail.kpi().roas().value())), Span.of(", 집행비 1원당 거래액 " + perWon())));
+                : List.of(Span.of("총 비용 %s으로 ".formatted(compactWon(spendAmount()))),
+                        Span.accent("ROAS " + percent(detail.kpi().roas().value())), Span.of(", 비용 1원당 거래액 " + perWon())));
         lines.add(List.of(Span.of("구매 소비자 %s명 중 ".formatted(number(buyers))),
                 Span.accent("신규 %s명(%s)".formatted(number(fresh), percent(Percent.oneDecimal(fresh, buyers)))),
                 Span.of(acquisition == null ? "" : ", 획득 단가 " + number(acquisition) + "원")));
@@ -146,13 +146,13 @@ final class SellerPerformanceReportBuilder {
                         "구매확정 %s건 · %s개".formatted(number(o.confirmedCount()), number(o.confirmedQuantity())), true),
                 new Kpi("쇼룸 방문", number(f.traffic().visitorCount()), "명", "공구 기간 고유 방문자", false),
                 kpi("전환율", k.conversionRate().value(), "%", "구매확정 ÷ 쇼룸 방문", false),
-                kpi("ROAS", k.roas().value(), "%", "거래액 ÷ 총 집행비 %s원".formatted(number(spendAmount())), true),
+                kpi("ROAS", k.roas().value(), "%", "거래액 ÷ 총 비용 %s원".formatted(number(spendAmount())), true),
                 kpi("구매확정률", k.confirmRate().value(), "%",
                         "구매확정 %s ÷ 주문 %s".formatted(number(o.confirmedCount()), number(o.orderCount())), false),
                 kpi("AOV", k.aov().value(), "원", "확정 거래액 ÷ 구매확정", false),
                 kpi("재구매율", k.repurchaseRate().value(), "%",
                         "구매 소비자 %s명 중 %s명".formatted(number(buyers), number(repeat)), false),
-                kpi("신규 고객 획득 단가", acquisition, "원", "총 집행비 ÷ 신규 %s명".formatted(number(buyers - repeat)), false)), 4);
+                kpi("신규 고객 획득 단가", acquisition, "원", "총 비용 ÷ 신규 %s명".formatted(number(buyers - repeat)), false)), 4);
     }
 
     private static Kpi kpi(String label, Number value, String unit, String basis, boolean accent) {
@@ -286,14 +286,14 @@ final class SellerPerformanceReportBuilder {
                 new TableRow("", List.of(Cell.of("고정 지급비"), Cell.of(number(f.fixedFeeAmount()) + "원"),
                         Cell.of(f.fixedFeeAmount() > 0 ? "브랜드 직접 지급" : "계약에 없음", "m"))),
                 new TableRow("", List.of(Cell.of("판매 리워드"), Cell.of(number(reward) + "원"), Cell.of(rewardBasis, "m"))),
-                new TableRow("sum", List.of(Cell.of("총 집행비 (B)"), Cell.of(number(spend) + "원"), Cell.of("고정 + 리워드", "m"))),
+                new TableRow("sum", List.of(Cell.of("총 비용 (B)"), Cell.of(number(spend) + "원"), Cell.of("고정 + 리워드", "m"))),
                 new TableRow("hi", List.of(Cell.of("ROAS (A ÷ B)"), Cell.of(percent(detail.kpi().roas().value())),
                         Cell.of(perWon() == null ? DASH : "1원당 " + perWon()))));
         Table table = new Table(List.of(new Column("항목", "l", "36%"), new Column("금액 · 값", "r", "28%"),
                 new Column("산출 근거", "l", null)), rows);
         Long fixedPercent = Percent.whole(f.fixedFeeAmount(), spend);
         Donut donut = new Donut(ReportCharts.donut(List.of(new ReportCharts.Slice(ReportCharts.NAVY, f.fixedFeeAmount()),
-                new ReportCharts.Slice(ReportCharts.MID, reward)), compact(spend), "총 집행비"),
+                new ReportCharts.Slice(ReportCharts.MID, reward)), compact(spend), "총 비용"),
                 List.of(new Legend(ReportCharts.NAVY, "고정", percent(fixedPercent)),
                         new Legend(ReportCharts.MID, "리워드", percent(fixedPercent == null ? null : 100 - fixedPercent))), null, null, true);
         return ReportSections.section(no.next(), "비용 · 효율", null, new Side(List.of(table, new Notes(List.of(
@@ -307,7 +307,7 @@ final class SellerPerformanceReportBuilder {
                 new Kv("전환율", "구매확정 건수 ÷ 쇼룸 고유 방문자 수"),
                 new Kv("구매확정률", "구매확정 건수 ÷ 주문 건수"),
                 new Kv("AOV", "확정 거래액 ÷ 구매확정 주문 건수"),
-                new Kv("ROAS", "확정 거래액 ÷ 총 집행비(고정 지급비 + 판매 리워드)"),
+                new Kv("ROAS", "확정 거래액 ÷ 총 비용(고정 지급비 + 판매 리워드)"),
                 new Kv("재구매율", "구매 소비자 중 이 공구 시작 전 같은 브랜드의 다른 공구에서 구매확정한 소비자의 비율"),
                 new Kv("게시물 → 주문", "공구 게시물에서 상품 상세로 이동한 뒤 발생한 주문. 게시물을 거치지 않은 주문은 포함하지 않음"))),
                 new Notes(ReportSections.COMMON_NOTES));

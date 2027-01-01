@@ -66,7 +66,7 @@ public interface AdminCreatorControllerDocs {
                       showroomz.api.admin.common.AdminMemberListTab tab,
                       @Parameter(description = "`INF-3018`(회원번호 정확 일치) 또는 쇼룸명 · 이름 · 연락처 · 업무용 이메일 · 인스타그램 아이디(하이픈과 띄어쓰기 무시). 탈퇴한 인플루언서는 쇼룸명과 번호로만", example = "하린")
                       String keyword,
-                      @Parameter(description = "정렬 — TODO_FIRST(기본 · 확인할 일 먼저) · ACTIVE_GROUP_BUYS(진행 중 공구 많은 순) · UNSETTLED_AMOUNT(지급 전 리워드 많은 순) · "
+                      @Parameter(description = "정렬 — TODO_FIRST(기본 · 처리할 일 먼저) · ACTIVE_GROUP_BUYS(진행 중 공구 많은 순) · UNSETTLED_AMOUNT(지급 전 리워드 많은 순) · "
                               + "LEAST_RECENT_LOGIN(오래 미접속 순) · RECENT_JOINED(최근 가입 순) · NAME(쇼룸 이름 순). 탈퇴한 회원은 항상 맨 아래. "
                               + "MEMBER_NO 는 옛 값", example = "TODO_FIRST")
                       showroomz.api.admin.common.AdminMemberListSort sort,
@@ -126,7 +126,7 @@ public interface AdminCreatorControllerDocs {
             """;
 
     @Operation(summary = "인플루언서 상세 — 상단 4카드 + 레일", description = """
-            기본 정보 · 본인확인 정보(마스킹) · 사업자 정보 · 정산 정보 + 레일(현재 상태 · 이슈 스레드 · 탈퇴 신청 심사 · 처리 이력 최신 N건).
+            기본 정보 · 본인확인 정보(마스킹) · 사업자 정보 · 정산 정보 + 레일(현재 상태 · 이슈 · 탈퇴 신청 심사 · 처리 이력 최신 N건).
             하단 카드(운영 현황 · 최근 정산 · 계약 · 연결 브랜드 · 메모 · 이력 전체)는 각자 API 로 따로 부른다.
 
             **카드별 규칙**
@@ -140,7 +140,7 @@ public interface AdminCreatorControllerDocs {
 
             **레일**
             - `currentStatus.suspension` — 정지일 때만. `payoutHeld` 는 사유가 정한다(정산 정보 불일치 · 허위 기재만 true) · `payoutNote` 가 한 줄 설명.
-            - `operatorChannelThreadId` — 운영팀 채널(소명 · 「스레드 열기 ↗」) · 채널이 없으면 null.
+            - `operatorChannelThreadId` — 운영팀 채널(이의 신청 · 「스레드 열기 ↗」) · 채널이 없으면 null.
             - `openAdjustments` — 열린 정산 조정 협의(합의 기한 · 스레드).
             - `withdrawalReview` — 탈퇴 신청이 대기 중일 때만. `conditions` 는 **실시간** 건수이고 승인 API 가 다시 판정한다.
             - `recentHistories` 최신 N건 + `historyTotal`.
@@ -167,7 +167,7 @@ public interface AdminCreatorControllerDocs {
             경고색은 조정 협의(`openAdjustmentCount`)만.
 
             **쇼룸 활동(`activity`)** — 앱 내 기록만(외부 채널 수치 아님): 공구 게시물 · 검토 반려 횟수 · 숨김 · 노출 중지 횟수(사실 기록) · 일반 게시물 ·
-            쇼룸 팔로워(앱 내 팔로우 수) · 소통 스레드(전체 · 열린 것).
+            쇼룸 팔로워(앱 내 팔로우 수) · 스레드(전체 · 열린 것).
 
             **권한:** ADMIN
             """)
@@ -222,7 +222,7 @@ public interface AdminCreatorControllerDocs {
                                        example = "5") int size);
 
     @Operation(summary = "계약", description = """
-            인플루언서에게 도착한 계약(서명 진행중 이후) · 최신순 페이지. 고정 지급비 · 지급 시점(`fixedFeeTrigger` — `CONTRACT_SIGNED` 계약 체결 후(도래 = 계약 성립 시각) · `POST_REGISTERED` 공구 게시물 등록 후 ·
+            인플루언서에게 도착한 계약(서명 대기 이후) · 최신순 페이지. 고정 지급비 · 지급 시점(`fixedFeeTrigger` — `CONTRACT_SIGNED` 계약 체결 후(도래 = 계약 성립 시각) · `POST_REGISTERED` 공구 게시물 등록 후 ·
             `GROUP_BUY_ENDED` 공구 종료 후 · `SETTLEMENT_COMPLETED` 정산 완료 후) · 지급 시점 도래 시각.
 
             - `fixedFeeAmount = null` 이면 「없음」.
@@ -314,7 +314,7 @@ public interface AdminCreatorControllerDocs {
                           @Parameter(description = "페이지(1부터)", example = "1") int page,
                           @Parameter(description = "페이지 크기(1~100)", example = "20") int size);
 
-    @Operation(summary = "관리자 메모 목록", description = """
+    @Operation(summary = "운영자 메모 목록", description = """
             최신순 · 인플루언서 비노출. `mine` = 요청 운영자가 쓴 메모. 메모는 저장하면 아무도 고치거나 지울 수 없다(AF-59).
 
             **권한:** ADMIN
@@ -340,8 +340,8 @@ public interface AdminCreatorControllerDocs {
                    @Parameter(description = "페이지 크기", example = "20") int size,
                    @Parameter(hidden = true) UserPrincipal principal);
 
-    @Operation(summary = "관리자 메모 기입", description = """
-            덮어쓰기가 아니라 **누적 기입** · 공백 제거 후 1 ~ 300자(서버 검증) · 인플루언서 비노출 · 처리 이력에 「관리자 메모 기입」이 남는다.
+    @Operation(summary = "운영자 메모 기입", description = """
+            덮어쓰기가 아니라 **누적 기입** · 공백 제거 후 1 ~ 300자(서버 검증) · 인플루언서 비노출 · 처리 이력에 「운영자 메모 기입」이 남는다.
             탈퇴 회원은 조회 전용(409 `CREATOR_WITHDRAWN`).
 
             **권한:** ADMIN
@@ -445,7 +445,7 @@ public interface AdminCreatorControllerDocs {
 
     @Operation(summary = "정지(M1)", description = """
             로그인은 유지되고 **새로 벌이는 일만** 막힌다 — 새 게시물 게시 · 계약 서명(브랜드의 서명 요청 발송도 409 `CREATOR_COUNTERPARTY_SUSPENDED`).
-            진행 중 공구 운영 · 소통 스레드 · 정산 조회는 그대로다. 막힌 행위는 409 `CREATOR_SUSPENDED`.
+            진행 중 공구 운영 · 스레드 · 정산 조회는 그대로다. 막힌 행위는 409 `CREATOR_SUSPENDED`.
 
             | `reason` | 라벨 | 리워드 지급 정지 |
             | --- | --- | --- |
@@ -458,7 +458,7 @@ public interface AdminCreatorControllerDocs {
             | `OTHER` | 기타(직접 입력) — `reasonDetail` 필수 | — |
 
             - **지급 정지는 사유가 정한다** — 정산 정보 불일치와 허위 기재만 리워드 지급을 멈춘다(지급 예정 행 → 보류). 브랜드 · 플랫폼 몫은 그대로.
-            - 운영팀 채널에 「계정 이용 정지」 카드가 자동 등록된다(소명 경로). 정지 종료일 `endsOn` 은 선택 입력이고, 넣으면 종료일 다음 날 00:00 에 시스템이 `TERM_ENDED` 로 자동 해제한다(1021 기-02) — 비우면 수동 해제다.
+            - 운영팀 채널에 「이용 정지」 카드가 자동 등록된다(이의 신청 경로). 정지 종료일 `endsOn` 은 선택 입력이고, 넣으면 종료일 다음 날 00:00 에 시스템이 `TERM_ENDED` 로 자동 해제한다(1021 기-02) — 비우면 수동 해제다.
             - 탈퇴 심사 중에도 정지할 수 있다. 응답은 갱신된 상세.
 
             **권한:** ADMIN
@@ -504,8 +504,8 @@ public interface AdminCreatorControllerDocs {
     @Operation(summary = "정지 해제", description = """
             해제는 회원 상세에서만 한다. 즉시 모든 기능이 다시 열린다.
 
-            - `reason` 은 선택 — 비면 `RESOLVED`(소명 · 시정 확인). 운영자가 고를 수 있는 값은 `RESOLVED` · `MISTAKE`(오정지)뿐이고
-              `WITHDRAWN`(탈퇴 승인으로 종결)은 시스템 전용(400). `note` 는 해제 메모(선택 · 500자 이내). 바디 생략 가능.
+            - `reason` 은 선택 — 비면 `RESOLVED`(이의 신청 · 시정 확인). 운영자가 고를 수 있는 값은 `RESOLVED` · `MISTAKE`(오정지)뿐이고
+              `WITHDRAWN`(탈퇴 승인으로 종료)은 시스템 전용(400). `note` 는 해제 메모(선택 · 500자 이내). 바디 생략 가능.
             - 지급 정지였으면 보류 행을 다시 판정해 다음 영업일 지급 예정으로 올린다(계좌 확인 중 등 다른 보류 사유가 남으면 보류 유지).
             - 운영팀 채널에 「정지 해제」 카드 자동 등록. 정지 이력과 사유는 보존된다.
 
@@ -514,7 +514,7 @@ public interface AdminCreatorControllerDocs {
     @io.swagger.v3.oas.annotations.parameters.RequestBody(required = false,
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = ReleaseRequest.class),
                     examples = {
-                            @ExampleObject(name = "소명 확인", value = """
+                            @ExampleObject(name = "이의 신청 확인", value = """
                                     { "reason": "RESOLVED", "note": "협찬 표기 수정 완료 확인" }
                                     """),
                             @ExampleObject(name = "바디 생략(= RESOLVED)", value = "{}")
@@ -525,7 +525,7 @@ public interface AdminCreatorControllerDocs {
             @ApiResponse(responseCode = "400", description = "운영자가 고를 수 없는 사유(`WITHDRAWN`) · note 500자 초과 — INVALID_INPUT",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class),
                             examples = @ExampleObject(value = """
-                                    { "code": "INVALID_INPUT", "message": "탈퇴 종결은 운영자가 고를 수 있는 해제 사유가 아닙니다." }
+                                    { "code": "INVALID_INPUT", "message": "탈퇴 종료는 운영자가 고를 수 있는 해제 사유가 아닙니다." }
                                     """))),
             @ApiResponse(responseCode = "404", description = "CREATOR_NOT_FOUND",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class))),
@@ -550,7 +550,7 @@ public interface AdminCreatorControllerDocs {
             — `UNFINISHED_GROUP_BUYS` · `UNFINISHED_CONTRACTS` · `UNSETTLED`) — 이때는 반려로 처리한다.
 
             **승인되면** 쇼룸 비공개 · 브랜드 연결 일괄 종료 · 본인확인 · 정산 정보 즉시 파기 · 스튜디오 자격 해지(소비자 계정은 유지).
-            열린 정지는 탈퇴 종결로 닫힌다. 주민등록번호 · 사업자등록번호는 세무 보존(파기 시점은 법률 자문 대기).
+            열린 정지는 탈퇴 종료로 닫힌다. 주민등록번호 · 사업자등록번호는 세무 보존(파기 시점은 법률 자문 대기).
 
             **권한:** ADMIN
             """)
@@ -612,7 +612,7 @@ public interface AdminCreatorControllerDocs {
                          @Parameter(hidden = true) UserPrincipal principal);
 
     @Operation(summary = "탈퇴 반려(M3)", description = """
-            사유는 조건과 같은 축 · 기타만 안내(`note` · 500자 이내) 필수. 회원 상태는 바뀌지 않는다(신청만 종결).
+            사유는 조건과 같은 축 · 기타만 안내(`note` · 500자 이내) 필수. 회원 상태는 바뀌지 않는다(신청만 종료).
 
             | `reason` | 라벨 |
             | --- | --- |
@@ -680,7 +680,7 @@ public interface AdminCreatorControllerDocs {
                                         { "code": "OTHER", "label": "기타(직접 입력)", "detailRequired": true, "holdsPayout": false }
                                       ],
                                       "releaseReasons": [
-                                        { "code": "RESOLVED", "label": "소명 · 시정 확인", "detailRequired": false, "holdsPayout": null },
+                                        { "code": "RESOLVED", "label": "이의 신청 · 시정 확인", "detailRequired": false, "holdsPayout": null },
                                         { "code": "MISTAKE", "label": "오정지", "detailRequired": false, "holdsPayout": null }
                                       ],
                                       "withdrawalRejectReasons": [

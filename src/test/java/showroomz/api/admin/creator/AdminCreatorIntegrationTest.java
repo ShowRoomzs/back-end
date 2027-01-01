@@ -358,7 +358,7 @@ class AdminCreatorIntegrationTest extends SettlementTestSupport {
         String reject = base + "/withdrawal-requests/" + request.getId() + "/reject";
         adminPost(reject, Map.of("reason", "OTHER")).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("CREATOR_WITHDRAWAL_REJECT_DETAIL_REQUIRED"));
-        adminPost(reject, Map.of("reason", "DISPUTE_IN_PROGRESS", "note", "분쟁 종결 후 다시 신청해 주세요"))
+        adminPost(reject, Map.of("reason", "DISPUTE_IN_PROGRESS", "note", "분쟁 종료 후 다시 신청해 주세요"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("ACTIVE"))
                 .andExpect(jsonPath("$.rail.withdrawalReview").value(nullValue()));

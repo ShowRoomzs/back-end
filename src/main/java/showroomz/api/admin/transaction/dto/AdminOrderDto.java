@@ -49,7 +49,7 @@ public final class AdminOrderDto {
             @Schema(description = "받는 사람 — 가운데 가림(AF-2)", example = "김*지") String recipientName,
             @Schema(description = "결제 금액", example = "54800") Integer totalAmount,
             @Schema(description = "하위주문(브랜드) — 행 확장(A2)") List<GroupSummary> groups,
-            @Schema(description = "운영자가 볼 것이 있는 하위주문 수 — 배송 이상 · 발송 기한 경과 · 검토 중 취소 요청", example = "1")
+            @Schema(description = "운영자가 볼 것이 있는 하위주문 수 — 배송 이상 · 발송 기한 지남 · 검토 중 취소 요청", example = "1")
             int attentionCount
     ) {
     }
@@ -65,7 +65,7 @@ public final class AdminOrderDto {
             @Schema(nullable = true) TrackingAlert trackingAlert,
             @Schema(nullable = true) String trackingAlertLabel,
             @Schema(description = "발송 기한 — 공구 진행 중이면 null", nullable = true) LocalDateTime shipDueAt,
-            @Schema(description = "발송 기한 경과(발송 전 · 브랜드 귀책)") boolean shipOverdue,
+            @Schema(description = "발송 기한 지남(발송 전 · 브랜드 책임)") boolean shipOverdue,
             @Schema(description = "검토 중 취소 요청") boolean cancelRequested,
             @Schema(description = "행 확장 항목 요약 — 첫 항목 상품명(1종이면 옵션까지) · 나머지는 「외 N종」", example = "데일리 선크림 외 1종")
             String itemSummary,
@@ -76,16 +76,16 @@ public final class AdminOrderDto {
             @Schema(nullable = true) String trackingNumber,
             @Schema(description = "공구명(계약 제목) — 목록 「공구명」 열. 공구 밖 하위주문이면 null", example = "데일리 선크림 공구", nullable = true)
             String groupBuyTitle,
-            @Schema(description = "배송 이상 기준 시각 — 집화 확인 필요 = 송장 등록 · 추적 정지 = 마지막 추적 · 반송 중 = 반송 감지. 이상이 없으면 null",
+            @Schema(description = "배송 이상 기준 시각 — 택배 수거 확인 필요 = 송장 등록 · 배송 조회 멈춤 = 마지막 추적 · 반송 중 = 반송 감지. 이상이 없으면 null",
                     nullable = true) LocalDateTime issueSince,
             @Schema(description = "배송 이상 경과 문구 — 「등록 후 26시간」 · 「8일 무갱신」 · 「감지 09.12」. 이상이 없으면 null",
                     example = "8일 무갱신", nullable = true) String issueElapsedLabel,
             @Schema(description = "반품 · 교환 요약(56 C2) — 이 하위주문에 접수된 클레임 중 **가장 최근에 신청한 것**(신청 시각 · 클레임 id 최신). "
-                    + "결제 대기(접수 전)와 요청 취소(소비자 철회 · 송장 미등록 자동 취소 · 운영자 직권 취소)는 세지 않는다. 없으면 null. "
+                    + "결제 대기(접수 전)와 요청 취소(소비자 철회 · 송장 미등록 자동 취소 · 운영자 취소)는 세지 않는다. 없으면 null. "
                     + "`status`(배송 이행 상태)는 그대로이고, 소비자 상세 「최근 주문」의 「반품완료」 · 「교환완료」는 이 값으로 그린다",
                     nullable = true)
             ClaimSummary claim,
-            @Schema(description = "추적 정지 · 소비자 선택 — 하위주문 상세 stallChoice 와 같은 값. 없으면 null", nullable = true)
+            @Schema(description = "배송 조회 멈춤 · 소비자 선택 — 하위주문 상세 stallChoice 와 같은 값. 없으면 null", nullable = true)
             StallChoice stallChoice,
             @Schema(description = "마지막 배송 기록 시각(68 계획 · AH-21 ③) — 스캔 전이면 null. 송장이 여러 장이면 `shipments[]` 를 본다", nullable = true)
             LocalDateTime lastTrackingAt,
@@ -157,9 +157,9 @@ public final class AdminOrderDto {
             @Schema(example = "CLM-3021") String claimNumber,
             @Schema(example = "RETURN") ClaimType type,
             @Schema(description = "클레임 단계", example = "COMPLETED") ClaimStatus status,
-            @Schema(description = "종결 결과 — 종결 전이면 null", example = "REFUNDED", nullable = true) ClaimResult result,
-            @Schema(description = "상태 칸 문구 — 종결: 반품 환불 「반품완료」 · 교환 「교환완료」 · 교환을 환불로 닫음 「환불완료」 · 반려 「반품 반려」 「교환 반려」 / "
-                    + "진행 중: 「반품 진행중」 「교환 진행중」", example = "반품완료") String label,
+            @Schema(description = "종료 결과 — 종료 전이면 null", example = "REFUNDED", nullable = true) ClaimResult result,
+            @Schema(description = "상태 칸 문구 — 종료: 반품 환불 「반품완료」 · 교환 「교환완료」 · 교환을 환불로 닫음 「환불완료」 · 반려 「반품 반려」 「교환 반려」 / "
+                    + "진행 중: 「반품 진행 중」 「교환 진행 중」", example = "반품완료") String label,
             @Schema(description = "신청 시각") LocalDateTime requestedAt,
             @Schema(description = "이 하위주문에 접수된 반품 · 교환 건수(항목 단위 · 결제 대기 · 요청 취소 제외) — 2 이상이면 「외 N건」", example = "1")
             int count
@@ -337,14 +337,14 @@ public final class AdminOrderDto {
             @Schema(description = "검토 중 취소 요청(B7) — 응답 마감 · 자동 승인 예정", nullable = true) CancelRequest cancelRequest,
             List<Item> items,
             @Schema(description = "환불 — 이 하위주문의 환불 큐 전부(출처 · 상태)") List<Refund> refunds,
-            @Schema(description = "진행 중 클레임(B8 교환 진행 중 등) — 06b 상세 링크용. 종결 · 결제 대기는 없다") List<ActiveClaim> activeClaims,
+            @Schema(description = "진행 중 클레임(B8 교환 진행 중 등) — 06b 상세 링크용. 종료 · 결제 대기는 없다") List<ActiveClaim> activeClaims,
             @Schema(description = "처리 이력 — 오래된순. 준비 시작 사유(발주서 다운로드 / 개별 / 일괄) · 자동 알림 · 운영자 조치가 남는다")
             List<History> history,
             @Schema(description = "④ 정산 반영(37 설계서 8절 #4) — 이 하위주문이 어느 정산에 얼마로 들어갔나. 정산 생성 전이면 null",
                     nullable = true)
             Settlement settlement,
             Actions actions,
-            @Schema(description = "추적 정지 · 소비자 선택(06a · 06d · 1021 기-15) — 「선택 개방까지 N일」 · 소비자 선택. 없으면 null", nullable = true)
+            @Schema(description = "배송 조회 멈춤 · 소비자 선택(06a · 06d · 1021 기-15) — 「선택 개방까지 N일」 · 소비자 선택. 없으면 null", nullable = true)
             StallChoice stallChoice,
             @Schema(description = "전체 항목 수 — 취소된 항목은 뺀다(AH-15)", example = "3") int itemCount,
             @Schema(description = "보낸 항목 수(AH-15)", example = "2") int shippedItemCount,
@@ -398,9 +398,9 @@ public final class AdminOrderDto {
     public record Shipping(
             @Schema(description = "발송 기한 = 공구 마감 + N영업일 — 공구 진행 중이면 null", nullable = true) LocalDateTime shipDueAt,
             @Schema(description = "이 주문에 적용된 발송 기한 N(영업일) — 주문 시점 값", example = "3") int shipDueBusinessDays,
-            @Schema(description = "발송 기한 멈춤 — 취소 요청 검토 중. 멈춘 동안 기한 경과로 세지 않는다") boolean shipDuePaused,
+            @Schema(description = "발송 기한 멈춤 — 취소 요청 검토 중. 멈춘 동안 기한 지남으로 세지 않는다") boolean shipDuePaused,
             boolean shipOverdue,
-            @Schema(description = "발송 기한 경과 자동 알림 횟수 — 독촉 버튼은 없다", example = "2") int overdueNoticeCount,
+            @Schema(description = "발송 기한 지남 자동 알림 횟수 — 독촉 버튼은 없다", example = "2") int overdueNoticeCount,
             @Schema(description = "B4 「마지막 자동 알림」 시각 — 알림 전이면 null", nullable = true) LocalDateTime lastOverdueNoticeAt,
             @Schema(nullable = true) LocalDateTime prepareStartedAt,
             @Schema(nullable = true) LocalDateTime shippedAt,
@@ -418,8 +418,8 @@ public final class AdminOrderDto {
             @Schema(nullable = true) LocalDateTime returnDetectedAt,
             @Schema(nullable = true) LocalDateTime returnCompletedAt,
             @Schema(nullable = true) LocalDateTime deliveredAt,
-            @Schema(description = "배송완료 출처 — 자동 확인 · 운영자 정정", nullable = true) String deliveredSourceLabel,
-            @Schema(description = "공구 마감 시각(어-12) — 실제 종결 시각(기간 종료 · 조기 마감 · 중단). 발송 기한의 기산점. 공구 진행 중 · 공구 주문이 아니면 null",
+            @Schema(description = "배송완료 출처 — 자동 확인 · 운영자 수정", nullable = true) String deliveredSourceLabel,
+            @Schema(description = "공구 마감 시각(어-12) — 실제 종료 시각(기간 종료 · 조기 마감 · 중단). 발송 기한의 기산점. 공구 진행 중 · 공구 주문이 아니면 null",
                     nullable = true) LocalDateTime groupBuyClosedAt,
             @Schema(description = "배송완료일 이의 처리 건수(어-13) — 소비자 수령일 이의로 운영자가 배송완료일을 정정한 횟수(B3 · 이력 DELIVERED_AT_CORRECTED). "
                     + "반려 이의(disputeCount)와 별개. 이의 접수만 하고 정정하지 않은 건은 기록이 없어 세지 않는다", example = "0")
@@ -478,10 +478,10 @@ public final class AdminOrderDto {
 
     @Schema(name = "AdminOrderActions")
     public record Actions(
-            @Schema(description = "B3 배송완료일 정정 — 배송완료") boolean canCorrectDeliveredAt,
-            @Schema(description = "B4 대행 송장 등록 — 상품준비중 ∧ 발송 기한 경과 ∧ 자동 알림 N회 무응답(근거 대기 · 시안 3회)")
+            @Schema(description = "B3 배송완료일 수정 — 배송완료") boolean canCorrectDeliveredAt,
+            @Schema(description = "B4 대행 송장 등록 — 상품준비중 ∧ 발송 기한 지남 ∧ 자동 알림 N회 무응답(근거 대기 · 시안 3회)")
             boolean canRegisterShipment,
-            @Schema(description = "B4 · B5 대행 직권 취소 — 신규 · 상품준비중 ∧ (대행 조건 충족 ∨ 위해성 리콜)") boolean canCancel,
+            @Schema(description = "B4 · B5 대행 운영자 취소 — 신규 · 상품준비중 ∧ (대행 조건 충족 ∨ 위해성 리콜)") boolean canCancel,
             @Schema(description = "B5 운영자 사유 환불 편입 — 배송중 · 배송완료 · 구매확정(반송 중은 자동 환불이라 제외)") boolean canEnqueueRefund,
             @Schema(description = "B6 구매확정 후 하자 반품 대신 열기 — 구매확정(또는 배송완료) ∧ 배송완료 3개월 안") boolean canOpenDefectClaim,
             @Schema(description = "취소 요청 운영자 승인 — 검토 중 취소 요청 ∧ 브랜드 응답 마감(요청 + 2영업일) 경과. 브랜드 확인 후 승인한다")
@@ -491,7 +491,7 @@ public final class AdminOrderDto {
 
     // ------------------------------------------------------------------ 조치
 
-    @Schema(name = "AdminCorrectDeliveredAtRequest", description = "B3 — 소비자 수령일 이의 · 배송완료일 정정")
+    @Schema(name = "AdminCorrectDeliveredAtRequest", description = "B3 — 소비자 수령일 이의 · 배송완료일 수정")
     public record CorrectDeliveredAtRequest(
             @NotNull @Schema(description = "실제 수령일시", example = "2026-09-18T15:00:00") LocalDateTime deliveredAt,
             @NotBlank @Size(max = 300) @Schema(description = "정정 사유 — 이력에 남는다", example = "소비자 수령일 이의 · 택배사 확인") String reason,
@@ -514,7 +514,7 @@ public final class AdminOrderDto {
         }
     }
 
-    @Schema(name = "AdminCancelRequest", description = "B4 · B5 — 운영자 대행 직권 취소(미발송분)")
+    @Schema(name = "AdminCancelRequest", description = "B4 · B5 — 운영자 취소(미발송분)")
     public record CancelCommand(
             @NotNull @Schema(example = "DEFECT") SellerCancelReason reasonCode,
             @NotBlank @Size(max = 300) @Schema(description = "소비자에게 그대로 전달되는 설명") String consumerMessage
@@ -534,7 +534,7 @@ public final class AdminOrderDto {
             @Schema(description = "공구명(계약 제목)", example = "데일리 선크림 공구") String groupBuyTitle,
             @Schema(example = "글로우코스") String brandName,
             @Schema(description = "발송 기한 — 남은 하위주문 가운데 가장 이른 것", example = "2027-01-06T14:59:59Z") LocalDateTime shipDueAt,
-            @Schema(description = "보낸 주문 — 배송중 · 반송중 · 배송완료 · 구매확정 하위주문 수", example = "40") long shippedCount,
+            @Schema(description = "보낸 주문 — 배송중 · 반송 중 · 배송완료 · 구매확정 하위주문 수", example = "40") long shippedCount,
             @Schema(description = "남은 주문 — 신규 · 상품준비중 하위주문 수(취소 제외)", example = "12") long remainingCount
     ) {
     }

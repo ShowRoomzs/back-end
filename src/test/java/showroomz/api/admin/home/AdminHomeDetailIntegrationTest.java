@@ -77,13 +77,13 @@ class AdminHomeDetailIntegrationTest extends SettlementTestSupport {
         JsonNode todo = json(adminGet(HOME).andExpect(status().isOk())).get("todo");
         List<JsonNode> rows = rowsOf(todo, "CREATOR_APPLICATION");
         assertThat(rows).extracting(r -> r.get("urgency").asText()).containsExactly("OVERDUE", "DUE_SOON", "WAITING");
-        assertThat(rows.get(0).get("badge").asText()).isEqualTo("기한 초과");
+        assertThat(rows.get(0).get("badge").asText()).isEqualTo("기한 지남");
         assertThat(rows.get(1).get("badge").asText()).isEqualTo("D-1");
         assertThat(rows.get(1).get("dueText").asText()).isEqualTo("마감 " + nextBusinessDay.format(MD));
         assertThat(rows.get(1).get("title").asText()).isEqualTo("인플루언서 입점 심사 · due-soon-app");
         assertThat(rows.get(2).get("count").asLong()).isEqualTo(1);
         // 55 계획서 A3 — 대기 행 보조줄은 위로 올라간 건별 행을 가리킨다.
-        assertThat(rows.get(2).get("detail").asText()).isEqualTo("기한 초과 1건 · 기한 임박 1건은 위에");
+        assertThat(rows.get(2).get("detail").asText()).isEqualTo("기한 지남 1건 · 기한 임박 1건은 위에");
 
         JsonNode badges = json(adminGet("/v1/admin/badges").andExpect(status().isOk()));
         assertThat(badges.at("/onboarding/creator").asLong()).isEqualTo(3);
@@ -102,7 +102,7 @@ class AdminHomeDetailIntegrationTest extends SettlementTestSupport {
         assertThat(rows).hasSize(21);
         assertThat(rows.subList(0, 20)).allMatch(r -> r.get("count").asLong() == 1 && "INQUIRY".equals(r.at("/target/type").asText()));
         JsonNode folded = rows.get(20);
-        assertThat(folded.get("title").asText()).isEqualTo("1:1 문의 답변 기한 초과 외 1건");
+        assertThat(folded.get("title").asText()).isEqualTo("1:1 문의 답변 기한 지남 외 1건");
         assertThat(folded.get("count").asLong()).isEqualTo(1);
         assertThat(folded.at("/target/type").asText()).isEqualTo("QUEUE");
         assertThat(todo.get("overdue").asLong()).isEqualTo(21);
@@ -154,7 +154,7 @@ class AdminHomeDetailIntegrationTest extends SettlementTestSupport {
         assertThat(kinds).containsSubsequence("ADMIN_SUSPENSION_EXECUTE", "ADJUSTMENT_DEADLINE", "SETTLEMENT_REVIEW_DUE");
         for (JsonNode item : schedule) {
             switch (item.get("kind").asText()) {
-                case "ADMIN_SUSPENSION_EXECUTE" -> assertThat(item.get("detail").asText()).isEqualTo("운영자 집행 필요");
+                case "ADMIN_SUSPENSION_EXECUTE" -> assertThat(item.get("detail").asText()).isEqualTo("운영자 중단 집행");
                 case "SETTLEMENT_REVIEW_DUE" -> assertThat(item.at("/target/id").asLong()).isEqualTo(reviewing.getId());
                 case "ADJUSTMENT_DEADLINE" -> assertThat(item.get("title").asText()).endsWith(reviewing.getSettlementNumber());
                 default -> {
@@ -180,7 +180,7 @@ class AdminHomeDetailIntegrationTest extends SettlementTestSupport {
         assertThat(members.get("todo").asLong()).isEqualTo(1);
         JsonNode row = rowsOf(json(adminGet(HOME)).get("todo"), "WITHDRAWAL").get(0);
         assertThat(row.get("urgency").asText()).isEqualTo("WAITING");
-        assertThat(row.get("ageText").asText()).endsWith("분 경과");
+        assertThat(row.get("ageText").asText()).endsWith("분 지남");
         assertThat(row.get("detail").asText()).isEqualTo("브랜드 1");
     }
 
@@ -222,7 +222,7 @@ class AdminHomeDetailIntegrationTest extends SettlementTestSupport {
         JsonNode pg = integrations.get(0);
         assertThat(pg.get("key").asText()).isEqualTo("PG");
         assertThat(pg.get("status").asText()).isEqualTo("DEGRADED");
-        assertThat(pg.get("message").asText()).contains("운영자 처리 대기(CANCEL_FAILED) 2건");
+        assertThat(pg.get("message").asText()).contains("운영자가 처리할 일(CANCEL_FAILED) 2건");
         assertThat(pg.get("affectedQueues").get(0).asText()).isEqualTo("환불 실패");
         // 55 계획서 A4 — since 는 메모리가 아니라 데이터(가장 이른 건)에서 구한다.
         assertThat(LocalDateTime.parse(pg.get("since").asText().replace("Z", ""))).isEqualTo(failedSince);
@@ -319,7 +319,7 @@ class AdminHomeDetailIntegrationTest extends SettlementTestSupport {
         assertThat(openReview).extracting(r -> r.get("urgency").asText()).containsExactly("OVERDUE", "OVERDUE", "WAITING");
         assertThat(openReview.get(2).get("title").asText()).isEqualTo("오픈 승인 검토");
         assertThat(openReview.get(2).get("count").asLong()).isEqualTo(1);
-        assertThat(openReview.get(2).get("detail").asText()).isEqualTo("기한 초과 2건은 위에");
+        assertThat(openReview.get(2).get("detail").asText()).isEqualTo("기한 지남 2건은 위에");
 
         List<JsonNode> brandApplication = rowsOf(todo, "BRAND_APPLICATION");
         assertThat(brandApplication).extracting(r -> r.get("urgency").asText()).containsExactly("DUE_SOON", "WAITING");
@@ -406,14 +406,14 @@ class AdminHomeDetailIntegrationTest extends SettlementTestSupport {
 
         JsonNode todo = json(adminGet(HOME).andExpect(status().isOk())).get("todo");
         assertThat(rowsOf(todo, "ORDER_PROCESSING_DELAY").get(0).get("ageText").asText()).isEqualTo(delayAge(now.minusDays(2)));
-        assertThat(rowsOf(todo, "POST_REPORT").get(0).get("ageText").asText()).isEqualTo("3일 경과");
+        assertThat(rowsOf(todo, "POST_REPORT").get(0).get("ageText").asText()).isEqualTo("3일 지남");
         // 상품 문의 삭제 요청은 다시 할 일이다(1226 AF-5 — 58 계획 5-33 을 뒤집는다)
-        assertThat(rowsOf(todo, "PRODUCT_INQUIRY_DELETE").get(0).get("ageText").asText()).isEqualTo("4일 경과");
+        assertThat(rowsOf(todo, "PRODUCT_INQUIRY_DELETE").get(0).get("ageText").asText()).isEqualTo("4일 지남");
         JsonNode cs = json(adminGet("/v1/admin/badges").andExpect(status().isOk())).get("cs");
         assertThat(cs.get("productInquiryDeleteRequests").asLong()).isPositive();
         JsonNode appeal = rowsOf(todo, "APPEAL_REVIEW").get(0);
         assertThat(appeal.get("count").asLong()).isEqualTo(2);
-        assertThat(appeal.get("ageText").asText()).as("제출된 소명은 통지 · 기한이 아니라 제출 시각").isEqualTo("6일 경과");
+        assertThat(appeal.get("ageText").asText()).as("제출된 이의 신청은 통지 · 기한이 아니라 제출 시각").isEqualTo("6일 지남");
     }
 
     /**
@@ -463,7 +463,7 @@ class AdminHomeDetailIntegrationTest extends SettlementTestSupport {
         JsonNode delays = json(adminGet("/v1/admin/order-exceptions?tab=DELAY").andExpect(status().isOk()))
                 .at("/page/content");
         assertThat(delays.get(0).get("deliveryGroupId").asLong()).isEqualTo(lateOld.getId());
-        assertThat(oldestElapsed(delays)).isEqualTo("2일 경과");
+        assertThat(oldestElapsed(delays)).isEqualTo("2일 지남");
         // 처리 지연만 지난 날을 영업일로 적는다(1226 AI-13)
         assertThat(rowsOf(todo, "ORDER_PROCESSING_DELAY").get(0).get("ageText").asText())
                 .isEqualTo(delayAge(now.minusDays(2).minusHours(5)));
@@ -471,7 +471,7 @@ class AdminHomeDetailIntegrationTest extends SettlementTestSupport {
         JsonNode deliveries = json(adminGet("/v1/admin/order-exceptions?tab=DELIVERY").andExpect(status().isOk()))
                 .at("/page/content");
         assertThat(deliveries.get(0).get("deliveryGroupId").asLong()).isEqualTo(pickup.getId());
-        assertThat(oldestElapsed(deliveries)).isEqualTo("6일 경과");
+        assertThat(oldestElapsed(deliveries)).isEqualTo("6일 지남");
         assertThat(rowsOf(todo, "DELIVERY_EXCEPTION")).isEmpty(); // 68 AH-18
 
         JsonNode posts = json(adminGet("/v1/admin/posts?sort=ACTION_FIRST").andExpect(status().isOk())).get("content");
@@ -484,7 +484,7 @@ class AdminHomeDetailIntegrationTest extends SettlementTestSupport {
         JsonNode postRow = rowsOf(todo, "POST_REPORT").get(0);
         assertThat(rowsOf(todo, "POST_REPORT").stream().mapToLong(r -> r.get("count").asLong()).sum()).isEqualTo(2);
         assertThat(postRow.get("ageText").asText())
-                .isEqualTo(Duration.between(waitingSince, LocalDateTime.now()).toDays() + "일 경과").isEqualTo("5일 경과");
+                .isEqualTo(Duration.between(waitingSince, LocalDateTime.now()).toDays() + "일 지남").isEqualTo("5일 지남");
         // 둘째 행(신고 접수)의 대기 시작 = 가장 이른 대기 신고 — 맨 위보다 늦다
         LocalDateTime secondSince = time(json(adminGet("/v1/admin/posts/" + reported.getId())).at("/reports/firstPendingAt"));
         assertThat(secondSince).isAfter(waitingSince);
@@ -494,7 +494,7 @@ class AdminHomeDetailIntegrationTest extends SettlementTestSupport {
     private static String oldestElapsed(JsonNode rows) {
         long top = rows.get(0).get("elapsedHours").asLong();
         rows.forEach(row -> assertThat(row.get("elapsedHours").asLong()).isLessThanOrEqualTo(top));
-        return top / 24 + "일 경과";
+        return top / 24 + "일 지남";
     }
 
     private Post publishedPost(String content, LocalDateTime publishedAt) {
@@ -520,7 +520,7 @@ class AdminHomeDetailIntegrationTest extends SettlementTestSupport {
         assertThat(row.get("title").asText()).isEqualTo("지급 실패 · " + failed.getSettlementNumber());
         assertThat(row.get("detail").asText())
                 .isEqualTo("인플루언서 몫 " + String.format("%,d원", creatorShare) + " 반환 · 예금주 불일치");
-        assertThat(row.get("ageText").asText()).isEqualTo("4일 경과");
+        assertThat(row.get("ageText").asText()).isEqualTo("4일 지남");
 
         failPayout(failed, "BRAND", now.minusDays(1), "계좌 해지");
         JsonNode both = rowsOf(json(adminGet(HOME)).get("todo"), "PAYOUT_FAILED").get(0);
@@ -660,7 +660,7 @@ class AdminHomeDetailIntegrationTest extends SettlementTestSupport {
     /** 처리 지연 경과 — 하루가 넘으면 영업일, 쉬는 날뿐이면 달력 날짜. */
     private String delayAge(LocalDateTime since) {
         int days = businessCalendar.businessDaysBetween(since.toLocalDate(), LocalDate.now());
-        return days < 1 ? "2일 경과" : days + "영업일 경과";
+        return days < 1 ? "2일 지남" : days + "영업일 지남";
     }
 
     private static String textOrNull(JsonNode node, String field) {

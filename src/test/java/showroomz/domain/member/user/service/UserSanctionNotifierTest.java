@@ -93,7 +93,7 @@ class UserSanctionNotifierTest {
 
         ArgumentCaptor<PushMessage> message = ArgumentCaptor.forClass(PushMessage.class);
         verify(pushSender).send(anyList(), message.capture());
-        assertThat(message.getValue().title()).isEqualTo("계정 이용 정지가 해제되었어요");
+        assertThat(message.getValue().title()).isEqualTo("이용 정지가 해제되었어요");
         assertThat(message.getValue().data()).containsEntry("event", "RELEASED");
     }
 

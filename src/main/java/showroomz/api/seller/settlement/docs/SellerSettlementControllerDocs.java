@@ -223,7 +223,7 @@ public interface SellerSettlementControllerDocs {
                     | 블록 | 규칙 |
                     |---|---|
                     | `dates` | `payoutDueDate` · `paidAt` 은 **브랜드 행** 기준. `payoutBasis` — 정산 근거 문장(「자동 확정 10.06 + 3영업일 · 10.09 한글날 제외」) · 확정 전 null |
-                    | `adjustment` | 조정 내역 — 협의가 없으면 null. 차례(`turn`) · 「내 · 상대 최신 제안」은 **나(브랜드) 기준**. 종결 뒤에도 이력으로 남는다 |
+                    | `adjustment` | 조정 내역 — 협의가 없으면 null. 차례(`turn`) · 「내 · 상대 최신 제안」은 **나(브랜드) 기준**. 종료 뒤에도 이력으로 남는다 |
                     | `breakdown` | 브랜드 축 분해(계산 순서). `originalRewardAmount ≠ rewardAmount` 면 조정 합의로 바뀐 것. `platformFee.normalRate` — 베타 종료 후 정상 요율. `consumerDeliveryFee`(소비자 결제 배송비 — 브랜드 가산)는 §46 B-6 미결 행. `clawbacks` — 이전 회차 환불의 회수(없으면 []) |
                     | `payouts` | 3자 분배(브랜드 첫 행 · `label` 「우리」) · **확정 전(REVIEWING · ADJUSTING) null**. 아래 「분배 행 상태」 |
                     | `payment` | 지급 정보 — 확정 전 null. 지시 후엔 지급 시점 계좌 스냅샷 · 지시 전엔 현재 등록 계좌(**뒤 6자리 노출**). `pgReference` 는 브랜드 행 지급 완료 뒤에만 |

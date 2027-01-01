@@ -13,7 +13,7 @@ public enum SettlementEventType {
     ADJUSTMENT_REJECTED("조정 반대"),
     ADJUSTMENT_ACCEPTED("조정 동의"),
     ADJUSTMENT_DEADLINE_NOTICED("합의 기한 D-1 안내"),
-    ADJUSTMENT_EXPIRED("합의 기한 경과"),
+    ADJUSTMENT_EXPIRED("합의 기한 지남"),
     /** 요청자 철회(1021 기-14). */
     ADJUSTMENT_WITHDRAWN("조정 요청 철회"),
     AUTO_CONFIRMED("자동 확정"),

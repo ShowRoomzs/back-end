@@ -41,7 +41,7 @@ public class PaymentHealthService {
         metrics.add(metric("취소 미수렴(CANCEL_REQUESTED 30분 초과)",
                 paymentRepository.countByStatusAndCancelRequestedAtBefore(PaymentStatus.CANCEL_REQUESTED, stuckBefore), 1,
                 () -> paymentRepository.findOldestCancelRequestedAtBefore(PaymentStatus.CANCEL_REQUESTED, stuckBefore)));
-        metrics.add(metric("운영자 처리 대기(CANCEL_FAILED)",
+        metrics.add(metric("운영자가 처리할 일(CANCEL_FAILED)",
                 paymentRepository.countByStatus(PaymentStatus.CANCEL_FAILED), 1,
                 () -> paymentRepository.findOldestCancelFailedSince(PaymentStatus.CANCEL_FAILED)));
         LocalDateTime mismatchAfter = now.minusHours(MISMATCH_WINDOW_HOURS);

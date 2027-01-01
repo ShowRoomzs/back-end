@@ -69,18 +69,18 @@ class SellerPerformanceMoney {
         long originalSpend = spendOf(f, s.getOriginalRewardAmount());
         if (f.status() == PerformanceStatus.ADJUSTING) {
             return new PerformanceFigure<>(null, FigureState.NEGOTIATING, roas(sales, originalSpend),
-                    "총 집행비가 리워드 합의로 바뀜");
+                    "총 비용이 리워드 합의로 바뀜");
         }
         long spend = spendOf(f, s.getRewardAmount());
         return new PerformanceFigure<>(roas(sales, spend), FigureState.FINAL,
                 agreed(f) ? roas(sales, originalSpend) : null,
-                spend == 0 ? "고정 지급비 · 리워드가 모두 0원" : "확정 거래액 ÷ 총 집행비 %,d원".formatted(spend));
+                spend == 0 ? "고정 지급비 · 리워드가 모두 0원" : "확정 거래액 ÷ 총 비용 %,d원".formatted(spend));
     }
 
     static PerformanceFigure<Long> acquisitionCost(PerformanceFacts f, long newBuyers) {
         Settlement s = f.settlement();
         if (s == null) {
-            return PerformanceFigure.none(FigureState.PENDING_SETTLEMENT, "총 집행비가 확정되면 산출됩니다");
+            return PerformanceFigure.none(FigureState.PENDING_SETTLEMENT, "총 비용이 확정되면 산출됩니다");
         }
         long originalSpend = spendOf(f, s.getOriginalRewardAmount());
         if (f.status() == PerformanceStatus.ADJUSTING) {
@@ -89,7 +89,7 @@ class SellerPerformanceMoney {
         long spend = spendOf(f, s.getRewardAmount());
         return new PerformanceFigure<>(div(spend, newBuyers), FigureState.FINAL,
                 agreed(f) ? div(originalSpend, newBuyers) : null,
-                "총 집행비 %,d원 ÷ 신규 소비자 %,d명".formatted(spend, newBuyers));
+                "총 비용 %,d원 ÷ 신규 소비자 %,d명".formatted(spend, newBuyers));
     }
 
     /** 총 집행비 = 고정 지급비 + 리워드(0-11) — 리워드 부가세는 넣지 않는다(§55 B-3 잠정). */

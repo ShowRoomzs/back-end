@@ -95,7 +95,7 @@ public class UserClaimDto {
         private ReshipTo reshipTo;
         private Fees fees;
         private CourierPayments courierPayment;
-        @Schema(description = "지금 열려 있는 결제수단 — 고객 귀책 교환의 재발송비 결제(`payment`)에 고른다. 주문서(C9)와 같은 목록. "
+        @Schema(description = "지금 열려 있는 결제수단 — 고객 책임 교환의 재발송비 결제(`payment`)에 고른다. 주문서(C9)와 같은 목록. "
                 + "교환 폼만 · 반품 폼은 null", nullable = true)
         private OrderDto.PaymentMethods paymentMethods;
         @Schema(description = "환불 수단 문구", example = "신한카드 결제 취소", nullable = true)
@@ -170,7 +170,7 @@ public class UserClaimDto {
         private ClaimFeeBearer feeBearer;
         @Schema(description = "상세 내용 필수 여부")
         private Boolean detailRequired;
-        @Schema(description = "사진 첨부를 받는가 — 브랜드 귀책 사유만")
+        @Schema(description = "사진 첨부를 받는가 — 브랜드 책임 사유만")
         private Boolean photoAllowed;
     }
 
@@ -202,15 +202,15 @@ public class UserClaimDto {
     @Builder
     @Schema(description = "앱이 다루는 배송비 — 사유의 feeBearer 로 갈라 쓴다. 신청 때 서버가 다시 계산해 검증한다")
     public static class Fees {
-        @Schema(description = "고객 귀책 사유일 때의 합계 — 반품은 환불액에서 빼는 `returnFee` + 최초 배송비(무료배송으로 받은 주문만 · "
+        @Schema(description = "고객 책임 사유일 때의 합계 — 반품은 환불액에서 빼는 `returnFee` + 최초 배송비(무료배송으로 받은 주문만 · "
                 + "전량 반품 기준), 교환은 요청할 때 결제하는 교환 배송비(왕복 고정 + 제주 · 도서산간 추가비 2회)", example = "6000")
         private Integer consumerFault;
-        @Schema(description = "브랜드 귀책 사유일 때 — 항상 0", example = "0")
+        @Schema(description = "브랜드 책임 사유일 때 — 항상 0", example = "0")
         private Integer sellerFault;
         @Schema(description = "[반품 · 무료배송 주문] 일부 반품 판정 재료(1021 기-18) — 선택한 상품액을 빼고 남는 금액이 기준 아래면 차감. "
                 + "그 밖은 null", nullable = true)
         private DeductionRule deductionRule;
-        @Schema(description = "[반품] 반품 배송비 — 고객 귀책이면 수량과 상관없이 환불액에서 빼는 고정 금액(편도 + 제주 · 도서산간 추가비 1회). "
+        @Schema(description = "[반품] 반품 배송비 — 고객 책임이면 수량과 상관없이 환불액에서 빼는 고정 금액(편도 + 제주 · 도서산간 추가비 1회). "
                 + "최초 배송비(`deductionRule`)와 따로 뺀다. 고정 금액 도입 전 주문은 0 · 교환이면 null", example = "3000", nullable = true)
         private Integer returnFee;
         @Schema(description = "[반품] 남은 상품을 전부 반품하면 함께 돌려주는 최초 결제 배송비 — 배송비를 내고 받은 주문만, 아니면 0. 실제 환불은 "
@@ -236,7 +236,7 @@ public class UserClaimDto {
     @NoArgsConstructor
     @AllArgsConstructor
     @Builder
-    @Schema(description = "반송 택배 안내 — 사유와 상관없이 착불(`COLLECT`)이다. 고정 금액 도입 전에 결제한 주문의 고객 귀책만 `PREPAID`")
+    @Schema(description = "반송 택배 안내 — 사유와 상관없이 착불(`COLLECT`)이다. 고정 금액 도입 전에 결제한 주문의 고객 책임만 `PREPAID`")
     public static class CourierPayments {
         @Schema(example = "COLLECT")
         private CourierPayment consumerFault;
@@ -265,7 +265,7 @@ public class UserClaimDto {
         @NotNull(message = "사유를 선택해 주세요.")
         private ClaimReason reasonCode;
         private String reasonDetail;
-        @Schema(description = "사진 URL — 이미지 업로드 API 가 준 값. 브랜드 귀책 사유에서만 받는다(그 밖에는 무시)")
+        @Schema(description = "사진 URL — 이미지 업로드 API 가 준 값. 브랜드 책임 사유에서만 받는다(그 밖에는 무시)")
         private List<String> imageUrls;
         @Valid
         @Schema(description = "회수 송장 — null 이면 「나중에 입력하기」", nullable = true)
@@ -275,7 +275,7 @@ public class UserClaimDto {
         @Schema(description = "교환받을 배송지 — 내 배송지 ID. 생략하면 원 주문 배송지. 교환만", example = "55", nullable = true)
         private Long reshipAddressId;
         @Valid
-        @Schema(description = "결제 수단 — 재발송 배송비 결제가 필요한 교환(고객 귀책)에서 필수", nullable = true)
+        @Schema(description = "결제 수단 — 재발송 배송비 결제가 필요한 교환(고객 책임)에서 필수", nullable = true)
         private OrderDto.PaymentSelection payment;
     }
 
@@ -372,7 +372,7 @@ public class UserClaimDto {
         private ClaimType type;
         @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = OrderDto.TIME_PATTERN)
         private LocalDateTime requestedAt;
-        @Schema(description = "완료 일시 — 진입한 항목이 종결됐을 때. 없으면 앱이 「검수 후 표시돼요」", nullable = true)
+        @Schema(description = "완료 일시 — 진입한 항목이 종료됐을 때. 없으면 앱이 「검수 후 표시돼요」", nullable = true)
         @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = OrderDto.TIME_PATTERN)
         private LocalDateTime completedAt;
         private Long orderId;
@@ -389,7 +389,7 @@ public class UserClaimDto {
         private ReshipFee reshipFee;
         @Schema(description = "신청 정보의 「구매확정」 줄 — 진행 중 · 교환 완료일 때만", nullable = true)
         private PurchaseConfirm purchaseConfirm;
-        @Schema(description = "검수 판정 블록 — 사유 번복 · 귀책 변경이 있었을 때만(1021 설계서 4-4 · C10-5)", nullable = true)
+        @Schema(description = "검수 판정 블록 — 사유 번복 · 책임 변경이 있었을 때만(1021 설계서 4-4 · C10-5)", nullable = true)
         private Inspection inspection;
     }
 
@@ -397,13 +397,13 @@ public class UserClaimDto {
     @NoArgsConstructor
     @AllArgsConstructor
     @Builder
-    @Schema(description = "검수 판정 블록(1021 설계서 4-4) — 반품 1b 사유 번복 · 귀책 변경 운임 환급 · 교환 1c 사유 번복 결제")
+    @Schema(description = "검수 판정 블록(1021 설계서 4-4) — 반품 1b 사유 번복 · 책임 변경 운임 환급 · 교환 1c 사유 번복 결제")
     public static class Inspection {
         @Schema(description = "검수 판정 — PASSED · REASON_OVERTURNED · REJECTED", example = "REASON_OVERTURNED", nullable = true)
         private showroomz.domain.order.type.ClaimInspectionResult result;
         @Schema(example = "사유 번복", nullable = true)
         private String resultLabel;
-        @Schema(description = "화면 분기 — REASON_OVERTURNED(사유 번복) · FAULT_CHANGED(판매자 귀책으로 변경 · 운임 환급) · "
+        @Schema(description = "화면 분기 — REASON_OVERTURNED(사유 번복) · FAULT_CHANGED(판매자 책임으로 변경 · 운임 환급) · "
                 + "OVERTURN_PAYMENT_PENDING(교환 사유 번복 · 결제 필요)", example = "REASON_OVERTURNED")
         private String state;
         @Schema(description = "블록 제목 — 서버 문장", example = "반품 사유가 변경되었어요 · 착불 운임과 최초 배송비가 차감돼요")
@@ -429,11 +429,11 @@ public class UserClaimDto {
     public static class Freight {
         @Schema(description = "착불 운임 — 사유 번복으로 소비자 부담(환불액 차감 · 결제)", example = "3000")
         private int collectFreight;
-        @Schema(description = "선불 운임 환급 — 귀책 변경. 착불로 보낸 주문은 0", example = "0")
+        @Schema(description = "선불 운임 환급 — 책임 변경. 착불로 보낸 주문은 0", example = "0")
         private int prepaidFreightRefund;
-        @Schema(description = "차감했던 최초 배송비 환원 — 귀책 변경", example = "3000")
+        @Schema(description = "차감했던 최초 배송비 환원 — 책임 변경", example = "3000")
         private int initialFeeRestored;
-        @Schema(description = "차감했던 반품 배송비 환원 — 귀책 변경", example = "3000")
+        @Schema(description = "차감했던 반품 배송비 환원 — 책임 변경", example = "3000")
         private int returnFeeRestored;
     }
 
@@ -481,7 +481,7 @@ public class UserClaimDto {
     @Builder
     @Schema(description = "교환 배송비 결제 — 요청 때 낸 금액")
     public static class ExchangePayment {
-        @Schema(description = "교환 배송비(왕복 고정) — 고정 금액 도입 전 주문은 재발송 편도. 브랜드 귀책이면 0", example = "6000")
+        @Schema(description = "교환 배송비(왕복 고정) — 고정 금액 도입 전 주문은 재발송 편도. 브랜드 책임이면 0", example = "6000")
         private Integer reshipFee;
         @Schema(description = "결제한 금액 — 결제 취소됐으면 0", example = "6000")
         private Integer paidAmount;
@@ -554,7 +554,7 @@ public class UserClaimDto {
         private String sellerMessage;
         @Schema(description = "반려 수량 — 일부 반려면 신청 수량보다 작다(나머지는 검수 통과)", example = "1")
         private Integer rejectedQuantity;
-        @Schema(description = "브랜드 귀책으로 인정됐다 — 배송비 차감이 돌아오고 반려 재발송비를 브랜드가 낸다", example = "false")
+        @Schema(description = "브랜드 책임으로 인정됐다 — 배송비 차감이 돌아오고 반려 재발송비를 브랜드가 낸다", example = "false")
         private boolean faultChangedToSeller;
         private List<String> evidenceImageUrls;
         @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = OrderDto.TIME_PATTERN)
@@ -609,9 +609,9 @@ public class UserClaimDto {
     public static class Refund {
         @Schema(description = "반려된 상품의 금액 — 환불에서 빠진다(앱이 취소선). 반려가 없으면 null", nullable = true)
         private Long rejectedAmount;
-        @Schema(description = "최초 배송비 차감 — 무료배송으로 받은 주문의 고객 귀책 반품만", example = "3000")
+        @Schema(description = "최초 배송비 차감 — 무료배송으로 받은 주문의 고객 책임 반품만", example = "3000")
         private Integer returnDeduction;
-        @Schema(description = "반품 배송비 차감 — 고객 귀책 반품의 고정 금액(+ 제주 · 도서산간 추가비). 고정 금액 도입 전 주문은 0", example = "3000")
+        @Schema(description = "반품 배송비 차감 — 고객 책임 반품의 고정 금액(+ 제주 · 도서산간 추가비). 고정 금액 도입 전 주문은 0", example = "3000")
         private Integer returnFeeDeduction;
         @Schema(description = "함께 돌려주는 최초 결제 배송비 — 주문의 모든 상품이 취소 · 반품될 때. 판정 전이면 전부 통과한다고 본 예정액이다. 없으면 0", example = "0")
         private Integer paidFeeRefund;
@@ -619,7 +619,7 @@ public class UserClaimDto {
         private Long approvedAmount;
         @Schema(description = "반려 상품 재발송비 차감 — 일부 반려에서 환불액에서 뺐을 때(착불 운임은 따로 `collectFreightDeduction`)", example = "0")
         private Integer reshipDeduction;
-        @Schema(description = "착불 운임 차감 — 착불(브랜드 귀책)로 보냈다가 반려된 상품의 운임을 소비자가 부담할 때(1021 기-93). 없으면 0",
+        @Schema(description = "착불 운임 차감 — 착불(브랜드 책임)로 보냈다가 반려된 상품의 운임을 소비자가 부담할 때(1021 기-93). 없으면 0",
                 example = "3000")
         private Integer collectFreightDeduction;
         @Schema(description = "환불 예정 금액(또는 확정 금액) — 전체 반려면 0", example = "24200")
@@ -648,7 +648,7 @@ public class UserClaimDto {
                 example = "2026-10-23", nullable = true)
         @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd")
         private LocalDate dueDate;
-        @Schema(description = "결제 기한이 지났다(PAYABLE 일 때만 참) — 「…까지 결제해 주세요」 대신 기한 경과 문구를 그린다. "
+        @Schema(description = "결제 기한이 지났다(PAYABLE 일 때만 참) — 「…까지 결제해 주세요」 대신 기한 지남 문구를 그린다. "
                 + "기한이 지나도 결제는 된다. 보관 기한은 `storage`", example = "false")
         private boolean overdue;
         @Schema(description = "반려 이의를 처리하는 동안 결제 기한이 멈췄다(PAYABLE 일 때만 참) — `dueDate`는 멈추기 전 값이고, 이의가 끝나면 멈췄던 "

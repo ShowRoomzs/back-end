@@ -21,7 +21,7 @@ public class SellerInquiryListResponse {
     @Schema(description = "현재 탭·필터·검색 기준 총 건수 — 툴바의 `총 N건`", example = "16")
     private long totalCount;
 
-    @Schema(description = "마켓 전체 답변대기 건수 — 툴바의 `답변대기 N건` · GNB 배지", example = "3")
+    @Schema(description = "마켓 전체 답변 대기 건수 — 툴바의 `답변 대기 N건` · GNB 배지", example = "3")
     private long waitingCount;
 
     private List<SellerInquiryDto> content;

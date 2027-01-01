@@ -242,7 +242,7 @@ class SellerContractListIntegrationTest extends SellerContractTestSupport {
                 .andExpect(jsonPath("$.content[0].contractNumber").exists());
 
         list("tab", "SIGNING")
-                .andExpect(jsonPath("$.content[0].statusLabel").value("서명 진행중"))
+                .andExpect(jsonPath("$.content[0].statusLabel").value("서명 대기"))
                 .andExpect(jsonPath("$.content[0].statusTone").value("INFO"))
                 .andExpect(jsonPath("$.content[0].entryMode").value("VIEW"));
 

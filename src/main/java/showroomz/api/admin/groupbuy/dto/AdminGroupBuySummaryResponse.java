@@ -36,7 +36,7 @@ public record AdminGroupBuySummaryResponse(
             AdminGroupBuyQueue queue,
             Long groupBuyId,
             String title,
-            @Schema(description = "OPEN_REVIEW: 제출일 + SLA 영업일 23:59:59 · APPEAL_REVIEW: 집행 예정 일시") LocalDateTime dueAt,
+            @Schema(description = "OPEN_REVIEW: 제출일 + SLA 영업일 23:59:59 · APPEAL_REVIEW: 중단 예정 일시") LocalDateTime dueAt,
             @Schema(description = "오늘 기준 남은 일수 — 지났으면 음수", example = "1") long daysLeft
     ) {
     }

@@ -224,14 +224,14 @@ public interface AdminSettlementControllerDocs {
             AdminSettlementBoardDto.CashReceiptRequest request, @Parameter(hidden = true) UserPrincipal principal);
 
 
-    @Operation(summary = "이슈 스레드의 정산 영향 (20b 이슈 패널)",
+    @Operation(summary = "이슈의 정산 영향 (20b 이슈 패널)",
             description = """
-                    20b 이슈 스레드 우측 패널의 「정산 영향 · 진행 단계」 보강 — 상세(07b)의 `rail` + `adjustment` 와 **같은 모양**입니다.
+                    20b 이슈 우측 패널의 「정산 영향 · 진행 단계」 보강 — 상세(07b)의 `rail` + `adjustment` 와 **같은 모양**입니다.
                     상세로 가는 링크는 `settlementId`.
 
                     **권한:** ADMIN
 
-                    정산 조정 스레드가 아니면(일반 이슈 스레드 · 없는 스레드) 404 `SETTLEMENT_ADJUSTMENT_NOT_FOUND`.
+                    정산 조정 스레드가 아니면(일반 이슈 · 없는 스레드) 404 `SETTLEMENT_ADJUSTMENT_NOT_FOUND`.
                     """)
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "정산 레일 · 조정 내역",
@@ -244,7 +244,7 @@ public interface AdminSettlementControllerDocs {
             @ApiResponse(responseCode = "404", description = "정산 조정 스레드가 아님 (`SETTLEMENT_ADJUSTMENT_NOT_FOUND`)",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class), examples = @ExampleObject(value = ERR_ADJUSTMENT_NOT_FOUND)))
     })
-    AdminSettlementDto.ByThread byThread(@Parameter(description = "이슈 스레드 id", example = "812", required = true) Long threadId);
+    AdminSettlementDto.ByThread byThread(@Parameter(description = "이슈 id", example = "812", required = true) Long threadId);
 
     @Operation(summary = "정산 상세 (07b)",
             description = """
@@ -257,7 +257,7 @@ public interface AdminSettlementControllerDocs {
                     | 개요 · 단계 줄 | `overview` · `stage` | `stage.current` — `REVIEW` · `ADJUSTMENT` · `CONFIRMED`(지급 예정 · 지급 실패) · `PAID`. `adjustmentSkipped` = 조정 없이 확정 |
                     | 금액 분해 | `breakdown.brand` · `breakdown.creator` · `platformShareAmount` | 요율은 정산 행의 스냅샷. `originalRewardAmount ≠ rewardAmount` 면 합의로 바뀐 것. 사업자는 `creator.withholding = null` · `creator.vatAmount` 가 있다 |
                     | 차감 반영 | `clawbacksApplied` | 이 정산에서 회수한 이전 회차 환불 — 번호별 브랜드 · 인플루언서 측 금액. 분해의 `brand.clawbackAmount` · `creator.clawbackAmount` 와 합이 같다 |
-                    | 조정 내역 | `adjustment` | 없으면 null. 제안마다 `preview`(그 금액으로 확정했다면의 실지급 · 브랜드 수취액). `threadId` 로 20b 이슈 스레드를 연다 |
+                    | 조정 내역 | `adjustment` | 없으면 null. 제안마다 `preview`(그 금액으로 확정했다면의 실지급 · 브랜드 수취액). `threadId` 로 20b 이슈를 연다 |
                     | 3자 분배 | `payouts` | 확정 전(`REVIEWING` · `ADJUSTING`) null(「확정 후 표시」). 아래 「분배 행」 |
                     | 증빙 | `taxDocuments` | 확정 시 생긴다 — 아래 「증빙」 |
                     | 고정 지급비 | `fixedFee` | 계약 읽기 전용 · 정산 대상 아님. 계약에 없으면 `amount` · `trigger` 가 null |

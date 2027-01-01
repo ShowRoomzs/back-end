@@ -11,7 +11,7 @@ package showroomz.domain.post.type;
  */
 public enum PostMonitoringStatus {
     /** 게시중 · 대기 신고 없음 */
-    PUBLISHED("게시중"),
+    PUBLISHED("게시 중"),
     /** 게시중 · 대기 신고 있음 — 운영자가 지금 판단할 상태 */
     REPORTED("신고 접수"),
     /** 노출 중지 · 이의 신청 전 — 기한이 지나면 영구 삭제 */

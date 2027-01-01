@@ -270,7 +270,7 @@ public class AdminOrderQueryService {
     private static String claimLabel(OrderClaim claim) {
         String type = claim.getType().getLabel();
         if (claim.getStatus() != ClaimStatus.COMPLETED || claim.getResult() == null) {
-            return type + " 진행중";
+            return type + " 진행 중";
         }
         return switch (claim.getResult()) {
             case REFUNDED -> claim.getType() == ClaimType.RETURN ? "반품완료" : "환불완료";
@@ -379,13 +379,14 @@ public class AdminOrderQueryService {
     private static AdminOrderDto.Cancel cancelOf(OrderDeliveryGroup group, List<OrderProduct> items) {
         if (group.getCancelledAt() != null) {
             return new AdminOrderDto.Cancel(group.getCancelledAt(),
-                    group.getCancelType() == null ? null : group.getCancelType().getLabel(),
+                    group.getCancelType() == null ? null : group.getCancelType().labelOf(group.getCancelActorType(), true),
                     group.getCancelReasonCode() == null ? null : group.getCancelReasonCode().getLabel(),
                     group.getCancelReasonDetail());
         }
         return items.stream().filter(item -> item.getCancelledAt() != null && item.getCancelType() != null)
                 .max(Comparator.comparing(OrderProduct::getCancelledAt))
-                .map(item -> new AdminOrderDto.Cancel(item.getCancelledAt(), item.getCancelType().getLabel(), null, null))
+                .map(item -> new AdminOrderDto.Cancel(item.getCancelledAt(), item.getCancelType()
+                        .labelOf(group.getCancelActorType(), true), null, null))
                 .orElse(null);
     }
 
@@ -451,7 +452,7 @@ public class AdminOrderQueryService {
                                 .filter(h -> h.getEventType() == FulfillmentEventType.DELIVERED_AT_CORRECTED).count()),
                 purchaseConfirm(group, now),
                 group.getCancelledAt() == null ? null : new AdminOrderDto.Cancel(group.getCancelledAt(),
-                        group.getCancelType() == null ? null : group.getCancelType().getLabel(),
+                        group.getCancelType() == null ? null : group.getCancelType().labelOf(group.getCancelActorType(), true),
                         group.getCancelReasonCode() == null ? null : group.getCancelReasonCode().getLabel(),
                         group.getCancelReasonDetail()),
                 pendingRequest == null ? null : new AdminOrderDto.CancelRequest(pendingRequest.getId(),
@@ -463,7 +464,8 @@ public class AdminOrderQueryService {
                 items.stream().sorted(Comparator.comparing(OrderProduct::getId)).map(item -> new AdminOrderDto.Item(
                         item.getId(), item.getProductName(), item.getOptionName(), item.getQuantity(),
                         item.getReturnedQuantity(), item.getPrice(), item.getStatus().name(),
-                        item.getCancelType() == null ? null : item.getCancelType().getLabel())).toList(),
+                        item.getCancelType() == null ? null
+                                : item.getCancelType().labelOf(group.getCancelActorType(), true))).toList(),
                 refunds.stream().map(task -> new AdminOrderDto.Refund(task.getId(), task.refundNo(), task.getSource(), task.getOrigin(),
                         task.getOrigin().getLabel(), task.getRefundAmount(), task.getStatus(), task.getLastError(),
                         task.getExecutedAt(), task.getCreatedAt())).toList(),
@@ -488,7 +490,8 @@ public class AdminOrderQueryService {
                 .filter(Objects::nonNull).collect(Collectors.toSet());
         Map<Long, String> names = operatorIds.isEmpty() ? Map.of() : operators.namesOf(operatorIds);
         return java.util.stream.Stream.concat(
-                        rows.stream().map(h -> new AdminOrderDto.History(h.getEventType().name(), h.getEventType().getLabel(),
+                        rows.stream().map(h -> new AdminOrderDto.History(h.getEventType().name(),
+                                h.getEventType().labelOf(h.getActorType(), true),
                                 h.getActorType().name(),
                                 h.getActorType() == FulfillmentActorType.ADMIN && h.getActorId() != null ? names.get(h.getActorId()) : null,
                                 h.getDetail(), h.getOccurredAt())),

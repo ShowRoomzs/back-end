@@ -98,6 +98,8 @@ public interface ChangeRequestRepository extends JpaRepository<ChangeRequest, Lo
     /** 어드민 브랜드 상세 — 정산 정보 카드 「변경 요청 대기 N건」(52 설계서 2-2). 유형 무관 · 오래된 순. */
     List<ChangeRequest> findByMarket_IdAndStatusOrderByRequestedAtAsc(Long marketId, ChangeRequestStatus status);
 
+    List<ChangeRequest> findByCreator_IdAndStatusOrderByRequestedAtAsc(Long creatorId, ChangeRequestStatus status);
+
     /** 어드민 브랜드 상세 처리 이력의 파생 행(52 설계서 5-2). */
     List<ChangeRequest> findByMarket_IdOrderByRequestedAtDesc(Long marketId);
 

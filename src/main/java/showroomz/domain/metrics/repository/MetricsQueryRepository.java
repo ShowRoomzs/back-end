@@ -214,8 +214,9 @@ public class MetricsQueryRepository {
 
     /** 처리 시각이 남는 원천 — 할 일 하나가 원천 여럿일 수 있다(입점 심사 = 브랜드 + 인플루언서). */
     public enum TaskSource {
-        /** 셋째 값 — 정지 소명이면 그 정지 id(기한이 3영업일). 반려 이의에 딸린 문의는 {@link #CLAIM_DISPUTE} 가 센다. */
-        INQUIRY("SELECT x.createdAt, x.answeredAt, x.sanctionId FROM OneToOneInquiry x "
+        /** 셋째 값 — 정지 소명이면 그 정지 id, 브랜드에 확인을 부탁했으면 문의 id(기한이 3영업일). 반려 이의에 딸린 문의는 {@link #CLAIM_DISPUTE} 가 센다. */
+        INQUIRY("SELECT x.createdAt, x.answeredAt, COALESCE(x.sanctionId, CASE WHEN x.brandCheckRequestedAt IS NOT NULL THEN x.id END) "
+                + "FROM OneToOneInquiry x "
                 + "WHERE x.claimId IS NULL AND x.answeredAt >= :from AND x.answeredAt < :to"),
         /** 같은 게시물의 신고를 한 번에 닫으면 한 건이다 — 기한은 먼저 들어온 신고부터 센다. */
         POST_REPORT("SELECT MIN(x.reportedAt), x.handledAt, x.post.id FROM PostReport x "

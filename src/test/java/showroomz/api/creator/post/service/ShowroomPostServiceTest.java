@@ -254,7 +254,7 @@ class ShowroomPostServiceTest {
         given(postSuspensionRepository.findFirstByPost_IdAndResolutionIsNullOrderBySuspendedAtDesc(POST_ID))
                 .willReturn(Optional.of(expired));
 
-        PostDto.AppealRequest request = new PostDto.AppealRequest("늦었지만 소명합니다");
+        PostDto.AppealRequest request = new PostDto.AppealRequest("늦었지만 이의 신청합니다");
 
         assertThatThrownBy(() -> showroomPostService.submitAppeal(USER_ID, POST_ID, request))
                 .isInstanceOf(BusinessException.class)
@@ -273,7 +273,7 @@ class ShowroomPostServiceTest {
         given(postAppealRepository.save(any(PostAppeal.class))).willAnswer(invocation -> invocation.getArgument(0));
 
         PostDto.AppealResponse response =
-                showroomPostService.submitAppeal(USER_ID, POST_ID, new PostDto.AppealRequest("소명합니다"));
+                showroomPostService.submitAppeal(USER_ID, POST_ID, new PostDto.AppealRequest("이의 신청합니다"));
 
         assertThat(post.getStatus()).isEqualTo(PostStatus.UNDER_REVIEW);
         assertThat(response.getStatus()).isEqualTo(PostAppealStatus.PENDING);

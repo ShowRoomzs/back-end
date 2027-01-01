@@ -25,7 +25,7 @@ public interface SellerBasicInfoControllerDocs {
             - `reviewDocuments` — 입점 심사 때 낸 서류(조회 전용 · 있는 것만): `BUSINESS_LICENSE` 사업자등록증 · `MAIL_ORDER_REPORT` 통신판매업신고증 · `BANKBOOK` 통장사본.
             - `changeRequest` — 사업자 정보(`BUSINESS_INFO`) 변경 요청 배너. 검토 대기 요청이 있으면 그것, 없으면 처리됐지만 아직 [확인]하지 않은 최근 1건 · 없으면 null.
               `cancelable=true` 면 [요청 취소] 버튼, `REJECTED` 면 `rejectReason` · `rejectReasonDetail` 을 그린다.
-            - `sanction` — 계정 이용 정지 중일 때만(정지 배너 재료). 상세 사유는 내리지 않는다. `payoutHeld=true` 면 브랜드 몫 지급이 정지된 상태다.
+            - `sanction` — 이용 정지 중일 때만(정지 배너 재료). 상세 사유는 내리지 않는다. `payoutHeld=true` 면 브랜드 몫 지급이 정지된 상태다.
             - `businessAddress` 는 사업장 주소 + 상세주소를 합친 한 문자열이다.
 
             **권한:** SELLER
@@ -257,7 +257,7 @@ public interface SellerBasicInfoControllerDocs {
     ResponseEntity<SellerBasicInfoDto.SettlementInfoResponse> getSettlementInfo();
 
     @Operation(summary = "담당자·CS 조회", description = """
-            판매 담당자(이름 · 연락처 — 내부 관리용) · 고객센터 번호(소비자 노출) + 반품 수취 주소 4필드(수취인 · 연락처 · 주소 · 상세주소).
+            판매 담당자(이름 · 연락처 — 내부 관리용) · 고객센터 번호(소비자 노출) + 반품 수취 주소 4필드(받는 사람 · 연락처 · 주소 · 상세주소).
             반품 수취 주소는 소비자 반품 · 교환 안내에 그대로 쓰인다.
 
             **권한:** SELLER
@@ -288,7 +288,7 @@ public interface SellerBasicInfoControllerDocs {
             | `managerName` | 판매 담당자 이름 |
             | `managerContact` | `010-0000-0000`(010 11자리 고정 · 내부 관리용) |
             | `csNumber` | `02-1234-5678` · `1588-1234` · `1234`(대표번호 · 단축번호 허용) |
-            | `recipientName` | 반품 수취인 |
+            | `recipientName` | 반품 받는 사람 |
             | `recipientContact` | `010` · `011` · `016~019` 휴대폰(외부 노출용 · 구 통신사 번호 허용) |
             | `address` | 카카오 주소 API 결과(FE 에서 readonly) |
             | `detailAddress` | 상세주소 |
@@ -333,8 +333,8 @@ public interface SellerBasicInfoControllerDocs {
 
                     | 필드 | 의미 |
                     | --- | --- |
-                    | `shippingLeadDays` | 발송 기한 N — 공구 마감 후 N영업일(주말·공휴일 제외 · 1~7). 값이 없던 옛 마켓은 기본값으로 내린다 |
-                    | `shipDueText` | 소비자 상품 상세에 그대로 나가는 문구 — 「공구 마감 후 N영업일 이내 발송 (주말·공휴일 제외)」 |
+                    | `shippingLeadDays` | 발송 기한 N — 공구 종료 후 N영업일(주말·공휴일 제외 · 1~7). 값이 없던 옛 마켓은 기본값으로 내린다 |
+                    | `shipDueText` | 소비자 상품 상세에 그대로 나가는 문구 — 「공구 종료 후 N영업일 이내 발송 (주말·공휴일 제외)」 |
                     | `defaultDeliveryFee` | 기본 배송비 |
                     | `returnDeliveryFee` · `exchangeDeliveryFee` | 반품 배송비(편도) · 교환 배송비(왕복) — 모든 브랜드 같은 고정 금액 · **읽기 전용** |
                     | `freeShippingThreshold` | 무료배송 기준금액 — **null 이면 무료배송 없음**(0 으로 저장된 값도 없음으로 내린다) |
@@ -353,7 +353,7 @@ public interface SellerBasicInfoControllerDocs {
                                     @ExampleObject(name = "무료배송 기준 있음", value = """
                                             {
                                               "shippingLeadDays": 3,
-                                              "shipDueText": "공구 마감 후 3영업일 이내 발송 (주말·공휴일 제외)",
+                                              "shipDueText": "공구 종료 후 3영업일 이내 발송 (주말·공휴일 제외)",
                                               "defaultDeliveryFee": 3000,
                                               "freeShippingThreshold": 50000,
                                               "jejuSurcharge": 5000,
@@ -363,7 +363,7 @@ public interface SellerBasicInfoControllerDocs {
                                     @ExampleObject(name = "무료배송 없음", value = """
                                             {
                                               "shippingLeadDays": 2,
-                                              "shipDueText": "공구 마감 후 2영업일 이내 발송 (주말·공휴일 제외)",
+                                              "shipDueText": "공구 종료 후 2영업일 이내 발송 (주말·공휴일 제외)",
                                               "defaultDeliveryFee": 3500,
                                               "freeShippingThreshold": null,
                                               "jejuSurcharge": 0,
@@ -450,8 +450,8 @@ public interface SellerBasicInfoControllerDocs {
             | `code` | 조건 |
             | --- | --- |
             | `ACTIVE_GROUP_BUYS` | 진행 중 · 준비 중 공구 |
-            | `CONTRACTS_BEFORE_CONCLUSION` | 체결 전 계약(검토 대기 · 서명 진행 중 등) |
-            | `UNCLOSED_ORDERS` | 미종결 주문(배송 · 반품 · 교환) |
+            | `CONTRACTS_BEFORE_CONCLUSION` | 체결 전 계약(검토 대기 · 서명 대기 등) |
+            | `UNCLOSED_ORDERS` | 남은 주문(배송 · 반품 · 교환) |
             | `UNSETTLED` | 진행 중 정산 — **브랜드 몫** 기준(브랜드 지급 행이 지급 완료가 아닌 정산 + 회수 대기 차감) |
 
             조건 행마다 이동 대상 `target`(GROUP_BUYS · CONTRACTS · ORDERS · SETTLEMENTS)과 **내역 `breakdown`**(합계 = `count` · 0건 행은 생략)이 있다.
@@ -461,7 +461,7 @@ public interface SellerBasicInfoControllerDocs {
             | 조건 | 내역 `key` |
             | --- | --- |
             | 계약 | `REVIEW_PENDING`(action `CANCEL_REVIEW`) · `REVIEW_REJECTED`(`DELETE`) · `SIGNING` · `CONCLUSION_PENDING`(`CONTACT_OPERATOR`) |
-            | 정산 | `REVIEWING`(WAIT) · `ADJUSTING`(MY_ACTION · `items[]` 이슈 스레드 · 합의 기한 · 차례) · `PAYOUT_SCHEDULED`(WAIT) · `BLOCKED`(보류 사유별 1행 · `reasonCode` · `target`) · `FAILED` · `CLAWBACK_PENDING`(OPERATOR) |
+            | 정산 | `REVIEWING`(WAIT) · `ADJUSTING`(MY_ACTION · `items[]` 이슈 · 합의 기한 · 차례) · `PAYOUT_SCHEDULED`(WAIT) · `BLOCKED`(보류 사유별 1행 · `reasonCode` · `target`) · `FAILED` · `CLAWBACK_PENDING`(OPERATOR) |
 
             **4-G2** — 정지로 브랜드 몫 지급이 멈춘 정산은 `BLOCKED` 행 `reasonCode = BRAND_SUSPENDED` · `target = SETTLEMENT_ACCOUNT`(사업자 정보 허위
             기재 정지면 `BUSINESS_INFO`)로 구분한다. `draftContractCount` = 승인 때 함께 삭제되는 작성 중 계약 수(M5).
@@ -496,17 +496,17 @@ public interface SellerBasicInfoControllerDocs {
                                                 "conditions": [
                                                   { "code": "ACTIVE_GROUP_BUYS", "label": "진행 중 · 준비 중 공구", "count": 1, "satisfied": false,
                                                     "target": "GROUP_BUYS",
-                                                    "breakdown": [ { "key": "IN_PROGRESS", "label": "진행중", "count": 1, "group": "WAIT", "groupLabel": "기다리면 풀림", "items": [] } ] },
+                                                    "breakdown": [ { "key": "IN_PROGRESS", "label": "판매 중", "count": 1, "group": "WAIT", "groupLabel": "기다리면 풀림", "items": [] } ] },
                                                   { "code": "CONTRACTS_BEFORE_CONCLUSION", "label": "체결 전 계약", "count": 0, "satisfied": true,
                                                     "target": "CONTRACTS", "breakdown": [] },
-                                                  { "code": "UNCLOSED_ORDERS", "label": "미종결 주문(배송 · 반품 · 교환)", "count": 0, "satisfied": true,
+                                                  { "code": "UNCLOSED_ORDERS", "label": "남은 주문(배송 · 반품 · 교환)", "count": 0, "satisfied": true,
                                                     "target": "ORDERS", "breakdown": [] },
                                                   { "code": "UNSETTLED", "label": "진행 중 정산", "count": 2, "satisfied": false, "target": "SETTLEMENTS",
                                                     "breakdown": [
                                                       { "key": "PAYOUT_SCHEDULED", "label": "지급 예정", "count": 1, "group": "WAIT", "groupLabel": "기다리면 풀림",
                                                         "expectedDate": "2026-10-12", "items": [] },
                                                       { "key": "BLOCKED", "label": "지급 보류", "count": 1, "group": "MY_ACTION", "groupLabel": "내 응답 필요",
-                                                        "reasonCode": "BRAND_SUSPENDED", "reasonLabel": "계정 이용 정지 · 지급 정지(정산 정보 불일치)",
+                                                        "reasonCode": "BRAND_SUSPENDED", "reasonLabel": "이용 정지 · 지급 정지(정산 정보 불일치)",
                                                         "dueNote": "정지 해제 다음 영업일 지급", "target": "SETTLEMENT_ACCOUNT", "items": [] }
                                                     ] }
                                                 ],
@@ -534,7 +534,7 @@ public interface SellerBasicInfoControllerDocs {
                                               "identityLock": null,
                                               "withdrawal": {
                                                 "state": "BLOCKED",
-                                                "suspensionBlockedReason": "계정 이용 정지 중에는 탈퇴를 신청할 수 없습니다. 운영팀 소통 스레드로 문의해 주세요.",
+                                                "suspensionBlockedReason": "이용 정지 중에는 탈퇴를 신청할 수 없습니다. 운영팀 스레드로 문의해 주세요.",
                                                 "satisfiedCount": 4, "totalCount": 4,
                                                 "conditions": [ "… 4행 — 모두 satisfied" ],
                                                 "pendingRequest": null,
@@ -577,7 +577,7 @@ public interface SellerBasicInfoControllerDocs {
                                                 "pendingRequest": null,
                                                 "lastRejection": {
                                                   "requestId": 31, "rejectedAt": "2026-10-16T11:00:00",
-                                                  "reasonCode": "UNCLOSED_ORDERS", "reasonLabel": "미종결 주문 잔존",
+                                                  "reasonCode": "UNCLOSED_ORDERS", "reasonLabel": "남은 주문 있음",
                                                   "note": "반품 검수 2건을 마친 뒤 다시 신청해 주세요."
                                                 },
                                                 "reasonOptions": [ "… 5개" ]
@@ -733,7 +733,7 @@ public interface SellerBasicInfoControllerDocs {
                     content = @Content(mediaType = "application/json",
                             examples = {
                                     @ExampleObject(name = "정지 중(설정 false)", value = """
-                                            { "code": "BRAND_SUSPENDED", "message": "계정 이용 정지 중에는 탈퇴를 신청할 수 없습니다. 운영팀 소통 스레드로 문의해 주세요." }
+                                            { "code": "BRAND_SUSPENDED", "message": "이용 정지 중에는 탈퇴를 신청할 수 없습니다. 운영팀 스레드로 문의해 주세요." }
                                             """),
                                     @ExampleObject(name = "조건 미충족", value = """
                                             {

@@ -16,9 +16,13 @@ import showroomz.api.admin.inquiry.dto.AdminInquiryDto;
 import showroomz.api.admin.inquiry.repository.AdminInquiryQueryRepository;
 import showroomz.api.admin.inquiry.type.AdminInquiryStatusFilter;
 import showroomz.api.seller.auth.repository.SellerRepository;
+import showroomz.domain.inquiry.entity.InquiryBrandCheck;
 import showroomz.domain.inquiry.entity.OneToOneInquiry;
+import showroomz.domain.inquiry.repository.InquiryBrandCheckRepository;
 import showroomz.domain.inquiry.repository.OneToOneInquiryRepository;
 import showroomz.domain.inquiry.support.OneToOneInquiryNumber;
+import showroomz.domain.inquiry.service.InquiryBrandCheckService;
+import showroomz.domain.inquiry.type.InquiryBrandCheckState;
 import showroomz.domain.inquiry.type.InquiryStatus;
 import showroomz.domain.cs.type.CsCategory;
 import showroomz.domain.member.seller.entity.Seller;
@@ -44,6 +48,9 @@ public class AdminInquiryService {
 
     private final showroomz.domain.inquiry.service.InquiryHandlingDeadlineService deadlineService;
     private final OneToOneInquiryRepository inquiryRepository;
+    private final InquiryBrandCheckRepository brandCheckRepository;
+    private final InquiryBrandCheckService brandCheckService;
+    private final showroomz.domain.market.repository.MarketRepository marketRepository;
     /** 답변 기한 — 홈 「기한 초과」 · 운영 지표와 같은 규칙(1226 AJ-1). */
     private final AdminDuePolicy duePolicy;
     private final NotificationPublisher notificationPublisher;
@@ -69,8 +76,13 @@ public class AdminInquiryService {
         if (!orderIds.isEmpty()) {
             orderRepository.findAllById(orderIds).forEach(o -> orderNumbers.put(o.getId(), o.getOrderNumber()));
         }
+        List<Long> checkedIds = page.getContent().stream().filter(i -> i.getBrandCheckRequestedAt() != null).map(OneToOneInquiry::getId).toList();
+        Map<Long, InquiryBrandCheckState> brandChecks = new java.util.HashMap<>();
+        if (!checkedIds.isEmpty()) {
+            brandCheckRepository.findByInquiryIdIn(checkedIds).forEach(c -> brandChecks.put(c.getInquiryId(), c.getState()));
+        }
         List<AdminInquiryDto.ListItem> content = page.getContent().stream()
-                .map(inquiry -> toListItem(inquiry, now, orderNumbers))
+                .map(inquiry -> toListItem(inquiry, now, orderNumbers, brandChecks.get(inquiry.getId())))
                 .toList();
 
         return AdminInquiryDto.ListResponse.builder()
@@ -107,6 +119,8 @@ public class AdminInquiryService {
         Long nextId = (index >= 0 && index < orderedIds.size() - 1) ? orderedIds.get(index + 1) : null;
 
         String operatorName = inquiry.isAnswered() ? resolveOperatorName(inquiry.getAnsweredBy()) : null;
+        AdminInquiryDto.BrandCheck brandCheck = inquiry.getBrandCheckRequestedAt() == null ? null
+                : brandCheckRepository.findByInquiryId(inquiryId).map(this::toBrandCheck).orElse(null);
 
         return AdminInquiryDto.DetailResponse.builder()
                 .inquiryId(inquiry.getId())
@@ -127,12 +141,14 @@ public class AdminInquiryService {
                 .sanctionId(inquiry.getSanctionId())
                 .refundTaskId(inquiry.getRefundTaskId())
                 .linked(linked(inquiry))
+                .brandCheck(brandCheck)
+                .canRequestBrandCheck(brandCheck == null && InquiryBrandCheckService.requestable(inquiry))
                 .createdAt(inquiry.getCreatedAt())
                 .contentModifiedAt(inquiry.getContentModifiedAt())
                 .versionAt(inquiry.versionAt())
                 .answeredAt(inquiry.getAnsweredAt())
                 .elapsedText(elapsedText(inquiry, now))
-                .elapsedLabel(inquiry.isAnswered() ? "응답 소요" : "미답변 경과")
+                .elapsedLabel(inquiry.isAnswered() ? "응답 소요" : "답변 대기")
                 .operatorName(operatorName)
                 .thread(buildThread(inquiry, operatorName))
                 .history(buildHistory(inquiry, operatorName))
@@ -148,12 +164,7 @@ public class AdminInquiryService {
         OneToOneInquiry inquiry = inquiryRepository.findByIdForUpdate(inquiryId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.INQUIRY_DELETED_BY_USER));
 
-        if (inquiry.isAnswered()) {
-            // 먼저 등록된 답변을 함께 돌려준다(68 계획 · AJ-29 ③).
-            throw new DetailedBusinessException(ErrorCode.INQUIRY_ALREADY_ANSWERED, Map.of(
-                    "answerContent", inquiry.getAnswerContent(), "answeredAt", inquiry.getAnsweredAt(),
-                    "operatorName", resolveOperatorName(inquiry.getAnsweredBy())));
-        }
+        requireNotAnswered(inquiry);
         // 반려 이의 문의는 판정(받아들이기 · 반려 유지)으로만 답한다(68 계획 · AJ-24 · AH-25).
         if (inquiry.getClaimId() != null) {
             throw new BusinessException(ErrorCode.INQUIRY_ANSWER_VIA_DISPUTE);
@@ -177,6 +188,34 @@ public class AdminInquiryService {
                 .build();
     }
 
+    /** 브랜드 확인 요청(68 계획 · AJ-28) — 주문이 연결된 답변 대기 문의에서 한 번. 브랜드의 답이 없어도 답변할 수 있다. */
+    @Transactional
+    public AdminInquiryDto.BrandCheckResponse requestBrandCheck(Long inquiryId, Long operatorId, AdminInquiryDto.BrandCheckRequest request) {
+        OneToOneInquiry inquiry = inquiryRepository.findByIdForUpdate(inquiryId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.INQUIRY_DELETED_BY_USER));
+        requireNotAnswered(inquiry);
+        InquiryBrandCheck check = brandCheckService.request(inquiry, request.marketId(), request.content().trim(), operatorId,
+                LocalDateTime.now());
+        return new AdminInquiryDto.BrandCheckResponse(duePolicy.inquiryDueAt(inquiry), toBrandCheck(check));
+    }
+
+    private AdminInquiryDto.BrandCheck toBrandCheck(InquiryBrandCheck check) {
+        var market = marketRepository.findById(check.getMarketId());
+        return new AdminInquiryDto.BrandCheck(check.getMarketId(), market.map(m -> m.getMarketName()).orElse(null),
+                market.map(m -> m.getSeller()).map(Seller::getName).orElse(null), check.getContent(),
+                resolveOperatorName(check.getRequestedBy()), check.getRequestedAt(), check.getState(), check.getAnswerContent(),
+                check.getAnsweredAt(), check.getThreadId(), check.getMessageId());
+    }
+
+    /** 이미 답변한 문의면 먼저 등록된 답변을 함께 돌려준다(68 계획 · AJ-29 ③). */
+    private void requireNotAnswered(OneToOneInquiry inquiry) {
+        if (inquiry.isAnswered()) {
+            throw new DetailedBusinessException(ErrorCode.INQUIRY_ALREADY_ANSWERED, Map.of(
+                    "answerContent", inquiry.getAnswerContent(), "answeredAt", inquiry.getAnsweredAt(),
+                    "operatorName", resolveOperatorName(inquiry.getAnsweredBy())));
+        }
+    }
+
     /**
      * 처리 결과로 답변(1226 AJ-2) — 반려 이의를 인용하거나 정지를 풀면 연결된 문의에 결과를 남기고 답변완료로 바꾼다. 운영자가 이미
      * 답변했으면 그대로 둔다.
@@ -190,6 +229,7 @@ public class AdminInquiryService {
 
     private void saveAnswer(OneToOneInquiry inquiry, Long operatorId, String content) {
         inquiry.registerAnswer(content, operatorId);
+        brandCheckService.closeByConsumerAnswer(inquiry.getId(), inquiry.getAnsweredAt());
         // 소비자 알림 「문의하신 내용에 답변이 등록됐어요」(C11) — 1:1 문의 상세로 간다.
         notificationPublisher.publish(NotificationCommand.toUser(inquiry.getUser().getId(), NotificationType.INQUIRY_ANSWERED)
                 .actorType(NotificationActorType.OPERATOR).title("문의하신 내용에 답변이 등록됐어요").emphasis("답변")
@@ -197,7 +237,8 @@ public class AdminInquiryService {
                 .targetType(NotificationTargetType.INQUIRY).targetId(inquiry.getId()).targetSub("ONE_TO_ONE").build());
     }
 
-    private AdminInquiryDto.ListItem toListItem(OneToOneInquiry inquiry, LocalDateTime now, Map<Long, String> orderNumbers) {
+    private AdminInquiryDto.ListItem toListItem(OneToOneInquiry inquiry, LocalDateTime now, Map<Long, String> orderNumbers,
+                                                InquiryBrandCheckState brandCheck) {
         return AdminInquiryDto.ListItem.builder()
                 .inquiryId(inquiry.getId())
                 .type(inquiry.getType())
@@ -215,6 +256,7 @@ public class AdminInquiryService {
                 .sanctionAppeal(inquiry.isSanctionAppeal())
                 .claimId(inquiry.getClaimId())
                 .orderNumber(inquiry.getOrderId() == null ? null : orderNumbers.get(inquiry.getOrderId()))
+                .brandCheckState(brandCheck)
                 .kind(inquiry.getClaimId() != null ? "CLAIM_DISPUTE" : inquiry.isSanctionAppeal() ? "SANCTION_APPEAL" : "GENERAL")
                 .build();
     }
@@ -307,6 +349,7 @@ public class AdminInquiryService {
                         o.getOrderNumber(), o.getTotalAmount(),
                         orderProductRepository.findByOrderIdsWithGroup(List.of(o.getId())).stream()
                                 .map(p -> new AdminInquiryDto.LinkedOrderLine(p.getId(),
+                                        p.getDeliveryGroup() == null ? null : p.getDeliveryGroup().getMarket().getId(),
                                         p.getDeliveryGroup() == null ? null : p.getDeliveryGroup().getMarketName(),
                                         p.getProductName(), p.getOptionName(), p.getQuantity(), p.getStatus().name(),
                                         p.getDeliveryGroup() == null ? null : p.getDeliveryGroup().getShipDueAt()))

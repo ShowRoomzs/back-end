@@ -335,7 +335,7 @@ class SellerPerformanceListIntegrationTest extends SettlementTestSupport {
         assertThat(summary.at("/avgAov/basis").asText()).isEqualTo("확정 거래액 ÷ 확정 주문 3건");
         long spend = 2 * FIXED_FEE + s.s2().getRewardAmount() + s.s4().getRewardAmount();
         assertThat(summary.at("/avgRoas/value").asLong()).isEqualTo(Math.round(sales * 100.0 / spend));
-        assertThat(summary.at("/avgRoas/basis").asText()).isEqualTo("확정 거래액 ÷ 총 집행비 %,d원".formatted(spend));
+        assertThat(summary.at("/avgRoas/basis").asText()).isEqualTo("확정 거래액 ÷ 총 비용 %,d원".formatted(spend));
         // 성비 — 여 2 · 남 1 → 67 / 33(합 100) · 재구매 0
         assertThat(summary.at("/genderRatio/female").asInt()).isEqualTo(67);
         assertThat(summary.at("/genderRatio/male").asInt()).isEqualTo(33);
@@ -372,7 +372,7 @@ class SellerPerformanceListIntegrationTest extends SettlementTestSupport {
         assertThat(summary.at("/confirmedSales/basis").asText()).isEqualTo("정산 완료 2건 합산");
         // ROAS 분모 — 지급 예정에도 정산 행이 있어 리워드가 그대로 들어간다
         long spend = 2 * FIXED_FEE + s.s2().getRewardAmount() + s.s4().getRewardAmount();
-        assertThat(summary.at("/avgRoas/basis").asText()).isEqualTo("확정 거래액 ÷ 총 집행비 %,d원".formatted(spend));
+        assertThat(summary.at("/avgRoas/basis").asText()).isEqualTo("확정 거래액 ÷ 총 비용 %,d원".formatted(spend));
 
         // 조정 협의로 바뀌면 모집단에서 빠진다 — 지급 완료 1건만 남는다
         jdbc.update("UPDATE settlement SET status = 'ADJUSTING' WHERE settlement_id = ?", s.s2().getId());
@@ -428,7 +428,7 @@ class SellerPerformanceListIntegrationTest extends SettlementTestSupport {
                 .isEqualTo(zero.getConfirmedSalesAmount() + normal.getConfirmedSalesAmount());
         assertThat(both.at("/avgRoas/value").asLong())
                 .isEqualTo(Math.round(normal.getConfirmedSalesAmount() * 100.0 / spend));
-        assertThat(both.at("/avgRoas/basis").asText()).isEqualTo("확정 거래액 ÷ 총 집행비 %,d원".formatted(spend));
+        assertThat(both.at("/avgRoas/basis").asText()).isEqualTo("확정 거래액 ÷ 총 비용 %,d원".formatted(spend));
     }
 
     // ------------------------------------------------------------------ 도우미

@@ -24,7 +24,7 @@ public enum FulfillmentStatus {
     PREPARING("상품준비중", OrderBadgeTone.INFO),
     SHIPPING("배송중", OrderBadgeTone.INFO),
     /** 위험으로 집행한다 — §34-1 상태표가 최신이다(시안 정정 #19). */
-    RETURNING("반송중", OrderBadgeTone.DANGER),
+    RETURNING("반송 중", OrderBadgeTone.DANGER),
     DELIVERED("배송완료", OrderBadgeTone.SUCCESS),
     CONFIRMED("구매확정", OrderBadgeTone.SUCCESS),
     CANCELLED("취소", OrderBadgeTone.NEUTRAL);

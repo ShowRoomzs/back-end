@@ -85,7 +85,7 @@ class AdminUserHistoryReaderTest {
     void mergesNewestFirstWithoutDuplicatingSanctions() {
         LocalDateTime suspended = JOINED.plusMonths(2);
         given(histories.findByUserIdOrderByCreatedAtDescIdDesc(USER_ID)).willReturn(List.of(
-                stored(2, UserAdminEventType.SUSPENSION_RELEASED, "박운영", "소명 확인 완료", suspended.plusDays(3)),
+                stored(2, UserAdminEventType.SUSPENSION_RELEASED, "박운영", "이의 신청 확인 완료", suspended.plusDays(3)),
                 stored(1, UserAdminEventType.SUSPENDED, "김운영", "욕설·비방", suspended)));
         given(statusHistories.findByUser_IdOrderByCreatedAtDesc(USER_ID)).willReturn(List.of(
                 transition(UserStatus.SUSPENDED, UserStatus.NORMAL, suspended.plusDays(3)),

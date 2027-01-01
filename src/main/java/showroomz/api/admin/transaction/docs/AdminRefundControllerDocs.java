@@ -41,7 +41,7 @@ public interface AdminRefundControllerDocs {
 
             | 값 | 라벨 | 들어오는 출처(`source`) |
             |---|---|---|
-            | `CANCEL` | 취소 | `CANCEL_REQUEST_APPROVED` 취소 요청 승인(자동 승인 포함) · `SELLER_DIRECT_CANCEL` 직권 취소(브랜드 · 운영자 대행) · `USER_CANCEL_BEFORE_PREPARE` 결제완료 소비자 취소 · `LOST_IN_TRANSIT` 배송 분실 처리 |
+            | `CANCEL` | 취소 | `CANCEL_REQUEST_APPROVED` 취소 요청 승인(자동 승인 포함) · `SELLER_DIRECT_CANCEL` 운영자 취소(브랜드 · 운영자 대행) · `USER_CANCEL_BEFORE_PREPARE` 결제완료 소비자 취소 · `LOST_IN_TRANSIT` 배송 분실 처리 |
             | `RETURN` | 반품 | `CLAIM_RETURN_PASSED` 반품 검수 통과(일부 반려 포함) |
             | `RETURN_SHIPMENT` | 반송 | `RETURN_COMPLETED` 반송 완료 |
             | `EXCHANGE` | 교환 | `CLAIM_PAYMENT_CANCELLED` 교환 · 반려 재발송비 결제 취소 |
@@ -63,7 +63,7 @@ public interface AdminRefundControllerDocs {
 
             | 열 | 필드 |
             |---|---|
-            | 경로 | `sourceLabel`(예: 「반려 이의 인용」 · 「취소 요청 운영자 승인」 · 「운영자 대행 직권 취소」) + 회색 `sourceRef`(`CLM-` · `CRQ-` 번호) |
+            | 경로 | `sourceLabel`(예: 「반려 이의 인용」 · 「취소 요청 운영자 승인」 · 「운영자 취소」) + 회색 `sourceRef`(`CLM-` · `CRQ-` 번호) |
             | 출처 | `originLabel` — 「PG 자동」(중립) · 「운영자 사유」(경고) |
             | 결제 | `paymentLabel` — 「카드 · 원래 부분」 · 「간편결제 · 추가」. `paymentKind` = `ORIGINAL` 원래 결제 · `ADDITIONAL` 추가 결제(재발송비) |
             | 상태 | `statusLabel` + `statusNote`(「편입 10.09 14:20 · 김운영」 · 실패 사유 · 「집행 김운영 · 재확인」) |
@@ -193,7 +193,7 @@ public interface AdminRefundControllerDocs {
             **권한:** ADMIN
 
             **조건** — 행 `voidable = true`: 출처 `OPERATOR` ∧ 상태 `PENDING`(처리 중 · 실패 · 완료는 안 된다).
-            다음 둘은 **철회할 수 없습니다** — 편입 때 클레임을 환불로 종결하고 반품 수량 · 재발송비 청구 · 교환 재고를 이미 정리해 되살릴 수 없기 때문입니다.
+            다음 둘은 **철회할 수 없습니다** — 편입 때 클레임을 환불로 종료하고 반품 수량 · 재발송비 청구 · 교환 재고를 이미 정리해 되살릴 수 없기 때문입니다.
             - `DISPUTE_ACCEPTED` 반려 이의 인용
             - `INSPECTION_UNANSWERED` 검수 무응답
 
@@ -234,7 +234,7 @@ public interface AdminRefundControllerDocs {
 
             **입력** — `pgCancellationId`(PG 취소 거래번호 · 있으면) · `note`(근거 — 어디서 어떻게 돌려줬는지 · 필수)
 
-            **효과** — 결제 누적 취소액 · 부분 취소 기록 · 반품 종결 등 후속은 PG 집행과 **같습니다**. 이력은 「환불 수동 완료 기록」(운영자 · 취소번호 · 근거).
+            **효과** — 결제 누적 취소액 · 부분 취소 기록 · 반품 종료 등 후속은 PG 집행과 **같습니다**. 이력은 「환불 수동 완료 기록」(운영자 · 취소번호 · 근거).
             """)
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "기록 후 행",
@@ -258,7 +258,7 @@ public interface AdminRefundControllerDocs {
             AdminTransactionDto.RefundManualCompleteRequest request);
 
     @Operation(summary = "송금 완료 기록 (06c M3 · 1021 설계서 4-5)", description = """
-            귀책 변경 운임 환급 중 **원래 결제액을 넘는 부분**은 PG 가 돌려줄 수 없어 `method = BANK_TRANSFER` 행(「송금 대기」)으로 분리됩니다.
+            책임 변경 운임 환급 중 **원래 결제액을 넘는 부분**은 PG 가 돌려줄 수 없어 `method = BANK_TRANSFER` 행(「송금 대기」)으로 분리됩니다.
             운영자가 소비자 계좌로 **직접 송금한 뒤** 이 호출로 계좌 · 완료를 기록합니다. **시스템은 송금하지 않습니다.**
 
             **권한:** ADMIN
@@ -314,7 +314,7 @@ public interface AdminRefundControllerDocs {
             @Parameter(description = "환불 ID", example = "918", required = true) Long refundTaskId,
             AdminTransactionDto.RefundAccountRerequest request);
 
-    @Operation(summary = "환불 집행 · 재시도 (06c M1 · M2)", description = """
+    @Operation(summary = "환불 · 재시도 (06c M1 · M2)", description = """
             운영자 사유 환불의 **[집행]**과 실패 건의 **[재시도]**가 같은 호출입니다(`/retry`는 없다). **돈이 나가는 순간은 이 호출 하나**입니다 —
             재확인 다이얼로그 1회 · 2인 승인 없음 · 일괄 없음. 요청 본문은 없습니다.
 

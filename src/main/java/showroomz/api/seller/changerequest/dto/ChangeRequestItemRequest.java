@@ -15,7 +15,7 @@ import showroomz.domain.changerequest.type.ChangeRequestField;
 public class ChangeRequestItemRequest {
 
     @NotNull(message = "변경 항목은 필수입니다.")
-    @Schema(description = "변경 항목 키. enum에 없는 값(예: 사업자등록번호)은 역직렬화 단계에서 400으로 거부된다.",
+    @Schema(description = "변경 항목 키. enum에 없는 값(예: 사업자등록번호)은 역직렬화 단계에서 400으로 거절된다.",
             example = "REPRESENTATIVE_NAME")
     private ChangeRequestField fieldKey;
 

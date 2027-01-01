@@ -73,7 +73,7 @@ class AdminThreadAttachmentIntegrationTest extends AdminThreadTestSupport {
     @DisplayName("presign — 쌍 스레드 403 · 탈퇴 회원 채널 409 · 허용하지 않는 확장자 · 500MB 초과 400. 거절되면 행도 서명도 없다")
     void presignRejections() throws Exception {
         presign(thread, adminToken, "a.pdf", "application/pdf", 1_000L).andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("THREAD_ACCESS_DENIED"));
+                .andExpect(jsonPath("$.code").value("THREAD_OPERATOR_READ_ONLY"));
         presign(brandChannel, adminToken, "setup.exe", "application/octet-stream", 1_000L).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("ATTACHMENT_EXTENSION_NOT_ALLOWED"));
         presign(brandChannel, adminToken, "huge.mp4", "video/mp4", 500L * 1024 * 1024 + 1).andExpect(status().isBadRequest())

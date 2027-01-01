@@ -36,7 +36,7 @@ public record ContractDetailResponse(
         @Schema(description = "상태(9종)", example = "SIGNING")
         ContractStatus status,
 
-        @Schema(description = "상태 라벨", example = "서명 진행중")
+        @Schema(description = "상태 라벨", example = "서명 대기")
         String statusLabel,
 
         @Schema(description = "상태 배지 색", example = "INFO")
@@ -53,7 +53,7 @@ public record ContractDetailResponse(
                 example = "2026-08-13T01:32:05Z", nullable = true)
         LocalDateTime updatedAt,
 
-        @Schema(description = "체결 시각 — 체결완료가 아니면 null. closure는 종결 3종(거절·만료·취소) 전용이라 "
+        @Schema(description = "체결 시각 — 계약 성립가 아니면 null. closure는 종료 3종(거절·만료·취소) 전용이라 "
                 + "체결은 거기에 담기지 않는다", example = "2026-08-20T06:00:00Z", nullable = true)
         LocalDateTime concludedAt,
 
@@ -65,7 +65,7 @@ public record ContractDetailResponse(
         @Schema(description = "검토 요청·승인·반려 기록") Review review,
         @Schema(description = "서명 진행과 양측 서명 시각") Signature signature,
         @Schema(description = "정산 조건 표시값") Settlement settlement,
-        @Schema(description = "종결 정보 객체. 거절·만료·취소 전에는 내부 값이 null") Closure closure,
+        @Schema(description = "종료 정보 객체. 거절·만료·취소 전에는 내부 값이 null") Closure closure,
         @Schema(description = "체결 시 생성된 공구. 체결 전에는 내부 값이 null") GroupBuy groupBuy,
         @Schema(description = "현재 상태에서 받을 수 있는 문서. 없으면 빈 배열") List<Document> documents,
         @Schema(description = "현재 브랜드가 사용할 수 있는 버튼 판정") Permissions permissions,
@@ -138,7 +138,7 @@ public record ContractDetailResponse(
             @Schema(description = "대상", example = "릴스 1차 초안") String title,
             @Schema(example = "2026-08-12T06:40:00Z") LocalDateTime approvedAt,
             @Schema(description = "승인자 — 브랜드명", example = "무드코스메틱") String approvedByName,
-            @Schema(description = "출처", example = "연결·소통 스레드에서 확인한 초안") String sourceLabel,
+            @Schema(description = "출처", example = "스레드에서 확인한 초안") String sourceLabel,
             @Schema(description = "근거 스레드 메시지", nullable = true) Long threadMessageId,
             @Schema(nullable = true) String note) {
     }
@@ -205,7 +205,7 @@ public record ContractDetailResponse(
             String triggerDescription,
             @Schema(description = "지급 시점 뒤 N영업일 안에 지급 — null 이면 [정책값 미정]", nullable = true) Integer paymentBusinessDays,
             @Schema(description = "고지 확인 체크 시각", nullable = true) LocalDateTime noticeAgreedAt,
-            @Schema(description = "지급 의무가 살아 있는지 — 종결 3종이면 false. 화면이 「지급 의무 소멸」로 바뀌는 근거")
+            @Schema(description = "지급 의무가 살아 있는지 — 종료 3종이면 false. 화면이 「지급 의무 소멸」로 바뀌는 근거")
             boolean obligationAlive
     ) {
     }
@@ -268,10 +268,10 @@ public record ContractDetailResponse(
     ) {
     }
 
-    @Schema(description = "종결 — 거절·만료·취소 공통")
+    @Schema(description = "종료 — 거절·만료·취소 공통")
     public record Closure(
             @Schema(nullable = true) LocalDateTime closedAt,
-            @Schema(description = "종결 주체", nullable = true) ContractActorType actorType,
+            @Schema(description = "종료 주체", nullable = true) ContractActorType actorType,
             @Schema(description = "만료는 사유가 없어 null이다", nullable = true) String reasonCode,
             @Schema(nullable = true) String reasonLabel,
             @Schema(description = "상대에게 전달되는 메모", nullable = true) String memo
@@ -289,7 +289,7 @@ public record ContractDetailResponse(
     ) {
     }
 
-    @Schema(description = "계약 문서 — 검토 대기~공구 생성 대기는 계약서 생성본, 체결완료는 체결 문서 2종")
+    @Schema(description = "계약 문서 — 검토 대기~공구 생성 대기는 계약서 생성본, 계약 성립는 체결 문서 2종")
     public record Document(
             @Schema(description = "문서 종류: GENERATED_DRAFT / SIGNED_PDF / AUDIT_TRAIL") ContractDocumentType type,
             @Schema(description = "화면 표시용 문서 종류") String typeLabel,
@@ -316,9 +316,9 @@ public record ContractDetailResponse(
             @Schema(description = "[해지 요청](B5 · 1021 기-05) — 성립 뒤 · 공구 오픈 전 ∧ 처리 대기 요청 없음") boolean canRequestTermination,
             @Schema(description = "해지 요청 철회 — 처리 대기 요청이 있을 때") boolean canWithdrawTermination,
             @Schema(description = "초안 승인 기록 추가(1021 기-30) — 계약 성립 이후") boolean canRecordDraftApproval,
-            @Schema(description = "계정 이용 정지로 막힌 버튼의 안내 — 정지 중이면 `canEdit` · `canRequestReview` · `canRequestResend` · "
+            @Schema(description = "이용 정지로 막힌 버튼의 안내 — 정지 중이면 `canEdit` · `canRequestReview` · `canRequestResend` · "
                     + "`canDuplicate` 가 false 이고 이 문구를 함께 보인다(58 계획 3-2). 정지가 아니면 null",
-                    example = "계정 이용 정지 중에는 계약 수정 · 검토 요청 · 서명 안내 재발송 · 새 계약 작성을 할 수 없습니다. 운영팀 소통 스레드로 문의해 주세요.",
+                    example = "이용 정지 중에는 계약 수정 · 검토 요청 · 서명 안내 재발송 · 새 계약 작성을 할 수 없습니다. 운영팀 스레드로 문의해 주세요.",
                     nullable = true)
             String suspensionBlockedMessage
     ) {

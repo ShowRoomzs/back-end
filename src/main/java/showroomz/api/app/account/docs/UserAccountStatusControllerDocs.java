@@ -22,9 +22,9 @@ public interface UserAccountStatusControllerDocs {
                     "**부르는 때:** 콜드 스타트 · 포그라운드 복귀 · 409 `USER_SUSPENDED` 수신(세션 중 정지) · 푸시 `type=ACCOUNT_STATUS` 수신\n\n" +
                     "**화면 매핑**\n" +
                     "- `status = SUSPENDED` → 모든 탭 헤더 아래 배너(닫기 없음 · 1a) · 마이 「이용 정지」 배지(1f) · 구매/문의/팔로우/좋아요/신고/닉네임·사진 변경 비활성 + 안내 줄(1b · C15-1) · " +
-                    "1:1 문의 유형 목록에 「계정 이용 정지」 1개 추가(1d — 등록은 `POST /v1/user/inquiries` 에 `sanctionAppeal: true`)\n" +
+                    "1:1 문의 유형 목록에 「이용 정지」 1개 추가(1d — 등록은 `POST /v1/user/inquiries` 에 `sanctionAppeal: true`)\n" +
                     "- `suspension.noticePending = true` → 정지 안내 시트(1c)를 자동으로 1회 띄운 뒤 `POST /suspension-notice/ack`\n" +
-                    "- `suspension.pendingAppealInquiryId` 가 있으면 시트의 「1:1 문의로 이의 신청」이 그 문의 상세로 간다(정지당 답변 전 소명 1건)\n" +
+                    "- `suspension.pendingAppealInquiryId` 가 있으면 시트의 「1:1 문의로 이의 신청」이 그 문의 상세로 간다(정지당 답변 전 이의 신청 1건)\n" +
                     "- `releaseNotice` 가 있으면 해제 토스트 1회 뒤 `POST /release-notice/ack`\n" +
                     "- `suspension.term` → 시트의 「정지 기간 N일 · 자동 해제 YYYY-MM-DD · 이의 신청 기한」(기간 없는 정지면 `endsOn` · `autoReleaseAt` · `periodDays` 가 null)\n\n" +
                     "상세 사유는 내리지 않습니다 — 정형 사유(`reasonLabel`)만 노출합니다(§51-6). 진행 중 주문(배송 조회 · 취소 · 구매확정 · 반품 · 교환)과 배송지 관리 · 1:1 문의는 정지와 관계없이 그대로 동작합니다(1e).\n\n" +

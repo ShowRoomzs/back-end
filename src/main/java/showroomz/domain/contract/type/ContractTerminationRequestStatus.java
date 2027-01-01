@@ -7,7 +7,7 @@ import lombok.RequiredArgsConstructor;
 @Getter
 @RequiredArgsConstructor
 public enum ContractTerminationRequestStatus {
-    PENDING("처리 대기"),
+    PENDING("검토 중"),
     /** 운영자가 해지 처리했다. */
     HANDLED("해지 처리됨"),
     /** 운영팀이 요청을 반려했다 — 계약은 그대로 이어진다(1220 Y-8). */

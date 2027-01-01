@@ -147,7 +147,7 @@ public interface ProductInquiryControllerDocs {
                     "**필터 (`status` 쿼리 파라미터, 선택):**\n" +
                     "- 생략: 전체\n" +
                     "- `WAITING`: 답변 대기만 — 화면의 [답변 대기만] 체크에 대응합니다\n" +
-                    "- `ANSWERED`: 답변완료만\n\n" +
+                    "- `ANSWERED`: 답변 완료만\n\n" +
                     "필터를 반영한 건수는 `pageInfo.totalResults`로 내려가며, 화면 상단의 `전체 N건` / `답변 대기 N건` 표기에 사용합니다.\n\n" +
                     "**포함 정보:**\n" +
                     "- `shopName`: 쇼룸(마켓) 이름\n" +

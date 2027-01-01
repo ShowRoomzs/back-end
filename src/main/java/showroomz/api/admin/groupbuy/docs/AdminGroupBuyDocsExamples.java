@@ -31,10 +31,10 @@ final class AdminGroupBuyDocsExamples {
                   "startAt": "2026-09-15T10:00:00",
                   "endAt": "2026-09-21T23:55:00",
                   "postStatus": "PENDING_APPROVAL",
-                  "postStatusLabel": "승인대기",
+                  "postStatusLabel": "오픈 승인 대기",
                   "postStatusTone": "INFO",
                   "status": "PREPARING",
-                  "statusLabel": "준비중",
+                  "statusLabel": "준비 중",
                   "statusTone": "NEUTRAL",
                   "actionRequired": true
                 },
@@ -48,10 +48,10 @@ final class AdminGroupBuyDocsExamples {
                   "startAt": "2026-09-03T10:00:00",
                   "endAt": "2026-09-16T23:55:00",
                   "postStatus": "EXPOSED",
-                  "postStatusLabel": "노출중",
+                  "postStatusLabel": "게시 중",
                   "postStatusTone": "SUCCESS",
                   "status": "IN_PROGRESS",
-                  "statusLabel": "진행중",
+                  "statusLabel": "판매 중",
                   "statusTone": "SUCCESS",
                   "actionRequired": true
                 },
@@ -65,7 +65,7 @@ final class AdminGroupBuyDocsExamples {
                   "startAt": "2026-09-01T10:00:00",
                   "endAt": "2026-09-21T23:55:00",
                   "postStatus": "EXPOSED",
-                  "postStatusLabel": "노출중",
+                  "postStatusLabel": "게시 중",
                   "postStatusTone": "SUCCESS",
                   "status": "SUSPENSION_SCHEDULED",
                   "statusLabel": "중단 예정",
@@ -85,7 +85,7 @@ final class AdminGroupBuyDocsExamples {
                   "postStatusLabel": "예약",
                   "postStatusTone": "INFO",
                   "status": "READY",
-                  "statusLabel": "준비완료",
+                  "statusLabel": "준비 완료",
                   "statusTone": "INFO",
                   "actionRequired": false
                 },
@@ -170,12 +170,12 @@ final class AdminGroupBuyDocsExamples {
             """;
 
     private static final String SUMMARY_41_LIVE = """
-              "groupBuy": {"groupBuyId": 41, "groupBuyNumber": "GB-20260803-041", "title": "여름 수분 세럼 공구", "status": "IN_PROGRESS", "statusLabel": "진행중", "statusTone": "SUCCESS", "createdAt": "2026-08-03T15:30:00", "readyAt": "2026-08-07T10:15:00", "openedAt": "2026-08-14T10:00:32", "endedAt": null, "closeType": null, "closeTypeLabel": null, "settledAt": null},
+              "groupBuy": {"groupBuyId": 41, "groupBuyNumber": "GB-20260803-041", "title": "여름 수분 세럼 공구", "status": "IN_PROGRESS", "statusLabel": "판매 중", "statusTone": "SUCCESS", "createdAt": "2026-08-03T15:30:00", "readyAt": "2026-08-07T10:15:00", "openedAt": "2026-08-14T10:00:32", "endedAt": null, "closeType": null, "closeTypeLabel": null, "settledAt": null},
               "timeline": {"startAt": "2026-08-14T10:00:00", "endAt": "2026-08-20T23:55:00", "originalEndAt": "2026-08-20T23:55:00", "totalDays": 7, "elapsedDays": 5, "daysUntilStart": null, "daysUntilEnd": 2, "startOverdue": false},
             """;
 
     private static final String POST_41_EXPOSED = """
-              "post": {"status": "EXPOSED", "statusLabel": "노출중", "statusTone": "SUCCESS", "postNumber": "POST-GB-20260806-104", "title": "여름 수분 세럼, 제가 쓰던 그 조합", "content": "건조한 여름에도 속당김 없이 쓰던 세럼·크림 조합이에요. 세럼 두 방울 뒤 크림으로 마무리하면 오후까지 촉촉해요.", "disclosureText": "유료 광고 포함 · 글로우랩으로부터 대가를 받아 진행하는 공동구매입니다", "submittedAt": "2026-08-06T14:02:00", "reviewedAt": "2026-08-07T10:15:00", "reviewedByName": "김운영", "lastEditedAt": null, "editCount": 0, "latestRevisionNo": 1, "rejection": null, "hidden": null, "closedBy": null},
+              "post": {"status": "EXPOSED", "statusLabel": "게시 중", "statusTone": "SUCCESS", "postNumber": "POST-GB-20260806-104", "title": "여름 수분 세럼, 제가 쓰던 그 조합", "content": "건조한 여름에도 속당김 없이 쓰던 세럼·크림 조합이에요. 세럼 두 방울 뒤 크림으로 마무리하면 오후까지 촉촉해요.", "disclosureText": "유료 광고 포함 · 글로우랩으로부터 대가를 받아 진행하는 공동구매입니다", "submittedAt": "2026-08-06T14:02:00", "reviewedAt": "2026-08-07T10:15:00", "reviewedByName": "김운영", "lastEditedAt": null, "editCount": 0, "latestRevisionNo": 1, "rejection": null, "hidden": null, "closedBy": null},
             """;
 
     /** 진행중 상세의 머리 — groupBuy부터 sales까지. */
@@ -218,7 +218,7 @@ final class AdminGroupBuyDocsExamples {
 
     static final String DETAIL_OPEN_REVIEW = """
             {
-              "groupBuy": {"groupBuyId": 41, "groupBuyNumber": "GB-20260803-041", "title": "여름 수분 세럼 공구", "status": "PREPARING", "statusLabel": "준비중", "statusTone": "NEUTRAL", "createdAt": "2026-08-03T15:30:00", "readyAt": null, "openedAt": null, "endedAt": null, "closeType": null, "closeTypeLabel": null, "settledAt": null},
+              "groupBuy": {"groupBuyId": 41, "groupBuyNumber": "GB-20260803-041", "title": "여름 수분 세럼 공구", "status": "PREPARING", "statusLabel": "준비 중", "statusTone": "NEUTRAL", "createdAt": "2026-08-03T15:30:00", "readyAt": null, "openedAt": null, "endedAt": null, "closeType": null, "closeTypeLabel": null, "settledAt": null},
               "timeline": {"startAt": "2026-08-14T10:00:00", "endAt": "2026-08-20T23:55:00", "originalEndAt": "2026-08-20T23:55:00", "totalDays": 7, "elapsedDays": 0, "daysUntilStart": 4, "daysUntilEnd": null, "startOverdue": false},
             """ + REFS_41 + """
               "readiness": {
@@ -229,7 +229,7 @@ final class AdminGroupBuyDocsExamples {
                 ]
               },
               "openReview": {"submittedAt": "2026-08-06T14:02:00", "slaBusinessDays": 3, "dueAt": "2026-08-11T23:59:59", "daysLeft": 1, "startAt": "2026-08-14T10:00:00", "overdue": false},
-              "post": {"status": "PENDING_APPROVAL", "statusLabel": "승인대기", "statusTone": "INFO", "postNumber": "POST-GB-20260806-104", "title": "여름 수분 세럼, 제가 쓰던 그 조합", "content": "건조한 여름에도 속당김 없이 쓰던 세럼·크림 조합이에요. 세럼 두 방울 뒤 크림으로 마무리하면 오후까지 촉촉해요.", "disclosureText": "유료 광고 포함 · 글로우랩으로부터 대가를 받아 진행하는 공동구매입니다", "submittedAt": "2026-08-06T14:02:00", "reviewedAt": null, "reviewedByName": null, "lastEditedAt": null, "editCount": 0, "latestRevisionNo": 1, "rejection": null, "hidden": null, "closedBy": null},
+              "post": {"status": "PENDING_APPROVAL", "statusLabel": "오픈 승인 대기", "statusTone": "INFO", "postNumber": "POST-GB-20260806-104", "title": "여름 수분 세럼, 제가 쓰던 그 조합", "content": "건조한 여름에도 속당김 없이 쓰던 세럼·크림 조합이에요. 세럼 두 방울 뒤 크림으로 마무리하면 오후까지 촉촉해요.", "disclosureText": "유료 광고 포함 · 글로우랩으로부터 대가를 받아 진행하는 공동구매입니다", "submittedAt": "2026-08-06T14:02:00", "reviewedAt": null, "reviewedByName": null, "lastEditedAt": null, "editCount": 0, "latestRevisionNo": 1, "rejection": null, "hidden": null, "closedBy": null},
               "sales": null,
               "activeRequest": null,
               "extension": null,
@@ -383,11 +383,11 @@ final class AdminGroupBuyDocsExamples {
 
     private static final String NOTICE_BODY_45 =
             "상세페이지와 공구 게시물에 「기미 완치」 표현이 노출되어 화장품법 제13조(부당한 표시·광고 금지) 위반 소지가 있습니다. "
-                    + "09.10까지 해당 표현을 삭제하고 소명 자료를 제출해 주세요.";
+                    + "09.10까지 해당 표현을 삭제하고 의견을 제출해 주세요.";
 
     /** 공구 45 이력 꼬리 — 통지부터 생성까지. 배열을 닫는다. */
     private static final String HISTORY_45_NOTICED_TAIL = """
-                {"eventType": "SUSPENSION_NOTICED", "actorType": "ADMIN", "actorDisplayName": "김운영", "detail": "제17조① 1호 법령 위반 · 집행 예정 09.11 10:00 · 소명 기한 09.10", "occurredAt": "2026-09-07T11:00:00", "synthetic": false, "revisionNo": null},
+                {"eventType": "SUSPENSION_NOTICED", "actorType": "ADMIN", "actorDisplayName": "김운영", "detail": "제17조① 1호 법령 위반 · 중단 예정 09.11 10:00 · 의견 제출 기한 09.10", "occurredAt": "2026-09-07T11:00:00", "synthetic": false, "revisionNo": null},
                 {"eventType": "OPENED", "actorType": "SYSTEM", "actorDisplayName": null, "detail": null, "occurredAt": "2026-09-01T10:00:15", "synthetic": false, "revisionNo": null},
                 {"eventType": "OPEN_APPROVED", "actorType": "ADMIN", "actorDisplayName": "김운영", "detail": null, "occurredAt": "2026-08-26T10:05:00", "synthetic": false, "revisionNo": null},
                 {"eventType": "POST_SUBMITTED", "actorType": "CREATOR", "actorDisplayName": "민지의 쇼룸", "detail": null, "occurredAt": "2026-08-24T15:00:00", "synthetic": false, "revisionNo": null},
@@ -410,7 +410,7 @@ final class AdminGroupBuyDocsExamples {
             """ + REFS_45 + """
               "readiness": null,
               "openReview": null,
-              "post": {"status": "EXPOSED", "statusLabel": "노출중", "statusTone": "SUCCESS", "postNumber": "POST-GB-20260824-118", "title": "비타민C 앰플, 한 달 써 본 솔직 후기", "content": "아침마다 두 방울씩 한 달 썼어요. 피부 톤이 한결 맑아 보였어요(개인 사용 후기). 끈적임 없이 흡수가 빨라요.", "disclosureText": "유료 광고 포함 · 퓨어셀로부터 대가를 받아 진행하는 공동구매입니다", "submittedAt": "2026-08-24T15:00:00", "reviewedAt": "2026-08-26T10:05:00", "reviewedByName": "김운영", "lastEditedAt": "2026-09-08T13:10:00", "editCount": 1, "latestRevisionNo": 2, "rejection": null, "hidden": null, "closedBy": null},
+              "post": {"status": "EXPOSED", "statusLabel": "게시 중", "statusTone": "SUCCESS", "postNumber": "POST-GB-20260824-118", "title": "비타민C 앰플, 한 달 써 본 솔직 후기", "content": "아침마다 두 방울씩 한 달 썼어요. 피부 톤이 한결 맑아 보였어요(개인 사용 후기). 끈적임 없이 흡수가 빨라요.", "disclosureText": "유료 광고 포함 · 퓨어셀로부터 대가를 받아 진행하는 공동구매입니다", "submittedAt": "2026-08-24T15:00:00", "reviewedAt": "2026-08-26T10:05:00", "reviewedByName": "김운영", "lastEditedAt": "2026-09-08T13:10:00", "editCount": 1, "latestRevisionNo": 2, "rejection": null, "hidden": null, "closedBy": null},
               "sales": null,
               "activeRequest": null,
               "extension": null,
@@ -448,7 +448,7 @@ final class AdminGroupBuyDocsExamples {
     // ── B6 직권 중단 집행으로 종결 (기준 시각 09-11 11:00) ───────────────────────────
 
     private static final String EXECUTION_NOTE_45 =
-            "소명 자료를 확인했습니다. 게시물 문구는 09.08 수정됐으나 09.10 기준 상세페이지에 동일 표현이 남아 있어 위반이 해소되지 않았습니다. "
+            "의견을 확인했습니다. 게시물 문구는 09.08 수정됐으나 09.10 기준 상세페이지에 동일 표현이 남아 있어 위반이 해소되지 않았습니다. "
                     + "통지한 대로 중단을 집행합니다.";
 
     static final String DETAIL_SUSPENDED_BY_NOTICE = """
@@ -549,39 +549,39 @@ final class AdminGroupBuyDocsExamples {
     // ── 판정 결과(ActionResponse) ────────────────────────────────────────────
 
     static final String ACTION_APPROVE_READY = """
-            {"groupBuyId": 41, "status": "READY", "statusLabel": "준비완료", "postStatus": "SCHEDULED", "postStatusLabel": "예약", "openAt": "2026-08-14T10:00:00", "revisionAdvanced": null}
+            {"groupBuyId": 41, "status": "READY", "statusLabel": "준비 완료", "postStatus": "SCHEDULED", "postStatusLabel": "예약", "openAt": "2026-08-14T10:00:00", "revisionAdvanced": null}
             """;
 
     static final String ACTION_APPROVE_WAITING_STOCK = """
-            {"groupBuyId": 41, "status": "PREPARING", "statusLabel": "준비중", "postStatus": "SCHEDULED", "postStatusLabel": "예약", "openAt": null, "revisionAdvanced": null}
+            {"groupBuyId": 41, "status": "PREPARING", "statusLabel": "준비 중", "postStatus": "SCHEDULED", "postStatusLabel": "예약", "openAt": null, "revisionAdvanced": null}
             """;
 
     static final String ACTION_REJECT_OPEN = """
-            {"groupBuyId": 41, "status": "PREPARING", "statusLabel": "준비중", "postStatus": "REJECTED", "postStatusLabel": "반려", "openAt": null, "revisionAdvanced": null}
+            {"groupBuyId": 41, "status": "PREPARING", "statusLabel": "준비 중", "postStatus": "REJECTED", "postStatusLabel": "반려", "openAt": null, "revisionAdvanced": null}
             """;
 
     static final String ACTION_HIDE = """
-            {"groupBuyId": 41, "status": "IN_PROGRESS", "statusLabel": "진행중", "postStatus": "EXPOSURE_SUSPENDED", "postStatusLabel": "노출 중지", "openAt": null, "revisionAdvanced": false}
+            {"groupBuyId": 41, "status": "IN_PROGRESS", "statusLabel": "판매 중", "postStatus": "EXPOSURE_SUSPENDED", "postStatusLabel": "노출 중지", "openAt": null, "revisionAdvanced": false}
             """;
 
     static final String ACTION_HIDE_REVISION_ADVANCED = """
-            {"groupBuyId": 41, "status": "IN_PROGRESS", "statusLabel": "진행중", "postStatus": "EXPOSURE_SUSPENDED", "postStatusLabel": "노출 중지", "openAt": null, "revisionAdvanced": true}
+            {"groupBuyId": 41, "status": "IN_PROGRESS", "statusLabel": "판매 중", "postStatus": "EXPOSURE_SUSPENDED", "postStatusLabel": "노출 중지", "openAt": null, "revisionAdvanced": true}
             """;
 
     static final String ACTION_HIDE_READY = """
-            {"groupBuyId": 48, "status": "READY", "statusLabel": "준비완료", "postStatus": "EXPOSURE_SUSPENDED", "postStatusLabel": "노출 중지", "openAt": "2026-09-12T10:00:00", "revisionAdvanced": false}
+            {"groupBuyId": 48, "status": "READY", "statusLabel": "준비 완료", "postStatus": "EXPOSURE_SUSPENDED", "postStatusLabel": "노출 중지", "openAt": "2026-09-12T10:00:00", "revisionAdvanced": false}
             """;
 
     static final String ACTION_UNHIDE = """
-            {"groupBuyId": 41, "status": "IN_PROGRESS", "statusLabel": "진행중", "postStatus": "EXPOSED", "postStatusLabel": "노출중", "openAt": null, "revisionAdvanced": null}
+            {"groupBuyId": 41, "status": "IN_PROGRESS", "statusLabel": "판매 중", "postStatus": "EXPOSED", "postStatusLabel": "게시 중", "openAt": null, "revisionAdvanced": null}
             """;
 
     static final String ACTION_NOTICE = """
-            {"groupBuyId": 45, "status": "SUSPENSION_SCHEDULED", "statusLabel": "중단 예정", "postStatus": "EXPOSED", "postStatusLabel": "노출중", "openAt": null, "revisionAdvanced": null}
+            {"groupBuyId": 45, "status": "SUSPENSION_SCHEDULED", "statusLabel": "중단 예정", "postStatus": "EXPOSED", "postStatusLabel": "게시 중", "openAt": null, "revisionAdvanced": null}
             """;
 
     static final String ACTION_NOTICE_CLAUSE3 = """
-            {"groupBuyId": 45, "status": "SUSPENSION_SCHEDULED", "statusLabel": "중단 예정", "postStatus": "EXPOSED", "postStatusLabel": "노출중", "openAt": null, "revisionAdvanced": null}
+            {"groupBuyId": 45, "status": "SUSPENSION_SCHEDULED", "statusLabel": "중단 예정", "postStatus": "EXPOSED", "postStatusLabel": "게시 중", "openAt": null, "revisionAdvanced": null}
             """;
 
     static final String ACTION_SUSPENDED_45 = """
@@ -589,7 +589,7 @@ final class AdminGroupBuyDocsExamples {
             """;
 
     static final String ACTION_WITHDRAW = """
-            {"groupBuyId": 45, "status": "IN_PROGRESS", "statusLabel": "진행중", "postStatus": "EXPOSED", "postStatusLabel": "노출중", "openAt": null, "revisionAdvanced": null}
+            {"groupBuyId": 45, "status": "IN_PROGRESS", "statusLabel": "판매 중", "postStatus": "EXPOSED", "postStatusLabel": "게시 중", "openAt": null, "revisionAdvanced": null}
             """;
 
     static final String ACTION_APPROVE_SUSPEND = """
@@ -601,7 +601,7 @@ final class AdminGroupBuyDocsExamples {
             """;
 
     static final String ACTION_REJECT_REQUEST = """
-            {"groupBuyId": 41, "status": "IN_PROGRESS", "statusLabel": "진행중", "postStatus": "EXPOSED", "postStatusLabel": "노출중", "openAt": null, "revisionAdvanced": null}
+            {"groupBuyId": 41, "status": "IN_PROGRESS", "statusLabel": "판매 중", "postStatus": "EXPOSED", "postStatusLabel": "게시 중", "openAt": null, "revisionAdvanced": null}
             """;
 
     static final String ISSUE_OPENED = """
@@ -661,7 +661,7 @@ final class AdminGroupBuyDocsExamples {
     static final String REQ_EMERGENCY = """
             {
               "emergencyReason": "CONSUMER_HARM",
-              "body": "앰플 사용 후 피부 발진·화끈거림 신고가 24시간 동안 14건 접수되었습니다. 소비자 위해 방지를 위해 판매를 즉시 중단합니다. 브랜드는 성분 시험 성적서를 이슈 스레드로 제출해 주세요."
+              "body": "앰플 사용 후 피부 발진·화끈거림 신고가 24시간 동안 14건 접수되었습니다. 소비자 위해 방지를 위해 판매를 즉시 중단합니다. 브랜드는 성분 시험 성적서를 이슈로 제출해 주세요."
             }
             """;
 
@@ -691,7 +691,7 @@ final class AdminGroupBuyDocsExamples {
             """;
 
     static final String ERR_ATTACHMENT_NOT_FOUND = """
-            {"code": "GROUP_BUY_APPEAL_ATTACHMENT_NOT_FOUND", "message": "존재하지 않는 소명 첨부입니다."}
+            {"code": "GROUP_BUY_APPEAL_ATTACHMENT_NOT_FOUND", "message": "존재하지 않는 의견 첨부입니다."}
             """;
 
     static final String ERR_INVALID_ENUM = """
@@ -747,19 +747,19 @@ final class AdminGroupBuyDocsExamples {
             """;
 
     static final String ERR_SUSPENSION_ALREADY_NOTICED = """
-            {"code": "GROUP_BUY_SUSPENSION_ALREADY_NOTICED", "message": "이미 진행 중인 직권 중단 통지가 있습니다."}
+            {"code": "GROUP_BUY_SUSPENSION_ALREADY_NOTICED", "message": "이미 진행 중인 운영자 중단 통지가 있습니다."}
             """;
 
     static final String ERR_SUSPENSION_SCHEDULE_INVALID = """
-            {"code": "GROUP_BUY_SUSPENSION_SCHEDULE_INVALID", "message": "집행 예정 일시·소명 기한이 규정을 충족하지 않습니다."}
+            {"code": "GROUP_BUY_SUSPENSION_SCHEDULE_INVALID", "message": "중단 예정 일시·의견 제출 기한이 규정을 충족하지 않습니다."}
             """;
 
     static final String ERR_SUSPENSION_NOT_NOTICED = """
-            {"code": "GROUP_BUY_SUSPENSION_NOT_NOTICED", "message": "진행 중인 직권 중단 통지가 없습니다."}
+            {"code": "GROUP_BUY_SUSPENSION_NOT_NOTICED", "message": "진행 중인 운영자 중단 통지가 없습니다."}
             """;
 
     static final String ERR_SUSPENSION_EXECUTION_NOT_DUE = """
-            {"code": "GROUP_BUY_SUSPENSION_EXECUTION_NOT_DUE", "message": "집행 예정 일시가 되지 않았습니다."}
+            {"code": "GROUP_BUY_SUSPENSION_EXECUTION_NOT_DUE", "message": "중단 예정 일시가 되지 않았습니다."}
             """;
 
     static final String ERR_CHANGE_REQUEST_NOT_PENDING = """
@@ -767,7 +767,7 @@ final class AdminGroupBuyDocsExamples {
             """;
 
     static final String ERR_ISSUE_ALREADY_OPEN = """
-            {"code": "GROUP_BUY_ISSUE_ALREADY_OPEN", "message": "이미 진행 중인 이슈 스레드가 있습니다."}
+            {"code": "GROUP_BUY_ISSUE_ALREADY_OPEN", "message": "이미 진행 중인 이슈가 있습니다."}
             """;
 
     static final String ERR_ACTION_NOT_ALLOWED = """

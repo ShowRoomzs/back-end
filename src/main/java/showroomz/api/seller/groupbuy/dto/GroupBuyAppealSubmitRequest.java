@@ -7,10 +7,10 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 
 /** 소명 자료 제출(C9) — 제출 후 수정할 수 없다. */
-@Schema(description = "소명 자료 제출 — 제출 후 수정할 수 없다")
+@Schema(description = "의견 제출 — 제출 후 수정할 수 없다")
 public record GroupBuyAppealSubmitRequest(
 
-        @Schema(description = "소명 내용 — 필수 · 2,000자. 운영자가 집행·철회 판단 근거로 읽는다", example = "해당 표현은 시험성적서에 근거한 것으로…")
+        @Schema(description = "의견 내용 — 필수 · 2,000자. 운영자가 집행·철회 판단 근거로 읽는다", example = "해당 표현은 시험성적서에 근거한 것으로…")
         @NotBlank @Size(max = 2000)
         String content,
 

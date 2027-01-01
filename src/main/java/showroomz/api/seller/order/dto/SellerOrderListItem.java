@@ -33,15 +33,15 @@ public record SellerOrderListItem(
         LocalDateTime shipDueAt,
         @Schema(description = "이 주문에 적용된 발송 기한 N(영업일) — 주문 시점 값. 브랜드가 설정을 바꿔도 그대로다", example = "3")
         int shipDueBusinessDays,
-        @Schema(description = "발송기한 멈춤 — 취소 요청을 검토하는 동안. 멈춘 동안 `shipDueAt`은 멈추기 전 값이고 기한 경과로 세지 않는다", example = "false")
+        @Schema(description = "발송기한 멈춤 — 취소 요청을 검토하는 동안. 멈춘 동안 `shipDueAt`은 멈추기 전 값이고 기한 지남으로 세지 않는다", example = "false")
         boolean shipDuePaused,
-        @Schema(description = "멈춘 발송기한의 남은 영업 시간(분 · 주말 · 공휴일 제외) — 「남은 N시간 M분」. 거부 · 철회 · 일부 승인하면 그때부터 "
+        @Schema(description = "멈춘 발송기한의 남은 영업 시간(분 · 주말 · 공휴일 제외) — 「남은 N시간 M분」. 거절 · 철회 · 일부 승인하면 그때부터 "
                 + "이 시간만큼 다시 센다. 멈춤이 아니거나 공구 진행 중(기한 없음)이면 null", example = "1590", nullable = true)
         Long shipDueRemainingMinutes,
         @Schema(description = "택배사 — 송장 등록 전이면 null", example = "CJ", nullable = true) DeliveryCarrier carrier,
         @Schema(description = "택배사 표시명", example = "CJ대한통운", nullable = true) String carrierLabel,
         @Schema(description = "송장번호 — 송장 등록 전이면 null", example = "640012345678", nullable = true) String trackingNumber,
-        @Schema(description = "발송 처리(송장 등록 확정) 시각 — 송장 수정으로 바뀌지 않는다. 추적 기록이 아직 없는 「집화 확인 필요」 행은 "
+        @Schema(description = "발송 처리(송장 등록 확정) 시각 — 송장 수정으로 바뀌지 않는다. 추적 기록이 아직 없는 「택배 수거 확인 필요」 행은 "
                 + "`lastTrackingAt`이 null 이라 이 값을 최종 갱신 칸에 쓴다", example = "2026-10-03T11:20:00Z", nullable = true)
         LocalDateTime shippedAt,
         @Schema(description = "배송중 열은 최종 위치 대신 최종 갱신 — 갱신이 멈춘 것이 문제 신호다",
@@ -56,7 +56,7 @@ public record SellerOrderListItem(
         @Schema(description = "정산 — 정산 모듈 전이라 null. 0이 아니다(설계서 0-6)", nullable = true) String settlementLabel,
         @Schema(description = "취소 시각 — 하위주문 전체가 취소됐을 때만", example = "2026-10-02T10:05:00Z", nullable = true)
         LocalDateTime cancelledAt,
-        @Schema(description = "취소 탭 「취소 사유」 열 — 소비자 취소/승인/직권", example = "브랜드 직권 취소", nullable = true)
+        @Schema(description = "취소 탭 「취소 사유」 열 — 소비자 취소/승인/직권", example = "브랜드 취소", nullable = true)
         String cancelTypeLabel,
         @Schema(description = "검토 중 취소 요청 — 없으면 null", nullable = true) CancelRequestSummary cancelRequest,
         @Schema(description = "행 확장(▸) 주문 항목 미리보기") List<Item> items
@@ -66,10 +66,10 @@ public record SellerOrderListItem(
     @Schema(name = "SellerOrderOverlays")
     public record Overlays(
             @Schema(description = "검토 중 취소 요청 있음 — 취소 요청 탭으로 간다", example = "false") boolean cancelRequested,
-            @Schema(description = "배송 이상 — PICKUP_UNCONFIRMED 집화 확인 필요 · STALLED 추적 정지. 없으면 null",
+            @Schema(description = "배송 이상 — PICKUP_UNCONFIRMED 택배 수거 확인 필요 · STALLED 배송 조회 멈춤. 없으면 null",
                     example = "PICKUP_UNCONFIRMED", nullable = true) TrackingAlert trackingAlert,
-            @Schema(description = "배송 이상 배지 문구", example = "집화 확인 필요", nullable = true) String trackingAlertLabel,
-            @Schema(description = "발송기한 경과 — 브랜드 귀책(위험). 신규·상품준비중에서만 판정 · 취소 요청 검토로 멈춘 동안은 false", example = "false") boolean shipOverdue,
+            @Schema(description = "배송 이상 배지 문구", example = "택배 수거 확인 필요", nullable = true) String trackingAlertLabel,
+            @Schema(description = "발송기한 지남 — 브랜드 책임(위험). 신규·상품준비중에서만 판정 · 취소 요청 검토로 멈춘 동안은 false", example = "false") boolean shipOverdue,
             @Schema(description = "진행 중인 반품·교환 건수(거절 보류 포함) — 배송완료 탭에서 구매확정 D-N 이 왜 비었는지 설명한다. "
                     + "D-N 이 비는 것은 거절되지 않은 진행 중 건이 있을 때뿐이다", example = "0") int openClaimCount
     ) {
@@ -77,7 +77,7 @@ public record SellerOrderListItem(
 
     @Schema(name = "SellerOrderCancelRequestSummary")
     public record CancelRequestSummary(
-            @Schema(description = "취소 요청 id — 승인·거부 API 경로 키", example = "77") Long cancelRequestId,
+            @Schema(description = "취소 요청 id — 승인·거절 API 경로 키", example = "77") Long cancelRequestId,
             @Schema(description = "소비자가 고른 사유", example = "단순 변심") String reasonLabel,
             @Schema(description = "소비자 상세 사유 — 미입력이면 null", example = "색상을 잘못 골랐어요", nullable = true) String reasonDetail,
             @Schema(description = "요청 시각", example = "2026-10-02T08:30:00Z") LocalDateTime requestedAt,

@@ -86,6 +86,9 @@ class SellerThreadServiceTest {
     @Mock
     private ThreadRequestComposer requestComposer;
 
+    @Mock
+    private showroomz.domain.inquiry.service.InquiryBrandCheckService inquiryBrandCheckService;
+
     @InjectMocks
     private SellerThreadService sellerThreadService;
 

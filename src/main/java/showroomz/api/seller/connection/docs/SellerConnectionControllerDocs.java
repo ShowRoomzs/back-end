@@ -35,7 +35,7 @@ public interface SellerConnectionControllerDocs {
                     - 띄어쓰기 · 밑줄을 빼고, 대소문자 없이 **부분 일치**로 비교한다(「코스메라온」으로 「코스메 라온」을 찾는다).
                     - 순서: 쇼룸명이나 아이디가 검색어와 **똑같은** 쇼룸 먼저 → **팔로워 많은 순**.
                     - **최대 20명 · 페이지 없음.** 응답 모양은 예전과 같은 `PageResponse`이지만 항상 첫 페이지 하나이고, `page` · `size`는 무시한다.
-                    - `connectionStatus`: null이면 요청 가능. `REQUESTED`면 `requestedAt`(「MM.DD에 보냈어요」), `CONNECTED`면 `threadId`([대화방 열기])가 함께 온다.                     고를 수 있는 사람 / 요청 중 · 연결됨 묶음 나누기는 화면이 한다.
+                    - `connectionStatus`: null이면 요청 가능. `REQUESTED`면 `requestedAt`(「MM.DD에 보냈어요」), `CONNECTED`면 `threadId`([스레드 열기])가 함께 온다.                     고를 수 있는 사람 / 요청 중 · 연결됨 묶음 나누기는 화면이 한다.
                     - `connectable=false`: 정지된 쇼룸 — [요청] 비활성.
                     """
     )
@@ -217,7 +217,7 @@ public interface SellerConnectionControllerDocs {
             summary = "연결 요청",
             description = "creatorId 또는 connectionCode 중 정확히 하나로 상대를 지정해 연결을 요청한다(§13-6).\n\n" +
                     "**권한:** SELLER\n\n" +
-                    "이미 CONNECTED/REQUESTED 상태면 409로 거부된다(검색·코드확인 응답의 상태값으로 화면에서 " +
+                    "이미 CONNECTED/REQUESTED 상태면 409로 거절된다(검색·코드확인 응답의 상태값으로 화면에서 " +
                     "먼저 걸러지는 게 정상 흐름이며, 이 검증은 서버 측 최종 방어선이다)."
     )
     @ApiResponses(value = {
