@@ -306,8 +306,7 @@ class AdminCreatorWithdrawalIntegrationTest extends AdminCreatorTestSupport {
                 org.mockito.ArgumentMatchers.eq(businessEmail),
                 org.mockito.ArgumentMatchers.eq(showroomz.global.service.MailService.WithdrawalAudience.CREATOR),
                 org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq("기타(직접 입력)"),
-                org.mockito.ArgumentMatchers.eq("분쟁 종료 후 다시 신청해 주세요"),
-                org.mockito.ArgumentMatchers.any(LocalDateTime.class));
+                org.mockito.ArgumentMatchers.eq("분쟁 종료 후 다시 신청해 주세요"));
     }
 
     @Test
@@ -356,7 +355,7 @@ class AdminCreatorWithdrawalIntegrationTest extends AdminCreatorTestSupport {
         assertThat(events()).doesNotContain(CreatorAdminEventType.WITHDRAWAL_REJECTED);
         org.mockito.Mockito.verify(mailService, org.mockito.Mockito.never()).sendMemberWithdrawalRejectedEmail(
                 org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
-                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
         adminGet(base).andExpect(jsonPath("$.rail.withdrawalReview.requestId").value(pending.getId()));
     }
 
@@ -372,7 +371,7 @@ class AdminCreatorWithdrawalIntegrationTest extends AdminCreatorTestSupport {
                 .isEqualTo(MemberWithdrawalStatus.REJECTED);
         org.mockito.Mockito.verify(mailService, org.mockito.Mockito.never()).sendMemberWithdrawalRejectedEmail(
                 org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
-                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
         assertThat(jdbc.queryForList("SELECT title FROM notification WHERE recipient_type = 'CREATOR' AND recipient_id = ? "
                 + "AND type = 'WITHDRAWAL_REJECTED'", String.class, creator.getId()))
                 .containsExactly("탈퇴 신청이 반려됐어요 · 사유: 지급이 끝나지 않은 정산 남음");

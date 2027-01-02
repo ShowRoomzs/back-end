@@ -511,7 +511,7 @@ class SellerClaimReshipIntegrationTest extends SellerOrderTestSupport {
         assertThat(jdbc.queryForList("SELECT title FROM notification WHERE type = 'CLAIM_STORAGE_NOTICE'", String.class))
                 .singleElement().asString().contains("마지막 고지일부터 3개월이 지나면 폐기될 수 있어요");
         org.mockito.Mockito.verify(mailService).sendClaimStorageNotice(org.mockito.ArgumentMatchers.eq("buyer@example.com"),
-                org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.eq(1),
+                org.mockito.ArgumentMatchers.eq(claimId), org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.eq(1),
                 org.mockito.ArgumentMatchers.anyInt(), org.mockito.ArgumentMatchers.any(),
                 org.mockito.ArgumentMatchers.eq(3));
         sellerGet(CLAIMS + "/" + claimId).andExpect(jsonPath("$.notices", hasSize(1)))

@@ -294,7 +294,7 @@ class SellerWithdrawalIntegrationTest extends AdminBrandTestSupport {
         reject(owner.marketId(), first, Map.of("reason", "UNSETTLED", "note", "정산이 끝난 뒤 다시 신청해 주세요."))
                 .andExpect(status().isOk());
         verify(mailService).sendMemberWithdrawalRejectedEmail(eq(owner.email()), eq(MailService.WithdrawalAudience.BRAND),
-                eq("결과메일"), eq("남은 정산 있음"), eq("정산이 끝난 뒤 다시 신청해 주세요."), any(LocalDateTime.class));
+                eq("결과메일"), eq("남은 정산 있음"), eq("정산이 끝난 뒤 다시 신청해 주세요."));
 
         long second = json(postAs(token, WITHDRAWALS, null).andExpect(status().isCreated())).path("requestId").asLong();
         approve(owner.marketId(), second).andExpect(status().isOk());

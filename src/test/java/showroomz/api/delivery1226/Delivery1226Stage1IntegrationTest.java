@@ -142,8 +142,8 @@ class Delivery1226Stage1IntegrationTest extends SettlementTestSupport {
             adminPost("/v1/admin/creator/applications/" + id + "/approve", Map.of()).andExpect(status().is2xxSuccessful());
 
             OnboardingMail mail = sentMail("approve-me@biz.test");
-            assertThat(mail.subject()).isEqualTo("[SHOWROOMZ] approve-me님, 쇼룸 스튜디오 이용이 승인되었습니다");
-            assertThat(mail.plainBody()).contains("[쇼룸 스튜디오 시작하기]").doesNotContain("도착한 제안");
+            assertThat(mail.subject()).isEqualTo("[SHOWROOMZ] 김신청님, 쇼룸 스튜디오 이용이 승인되었습니다");
+            assertThat(mail.plainBody()).contains("[쇼룸 스튜디오 시작하기]").doesNotContain("수락한 제안", "도착한 제안");
             assertThat(mail.htmlBody()).contains("href=\"https://studio.showroomz.co.kr/login\"");
             adminGet("/v1/admin/creator/applications/" + id).andExpect(jsonPath("$.noticeSent").value(true));
         }

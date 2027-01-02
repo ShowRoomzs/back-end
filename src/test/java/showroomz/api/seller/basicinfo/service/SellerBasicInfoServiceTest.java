@@ -107,7 +107,7 @@ class SellerBasicInfoServiceTest {
                 .isInstanceOf(BusinessException.class)
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(ErrorCode.EMAIL_CHANGE_LIMIT_EXCEEDED);
-        verify(mailService, never()).sendLoginEmailChangedNotice(anyString(), anyString(), any());
+        verify(mailService, never()).sendLoginEmailChangedNotice(anyString(), anyString(), any(), any());
     }
 
     @Test
@@ -157,7 +157,7 @@ class SellerBasicInfoServiceTest {
         verify(mailService, times(1)).sendLoginEmailChangedNotice(
                 org.mockito.ArgumentMatchers.eq(SELLER_EMAIL),
                 org.mockito.ArgumentMatchers.eq("new@showroomz.co.kr"),
-                any());
+                any(), any());
         verify(sellerRefreshTokenRepository).delete(existingToken);
     }
 }
