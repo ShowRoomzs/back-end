@@ -33,7 +33,8 @@ class NoticeMailUnitTest {
                 직접 변경하지 않으셨다면 ops@showroomz.test로 바로 알려 주세요. 확인 후 계정을 보호해 드리겠습니다.
 
                 SHOWROOMZ 운영팀 드림""");
-        assertThat(mail.htmlBody()).doesNotContain("<a ");
+        assertThat(mail.htmlBody()).doesNotContain("<a ", "<p>")
+                .contains("<p style=\"margin:0 0 16px;\">파트너센터 로그인 이메일이 아래와 같이 변경되었습니다.<br/>이제 새 이메일로 로그인해 주세요.</p>");
     }
 
     @Test
