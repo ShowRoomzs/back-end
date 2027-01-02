@@ -13,6 +13,8 @@ final class MailBody {
     /** 소비자 메일의 버튼 색(로즈). */
     static final String CONSUMER_BUTTON = "#F2456E";
 
+    /** 문단 사이 빈 줄 — p 의 기본 여백을 없애는 메일 앱이 있어 여백을 직접 적는다. */
+    private static final String PARAGRAPH = "<p style=\"margin:0 0 16px;\">";
     private static final String SIGNATURE = "SHOWROOMZ 운영팀 드림";
 
     private final List<String> plain = new ArrayList<>();
@@ -21,7 +23,7 @@ final class MailBody {
 
     MailBody paragraph(String... lines) {
         plain.add(String.join("\n", lines));
-        html.append("<p>").append(escapedLines(List.of(lines))).append("</p>");
+        html.append(PARAGRAPH).append(escapedLines(List.of(lines))).append("</p>");
         return this;
     }
 
@@ -34,13 +36,13 @@ final class MailBody {
             }
         }
         plain.add(title + "\n" + String.join("\n", present));
-        html.append("<p><strong>").append(escape(title)).append("</strong><br/>").append(escapedLines(present)).append("</p>");
+        html.append(PARAGRAPH).append("<strong>").append(escape(title)).append("</strong><br/>").append(escapedLines(present)).append("</p>");
         return this;
     }
 
     MailBody button(String label, String url, String color) {
         plain.add("[" + label + "]");
-        html.append("<p><a href=\"").append(escape(url))
+        html.append(PARAGRAPH).append("<a href=\"").append(escape(url))
                 .append("\" style=\"display:inline-block;padding:10px 18px;background:").append(color)
                 .append(";color:#ffffff;text-decoration:none;border-radius:4px;\">").append(escape(label)).append("</a></p>");
         return this;
