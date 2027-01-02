@@ -48,9 +48,10 @@ public class SellerPendingTaskReader {
         SellerHomeDto.ContractTasks contract = new SellerHomeDto.ContractTasks(
                 contractQueryService.countMySignatureNeeded(marketId), contractQueryService.countReviewRejected(marketId));
         SellerHomeDto.SettlementTasks settlement = new SellerHomeDto.SettlementTasks(
-                settlementQueryService.countAdjustmentMyTurn(marketId));
-        long total = salesBadge(sales, claimTasks) + inquiry.unansweredProductInquiries() + contractBadge(contract)
-                + settlement.adjustmentMyTurn();
+                settlementQueryService.countAdjustmentMyTurn(marketId),
+                settlementQueryService.countCashReceiptsToConfirm(marketId));
+        long total = salesBadge(sales) + claimsBadge(claimTasks) + inquiry.unansweredProductInquiries() + contractBadge(contract)
+                + settlementBadge(settlement);
         return new SellerHomeDto.PendingTasks(sales, claimTasks, inquiry, contract, settlement, total);
     }
 
@@ -60,15 +61,24 @@ public class SellerPendingTaskReader {
                 threadService.countUnread(market),
                 contractBadge(tasks.contract()),
                 groupBuyQueryService.countActionRequired(market.getId()),
-                salesBadge(tasks.sales(), tasks.claims()),
-                tasks.settlement().adjustmentMyTurn(),
+                salesBadge(tasks.sales()),
+                claimsBadge(tasks.claims()),
+                settlementBadge(tasks.settlement()),
                 tasks.inquiry().unansweredProductInquiries());
     }
 
-    /** 판매 배지 — 반품 · 교환은 판매 관리 메뉴 안이다. 발송 기한 경과 · 검수 지연은 이미 각 칸에 든 건이라 더하지 않는다. */
-    private static long salesBadge(SellerHomeDto.Sales sales, SellerHomeDto.Claims claims) {
-        return sales.prepareStart() + sales.invoiceRegister() + sales.cancelRequests() + sales.deliveryIssue()
-                + claims.collectWait() + claims.inspection() + claims.reship();
+    /** 주문 배지 — 발송 기한 경과는 이미 각 칸에 든 건이라 더하지 않는다. */
+    private static long salesBadge(SellerHomeDto.Sales sales) {
+        return sales.prepareStart() + sales.invoiceRegister() + sales.cancelRequests() + sales.deliveryIssue();
+    }
+
+    /** 반품 · 교환 배지 — 브랜드가 할 일(입고 · 검수 + 재발송)만 센다. 회수 대기는 소비자 차례다. 검수 지연은 검수 칸에 들어 있다. */
+    private static long claimsBadge(SellerHomeDto.Claims claims) {
+        return claims.inspection() + claims.reship();
+    }
+
+    private static long settlementBadge(SellerHomeDto.SettlementTasks settlement) {
+        return settlement.adjustmentMyTurn() + settlement.cashReceiptsToConfirm();
     }
 
     private static long contractBadge(SellerHomeDto.ContractTasks contract) {

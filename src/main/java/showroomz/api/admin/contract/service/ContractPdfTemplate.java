@@ -15,10 +15,7 @@ import showroomz.domain.member.creator.type.CreatorBusinessType;
 import showroomz.global.error.exception.BusinessException;
 import showroomz.global.error.exception.ErrorCode;
 import showroomz.global.utils.KstDates;
-import showroomz.global.utils.RewardCalculator;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.text.NumberFormat;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -32,15 +29,15 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * 계약서 생성본 HTML — 양식 v1.8(생성규격 v1.8 §4 치환 변수 · §5 분기 2종). 템플릿은 {@code templates/contracts/draft.html}.
+ * 계약서 생성본 HTML — 양식 v1.9(생성규격 v1.9 §4 치환 변수 · §5 분기 2종). 템플릿은 {@code templates/contracts/draft.html}.
  * 계약의 지연 로딩 값(상품 · 옵션 · 판매자 · 마켓 SNS)을 읽으므로 트랜잭션 안에서 부른다({@link ContractDraftGenerator#prepare}).
  */
 @Component
 @RequiredArgsConstructor
 public class ContractPdfTemplate {
     /** 양식 버전 — 생성본({@code contract_document.template_version})에 남고, 검토 대기 건의 옛 캐시를 무효화한다. 양식을 바꾸면 올린다. */
-    public static final String VERSION = "v1.8";
-    /** 계약서에 남으면 안 되는 작업용 글자(생성규격 v1.8 · AG-14 ④) — 하나라도 있으면 만들지 않는다. */
+    public static final String VERSION = "v1.9";
+    /** 계약서에 남으면 안 되는 작업용 글자(생성규격 v1.9 · AG-14 ④) — 하나라도 있으면 만들지 않는다. */
     private static final List<String> WORKING_MARKS = List.of("[미확정", "[미입력", "자문대기");
     private static final String SCOPE_IN_NOTE = "제28조 비고에 적은 대로";
     private static final String UNDECIDED = "따로 정하지 않음";
@@ -61,7 +58,7 @@ public class ContractPdfTemplate {
      * 같은 글 두 벌(68 계획 · AG-25).
      *
      * @param html   PDF 로 만드는 글
-     * @param marked 치환한 값마다 {@code <span data-k="변수 이름">}으로 감싼 글 — 상품 값은 상품 순서를({@code 리워드율0}), 옵션 값은 상품과
+     * @param marked 치환한 값마다 {@code <span data-k="변수 이름">}으로 감싼 글 — 상품 값은 상품 순서를({@code 공구가0}), 옵션 값은 상품과
      *               옵션 순서를({@code 옵션명0_1}) 이름 뒤에 붙인다
      */
     public record Rendered(String html, String marked) {}
@@ -99,16 +96,13 @@ public class ContractPdfTemplate {
         put(values, "공구_종료일시", format(c.getGroupBuyEndAt(), LONG));
         put(values, "공구_시작일시_짧게", format(c.getGroupBuyStartAt(), SHORT));
         put(values, "공구_종료일시_짧게", format(c.getGroupBuyEndAt(), SHORT));
-        // §5-1 — 0원이면 제7조는 그대로 두고 금액 「없음」(템플릿) · 지급 기준일 「해당 없음」.
+        // §5-1 — 0원이면 제7조 본문이 「본 계약에는 원고료(고정 지급)가 없다.」 한 줄이다(템플릿).
         put(values, "고정지급비_금액", number(c.getFixedFeeAmount()));
         put(values, "고정지급비_금액_한글", koreanAmount(c.getFixedFeeAmount() == null ? 0 : c.getFixedFeeAmount()));
-        put(values, "고정지급비_지급시점", !hasFixedFee ? "해당 없음"
-                : c.getFixedFeeTrigger().getPrintText());
+        put(values, "고정지급비_지급시점", hasFixedFee ? c.getFixedFeeTrigger().getPrintText() : "");
         put(values, "게시_피드수", number(c.getContentFeedCount()));
         put(values, "게시_릴스수", number(c.getContentReelsCount()));
         put(values, "게시_스토리수", number(c.getContentStoryCount()));
-        put(values, "게시완료기한", c.getContentDueDate() == null ? "" : c.getContentDueDate().format(DateTimeFormatter.ofPattern("yyyy년 MM월 dd일")));
-        put(values, "게시유지기간", c.getPostRetentionDays() + "일");
         put(values, "브랜드사전검수", Boolean.TRUE.equals(c.getBrandPreReview()) ? "있음" : "없음");
         put(values, "샘플제공", Boolean.TRUE.equals(c.getSampleProvided()) ? "제공" : "제공 안 함");
         put(values, "샘플구성", !Boolean.TRUE.equals(c.getSampleProvided()) ? DASH : orUndecided(c.getSampleComposition()));
@@ -147,10 +141,10 @@ public class ContractPdfTemplate {
     private static void requireComplete(Contract c) {
         List<String> missing = new ArrayList<>();
         if (c.hasFixedFee() && c.getFixedFeeTrigger() == null) {
-            missing.add("고정 지급비 지급 시점");
+            missing.add("원고료(고정 지급) 지급 시점");
         }
-        if (c.getPostRetentionDays() == null) {
-            missing.add("게시 유지 기간");
+        if (c.getItems().stream().flatMap(i -> i.getOptions().stream()).anyMatch(o -> o.getUnitReward() == null)) {
+            missing.add("1개당 리워드");
         }
         if (c.getSampleProvided() == null) {
             missing.add("샘플 제공");
@@ -162,8 +156,8 @@ public class ContractPdfTemplate {
     }
 
     /**
-     * 제5조 — 상품 열(상품명 · 정가 · 공구가 · 리워드율)은 옵션 행 수만큼 rowspan, 옵션마다 1개당 리워드 · 옵션명(+추가금) · 최소 물량.
-     * 1개당 리워드 = ⌊(공구가 + 옵션 추가금) × 리워드율⌋(생성규격 §4-3 · ⓒ) — 정산의 주문 단가 계산과 같은 값.
+     * 제5조 — 상품 열(상품명 · 정가 · 공구가)은 옵션 행 수만큼 rowspan, 옵션마다 1개당 리워드 · 옵션명(+추가금) · 최소 물량.
+     * 1개당 리워드는 브랜드가 옵션마다 적은 금액이고 정산도 이 값으로 한다(생성규격 §4-3 · 결정 7-150).
      * 옵션 행이 없는 옛 행도 상품 줄이 빠지지 않게 빈 옵션 한 줄을 둔다.
      */
     private Map<String, Object> item(ContractItem i, int index) {
@@ -172,12 +166,12 @@ public class ContractPdfTemplate {
         if (options.isEmpty()) {
             Map<String, String> blank = new HashMap<>();
             put(blank, "옵션명", index + "_0", "단품");
-            put(blank, "개당리워드", index + "_0", number(RewardCalculator.calcUnitReward(i.getGroupBuyPrice(), i.getRewardRate())));
+            put(blank, "개당리워드", index + "_0", number(i.unitReward()));
             put(blank, "최소물량", index + "_0", number(i.getMinQuantity()));
             options.add(blank);
         }
         return Map.of("상품명", mark("상품명" + index, i.getProductName()), "정가", mark("정가" + index, number(i.getRegularPrice())),
-                "공구가", mark("공구가" + index, number(i.getGroupBuyPrice())), "리워드율", mark("리워드율" + index, rate(i.getRewardRate())),
+                "공구가", mark("공구가" + index, number(i.getGroupBuyPrice())),
                 "옵션", options, "행수", options.size());
     }
 
@@ -233,8 +227,6 @@ public class ContractPdfTemplate {
     }
     private static String text(Object value) { return value == null ? "" : value.toString(); }
     private static String number(Number value) { return value == null ? "0" : NumberFormat.getIntegerInstance(Locale.KOREA).format(value); }
-    /** 리워드율 — 소수 1자리(「12.0」). */
-    private static String rate(BigDecimal value) { return value == null ? "" : value.setScale(1, RoundingMode.HALF_UP).toPlainString(); }
     /** 저장 시각은 서버 벽시계(운영 UTC)다 — 서명하는 문서라 한국 시각으로 바꿔 찍는다. */
     private static String format(LocalDateTime time, DateTimeFormatter pattern) { return time == null ? "" : KstDates.toKst(time).format(pattern); }
 

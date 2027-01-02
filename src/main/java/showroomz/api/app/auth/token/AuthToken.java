@@ -66,6 +66,10 @@ public class AuthToken {
     }
 
     public Claims getTokenClaims() {
+        if (RevokedTokens.contains(token)) {
+            log.warn("Revoked JWT token.");
+            return null;
+        }
         try {
             return Jwts.parserBuilder()
                     .setSigningKey(key)
@@ -88,6 +92,10 @@ public class AuthToken {
     }
 
     public Claims getExpiredTokenClaims() {
+        if (RevokedTokens.contains(token)) {
+            log.warn("Revoked JWT token.");
+            return null;
+        }
         try {
             Jwts.parserBuilder()
                     .setSigningKey(key)

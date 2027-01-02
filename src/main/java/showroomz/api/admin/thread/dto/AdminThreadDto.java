@@ -305,7 +305,7 @@ public final class AdminThreadDto {
     @Schema(description = "스레드 열람 사유")
     public record ViewSessionRequest(
             @Schema(description = "이슈에서 — AMOUNT_CHECK 금액 사실 확인 · INQUIRY_SUPPORT 문의 응대. 「스레드」에서 — TERMINATION_CHECK 계약 해지 · 공구 중단 확인 · "
-                    + "FIXED_FEE_CHECK 고정 지급비 확인 · SANCTION_APPEAL_CHECK 정지 이의 신청 확인. 둘 다 — FRAUD_INVESTIGATION 부정 거래 조사 · "
+                    + "FIXED_FEE_CHECK 원고료(고정 지급) 확인 · SANCTION_APPEAL_CHECK 정지 이의 신청 확인. 둘 다 — FRAUD_INVESTIGATION 부정 거래 조사 · "
                     + "AUTHORITY_COOPERATION 수사기관 협조", example = "AMOUNT_CHECK")
             @jakarta.validation.constraints.NotNull(message = "열람 사유를 선택해 주세요.")
             showroomz.domain.message.type.ThreadViewReason reason) {

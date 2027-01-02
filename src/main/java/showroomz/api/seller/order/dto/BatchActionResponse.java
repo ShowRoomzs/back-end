@@ -19,7 +19,16 @@ public record BatchActionResponse(
             @Schema(description = "ORDER_STATE_CHANGED · CANCEL_REQUEST_PENDING_EXISTS · INVOICE_DUPLICATE · INVOICE_FORMAT_INVALID · ORDER_GROUP_NOT_FOUND",
                     example = "CANCEL_REQUEST_PENDING_EXISTS") String code,
             @Schema(description = "결과 배너에 그대로 쓰는 안내 문구",
-                    example = "검토 중인 취소 요청이 있습니다. 요청을 먼저 처리해 주세요.") String message
+                    example = "검토 중인 취소 요청이 있습니다. 요청을 먼저 처리해 주세요.") String message,
+            @Schema(description = "송장 등록에서 빠진 줄의 상품 번호 — 요청 행의 `itemNos` 그대로. 비워 보냈거나 송장 등록이 아니면 빈 배열",
+                    example = "[2, 3]") List<Integer> itemNos
     ) {
+        public Skipped(Long deliveryGroupId, String code, String message) {
+            this(deliveryGroupId, code, message, List.of());
+        }
+
+        public Skipped withItemNos(List<Integer> nos) {
+            return new Skipped(deliveryGroupId, code, message, nos == null ? List.of() : List.copyOf(nos));
+        }
     }
 }

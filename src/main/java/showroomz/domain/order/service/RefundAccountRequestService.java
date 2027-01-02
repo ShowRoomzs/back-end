@@ -94,6 +94,16 @@ public class RefundAccountRequestService {
         return received == null ? null : duePolicy.refundDueAt(received);
     }
 
+    /** 다음 자동 알림 시각 — 계좌를 기다리는 송금 건만. 3번을 다 보냈거나 계좌를 받았으면 null. 판정은 {@link #remind}와 같다. */
+    @Transactional(readOnly = true)
+    public LocalDateTime nextNoticeAt(OrderRefundTask task) {
+        if (!task.isTransferable() || task.getAccountNoticeCount() >= MAX_NOTICES || accountReceivedAt(task) != null) {
+            return null;
+        }
+        return task.getAccountLastNoticedAt() == null ? LocalDateTime.now()
+                : task.getAccountLastNoticedAt().plusDays(NOTICE_INTERVAL_DAYS);
+    }
+
     private void notify(OrderRefundTask task, RefundAccountRequestReason reason) {
         String title = String.format("%,d원을 보내 드릴 환불계좌를 알려 주세요", task.getRefundAmount() == null ? 0 : task.getRefundAmount());
         publisher.publish(NotificationCommand.toUser(task.getOrder().getUser().getId(), NotificationType.REFUND_ACCOUNT_REQUESTED)

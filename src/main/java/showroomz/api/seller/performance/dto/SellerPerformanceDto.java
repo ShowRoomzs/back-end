@@ -149,7 +149,7 @@ public final class SellerPerformanceDto {
     @Schema(name = "SellerPerformanceReport", description = "성과 보고서 PDF — GET /v1/seller/performance/group-buys/{groupBuyId}/report")
     public record Report(
             @Schema(description = "받을 수 있는가 — 정산 완료(stage SETTLED)에서만", example = "true") boolean available,
-            @Schema(description = "「원가 · 수익 쪽 넣기」를 보일까 — 계약 상품의 개당 원가를 모두 입력해 수익이 계산될 때만 · 기본 선택은 꺼짐",
+            @Schema(description = "「원가 · 수익 쪽 넣기」를 보일까 — 개당 원가를 입력한 계약 상품이 하나라도 있을 때(AA-2). 일부만 입력했으면 입력한 원가로 계산하고 빠진 상품을 적는다 · 기본 선택은 꺼짐",
                     example = "false") boolean profitabilityAvailable) {
     }
 
@@ -171,12 +171,13 @@ public final class SellerPerformanceDto {
     @Schema(name = "SellerPerformanceContractBar", description = "계약 조건 바")
     public record ContractBar(
             @Schema(description = "계약 ID — [계약서 보기]", example = "70") Long contractId,
-            @Schema(description = "고정 지급비(원) — 없는 계약은 null", example = "400000", nullable = true) Long fixedFeeAmount,
-            @Schema(description = "고정 지급비 지급 시점 라벨", example = "공구 게시물 등록 후", nullable = true) String fixedFeeTriggerLabel,
-            @Schema(description = "고정 지급비 문장", example = "고정 지급비 400,000원 · 지급 시점: 공구 게시물 등록 후 · 브랜드 직접 지급", nullable = true) String fixedFeeText,
-            @Schema(description = "리워드율 표기 — 상품마다 같으면 「10%」 · 다르면 「상품별」", example = "10%", nullable = true) String rewardRateLabel,
-            @Schema(description = "리워드(원) — 집계 중 PROJECTED(상품별 리워드율 × 확정 수량) · 조정 협의 NEGOTIATING · 합의 반영이면 original 에 원래 값") PerformanceFigure<Long> reward,
-            @Schema(description = "총 비용(원) = 고정 지급비 + 리워드 · 리워드 부가세 제외") PerformanceFigure<Long> totalSpend,
+            @Schema(description = "원고료(고정 지급)(원) — 없는 계약은 null", example = "400000", nullable = true) Long fixedFeeAmount,
+            @Schema(description = "원고료(고정 지급) 지급 시점 라벨", example = "공구 게시물 등록 후", nullable = true) String fixedFeeTriggerLabel,
+            @Schema(description = "원고료(고정 지급) 문장", example = "원고료(고정 지급) 400,000원 · 지급 시점: 공구 게시물 등록 후 · 브랜드 직접 지급", nullable = true) String fixedFeeText,
+            @Schema(description = "리워드율 표기 — %로 서명한 계약만. 상품마다 같으면 「10%」 · 다르면 「상품별」. 1개당 금액으로 적은 계약은 null", example = "10%", nullable = true) String rewardRateLabel,
+            @Schema(description = "1개당 리워드 표기 — 모두 같으면 「1개당 2,000원」 · 다르면 「1개당 1,630원 ~ 11,010원」. %로 서명한 계약은 null", example = "1개당 2,000원", nullable = true) String unitRewardLabel,
+            @Schema(description = "리워드(원) — 집계 중 PROJECTED(1개당 리워드 × 확정 수량) · 조정 협의 NEGOTIATING · 합의 반영이면 original 에 원래 값") PerformanceFigure<Long> reward,
+            @Schema(description = "총 비용(원) = 원고료(고정 지급) + 리워드 · 리워드 부가세 제외") PerformanceFigure<Long> totalSpend,
             @Schema(description = "공구 기간(일 · 시작일 · 종료일 포함)", example = "8") int periodDays
     ) {
     }
@@ -254,12 +255,13 @@ public final class SellerPerformanceDto {
             @Schema(description = "하이라이트 3장") Highlights highlights) {
     }
 
-    @Schema(name = "SellerPerformanceProductRow", description = "total 행은 contractItemId · productId · rewardRate 가 null")
+    @Schema(name = "SellerPerformanceProductRow", description = "total 행은 contractItemId · productId · rewardRate · unitReward 가 null")
     public record ProductRow(
             @Schema(description = "계약 상품 ID — 원가 입력 키", example = "81", nullable = true) Long contractItemId,
             @Schema(description = "상품 ID", example = "501", nullable = true) Long productId,
             @Schema(description = "상품명 — 합계 행은 「합계」", example = "수분 앰플 30ml") String productName,
-            @Schema(description = "리워드율(%)", example = "10.0", nullable = true) BigDecimal rewardRate,
+            @Schema(description = "리워드율(%) — %로 서명한 계약만. 1개당 금액으로 적은 계약은 null", example = "10.0", nullable = true) BigDecimal rewardRate,
+            @Schema(description = "1개당 리워드(원) — 옵션마다 다르면 null(options 의 값을 쓴다)", example = "2000", nullable = true) Long unitReward,
             @Schema(description = "상세 조회(회)", example = "2140") long detailViews,
             @Schema(description = "고유 조회자(명) — 합계는 중복 제거", example = "1680") long viewers,
             @Schema(description = "주문(건) — 이 상품이 든 결제 완료 하위주문", example = "150") int orderCount,
@@ -280,6 +282,7 @@ public final class SellerPerformanceDto {
             @Schema(description = "옵션 ID — 지워진 옵션은 null", example = "9101", nullable = true) Long variantId,
             @Schema(description = "옵션명", example = "무기자차") String optionName,
             @Schema(description = "옵션가(원) — 공구가에 더해지는 금액 「+0원」", example = "0", nullable = true) Integer extraPrice,
+            @Schema(description = "1개당 리워드(원) — 지워진 옵션은 null", example = "2000", nullable = true) Long unitReward,
             @Schema(description = "주문(건) — 한 주문에 두 옵션이 들면 둘 다 센다", example = "152") int orderCount,
             @Schema(description = "확정 수량(개)") PerformanceFigure<Long> confirmedQuantity,
             @Schema(description = "확정 거래액(원)") PerformanceFigure<Long> confirmedSales,
@@ -383,7 +386,7 @@ public final class SellerPerformanceDto {
             @Schema(description = "반품 폐기 손실(원) — 미입력 null", example = "92000", nullable = true) Long returnDisposalCost,
             @Schema(description = "기타(원) — 미입력 null", example = "0", nullable = true) Long etcCost,
             @Schema(description = "총 원가(원) = Σ상품 원가 소계 + 4종(null 은 0) — 개당 원가가 하나라도 비면 null(D1-C) · 집계 중 PENDING_SETTLEMENT") PerformanceFigure<Long> totalCost,
-            @Schema(description = "원가 차감 후 수익(원) = 정산액 − 총 원가 − 고정 지급비 — 조정 협의 중 NEGOTIATING(original = 현재 정산액 기준) · 합의 반영이면 original 에 원래 정산액 기준") PerformanceFigure<Long> profit,
+            @Schema(description = "원가 차감 후 수익(원) = 정산액 − 총 원가 − 원고료(고정 지급) — 조정 협의 중 NEGOTIATING(original = 현재 정산액 기준) · 합의 반영이면 original 에 원래 정산액 기준") PerformanceFigure<Long> profit,
             @Schema(description = "수익률(%) = 수익 ÷ 확정 거래액") PerformanceFigure<BigDecimal> profitRate,
             @Schema(description = "마지막 저장 시각 — 저장한 적 없으면 null", example = "2026-08-06T14:20:00", nullable = true) LocalDateTime updatedAt
     ) {

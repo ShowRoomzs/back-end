@@ -68,6 +68,7 @@ public class SellerThreadService {
     private final ActivityHistoryReader activityHistoryReader;
     private final GroupBuyRepository groupBuyRepository;
     private final ThreadAdjustmentViews adjustmentViews;
+    private final showroomz.api.common.thread.service.ThreadDraftReader draftReader;
     private final SettlementAdjustmentThreadGuard adjustmentThreadGuard;
     private final showroomz.api.common.thread.service.ThreadRequestComposer requestComposer;
     private final showroomz.domain.inquiry.service.InquiryBrandCheckService inquiryBrandCheckService;
@@ -130,9 +131,10 @@ public class SellerThreadService {
         Long respondableProposalId = cards.isEmpty() ? null
                 : adjustmentViews.respondableProposalId(thread, SettlementParty.SELLER);
         Map<Long, showroomz.api.common.thread.dto.MessageRequestInfo.ReplyTo> replyTos = requestComposer.replyTos(page);
+        Map<Long, showroomz.api.common.thread.dto.MessageDraft> drafts = draftReader.read(thread, page, ParticipantType.SELLER);
         List<MessageItem> items = page.stream()
                 .map(m -> toMessageItem(m, market.getId(), attachmentsByMessage.getOrDefault(m.getId(), List.of()),
-                        cards.get(m.getId()), respondableProposalId, replyTos.get(m.getId())))
+                        cards.get(m.getId()), respondableProposalId, replyTos.get(m.getId()), drafts.get(m.getId())))
                 .toList();
         return new MessageListResponse(items, nextCursor, hasNext);
     }
@@ -156,7 +158,7 @@ public class SellerThreadService {
         Map<Long, List<AttachmentSummary>> attachments = loadAttachments(List.of(result.message()));
         MessageItem item = toMessageItem(result.message(), market.getId(),
                 attachments.getOrDefault(result.message().getId(), List.of()), null, null,
-                requestComposer.replyTos(List.of(result.message())).get(result.message().getId()));
+                requestComposer.replyTos(List.of(result.message())).get(result.message().getId()), null);
         return new SendMessageOutcome(item, result.created());
     }
 
@@ -265,7 +267,8 @@ public class SellerThreadService {
      */
     private MessageItem toMessageItem(Message message, Long myMarketId, List<AttachmentSummary> attachments,
                                       MessageCardReader.CardView card, Long respondableProposalId,
-                                      showroomz.api.common.thread.dto.MessageRequestInfo.ReplyTo replyTo) {
+                                      showroomz.api.common.thread.dto.MessageRequestInfo.ReplyTo replyTo,
+                                      showroomz.api.common.thread.dto.MessageDraft draft) {
         boolean mine = !message.isCard()
                 && message.getSenderType() == ParticipantType.SELLER && message.getSenderId().equals(myMarketId);
         // 자동 안내는 보는 쪽 문장으로 — 콘텐츠 초안 회신(E16)만 브랜드 문장이 따로 있다.
@@ -274,7 +277,7 @@ public class SellerThreadService {
         return new MessageItem(message.getId(), message.getSenderType(), mine, content, attachments,
                 message.getCreatedAt(), message.getMessageType(), 
                 MessageCardResponse.from(card, respondableProposalId, ParticipantType.SELLER),
-                showroomz.api.common.thread.dto.MessageRequestInfo.of(message), replyTo);
+                showroomz.api.common.thread.dto.MessageRequestInfo.of(message), replyTo, draft);
     }
 
     /** 상대 인플루언서의 활동 이력(1220 Y-5). */

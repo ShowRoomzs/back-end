@@ -132,6 +132,11 @@ public class SettlementPartyViews {
      */
     public SettlementPartyDto.PayoutForecast payoutForecast(Settlement s, SettlementPayout mine) {
         int days = properties.getPayoutBusinessDays();
+        // 세금계산서를 받는 인플루언서 몫은 확정일이 아니라 발행 확인일부터 센다 — 확인 전에는 날짜를 모른다(2027-01-01 요청 4-2 7번).
+        boolean afterTaxInvoice = mine != null && mine.getPayee() == SettlementPayee.CREATOR && s.requiresTaxInvoice();
+        if (afterTaxInvoice && !s.getStatus().isConfirmed()) {
+            return taxInvoiceForecast(null, days);
+        }
         if (s.getStatus() == SettlementStatus.REVIEWING) {
             LocalDate autoConfirmDate = s.getReviewDueAt() == null ? null : KstDates.toKstDate(s.getReviewDueAt()).plusDays(1);
             return new SettlementPartyDto.PayoutForecast(autoConfirmDate == null ? null : schedule.payoutDueDate(autoConfirmDate),
@@ -145,7 +150,7 @@ public class SettlementPartyViews {
         }
         if (mine.getStatus() == PayoutStatus.BLOCKED) {
             if (PayoutBlockReason.TAX_INVOICE_UNVERIFIED.name().equals(mine.getFailCode())) {
-                return new SettlementPartyDto.PayoutForecast(null, "TAX_INVOICE_VERIFIED", "발행 확인일 + %d영업일".formatted(days));
+                return taxInvoiceForecast(null, days);
             }
             if (PayoutBlockReason.CASH_RECEIPT_UNCONFIRMED.name().equals(mine.getFailCode())) {
                 return new SettlementPartyDto.PayoutForecast(null, "CASH_RECEIPT_CONFIRMED", "현금영수증 확인일 + %d영업일".formatted(days));
@@ -155,6 +160,9 @@ public class SettlementPartyViews {
         if (mine.getStatus() != PayoutStatus.SCHEDULED && mine.getStatus() != PayoutStatus.REQUESTED) {
             return null;
         }
+        if (afterTaxInvoice) {
+            return taxInvoiceForecast(mine.getDueDate(), days);
+        }
         SettlementConfirmReason reason = s.getConfirmReason();
         if (reason == SettlementConfirmReason.AUTO) {
             return new SettlementPartyDto.PayoutForecast(mine.getDueDate(), "AUTO_CONFIRMED", "자동 확정일 + %d영업일".formatted(days));
@@ -163,6 +171,10 @@ public class SettlementPartyViews {
             return new SettlementPartyDto.PayoutForecast(mine.getDueDate(), "AGREED", "합의로 확정된 날 + %d영업일".formatted(days));
         }
         return new SettlementPartyDto.PayoutForecast(mine.getDueDate(), "CONFIRMED", "확정된 날 + %d영업일".formatted(days));
+    }
+
+    private static SettlementPartyDto.PayoutForecast taxInvoiceForecast(LocalDate date, int days) {
+        return new SettlementPartyDto.PayoutForecast(date, "TAX_INVOICE_VERIFIED", "발행 확인일 + %d영업일".formatted(days));
     }
 
     /** 상품별 리워드율 — 「상품별」 주석용. */
@@ -199,7 +211,13 @@ public class SettlementPartyViews {
         return result;
     }
 
-    /** 「15%」 · 상품마다 다르면 「상품별」 · 명세가 없으면 null. */
+    /** 1개당 금액으로 적은 계약의 옵션별 리워드 × 반영 수량 — %로 서명한 계약이면 빈 목록(리워드율 표기를 쓴다). */
+    public List<SettlementPartyDto.UnitReward> unitRewardsOf(Long settlementId) {
+        return itemRepository.findUnitRewards(settlementId).stream().map(row -> new SettlementPartyDto.UnitReward((String) row[0],
+                (String) row[1], ((Number) row[2]).longValue(), ((Number) row[3]).longValue())).toList();
+    }
+
+    /** 「15%」 · 상품마다 다르면 「상품별」 · 명세가 없거나 1개당 금액으로 적은 계약이면 null. */
     public static String rewardRateLabel(List<RewardRate> rates) {
         if (rates == null || rates.isEmpty()) {
             return null;

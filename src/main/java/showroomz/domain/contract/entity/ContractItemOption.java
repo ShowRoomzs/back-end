@@ -14,8 +14,8 @@ import showroomz.global.utils.RewardCalculator;
 /**
  * 계약 상품 옵션 항목 — 옵션별 최소 물량(옵션 계획서 2-2).
  *
- * <p>공구가·리워드율은 상품 단위({@link ContractItem})에 있고 옵션은 받지 않는다. 옵션이 들고 있는 것은
- * 「어느 옵션을 몇 개 확보하기로 했나」와 옵션 정가 스냅샷뿐이다.
+ * <p>공구가는 상품 단위({@link ContractItem})에 있다. 옵션이 들고 있는 것은 「어느 옵션을 몇 개 확보하기로 했나」와
+ * 1개당 리워드(71 계획 3-1), 옵션 정가 스냅샷이다.
  *
  * <p>옵션 판매가·옵션가는 저장하지 않는다 — 정가 스냅샷 둘과 공구가의 파생값이다. 저장하면 스냅샷을
  * 다시 맞출 때(검토 요청·재작성) 같이 고쳐야 하고, 하나를 빠뜨리는 날이 온다.
@@ -59,16 +59,28 @@ public class ContractItemOption {
     @Column(name = "min_quantity")
     private Integer minQuantity;
 
+    /**
+     * 1개당 리워드(원). 비어 있으면 아직 적지 않았거나 %로 서명한 계약이다({@link ContractItem#getRewardRate()}).
+     * 계산에 쓰는 값은 이 필드가 아니라 {@link #unitReward()} 로 읽는다.
+     */
+    @Column(name = "unit_reward")
+    private Integer unitReward;
+
     @Column(name = "sort_order", nullable = false)
     private Integer sortOrder;
 
-    /** 현재 옵션 값으로 스냅샷을 뜬다. 수량은 호출자가 정한다. */
+    /** 현재 옵션 값으로 스냅샷을 뜬다. 수량은 호출자가 정하고 1개당 리워드는 비운다. */
     public static ContractItemOption snapshotOf(ProductVariant variant, Integer minQuantity) {
+        return snapshotOf(variant, minQuantity, null);
+    }
+
+    public static ContractItemOption snapshotOf(ProductVariant variant, Integer minQuantity, Integer unitReward) {
         return ContractItemOption.builder()
                 .variant(variant)
                 .variantName(variant.getName())
                 .regularPrice(variant.getRegularPrice())
                 .minQuantity(minQuantity)
+                .unitReward(unitReward)
                 .sortOrder(0)
                 .build();
     }
@@ -113,10 +125,13 @@ public class ContractItemOption {
     }
 
     /**
-     * 옵션 개당 리워드 = ⌊옵션 판매가 × 리워드율 ÷ 100⌋ — 정산이 주문 단가(공구가 + 옵션가) × 율로 계산하므로 같은 값이다.
-     * 옵션 판매가 · 리워드율 중 하나라도 비어 있으면 null.
+     * 1개당 리워드 — 계약에 적은 금액. %로 서명한 계약이면 ⌊옵션 판매가 × 리워드율 ÷ 100⌋(정산의 주문 단가 × 율과 같은 값)이고,
+     * 둘 다 없으면 null.
      */
     public Long unitReward() {
+        if (unitReward != null) {
+            return unitReward.longValue();
+        }
         return RewardCalculator.calcUnitReward(salePrice(), contractItem == null ? null : contractItem.getRewardRate());
     }
 }

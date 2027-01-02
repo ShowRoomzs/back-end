@@ -163,6 +163,10 @@ class Design1021P4InspectionIntegrationTest extends SettlementTestSupport {
                 .andExpect(jsonPath("$.inspection.refundSplit.bankTransferRefundTaskId").value(transfer.getId()))
                 .andExpect(jsonPath("$.inspection.refundSplit.inquiryNeeded").value(true));
 
+        // 계좌를 기다리는 동안만 다음 자동 알림 날짜가 있다(2027-01-01 요청 4-3 2번) — 목록 · 상세가 같다.
+        adminGet("/v1/admin/refunds/" + transfer.getId()).andExpect(jsonPath("$.nextNoticeDate").isNotEmpty());
+        adminGet("/v1/admin/refunds?view=WAITING").andExpect(jsonPath("$.content[0].nextNoticeDate").isNotEmpty());
+
         // 소비자 [1:1 문의] — 「환불 계좌 안내」로 연결된다.
         JsonNode inquiry = json(mockMvc.perform(post("/v1/user/inquiries")
                         .header(HttpHeaders.AUTHORIZATION, consumerToken).contentType(MediaType.APPLICATION_JSON)
@@ -182,6 +186,8 @@ class Design1021P4InspectionIntegrationTest extends SettlementTestSupport {
                 .andExpect(jsonPath("$.voidable").value(false))
                 .andExpect(jsonPath("$.transfer.transferable").value(true))
                 .andExpect(jsonPath("$.transfer.linkedInquiryId").value(inquiryId))
+                .andExpect(jsonPath("$.transfer.linkedInquiryNumber").value(org.hamcrest.Matchers.startsWith("INQ-")))
+                .andExpect(jsonPath("$.nextNoticeDate").doesNotExist())   // 계좌를 받았다
                 .andExpect(jsonPath("$.transfer.transferred").doesNotExist())
                 // 58 계획 5-14 — M1 운임 정산 요약 · 원래 결제액을 다 써 PG 취소 짝 행은 없다
                 .andExpect(jsonPath("$.freightAdjustment.direction").value("REFUND_CONSUMER"))
@@ -211,7 +217,8 @@ class Design1021P4InspectionIntegrationTest extends SettlementTestSupport {
                 .andExpect(jsonPath("$.transferable").value(false));
         adminGet("/v1/admin/refunds/" + transfer.getId()).andExpect(status().isOk())
                 .andExpect(jsonPath("$.transfer.transferred.accountNumberMasked").value("********6789"))
-                .andExpect(jsonPath("$.transfer.transferred.holderName").value("김수민"));
+                .andExpect(jsonPath("$.transfer.transferred.holderName").value("김수민"))
+                .andExpect(jsonPath("$.nextNoticeDate").doesNotExist());
         assertThat(fulfillmentEvents(group)).contains("REFUND_TRANSFERRED");
         assertThat(jdbc.queryForObject("SELECT transfer_account_enc FROM order_refund_task WHERE refund_task_id = ?",
                 String.class, transfer.getId())).doesNotContain("456789");

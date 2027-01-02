@@ -37,7 +37,7 @@ public record SellerClaimListItem(
                 example = "false") boolean openedByOperator,
         @Schema(description = "운영자 개설 사유", example = "구매확정 후 하자", nullable = true) String openReason,
         ClaimStatus status,
-        @Schema(example = "검수 대기") String statusLabel,
+        @Schema(example = "입고 확인 완료") String statusLabel,
         @Schema(description = "그 상태가 속한 탭", example = "INSPECTION") ClaimTab stage,
         @Schema(description = "단계 배지 색 — 전부 NEUTRAL(단계는 진행 순서일 뿐)", example = "NEUTRAL") OrderBadgeTone statusTone,
         @Schema(description = "신청일시", example = "2026-10-01T14:22:05Z") LocalDateTime requestedAt,

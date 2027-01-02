@@ -80,14 +80,14 @@ final class SellerPerformanceSections {
             PerformanceFacts.ProductLine p = f.products().get(i);
             PerformanceDetailFacts.ProductInfo info = d.products().get(i);
             rows.add(new SellerPerformanceDto.ProductRow(p.contractItemId(), p.productId(), p.productName(),
-                    p.rewardRate(), p.detailViewCount(), p.detailViewerCount(), p.orderCount(),
+                    p.rewardRate(), p.unitReward(), p.detailViewCount(), p.detailViewerCount(), p.orderCount(),
                     PerformanceFigure.fin(pct(p.orderCount(), p.detailViewerCount()), null),
                     PerformanceFigure.of(p.confirmedQuantity(), state, null),
                     PerformanceFigure.of(p.confirmedAmount(), state, null),
                     PerformanceFigure.of(pct(p.returnedQuantity(), p.confirmedQuantity()), state, null),
                     info.regularPrice(), info.groupBuyPrice(), info.discountRate(), pct(p.confirmedQuantity(), allQuantity),
                     info.options().stream().map(o -> new SellerPerformanceDto.OptionRow(o.variantId(), o.name(),
-                            o.extraPrice(), o.orderCount(), PerformanceFigure.of(o.confirmedQuantity(), state, null),
+                            o.extraPrice(), o.unitReward(), o.orderCount(), PerformanceFigure.of(o.confirmedQuantity(), state, null),
                             PerformanceFigure.of(o.confirmedAmount(), state, null),
                             PerformanceFigure.of(pct(o.returnedQuantity(), o.confirmedQuantity()), state, null),
                             pct(o.confirmedQuantity(), p.confirmedQuantity()),
@@ -97,7 +97,7 @@ final class SellerPerformanceSections {
         long returned = f.products().stream().mapToLong(PerformanceFacts.ProductLine::returnedQuantity).sum();
         long viewers = f.traffic().productViewerCount();
         PerformanceFacts.Orders o = f.orders();
-        SellerPerformanceDto.ProductRow total = new SellerPerformanceDto.ProductRow(null, null, "합계", null, views,
+        SellerPerformanceDto.ProductRow total = new SellerPerformanceDto.ProductRow(null, null, "합계", null, null, views,
                 viewers, o.orderCount(), PerformanceFigure.fin(pct(o.orderCount(), viewers), null),
                 PerformanceFigure.of(o.confirmedQuantity(), state, null),
                 PerformanceFigure.of(o.confirmedSalesAmount(), state, null),

@@ -260,7 +260,6 @@ class SellerContractLifecycleIntegrationTest extends SellerContractTestSupport {
                 // 비운 값들 때문에 새 계약은 바로 검토 요청할 수 없다 — 그 사실을 응답이 함께 알린다.
                 .andExpect(jsonPath("$.validation.canSubmit").value(false))
                 .andExpect(jsonPath("$.validation.hardViolations[*].code", hasItem("PERIOD_REQUIRED")))
-                .andExpect(jsonPath("$.validation.hardViolations[*].code", hasItem("CONTENT_DUE_DATE_REQUIRED")))
                 .andExpect(jsonPath("$.validation.hardViolations[*].code", hasItem("H8")))
                 .andReturn().getResponse().getContentAsString();
 

@@ -231,6 +231,12 @@ public class AdminPostMonitoringDto {
         private String brandName;
         private GroupBuyStatus status;
         private String statusLabel;
+        @Schema(description = "판매 시작", nullable = true)
+        @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DATETIME)
+        private LocalDateTime startAt;
+        @Schema(description = "판매 끝(예정) — 공구 관리의 판매 기간과 같다", nullable = true)
+        @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = DATETIME)
+        private LocalDateTime endAt;
         @Schema(description = "주문 수 — 공구 관리와 같은 집계. 판매 시작 전이면 0", example = "184")
         private int orderCount;
         @Schema(description = "게시물 제목")

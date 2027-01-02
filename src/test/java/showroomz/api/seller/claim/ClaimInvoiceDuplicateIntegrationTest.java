@@ -63,7 +63,7 @@ class ClaimInvoiceDuplicateIntegrationTest extends ClaimTestSupport {
 
         registerReship(claimId, "CJ", invoice)
                 .andExpect(jsonPath("$.skipped[0].code").value("INVOICE_DUPLICATE"))
-                .andExpect(jsonPath("$.skipped[0].message").value("다른 주문에 이미 등록된 번호입니다."));
+                .andExpect(jsonPath("$.skipped[0].message").value("이미 등록된 송장번호예요. 다른 주문에 같은 번호가 등록돼 있어요. 번호를 다시 확인해 주세요."));
     }
 
     @Test

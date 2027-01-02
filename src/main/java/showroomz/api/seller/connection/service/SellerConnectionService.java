@@ -41,6 +41,7 @@ public class SellerConnectionService {
 
     private final ConnectionRequestService connectionRequestService;
     private final ConnectionRepository connectionRepository;
+    private final showroomz.domain.connection.repository.ConnectionRequestRepository connectionRequestRepository;
     private final SellerRepository sellerRepository;
     private final MarketRepository marketRepository;
     private final CreatorRepository creatorRepository;
@@ -79,6 +80,7 @@ public class SellerConnectionService {
         Pageable first = PageRequest.of(0, SEARCH_LIMIT);
         List<ConnectionCreatorSearchItem> rows = connectionRepository.searchConnectableCreators(
                 market.getId(), normalized, UserStatus.WITHDRAWN, first);
+        attachRequests(market.getId(), rows);
         if (proposalId != null) {
             proposalRepository.findById(proposalId)
                     .filter(p -> !p.isDeleted() && p.getMarketId().equals(market.getId()))
@@ -90,6 +92,24 @@ public class SellerConnectionService {
                     showroomz.domain.proposal.entity.ProposalSend.creatorKey(r.getCreatorId()))));
         }
         return PageResponse.of(new PageImpl<>(rows, first, rows.size()));
+    }
+
+    /** 기다리는 요청 id · 최근 거절 시각 — 줄마다 따로 읽지 않는다. */
+    private void attachRequests(Long marketId, List<ConnectionCreatorSearchItem> rows) {
+        if (rows.isEmpty()) {
+            return;
+        }
+        List<Long> creatorIds = rows.stream().map(ConnectionCreatorSearchItem::getCreatorId).toList();
+        java.util.Map<Long, Long> pending = new java.util.HashMap<>();
+        connectionRequestRepository.findPendingIdsByCreators(marketId, creatorIds)
+                .forEach(row -> pending.put((Long) row[0], (Long) row[1]));
+        java.util.Map<Long, java.time.LocalDateTime> rejected = new java.util.HashMap<>();
+        connectionRequestRepository.findLastRejectedAtByCreators(marketId, creatorIds)
+                .forEach(row -> rejected.put((Long) row[0], (java.time.LocalDateTime) row[1]));
+        rows.forEach(row -> {
+            row.attachRequest(pending.get(row.getCreatorId()));
+            row.attachLastRejectedAt(row.getConnectionStatus() == null ? rejected.get(row.getCreatorId()) : null);
+        });
     }
 
     /** 검색어 정규화 — 앞의 @ · 모든 공백 · 밑줄을 빼고 소문자로(리포지토리 비교식과 같은 모양). */

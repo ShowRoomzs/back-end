@@ -122,7 +122,8 @@ class Delivery1229Stage7ContractIntegrationTest extends AdminContractTestSupport
         Document live = Jsoup.parse(json(documentHtml(contract)).get("html").asText());
         assertThat(live.select("[data-k=계약번호]").first().text()).isEqualTo(contract.getContractNumber());
         assertThat(live.select("[data-k=공구명]").first().text()).isEqualTo(contract.getTitle());
-        assertThat(live.select("[data-k=리워드율0]").text()).isEqualTo("45.0");
+        assertThat(live.select("[data-k=개당리워드0_0]").text()).matches("[\\d,]+");
+        assertThat(live.text()).doesNotContain("리워드율");
         assertThat(live.select("[data-k=최소물량1_0]").text()).isEqualTo("300");
         assertThat(live.html()).doesNotContain("\uE000", "\uE001", "\uE002");
 
@@ -131,7 +132,7 @@ class Delivery1229Stage7ContractIntegrationTest extends AdminContractTestSupport
         jdbc.update("UPDATE contract SET status = 'SIGNING', title = '나중에 바뀐 이름' WHERE contract_id = ?", contract.getId());
         JsonNode saved = json(documentHtml(contract));
         assertThat(Jsoup.parse(saved.get("html").asText()).text()).isEqualTo(live.text());
-        assertThat(saved.get("templateVersion").asText()).isEqualTo("v1.8");
+        assertThat(saved.get("templateVersion").asText()).isEqualTo("v1.9");
 
         Contract old = seed(ContractStatus.CONCLUDED);
         assertThat(json(documentHtml(old)).get("html").isNull()).isTrue();

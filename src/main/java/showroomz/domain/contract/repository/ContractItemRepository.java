@@ -26,10 +26,10 @@ public interface ContractItemRepository extends JpaRepository<ContractItem, Long
 
     /**
      * 공구 게시물 상품 행(공구 게시물 설계 6-2 ②) — 계약 상품 전부 = 게시물 상품. 상품명·정가·공구가는 계약 스냅샷이고,
-     * 썸네일·품절만 상품에서 읽는다. 순서는 {@code sort_order}다.
+     * 썸네일·품절만 상품에서 읽는다. 순서는 {@code sort_order}다. 리워드가 옵션마다 있어 옵션 행도 함께 읽는다(71 계획 3-9).
      */
-    @Query("SELECT i FROM ContractItem i LEFT JOIN FETCH i.product "
-            + "WHERE i.contract.id IN :contractIds ORDER BY i.sortOrder ASC, i.id ASC")
+    @Query("SELECT i FROM ContractItem i LEFT JOIN FETCH i.product LEFT JOIN FETCH i.options o "
+            + "WHERE i.contract.id IN :contractIds ORDER BY i.sortOrder ASC, i.id ASC, o.sortOrder ASC")
     List<ContractItem> findWithProductByContractIds(@Param("contractIds") Collection<Long> contractIds);
 
     /**
@@ -46,4 +46,14 @@ public interface ContractItemRepository extends JpaRepository<ContractItem, Long
     boolean existsOpenContractForProduct(@Param("productId") Long productId,
                                          @Param("openStatuses") Collection<ContractStatus> openStatuses,
                                          @Param("terminalStatuses") Collection<GroupBuyStatus> terminalStatuses);
+
+    /** {@link #existsOpenContractForProduct}의 목록판 — 그런 계약에 담긴 상품 id 만 돌려준다. */
+    @Query("SELECT DISTINCT i.product.productId FROM ContractItem i JOIN i.contract c "
+            + "WHERE i.product.productId IN :productIds AND c.deletedAt IS NULL "
+            + "AND (c.status IN :openStatuses "
+            + "  OR (c.status = showroomz.domain.contract.type.ContractStatus.CONCLUDED "
+            + "      AND NOT EXISTS (SELECT g.id FROM GroupBuy g WHERE g.contract = c AND g.status IN :terminalStatuses)))")
+    List<Long> findProductIdsInOpenContract(@Param("productIds") Collection<Long> productIds,
+                                            @Param("openStatuses") Collection<ContractStatus> openStatuses,
+                                            @Param("terminalStatuses") Collection<GroupBuyStatus> terminalStatuses);
 }

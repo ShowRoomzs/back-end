@@ -185,9 +185,27 @@ public class AdminRefundAssembler {
                 transfer(task, names), freightAdjustment(collectionId), pairedTaskId(task),
                 dueAt, task.getStatus() != RefundTaskStatus.DONE && task.getStatus() != RefundTaskStatus.VOID
                         && showroomz.domain.common.AdminDuePolicy.isOverdue(dueAt, java.time.LocalDateTime.now()),
-                showroomz.domain.common.AdminDuePolicy.delayCompensation(task.getRefundAmount() == null ? 0 : task.getRefundAmount(), dueAt,
-                        task.getStatus() == RefundTaskStatus.DONE && task.getExecutedAt() != null
-                                ? task.getExecutedAt() : java.time.LocalDateTime.now()), context.rejections().get(task.getId()));
+                delayCompensation(task, dueAt), context.rejections().get(task.getId()), nextNoticeDate(task));
+    }
+
+    /** 지연배상금 — 완료 건은 완료일까지, 아직이면 오늘까지. 거절한 환불은 돈이 나가지 않아 0. */
+    private static long delayCompensation(OrderRefundTask task, LocalDateTime dueAt) {
+        if (task.getStatus() == RefundTaskStatus.VOID) {
+            return 0;
+        }
+        return showroomz.domain.common.AdminDuePolicy.delayCompensation(task.getRefundAmount() == null ? 0 : task.getRefundAmount(),
+                dueAt, task.getStatus() == RefundTaskStatus.DONE && task.getExecutedAt() != null
+                        ? task.getExecutedAt() : LocalDateTime.now());
+    }
+
+    /** 지연배상금이 붙은 환불인가 — 목록 「지연배상금만」. */
+    public boolean hasDelayCompensation(OrderRefundTask task) {
+        return delayCompensation(task, refundDue.dueAt(task)) > 0;
+    }
+
+    private java.time.LocalDate nextNoticeDate(OrderRefundTask task) {
+        LocalDateTime at = accountRequestService.nextNoticeAt(task);
+        return at == null ? null : KstDates.toKstDate(at);
     }
 
     /** M1 운임 정산 요약(58 계획 5-14) — 박스의 마지막 운임 정산 행. 금액은 운임 환급 큐와 같은 식이다. */
@@ -233,8 +251,10 @@ public class AdminRefundAssembler {
                 || saved.getBank() == null ? null
                 : new AdminTransactionDto.RefundTransferAccount(saved.getBank().getCode(), saved.getBank().getName(),
                 saved.getAccountNumber(), saved.getAccountHolder());
-        Long inquiryId = inquiryRepository.findFirstByRefundTaskIdOrderByIdDesc(task.getId())
-                .map(showroomz.domain.inquiry.entity.OneToOneInquiry::getId).orElse(null);
+        var inquiry = inquiryRepository.findFirstByRefundTaskIdOrderByIdDesc(task.getId()).orElse(null);
+        Long inquiryId = inquiry == null ? null : inquiry.getId();
+        String inquiryNumber = inquiry == null ? null
+                : showroomz.domain.inquiry.support.OneToOneInquiryNumber.of(inquiry, inquiryRepository);
         AdminTransactionDto.RefundTransferRecord record = task.getTransferredAt() == null ? null
                 : new AdminTransactionDto.RefundTransferRecord(task.getTransferBankCode(),
                 bankRepository.findById(task.getTransferBankCode()).map(Bank::getName).orElse(null),
@@ -248,7 +268,7 @@ public class AdminRefundAssembler {
                 task.getAccountRequestedAt(), task.getAccountRequestReason() == null ? null : task.getAccountRequestReason().name(),
                 task.getAccountRequestReason() == null ? null : task.getAccountRequestReason().getLabel(),
                 task.getAccountNoticeCount(), received);
-        return new AdminTransactionDto.RefundTransfer(task.isTransferable(), suggested, inquiryId, record, holderMatches,
+        return new AdminTransactionDto.RefundTransfer(task.isTransferable(), suggested, inquiryId, inquiryNumber, record, holderMatches,
                 request, received == null ? null : duePolicy.refundDueAt(received));
     }
 
@@ -312,7 +332,8 @@ public class AdminRefundAssembler {
         String paymentKind = paymentKind(task);
         boolean partial = partial(task, payment);
         boolean finished = task.getStatus() == RefundTaskStatus.DONE || task.getStatus() == RefundTaskStatus.VOID;
-        LocalDateTime dueAt = finished ? null : refundDue.dueAt(task);
+        LocalDateTime baseDueAt = task.getStatus() == RefundTaskStatus.VOID ? null : refundDue.dueAt(task);
+        LocalDateTime dueAt = finished ? null : baseDueAt;
         AdminRefundTodoReader.Kind kind = AdminRefundTodoReader.kindOf(task, dueAt);
         AdminTransactionDto.RefundRejection rejection = context.rejections().get(task.getId());
         LocalDateTime processedAt = !finished ? null : rejection != null ? rejection.rejectedAt() : task.getExecutedAt();
@@ -327,7 +348,8 @@ public class AdminRefundAssembler {
                 displayAt(task), task.getCreatedAt(), task.getExecutedAt(), executable(task), task.isVoidable(),
                 manuallyCompletable(task), task.getMethod(), task.isTransferable(), kind == null ? null : kind.name(),
                 kind == null ? null : kind.getLabel(), dueAt, showroomz.domain.common.AdminDuePolicy.isOverdue(dueAt, LocalDateTime.now()),
-                task.getOrder().getRecipientName(), processedAt, processedByName(task, context, rejection), rejection, null);
+                task.getOrder().getRecipientName(), processedAt, processedByName(task, context, rejection), rejection, null,
+                delayCompensation(task, baseDueAt), nextNoticeDate(task));
     }
 
     private static String processedByName(OrderRefundTask task, Context context, AdminTransactionDto.RefundRejection rejection) {

@@ -241,15 +241,15 @@ public interface OrderProductRepository extends JpaRepository<OrderProduct, Long
     long countPurchasedFollowersForCreator(@Param("creatorId") Long creatorId,
             @Param("orderStatuses") Collection<showroomz.domain.order.type.OrderStatus> orderStatuses);
 
-    /** 상품 · 주문 단가별 판매 수량 — [productId, price, quantity]. 유효 수량 기준 · 리워드 합계용(옵션가 포함 단가). */
-    @Query("SELECT op.variant.product.productId, op.price, COALESCE(SUM(op.quantity - op.returnedQuantity), 0) "
+    /** 상품 · 옵션 · 주문 단가별 판매 수량 — [productId, variantId, price, quantity]. 유효 수량 기준 · 리워드 합계용(옵션가 포함 단가). */
+    @Query("SELECT op.variant.product.productId, op.variant.variantId, op.price, COALESCE(SUM(op.quantity - op.returnedQuantity), 0) "
             + "FROM OrderProduct op JOIN op.order o "
             + "WHERE op.groupBuy.id = :groupBuyId AND o.status IN :orderStatuses "
             + "AND op.status NOT IN (showroomz.domain.order.type.OrderProductStatus.CANCELLED, "
             + "showroomz.domain.order.type.OrderProductStatus.RETURNED) "
-            + "GROUP BY op.variant.product.productId, op.price "
-            + "ORDER BY op.variant.product.productId ASC, op.price ASC")
-    List<Object[]> sumQuantityByProductAndPriceForGroupBuy(@Param("groupBuyId") Long groupBuyId,
+            + "GROUP BY op.variant.product.productId, op.variant.variantId, op.price "
+            + "ORDER BY op.variant.product.productId ASC, op.variant.variantId ASC, op.price ASC")
+    List<Object[]> sumQuantityByVariantAndPriceForGroupBuy(@Param("groupBuyId") Long groupBuyId,
                                                            @Param("orderStatuses") Collection<showroomz.domain.order.type.OrderStatus> orderStatuses);
 
     /** 기준 시각 이후 결제 완료 주문 수 — 스튜디오 「숨김 이후 0건」. */
@@ -269,7 +269,7 @@ public interface OrderProductRepository extends JpaRepository<OrderProduct, Long
      * 하위주문 이행 상태는 호출자가 고른다(종결 = 구매확정 · 취소 · 반송 완료).
      */
     @Query("SELECT new showroomz.domain.order.repository.SettlementSourceRow("
-            + "op.id, o.id, o.orderNumber, u.id, u.name, u.nickname, g.id, g.subOrderNumber, p.productId, "
+            + "op.id, o.id, o.orderNumber, u.id, u.name, u.nickname, g.id, g.subOrderNumber, p.productId, v.variantId, "
             + "op.productName, op.optionName, op.quantity, op.returnedQuantity, op.price, op.status, op.cancelType, "
             + "g.fulfillmentStatus, g.cancelType, g.deliveryFee, g.confirmedAt, g.cancelledAt, g.returnCompletedAt) "
             + "FROM OrderProduct op JOIN op.order o JOIN o.user u JOIN op.deliveryGroup g "

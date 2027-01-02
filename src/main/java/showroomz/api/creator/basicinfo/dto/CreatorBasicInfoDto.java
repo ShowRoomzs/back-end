@@ -244,6 +244,10 @@ public class CreatorBasicInfoDto {
         @Schema(example = "CR-2612-0004")
         private String requestCode;
         private LocalDateTime processedAt;
+        @Schema(description = "반려된 요청의 은행", example = "신한은행", nullable = true)
+        private String bankName;
+        @Schema(description = "반려된 요청의 계좌번호 — 마스킹", example = "110-***-***789", nullable = true)
+        private String maskedAccountNumber;
         private RejectReason rejectReason;
         @Schema(nullable = true)
         private String rejectReasonDetail;
@@ -364,6 +368,10 @@ public class CreatorBasicInfoDto {
         private String requestedTaxType;
         @Schema(example = "간이과세자 (세금계산서 발급 불가)", nullable = true)
         private String requestedTaxTypeLabel;
+        @Schema(description = "요청하던 때의 과세유형(이전 과세유형) — 비사업자였거나 값이 없었으면 null", example = "GENERAL", nullable = true)
+        private String previousTaxType;
+        @Schema(example = "일반과세자", nullable = true)
+        private String previousTaxTypeLabel;
         @Schema(description = "제출한 증빙 — TO_BUSINESS 사업자등록증 · TO_INDIVIDUAL 폐업사실증명원")
         private DocumentFile evidence;
         @Schema(description = "REJECTED 일 때만", nullable = true)
@@ -556,12 +564,12 @@ public class CreatorBasicInfoDto {
         @Schema(description = "REQUEST_TO_BUSINESS · REQUEST_TO_INDIVIDUAL · CANCEL — 모든 상태에서 같은 자리. "
                 + "계좌 변경 확인 중에도 값은 REQUEST_TO_* 그대로고 `businessTypeChangeBlockedReason` 이 채워진다", example = "REQUEST_TO_BUSINESS")
         private String businessTypeChange;
-        @Schema(description = "[사업자 여부 변경 요청] 비활성 사유 — 과세유형 변경 요청이 확인 중일 때만, 그 밖에는 null",
+        @Schema(description = "[개인사업자 변경 요청] 비활성 사유 — 과세유형 변경 요청이 확인 중일 때만, 그 밖에는 null",
                 example = "과세유형 변경 요청이 확인 중이에요. 처리 후 요청할 수 있어요", nullable = true)
         private String businessTypeChangeBlockedReason;
         @Schema(description = "[과세유형 변경 요청] REQUEST · CANCEL — 비사업자면 null", example = "REQUEST", nullable = true)
         private String taxTypeChange;
-        @Schema(description = "[과세유형 변경 요청] 비활성 사유 — 사업자 여부 변경 요청이 확인 중일 때만", nullable = true)
+        @Schema(description = "[과세유형 변경 요청] 비활성 사유 — 개인사업자 변경 요청이 확인 중일 때만", nullable = true)
         private String taxTypeChangeBlockedReason;
         @Schema(description = "대기 중인 사업자 정보 변경 요청 종류 — TO_BUSINESS · TO_INDIVIDUAL · CREATOR_TAX_TYPE · 없으면 null", nullable = true)
         private String pendingProfileRequestType;

@@ -27,7 +27,9 @@ public enum SettlementStatementColumn {
     PAID_AMOUNT("결제금액"),
     STATUS("상태"),
     SETTLED_AMOUNT("정산 반영액"),
+    /** %로 서명한 계약만 값이 있다 — 1개당 금액으로 적은 계약은 빈 칸(71 계획 3-9). */
     REWARD_RATE("리워드율(%)"),
+    UNIT_REWARD("1개당 리워드"),
     REWARD_AMOUNT("리워드");
 
     /** 소비자 식별 정보 — 스튜디오 명세에는 내리지 않는다(스튜디오 설계서 1절). */

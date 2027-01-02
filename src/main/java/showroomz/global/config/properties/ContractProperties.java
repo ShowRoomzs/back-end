@@ -18,6 +18,6 @@ public class ContractProperties {
     private int signatureDeadlineDaysBeforeStart = 3;
     /** 서명 기한 제안 시각(KST) — 「공구 시작 3일 전 23:59」(수정요청 K-3 · 그 분의 마지막 초까지라 23:59:59). */
     private LocalTime signatureDeadlineSuggestTime = LocalTime.of(23, 59, 59);
-    /** 고정 지급비 — 지급 시점 도래 뒤 N영업일 안에 지급(기-28 [정책값 미정]). null 이면 미정 — FE 가 「[정책값 미정]」. */
-    private Integer fixedFeePaymentBusinessDays;
+    /** 원고료(고정 지급) — 지급 시점 도래 뒤 N영업일 내에 지급. 계약서 제7조②의 7영업일과 같은 값이다. */
+    private int fixedFeePaymentBusinessDays = 7;
 }

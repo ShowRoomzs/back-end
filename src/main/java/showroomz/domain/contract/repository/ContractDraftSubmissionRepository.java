@@ -16,6 +16,9 @@ public interface ContractDraftSubmissionRepository extends JpaRepository<Contrac
 
     List<ContractDraftSubmission> findByContractIdOrderBySubmittedAtAscIdAsc(Long contractId);
 
+    /** 대화방 메시지에 붙은 초안 — 메시지 한 쪽을 한 번에 읽는다. */
+    List<ContractDraftSubmission> findByThreadMessageIdInOrderByIdAsc(java.util.Collection<Long> threadMessageIds);
+
     Optional<ContractDraftSubmission> findByIdAndContractId(Long id, Long contractId);
 
     /** 승인 간주 대상 — 회신 대기 ∧ 회신 기한(수령 + 3영업일) 경과. */

@@ -16,7 +16,7 @@ public enum ThreadEventCode {
     /** 계약서 도착 — 검토 통과 · 서명 요청 발송. */
     CONTRACT_ARRIVED("E2", MessageRefType.CONTRACT, ParticipantType.CREATOR, "%s 계약서가 도착했어요"),
     /** 계약 체결(양측 서명 완료). */
-    CONTRACT_SIGNED("E3", MessageRefType.CONTRACT, null, "%s 계약이 체결되었어요"),
+    CONTRACT_SIGNED("E3", MessageRefType.CONTRACT, null, "%s 계약이 성립되었어요"),
     CONTRACT_CANCELED("E4", MessageRefType.CONTRACT, null, "%s 계약이 취소되었어요"),
     CONTRACT_DECLINED("E4", MessageRefType.CONTRACT, null, "%s 계약이 거절되었어요"),
     CONTRACT_EXPIRED("E4", MessageRefType.CONTRACT, null, "%s 계약의 서명 기한이 지났어요"),
@@ -38,7 +38,7 @@ public enum ThreadEventCode {
     TAX_INVOICE_REJECTED("E13", MessageRefType.SETTLEMENT, ParticipantType.CREATOR, "%s 세금계산서가 반려되었어요"),
     /** 현금영수증 제출 — 브랜드가 확인할 차례. */
     CASH_RECEIPT_SUBMITTED("E13", MessageRefType.SETTLEMENT, ParticipantType.SELLER,
-            "%s 현금영수증이 제출되었어요 · 브랜드가 2영업일 안에 확인해요"),
+            "%s 현금영수증이 제출되었어요 · 브랜드가 2영업일 내에 확인해요"),
     CASH_RECEIPT_CONFIRMED("E13", MessageRefType.SETTLEMENT, null, "%s 현금영수증이 확인되었어요"),
     CASH_RECEIPT_REJECTED("E13", MessageRefType.SETTLEMENT, ParticipantType.CREATOR, "%s 현금영수증이 반려되었어요"),
     /** 지급 완료(인플루언서 몫). */
@@ -52,13 +52,13 @@ public enum ThreadEventCode {
     DRAFT_DEEMED_APPROVED("E16", MessageRefType.CONTRACT, null, "회신 기한이 지나 '%s'%s 승인된 것으로 처리됐어요"),
 
     // ── 플랫폼 ↔ 인플루언서 — 인플루언서 운영팀 채널(04b W3). 반려도 경고색을 쓰지 않아 할 일로 세지 않는다. ──────────────
-    TAX_TYPE_CHANGE_RECEIVED("과세유형 변경 요청을 받았어요 · 영업일 3일 안에 확인해요"),
+    TAX_TYPE_CHANGE_RECEIVED("과세유형 변경 요청을 받았어요 · 3영업일 내에 확인해요"),
     TAX_TYPE_CHANGE_APPROVED("과세유형 변경이 승인되었어요"),
     TAX_TYPE_CHANGE_REJECTED("과세유형 변경 요청이 반려되었어요"),
-    BUSINESS_TYPE_CHANGE_RECEIVED("사업자 여부 변경 요청을 받았어요 · 영업일 3일 안에 확인해요"),
-    BUSINESS_TYPE_CHANGE_APPROVED("사업자 여부 변경이 승인되었어요"),
-    BUSINESS_TYPE_CHANGE_REJECTED("사업자 여부 변경 요청이 반려되었어요"),
-    ACCOUNT_CHANGE_RECEIVED("계좌 변경 요청을 받았어요 · 영업일 3일 안에 확인해요"),
+    BUSINESS_TYPE_CHANGE_RECEIVED("개인사업자 변경 요청을 받았어요 · 3영업일 내에 확인해요"),
+    BUSINESS_TYPE_CHANGE_APPROVED("개인사업자 변경이 승인되었어요"),
+    BUSINESS_TYPE_CHANGE_REJECTED("개인사업자 변경 요청이 반려되었어요"),
+    ACCOUNT_CHANGE_RECEIVED("계좌 변경 요청을 받았어요 · 3영업일 내에 확인해요"),
     ACCOUNT_CHANGE_APPROVED("계좌 변경이 승인되었어요"),
     ACCOUNT_CHANGE_REJECTED("계좌 변경 요청이 반려되었어요"),
     WITHDRAWAL_REJECTED("탈퇴 신청이 반려되었어요"),

@@ -60,6 +60,9 @@ public class CreatorBusinessTypeChangeReader {
     private static CreatorBasicInfoDto.BusinessTypeChangeBanner banner(ChangeRequest request) {
         boolean rejected = request.getStatus() == ChangeRequestStatus.REJECTED;
         CreatorTaxType requestedTaxType = taxTypeOf(requested(request, ChangeRequestField.CREATOR_TAX_TYPE));
+        CreatorTaxType previousTaxType = taxTypeOf(request.getItems().stream()
+                .filter(i -> i.getFieldKey() == ChangeRequestField.CREATOR_TAX_TYPE)
+                .map(ChangeRequestItem::getCurrentValue).filter(java.util.Objects::nonNull).findFirst().orElse(null));
         return CreatorBasicInfoDto.BusinessTypeChangeBanner.builder()
                 .requestId(request.getId())
                 .requestCode(request.getRequestCode())
@@ -71,6 +74,8 @@ public class CreatorBusinessTypeChangeReader {
                 .maskedResidentNumber(requested(request, ChangeRequestField.CREATOR_RESIDENT_NUMBER))
                 .requestedTaxType(requestedTaxType == null ? null : requestedTaxType.name())
                 .requestedTaxTypeLabel(requestedTaxType == null ? null : requestedTaxType.getDescription())
+                .previousTaxType(previousTaxType == null ? null : previousTaxType.name())
+                .previousTaxTypeLabel(previousTaxType == null ? null : previousTaxType.getDescription())
                 .evidence(evidence(request))
                 .rejectReason(rejected && request.getRejectReason() != null ? rejectReason(request.getRejectReason()) : null)
                 .rejectReasonDetail(rejected ? request.getRejectReasonDetail() : null)
@@ -109,10 +114,11 @@ public class CreatorBusinessTypeChangeReader {
         return CreatorBasicInfoDto.RejectReason.builder().code(code).label(label).build();
     }
 
-    private static String requested(ChangeRequest request, ChangeRequestField field) {
+    static String requested(ChangeRequest request, ChangeRequestField field) {
         return request.getItems().stream()
                 .filter(i -> i.getFieldKey() == field)
                 .map(ChangeRequestItem::getRequestedValue)
+                .filter(java.util.Objects::nonNull)
                 .findFirst().orElse(null);
     }
 }

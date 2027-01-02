@@ -166,7 +166,7 @@ final class AdminGroupBuyDocsExamples {
                 {"productId": 102, "productName": "글로우 수분 크림 60ml", "regularPrice": 42000, "groupBuyPrice": 32000, "rewardRate": 12.5, "expectedUnitReward": 4000, "minQuantity": 150,
                   "options": [{"variantId": 311, "variantName": null, "salePrice": 32000, "minQuantity": 150}]}
               ],
-              "fixedFee": {"amount": 300000, "trigger": "POST_REGISTERED", "triggerLabel": "공구 게시물 등록 후", "displayText": "고정 지급비 300,000원 · 지급 시점: 공구 게시물 등록 후 · 브랜드 직접 지급"},
+              "fixedFee": {"amount": 300000, "trigger": "POST_REGISTERED", "triggerLabel": "공구 게시물 등록 후", "displayText": "원고료(고정 지급) 300,000원 · 지급 시점: 공구 게시물 등록 후 · 브랜드 직접 지급"},
             """;
 
     private static final String SUMMARY_41_LIVE = """
@@ -249,7 +249,7 @@ final class AdminGroupBuyDocsExamples {
               "readiness": null,
               "openReview": null,
               "post": {"status": "EXPOSURE_SUSPENDED", "statusLabel": "노출 중지", "statusTone": "WARNING", "postNumber": "POST-GB-20260806-104", "title": "여름 수분 세럼, 제가 쓰던 그 조합", "content": "건조한 여름에도 속당김 없이 쓰던 세럼·크림 조합이에요. 세럼 두 방울 뒤 크림으로 마무리하면 오후까지 촉촉해요. 2주 동안 써 보니 제 피부에는 당김이 덜했어요(개인 사용 후기).", "disclosureText": "유료 광고 포함 · 글로우랩으로부터 대가를 받아 진행하는 공동구매입니다", "submittedAt": "2026-08-06T14:02:00", "reviewedAt": "2026-08-07T10:15:00", "reviewedByName": "김운영", "lastEditedAt": "2026-08-16T18:40:00", "editCount": 2, "latestRevisionNo": 3, "rejection": null,
-                "hidden": {"code": "AD_EFFECT_ASSERTION", "label": "표시광고법 위반 문구 — 효과 단정", "detail": "본문 마지막 문장 「3일 만에 잔주름까지 사라지는 걸 직접 확인했어요」는 효과를 단정하는 표현입니다. 해당 문장을 삭제하거나 개인 사용 후기로 고쳐 주세요.", "hiddenAt": "2026-08-16T10:20:00", "hiddenByName": "김운영", "hiddenDays": 3, "revisionNo": 2, "ordersSinceHidden": null},
+                "hidden": {"code": "AD_EFFECT_ASSERTION", "label": "표시광고법 위반 문구 · 효과 단정", "detail": "본문 마지막 문장 「3일 만에 잔주름까지 사라지는 걸 직접 확인했어요」는 효과를 단정하는 표현입니다. 해당 문장을 삭제하거나 개인 사용 후기로 고쳐 주세요.", "hiddenAt": "2026-08-16T10:20:00", "hiddenByName": "김운영", "hiddenDays": 3, "revisionNo": 2, "ordersSinceHidden": null},
                 "closedBy": null},
               "sales": null,
               "activeRequest": null,
@@ -260,7 +260,7 @@ final class AdminGroupBuyDocsExamples {
               "permissions": {"canApproveOpen": false, "canRejectOpen": false, "canHidePost": false, "canUnhidePost": true, "canNoticeSuspension": false, "noticeUnavailableReason": "NO_WINDOW_BEFORE_END", "canEmergencySuspend": true, "canExecuteSuspension": false, "canWithdrawSuspension": false, "canApproveRequest": false, "canRejectRequest": false, "canOpenIssue": false, "canConfirmSettlement": false},
               "history": [
                 {"eventType": "POST_EDITED", "actorType": "CREATOR", "actorDisplayName": "민지의 쇼룸", "detail": "2회차 · 재승인 없음", "occurredAt": "2026-08-16T18:40:00", "synthetic": true, "revisionNo": 3},
-                {"eventType": "POST_HIDDEN", "actorType": "ADMIN", "actorDisplayName": "김운영", "detail": "표시광고법 위반 문구 — 효과 단정", "occurredAt": "2026-08-16T10:20:00", "synthetic": false, "revisionNo": null},
+                {"eventType": "POST_HIDDEN", "actorType": "ADMIN", "actorDisplayName": "김운영", "detail": "표시광고법 위반 문구 · 효과 단정", "occurredAt": "2026-08-16T10:20:00", "synthetic": false, "revisionNo": null},
                 {"eventType": "POST_EDITED", "actorType": "CREATOR", "actorDisplayName": "민지의 쇼룸", "detail": "1회차 · 재승인 없음", "occurredAt": "2026-08-15T21:05:00", "synthetic": true, "revisionNo": 2},
             """ + HISTORY_41_LIVE_TAIL + NAV_LIST;
 

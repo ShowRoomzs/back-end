@@ -99,9 +99,9 @@ public final class SellerSettlementDto {
             Dates dates,
             @Schema(nullable = true) SettlementPartyDto.AdjustmentBlock adjustment,
             Breakdown breakdown,
-            @Schema(description = "3자 분배 — 브랜드 첫 행. 확정 전(REVIEWING · ADJUSTING) null(「확정 후 표시」)", nullable = true)
+            @Schema(description = "지급 경로 — 브랜드 첫 행. 확정 전(REVIEWING · ADJUSTING)에도 내리며 status 가 WAITING · HELD 이고 금액은 지금 계산값(조정되면 바뀐다)")
             List<Payout> payouts,
-            @Schema(description = "지급 정보 — 확정 전 null", nullable = true) Payment payment,
+            @Schema(description = "지급 정보 — 확정 전에는 지금 등록된 입금 계좌(지급일 · 참조번호는 null)") Payment payment,
             @Schema(description = "SHOWROOMZ 발행 세금계산서 — 확정 시 생긴다 · 확정 전 null", nullable = true) List<TaxDocument> taxDocuments,
             InfluencerTax influencerTax,
             @Schema(description = "인플루언서 현금영수증(간이과세자 · 세금계산서 발급 불가 · 2026-12-10) — 증빙 = 현금영수증 ∧ 인플루언서 몫 지급 완료 후만 · 그 밖 null. "
@@ -114,7 +114,10 @@ public final class SellerSettlementDto {
             @Schema(description = "브랜드 몫 지급 실패 — 「지급하지 못했어요」 패널(Y-14). 브랜드 행이 실패일 때만", nullable = true)
             SettlementPartyDto.PayoutFailure payoutFailure,
             @Schema(description = "지급 예정일 · 기준 문장(Z-11 · AA-10) — 「2026.10.12 · 자동 확정일 + 3영업일」", nullable = true)
-            SettlementPartyDto.PayoutForecast payoutForecast
+            SettlementPartyDto.PayoutForecast payoutForecast,
+            @Schema(description = "원천세 신고 · 납부 기한 — 인플루언서에게 지급한(예정이면 지급 예정일의) 다음 달 10일, 토 · 일 · 공휴일이면 다음 영업일. 신고 자료 API 의 "
+                    + "`dueDate` 와 같은 규칙. 사업자 인플루언서거나 지급일을 아직 모르면 null", example = "2027-02-10", nullable = true)
+            LocalDate withholdingReportDueDate
     ) {
     }
 
@@ -148,7 +151,7 @@ public final class SellerSettlementDto {
             @Schema(description = "원래 리워드 — rewardAmount 와 다르면 합의로 바뀐 것") long originalRewardAmount,
             long rewardAmount,
             RateAmount rewardVat,
-            SettlementPartyDto.AmountCount reshipFee,
+            ReshipFee reshipFee,
             @Schema(description = "소비자 결제 배송비 — 브랜드 가산(§46 B-6 미결 행)") long consumerDeliveryFee,
             @Schema(description = "+ 반품 시 차감한 배송비 — 소비자 책임 반품의 환불액에서 뺀 최초 배송비(무료배송 주문) + 반품 배송비(고정 금액). 브랜드가 착불로 낸 "
                     + "운임이라 브랜드 정산에 더한다")
@@ -161,12 +164,14 @@ public final class SellerSettlementDto {
             @Schema(description = "이번 지급액 — 브랜드 몫") long brandPayoutAmount,
             @Schema(description = "원천세로 낼 돈 — 비사업자 인플루언서에게서 뗀 세금. 브랜드가 신고 · 납부하므로 정산금과 함께 입금한다(AI-31). 사업자면 0")
             long withholdingAmount,
-            @Schema(description = "입금 금액 = 브랜드 몫 + 원천세로 낼 돈 — 브랜드 정산 계좌로 한 번에 들어가는 금액") long depositAmount
+            @Schema(description = "입금 금액 = 브랜드 몫 + 원천세로 낼 돈 — 브랜드 정산 계좌로 한 번에 들어가는 금액") long depositAmount,
+            @Schema(description = "1개당 리워드 × 반영 수량 — 1개당 금액으로 적은 계약만. %로 서명한 계약이면 []")
+            List<SettlementPartyDto.UnitReward> unitRewards
     ) {
     }
 
     @Schema(name = "SellerSettlementRateAmount")
-    public record RateAmount(@Schema(example = "0.0300") BigDecimal rate, long amount) {
+    public record RateAmount(@Schema(example = "0.0352") BigDecimal rate, long amount) {
     }
 
     @Schema(name = "SellerSettlementPlatformFee")
@@ -181,7 +186,18 @@ public final class SellerSettlementDto {
             String orderNumber,
             String reasonLabel,
             long amount,
-            @Schema(description = "수정세금계산서 상태 — PENDING_ISSUE · ISSUED", nullable = true) String creditInvoiceStatus
+            @Schema(description = "수정세금계산서 상태 — PENDING_ISSUE · ISSUED", nullable = true) String creditInvoiceStatus,
+            @Schema(description = "지급 뒤 환불한 시각 — 이 차감을 만든 환불이 나간 때. 기록이 없으면 null", nullable = true) LocalDateTime refundedAt
+    ) {
+    }
+
+    @Schema(name = "SellerSettlementReshipFee", description = "+ 재발송비 — 「교환 8건 · 반려 1건」")
+    public record ReshipFee(
+            @Schema(example = "27000") long amount,
+            @Schema(description = "합계 건수", example = "9") int count,
+            @Schema(description = "교환 재발송", example = "8") long exchangeCount,
+            @Schema(description = "반려 재발송", example = "1") long rejectCount,
+            @Schema(description = "사유 번복 재발송", example = "0") long overturnCount
     ) {
     }
 
@@ -224,7 +240,9 @@ public final class SellerSettlementDto {
             @Schema(nullable = true) LocalDate dueDate,
             @Schema(nullable = true) LocalDate issuedDate,
             @Schema(nullable = true) String approvalNumber,
-            boolean downloadable
+            boolean downloadable,
+            @Schema(description = "[원천징수영수증] 소득세 — 다른 문서는 null", example = "20000", nullable = true) Long incomeTaxAmount,
+            @Schema(description = "[원천징수영수증] 지방소득세 — 다른 문서는 null", example = "2000", nullable = true) Long localIncomeTaxAmount
     ) {
     }
 
@@ -290,7 +308,8 @@ public final class SellerSettlementDto {
             SettlementItemStatus status,
             String statusLabel,
             long settledAmount,
-            BigDecimal rewardRate,
+            @Schema(description = "리워드율(%) — %로 서명한 계약만 · 1개당 금액으로 적은 계약이면 null", example = "10.0", nullable = true) BigDecimal rewardRate,
+            @Schema(description = "1개당 리워드(원)", example = "2000") long unitReward,
             long rewardAmount
     ) {
     }

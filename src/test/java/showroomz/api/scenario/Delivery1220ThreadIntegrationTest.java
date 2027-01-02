@@ -107,6 +107,21 @@ class Delivery1220ThreadIntegrationTest extends AdminThreadTestSupport {
         assertThat(same).isEqualTo(1);
     }
 
+    @Test
+    @DisplayName("자동 안내 카드 — 대상 이름은 문장 앞부분과 같다 · 정산 조정이 아니면 이슈 대화방 없음(12-26 요청 4-10)")
+    void eventCarriesTargetName() throws Exception {
+        Contract c = seed(ContractStatus.CONCLUSION_PENDING, s -> s.createdAt(now.minusDays(2)));
+        transactionTemplate.executeWithoutResult(tx -> events.publishPair(brand.marketId(), creator.getId(),
+                ThreadEventCode.CONTRACT_ARRIVED, c.getId(), c.getContractNumber(), "contract-target", c.getTitle()));
+
+        JsonNode card = json(mockMvc.perform(get("/v1/creator/threads/" + pairThreadId + "/messages")
+                .header(HttpHeaders.AUTHORIZATION, creatorToken)).andExpect(status().isOk())).at("/content/0/card");
+        JsonNode event = card.findValue("targetName");
+        assertThat(event).as(card.toString()).isNotNull();
+        assertThat(card.toString()).contains(event.asText() + " 계약서가 도착했어요");
+        assertThat(card.findValue("issueThreadId").isNull()).isTrue();
+    }
+
     // ------------------------------------------------------------------ Y-8 해지 요청 반려
 
     @Test

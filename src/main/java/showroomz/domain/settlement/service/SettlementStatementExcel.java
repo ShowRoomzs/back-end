@@ -145,7 +145,12 @@ public class SettlementStatementExcel {
             case PAID_AMOUNT -> cell.setCellValue(item.getPaidAmount());
             case STATUS -> cell.setCellValue(item.getStatus().getLabel());
             case SETTLED_AMOUNT -> cell.setCellValue(item.getSettledAmount());
-            case REWARD_RATE -> cell.setCellValue(item.getRewardRate().doubleValue());
+            case REWARD_RATE -> {
+                if (item.getRewardRate() != null) {
+                    cell.setCellValue(item.getRewardRate().doubleValue());
+                }
+            }
+            case UNIT_REWARD -> cell.setCellValue(item.getUnitReward());
             case REWARD_AMOUNT -> cell.setCellValue(item.getRewardAmount());
         }
     }

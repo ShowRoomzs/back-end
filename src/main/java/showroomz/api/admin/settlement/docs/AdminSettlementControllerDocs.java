@@ -260,7 +260,7 @@ public interface AdminSettlementControllerDocs {
                     | 조정 내역 | `adjustment` | 없으면 null. 제안마다 `preview`(그 금액으로 확정했다면의 실지급 · 브랜드 수취액). `threadId` 로 20b 이슈를 연다 |
                     | 3자 분배 | `payouts` | 확정 전(`REVIEWING` · `ADJUSTING`) null(「확정 후 표시」). 아래 「분배 행」 |
                     | 증빙 | `taxDocuments` | 확정 시 생긴다 — 아래 「증빙」 |
-                    | 고정 지급비 | `fixedFee` | 계약 읽기 전용 · 정산 대상 아님. 계약에 없으면 `amount` · `trigger` 가 null |
+                    | 원고료(고정 지급) | `fixedFee` | 계약 읽기 전용 · 정산 대상 아님. 계약에 없으면 `amount` · `trigger` 가 null |
                     | 명세 | `items` | 최근 5건(주문번호 내림차순) + 합계(`itemRewardTotal` vs 정산 `rewardAmount`) — 전체는 `GET …/items` |
                     | 우 레일 | `rail` · `actions` | `blockReasons` — 인플루언서 행 보류 사유(`TAX_INVOICE_UNVERIFIED` · `RESIDENT_NUMBER_MISSING`). `failedPayout` — 지급 실패일 때 첫 실패 행 · 재지급 횟수/상한 |
                     | 처리 이력 | `history` | 최신순 · `actorLabel` = 시스템 · PG · 운영자 이름 · 브랜드명 · 쇼룸명 |

@@ -5,6 +5,11 @@ import jakarta.persistence.PersistenceContext;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import showroomz.domain.contract.entity.Contract;
+import showroomz.domain.contract.repository.ContractHistoryRepository;
+import showroomz.domain.contract.service.ContractHistoryRecorder;
+import showroomz.domain.contract.type.ContractActorType;
+import showroomz.domain.contract.type.ContractEventType;
 import showroomz.domain.notification.type.NotificationImageKind;
 import showroomz.domain.notification.type.NotificationTargetType;
 import showroomz.domain.notification.type.NotificationType;
@@ -39,6 +44,8 @@ public class NotificationDeadlineNoticeService {
     private EntityManager em;
 
     private final NotificationPublisher publisher;
+    private final ContractHistoryRecorder historyRecorder;
+    private final ContractHistoryRepository contractHistoryRepository;
     private final OrderProperties orderProperties;
     private final SettlementProperties settlementProperties;
 
@@ -117,6 +124,8 @@ public class NotificationDeadlineNoticeService {
     private static final java.time.format.DateTimeFormatter MD_DAY_TIME =
             java.time.format.DateTimeFormatter.ofPattern("MM.dd (E) HH:mm", java.util.Locale.KOREAN);
 
+    /** 인플루언서에게 보낸 알림은 계약 이력에도 남긴다(스튜디오 「서명 기한 임박 알림」). */
+    @Transactional
     public int noticeSignatureDeadline(LocalDateTime now) {
         LocalDateTime from = KstDates.startOfDay(KstDates.today(now).plusDays(1));
         LocalDateTime to = from.plusDays(1);
@@ -144,6 +153,11 @@ public class NotificationDeadlineNoticeService {
                         .actorType(NotificationActorType.SYSTEM).title(sentence)
                         .targetType(NotificationTargetType.CONTRACT).targetId(contractId)
                         .dedupKey("SIGN_D1:CREATOR:" + contractId + ":" + KstDates.toKstDate(from)).build());
+                if (!contractHistoryRepository.existsByContract_IdAndEventTypeAndOccurredAtGreaterThanEqual(contractId,
+                        ContractEventType.SIGNATURE_DEADLINE_NOTICED, KstDates.startOfDay(KstDates.today(now)))) {
+                    historyRecorder.record(em.getReference(Contract.class, contractId),
+                            ContractEventType.SIGNATURE_DEADLINE_NOTICED, ContractActorType.SYSTEM, null, null, null, now);
+                }
             }
         }
         commands.forEach(publisher::publish);

@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 
 /**
- * 예상 리워드 계산 — 계약 응답 · 정산 · 계약서 PDF 세 곳이 이 메서드만 호출한다(설계서 1-5).
+ * <b>%로 서명한 계약</b>의 예상 리워드 계산(금액으로 적은 계약은 적은 값을 그대로 쓴다 · 71 계획 3-1) — 계약 응답 · 정산 · 계약서 PDF 세 곳이 이 메서드만 호출한다(설계서 1-5).
  *
  * <p><b>1원 단위 · 소수점 버림</b>으로 확정. 10원 단위 제약은 공구가의 것이고(§25-5-3)
  * 리워드는 그 파생값이다. 계약서 생성규격 v0.1 §4-4의 「원 단위 절사」와 같은 규칙이다 —
@@ -29,6 +29,11 @@ public final class RewardCalculator {
             return null;
         }
         return calcUnitReward(groupBuyPrice.intValue(), rewardRate);
+    }
+
+    /** 1원 단위 금액을 금액 계약의 단위(10원)로 반올림한다 — 옛 제안 · %로 서명한 계약을 새 계약으로 옮길 때. */
+    public static Integer roundToTen(Long amount) {
+        return amount == null ? null : Math.toIntExact((amount + 5) / 10 * 10);
     }
 
     public static long calcUnitReward(int groupBuyPrice, BigDecimal rewardRate) {

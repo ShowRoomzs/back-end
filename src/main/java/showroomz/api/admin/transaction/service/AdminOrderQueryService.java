@@ -214,6 +214,7 @@ public class AdminOrderQueryService {
                 paid.getCancelledAmount(), paid.getPaidAt(), refundable);
         List<AdminOrderDto.Inquiry> inquiries = inquiryRepository.findByOrderIdOrderByIdDesc(orderId).stream()
                 .map(inquiry -> new AdminOrderDto.Inquiry(inquiry.getId(),
+                        showroomz.domain.inquiry.support.OneToOneInquiryNumber.of(inquiry, inquiryRepository),
                         inquiry.getType() == null ? null : inquiry.getType().getDescription(), inquiry.getCreatedAt(),
                         inquiry.isAnswered(), inquiry.isAnswered() ? null : inquiry.getContent()))
                 .toList();

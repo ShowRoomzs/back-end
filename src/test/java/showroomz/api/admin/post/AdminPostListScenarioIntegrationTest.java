@@ -549,8 +549,8 @@ class AdminPostListScenarioIntegrationTest extends AdminPostScenarioSupport {
 
             assertThat(texts(clauses, "code")).containsExactly("ARTICLE_3_1", "ARTICLE_3_2", "ARTICLE_3_3", "ARTICLE_3_4",
                     "ARTICLE_4_1", "ARTICLE_4_2", "ARTICLE_4_3", "ARTICLE_4_4", "ARTICLE_4_5", "ARTICLE_5", "ARTICLE_6");
-            assertThat(texts(clauses, "label").get(1)).isEqualTo("서비스 운영정책 — 커뮤니티 장 3조 2항 — 효과 · 가격 오인 표현");
-            assertThat(texts(clauses, "label").get(10)).isEqualTo("서비스 운영정책 — 커뮤니티 장 6조 — 대가 표시 누락");
+            assertThat(texts(clauses, "label").get(1)).isEqualTo("서비스 운영정책 · 커뮤니티 장 3조 2항 · 효과 · 가격 오인 표현");
+            assertThat(texts(clauses, "label").get(10)).isEqualTo("서비스 운영정책 · 커뮤니티 장 6조 · 대가 표시 누락");
             assertThat(suggested(clauses.get(4))).containsExactly("ABUSE_HATE");
             assertThat(suggested(clauses.get(5))).containsExactly("SEXUAL_CONTENT");
             assertThat(suggested(clauses.get(6))).containsExactly("FRAUD_IMPERSONATION");

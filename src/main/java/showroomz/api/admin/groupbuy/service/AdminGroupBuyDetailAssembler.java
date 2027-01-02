@@ -53,7 +53,6 @@ import showroomz.domain.member.seller.entity.Seller;
 import showroomz.domain.product.repository.ProductVariantRepository;
 import showroomz.global.config.properties.GroupBuyProperties;
 import showroomz.global.utils.BusinessCalendar;
-import showroomz.global.utils.RewardCalculator;
 import showroomz.global.utils.KstDates;
 import showroomz.domain.settlement.type.SettlementTone;
 
@@ -210,7 +209,7 @@ public class AdminGroupBuyDetailAssembler {
         return contract.getItems().stream()
                 .map(item -> new Item(item.getProductId(), item.getProductName(), item.getRegularPrice(),
                         item.getGroupBuyPrice(), item.getRewardRate(),
-                        RewardCalculator.calcUnitReward(item.getGroupBuyPrice(), item.getRewardRate()),
+                        item.unitReward(),
                         item.getMinQuantity(),
                         item.getOptions().stream()
                                 .map(option -> new ItemOption(option.getVariantId(), option.getVariantName(),
@@ -678,9 +677,12 @@ public class AdminGroupBuyDetailAssembler {
         List<BigDecimal> rewardRates = contract.getItems().stream()
                 .map(ContractItem::getRewardRate).filter(Objects::nonNull)
                 .map(BigDecimal::stripTrailingZeros).distinct().toList();
+        List<Long> unitRewards = contract.getItems().stream().filter(item -> item.getRewardRate() == null)
+                .flatMap(item -> item.getOptions().stream()).map(option -> option.unitReward())
+                .filter(Objects::nonNull).distinct().sorted().toList();
         var row = settlementRepository.findByGroupBuyId(groupBuy.getId()).orElse(null);
         return new Settlement(stage, source, permissionPolicy.settlementBlockers(facts), watch,
-                new Preview(sales == null ? null : sales.amount(), rewardRates, null),
+                new Preview(sales == null ? null : sales.amount(), rewardRates, unitRewards, null),
                 row == null ? null : row.getId(), row == null ? null : row.getSettlementNumber(),
                 row == null ? "정산 대기" : row.getStatus().getLabel(),
                 row == null ? SettlementTone.NEUTRAL : row.getStatus().getTone());

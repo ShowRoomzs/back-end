@@ -152,7 +152,7 @@ public interface SellerPerformanceControllerDocs {
                     - 공구 전체 비용 4종(`packagingCost` 부자재비 · `shippingCost` 배송비 · `returnDisposalCost` 반품 폐기 손실 · `etcCost` 기타) — 각 `null` 허용.
                     - 금액은 0 이상 10억 이하 정수(원) — 밖이면 400 `INVALID_INPUT`(메시지에 항목 이름). 전부 `null` 이면 「입력 안 함」으로 되돌린다(행은 지우지 않는다).
                     - **집계 중(정산 전)에는 저장할 수 없다** — 409 `PERFORMANCE_COST_LOCKED`(확정 수량이 바뀌면 소계도 달라진다). 정산 확인 중 · 조정 협의 · 지급 예정 · 지급 완료는 저장 가능.
-                    - 인플루언서 리워드 · PG · 플랫폼 수수료는 정산액에서 이미 빠졌고 고정 지급비는 수익 계산에 자동 반영된다 — 다시 넣지 않는다.
+                    - 인플루언서 리워드 · PG · 플랫폼 수수료는 정산액에서 이미 빠졌고 원고료(고정 지급)는 수익 계산에 자동 반영된다 — 다시 넣지 않는다.
                     - 저장하는 값은 개당 원가 · 4종뿐입니다. 소계 · 총 원가 · 수익 · 수익률은 조회 때 계산합니다(응답 `cost`). 이력은 남기지 않습니다.
 
                     **검사 순서:** 소유 · 모집단(404) → 집계 중(409) → `items` 항목 · 개당 원가 범위(400 · 한 줄씩) → 4종 금액 범위(400)
@@ -186,7 +186,7 @@ public interface SellerPerformanceControllerDocs {
 
                     **권한:** SELLER
 
-                    - `includeProfitability` — 「원가 · 수익 쪽 넣기」. 기본 `false`. `report.profitabilityAvailable` 이 `true` 일 때만 선택지를 보여 줍니다(계약 상품의 개당 원가를 모두 입력).
+                    - `includeProfitability` — 「원가 · 수익 쪽 넣기」. 기본 `false`. `report.profitabilityAvailable` 이 `true` 일 때만 선택지를 보여 줍니다(개당 원가를 입력한 계약 상품이 하나라도 있음). 일부만 입력했으면 입력한 원가로 계산하고, 원가가 빠진 상품을 그 쪽에 적습니다.
                     - 파일명 `SHOWROOMZ_성과보고서_{공구번호}.pdf`(`Content-Disposition: attachment; filename*=UTF-8''…`). 쪽수는 상품 · 옵션 · 공구 기간에 따라 다릅니다.
                     - 만드는 데 몇 초 걸립니다 — 누른 뒤 버튼에 진행 중 표시를 둡니다.
 

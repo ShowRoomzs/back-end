@@ -36,6 +36,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -294,6 +295,7 @@ public class SellerClaimReshipService {
             DeliveryCarrier carrier = raw.carrierText().isEmpty() ? null : DeliveryCarrier.fromLabel(raw.carrierText());
             String code = null;
             String message = null;
+            String representative = null;
             if (claim == null) {
                 code = "CLAIM_NOT_FOUND";
                 message = "접수번호를 찾을 수 없습니다.";
@@ -324,13 +326,20 @@ public class SellerClaimReshipService {
                     message = duplicate;
                 } else if (Collections.frequency(boxInvoices.getOrDefault(boxId, List.of()), key) > 1) {
                     message = SHIPPED_TOGETHER;
+                    representative = raws.stream()
+                            .filter(r -> r.claimId() != null && claims.containsKey(r.claimId())
+                                    && boxId.equals(claims.get(r.claimId()).getCollection().getId())
+                                    && key.equals(invoiceKey(DeliveryCarrier.fromLabel(r.carrierText()), r.trackingNumber())))
+                            .map(r -> claims.get(r.claimId()))
+                            .min(Comparator.comparing(OrderClaim::getId)).map(OrderClaim::claimNumber).orElse(null);
                 }
             }
             if (code == null) {
                 valid++;
             }
             rows.add(new SellerClaimReshipDto.ParsedRow(raw.rowNumber(), raw.claimNumber(),
-                    claim == null ? null : claim.getId(), carrier, raw.trackingNumber(), code == null, code, message));
+                    claim == null ? null : claim.getId(), carrier, raw.trackingNumber(), code == null, code, message,
+                    representative));
         }
         return new SellerClaimReshipDto.ParseResponse(rows.size(), valid, rows);
     }

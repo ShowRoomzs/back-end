@@ -7,6 +7,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import showroomz.domain.product.entity.Product;
+import showroomz.global.utils.RewardCalculator;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -58,7 +59,10 @@ public class ContractItem {
     @Column(name = "group_buy_price")
     private Integer groupBuyPrice;
 
-    /** 정산이 이 값을 그대로 쓴다(§25-5-3). DOUBLE 금지 — 15.0이 14.999999로 읽히는 날이 온다. */
+    /**
+     * %로 서명한 계약의 리워드율 — 정산이 그대로 쓴다. 비어 있으면 옵션마다 1개당 금액을 적은 계약이다(71 계획 3-1).
+     * 새로 저장하는 계약은 늘 비운다. DOUBLE 금지 — 15.0이 14.999999로 읽히는 날이 온다.
+     */
     @Column(name = "reward_rate", precision = 4, scale = 1)
     private BigDecimal rewardRate;
 
@@ -75,7 +79,7 @@ public class ContractItem {
         this.sortOrder = sortOrder;
     }
 
-    /** 상품이 바뀐 행은 공구가·리워드율·옵션별 최소 물량을 초기화한다(§25-5-3 · 설계서 4-2). */
+    /** 상품이 바뀐 행은 공구가·리워드·옵션별 최소 물량을 초기화한다(§25-5-3 · 설계서 4-2). */
     public void resetNegotiatedValues() {
         this.groupBuyPrice = null;
         this.rewardRate = null;
@@ -108,6 +112,18 @@ public class ContractItem {
             sum += option.getMinQuantity();
         }
         return sum;
+    }
+
+    /**
+     * 상품 줄에 보일 1개당 리워드 — 모든 옵션의 금액이 같을 때만 그 값, 다르거나 비었으면 null(화면은 옵션 줄을 쓴다).
+     * %로 서명한 계약은 서명할 때와 같이 공구가 × 리워드율이다.
+     */
+    public Long unitReward() {
+        if (rewardRate != null) {
+            return RewardCalculator.calcUnitReward(groupBuyPrice, rewardRate);
+        }
+        List<Long> rewards = options.stream().map(ContractItemOption::unitReward).distinct().toList();
+        return rewards.size() == 1 ? rewards.get(0) : null;
     }
 
     /**

@@ -12,6 +12,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * 어드민 운영 지표(1017 설계서 7-2 · 68 계획 3-12) 원천 — <b>집계 전용 · 저장 없음</b>. MVP 규모(공구 수십 · 주문 수백)라 기간의 원천 행을
@@ -182,7 +183,22 @@ public class MetricsQueryRepository {
                 .setParameter("ids", groupBuyIds).getResultList());
     }
 
-    /** 공구별 계약 항목 — 최소 물량 합 · 리워드율(정산 전 리워드 추정). */
+    /** 공구 · 옵션별 판매 수량(취소 제외) — [공구 id → 행]. 정산 전 리워드 추정용(71 계획 4절 ①). */
+    public Map<Long, List<VariantSold>> soldByVariant(Collection<Long> groupBuyIds) {
+        return groupBuyIds.isEmpty() ? Map.of() : query("SELECT op.groupBuy.id, p.productId, v.variantId, op.price, "
+                + "COALESCE(SUM(op.quantity), 0) FROM OrderProduct op JOIN op.order o JOIN op.variant v JOIN v.product p "
+                + "WHERE op.groupBuy.id IN :ids AND o.paidAt IS NOT NULL "
+                + "AND op.status <> showroomz.domain.order.type.OrderProductStatus.CANCELLED "
+                + "GROUP BY op.groupBuy.id, p.productId, v.variantId, op.price", Object[].class)
+                .setParameter("ids", groupBuyIds).getResultList().stream()
+                .collect(Collectors.groupingBy(r -> (Long) r[0], Collectors.mapping(r -> new VariantSold((Long) r[1], (Long) r[2],
+                        ((Number) r[3]).intValue(), ((Number) r[4]).longValue()), Collectors.toList())));
+    }
+
+    public record VariantSold(Long productId, Long variantId, int unitPrice, long quantity) {
+    }
+
+    /** 공구별 계약 항목 — 최소 물량 합 · 리워드(정산 전 리워드 추정). */
     public Map<Long, List<ContractItem>> contractItemsByGroupBuy(Collection<Long> groupBuyIds) {
         Map<Long, List<ContractItem>> items = new HashMap<>();
         if (groupBuyIds.isEmpty()) {

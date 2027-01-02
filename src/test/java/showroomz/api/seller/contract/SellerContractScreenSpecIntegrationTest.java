@@ -51,8 +51,8 @@ class SellerContractScreenSpecIntegrationTest extends SellerContractTestSupport 
         // 상대를 아직 고르지 않았으면 지어내지 않는다.
         detail(contractId)
                 .andExpect(jsonPath("$.settlement.platformFeeRate").value(2))
-                // PG 수수료율은 자문 회신 전이다. 0으로 내리면 화면이 「0%」= 수수료 없음으로 읽는다.
-                .andExpect(jsonPath("$.settlement.pgFeeRate").doesNotExist())
+                // 결제 수수료율은 3.52%로 확정됐다(AK-103).
+                .andExpect(jsonPath("$.settlement.pgFeeRate").value(3.52))
                 .andExpect(jsonPath("$.settlement.withholdingType").doesNotExist())
                 .andExpect(jsonPath("$.settlement.withholdingLabel").doesNotExist());
 
@@ -81,7 +81,7 @@ class SellerContractScreenSpecIntegrationTest extends SellerContractTestSupport 
 
         saveOk(contractId, validForm(0L)
                 .period(startAt, endAt)
-                .content(1, 1, 3, endAt.toLocalDate())
+                .content(1, 1, 3)
                 .fixedFee(1_200_000, FixedFeeTrigger.POST_REGISTERED, true)
                 .items(item(serum, 8_900, "45.0", 500), item(cream, 22_000, "12.0", 150)));
 
@@ -89,7 +89,7 @@ class SellerContractScreenSpecIntegrationTest extends SellerContractTestSupport 
                 // 일수는 시작·종료 「일자」 양끝 포함이다 — 화면의 (17일)과 H4가 같은 값을 본다.
                 .andExpect(jsonPath("$.period.days").value(17))
                 .andExpect(jsonPath("$.items.length()").value(2))
-                .andExpect(jsonPath("$.items[0].unitReward").value(4_005))
+                .andExpect(jsonPath("$.items[0].unitReward").value(4_010))
                 .andExpect(jsonPath("$.items[1].unitReward").value(2_640))
                 .andExpect(jsonPath("$.fixedFee.amount").value(1_200_000))
                 .andExpect(jsonPath("$.fixedFee.triggerLabel").value("공구 게시물 등록 후"))

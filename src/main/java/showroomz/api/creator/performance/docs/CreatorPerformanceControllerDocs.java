@@ -60,7 +60,7 @@ public interface CreatorPerformanceControllerDocs {
                     |---|---|---|
                     | `COLLECTING` | `null` — 표에 예정값을 섞으면 정렬 · 합계가 오염된다 | `null` |
                     | `ADJUSTING` | 값(주문이 다 끝났다) | `null`(「합의 후 확정」) |
-                    | `SETTLED` | 값 | 판매 리워드(합의 반영) + 고정 지급비 |
+                    | `SETTLED` | 값 | 판매 리워드(합의 반영) + 원고료(고정 지급) |
 
                     집계 중 행도 상세(D2)는 열립니다.
 
@@ -98,7 +98,7 @@ public interface CreatorPerformanceControllerDocs {
 
                     | 필드 | 산식 |
                     |---|---|
-                    | `totalReward` | Σ(판매 리워드 + 고정 지급비) · 세전 |
+                    | `totalReward` | Σ(판매 리워드 + 원고료(고정 지급)) · 세전 |
                     | `averageReward` | `totalReward ÷ settledCount` · 1원 절사 |
                     | `settledCount` | 정산 완료 공구 수 — 유일하게 `null` 이 아닌 KPI(0 가능) |
                     | `averageConversionRate` | 공구별 (구매확정 ÷ 쇼룸 방문(명)) 평균 |

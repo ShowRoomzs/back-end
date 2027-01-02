@@ -128,10 +128,23 @@ public record MessageCardPayload(
      * @param linkNumber 화면 표기 번호(계약번호 · 공구번호 · 정산번호) — 운영팀 채널 이벤트는 null
      * @param todoFor    할 일이 있는 쪽(SELLER · CREATOR) — 할 일이 없거나 1220 이전 안내면 null
      * @param sellerText 브랜드 쪽 문장 — 공통 문장과 다를 때만(콘텐츠 초안 회신)
+     * @param targetName 문장이 가리키는 대상의 이름(「신제품 세럼 공구」) — 저장하지 않고 읽을 때 채운다
+     * @param issueThreadId 정산 조정 이슈 스레드 — 조정 요청 안내만. 저장하지 않고 읽을 때 채운다
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record ThreadEvent(String eventCode, String eventNumber, boolean actionable, String text,
-                              String linkType, Long linkId, String linkNumber, String todoFor, String sellerText) {
+                              String linkType, Long linkId, String linkNumber, String todoFor, String sellerText,
+                              String targetName, Long issueThreadId) {
+
+        public ThreadEvent(String eventCode, String eventNumber, boolean actionable, String text,
+                           String linkType, Long linkId, String linkNumber, String todoFor, String sellerText) {
+            this(eventCode, eventNumber, actionable, text, linkType, linkId, linkNumber, todoFor, sellerText, null, null);
+        }
+
+        public ThreadEvent withTarget(String name, Long threadId) {
+            return new ThreadEvent(eventCode, eventNumber, actionable, text, linkType, linkId, linkNumber, todoFor, sellerText,
+                    name, threadId);
+        }
 
         /** 변경 요청 안내의 {@code linkType} — 어드민 응답에만 나간다. 1226 이전 안내에는 없다. */
         public static final String CHANGE_REQUEST = "CHANGE_REQUEST";

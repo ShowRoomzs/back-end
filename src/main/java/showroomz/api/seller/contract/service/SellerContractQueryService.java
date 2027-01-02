@@ -2,6 +2,7 @@ package showroomz.api.seller.contract.service;
 
 import java.util.Comparator;
 import java.time.LocalDateTime;
+import showroomz.domain.contract.repository.ContractTerminationRequestRepository;
 import showroomz.domain.contract.service.FixedFeeDueReader;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -45,6 +46,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -71,6 +73,7 @@ public class SellerContractQueryService {
     private final ProductVariantRepository productVariantRepository;
     private final ContractDetailAssembler detailAssembler;
     private final FixedFeeDueReader fixedFeeDueReader;
+    private final ContractTerminationRequestRepository terminationRequestRepository;
 
     /** 목록(A1) — 탭·검색·기간·정렬. */
     public PageResponse<ContractListItem> getContracts(String sellerEmail,
@@ -98,16 +101,22 @@ public class SellerContractQueryService {
 
         Map<Long, Long> itemCounts = countItems(page.getContent());
         Map<Long, LocalDateTime> fixedFeeDue = fixedFeeDue(page.getContent());
+        Set<Long> terminating = terminating(page.getContent());
         List<ContractListItem> content = page.getContent().stream()
                 .map(contract -> ContractListItem.of(contract, itemCounts.getOrDefault(contract.getId(), 0L),
-                        fixedFeeDue.get(contract.getId()), now))
+                        fixedFeeDue.get(contract.getId()), terminating.contains(contract.getId()), now))
                 .toList();
 
         return PageResponse.of(new PageImpl<>(content, pageable, page.getTotalElements()));
     }
 
     private Map<Long, LocalDateTime> fixedFeeDue(List<Contract> contracts) {
-        return fixedFeeDueReader.dueAt(contracts.stream().filter(c -> c.getStatus() == ContractStatus.CONCLUDED).toList());
+        return fixedFeeDueReader.dueAt(contracts.stream().filter(Contract::isObligationAlive).toList());
+    }
+
+    /** 해지 요청이 처리 대기 중인 계약 — 한 번에 읽는다. */
+    private Set<Long> terminating(List<Contract> contracts) {
+        return terminationRequestRepository.findPendingByContractIds(contracts.stream().map(Contract::getId).toList()).keySet();
     }
 
     /**
@@ -123,9 +132,10 @@ public class SellerContractQueryService {
         }
         List<Contract> contracts = contractRepository.findAllById(ids);
         Map<Long, LocalDateTime> fixedFeeDue = fixedFeeDue(contracts);
+        Set<Long> terminating = terminating(contracts);
         Map<Long, LocalDateTime> deadlines = new HashMap<>();
         contracts.forEach(c -> deadlines.put(c.getId(),
-                ContractListItem.nextActionOf(c, fixedFeeDue.get(c.getId()), now).deadlineAt()));
+                ContractListItem.nextActionOf(c, fixedFeeDue.get(c.getId()), terminating.contains(c.getId()), now).deadlineAt()));
         return ids.stream()
                 .sorted(Comparator.comparing(deadlines::get, Comparator.nullsLast(Comparator.naturalOrder())))
                 .toList();

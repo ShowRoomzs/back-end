@@ -222,11 +222,11 @@ public interface AdminCreatorControllerDocs {
                                        example = "5") int size);
 
     @Operation(summary = "계약", description = """
-            인플루언서에게 도착한 계약(서명 대기 이후) · 최신순 페이지. 고정 지급비 · 지급 시점(`fixedFeeTrigger` — `CONTRACT_SIGNED` 계약 체결 후(도래 = 계약 성립 시각) · `POST_REGISTERED` 공구 게시물 등록 후 ·
+            인플루언서에게 도착한 계약(서명 대기 이후) · 최신순 페이지. 원고료(고정 지급) · 지급 시점(`fixedFeeTrigger` — `CONTRACT_SIGNED` 계약 체결 후(도래 = 계약 성립 시각) · `POST_REGISTERED` 공구 게시물 등록 후 ·
             `GROUP_BUY_ENDED` 공구 종료 후 · `SETTLEMENT_COMPLETED` 정산 완료 후) · 지급 시점 도래 시각.
 
             - `fixedFeeAmount = null` 이면 「없음」.
-            - 플랫폼은 고정 지급비를 보관 · 보증 · 기록하지 않아 지급 여부 · 배지 · 조치 버튼이 없다.
+            - 플랫폼은 원고료(고정 지급)를 보관 · 보증 · 기록하지 않아 지급 여부 · 배지 · 조치 버튼이 없다.
 
             **권한:** ADMIN
             """)
@@ -327,7 +327,7 @@ public interface AdminCreatorControllerDocs {
                                       "total": 1,
                                       "content": [
                                         { "memoId": 6, "authorName": "김운영",
-                                          "content": "벨라코스 고정 지급비 미지급 문의 — 계약서상 지급 시점을 근거로 브랜드 확인 안내",
+                                          "content": "벨라코스 원고료(고정 지급) 미지급 문의 — 계약서상 지급 시점을 근거로 브랜드 확인 안내",
                                           "createdAt": "2026-10-12T10:00:00", "mine": true }
                                       ]
                                     }
@@ -349,14 +349,14 @@ public interface AdminCreatorControllerDocs {
     @io.swagger.v3.oas.annotations.parameters.RequestBody(required = true,
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = MemoRequest.class),
                     examples = @ExampleObject(value = """
-                            { "content": "벨라코스 고정 지급비 미지급 문의 — 계약서상 지급 시점을 근거로 브랜드 확인 안내" }
+                            { "content": "벨라코스 원고료(고정 지급) 미지급 문의 — 계약서상 지급 시점을 근거로 브랜드 확인 안내" }
                             """)))
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "기입 성공",
                     content = @Content(mediaType = "application/json", schema = @Schema(implementation = Memo.class),
                             examples = @ExampleObject(value = """
                                     { "memoId": 6, "authorName": "김운영",
-                                      "content": "벨라코스 고정 지급비 미지급 문의 — 계약서상 지급 시점을 근거로 브랜드 확인 안내",
+                                      "content": "벨라코스 원고료(고정 지급) 미지급 문의 — 계약서상 지급 시점을 근거로 브랜드 확인 안내",
                                       "createdAt": "2026-10-12T10:00:00", "mine": true }
                                     """))),
             @ApiResponse(responseCode = "400", description = "빈 내용 · 300자 초과 — INVALID_INPUT",
@@ -633,7 +633,7 @@ public interface AdminCreatorControllerDocs {
                                     { "reason": "SETTLEMENT_IN_PROGRESS", "note": "9월 정산 지급이 끝난 뒤 다시 신청해 주세요." }
                                     """),
                             @ExampleObject(name = "기타(안내 필수)", value = """
-                                    { "reason": "OTHER", "note": "브랜드와의 고정 지급비 분쟁이 정리된 뒤 다시 신청해 주세요." }
+                                    { "reason": "OTHER", "note": "브랜드와의 원고료(고정 지급) 분쟁이 정리된 뒤 다시 신청해 주세요." }
                                     """)
                     }))
     @ApiResponses({

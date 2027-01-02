@@ -38,7 +38,7 @@ class SellerHomeIntegrationTest extends SettlementTestSupport {
     private int contractSeq;
 
     @Test
-    @DisplayName("H-01 처리 대기 — 메뉴 요약과 같은 값 · 합계 = 배지(판매 · 계약 · 정산 · 문의) 합 · 기한 경과는 합에 더하지 않는다")
+    @DisplayName("H-01 처리 대기 — 메뉴 요약과 같은 값 · 합계 = 배지(판매 · 클레임 · 계약 · 정산 · 문의) 합 · 기한 경과는 합에 더하지 않는다")
     void pendingTasksMatchMenuSummaries() throws Exception {
         paidGroup();
         OrderDeliveryGroup overdue = paidGroup();
@@ -59,7 +59,7 @@ class SellerHomeIntegrationTest extends SettlementTestSupport {
 
         JsonNode badges = json(sellerGet(BADGES).andExpect(status().isOk()));
         assertThat(badges.get("sales").asLong()).isEqualTo(3);
-        assertThat(badges.get("sales").asLong() + badges.get("contracts").asLong() + badges.get("settlements").asLong()
+        assertThat(badges.get("sales").asLong() + badges.get("claims").asLong() + badges.get("contracts").asLong() + badges.get("settlements").asLong()
                 + badges.get("inquiries").asLong()).isEqualTo(home.at("/pendingTasks/total").asLong());
 
         // 「발송 기한 경과」 진입 — 같은 1건이 목록에 나온다.
@@ -271,7 +271,7 @@ class SellerHomeIntegrationTest extends SettlementTestSupport {
             LocalDateTime startAt = now.plusDays(20);
             Contract contract = Contract.createDraft(brand.market(), creator, null);
             contract.updateTerms(title, startAt, startAt.plusDays(7), 300_000, FixedFeeTrigger.POST_REGISTERED, now,
-                    1, 1, 3, startAt.toLocalDate().plusDays(10), true, SecondaryUsePeriodType.FIXED, 12, false, null);
+                    1, 1, 3, true, SecondaryUsePeriodType.FIXED, 12, false, null);
             List<ContractItem> items = new ArrayList<>();
             items.add(item(cream, 27_200, "12.0", 300));
             contract.replaceItems(items);

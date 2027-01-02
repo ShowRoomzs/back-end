@@ -55,10 +55,10 @@ public class OrderGroupBuySalesReader implements GroupBuySalesReader {
             }
         }
         List<PricedQuantity> priced = new ArrayList<>();
-        for (Object[] row : orderProductRepository.sumQuantityByProductAndPriceForGroupBuy(groupBuyId, OrderStatus.PAID_OR_LATER)) {
-            if (row[0] instanceof Long productId && row[2] instanceof Number quantity) {
-                Integer unitPrice = row[1] instanceof Number price ? price.intValue() : null;
-                priced.add(new PricedQuantity(productId, unitPrice, quantity.intValue()));
+        for (Object[] row : orderProductRepository.sumQuantityByVariantAndPriceForGroupBuy(groupBuyId, OrderStatus.PAID_OR_LATER)) {
+            if (row[0] instanceof Long productId && row[3] instanceof Number quantity) {
+                Integer unitPrice = row[2] instanceof Number price ? price.intValue() : null;
+                priced.add(new PricedQuantity(productId, (Long) row[1], unitPrice, quantity.intValue()));
             }
         }
         return Optional.of(new GroupBuySales(orderCount, amount, quantities, priced));

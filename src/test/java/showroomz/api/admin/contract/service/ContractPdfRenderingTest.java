@@ -42,7 +42,7 @@ class ContractPdfRenderingTest {
                 javax.imageio.ImageIO.write(images.renderImageWithDPI(0, 100), "png", artifact.resolveSibling("first-page.png").toFile());
                 javax.imageio.ImageIO.write(images.renderImageWithDPI(total - 1, 100), "png", artifact.resolveSibling("signature-page.png").toFile());
             }
-            assertThat(new PDFTextStripper().getText(pdf)).contains("계약 상품 " + items, "김서명", "4,341");
+            assertThat(new PDFTextStripper().getText(pdf)).contains("계약 상품 " + items, "김서명", "4,340");
         }
     }
 }

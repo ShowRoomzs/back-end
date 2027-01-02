@@ -79,7 +79,8 @@ public class SettlementItem {
     @Column(name = "settled_amount", nullable = false)
     private long settledAmount;
 
-    @Column(name = "reward_rate", nullable = false, precision = 4, scale = 1)
+    /** %로 서명한 계약만 — 1개당 금액으로 적은 계약이면 null 이고 {@link #unitReward} 가 그 금액이다(71 계획 3-8). */
+    @Column(name = "reward_rate", precision = 4, scale = 1)
     private BigDecimal rewardRate;
 
     @Column(name = "unit_reward", nullable = false)

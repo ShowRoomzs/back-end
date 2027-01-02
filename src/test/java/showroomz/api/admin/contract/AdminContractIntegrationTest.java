@@ -306,11 +306,11 @@ class AdminContractIntegrationTest extends IntegrationTestSupport {
     /** AG-14 ④ — 새 칸이 생기기 전에 제출된 계약은 빈칸 계약서를 만들지 않고 빠진 칸을 알린다. */
     @Test void incompleteContractIsNotRendered() throws Exception {
         Contract c = contract(ContractStatus.REVIEW_PENDING);
-        c.updateAgreementTerms(null, false, null, null, null);
+        c.updateAgreementTerms(null, null, null, null);
         contracts.saveAndFlush(c);
         mockMvc.perform(get(BASE + "/" + c.getId() + "/document-draft").header("Authorization", token)).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("CONTRACT_PDF_INCOMPLETE"))
-                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("게시 유지 기간")));
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("샘플 제공")));
         assertThat(documents.findByContractIdInTypeOrder(c.getId())).isEmpty();
     }
 

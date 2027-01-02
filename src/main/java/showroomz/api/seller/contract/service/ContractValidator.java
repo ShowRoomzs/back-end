@@ -53,13 +53,13 @@ public class ContractValidator {
     private static final int FIXED_FEE_MAX = 10_000_000;
 
     private static final BigDecimal WARN_DISCOUNT_RATE = BigDecimal.valueOf(70);
-    private static final BigDecimal WARN_REWARD_RATE = BigDecimal.valueOf(40);
+    /** 1개당 리워드 상한 · 경고 기준 — 옵션 판매가(공구가 + 옵션 추가금)의 %. */
+    private static final int MAX_REWARD_PERCENT = 90;
+    private static final int WARN_REWARD_PERCENT = 40;
     private static final int WARN_PERIOD_DAYS = 14;
     private static final int WARN_START_AHEAD_DAYS = 60;
     /** 계약 상품 상한(12.15 결정 · 수정요청 AC) — 넘으면 위반이다. */
     public static final int MAX_ITEM_COUNT = 10;
-    /** 게시 유지 기간 선택지(계약서 제8조③ · 생성규격 v1.4 ⓖ). */
-    public static final Set<Integer> POST_RETENTION_DAYS = Set.of(30, 60, 90);
     private static final int WARN_FIXED_FEE = 1_000_000;
 
     private final ConnectionRepository connectionRepository;
@@ -169,12 +169,12 @@ public class ContractValidator {
             }
             if (amount > WARN_FIXED_FEE) {
                 warnings.add(ContractWarning.of(ContractWarningCode.W6,
-                        "고정 지급비가 %,d원으로 1,000,000원을 넘습니다.".formatted(amount)));
+                        "원고료(고정 지급)가 %,d원으로 1,000,000원을 넘습니다.".formatted(amount)));
             }
         }
 
-        // 시안은 금액이 0원이어도 지급 시점에 필수 표시(*)를 붙인다 — 계약서에 기재되는 항목이다.
-        if (contract.getFixedFeeTrigger() == null) {
+        // 0원은 「원고료 없음」이라 지급 시점을 묻지 않는다(71 계획 3-5). 아직 적지 않은 칸(null)은 함께 알린다.
+        if ((amount == null || amount > 0) && contract.getFixedFeeTrigger() == null) {
             violations.add(ContractViolation.of(ContractViolationCode.FIXED_FEE_TRIGGER_REQUIRED, "fixedFeeTrigger"));
         }
     }
@@ -182,9 +182,6 @@ public class ContractValidator {
     private void validateContent(Contract contract, List<ContractViolation> violations) {
         if (contract.totalContentCount() < 1) {
             violations.add(ContractViolation.of(ContractViolationCode.H6, "contentFeedCount"));
-        }
-        if (contract.getContentDueDate() == null) {
-            violations.add(ContractViolation.of(ContractViolationCode.CONTENT_DUE_DATE_REQUIRED, "contentDueDate"));
         }
     }
 
@@ -198,14 +195,8 @@ public class ContractValidator {
         }
     }
 
-    /** 계약서 v1.4 새 칸 — 게시 유지 기간 · 샘플 제공 여부는 계약서에 그대로 인쇄되므로 검토 요청 때 필수다(D14). */
+    /** 샘플 제공 여부 · 비용은 계약서에 그대로 인쇄되므로 검토 요청 때 필수다(D14). */
     private void validateAgreementTerms(Contract contract, List<ContractViolation> violations) {
-        Integer retention = contract.getPostRetentionDays();
-        if (retention == null) {
-            violations.add(ContractViolation.of(ContractViolationCode.POST_RETENTION_REQUIRED, "postRetentionDays"));
-        } else if (!POST_RETENTION_DAYS.contains(retention)) {
-            violations.add(ContractViolation.of(ContractViolationCode.POST_RETENTION_INVALID, "postRetentionDays"));
-        }
         if (contract.getSampleProvided() == null) {
             violations.add(ContractViolation.of(ContractViolationCode.SAMPLE_PROVIDED_REQUIRED, "sampleProvided"));
         } else if (contract.getSampleProvided() && contract.getSampleFee() == null) {
@@ -229,17 +220,18 @@ public class ContractValidator {
 
         for (int index = 0; index < items.size(); index++) {
             validateItem(items.get(index), index, marketId, products, violations, warnings);
-            validateOptions(items.get(index), index, products, currentVariantIds, violations);
+            validateOptions(items.get(index), index, products, currentVariantIds, violations, warnings);
         }
     }
 
     /**
-     * 옵션별 최소 물량(옵션 계획서 3-3). 옵션 행 집합은 저장 시점에 상품의 옵션 전량으로 만들어지지만,
+     * 옵션별 최소 물량(옵션 계획서 3-3)과 1개당 리워드(71 계획 3-3). 옵션 행 집합은 저장 시점에 상품의 옵션 전량으로 만들어지지만,
      * 그 뒤 상품 관리에서 옵션이 지워지거나(variant null) 늘었을 수 있다 — 서버가 수량을 임의 배분하지 않고
      * 다시 저장하게 한다.
      */
     private void validateOptions(ContractItem item, int index, Map<Long, Product> products,
-                                 Map<Long, Set<Long>> currentVariantIds, List<ContractViolation> violations) {
+                                 Map<Long, Set<Long>> currentVariantIds, List<ContractViolation> violations,
+                                 List<ContractWarning> warnings) {
         Product product = item.getProductId() == null ? null : products.get(item.getProductId());
         if (product == null) {
             return; // ITEM_PRODUCT_REQUIRED가 이미 잡았다.
@@ -255,6 +247,7 @@ public class ContractValidator {
             violations.add(ContractViolation.of(ContractViolationCode.ITEM_OPTIONS_MISMATCH, prefix + ".options"));
         }
 
+        boolean highReward = false;
         List<ContractItemOption> options = item.getOptions();
         for (int optionIndex = 0; optionIndex < options.size(); optionIndex++) {
             ContractItemOption option = options.get(optionIndex);
@@ -268,7 +261,32 @@ public class ContractValidator {
                 violations.add(ContractViolation.of(
                         ContractViolationCode.ITEM_OPTION_SALE_PRICE_NEGATIVE, optionPrefix + ".variantId"));
             }
+            ContractViolationCode rewardProblem = unitRewardProblem(option.unitReward(), salePrice);
+            if (rewardProblem != null) {
+                violations.add(ContractViolation.of(rewardProblem, optionPrefix + ".unitReward"));
+            }
+            highReward |= exceeds(option.unitReward(), salePrice, WARN_REWARD_PERCENT);
         }
+        if (highReward) {
+            warnings.add(ContractWarning.of(ContractWarningCode.W2,
+                    "%s의 1개당 리워드가 공구가의 40%%를 넘습니다.".formatted(productNameOf(item, product))));
+        }
+    }
+
+    /** 1개당 리워드 — 빈 칸 · 10원 단위 · 1원 이상과 옵션 판매가의 90% 이하. 판매가를 모르면(공구가 빈 칸) 상한은 보지 않는다. */
+    private static ContractViolationCode unitRewardProblem(Long unitReward, Integer salePrice) {
+        if (unitReward == null) {
+            return ContractViolationCode.ITEM_UNIT_REWARD_REQUIRED;
+        }
+        if (unitReward < 1 || exceeds(unitReward, salePrice, MAX_REWARD_PERCENT)) {
+            return ContractViolationCode.H3;
+        }
+        return unitReward % 10 == 0 ? null : ContractViolationCode.ITEM_UNIT_REWARD_UNIT;
+    }
+
+    /** 경계가 반올림에 흔들리지 않게 나누지 않고 견준다. */
+    private static boolean exceeds(Long unitReward, Integer salePrice, int percent) {
+        return unitReward != null && salePrice != null && unitReward * 100 > salePrice * (long) percent;
     }
 
     private Map<Long, Set<Long>> loadVariantIds(Collection<Long> productIds) {
@@ -332,21 +350,6 @@ public class ContractValidator {
                                     productNameOf(item, product), discountRate.toPlainString(),
                                     regularPrice, groupBuyPrice)));
                 }
-            }
-        }
-
-        BigDecimal rewardRate = item.getRewardRate();
-        if (rewardRate == null) {
-            violations.add(ContractViolation.of(
-                    ContractViolationCode.ITEM_REWARD_RATE_REQUIRED, prefix + ".rewardRate"));
-        } else {
-            if (rewardRate.compareTo(BigDecimal.ZERO) < 0 || rewardRate.compareTo(BigDecimal.valueOf(90)) > 0) {
-                violations.add(ContractViolation.of(ContractViolationCode.H3, prefix + ".rewardRate"));
-            }
-            if (rewardRate.compareTo(WARN_REWARD_RATE) > 0) {
-                warnings.add(ContractWarning.of(ContractWarningCode.W2,
-                        "%s의 리워드율이 %s%%로 40%%를 넘습니다.".formatted(
-                                productNameOf(item, product), rewardRate.stripTrailingZeros().toPlainString())));
             }
         }
     }

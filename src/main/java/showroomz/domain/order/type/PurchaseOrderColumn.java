@@ -30,8 +30,8 @@ public enum PurchaseOrderColumn {
     PRODUCT_SUMMARY("상품정보", false),
     DELIVERY_MEMO("배송 요청사항", false),
     GROUP_BUY_NAME("공구명", false),
-    ORDERED_AT("주문일시", false),
-    PAID_AMOUNT("결제금액", false),
+    ORDERED_AT("주문 일시", false),
+    PAID_AMOUNT("결제 금액", false),
     SUB_ORDER_NUMBER("하위주문번호", false);
 
     private final String header;

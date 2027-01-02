@@ -31,7 +31,7 @@ class CommonPolicyValuesIntegrationTest extends IntegrationTestSupport {
                 .andExpect(jsonPath("$.settlementReviewBusinessDays").value(3))
                 .andExpect(jsonPath("$.settlementPayoutBusinessDays").value(3))
                 .andExpect(jsonPath("$.adjustmentDeadlineBusinessDays").value(10))
-                .andExpect(jsonPath("$.fixedFeePaymentBusinessDays").value(nullValue()))
+                .andExpect(jsonPath("$.fixedFeePaymentBusinessDays").value(7))
                 .andExpect(jsonPath("$.sanctionAppealBusinessDays").value(3))
                 .andExpect(jsonPath("$.sanctionAppealReviewBusinessDays").doesNotHaveJsonPath())
                 .andExpect(jsonPath("$.cancelRequestRespondBusinessDays").value(2))

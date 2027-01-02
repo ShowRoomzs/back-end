@@ -41,4 +41,9 @@ public class SocialLoginRequest {
     @Schema(description = "기기 플랫폼 (선택) — ANDROID · IOS · WEB. 없거나 모르는 값이면 UNKNOWN으로 저장. "
             + "유저 앱 로그인에서 WEB 이면 리프레시 토큰을 바디 대신 httpOnly 쿠키로 내린다", example = "IOS")
     private String platform;
+
+    @Schema(description = "제안 링크의 초대 코드 (선택 · 스튜디오 로그인에서만) — 심사 중인 신청자는 토큰을 받지 못해 초대 수락 API 를 부를 수 없으므로 "
+            + "로그인에 실어 보낸다. 심사 중이면 그 신청에 묶고 403 응답에 inviteOutcome 을 내린다. 다른 상태면 무시 — 토큰을 받은 뒤 초대 수락 API 를 부른다",
+            example = "aB3dE6gH")
+    private String inviteCode;
 }

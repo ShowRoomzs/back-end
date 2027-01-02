@@ -290,11 +290,10 @@ class AdminRefundIntegrationTest extends ClaimTestSupport {
     }
 
     /**
-     * 알려진 한계(56 수정 기록 5-2) — 요약은 userId 를 받지 않는다. 「환불 실패」 칩으로 들어와 목록을 그 소비자로 좁혀도 탭 숫자 · 배지는 전체 기준이다.
-     * 요약이 userId 를 받게 되면 이 테스트를 그 기대로 바꾼다.
+     * 요약의 userId 는 묶음 숫자(viewCounts)에만 걸린다(2027-01-01 요청 4-3 1번) — 옛 탭 숫자 · 배지는 전체 기준이다(56 수정 기록 5-2).
      */
     @Test
-    @DisplayName("[56 C1-10] 알려진 한계 — 요약은 userId 를 받지 않는다(무시 · 400 아님) · 탭 숫자 · 배지는 전체 기준 · 목록만 그 소비자로 좁혀진다")
+    @DisplayName("[56 C1-10] 요약 userId — 묶음 숫자만 그 소비자로 좁혀지고 옛 탭 숫자 · 배지는 전체 기준")
     void summaryIgnoresUserId() throws Exception {
         long mineFailed = failedRefund();
         long othersFailed = failedRefund();
@@ -310,13 +309,49 @@ class AdminRefundIntegrationTest extends ClaimTestSupport {
         JsonNode narrowed = json(adminGet(ADMIN_REFUNDS + "/summary?userId=" + consumer.getId())
                 .andExpect(status().isOk()));
 
-        assertThat(narrowed).isEqualTo(all);
+        assertThat(narrowed.get("tabs")).isEqualTo(all.get("tabs"));
+        assertThat(all.at("/viewCounts/TODO").asLong()).isEqualTo(4);
+        assertThat(narrowed.at("/viewCounts/TODO").asLong()).isEqualTo(2);
         assertThat(narrowed.at("/tabs/FAILED/count").asLong()).isEqualTo(2);
         assertThat(narrowed.at("/tabs/PENDING/count").asLong()).isEqualTo(2);
         assertThat(narrowed.at("/tabs/PENDING/amount").asLong()).isEqualTo(11_000);
         assertThat(narrowed.get("badge").asLong()).isEqualTo(4);
         assertThat(ids(adminGet(ADMIN_REFUNDS + "?tab=FAILED&userId=" + consumer.getId()))).containsExactly(mineFailed);
         adminGet(ADMIN_REFUNDS + "?userId=" + consumer.getId()).andExpect(jsonPath("$.pageInfo.totalResults").value(1));
+    }
+
+    @Test
+    @DisplayName("[0101 4-3] 기한 가까운순 · 지연배상금만 · 묶음 조회의 userId — 목록과 묶음 숫자가 같다")
+    void dueOrderAndDelayedOnly() throws Exception {
+        long recent = operatorRefund(deliveredGroup(creamVariant, 1), 5_000);
+        long late = operatorRefund(deliveredGroup(creamVariant, 1), 6_000);
+        long others = operatorRefund(deliveredGroup(creamVariant, 1), 7_000);
+        jdbc.update("UPDATE order_refund_task SET created_at = ? WHERE refund_task_id = ?", LocalDateTime.now().minusDays(40), late);
+        jdbc.update("UPDATE order_refund_task SET created_at = ? WHERE refund_task_id = ?", LocalDateTime.now().minusDays(20), others);
+        Users other = createConsumer("noah", "노아");
+        jdbc.update("UPDATE orders SET user_id = ? WHERE order_id = "
+                + "(SELECT order_id FROM order_refund_task WHERE refund_task_id = ?)", other.getId(), others);
+
+        assertThat(ids(adminGet(ADMIN_REFUNDS + "?sort=DUE_ASC"))).containsExactly(late, others, recent);
+        assertThat(ids(adminGet(ADMIN_REFUNDS + "?view=ALL&sort=DUE_ASC"))).containsExactly(late, others, recent);
+        assertThat(ids(adminGet(ADMIN_REFUNDS + "?view=ALL&sort=DUE_ASC&size=2&page=2"))).containsExactly(recent);
+        assertThat(ids(adminGet(ADMIN_REFUNDS + "?delayedOnly=true"))).containsExactlyInAnyOrder(late, others);
+        for (String view : List.of("TODO", "ALL")) {
+            assertThat(ids(adminGet(ADMIN_REFUNDS + "?view=" + view + "&delayedOnly=true&sort=DUE_ASC"))).as(view)
+                    .containsExactly(late, others);
+            assertThat(ids(adminGet(ADMIN_REFUNDS + "?view=" + view + "&userId=" + other.getId()))).as(view)
+                    .containsExactly(others);
+        }
+        JsonNode counts = json(adminGet(ADMIN_REFUNDS + "/summary?delayedOnly=true")).get("viewCounts");
+        assertThat(counts.get("TODO").asLong()).isEqualTo(2);
+        assertThat(counts.get("ALL").asLong()).isEqualTo(2);
+
+        JsonNode row = json(adminGet(ADMIN_REFUNDS + "?view=TODO")).at("/content/0");
+        assertThat(row.get("refundTaskId").asLong()).isEqualTo(late);
+        assertThat(row.get("delayCompensation").asLong()).isPositive();
+        assertThat(row.get("nextNoticeDate").isNull()).isTrue();   // 계좌 송금이 아니다
+        adminGet(ADMIN_REFUNDS + "/" + late)
+                .andExpect(jsonPath("$.delayCompensation").value(row.get("delayCompensation").asLong()));
     }
 
     @Test

@@ -23,7 +23,7 @@ public interface TestOrderControllerDocs {
                     "테스트 송장은 택배 조회에 이벤트가 없어 자동 전환되지 않으므로 이 API로 대신합니다.\n\n" +
                     "배송 추적의 자동 확인과 같은 전이라 출처는 「자동 확인」, 처리 이력 메모는 「테스트 처리」로 남고, " +
                     "구매확정 타이머가 지금 시각부터 시작합니다. 배송중이 아닌 하위주문은 건너뜁니다.\n\n" +
-                    "**권한:** 없음 (테스트 전용)"
+                    "**권한:** ADMIN (테스트 전용 — 관리자 토큰이 필요합니다)"
     )
     @ApiResponses(value = {
             @ApiResponse(
@@ -87,7 +87,7 @@ public interface TestOrderControllerDocs {
                     "교환 건은 먼저 `POST /test/claims/{claimId}/reship-delivered` 로 재발송 도착을 처리하세요. " +
                     "배송완료가 아닌 하위주문은 건너뜁니다.\n\n" +
                     "공구의 모든 주문이 종료되면 정산 생성 배치(10분 주기)가 정산을 만듭니다.\n\n" +
-                    "**권한:** 없음 (테스트 전용)"
+                    "**권한:** ADMIN (테스트 전용 — 관리자 토큰이 필요합니다)"
     )
     @ApiResponses(value = {
             @ApiResponse(

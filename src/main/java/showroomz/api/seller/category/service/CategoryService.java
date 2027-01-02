@@ -47,9 +47,7 @@ public class CategoryService {
                 .order(category.getOrder())
                 .iconUrl(category.getIconUrl())
                 .parentId(category.getParent() != null ? category.getParent().getCategoryId() : null)
-                .notice(!leaf ? null : new CategoryDto.NoticeInfo(category.noticeTypeOrDefault(),
-                        category.noticeTypeOrDefault().getLabel(), category.getAlternativeNoticeType(),
-                        category.getNoticeGuide(), category.getNoticeExtraRule()))
+                .notice(!leaf ? null : CategoryDto.NoticeInfo.of(category))
                 .build();
     }
     

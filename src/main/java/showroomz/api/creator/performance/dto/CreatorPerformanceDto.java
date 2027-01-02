@@ -53,7 +53,7 @@ public final class CreatorPerformanceDto {
             @Schema(description = "리워드 단계 — CONFIRMED 면 myRewardAmount 가 값 · AFTER_AGREEMENT 「합의 후 확정」 · AFTER_SETTLEMENT 「—」",
                     example = "CONFIRMED")
             RewardStage rewardStage,
-            @Schema(description = "내 리워드(원) = 판매 리워드(합의 반영) + 고정 지급비 · 세전 — CONFIRMED 에서만", example = "1003600",
+            @Schema(description = "내 리워드(원) = 판매 리워드(합의 반영) + 원고료(고정 지급) · 세전 — CONFIRMED 에서만", example = "1003600",
                     nullable = true)
             Long myRewardAmount) {
     }
@@ -73,7 +73,7 @@ public final class CreatorPerformanceDto {
     @Schema(name = "CreatorPerformanceKpi",
             description = "KPI 8장 — 모집단은 정산 완료 공구만(§49-1) · 평균은 공구별 값의 산술평균. 정산 완료 0건이면 settledCount 만 0 이고 나머지는 null")
     public record Kpi(
-            @Schema(description = "누적 리워드(원) = Σ(판매 리워드 + 고정 지급비) · 세전", example = "2536600", nullable = true)
+            @Schema(description = "누적 리워드(원) = Σ(판매 리워드 + 원고료(고정 지급)) · 세전", example = "2536600", nullable = true)
             Long totalReward,
             @Schema(description = "평균 리워드(원) — 공구 1건당 · 1원 절사", example = "634150", nullable = true) Long averageReward,
             @Schema(description = "완료 공구(건)", example = "4") long settledCount,
@@ -102,7 +102,7 @@ public final class CreatorPerformanceDto {
     public record Detail(
             @Schema(description = "헤더") Header groupBuy,
             @Schema(description = "상단 안내 — 해당 없으면 null", nullable = true) Notice notice,
-            @Schema(description = "리워드 바 — 판매 리워드 · 고정 지급비 · 합계") RewardBar rewardBar,
+            @Schema(description = "리워드 바 — 판매 리워드 · 원고료(고정 지급) · 합계") RewardBar rewardBar,
             @Schema(description = "KPI") DetailKpi kpi,
             @Schema(description = "① 유입") Traffic traffic,
             @Schema(description = "전환 퍼널 2구간") Funnel funnel,
@@ -152,7 +152,7 @@ public final class CreatorPerformanceDto {
     public record Money(
             @Schema(description = "돈의 단계 — AFTER_SETTLEMENT · AFTER_AGREEMENT · CONFIRMED", example = "CONFIRMED") RewardStage stage,
             @Schema(description = "확정 금액(원) — CONFIRMED 에서만", example = "603600", nullable = true) Long amount,
-            @Schema(description = "판매 리워드의 원래 금액(계약 기준) — 정산 전이면 예정액(「예정 677,400원」) · 협의 중이면 「원래 N원」. 고정 지급비 · 합계 칸은 null",
+            @Schema(description = "판매 리워드의 원래 금액(계약 기준) — 정산 전이면 예정액(「예정 677,400원」) · 협의 중이면 「원래 N원」. 원고료(고정 지급) · 합계 칸은 null",
                     example = "603600", nullable = true)
             Long originalAmount,
             @Schema(description = "보조줄 — 판매 리워드는 「확정 거래액 × 리워드율(상품별)」(정산 전이면 「 · 예정」) · 합의 반영이면 「원래 N원 + 조정 +N원」",
@@ -160,24 +160,24 @@ public final class CreatorPerformanceDto {
     }
 
     @Schema(name = "CreatorPerformanceRewardBar",
-            description = "리워드 바 — 고정 지급비는 계약 금액이라 언제나 CONFIRMED · 합계(totalReward)는 판매 리워드의 stage 를 따른다")
+            description = "리워드 바 — 원고료(고정 지급)는 계약 금액이라 언제나 CONFIRMED · 합계(totalReward)는 판매 리워드의 stage 를 따른다")
     public record RewardBar(
             @Schema(description = "판매 리워드 — 합의 반영(D4)이면 note 「원래 N원 + 조정 +N원」") Money salesReward,
-            @Schema(description = "고정 지급비 — note 「브랜드 직접 지급」 · 고정 지급비가 없는 계약은 0") Money fixedFee,
-            @Schema(description = "내 리워드 합계 = 판매 리워드 + 고정 지급비 · 세전") Money totalReward) {
+            @Schema(description = "원고료(고정 지급) — note 「브랜드 직접 지급」 · 원고료(고정 지급)가 없는 계약은 0") Money fixedFee,
+            @Schema(description = "내 리워드 합계 = 판매 리워드 + 원고료(고정 지급) · 세전") Money totalReward) {
     }
 
     @Schema(name = "CreatorPerformanceAmountFigure", description = "금액 지표 — estimated = true 면 「예정」 태그")
     public record AmountFigure(
             @Schema(description = "금액(원)", example = "5480000", nullable = true) Long value,
-            @Schema(description = "산식 · 분모 보조줄", example = "구매확정 291건 기준") String basis,
+            @Schema(description = "산식 · 분모 보조줄", example = "구매확정 291건") String basis,
             @Schema(description = "예정값인가(집계 중 · 정산 전)", example = "false") boolean estimated) {
     }
 
     @Schema(name = "CreatorPerformanceRateFigure", description = "비율 지표(%) — estimated = true 면 「예정」 태그 · 분모가 0 이면 null")
     public record RateFigure(
             @Schema(description = "비율(% · 소수 1자리)", example = "5.8", nullable = true) Double value,
-            @Schema(description = "산식 · 분모 보조줄", example = "쇼룸 방문 5,010명 대비 구매확정") String basis,
+            @Schema(description = "산식 · 분모 보조줄", example = "쇼룸 방문 5,010명 대비") String basis,
             @Schema(description = "예정값인가(집계 중 · 정산 전)", example = "false") boolean estimated) {
     }
 
@@ -266,7 +266,8 @@ public final class CreatorPerformanceDto {
             @Schema(description = "주문(건) — 이 상품이 든 결제 완료 하위주문", example = "150") long orders,
             @Schema(description = "확정 수량(개)", example = "135") long confirmedQuantity,
             @Schema(description = "확정 거래액(원)", example = "2700000") long confirmedAmount,
-            @Schema(description = "리워드율(%) — 계약 상품의 율", example = "10.0") BigDecimal rewardRate,
+            @Schema(description = "리워드율(%) — %로 서명한 계약만. 1개당 금액으로 적은 계약은 null", example = "10.0", nullable = true) BigDecimal rewardRate,
+            @Schema(description = "1개당 리워드(원) — 옵션마다 다르면 null(options 의 값을 쓴다)", example = "2000", nullable = true) Long unitReward,
             @Schema(description = "판매 리워드(원) — 계약 기준 · 단가별 1원 절사", example = "270000") long rewardAmount,
             @Schema(description = "정가(원) — 계약 때 값", example = "25000", nullable = true) Integer regularPrice,
             @Schema(description = "공구가(원)", example = "20000", nullable = true) Integer groupBuyPrice,
@@ -280,6 +281,7 @@ public final class CreatorPerformanceDto {
             @Schema(description = "옵션 ID — 지워진 옵션은 null", example = "9101", nullable = true) Long variantId,
             @Schema(description = "옵션명", example = "무기자차") String optionName,
             @Schema(description = "옵션가(원) — 공구가에 더해지는 금액 「+0원」", example = "0", nullable = true) Integer extraPrice,
+            @Schema(description = "1개당 리워드(원) — 지워진 옵션은 null", example = "2000", nullable = true) Long unitReward,
             @Schema(description = "주문(건) — 한 주문에 두 옵션이 들면 둘 다 센다", example = "152") long orders,
             @Schema(description = "확정 수량(개)", example = "132") long confirmedQuantity,
             @Schema(description = "확정 거래액(원)", example = "2640000") long confirmedAmount,
@@ -382,8 +384,8 @@ public final class CreatorPerformanceDto {
             Adjustment adjustment,
             @Schema(description = "확정 판매 리워드(원 · 합의 반영) — CONFIRMED 에서만", example = "603600", nullable = true)
             Long finalRewardAmount,
-            @Schema(description = "고정 지급비(원) — 계약 금액 · 브랜드 직접 지급 · 없으면 0", example = "400000") long fixedFeeAmount,
-            @Schema(description = "내 리워드 합계(원 · 세전) = 확정 판매 리워드 + 고정 지급비 — CONFIRMED 에서만", example = "1003600",
+            @Schema(description = "원고료(고정 지급)(원) — 계약 금액 · 브랜드 직접 지급 · 없으면 0", example = "400000") long fixedFeeAmount,
+            @Schema(description = "내 리워드 합계(원 · 세전) = 확정 판매 리워드 + 원고료(고정 지급) — CONFIRMED 에서만", example = "1003600",
                     nullable = true)
             Long totalRewardAmount,
             @Schema(description = "판매 리워드 실지급") Payout payout,
@@ -392,7 +394,10 @@ public final class CreatorPerformanceDto {
             String settlementStatusLabel,
             @Schema(description = "조정 이슈 ID — 조정 이력이 있으면 값", example = "140", nullable = true) Long adjustmentThreadId,
             @Schema(description = "합의 기한 — ADJUSTING 에서만", example = "2026-09-10T23:59:59", nullable = true)
-            LocalDateTime adjustmentDeadlineAt) {
+            LocalDateTime adjustmentDeadlineAt,
+            @Schema(description = "조정을 요청한 시각 — 조정 이력이 있으면 항상(합의 · 기한 만료로 끝난 뒤에도)", example = "2026-09-05T15:02:00",
+                    nullable = true)
+            LocalDateTime adjustmentRequestedAt) {
     }
 
     @Schema(name = "CreatorPerformanceOffer", description = "조정 제안 — 금액 · 시각")

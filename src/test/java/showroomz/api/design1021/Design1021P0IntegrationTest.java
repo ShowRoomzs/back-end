@@ -168,7 +168,7 @@ class Design1021P0IntegrationTest extends SettlementTestSupport {
             sellerGet("/v1/seller/contracts/" + contract.getId()).andExpect(status().isOk())
                     .andExpect(jsonPath("$.fixedFee.triggerDescription")
                             .value(FixedFeeTrigger.valueOf(trigger).getDescription()))
-                    .andExpect(jsonPath("$.fixedFee.paymentBusinessDays").value(nullValue()));
+                    .andExpect(jsonPath("$.fixedFee.paymentBusinessDays").value(7));
         }
     }
 }

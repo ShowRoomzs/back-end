@@ -185,11 +185,11 @@ public class GroupBuyNotifier {
             case "POST_HIDDEN" -> operator(NotificationType.GROUP_BUY_POST_HIDDEN, t + " 게시물 노출이 중지됐어요");
             case "POST_UNHIDDEN" -> operator(NotificationType.GROUP_BUY_POST_UNHIDDEN, t + " 게시물 노출 중지가 해제됐어요");
             case "EXTENSION_REQUESTED" -> new Line(NotificationType.GROUP_BUY_EXTENSION_REQUESTED,
-                    NotificationActorType.BRAND, brand, brand + "가 " + t + " 기간 연장을 요청했어요");
+                    NotificationActorType.BRAND, brand, KoreanJosa.iGa(brand) + " " + t + " 기간 연장을 요청했어요");
             case "SUSPENSION_REQUESTED" -> new Line(NotificationType.GROUP_BUY_SUSPENSION_REQUESTED,
-                    NotificationActorType.BRAND, brand, brand + "가 " + t + " 중단을 요청했어요 · 운영팀이 검토해요");
+                    NotificationActorType.BRAND, brand, KoreanJosa.iGa(brand) + " " + t + " 중단을 요청했어요 · 운영팀이 검토해요");
             case "EARLY_CLOSE_REQUESTED" -> new Line(NotificationType.GROUP_BUY_EARLY_CLOSE_REQUESTED,
-                    NotificationActorType.BRAND, brand, brand + "가 " + t + " 조기 마감을 요청했어요 · 운영팀이 검토해요");
+                    NotificationActorType.BRAND, brand, KoreanJosa.iGa(brand) + " " + t + " 조기 마감을 요청했어요 · 운영팀이 검토해요");
             case "EARLY_CLOSED", "SUSPENDED" -> operator(NotificationType.GROUP_BUY_REQUEST_APPROVED,
                     t + ("EARLY_CLOSED".equals(event) ? "이 조기 마감됐어요" : "이 중단됐어요"));
             case "EARLY_CLOSE_REJECTED", "SUSPENSION_REJECTED" -> operator(NotificationType.GROUP_BUY_REQUEST_REJECTED,

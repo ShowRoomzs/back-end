@@ -30,12 +30,29 @@ public final class ContractOptions {
         return repository.findByProductIdsOrderByVariantId(List.of(product.getProductId()));
     }
 
-    /** 임시저장 요청의 옵션 배열 — 첫 옵션에 전량, 나머지 0. {@code minQuantity}가 null이면 전부 null. */
-    public static List<ContractUpdateRequest.Option> request(List<ProductVariant> variants, Integer minQuantity) {
+    /**
+     * 임시저장 요청의 옵션 배열 — 첫 옵션에 전량, 나머지 0. {@code minQuantity}가 null이면 전부 null.
+     *
+     * @param unitReward 1개당 리워드(원) — 모든 옵션에 같은 금액을 적는다
+     */
+    public static List<ContractUpdateRequest.Option> request(List<ProductVariant> variants, Integer minQuantity, Integer unitReward) {
         return variants.stream()
                 .map(variant -> new ContractUpdateRequest.Option(
-                        variant.getVariantId(), quantityFor(variants, variant, minQuantity)))
+                        variant.getVariantId(), quantityFor(variants, variant, minQuantity), unitReward))
                 .toList();
+    }
+
+    /** 「공구가의 N%」를 10원 단위로 — % 로 적혀 있던 픽스처를 1개당 금액으로 옮긴다. */
+    public static int unitReward(int groupBuyPrice, String percent) {
+        return (int) Math.round(groupBuyPrice * Double.parseDouble(percent) / 1000) * 10;
+    }
+
+    /** 1개당 금액으로 적은 계약 항목 — 모든 옵션에 같은 금액. */
+    public static ContractItem attach(ContractItem item, List<ProductVariant> variants, Integer minQuantity, Integer unitReward) {
+        item.replaceOptions(variants.stream()
+                .map(variant -> ContractItemOption.snapshotOf(variant, quantityFor(variants, variant, minQuantity), unitReward))
+                .toList());
+        return item;
     }
 
     /** 직접 적재하는 계약 항목에 옵션 행을 붙인다 — 같은 배분 규칙. */

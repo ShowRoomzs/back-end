@@ -169,6 +169,7 @@ public final class AdminTransactionDto {
     @Schema(name = "AdminClaimDispute", description = "소비자 이의 — 1:1 문의 원문 · 사진 · 접수 시각. 기각은 그 문의의 답변이다")
     public record Dispute(
             @Schema(description = "1:1 문의 ID — 문의 상세 링크", example = "4527") Long inquiryId,
+            @Schema(description = "문의번호 — 1:1 문의 관리와 같은 번호", example = "INQ-20261020-003") String inquiryNumber,
             String content,
             List<String> imageUrls,
             LocalDateTime createdAt,
@@ -285,7 +286,9 @@ public final class AdminTransactionDto {
         /** 「일시」 최신순 — 탭별 열(편입 · 마지막 실패 · 집행). */
         LATEST,
         /** 환불액 높은순 — 동률은 최신 id 먼저. */
-        AMOUNT_DESC
+        AMOUNT_DESC,
+        /** 환불 기한 가까운순 — 기한이 없는 건은 뒤, 끝난 환불은 맨 뒤(최근 처리 순). */
+        DUE_ASC
     }
 
     @Schema(name = "AdminRefundListItem", description = "06c 목록 한 행 — 시안 10열 + 액션 가능 여부. 다이얼로그 값은 상세 API")
@@ -334,14 +337,18 @@ public final class AdminTransactionDto {
             @Schema(description = "처리한 때 — 환불한 시각 · 거절한 시각. 끝나기 전 null", nullable = true) LocalDateTime processedAt,
             @Schema(description = "처리한 사람 — 「자동」 또는 운영자 이름. 끝나기 전 null", example = "자동", nullable = true) String processedByName,
             @Schema(description = "거절한 환불만", nullable = true) RefundRejection rejection,
-            @Schema(description = "마지막 운영자 메모 — 목록에서만 채운다", nullable = true) AdminRecordMemoDto.Memo lastMemo
+            @Schema(description = "마지막 운영자 메모 — 목록에서만 채운다", nullable = true) AdminRecordMemoDto.Memo lastMemo,
+            @Schema(description = "지연배상금 — 상세의 `delayCompensation` 과 같다. 기한 안이면 0", example = "37") long delayCompensation,
+            @Schema(description = "다음 자동 알림 날짜(KST) — 환불계좌를 기다리는 계좌 송금 건만(7일 간격 · 3번까지). 더 보내지 않거나 자동 알림이 없는 환불은 null",
+                    example = "2027-01-08", nullable = true) LocalDate nextNoticeDate
     ) {
         public RefundItem withMemo(AdminRecordMemoDto.Memo memo) {
             return memo == null ? this : new RefundItem(refundTaskId, refundNo, orderId, orderNumber, deliveryGroupId, subOrderNumber,
                     brandName, source, route, sourceLabel, sourceRef, origin, originLabel, reasonLabel, reasonDetail, paymentKind,
                     partial, paymentMethodLabel, paymentLabel, amount, status, statusLabel, statusNote, attempt, lastError, displayAt,
                     createdAt, executedAt, executable, voidable, manuallyCompletable, method, transferable, todoKind, todoKindLabel,
-                    dueAt, overdue, consumerName, processedAt, processedByName, rejection, memo);
+                    dueAt, overdue, consumerName, processedAt, processedByName, rejection, memo, delayCompensation,
+                    nextNoticeDate);
         }
     }
 
@@ -428,7 +435,9 @@ public final class AdminTransactionDto {
             @Schema(description = "기한 지남 — 완료 전이고 기한이 지났다") boolean overdue,
             @Schema(description = "지연배상금(AH-5) — 환불액 × 연 15% × 늦은 날수 ÷ 365(원 미만 올림). 기한 안이면 0. 완료 건은 완료일까지",
                     example = "37") long delayCompensation,
-            @Schema(description = "거절 사유 · 사람 · 때 — 거절한 환불만(68 계획 · AH-30 ④)", nullable = true) RefundRejection rejection
+            @Schema(description = "거절 사유 · 사람 · 때 — 거절한 환불만(68 계획 · AH-30 ④)", nullable = true) RefundRejection rejection,
+            @Schema(description = "다음 자동 알림 날짜(KST) — 환불계좌를 기다리는 계좌 송금 건만(7일 간격 · 3번까지). 그 밖은 null", example = "2027-01-08",
+                    nullable = true) LocalDate nextNoticeDate
     ) {
     }
 
@@ -450,6 +459,7 @@ public final class AdminTransactionDto {
             RefundTransferAccount suggestedAccount,
             @Schema(description = "이 환급 건으로 소비자가 쓴 1:1 문의(「환불 계좌 안내」) 최신 1건 — 「1:1 문의 #N 로 받은 계좌」", nullable = true,
                     example = "4527") Long linkedInquiryId,
+            @Schema(description = "그 문의의 번호", example = "INQ-20261020-003", nullable = true) String linkedInquiryNumber,
             @Schema(description = "송금 완료 기록 — 완료 뒤에만", nullable = true) RefundTransferRecord transferred,
             @Schema(description = "예금주가 주문한 소비자 실명과 같은가(68 계획 · AH-32 ③) — 저장 계좌 기준 · 계좌나 실명이 없으면 null",
                     nullable = true, example = "true") Boolean holderMatchesBuyer,

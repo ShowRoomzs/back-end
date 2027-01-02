@@ -105,7 +105,8 @@ public interface CreatorAuthControllerDocs {
             ),
             @ApiResponse(
                     responseCode = "403",
-                    description = "승인 대기",
+                    description = "승인 대기 — 요청에 `inviteCode` 를 실었으면 그 초대를 심사 중인 신청에 묶고 결과를 `inviteOutcome` 으로 함께 내린다"
+                            + "(APPLICATION_PENDING: 묶음 · 승인되면 수락된다 / CLOSED: 닫힌 링크). 초대를 처리하지 못했으면 키가 없다",
                     content = @Content(
                             mediaType = "application/json",
                             schema = @Schema(implementation = ErrorResponse.class),
@@ -113,6 +114,11 @@ public interface CreatorAuthControllerDocs {
                                     @ExampleObject(
                                             name = "승인 대기",
                                             value = "{\"code\": \"ACCOUNT_NOT_APPROVED\", \"message\": \"관리자 승인 대기 중인 계정입니다.\"}"
+                                    ),
+                                    @ExampleObject(
+                                            name = "승인 대기 — 초대 코드를 함께 보냄",
+                                            value = "{\"code\": \"ACCOUNT_NOT_APPROVED\", \"message\": \"관리자 승인 대기 중인 계정입니다.\", "
+                                                    + "\"inviteOutcome\": \"APPLICATION_PENDING\"}"
                                     )
                             }
                     )

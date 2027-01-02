@@ -54,7 +54,7 @@ class SellerOrderPreparationIntegrationTest extends SellerOrderTestSupport {
             "BASE_ADDRESS", "DETAIL_ADDRESS", "PRODUCT_SUMMARY");
     private static final List<String> ALL_HEADERS = List.of(
             "수량", "상품명", "주문번호", "하위주문번호", "받는 사람", "연락처", "우편번호",
-            "전체주소", "옵션", "배송 요청사항", "공구명", "주문일시", "결제금액",
+            "전체주소", "옵션", "배송 요청사항", "공구명", "주문 일시", "결제 금액",
             "주소", "상세주소", "상품정보");
     private static final List<String> BASIC_EIGHT = List.of(
             "ORDER_NUMBER", "RECIPIENT", "PHONE", "ZIP_CODE", "ADDRESS", "PRODUCT_NAME", "OPTION", "QUANTITY");

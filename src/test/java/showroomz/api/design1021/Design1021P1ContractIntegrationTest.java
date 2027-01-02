@@ -145,11 +145,11 @@ class Design1021P1ContractIntegrationTest extends AdminThreadTestSupport {
         terminate(c, requestId, false).andExpect(status().isBadRequest());
         terminate(c, requestId, true).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("TERMINATED"));
 
-        detail(c).andExpect(jsonPath("$.termination.reasonLabel").value("당사자 요청 — 공구 진행 불가"))
+        detail(c).andExpect(jsonPath("$.termination.reasonLabel").value("당사자 요청 · 공구 진행 불가"))
                 .andExpect(jsonPath("$.termination.requestReasonLabel").value("상품 품질 이슈"))
                 .andExpect(jsonPath("$.terminationRequest").value(nullValue()));
         sellerGet(c).andExpect(jsonPath("$.terminationRequest.status").value("HANDLED"))
-                .andExpect(jsonPath("$.closure.reasonLabel").value("당사자 요청 — 공구 진행 불가"))
+                .andExpect(jsonPath("$.closure.reasonLabel").value("당사자 요청 · 공구 진행 불가"))
                 .andExpect(jsonPath("$.permissions.canDuplicate").value(true))
                 .andExpect(jsonPath("$.fixedFee.obligationAlive").value(false));
         adminMessages(brandChannel).andExpect(jsonPath("$.content[0].card.cardType").value("CONTRACT_TERMINATED"));
@@ -249,6 +249,43 @@ class Design1021P1ContractIntegrationTest extends AdminThreadTestSupport {
         creatorGet(CREATOR_CONTRACTS + "/" + c.getId())
                 .andExpect(jsonPath("$.draftSubmissions[2].status").value("DEEMED_APPROVED"));
     }
+
+    @Test
+    @DisplayName("대화방 콘텐츠 초안 — 가리킨 메시지에 지금 상태가 붙는다 · 회신은 파트너센터만 · 다른 쌍의 메시지 번호를 적어 내도 그 대화방에는 안 보인다(12-26 요청 3-4)")
+    void threadMessageCarriesDraft() throws Exception {
+        Contract c = seed(ContractStatus.CONCLUSION_PENDING);
+        jdbc.update("UPDATE contract SET brand_pre_review = TRUE WHERE contract_id = ?", c.getId());
+        Long threadId = jdbc.queryForObject("SELECT t.thread_id FROM message_thread t JOIN connection c ON c.connection_id = t.connection_id "
+                + "WHERE c.type = 'PAIR' AND c.market_id = ? AND c.creator_id = ? AND t.thread_kind = 'CONNECTION'", Long.class,
+                brand.marketId(), creator.getId());
+        transactionTemplate.executeWithoutResult(tx -> threadEvents.publishPair(brand.marketId(), creator.getId(),
+                showroomz.domain.message.type.ThreadEventCode.CONTRACT_ARRIVED, c.getId(), c.getContractNumber(), "draft-base", c.getTitle()));
+        Long messageId = jdbc.queryForObject("SELECT MAX(message_id) FROM message WHERE thread_id = ?", Long.class, threadId);
+
+        long submissionId = json(creatorPost(c, "/draft-submissions", Map.of("title", "릴스 1차 초안", "threadMessageId", messageId))
+                .andExpect(status().isOk())).at("/draftSubmissions/0/submissionId").asLong();
+        String mine = "$.content[?(@.messageId == " + messageId + ")].draft";
+        threadMessages("seller", threadId, brandToken).andExpect(jsonPath(mine + ".submissionId").value((int) submissionId))
+                .andExpect(jsonPath(mine + ".status").value("PENDING")).andExpect(jsonPath(mine + ".respondable").value(true));
+        threadMessages("creator", threadId, creatorToken).andExpect(jsonPath(mine + ".respondable").value(false));
+
+        sellerPost(c, "/draft-submissions/" + submissionId + "/revision-request", Map.of("note", "장면 추가")).andExpect(status().isOk());
+        threadMessages("seller", threadId, brandToken).andExpect(jsonPath(mine + ".status").value("REVISION_REQUESTED"))
+                .andExpect(jsonPath(mine + ".decisionNote").value("장면 추가")).andExpect(jsonPath(mine + ".respondable").value(false));
+
+        // 계약의 브랜드가 이 대화방의 브랜드가 아니면 싣지 않는다
+        var other = fixture.createBrand("draft-other@showroomz.test", "다른브랜드");
+        jdbc.update("UPDATE contract SET market_id = ? WHERE contract_id = ?", other.marketId(), c.getId());
+        threadMessages("seller", threadId, brandToken).andExpect(jsonPath(mine + ".submissionId").isEmpty());
+    }
+
+    private ResultActions threadMessages(String side, Long threadId, String token) throws Exception {
+        return mockMvc.perform(get("/v1/" + side + "/threads/" + threadId + "/messages").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isOk());
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private showroomz.domain.message.service.ThreadEventPublisher threadEvents;
 
     // ------------------------------------------------------------------
 

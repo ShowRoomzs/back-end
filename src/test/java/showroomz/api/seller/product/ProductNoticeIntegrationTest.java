@@ -130,6 +130,21 @@ class ProductNoticeIntegrationTest extends SettlementTestSupport {
     }
 
     @Test
+    @DisplayName("칸 목록 — KC 인증 칸은 모든 양식에 실린다 · 어드민 카테고리에도 소분류 양식이 온다 · 공구에 묶이지 않은 상품은 지울 수 있다(12-26 요청 3-1 · 3-3 · 5-3)")
+    void formsAndAdminNotice() throws Exception {
+        for (JsonNode form : json(sellerGet(PRODUCTS + "/notice-forms").andExpect(status().isOk())).findParents("ruleFields")) {
+            assertThat(form.toString()).contains("KC"); // 기본 칸에 이미 있거나 소분류 규칙 칸으로
+        }
+        JsonNode admin = json(adminGet("/v1/common/categories/" + knitwear.getCategoryId()).andExpect(status().isOk()));
+        assertThat(admin.at("/notice").toString()).contains("CLOTHING");
+        assertThat(json(adminGet("/v1/common/categories/" + middle.getCategoryId())).path("notice").isObject()).isFalse();
+
+        long id = created(create(knitwear, null, notice(ProductNoticeType.CLOTHING, null)));
+        assertThat(productDetail(id).get("deletable").asBoolean()).isTrue();
+        assertThat(productDetail(cream.getProductId()).get("deletable").asBoolean()).isFalse();
+    }
+
+    @Test
     @DisplayName("아동복은 의류 양식에 KC 인증이 필수로 붙는다")
     void kcRule() throws Exception {
         create(kids, null, notice(ProductNoticeType.CLOTHING, null)).andExpect(status().isBadRequest())

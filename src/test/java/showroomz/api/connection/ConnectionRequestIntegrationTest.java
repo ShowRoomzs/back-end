@@ -147,14 +147,25 @@ class ConnectionRequestIntegrationTest extends IntegrationTestSupport {
         mockMvc.perform(get(SELLER + "/" + first).header(HttpHeaders.AUTHORIZATION, brandToken))
                 .andExpect(jsonPath("$.status").value("REJECTED"))
                 .andExpect(jsonPath("$.canRequestAgain").value(true));
+        // 쇼룸 검색 — 거절된 뒤에는 거절 시각, 다시 보내면 그 요청 id(12-26 요청 3-5)
+        searchCreator().andExpect(jsonPath("$.content[0].lastRejectedAt").isNotEmpty())
+                .andExpect(jsonPath("$.content[0].requestId").doesNotExist());
 
         long second = requestIdOf(create(Map.of("creatorId", creator.getId()))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
         assertThat(second).isNotEqualTo(first);
+        searchCreator().andExpect(jsonPath("$.content[0].requestId").value(second))
+                .andExpect(jsonPath("$.content[0].lastRejectedAt").doesNotExist());
         mockMvc.perform(get(SELLER).param("box", "PROCESSED").header(HttpHeaders.AUTHORIZATION, brandToken))
                 .andExpect(jsonPath("$.content[0].requestId").value(first))
                 .andExpect(jsonPath("$.content[0].status").value("REJECTED"));
         assertThat(pairStatus()).isEqualTo(ConnectionStatus.REQUESTED);
+    }
+
+    private org.springframework.test.web.servlet.ResultActions searchCreator() throws Exception {
+        return mockMvc.perform(get("/v1/seller/connections/creators").param("keyword", creator.getShowroomName())
+                .header(HttpHeaders.AUTHORIZATION, brandToken)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].creatorId").value(creator.getId()));
     }
 
     @Test

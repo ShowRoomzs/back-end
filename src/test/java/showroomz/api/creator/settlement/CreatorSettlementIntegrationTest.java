@@ -226,7 +226,11 @@ class CreatorSettlementIntegrationTest extends SettlementTestSupport {
     @DisplayName("C-06 사업자 확정 직후 — 세금계산서 카드 PENDING_INPUT · 공급받는자 = 공구 브랜드 · 품목 · 내 행 BLOCKED 「발행 필요」 · 문장 「발행 확인 후 + 3영업일」 · 요약 attentionCount 가산")
     void businessCardAfterConfirm() throws Exception {
         makeCreatorBusiness();
-        Settlement s = confirm(reviewing());
+        Settlement waiting = reviewing();
+        // 확인 기간에도 확정일이 아니라 발행 확인일부터 센다 — 날짜는 아직 모른다(2027-01-01 요청 4-2 7번)
+        String forecast = json(creatorGet(SETTLEMENTS + "/" + waiting.getId())).findValue("payoutForecast").toString();
+        assertThat(forecast).contains("TAX_INVOICE_VERIFIED").contains("발행 확인일 + 3영업일").contains("\"date\":null");
+        Settlement s = confirm(waiting);
 
         JsonNode detail = json(creatorGet(SETTLEMENTS + "/" + s.getId()).andExpect(status().isOk()));
         assertThat(detail.at("/taxInvoice/cardStatus").asText()).isEqualTo("PENDING_INPUT");

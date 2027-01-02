@@ -75,11 +75,11 @@ public class SellerOrderQueryService {
     /** 목록 — 행마다 항목·취소 요청이 필요하다. 페이지의 그룹 id 로 테이블당 IN 쿼리 1번씩 모아 조립한다. */
     public PageResponse<SellerOrderListItem> getOrders(String sellerEmail, OrderTab tab, OrderDateBasis dateBasis,
                                                        LocalDate from, LocalDate to, OrderSearchType searchType,
-                                                       String keyword, OrderSortType sort, boolean shipOverdue,
+                                                       String keyword, OrderSortType sort, boolean shipOverdue, boolean deliveryIssue,
                                                        PagingRequest pagingRequest) {
         SellerScope scope = accessGuard.resolve(sellerEmail);
         SellerOrderSearchCondition condition = buildCondition(scope.market().getId(), tab, dateBasis, from, to,
-                searchType, keyword, sort, shipOverdue, LocalDateTime.now());
+                searchType, keyword, sort, shipOverdue, deliveryIssue, LocalDateTime.now());
         // page 는 1 미만이면 첫 페이지로 보정하지만, size 는 보정하지 않는다 — 0 이하는 PageRequest 가 500 으로 터지고
         // 상한이 없으면 한 번에 마켓 전체를 끌어온다.
         int size = pagingRequest.getSize();
@@ -167,7 +167,9 @@ public class SellerOrderQueryService {
                 historyRepository.findByDeliveryGroupId(deliveryGroupId), LocalDateTime.now(),
                 orderProperties.getPurchaseConfirmDays(),
                 claimOverlays(List.of(group)).getOrDefault(deliveryGroupId, ClaimOverlay.NONE), lastTrackingEvent)
-                .withShipments(shipmentService.summary(group).shipments());
+                .withShipments(shipmentService.summary(group).shipments())
+                .withClaims(claimRepository.findVisibleByDeliveryGroupId(deliveryGroupId).stream()
+                        .map(SellerOrderDetailResponse.ClaimLine::of).toList());
     }
 
     // ------------------------------------------------------------------ 내부 · 공용
@@ -176,12 +178,13 @@ public class SellerOrderQueryService {
     SellerOrderSearchCondition buildCondition(Long marketId, OrderTab tab, OrderDateBasis dateBasis, LocalDate from,
                                               LocalDate to, OrderSearchType searchType, String keyword,
                                               OrderSortType sort, LocalDateTime now) {
-        return buildCondition(marketId, tab, dateBasis, from, to, searchType, keyword, sort, false, now);
+        return buildCondition(marketId, tab, dateBasis, from, to, searchType, keyword, sort, false, false, now);
     }
 
     SellerOrderSearchCondition buildCondition(Long marketId, OrderTab tab, OrderDateBasis dateBasis, LocalDate from,
                                               LocalDate to, OrderSearchType searchType, String keyword,
-                                              OrderSortType sort, boolean shipOverdue, LocalDateTime now) {
+                                              OrderSortType sort, boolean shipOverdue, boolean deliveryIssue,
+                                              LocalDateTime now) {
         OrderTab resolvedTab = tab == null ? OrderTab.ALL : tab;
         LocalDate resolvedTo = to != null ? to : KstDates.today(now);
         LocalDate resolvedFrom = from != null ? from : resolvedTo.minusDays(resolvedTab.getDefaultPeriodDays());
@@ -202,6 +205,7 @@ public class SellerOrderQueryService {
                 keyword,
                 sort == null ? resolvedTab.defaultSort() : sort,
                 shipOverdue,
+                deliveryIssue,
                 now);
     }
 
@@ -216,13 +220,18 @@ public class SellerOrderQueryService {
                 .stream()
                 .collect(Collectors.toMap(r -> r.getDeliveryGroup().getId(), Function.identity(), (a, b) -> a));
         Map<Long, ClaimOverlay> claimsByGroup = claimOverlays(rows.stream().map(SellerOrderRow::group).toList());
+        Map<Long, String> subOrderNumbers = new HashMap<>();
+        rows.forEach(row -> subOrderNumbers.put(row.group().getId(), row.group().getSubOrderNumber()));
+        var shipments = shipmentService.summaries(ids, subOrderNumbers);
         LocalDateTime now = LocalDateTime.now();
         int confirmDays = orderProperties.getPurchaseConfirmDays();
         return rows.stream()
                 .map(row -> assembler.toListItem(row.group(), row.orderNumber(), row.paidAt(), row.recipientName(),
                         row.groupBuyTitle(), itemsByGroup.getOrDefault(row.group().getId(), List.of()),
                         pendingByGroup.get(row.group().getId()), now, confirmDays,
-                        claimsByGroup.getOrDefault(row.group().getId(), ClaimOverlay.NONE)))
+                        claimsByGroup.getOrDefault(row.group().getId(), ClaimOverlay.NONE))
+                        .withShipments(shipments.getOrDefault(row.group().getId(),
+                                showroomz.domain.order.service.OrderShipmentService.Summary.EMPTY)))
                 .toList();
     }
 

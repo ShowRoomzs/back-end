@@ -183,7 +183,7 @@ final class MetricsTableAssembler {
     }
 
     private Content roi() {
-        return groupBuyTable("종료된 공구", List.of("거래액", "리워드", "고정 지급비", "ROI"), 5, current.endedGroupBuys().stream()
+        return groupBuyTable("종료된 공구", List.of("거래액", "리워드", "원고료(고정 지급)", "ROI"), 5, current.endedGroupBuys().stream()
                 .sorted(Comparator.comparing((GroupBuyLine g) -> nz(current.result(g).roi())).reversed()
                         .thenComparing(GroupBuyLine::id)).toList(), g -> {
             Result r = current.result(g);

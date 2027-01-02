@@ -48,7 +48,7 @@ public record SellerClaimDetailResponse(
             @Schema(nullable = true) String optionName,
             @Schema(example = "1") int quantity,
             showroomz.domain.order.type.ClaimStatus status,
-            @Schema(example = "검수 대기") String statusLabel
+            @Schema(example = "입고 확인 완료") String statusLabel
     ) {
     }
 

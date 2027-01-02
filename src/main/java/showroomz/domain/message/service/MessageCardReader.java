@@ -70,6 +70,7 @@ public class MessageCardReader {
     private final GroupBuyRepository groupBuyRepository;
     private final InquiryBrandCheckRepository inquiryBrandCheckRepository;
     private final OperatorBroadcastRepository operatorBroadcastRepository;
+    private final ThreadEventTargetReader eventTargetReader;
 
     /**
      * @param actionState 재발송 요청 카드만 — 결과 카드는 null
@@ -245,6 +246,7 @@ public class MessageCardReader {
                 : operatorBroadcastRepository.findAllById(broadcastIds).stream()
                         .collect(Collectors.toMap(OperatorBroadcast::getId, Function.identity()));
 
+        Map<Long, ThreadEventTargetReader.Target> eventTargets = eventTargetReader.read(cards);
         Map<Long, CardView> views = new HashMap<>();
         for (Message card : cards) {
             MessageCardType type = card.getCardType();
@@ -256,7 +258,7 @@ public class MessageCardReader {
             } else if (type == MessageCardType.CONNECTION_REQUEST_ACCEPTED) {
                 view = toConnectionRequestView(card, sendsByRequestId.get(card.getRefId()), contents, now);
             } else {
-                view = toView(card, resends.get(card.getRefId()));
+                view = toView(card, resends.get(card.getRefId()), eventTargets.get(card.getId()));
                 if (type == MessageCardType.CONTRACT_CLOSE_CONSENT_REQUEST && view.notice() != null
                         && view.notice().groupBuyId() != null) {
                     view = view.withGroupBuyState(groupBuyStates.get(view.notice().groupBuyId()));
@@ -320,7 +322,7 @@ public class MessageCardReader {
         return type.getTitle();
     }
 
-    private CardView toView(Message card, ContractResendRequest resend) {
+    private CardView toView(Message card, ContractResendRequest resend, ThreadEventTargetReader.Target eventTarget) {
         MessageCardPayload p = MessageCardPayload.parse(card.getCardPayload());
         MessageCardType type = card.getCardType();
         if (type == MessageCardType.THREAD_EVENT) {
@@ -330,6 +332,9 @@ public class MessageCardReader {
                     card.getEventCode() == null ? null : card.getEventCode().getEventNumber(), card.isActionable(),
                     card.getContent(), card.getRefType() == null ? null : card.getRefType().name(), card.getRefId(), null,
                     card.getActionableFor() == null ? null : card.getActionableFor().name(), null);
+            if (eventTarget != null) {
+                event = event.withTarget(eventTarget.name(), eventTarget.issueThreadId());
+            }
             return new CardView(type, event.text() == null ? type.getTitle() : event.text(),
                     card.isActionable() ? MessageCardTone.WARNING : MessageCardTone.NEUTRAL,
                     null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, event, null, null, null);

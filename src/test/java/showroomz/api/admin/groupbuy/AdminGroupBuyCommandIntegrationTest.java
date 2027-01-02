@@ -104,10 +104,10 @@ class AdminGroupBuyCommandIntegrationTest extends AdminGroupBuyTestSupport {
         assertThat(post.getReviewStatus()).isEqualTo(GroupBuyPostReviewStatus.REJECTED);
         assertThat(post.getRejectReasonCode()).isEqualTo("AD_EFFECT_ASSERTION");
         assertThat(history(groupBuy, GroupBuyEventType.OPEN_REJECTED).getDetail())
-                .isEqualTo("표시광고법 위반 문구 — 효과 단정");
+                .isEqualTo("표시광고법 위반 문구 · 효과 단정");
 
         adminDetail(groupBuy.getId())
-                .andExpect(jsonPath("$.post.rejection.label").value("표시광고법 위반 문구 — 효과 단정"))
+                .andExpect(jsonPath("$.post.rejection.label").value("표시광고법 위반 문구 · 효과 단정"))
                 .andExpect(jsonPath("$.post.rejection.axis").value("AD_LAW"))
                 .andExpect(jsonPath("$.post.rejection.rejectedByName").value(OPERATOR_NAME))
                 .andExpect(jsonPath("$.readiness.gates[1].state").value("REJECTED"));

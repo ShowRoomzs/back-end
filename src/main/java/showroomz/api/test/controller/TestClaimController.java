@@ -11,7 +11,7 @@ import showroomz.api.test.dto.TestClaimDto;
 import showroomz.api.test.service.TestClaimService;
 
 /**
- * 테스트 전용: 클레임 상태 강제 전이. 인증 불필요.
+ * 테스트 전용: 클레임 상태 강제 전이. 관리자(ADMIN) 로그인 필요.
  */
 @RestController
 @RequestMapping("/test/claims")

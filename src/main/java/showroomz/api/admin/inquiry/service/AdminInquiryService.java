@@ -58,6 +58,7 @@ public class AdminInquiryService {
     private final SellerRepository sellerRepository;
     private final showroomz.domain.order.repository.OrderRepository orderRepository;
     private final showroomz.domain.order.repository.OrderProductRepository orderProductRepository;
+    private final showroomz.domain.order.repository.OrderShipmentRepository orderShipmentRepository;
     private final showroomz.domain.order.repository.OrderClaimRepository claimRepository;
     private final showroomz.domain.member.user.repository.UserSanctionRepository sanctionRepository;
     private final showroomz.domain.order.repository.OrderRefundTaskRepository refundTaskRepository;
@@ -348,11 +349,7 @@ public class AdminInquiryService {
                 : orderRepository.findById(inquiry.getOrderId()).map(o -> new AdminInquiryDto.LinkedOrder(o.getId(),
                         o.getOrderNumber(), o.getTotalAmount(),
                         orderProductRepository.findByOrderIdsWithGroup(List.of(o.getId())).stream()
-                                .map(p -> new AdminInquiryDto.LinkedOrderLine(p.getId(),
-                                        p.getDeliveryGroup() == null ? null : p.getDeliveryGroup().getMarket().getId(),
-                                        p.getDeliveryGroup() == null ? null : p.getDeliveryGroup().getMarketName(),
-                                        p.getProductName(), p.getOptionName(), p.getQuantity(), p.getStatus().name(),
-                                        p.getDeliveryGroup() == null ? null : p.getDeliveryGroup().getShipDueAt()))
+                                .map(this::linkedOrderLine)
                                 .toList())).orElse(null);
         showroomz.domain.order.entity.OrderClaim claim = inquiry.getClaimId() != null
                 ? claimRepository.findById(inquiry.getClaimId()).orElse(null)
@@ -375,6 +372,21 @@ public class AdminInquiryService {
             return null;
         }
         return new AdminInquiryDto.Linked(order, linkedClaim, sanction, refund);
+    }
+
+    private AdminInquiryDto.LinkedOrderLine linkedOrderLine(showroomz.domain.order.entity.OrderProduct p) {
+        var group = p.getDeliveryGroup();
+        // 나눠 보낸 주문은 그 상품이 든 송장, 아니면 묶음의 송장
+        var shipment = p.getShipmentId() == null ? null : orderShipmentRepository.findById(p.getShipmentId()).orElse(null);
+        var carrier = shipment != null ? shipment.getCarrier() : group == null ? null : group.getCarrier();
+        return new AdminInquiryDto.LinkedOrderLine(p.getId(),
+                group == null ? null : group.getMarket().getId(), group == null ? null : group.getMarketName(),
+                p.getProductName(), p.getOptionName(), p.getQuantity(), p.getStatus().name(),
+                group == null ? null : group.getShipDueAt(),
+                carrier == null ? null : carrier.getLabel(),
+                shipment != null ? shipment.getTrackingNumber() : group == null ? null : group.getTrackingNumber(),
+                shipment != null ? shipment.getDeliveredAt() : group == null ? null : group.getDeliveredAt(),
+                group == null ? null : group.getConfirmedAt());
     }
 
     private String normalize(String keyword) {

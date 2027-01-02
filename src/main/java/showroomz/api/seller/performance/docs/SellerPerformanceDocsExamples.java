@@ -40,7 +40,7 @@ final class SellerPerformanceDocsExamples {
                   "status": "PAID", "statusLabel": "지급 완료", "statusTone": "SUCCESS",
                   "visitors": {"value": 5010, "state": "FINAL"}, "conversionRate": {"value": 5.8, "state": "FINAL"},
                   "confirmedSales": {"value": 5480000, "state": "FINAL"},
-                  "payout": {"value": 4712800, "state": "FINAL", "basis": "PG·리워드·리워드 부가세 차감 후 실지급 · 정산 관리 기준"},
+                  "payout": {"value": 4684304, "state": "FINAL", "basis": "PG·리워드·리워드 부가세 차감 후 실지급 · 정산 관리 기준"},
                   "confirmedQuantity": {"value": 274, "state": "FINAL"}, "confirmRate": {"value": 93.0, "state": "FINAL"},
                   "detailAvailable": true
                 }
@@ -60,7 +60,7 @@ final class SellerPerformanceDocsExamples {
               "avgRoas": {"value": 550, "state": "FINAL", "basis": "확정 거래액 ÷ 총 비용 1,669,000원"},
               "genderRatio": {"female": 80, "male": 20, "basis": "정산 2건 합산(지급 예정 1 · 지급 완료 1)"},
               "avgConfirmRate": {"value": 91.4, "state": "FINAL", "basis": "주문 536건 중 490건 확정"},
-              "avgRepurchaseRate": {"value": 29.0, "state": "FINAL", "basis": "구매확정 490명 중 재구매 142명"},
+              "avgRepurchaseRate": {"value": 29.0, "state": "FINAL", "basis": "구매 소비자 490명 중"},
               "statusCounts": {"AGGREGATING": 3, "REVIEWING": 0, "ADJUSTING": 1, "PAYOUT_SCHEDULED": 1, "PAID": 1}
             }
             """;
@@ -87,12 +87,12 @@ final class SellerPerformanceDocsExamples {
               "periodStart": "2026-07-18T10:00:00", "periodEnd": "2026-07-25T23:59:00",
               "status": "PAID", "statusLabel": "지급 완료", "statusTone": "SUCCESS", "aggregating": null,
               "contract": {"contractId": 70, "fixedFeeAmount": 400000, "fixedFeeTriggerLabel": "공구 게시물 등록 후",
-                "fixedFeeText": "고정 지급비 400,000원 · 지급 시점: 공구 게시물 등록 후 · 브랜드 직접 지급", "rewardRateLabel": "10%",
-                "reward": {"value": 548000, "state": "FINAL"}, "totalSpend": {"value": 948000, "state": "FINAL", "basis": "고정 지급비 + 리워드"},
+                "fixedFeeText": "원고료(고정 지급) 400,000원 · 지급 시점: 공구 게시물 등록 후 · 브랜드 직접 지급", "rewardRateLabel": "10%",
+                "reward": {"value": 548000, "state": "FINAL"}, "totalSpend": {"value": 948000, "state": "FINAL", "basis": "원고료(고정 지급) + 리워드"},
                 "periodDays": 8},
               "kpi": {
                 "confirmedSales": {"value": 5480000, "state": "FINAL", "basis": "구매확정 291건 기준"},
-                "payout": {"value": 4712800, "state": "FINAL", "basis": "PG·리워드·리워드 부가세 차감 후 실지급 · 정산 관리 기준"},
+                "payout": {"value": 4684304, "state": "FINAL", "basis": "PG·리워드·리워드 부가세 차감 후 실지급 · 정산 관리 기준"},
                 "conversionRate": {"value": 5.8, "state": "FINAL", "basis": "쇼룸 방문 5,010명 대비 구매확정"},
                 "confirmRate": {"value": 93.0, "state": "FINAL", "basis": "주문 313건 중 291건 확정"},
                 "confirmedQuantity": {"value": 274, "state": "FINAL", "basis": "주문 수량 326개"}, "orderedQuantity": 326,
@@ -131,10 +131,10 @@ final class SellerPerformanceDocsExamples {
                 "items": [{"contractItemId": 81, "productName": "수분 앰플 30ml", "confirmedQuantity": {"value": 220, "state": "FINAL"}, "unitCost": 7200, "subtotal": 1584000}],
                 "packagingCost": 219200, "shippingCost": 918000, "returnDisposalCost": 92000, "etcCost": 0,
                 "totalCost": {"value": 3088600, "state": "FINAL"},
-                "profit": {"value": 1224200, "state": "FINAL", "basis": "정산액 − 총 원가 − 고정 지급비"},
-                "profitRate": {"value": 22.3, "state": "FINAL", "basis": "확정 거래액 대비"}, "updatedAt": "2026-08-06T14:20:00"},
+                "profit": {"value": 1195704, "state": "FINAL", "basis": "정산액 − 총 원가 − 원고료(고정 지급)"},
+                "profitRate": {"value": 21.8, "state": "FINAL", "basis": "확정 거래액 대비"}, "updatedAt": "2026-08-06T14:20:00"},
               "settlement": {"settlementId": 26, "status": "PAID", "statusLabel": "지급 완료", "statusTone": "SUCCESS",
-                "payout": {"value": 4712800, "state": "FINAL"}, "reviewDueAt": "2026-07-31T23:59:59",
+                "payout": {"value": 4684304, "state": "FINAL"}, "reviewDueAt": "2026-07-31T23:59:59",
                 "payoutDueDate": "2026-08-05", "paidAt": "2026-08-05T10:00:00", "adjustment": null}
             }
             """;
@@ -148,7 +148,7 @@ final class SellerPerformanceDocsExamples {
               "aggregating": {"unclosedCount": 4, "openReturnCount": 3,
                 "unclosedStages": [{"stage": "RETURNING", "label": "반송 중", "count": 3}, {"stage": "SHIPPING", "label": "배송중", "count": 1}]},
               "contract": {"contractId": 74, "fixedFeeAmount": 300000, "fixedFeeTriggerLabel": "공구 게시물 등록 후",
-                "fixedFeeText": "고정 지급비 300,000원 · 지급 시점: 공구 게시물 등록 후 · 브랜드 직접 지급", "rewardRateLabel": "10%",
+                "fixedFeeText": "원고료(고정 지급) 300,000원 · 지급 시점: 공구 게시물 등록 후 · 브랜드 직접 지급", "rewardRateLabel": "10%",
                 "reward": {"value": 612000, "state": "PROJECTED", "basis": "상품별 리워드율 × 확정 수량"},
                 "totalSpend": {"value": null, "state": "PENDING_SETTLEMENT", "basis": "정산 후 확정"}, "periodDays": 7},
               "kpi": {
@@ -210,7 +210,7 @@ final class SellerPerformanceDocsExamples {
             """;
 
     static final String ERR_REPORT_COST_REQUIRED = """
-            {"code": "PERFORMANCE_REPORT_COST_REQUIRED", "message": "상품의 개당 원가를 모두 입력하면 원가 · 수익 쪽을 넣을 수 있어요."}
+            {"code": "PERFORMANCE_REPORT_COST_REQUIRED", "message": "상품의 개당 원가를 입력하면 원가 · 수익 쪽을 넣을 수 있어요."}
             """;
 
     static final String ERR_REPORT_FAILED = """

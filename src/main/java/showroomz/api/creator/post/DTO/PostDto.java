@@ -86,6 +86,10 @@ public class PostDto {
                 requiredMode = Schema.RequiredMode.REQUIRED, example = "PUBLISH")
         @NotNull(message = "저장 방식(action)은 필수입니다.")
         private PostSaveAction action;
+
+        @Schema(description = "사진 비율을 「원본」으로 골랐는가 — 저장만 하고 다시 열 때 그대로 돌려준다(비율 숫자는 지금처럼 첫 사진의 가로 · 세로로 계산한다). "
+                + "생략하면 작성은 false, 수정은 저장된 값 유지", example = "true", nullable = true)
+        private Boolean originalRatio;
     }
 
     @Schema(description = "이의 신청 요청 (§24-5) — 게시물당 1회")
@@ -179,6 +183,10 @@ public class PostDto {
         @Schema(description = "이의 신청 기한 — 노출 중지 상태에서만 값이 있다", nullable = true)
         @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss'Z'")
         private LocalDateTime appealDeadline;
+
+        @Schema(description = "노출이 중지된 시각 — 노출 중지 · 심사 중에서만 값이 있다(상세 `suspension.suspendedAt` 과 같다)", nullable = true)
+        @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss'Z'")
+        private LocalDateTime suspendedAt;
     }
 
     @Schema(description = "게시물 목록 응답 — 목록 + 상태 탭 건수를 한 번에 준다")
@@ -273,6 +281,8 @@ public class PostDto {
         private String content;
         @Schema(description = "게시물 비율(가로/세로) — 1.9100 ~ 0.8000", example = "0.8000")
         private BigDecimal aspectRatio;
+        @Schema(description = "사진 비율을 「원본」으로 골라 저장했는가", example = "true")
+        private boolean originalRatio;
         @Schema(description = "사진 목록 (순서대로)")
         private List<PostImageResponse> images;
         @Schema(description = "노출 수", example = "2840")

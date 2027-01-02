@@ -358,6 +358,8 @@ public class AdminPostQueryService {
                 .brandName(groupBuy.getMarket().getMarketName())
                 .status(groupBuy.getStatus())
                 .statusLabel(groupBuy.getStatus().getLabel())
+                .startAt(groupBuy.getStartAt())
+                .endAt(groupBuy.getEndAt())
                 .orderCount(groupBuySalesReader.readSales(groupBuy.getId())
                         .map(GroupBuySalesReader.GroupBuySales::orderCount).orElse(0))
                 .postTitle(post.getTitle())

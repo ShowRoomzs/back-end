@@ -86,6 +86,8 @@ class Delivery1229Stage8PostIntegrationTest extends ClaimTestSupport {
         assertThat(detail.get("kind").asText()).isEqualTo("GROUP_BUY");
         assertThat(detail.at("/groupBuy/orderCount").asInt()).isEqualTo(1);
         assertThat(detail.at("/groupBuy/postTitle").asText()).isEqualTo("글로우 크림 앵콜 공구 오픈");
+        assertThat(detail.at("/groupBuy/startAt").asText()).isNotBlank();
+        assertThat(detail.at("/groupBuy/endAt").asText()).isNotBlank();
         assertThat(detail.at("/groupBuy/products")).hasSize(2);
         assertThat(detail.at("/groupBuy/products/0/groupBuyPrice").asInt()).isEqualTo(CREAM_PRICE);
         assertThat(detail.at("/groupBuy/hidden").isNull()).isTrue();

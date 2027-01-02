@@ -144,7 +144,7 @@ final class CreatorGroupBuyDocsExamples {
                 {"productId": 102, "productName": "글로우 수분 크림 60ml", "groupBuyPrice": 32000, "myRewardRate": 12.5, "unitReward": 4000,
                   "options": [{"variantId": 311, "variantName": null, "salePrice": 32000}]}
               ],
-              "fixedFee": {"amount": 300000, "trigger": "POST_REGISTERED", "triggerLabel": "공구 게시물 등록 후", "displayText": "고정 지급비 300,000원 · 지급 시점: 공구 게시물 등록 후 · 브랜드 직접 지급"},
+              "fixedFee": {"amount": 300000, "trigger": "POST_REGISTERED", "triggerLabel": "공구 게시물 등록 후", "displayText": "원고료(고정 지급) 300,000원 · 지급 시점: 공구 게시물 등록 후 · 브랜드 직접 지급"},
             """;
 
     private static final String PAYOUT_OPEN = """
@@ -285,7 +285,7 @@ final class CreatorGroupBuyDocsExamples {
               "afterEnd": null,
               "permissions": {"canWritePost": true, "canEditPost": false, "canRespondExtension": false, "canRequestSuspension": false, "canCheckFulfillment": false, "canOpenPairThread": true},
               "history": [
-                {"eventType": "OPEN_REJECTED", "actorType": "ADMIN", "actorDisplayName": null, "detail": "표시광고법 위반 문구 — 효과 단정", "occurredAt": "2026-08-07T16:30:00"},
+                {"eventType": "OPEN_REJECTED", "actorType": "ADMIN", "actorDisplayName": null, "detail": "표시광고법 위반 문구 · 효과 단정", "occurredAt": "2026-08-07T16:30:00"},
                 {"eventType": "POST_SUBMITTED", "actorType": "CREATOR", "actorDisplayName": "민지의 쇼룸", "detail": null, "occurredAt": "2026-08-06T14:02:00"},
             """ + HISTORY_PREPARING_TAIL + NAV_LIST;
 
@@ -374,7 +374,7 @@ final class CreatorGroupBuyDocsExamples {
               "afterEnd": null,
               "permissions": {"canWritePost": false, "canEditPost": true, "canRespondExtension": false, "canRequestSuspension": false, "canCheckFulfillment": false, "canOpenPairThread": true},
               "history": [
-                {"eventType": "POST_HIDDEN", "actorType": "ADMIN", "actorDisplayName": null, "detail": "표시광고법 위반 문구 — 의료적 효능 표현", "occurredAt": "2026-08-16T15:20:00"},
+                {"eventType": "POST_HIDDEN", "actorType": "ADMIN", "actorDisplayName": null, "detail": "표시광고법 위반 문구 · 의료적 효능 표현", "occurredAt": "2026-08-16T15:20:00"},
             """ + HISTORY_LIVE_TAIL;
 
     static final String DETAIL_POST_HIDDEN = POST_HIDDEN_EDITED_BODY + NAV_LIST;

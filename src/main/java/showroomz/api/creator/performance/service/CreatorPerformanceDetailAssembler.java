@@ -82,7 +82,7 @@ public class CreatorPerformanceDetailAssembler {
         CreatorPerformanceDto.Money fixedMoney = new CreatorPerformanceDto.Money(RewardStage.CONFIRMED,
                 f.fixedFeeAmount(), null, "브랜드 직접 지급");
         CreatorPerformanceDto.Money totalMoney = new CreatorPerformanceDto.Money(stage, totalReward, null,
-                agreed ? "판매 리워드 + 고정 지급비 · 조정 합의 반영" : "판매 리워드 + 고정 지급비");
+                agreed ? "판매 리워드 + 원고료(고정 지급) · 조정 합의 반영" : "판매 리워드 + 원고료(고정 지급)");
 
         long buyers = f.buyers().size();
         long repeat = f.buyers().stream().filter(PerformanceFacts.Buyer::repeatWithCreator).count();
@@ -92,9 +92,9 @@ public class CreatorPerformanceDetailAssembler {
 
         CreatorPerformanceDto.DetailKpi kpi = new CreatorPerformanceDto.DetailKpi(totalMoney,
                 new CreatorPerformanceDto.AmountFigure(o.confirmedSalesAmount(),
-                        "구매확정 %s건 기준".formatted(num(o.confirmedCount())), estimated),
+                        "구매확정 %s건".formatted(num(o.confirmedCount())), estimated),
                 new CreatorPerformanceDto.RateFigure(Percent.oneDecimal(o.confirmedCount(), t.visitorCount()),
-                        "쇼룸 방문 %s명 대비 구매확정".formatted(num(t.visitorCount())), estimated),
+                        "쇼룸 방문 %s명 대비".formatted(num(t.visitorCount())), estimated),
                 new CreatorPerformanceDto.RateFigure(Percent.oneDecimal(repeat, buyers),
                         "구매 소비자 %s명 중 %s명".formatted(num(buyers), num(repeat)), estimated),
                 new CreatorPerformanceDto.FollowerDelta(f.followers().delta(), f.followers().countAtEnd()),
@@ -194,11 +194,11 @@ public class CreatorPerformanceDetailAssembler {
             PerformanceFacts.ProductLine p = f.products().get(i);
             PerformanceDetailFacts.ProductInfo info = d.products().get(i);
             rows.add(new CreatorPerformanceDto.ProductRow(p.productId(), p.productName(), p.detailViewCount(),
-                    p.orderCount(), p.confirmedQuantity(), p.confirmedAmount(), p.rewardRate(), p.rewardAmount(),
+                    p.orderCount(), p.confirmedQuantity(), p.confirmedAmount(), p.rewardRate(), p.unitReward(), p.rewardAmount(),
                     info.regularPrice(), info.groupBuyPrice(), info.discountRate(),
                     Percent.oneDecimal(p.confirmedQuantity(), allQuantity),
                     info.options().stream().map(o -> new CreatorPerformanceDto.OptionRow(o.variantId(), o.name(),
-                            o.extraPrice(), o.orderCount(), o.confirmedQuantity(), o.confirmedAmount(), o.rewardAmount(),
+                            o.extraPrice(), o.unitReward(), o.orderCount(), o.confirmedQuantity(), o.confirmedAmount(), o.rewardAmount(),
                             Percent.oneDecimal(o.confirmedQuantity(), p.confirmedQuantity()))).toList()));
         }
         return new CreatorPerformanceDto.Sales(estimated, rows, f.orders().contractRewardAmount(), agreedDelta,
@@ -257,7 +257,8 @@ public class CreatorPerformanceDetailAssembler {
                 s == null ? null : s.getId(),
                 s == null ? null : s.getStatus().toPartyStatus().getLabel(),
                 adjustment == null ? null : adjustment.threadId(),
-                status == CreatorPerformanceStatus.ADJUSTING && adjustment != null ? adjustment.deadlineAt() : null);
+                status == CreatorPerformanceStatus.ADJUSTING && adjustment != null ? adjustment.deadlineAt() : null,
+                adjustment == null ? null : adjustment.openedAt());
     }
 
     /** 내 몫의 지급 완료 시각 — 정산 관리 화면과 같은 기준(인플루언서 지급 행이 PAID). */

@@ -208,7 +208,7 @@ class SellerGroupBuyQueryIntegrationTest extends GroupBuyTestSupport {
                 .andExpect(jsonPath("$.items[0].expectedUnitReward").value(3_264))
                 .andExpect(jsonPath("$.items[0].minQuantity").value(300))
                 .andExpect(jsonPath("$.fixedFee.displayText")
-                        .value("고정 지급비 300,000원 · 지급 시점: 공구 게시물 등록 후 · 브랜드 직접 지급"))
+                        .value("원고료(고정 지급) 300,000원 · 지급 시점: 공구 게시물 등록 후 · 브랜드 직접 지급"))
                 .andExpect(jsonPath("$.fixedFee.paidAt").doesNotExist())
                 .andExpect(jsonPath("$.contentDuty.story").value(3))
                 .andExpect(jsonPath("$.readiness.gates[*].key")

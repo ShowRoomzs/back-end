@@ -42,6 +42,9 @@ import java.util.List;
 @Builder
 public class Contract extends BaseTimeEntity {
 
+    /** 게시 유지 기간(표준 조항 v1.9 제8조) — 계약마다 고르지 않는다. */
+    public static final int POST_RETENTION_DAYS = 30;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "contract_id")
@@ -100,6 +103,7 @@ public class Contract extends BaseTimeEntity {
     @Column(name = "content_story_count")
     private Integer contentStoryCount;
 
+    /** 게시 완료 기한 = 공구 종료일(한국 날짜) — 따로 받지 않고 기간과 함께 정한다(71 계획 3-5). 그 전에 서명한 계약은 적힌 날짜 그대로다. */
     @Column(name = "content_due_date")
     private LocalDate contentDueDate;
 
@@ -123,7 +127,7 @@ public class Contract extends BaseTimeEntity {
     @Column(name = "secondary_use_scope", length = 200)
     private String secondaryUseScope;
 
-    /** 게시 유지 기간(일) — 30 · 60 · 90(제8조③ · 생성규격 v1.4 ⓖ). 배포 전 계약은 null(61 수정계획 D14 — 기본값으로 채우지 않는다). */
+    /** 게시 유지 기간(일) — 늘 30이다(표준 조항 v1.9 제8조 · 71 계획 3-5). 그 전에 서명한 계약은 60 · 90이거나 null 일 수 있다. */
     @Column(name = "post_retention_days")
     private Integer postRetentionDays;
 
@@ -326,25 +330,24 @@ public class Contract extends BaseTimeEntity {
         this.sourceContractId = sourceContractId;
     }
 
-    /** 임시저장 — 부분 저장을 허용하고 형식 위반만 막는다(설계서 0-3). */
+    /** 임시저장 — 부분 저장을 허용하고 형식 위반만 막는다(설계서 0-3). 원고료가 0원이면 지급 시점은 버린다(71 계획 3-5). */
     public void updateTerms(String title,
                             LocalDateTime groupBuyStartAt, LocalDateTime groupBuyEndAt,
                             Integer fixedFeeAmount, FixedFeeTrigger fixedFeeTrigger,
                             LocalDateTime fixedFeeNoticeAgreedAt,
                             Integer contentFeedCount, Integer contentReelsCount, Integer contentStoryCount,
-                            LocalDate contentDueDate,
                             Boolean secondaryUseAllowed, SecondaryUsePeriodType secondaryUsePeriodType,
                             Integer secondaryUseMonths, Boolean brandPreReview, String note) {
         this.title = title;
         this.groupBuyStartAt = groupBuyStartAt;
         this.groupBuyEndAt = endOfMinute(groupBuyEndAt);
         this.fixedFeeAmount = fixedFeeAmount;
-        this.fixedFeeTrigger = fixedFeeTrigger;
+        this.fixedFeeTrigger = fixedFeeAmount != null && fixedFeeAmount == 0 ? null : fixedFeeTrigger;
         this.fixedFeeNoticeAgreedAt = fixedFeeNoticeAgreedAt;
         this.contentFeedCount = contentFeedCount;
         this.contentReelsCount = contentReelsCount;
         this.contentStoryCount = contentStoryCount;
-        this.contentDueDate = contentDueDate;
+        this.contentDueDate = groupBuyEndAt == null ? null : KstDates.toKstDate(groupBuyEndAt);
         this.secondaryUseAllowed = secondaryUseAllowed;
         this.secondaryUsePeriodType = secondaryUsePeriodType;
         this.secondaryUseMonths = secondaryUseMonths;
@@ -364,12 +367,12 @@ public class Contract extends BaseTimeEntity {
     }
 
     /**
-     * 계약서 v1.4 · v1.5 새 칸(제8조③ 게시 유지 · 제12조 샘플 · 제9조 범위). 임시저장이라 비워 둘 수 있다.
+     * 계약서 새 칸(제12조 샘플 · 제9조 범위). 임시저장이라 비워 둘 수 있다. 게시 유지 기간은 받지 않고 30일로 적는다.
      * 샘플 「제공 안 함」이면 구성 · 비용을, 2차 활용 불허면 범위를 지운다 — 계약서가 「—」로 찍는 값이라 남겨 둘 이유가 없다.
      */
-    public void updateAgreementTerms(Integer postRetentionDays, Boolean sampleProvided, String sampleComposition,
+    public void updateAgreementTerms(Boolean sampleProvided, String sampleComposition,
                                      Integer sampleFee, String secondaryUseScope) {
-        this.postRetentionDays = postRetentionDays;
+        this.postRetentionDays = POST_RETENTION_DAYS;
         this.sampleProvided = sampleProvided;
         this.sampleComposition = Boolean.FALSE.equals(sampleProvided) ? null : sampleComposition;
         this.sampleFee = Boolean.TRUE.equals(sampleProvided) ? sampleFee : null;
@@ -423,6 +426,11 @@ public class Contract extends BaseTimeEntity {
     /** 취소 결과 카드를 붙인 채널 — 요청자에서 서버가 유도한 값이다. 운영자가 고르지 않는다(36 설계 6절). */
     public void recordCancelRequestThread(Long threadId) {
         this.cancelRequestThreadId = threadId;
+    }
+
+    /** 1개당 금액으로 적은 계약(조항 1.9부터)인가 — %로 서명한 계약은 서명한 조건 그대로 읽는다. */
+    public boolean isUnitRewardContract() {
+        return !items.isEmpty() && items.stream().allMatch(item -> item.getRewardRate() == null);
     }
 
     public boolean hasFixedFee() {

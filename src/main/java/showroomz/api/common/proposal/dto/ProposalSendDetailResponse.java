@@ -29,6 +29,7 @@ public record ProposalSendDetailResponse(
         @Schema(description = "붙은 연결 요청(연결 요청으로 보낸 건)", nullable = true) Long connectionRequestId,
         @Schema(description = "연결 요청 첨부(연결 요청으로 보낸 건만) — 받기는 …/connection-requests/attachments/{id}/download")
         List<ConnectionRequestAttachmentItem> attachments,
+        @Schema(description = "인사말 — 보낼 때 적은 글. 적지 않았으면 null", example = "안녕하세요, 퓨어랩입니다.", nullable = true) String message,
         @Schema(description = "지금 내용의 사본 번호 — 수락할 때 그대로 보낸다", example = "512") Long snapshotId,
         @Schema(description = "보낸 뒤 브랜드가 내용을 고친 때 — 없으면 null", nullable = true) LocalDateTime contentModifiedAt,
         @Schema(description = "제안서 내용 — 기다리는 동안 브랜드가 고치면 고친 내용, 답한 뒤에는 답한 때 내용. contact 는 담당자 이름 · 이메일 · (보여 주기를 켠 때) 전화 — 스튜디오 판에서 탈퇴한 브랜드면 null") ProposalSnapshotContent content,

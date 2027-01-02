@@ -262,8 +262,8 @@ class AdminContractLifecycleIntegrationTest extends AdminContractTestSupport {
     private ContractUpdateRequest form(long version, int secondaryUseMonths) {
         LocalDateTime startAt = LocalDateTime.now().plusDays(10).withNano(0);
         return new ContractUpdateRequest(version, creator.getId(), "가을 앰플 신제품 공구", startAt, startAt.plusDays(9),
-                0, FixedFeeTrigger.POST_REGISTERED, false, 1, 1, 0, startAt.plusDays(12).toLocalDate(),
-                true, SecondaryUsePeriodType.FIXED, secondaryUseMonths, false, null, 30, false, null, null, null, null,
-                List.of(new ContractUpdateRequest.Item(null, serum.getProductId(), 28_000, new BigDecimal("15.0"), options(serum, 300))), null);
+                0, null, false, 1, 1, 0,
+                true, SecondaryUsePeriodType.FIXED, secondaryUseMonths, false, null, false, null, null, null, null,
+                List.of(new ContractUpdateRequest.Item(null, serum.getProductId(), 28_000, options(serum, 300, 4_200))), null);
     }
 }

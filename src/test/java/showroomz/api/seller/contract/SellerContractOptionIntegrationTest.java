@@ -39,9 +39,9 @@ class SellerContractOptionIntegrationTest extends SellerContractTestSupport {
         long contractId = createDraft();
 
         saveOk(contractId, validForm(0L).items(new ContractUpdateRequest.Item(
-                null, serum.getProductId(), 22_000, new BigDecimal("15.0"),
-                List.of(new ContractUpdateRequest.Option(single.getVariantId(), 200),
-                        new ContractUpdateRequest.Option(set.getVariantId(), 100)))));
+                null, serum.getProductId(), 22_000,
+                List.of(new ContractUpdateRequest.Option(single.getVariantId(), 200, 3_300),
+                        new ContractUpdateRequest.Option(set.getVariantId(), 100, 3_300)))));
 
         detail(contractId)
                 // 상품 단위 최소 물량은 옵션 합계다 — 따로 저장하지 않는다.
@@ -67,8 +67,8 @@ class SellerContractOptionIntegrationTest extends SellerContractTestSupport {
         long contractId = createDraft();
 
         saveOk(contractId, validForm(0L).items(new ContractUpdateRequest.Item(
-                null, serum.getProductId(), 22_000, new BigDecimal("15.0"),
-                List.of(new ContractUpdateRequest.Option(single.getVariantId(), 200)))));
+                null, serum.getProductId(), 22_000,
+                List.of(new ContractUpdateRequest.Option(single.getVariantId(), 200, 3_300)))));
 
         detail(contractId)
                 .andExpect(jsonPath("$.items[0].minQuantity").doesNotExist())
@@ -83,8 +83,8 @@ class SellerContractOptionIntegrationTest extends SellerContractTestSupport {
         long contractId = createDraft();
 
         saveOk(contractId, validForm(0L).items(new ContractUpdateRequest.Item(
-                null, serum.getProductId(), null, null,
-                List.of(new ContractUpdateRequest.Option(set.getVariantId(), 100)))));
+                null, serum.getProductId(), null,
+                List.of(new ContractUpdateRequest.Option(set.getVariantId(), 100, 3_300)))));
 
         detail(contractId)
                 .andExpect(jsonPath("$.items[0].options[1].optionExtraPrice").value(28_000))
@@ -99,22 +99,22 @@ class SellerContractOptionIntegrationTest extends SellerContractTestSupport {
         long contractId = createDraft();
 
         save(contractId, validForm(0L).items(new ContractUpdateRequest.Item(
-                null, serum.getProductId(), 22_000, new BigDecimal("15.0"),
-                List.of(new ContractUpdateRequest.Option(creamVariant.getVariantId(), 200)))))
+                null, serum.getProductId(), 22_000,
+                List.of(new ContractUpdateRequest.Option(creamVariant.getVariantId(), 200, 3_300)))))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("CONTRACT_ITEM_OPTION_NOT_OF_PRODUCT"));
 
         save(contractId, validForm(0L).items(new ContractUpdateRequest.Item(
-                null, serum.getProductId(), 22_000, new BigDecimal("15.0"),
-                List.of(new ContractUpdateRequest.Option(serumVariant.getVariantId(), 200),
-                        new ContractUpdateRequest.Option(serumVariant.getVariantId(), 100)))))
+                null, serum.getProductId(), 22_000,
+                List.of(new ContractUpdateRequest.Option(serumVariant.getVariantId(), 200, 3_300),
+                        new ContractUpdateRequest.Option(serumVariant.getVariantId(), 100, 3_300)))))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("CONTRACT_ITEM_OPTION_DUPLICATED"));
 
         // 미선택 행에 옵션을 실어도 400 — 어느 상품의 옵션인지 판정할 수 없다.
         save(contractId, validForm(0L).items(new ContractUpdateRequest.Item(
-                null, null, null, null,
-                List.of(new ContractUpdateRequest.Option(serumVariant.getVariantId(), 200)))))
+                null, null, null,
+                List.of(new ContractUpdateRequest.Option(serumVariant.getVariantId(), 200, 3_300)))))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("CONTRACT_ITEM_OPTION_NOT_OF_PRODUCT"));
     }
@@ -172,9 +172,9 @@ class SellerContractOptionIntegrationTest extends SellerContractTestSupport {
         // 서버는 수량을 새 옵션에 임의로 배분하지 않는다 — 브랜드가 다시 저장한다.
         ProductVariant single = variantsOf(serum).get(0);
         saveOk(contractId, validForm(currentVersion(contractId)).items(new ContractUpdateRequest.Item(
-                null, serum.getProductId(), 28_000, new BigDecimal("15.0"),
-                List.of(new ContractUpdateRequest.Option(single.getVariantId(), 200),
-                        new ContractUpdateRequest.Option(set.getVariantId(), 100)))));
+                null, serum.getProductId(), 28_000,
+                List.of(new ContractUpdateRequest.Option(single.getVariantId(), 200, 3_300),
+                        new ContractUpdateRequest.Option(set.getVariantId(), 100, 3_300)))));
 
         validate(contractId)
                 .andExpect(jsonPath("$.canSubmit").value(true))
@@ -189,9 +189,9 @@ class SellerContractOptionIntegrationTest extends SellerContractTestSupport {
         long contractId = createDraft();
 
         saveOk(contractId, validForm(0L).items(new ContractUpdateRequest.Item(
-                null, serum.getProductId(), 20_000, new BigDecimal("15.0"),
-                List.of(new ContractUpdateRequest.Option(single.getVariantId(), 200),
-                        new ContractUpdateRequest.Option(sample.getVariantId(), 50)))));
+                null, serum.getProductId(), 20_000,
+                List.of(new ContractUpdateRequest.Option(single.getVariantId(), 200, 3_300),
+                        new ContractUpdateRequest.Option(sample.getVariantId(), 50, 3_300)))));
 
         // 20,000 + (5,000 − 32,000) = −7,000
         detail(contractId).andExpect(jsonPath("$.items[0].options[1].salePrice").value(-7_000));
@@ -209,9 +209,9 @@ class SellerContractOptionIntegrationTest extends SellerContractTestSupport {
         ProductVariant single = variantsOf(serum).get(0);
         long contractId = createDraft();
         saveOk(contractId, validForm(0L).items(new ContractUpdateRequest.Item(
-                null, serum.getProductId(), 22_000, new BigDecimal("15.0"),
-                List.of(new ContractUpdateRequest.Option(single.getVariantId(), 200),
-                        new ContractUpdateRequest.Option(set.getVariantId(), 100)))));
+                null, serum.getProductId(), 22_000,
+                List.of(new ContractUpdateRequest.Option(single.getVariantId(), 200, 3_300),
+                        new ContractUpdateRequest.Option(set.getVariantId(), 100, 3_300)))));
 
         changeVariantRegularPrice(set, 64_000);
 

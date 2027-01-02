@@ -218,7 +218,7 @@ class SellerHomeDetailIntegrationTest extends SettlementTestSupport {
             LocalDateTime startAt = now.plusDays(startInDays);
             Contract contract = Contract.createDraft(brand.market(), creator, null);
             contract.updateTerms(title, startAt, startAt.plusDays(7), 300_000, FixedFeeTrigger.POST_REGISTERED, now,
-                    1, 1, 3, startAt.toLocalDate().plusDays(10), true, SecondaryUsePeriodType.FIXED, 12, false, null);
+                    1, 1, 3, true, SecondaryUsePeriodType.FIXED, 12, false, null);
             List<ContractItem> items = new ArrayList<>();
             items.add(item(cream, 27_200, "12.0", 300));
             contract.replaceItems(items);

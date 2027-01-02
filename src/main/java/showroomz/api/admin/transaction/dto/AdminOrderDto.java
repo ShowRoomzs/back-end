@@ -235,6 +235,7 @@ public final class AdminOrderDto {
     @Schema(name = "AdminOrderInquiry")
     public record Inquiry(
             @Schema(example = "4518") Long inquiryId,
+            @Schema(description = "문의번호 — 1:1 문의 관리와 같은 번호", example = "INQ-20261020-003") String inquiryNumber,
             @Schema(example = "배송") String typeLabel,
             LocalDateTime createdAt,
             @Schema(description = "답변 등록 여부") boolean answered,

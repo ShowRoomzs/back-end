@@ -377,7 +377,7 @@ public enum ErrorCode {
     CONTRACT_PRODUCT_NOT_OWNED(HttpStatus.BAD_REQUEST, "CONTRACT_PRODUCT_NOT_OWNED", "해당 브랜드의 상품이 아닙니다."),
     CONTRACT_ITEM_OPTION_NOT_OF_PRODUCT(HttpStatus.BAD_REQUEST, "CONTRACT_ITEM_OPTION_NOT_OF_PRODUCT", "선택한 상품의 옵션이 아닙니다."),
     CONTRACT_ITEM_OPTION_DUPLICATED(HttpStatus.BAD_REQUEST, "CONTRACT_ITEM_OPTION_DUPLICATED", "같은 옵션이 두 번 입력되었습니다."),
-    CONTRACT_FIXED_FEE_NOTICE_REQUIRED(HttpStatus.BAD_REQUEST, "CONTRACT_FIXED_FEE_NOTICE_REQUIRED", "고정 지급비 지급 조건 확인이 필요합니다."),
+    CONTRACT_FIXED_FEE_NOTICE_REQUIRED(HttpStatus.BAD_REQUEST, "CONTRACT_FIXED_FEE_NOTICE_REQUIRED", "원고료(고정 지급) 지급 조건 확인이 필요합니다."),
     CONTRACT_GROUP_BUY_ALREADY_CREATED(HttpStatus.CONFLICT, "CONTRACT_GROUP_BUY_ALREADY_CREATED", "이미 공구가 생성된 계약입니다."),
     CONTRACT_DOCUMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "CONTRACT_DOCUMENT_NOT_FOUND", "체결 문서가 아직 등록되지 않았습니다."),
     /* 하드 검증 H1~H8 실패. 응답 바디에 위반 항목 목록(hardViolations)이 함께 실린다(설계서 2-2·2-4). */
@@ -480,8 +480,8 @@ public enum ErrorCode {
     ORDER_SEARCH_RANGE_INVALID(HttpStatus.BAD_REQUEST, "INVALID_INPUT", "조회 시작일은 종료일보다 늦을 수 없습니다."),
     ORDER_PAGE_SIZE_INVALID(HttpStatus.BAD_REQUEST, "INVALID_INPUT", "페이지 크기는 1~100 사이로 입력해 주세요."),
     ORDER_STATE_CHANGED(HttpStatus.CONFLICT, "ORDER_STATE_CHANGED", "주문 상태가 변경되었습니다. 새로고침 후 다시 확인해 주세요."),
-    INVOICE_DUPLICATE(HttpStatus.CONFLICT, "INVOICE_DUPLICATE", "이미 다른 주문에 등록된 송장번호입니다."),
-    INVOICE_FORMAT_INVALID(HttpStatus.BAD_REQUEST, "INVOICE_FORMAT_INVALID", "송장번호 형식이 올바르지 않습니다. 다시 확인해 주세요."),
+    INVOICE_DUPLICATE(HttpStatus.CONFLICT, "INVOICE_DUPLICATE", "이미 등록된 송장번호예요. 다른 주문에 같은 번호가 등록돼 있어요. 번호를 다시 확인해 주세요."),
+    INVOICE_FORMAT_INVALID(HttpStatus.BAD_REQUEST, "INVOICE_FORMAT_INVALID", "송장번호 형식이 올바르지 않아요. 다시 확인해 주세요."),
     CANCEL_REQUEST_ALREADY_DECIDED(HttpStatus.CONFLICT, "CANCEL_REQUEST_ALREADY_DECIDED", "이미 처리된 취소 요청입니다."),
     CANCEL_REQUEST_PENDING_EXISTS(HttpStatus.CONFLICT, "CANCEL_REQUEST_PENDING_EXISTS", "검토 중인 취소 요청이 있습니다. 요청을 먼저 처리해 주세요."),
     CANCEL_REQUEST_NOT_OVERDUE(HttpStatus.CONFLICT, "CANCEL_REQUEST_NOT_OVERDUE", "브랜드 응답 기한이 지나지 않은 취소 요청입니다. 기한이 지난 뒤 운영자가 취소할 수 있습니다."),
@@ -583,9 +583,9 @@ public enum ErrorCode {
     // 파트너 성과 원가(48 파트너 성과 설계서 8절)
     /** 집계 중(정산 전) 원가 저장 — 확정 수량이 바뀌면 소계도 달라진다(D2). */
     PERFORMANCE_COST_LOCKED(HttpStatus.CONFLICT, "PERFORMANCE_COST_LOCKED", "집계가 끝나면 원가를 입력할 수 있습니다."),
-    /** 성과 보고서(63 설계서 6절) — 정산 완료 공구만 · 「원가 · 수익 포함」은 개당 원가를 모두 입력했을 때만. */
+    /** 성과 보고서(63 설계서 6절) — 정산 완료 공구만 · 「원가 · 수익 포함」은 개당 원가를 입력한 상품이 있을 때만. */
     PERFORMANCE_REPORT_NOT_READY(HttpStatus.CONFLICT, "PERFORMANCE_REPORT_NOT_READY", "정산이 완료되면 성과 보고서를 받을 수 있어요."),
-    PERFORMANCE_REPORT_COST_REQUIRED(HttpStatus.CONFLICT, "PERFORMANCE_REPORT_COST_REQUIRED", "상품의 개당 원가를 모두 입력하면 원가 · 수익 쪽을 넣을 수 있어요."),
+    PERFORMANCE_REPORT_COST_REQUIRED(HttpStatus.CONFLICT, "PERFORMANCE_REPORT_COST_REQUIRED", "상품의 개당 원가를 입력하면 원가 · 수익 쪽을 넣을 수 있어요."),
     PERFORMANCE_REPORT_GENERATION_FAILED(HttpStatus.SERVICE_UNAVAILABLE, "PERFORMANCE_REPORT_GENERATION_FAILED", "성과 보고서를 만들지 못했어요. 잠시 뒤 다시 받아 주세요."),
     PERFORMANCE_COST_ITEM_MISMATCH(HttpStatus.BAD_REQUEST, "PERFORMANCE_COST_ITEM_MISMATCH", "계약 상품 목록과 원가 항목이 일치하지 않습니다."),
 

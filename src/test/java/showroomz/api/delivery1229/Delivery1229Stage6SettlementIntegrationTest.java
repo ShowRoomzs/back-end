@@ -54,10 +54,10 @@ class Delivery1229Stage6SettlementIntegrationTest extends SettlementTestSupport 
         operatorRefund(group, "POST_CONFIRM_DEFECT", 27_200);
 
         SettlementTaxDocument credit = document(s, TaxDocumentType.BRAND_TAX_INVOICE_CREDIT);
-        // 돌려준 결제 수수료 27,200 × 3% = 816 → 공급가액 741 · 세액 75
-        assertThat(credit.getTotalAmount()).isEqualTo(-816);
-        assertThat(credit.getSupplyAmount()).isEqualTo(-741);
-        assertThat(credit.getVatAmount()).isEqualTo(-75);
+        // 돌려준 결제 수수료 27,200 × 3.52% = 957 → 공급가액 870 · 세액 87
+        assertThat(credit.getTotalAmount()).isEqualTo(-957);
+        assertThat(credit.getSupplyAmount()).isEqualTo(-870);
+        assertThat(credit.getVatAmount()).isEqualTo(-87);
         assertThat(credit.getStatus()).isEqualTo(TaxDocumentStatus.PENDING_ISSUE);
         assertThat(credit.getDueDate()).isEqualTo(YearMonth.now().plusMonths(1).atDay(10));
         assertThat(credit.getCounterpartyName()).isEqualTo(fee.getCounterpartyName());
@@ -65,7 +65,7 @@ class Delivery1229Stage6SettlementIntegrationTest extends SettlementTestSupport 
         JsonNode row = json(adminGet(TODO).andExpect(status().isOk())).at("/content/0");
         assertThat(row.get("kind").asText()).isEqualTo("CREDIT_INVOICE_ISSUE");
         assertThat(row.get("kindLabel").asText()).isEqualTo("수정세금계산서 등록");
-        assertThat(row.get("amount").asLong()).isEqualTo(-816);
+        assertThat(row.get("amount").asLong()).isEqualTo(-957);
         assertThat(row.get("documentId").asLong()).isEqualTo(credit.getId());
 
         JsonNode detail = json(adminGet(SETTLEMENTS + "/" + s.getId()).andExpect(status().isOk()));

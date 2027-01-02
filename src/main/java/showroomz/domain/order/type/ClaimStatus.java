@@ -16,7 +16,7 @@ public enum ClaimStatus {
     REQUESTED("회수 대기"),
     COLLECTING("회수 중"),
     ARRIVED("입고 확인 전"),
-    RECEIVED("검수 대기"),
+    RECEIVED("입고 확인 완료"),
     REFUND_PENDING("환불 대기"),
     RESHIP_READY("재발송 대기"),
     RESHIPPING("재발송 중"),

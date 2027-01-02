@@ -1,7 +1,7 @@
 package showroomz.domain.groupbuy.service.port;
 
 import showroomz.domain.contract.entity.ContractItem;
-import showroomz.global.utils.RewardCalculator;
+import showroomz.domain.contract.service.ContractUnitRewards;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -9,6 +9,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 /**
  * 판매 관리 포트(설계서 5-1). 공구 도메인은 인터페이스만 정의하고 의존한다.
@@ -54,8 +55,8 @@ public interface GroupBuySalesReader {
     Optional<Long> countOneToOneInquiriesSince(Long groupBuyId, LocalDateTime since);
 
     /**
-     * @param pricedQuantities 상품 · 주문 단가(공구가 + 옵션가)별 유효 수량 — 리워드 합계용. 정산이 주문 단가 × 리워드율로
-     *                         계산하므로(SettlementGenerationService) 화면 리워드도 같은 단가를 쓴다
+     * @param pricedQuantities 상품 · 옵션 · 주문 단가(공구가 + 옵션가)별 유효 수량 — 리워드 합계용. 정산과 같은 1개당 리워드를 찾아
+     *                         곱한다({@link ContractUnitRewards})
      */
     record GroupBuySales(int orderCount, long amount, List<ItemQuantity> itemQuantities,
                          List<PricedQuantity> pricedQuantities) {
@@ -63,21 +64,20 @@ public interface GroupBuySalesReader {
         /** 단가를 모르는 집계 — 리워드는 계약 공구가 기준으로 센다. */
         public GroupBuySales(int orderCount, long amount, List<ItemQuantity> itemQuantities) {
             this(orderCount, amount, itemQuantities, itemQuantities.stream()
-                    .map(q -> new PricedQuantity(q.productId(), null, q.quantity())).toList());
+                    .map(q -> new PricedQuantity(q.productId(), null, null, q.quantity())).toList());
         }
 
         /**
-         * 판매 리워드 합계 = Σ ⌊주문 단가 × 리워드율⌋ × 수량 — 정산 · 계약서와 같은 계산(옵션가 포함).
-         * 단가를 모르는 행은 계약 공구가로 센다. 계약 항목이 없는 상품은 0이다.
+         * 판매 리워드 합계 = Σ 1개당 리워드 × 수량 — 정산 · 계약서와 같은 계산(금액 계약은 옵션에 적은 금액, %로 서명한
+         * 계약은 ⌊주문 단가 × 리워드율⌋). 단가를 모르는 행은 계약 공구가로 센다. 계약 항목이 없는 상품은 0이다.
          */
         public long rewardAmount(Map<Long, ContractItem> itemsByProduct) {
-            return pricedQuantities.stream().mapToLong(q -> reward(q, itemsByProduct)).sum();
+            return reward(pricedQuantities.stream(), itemsByProduct);
         }
 
         /** 상품 하나의 리워드(1226 AK-19) — 합계와 같은 식이라 상품별 값을 더하면 {@link #rewardAmount(Map)} 와 같다. */
         public long rewardAmount(Long productId, Map<Long, ContractItem> itemsByProduct) {
-            return pricedQuantities.stream().filter(q -> q.productId().equals(productId))
-                    .mapToLong(q -> reward(q, itemsByProduct)).sum();
+            return reward(pricedQuantities.stream().filter(q -> q.productId().equals(productId)), itemsByProduct);
         }
 
         /** 상품 하나의 판매액 = Σ 주문 단가 × 유효 수량 — 더하면 {@link #amount()} 와 같다(단가를 모르는 행은 계약 공구가). */
@@ -89,13 +89,12 @@ public interface GroupBuySalesReader {
                     }).sum();
         }
 
-        private static long reward(PricedQuantity q, Map<Long, ContractItem> itemsByProduct) {
-            ContractItem item = itemsByProduct.get(q.productId());
-            if (item == null) {
-                return 0L;
-            }
-            Long unit = RewardCalculator.calcUnitReward(unitPrice(q, item), item.getRewardRate());
-            return unit == null ? 0L : unit * q.quantity();
+        private static long reward(Stream<PricedQuantity> quantities, Map<Long, ContractItem> itemsByProduct) {
+            ContractUnitRewards rewards = ContractUnitRewards.of(itemsByProduct.values());
+            return quantities.mapToLong(q -> {
+                Long unit = rewards.unitReward(q.productId(), q.variantId(), q.unitPrice());
+                return unit == null ? 0L : unit * q.quantity();
+            }).sum();
         }
 
         private static Integer unitPrice(PricedQuantity q, ContractItem item) {
@@ -106,8 +105,8 @@ public interface GroupBuySalesReader {
     record ItemQuantity(Long productId, int quantity) {
     }
 
-    /** 상품 · 주문 단가별 유효 수량. {@code unitPrice} 가 null 이면 계약 공구가로 본다. */
-    record PricedQuantity(Long productId, Integer unitPrice, int quantity) {
+    /** 상품 · 옵션 · 주문 단가별 유효 수량. {@code unitPrice} 가 null 이면 계약 공구가로, {@code variantId} 가 null 이면 상품 단위로 본다. */
+    record PricedQuantity(Long productId, Long variantId, Integer unitPrice, int quantity) {
     }
 
     /**

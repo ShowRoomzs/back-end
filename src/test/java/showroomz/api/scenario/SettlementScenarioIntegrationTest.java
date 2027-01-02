@@ -73,8 +73,8 @@ class SettlementScenarioIntegrationTest extends SettlementTestSupport {
     private static final LocalDateTime GENERATED_AT = LocalDateTime.of(2026, 9, 30, 10, 0);
     private static final LocalDate PAYOUT_DUE = LocalDate.of(2026, 10, 12);
     private static final byte[] PDF = "%PDF-1.4 scenario".getBytes(StandardCharsets.US_ASCII);
-    /** 브랜드 측 차감 = 환불분 − PG 수수료 floor(27,200 × 3%) − 플랫폼 수수료(베타 0%). 리워드는 차감하지 않는다(12-03_1 G). */
-    private static final long CREAM_BRAND = 27_200 - 816;
+    /** 브랜드 측 차감 = 환불분 − PG 수수료 floor(27,200 × 3.52%) − 플랫폼 수수료(베타 0%). 리워드는 차감하지 않는다(12-03_1 G). */
+    private static final long CREAM_BRAND = 27_200 - 957;
 
     @Autowired private SettlementTaxDocumentRepository documentRepository;
     @Autowired private SettlementClawbackRepository clawbackRepository;
@@ -107,7 +107,7 @@ class SettlementScenarioIntegrationTest extends SettlementTestSupport {
         Surfaces reviewing = surfaces(s);
         reviewing.assertSameNumbers(s);
         assertThat(reviewing.partner().at("/actions/canRequestAdjustment").asBoolean()).isTrue();
-        assertThat(reviewing.partner().at("/payouts").isNull()).isTrue();
+        assertThat(reviewing.partner().at("/payouts/0/status").asText()).isEqualTo("WAITING");   // 파트너는 확정 전에도 지급 경로를 본다
         assertThat(reviewing.studio().at("/review/canRequestAdjustment").asBoolean()).isTrue();
         assertThat(reviewing.admin().at("/payouts").isNull()).isTrue();
 

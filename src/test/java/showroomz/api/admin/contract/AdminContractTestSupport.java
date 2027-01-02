@@ -218,12 +218,12 @@ public abstract class AdminContractTestSupport extends IntegrationTestSupport {
             Contract c = Contract.createDraft(s.owner.market(), s.counterparty, null);
             LocalDateTime endAt = s.startAt.plusDays(s.days - 1).withHour(23).withMinute(55);
             c.updateTerms(s.title, s.startAt, endAt, 1_500_000, FixedFeeTrigger.GROUP_BUY_ENDED, s.reviewRequestedAt,
-                    1, 2, 0, endAt.toLocalDate(), true, SecondaryUsePeriodType.UNLIMITED, null, false,
+                    1, 2, 0, true, SecondaryUsePeriodType.UNLIMITED, null, false,
                     "겨울 시즌 리페어 라인 신규 런칭 건.");
             List<ContractItem> items = new ArrayList<>();
             for (int i = 0; i < s.itemCount; i++) items.add(item(i % 2 == 0 ? cream : serum, i));
             c.replaceItems(items);
-            c.updateAgreementTerms(90, false, null, null, null);
+            c.updateAgreementTerms(false, null, null, null);
             if (s.status != ContractStatus.DRAFT) {
                 c.applyReviewRequested(nextNumber(), clauseVersion, "W2", s.reviewRequestedAt);
             }
@@ -266,15 +266,15 @@ public abstract class AdminContractTestSupport extends IntegrationTestSupport {
                 .productName(product.getName())
                 .regularPrice(product.getRegularPrice())
                 .groupBuyPrice(product == cream ? 33_600 : 28_000)
-                .rewardRate(new BigDecimal(product == cream ? "45.0" : "15.0"))
                 .sortOrder(sortOrder)
                 .build();
-        return ContractOptions.attach(item, ContractOptions.variantsOf(variants, product), product == cream ? 200 : 300);
+        return ContractOptions.attach(item, ContractOptions.variantsOf(variants, product), product == cream ? 200 : 300,
+                product == cream ? 15_120 : 4_200);
     }
 
     /** 임시저장 요청의 옵션별 최소 물량 — 첫 옵션에 전량. */
-    protected List<ContractUpdateRequest.Option> options(Product product, Integer minQuantity) {
-        return ContractOptions.request(ContractOptions.variantsOf(variants, product), minQuantity);
+    protected List<ContractUpdateRequest.Option> options(Product product, Integer minQuantity, Integer unitReward) {
+        return ContractOptions.request(ContractOptions.variantsOf(variants, product), minQuantity, unitReward);
     }
 
     private String nextNumber() {

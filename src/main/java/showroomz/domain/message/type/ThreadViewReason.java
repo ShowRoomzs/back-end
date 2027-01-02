@@ -10,7 +10,7 @@ public enum ThreadViewReason {
     AMOUNT_CHECK("금액 사실 확인", true, false),
     INQUIRY_SUPPORT("문의 응대", true, false),
     TERMINATION_CHECK("계약 해지 · 공구 중단 확인", false, true),
-    FIXED_FEE_CHECK("고정 지급비 확인", false, true),
+    FIXED_FEE_CHECK("원고료(고정 지급) 확인", false, true),
     SANCTION_APPEAL_CHECK("정지 이의 신청 확인", false, true),
     FRAUD_INVESTIGATION("부정 거래 조사", true, true),
     AUTHORITY_COOPERATION("수사기관 협조", true, true);

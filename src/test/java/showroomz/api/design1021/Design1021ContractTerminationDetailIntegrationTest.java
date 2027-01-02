@@ -117,7 +117,7 @@ class Design1021ContractTerminationDetailIntegrationTest extends AdminThreadTest
         terminate(c, null, "TERMINATE_CONTENT_ERROR").andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("TERMINATED"));
 
-        detail(c).andExpect(jsonPath("$.termination.reasonLabel").value("계약 내용 오류 — 성립 후 발견"))
+        detail(c).andExpect(jsonPath("$.termination.reasonLabel").value("계약 내용 오류 · 성립 후 발견"))
                 .andExpect(jsonPath("$.termination.requestReasonLabel").value(nullValue()));
         assertThat(historyOf(c)).anyMatch(h -> h.getEventType() == ContractEventType.TERMINATED
                 && h.getActorType() == ContractActorType.ADMIN);

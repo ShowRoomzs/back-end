@@ -119,7 +119,8 @@ class SellerOrderShipmentIntegrationTest extends SellerOrderTestSupport {
             registerShipment(second.getId(), "CJ", "1111 2222 3333")
                     .andExpect(jsonPath("$.succeeded").value(0))
                     .andExpect(skippedCode(second.getId(), "INVOICE_DUPLICATE"))
-                    .andExpect(jsonPath("$.skipped[0].message").value(orderNumberOf(owner) + "에 이미 등록된 번호입니다."));
+                    .andExpect(jsonPath("$.skipped[0].message").value("이미 등록된 송장번호예요. " + orderNumberOf(owner)
+                            + "에 같은 번호가 등록돼 있어요. 번호를 다시 확인해 주세요."));
             registerShipment(second.getId(), "HANJIN", "111122223333")
                     .andExpect(jsonPath("$.succeeded").value(1));
         }
@@ -227,7 +228,8 @@ class SellerOrderShipmentIntegrationTest extends SellerOrderTestSupport {
                     .andExpect(rowError(8, "TRACKING_REQUIRED"))
                     .andExpect(jsonPath("$.rows[?(@.rowNumber == 9)]", empty()))
                     .andExpect(rowError(10, "INVOICE_DUPLICATE"))
-                    .andExpect(rowField(10, "message", orderNumberOf(shipping) + "에 이미 등록된 번호입니다."))
+                    .andExpect(rowField(10, "message", "이미 등록된 송장번호예요. " + orderNumberOf(shipping)
+                            + "에 같은 번호가 등록돼 있어요. 번호를 다시 확인해 주세요."))
                     .andExpect(rowError(11, "INVOICE_DUPLICATE"))
                     .andExpect(rowField(11, "message", "파일 안에서 중복된 송장번호입니다."))
                     .andExpect(rowError(12, "CANCEL_REQUEST_PENDING"))
@@ -461,11 +463,11 @@ class SellerOrderShipmentIntegrationTest extends SellerOrderTestSupport {
             registerShipment(mine.getId(), "CJ", "650020003000")
                     .andExpect(jsonPath("$.succeeded").value(0))
                     .andExpect(skippedCode(mine.getId(), "INVOICE_DUPLICATE"))
-                    .andExpect(jsonPath("$.skipped[0].message").value("다른 주문에 이미 등록된 번호입니다."));
+                    .andExpect(jsonPath("$.skipped[0].message").value("이미 등록된 송장번호예요. 다른 주문에 같은 번호가 등록돼 있어요. 번호를 다시 확인해 주세요."));
             uploadShipments(brandToken, shipmentXlsx(List.<String[]>of(
                     new String[]{orderNumberOf(mine), "CJ대한통운", "650020003000"})))
                     .andExpect(rowError(2, "INVOICE_DUPLICATE"))
-                    .andExpect(rowField(2, "message", "다른 주문에 이미 등록된 번호입니다."));
+                    .andExpect(rowField(2, "message", "이미 등록된 송장번호예요. 다른 주문에 같은 번호가 등록돼 있어요. 번호를 다시 확인해 주세요."));
             String updateBody = updateShipment(myShipping.getId(), "CJ", "650020003000")
                     .andExpect(status().isConflict())
                     .andExpect(jsonPath("$.code").value("INVOICE_DUPLICATE"))

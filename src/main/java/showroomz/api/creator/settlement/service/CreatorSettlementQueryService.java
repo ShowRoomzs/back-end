@@ -227,7 +227,7 @@ public class CreatorSettlementQueryService {
                         s.getConfirmedAt(), s.getConfirmReason(),
                         s.getConfirmReason() == null ? null : s.getConfirmReason().getLabel(), payoutDueDate,
                         payoutDueNote, paidAt),
-                review, breakdown(s, rates),
+                review, breakdown(s, rates, views.unitRewardsOf(s.getId())),
                 new CreatorSettlementDto.Payouts(!confirmed, payoutRows(s, payouts, hold)),
                 payment(s, mine, payoutDueDate, payoutDueNote), adjustment, withholding,
                 s.requiresTaxInvoice() && confirmed ? blocks.taxInvoiceOf(s) : null,
@@ -237,14 +237,15 @@ public class CreatorSettlementQueryService {
                 SettlementPartyViews.payoutFailure(mine), views.payoutForecast(s, mine));
     }
 
-    private static CreatorSettlementDto.Breakdown breakdown(Settlement s, List<SettlementPartyViews.RewardRate> rates) {
+    private static CreatorSettlementDto.Breakdown breakdown(Settlement s, List<SettlementPartyViews.RewardRate> rates,
+                                                            List<SettlementPartyDto.UnitReward> unitRewards) {
         return new CreatorSettlementDto.Breakdown(s.getGrossOrderAmount(),
                 new SettlementPartyDto.AmountCount(s.getCancelDeduction(), s.getCancelCount()),
                 new SettlementPartyDto.AmountCount(s.getReturnDeduction(), s.getReturnCount()),
                 new SettlementPartyDto.AmountCount(s.getDeliveryExceptionDeduction(), s.getDeliveryExceptionCount()),
                 s.getConfirmedSalesAmount(), SettlementPartyViews.rewardRateLabel(rates),
                 SettlementPartyViews.distinctByProduct(rates).stream()
-                        .map(rate -> new CreatorSettlementDto.ProductRate(rate.productName(), rate.rate())).toList(),
+                        .map(rate -> new CreatorSettlementDto.ProductRate(rate.productName(), rate.rate())).toList(), unitRewards,
                 s.getOriginalRewardAmount(), s.getRewardAmount(), s.getWithholdingIncomeRate(),
                 s.getWithholdingLocalRate(),
                 s.getWithholdingAmount(), s.getWithholdingIncomeAmount(), s.getWithholdingLocalAmount(),
@@ -343,7 +344,7 @@ public class CreatorSettlementQueryService {
     private static CreatorSettlementDto.Item item(SettlementItem i) {
         return new CreatorSettlementDto.Item(i.getOrderNumber(), i.getProductName(), i.getOptionName(),
                 i.getQuantity(), i.getSettledQuantity(), i.getPaidAmount(), i.getStatus(), i.getStatus().getLabel(),
-                i.getSettledAmount(), i.getRewardRate(), i.getRewardAmount());
+                i.getSettledAmount(), i.getRewardRate(), i.getUnitReward(), i.getRewardAmount());
     }
 
     private static Pageable pageable(PagingRequest paging) {

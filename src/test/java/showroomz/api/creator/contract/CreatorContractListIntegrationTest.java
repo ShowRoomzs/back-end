@@ -286,7 +286,7 @@ class CreatorContractListIntegrationTest extends CreatorContractTestSupport {
         contract.updateTerms(contract.getTitle(), start, start.plusDays(7),
                 contract.getFixedFeeAmount(), contract.getFixedFeeTrigger(), contract.getFixedFeeNoticeAgreedAt(),
                 contract.getContentFeedCount(), contract.getContentReelsCount(), contract.getContentStoryCount(),
-                start.plusDays(7).toLocalDate(), contract.getSecondaryUseAllowed(), contract.getSecondaryUsePeriodType(),
+                contract.getSecondaryUseAllowed(), contract.getSecondaryUsePeriodType(),
                 contract.getSecondaryUseMonths(), contract.getBrandPreReview(), contract.getNote());
     }
 }

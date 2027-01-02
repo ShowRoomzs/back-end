@@ -345,7 +345,7 @@ class CreatorPerformanceScenarioIntegrationTest extends SettlementTestSupport {
         assertThat(open.at("/notice/text").asText()).startsWith("처리 중인 주문 1건이 남아 있습니다.");
         assertThat(open.at("/funnel/orderCount").asInt()).isEqualTo(2);
         assertThat(open.at("/funnel/confirmedOrderCount").asInt()).isEqualTo(2);
-        assertThat(open.at("/kpi/confirmedSales/basis").asText()).isEqualTo("구매확정 2건 기준");
+        assertThat(open.at("/kpi/confirmedSales/basis").asText()).isEqualTo("구매확정 2건");
         assertThat(open.at("/reward/originalRewardAmount").asLong()).isEqualTo(CREAM_REWARD * 2);
         assertThat(open.at("/rewardBar/salesReward/originalAmount").asLong()).isEqualTo(CREAM_REWARD * 2);
         assertThat(open.at("/rewardBar/salesReward/note").asText()).isEqualTo("확정 거래액 × 리워드율(상품별) · 예정");
@@ -812,7 +812,7 @@ class CreatorPerformanceScenarioIntegrationTest extends SettlementTestSupport {
         assertThat(f.at("/nonOrderVisitors").asLong()).isEqualTo(2);
         assertThat(f.at("/confirmedRate").asDouble()).isEqualTo(100.0);
         assertThat(f.at("/finalConversionRate").asDouble()).isEqualTo(50.0);
-        assertThat(d.at("/kpi/conversionRate/basis").asText()).isEqualTo("쇼룸 방문 4명 대비 구매확정");
+        assertThat(d.at("/kpi/conversionRate/basis").asText()).isEqualTo("쇼룸 방문 4명 대비");
 
         // 12-03new 수정요청 I-5 — 공구 유입 확정값을 저장한 뒤 원본 로그(방문 · 노출 · 상품 조회)를 모두 지워도 성과 숫자가 그대로다.
         assertThat(trafficSnapshotService.captureClosed(LocalDateTime.now())).isPositive();

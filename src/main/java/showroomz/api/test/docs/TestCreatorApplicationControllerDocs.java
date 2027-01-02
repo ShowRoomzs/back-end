@@ -21,7 +21,7 @@ public interface TestCreatorApplicationControllerDocs {
     @Operation(
             summary = "크리에이터 신청서 삭제 (테스트)",
             description = "신청서 ID로 크리에이터 신청서와 처리 이력을 삭제합니다. 반려 쿨다운 테스트용입니다.\n\n" +
-                    "**권한:** 없음 (테스트 전용)"
+                    "**권한:** ADMIN (테스트 전용 — 관리자 토큰이 필요합니다)"
     )
     @ApiResponses(value = {
             @ApiResponse(

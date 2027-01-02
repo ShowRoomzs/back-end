@@ -42,6 +42,14 @@ public class CreatorApplicationDetailResponse {
         private String processorEmail;
     }
 
+    @Schema(name = "CreatorApplicationInvitingBrand", description = "신청에 묶인 브랜드 초대")
+    public record InvitingBrand(
+            @Schema(description = "브랜드(마켓) ID", example = "12") Long marketId,
+            @Schema(description = "브랜드명", example = "글로우랩") String brandName,
+            @Schema(description = "제안 ID", example = "31") Long proposalId,
+            @Schema(description = "초대가 이 신청에 묶인 시각") LocalDateTime appliedAt) {
+    }
+
     // ── 심사 상태 ──
 
     @Schema(description = "신청번호 (지원서 PK)", example = "12")
@@ -134,6 +142,11 @@ public class CreatorApplicationDetailResponse {
 
     @Schema(description = "마케팅 정보 수신 동의 (반려 시 null/파기)", example = "true")
     private Boolean marketingAgree;
+
+    // ── 초대한 브랜드 ──
+
+    @Schema(description = "이 신청에 묶인 브랜드 초대 — 제안 링크로 들어와 신청한 경우만, 신청한 순서. 승인하면 그 브랜드와 연결된다. 없으면 빈 배열")
+    private List<InvitingBrand> invitingBrands;
 
     // ── 처리 이력 ──
 

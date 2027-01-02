@@ -13,6 +13,15 @@ public final class SettlementPartyDto {
     private SettlementPartyDto() {
     }
 
+    @Schema(name = "SettlementUnitReward", description = "1개당 리워드와 정산 반영 수량 — 1개당 금액으로 적은 계약만. 옵션마다 한 줄")
+    public record UnitReward(
+            @Schema(example = "글로우 세럼 30ml") String productName,
+            @Schema(description = "옵션명 — 옵션 없는 상품은 null", example = "2개 세트", nullable = true) String optionName,
+            @Schema(description = "1개당 리워드(원)", example = "2000") long unitReward,
+            @Schema(description = "정산 반영 수량(개)", example = "220") long quantity
+    ) {
+    }
+
     @Schema(name = "SettlementAmountCount", description = "금액 + 건수(분해 행)")
     public record AmountCount(
             @Schema(example = "68000") long amount,
@@ -22,7 +31,7 @@ public final class SettlementPartyDto {
 
     @Schema(name = "SettlementKpi", description = "KPI 칸 — 건수 0 이면 amount = null(「0원은 실적처럼 읽힌다」 · FE 「—」)")
     public record Kpi(
-            @Schema(nullable = true, example = "4712800") Long amount,
+            @Schema(nullable = true, example = "4684304") Long amount,
             @Schema(example = "1") long count
     ) {
         public static Kpi of(long amount, long count) {

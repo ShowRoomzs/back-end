@@ -145,7 +145,7 @@ public class SellerPerformanceAssembler {
                 split == null ? new SellerPerformanceDto.GenderRatio(null, null, scope)
                         : new SellerPerformanceDto.GenderRatio(split.femalePercent(), split.malePercent(), scope),
                 PerformanceFigure.fin(pct(confirmed, orders), "주문 %,d건 중 %,d건 확정".formatted(orders, confirmed)),
-                PerformanceFigure.fin(pct(repeat, buyers), "구매확정 %,d명 중 재구매 %,d명".formatted(buyers, repeat)),
+                PerformanceFigure.fin(pct(repeat, buyers), "구매 소비자 %,d명 중".formatted(buyers)),
                 counts, stageCounts(counts));
     }
 
@@ -164,7 +164,7 @@ public class SellerPerformanceAssembler {
                 aggregating(f), contractBar(contract, f), kpi(f), traffic(d), sales(d), delivery(f), breakdown(f),
                 consumers(f), costBlock, settlementLink(f), PerformanceDailyViews.daily(d), d.ordersClosedAt(),
                 d.settlementConfirmedAt(), new SellerPerformanceDto.Report(stage == PerformanceStage.SETTLED,
-                        stage == PerformanceStage.SETTLED && costBlock.profit().value() != null));
+                        stage == PerformanceStage.SETTLED && costBlock.items().stream().anyMatch(i -> i.unitCost() != null)));
     }
 
     private static SellerPerformanceDto.Aggregating aggregating(PerformanceFacts f) {
@@ -180,7 +180,7 @@ public class SellerPerformanceAssembler {
         return new SellerPerformanceDto.ContractBar(contract.getId(),
                 contract.getFixedFeeAmount() == null ? null : contract.getFixedFeeAmount().longValue(),
                 contract.getFixedFeeTrigger() == null ? null : contract.getFixedFeeTrigger().getLabel(),
-                GroupBuyFixedFeeText.of(contract), rewardRateLabel(f), reward(f), totalSpend(f),
+                GroupBuyFixedFeeText.of(contract), rewardRateLabel(f), f.hasRewardRate() ? null : f.unitRewardText(), reward(f), totalSpend(f),
                 GroupBuy.daysInclusive(f.periodStart(), f.periodEnd()));
     }
 
@@ -263,7 +263,7 @@ public class SellerPerformanceAssembler {
             long sales = f.orders().confirmedSalesAmount();
             long value = SellerPerformanceMoney.payoutAmount(s) - total - f.fixedFeeAmount();
             Long original = money.originalPayout(f) == null ? null : money.originalPayout(f) - total - f.fixedFeeAmount();
-            String basis = "정산액 − 총 원가 − 고정 지급비";
+            String basis = "정산액 − 총 원가 − 원고료(고정 지급)";
             if (f.status() == PerformanceStatus.ADJUSTING) {
                 profit = new PerformanceFigure<>(null, FigureState.NEGOTIATING, value, "정산액 확정 후 산출");
                 profitRate = new PerformanceFigure<>(null, FigureState.NEGOTIATING, pct(value, sales), "정산액 확정 후 산출");

@@ -124,7 +124,7 @@ public final class SellerHomeDto {
             ContractTasks contract,
             SettlementTasks settlement,
             @Schema(description = "합계 — 기한 지남 · 지연(`shipOverdue` · `inspectOverdue`)은 이미 각 칸에 든 건이라 더하지 않는다. "
-                    + "0 이면 H2 「처리할 일 없음」", example = "31") long total
+                    + "회수 대기(`claims.collectWait`)도 브랜드가 할 일이 아니라 더하지 않는다. 0 이면 H2 「처리할 일 없음」", example = "31") long total
     ) {
     }
 
@@ -141,7 +141,7 @@ public final class SellerHomeDto {
 
     @Schema(name = "SellerHomeClaimTasks")
     public record Claims(
-            @Schema(description = "회수 대기 — 진입 `/claims?tab=COLLECT_WAIT`", example = "3") long collectWait,
+            @Schema(description = "회수 대기(참고 — 합계 · 배지에 더하지 않는다) — 진입 `/claims?tab=COLLECT_WAIT`", example = "3") long collectWait,
             @Schema(description = "입고 · 검수 — 진입 `tab=INSPECTION`", example = "2") long inspection,
             @Schema(description = "검수 기한 지남(경고) — 회수 대기 방치는 세지 않는다", example = "1") long inspectOverdue,
             @Schema(description = "재발송 · 교환 — 진입 `tab=RESHIP`", example = "1") long reship
@@ -163,7 +163,8 @@ public final class SellerHomeDto {
 
     @Schema(name = "SellerHomeSettlementTasks")
     public record SettlementTasks(
-            @Schema(description = "조정 협의 「내 응답 필요」", example = "1") long adjustmentMyTurn
+            @Schema(description = "조정 협의 「내 응답 필요」", example = "1") long adjustmentMyTurn,
+            @Schema(description = "인플루언서 현금영수증 확인 대기 — 정산 요약 `cashReceiptsToConfirm` 과 같은 수", example = "1") long cashReceiptsToConfirm
     ) {
     }
 
@@ -213,7 +214,7 @@ public final class SellerHomeDto {
 
     @Schema(name = "SellerHomeSettlement")
     public record Settlement(
-            @Schema(description = "다음 지급 예정 금액 — 지급 예정이 없으면 null", example = "4712800", nullable = true) Long nextPayoutAmount,
+            @Schema(description = "다음 지급 예정 금액 — 지급 예정이 없으면 null", example = "4684304", nullable = true) Long nextPayoutAmount,
             @Schema(nullable = true) LocalDate nextPayoutDate,
             @Schema(description = "정산 확인 중(요청 가능 창 열림)", example = "1") long reviewingCount,
             @Schema(description = "조정 협의 「내 응답 필요」", example = "1") long adjustmentMyTurn
@@ -323,9 +324,10 @@ public final class SellerHomeDto {
             @Schema(description = "연결·소통 — 안 읽은 메시지", example = "2") long connections,
             @Schema(description = "계약 — 내 서명 필요 + 검토 반려", example = "2") long contracts,
             @Schema(description = "공구 — 최소 물량 확인 대기 + 이의 신청 가능한 운영자 중단", example = "2") long groupBuys,
-            @Schema(description = "판매 — 준비 시작 + 송장 등록 + 취소 요청 + 배송 이상 + 회수 대기 + 입고·검수 + 재발송·교환", example = "23")
+            @Schema(description = "주문 — 준비 시작 + 송장 등록 + 취소 요청 + 배송 이상. 반품·교환은 `claims` 로 따로 센다", example = "20")
             long sales,
-            @Schema(description = "정산 — 조정 협의 「내 응답 필요」", example = "1") long settlements,
+            @Schema(description = "반품·교환 — 입고·검수 + 재발송·교환. 회수 대기는 브랜드가 할 일이 아니라 세지 않는다", example = "3") long claims,
+            @Schema(description = "정산 — 조정 협의 「내 응답 필요」 + 현금영수증 확인 대기", example = "2") long settlements,
             @Schema(description = "문의 — 답변 대기 상품 문의", example = "3") long inquiries
     ) {
     }

@@ -99,9 +99,9 @@ public final class ReportSections {
         if (!prices.isEmpty()) {
             lines.add(new FactLine("공구가", prices));
         }
-        List<Span> terms = new ArrayList<>(List.of(Span.of("판매 리워드 "), Span.strong(rewardRates(f))));
+        List<Span> terms = new ArrayList<>(List.of(Span.of("판매 리워드 "), Span.strong(rewardTerms(f))));
         if (f.fixedFeeAmount() > 0) {
-            terms.add(Span.of(" · 고정 지급비 "));
+            terms.add(Span.of(" · 원고료(고정 지급) "));
             terms.add(Span.strong(number(f.fixedFeeAmount()) + "원"));
         }
         lines.add(new FactLine("계약 조건", terms));
@@ -146,6 +146,18 @@ public final class ReportSections {
             spans.add(Span.muted(" 정가 대비 " + rates + " 할인"));
         }
         return spans;
+    }
+
+    /** 계약 조건의 판매 리워드 — %로 서명한 계약은 율, 1개당 금액으로 적은 계약은 금액. */
+    private static String rewardTerms(PerformanceFacts f) {
+        return f.hasRewardRate() ? rewardRates(f) : Objects.requireNonNullElse(f.unitRewardText(), NONE);
+    }
+
+    /** 1개당 금액으로 적은 계약의 산출 근거 — 「1개당 2,000원 × 274개」 · 금액이 여럿이면 「옵션별 1개당 리워드 × 확정 수량 274개」. */
+    public static String unitRewardBasis(PerformanceFacts f) {
+        String text = f.unitRewardText();
+        return (text == null || text.contains("~") ? "옵션별 1개당 리워드 × 확정 수량 " : text + " × ")
+                + number(f.orders().confirmedQuantity()) + "개";
     }
 
     /** 「10%」 — 상품마다 다르면 「7% ~ 12%」. */

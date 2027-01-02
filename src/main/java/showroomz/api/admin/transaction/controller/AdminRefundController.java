@@ -47,13 +47,14 @@ public class AdminRefundController implements AdminRefundControllerDocs {
             @RequestParam(value = "from", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(value = "to", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(value = "q", required = false) String q,
+            @RequestParam(value = "delayedOnly", defaultValue = "false") boolean delayedOnly,
             @ModelAttribute PagingRequest pagingRequest) {
         if (view != null || (q != null && !q.isBlank())) {
             return ResponseEntity.ok(refundService.getRefundsByView(view == null ? AdminTransactionDto.RefundView.ALL : view,
-                    new AdminRefundService.RefundFilter(route, marketId, from, to, q), sort,
+                    new AdminRefundService.RefundFilter(route, marketId, from, to, q, userId, delayedOnly), sort,
                     AdminOrderController.operatorId(principal), pagingRequest));
         }
-        return ResponseEntity.ok(refundService.getRefunds(tab, route, keyword, sort, days, userId, pagingRequest));
+        return ResponseEntity.ok(refundService.getRefunds(tab, route, keyword, sort, days, userId, delayedOnly, pagingRequest));
     }
 
     @Override
@@ -64,8 +65,11 @@ public class AdminRefundController implements AdminRefundControllerDocs {
             @RequestParam(value = "marketId", required = false) Long marketId,
             @RequestParam(value = "from", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(value = "to", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
-            @RequestParam(value = "q", required = false) String q) {
-        return ResponseEntity.ok(refundService.getSummary(days, new AdminRefundService.RefundFilter(route, marketId, from, to, q)));
+            @RequestParam(value = "q", required = false) String q,
+            @RequestParam(value = "userId", required = false) Long userId,
+            @RequestParam(value = "delayedOnly", defaultValue = "false") boolean delayedOnly) {
+        return ResponseEntity.ok(refundService.getSummary(days, new AdminRefundService.RefundFilter(route, marketId, from, to, q,
+                userId, delayedOnly)));
     }
 
     @Override

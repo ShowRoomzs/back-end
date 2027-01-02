@@ -229,8 +229,8 @@ abstract class SellerContractTestSupport extends IntegrationTestSupport {
                 .creator(counterparty.getId())
                 .title("가을 앰플 신제품 공구")
                 .period(startAt, startAt.plusDays(9))
-                .fixedFee(0, FixedFeeTrigger.POST_REGISTERED, false)
-                .content(1, 1, 0, startAt.plusDays(12).toLocalDate())
+                .fixedFee(0, null, false)
+                .content(1, 1, 0)
                 .secondaryUse(true, SecondaryUsePeriodType.FIXED, 12)
                 .items(item(serum, 28_000, "15.0", 300));
     }
@@ -239,15 +239,16 @@ abstract class SellerContractTestSupport extends IntegrationTestSupport {
         return LocalDateTime.now().plusDays(10).withNano(0);
     }
 
-    protected ContractUpdateRequest.Item item(Product product, int groupBuyPrice, String rewardRate,
+    protected ContractUpdateRequest.Item item(Product product, int groupBuyPrice, String rewardPercent,
                                               Integer minQuantity) {
         return new ContractUpdateRequest.Item(
-                null, product.getProductId(), groupBuyPrice, new BigDecimal(rewardRate), options(product, minQuantity));
+                null, product.getProductId(), groupBuyPrice,
+                options(product, minQuantity, ContractOptions.unitReward(groupBuyPrice, rewardPercent)));
     }
 
     /** 옵션별 최소 물량 — 첫 옵션에 전량(픽스처 상품은 옵션이 하나다). */
-    protected List<ContractUpdateRequest.Option> options(Product product, Integer minQuantity) {
-        return ContractOptions.request(ContractOptions.variantsOf(productVariantRepository, product), minQuantity);
+    protected List<ContractUpdateRequest.Option> options(Product product, Integer minQuantity, Integer unitReward) {
+        return ContractOptions.request(ContractOptions.variantsOf(productVariantRepository, product), minQuantity, unitReward);
     }
 
     /**
@@ -267,14 +268,12 @@ abstract class SellerContractTestSupport extends IntegrationTestSupport {
         private Integer feedCount;
         private Integer reelsCount;
         private Integer storyCount;
-        private LocalDate contentDueDate;
         private Boolean secondaryUseAllowed;
         private SecondaryUsePeriodType secondaryUsePeriodType;
         private Integer secondaryUseMonths;
         private Boolean brandPreReview = false;
         private String note;
-        /** 61 수정계획 2-5 — 검토 요청에 필수. 기본은 30일 · 샘플 없음. */
-        private Integer postRetentionDays = 30;
+        /** 61 수정계획 2-5 — 검토 요청에 필수. 기본은 샘플 없음. */
         private Boolean sampleProvided = false;
         private String sampleComposition;
         private SampleFeeType sampleFeeType;
@@ -310,11 +309,10 @@ abstract class SellerContractTestSupport extends IntegrationTestSupport {
             return this;
         }
 
-        Form content(Integer feedCount, Integer reelsCount, Integer storyCount, LocalDate dueDate) {
+        Form content(Integer feedCount, Integer reelsCount, Integer storyCount) {
             this.feedCount = feedCount;
             this.reelsCount = reelsCount;
             this.storyCount = storyCount;
-            this.contentDueDate = dueDate;
             return this;
         }
 
@@ -327,11 +325,6 @@ abstract class SellerContractTestSupport extends IntegrationTestSupport {
 
         Form note(String note) {
             this.note = note;
-            return this;
-        }
-
-        Form postRetention(Integer days) {
-            this.postRetentionDays = days;
             return this;
         }
 
@@ -365,9 +358,9 @@ abstract class SellerContractTestSupport extends IntegrationTestSupport {
             return new ContractUpdateRequest(
                     version, creatorId, title, startAt, endAt,
                     fixedFeeAmount, fixedFeeTrigger, fixedFeeNoticeAgreed,
-                    feedCount, reelsCount, storyCount, contentDueDate,
+                    feedCount, reelsCount, storyCount,
                     secondaryUseAllowed, secondaryUsePeriodType, secondaryUseMonths,
-                    brandPreReview, note, postRetentionDays, sampleProvided, sampleComposition, sampleFeeType, sampleFee, secondaryUseScope,
+                    brandPreReview, note, sampleProvided, sampleComposition, sampleFeeType, sampleFee, secondaryUseScope,
                     items, null);
         }
     }
@@ -451,7 +444,7 @@ abstract class SellerContractTestSupport extends IntegrationTestSupport {
         contract.updateTerms(
                 title, startAt, endAt,
                 fixedFeeAmount, FixedFeeTrigger.POST_REGISTERED, LocalDateTime.now().withNano(0),
-                1, 1, 0, endAt == null ? null : endAt.toLocalDate().plusDays(3),
+                1, 1, 0,
                 true, SecondaryUsePeriodType.FIXED, 12, false, "비고");
     }
 

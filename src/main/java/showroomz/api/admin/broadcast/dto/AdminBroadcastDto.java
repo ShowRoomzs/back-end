@@ -86,7 +86,7 @@ public final class AdminBroadcastDto {
     public record QuickReply(
             @Schema(example = "3") Long quickReplyId,
             @Schema(example = "계약 검토 기간") String name,
-            @Schema(example = "계약은 검토를 요청하신 날부터 3영업일 안에 확인해요.") String content,
+            @Schema(example = "계약은 검토를 요청하신 날부터 3영업일 내에 확인해요.") String content,
             @Schema(description = "마지막에 고친 운영자", example = "김운영") String updatedByName,
             LocalDateTime updatedAt) {
     }

@@ -288,6 +288,10 @@ class AdminHomeDetailIntegrationTest extends SettlementTestSupport {
                 .allSatisfy(r -> assertThat(r.get("count").asLong()).isZero());   // 0건이면 행이 빠진다
         adminPost("/v1/admin/settlements/clawbacks/CLW-0001/claim",
                 Map.of("claimedOn", java.time.LocalDate.now().toString(), "method", "두 번째")).andExpect(status().isConflict());
+        adminGet("/v1/admin/settlements?tab=CLAWBACK").andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.content[0].claimedOn").value(java.time.LocalDate.now().toString()))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.content[0].claimMethod").value("운영팀 채널로 입금 계좌 안내"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.content[0].recheckOn").value(java.time.LocalDate.now().plusDays(15).toString()));
         adminPost("/v1/admin/settlements/clawbacks/CLW-0001/recovered",
                 Map.of("depositedOn", java.time.LocalDate.now().toString())).andExpect(status().isNoContent());
         assertThat(jdbc.queryForList("SELECT status FROM settlement_clawback WHERE clawback_number = 'CLW-0001' "

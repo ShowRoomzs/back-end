@@ -147,8 +147,10 @@ public final class CreatorSettlementDto {
             @JsonProperty("return") @Schema(description = "반품 차감") SettlementPartyDto.AmountCount returned,
             SettlementPartyDto.AmountCount deliveryException,
             long confirmedSalesAmount,
-            @Schema(nullable = true) String rewardRateLabel,
+            @Schema(description = "리워드율 표기 — %로 서명한 계약만 · 1개당 금액으로 적은 계약이면 null", nullable = true) String rewardRateLabel,
             @Schema(description = "「상품별」일 때 주석") List<ProductRate> rewardRates,
+            @Schema(description = "1개당 리워드 × 반영 수량 — 1개당 금액으로 적은 계약만. %로 서명한 계약이면 []")
+            List<SettlementPartyDto.UnitReward> unitRewards,
             long originalRewardAmount,
             long rewardAmount,
             BigDecimal withholdingIncomeRate,
@@ -279,7 +281,8 @@ public final class CreatorSettlementDto {
             SettlementItemStatus status,
             String statusLabel,
             long settledAmount,
-            BigDecimal rewardRate,
+            @Schema(description = "리워드율(%) — %로 서명한 계약만 · 1개당 금액으로 적은 계약이면 null", example = "10.0", nullable = true) BigDecimal rewardRate,
+            @Schema(description = "1개당 리워드(원)", example = "2000") long unitReward,
             @Schema(description = "내 리워드") long rewardAmount
     ) {
     }

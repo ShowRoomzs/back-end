@@ -63,13 +63,16 @@ public class AdminRefundService {
     private final TransactionTemplate readOnlyTransaction;
     private final PersonalDataCipher cipher;
     private final AdminRefundTodoReader todoReader;
+    private final AdminRefundDue refundDue;
     private final AdminRecordMemoService memoService;
 
     public AdminRefundService(OrderRefundTaskRepository refundTaskRepository, RefundExecutor refundExecutor,
                               AdminRefundAssembler assembler, OrderProperties orderProperties,
                               PlatformTransactionManager transactionManager, PersonalDataCipher cipher,
                               showroomz.domain.order.service.RefundAccountRequestService accountRequestService,
-                              AdminRefundTodoReader todoReader, AdminRecordMemoService memoService) {
+                              AdminRefundTodoReader todoReader, AdminRecordMemoService memoService,
+                              AdminRefundDue refundDue) {
+        this.refundDue = refundDue;
         this.todoReader = todoReader;
         this.memoService = memoService;
         this.cipher = cipher;
@@ -86,15 +89,18 @@ public class AdminRefundService {
     @Transactional(readOnly = true)
     public PageResponse<AdminTransactionDto.RefundItem> getRefunds(RefundTab tab, AdminTransactionDto.RefundRoute route,
                                                                    String keyword, AdminTransactionDto.RefundSort sort,
-                                                                   Integer days, Long userId, PagingRequest paging) {
+                                                                   Integer days, Long userId, boolean delayedOnly,
+                                                                   PagingRequest paging) {
         int size = paging.getSize();
         if (size < 1 || size > orderProperties.getListPageSizeMax()) {
             throw new BusinessException(ErrorCode.ORDER_PAGE_SIZE_INVALID);
         }
         Pageable pageable = PageRequest.of(Math.max(paging.getPage() - 1, 0), size);
         RefundTab resolved = tab == null ? RefundTab.PENDING : tab;
-        Page<OrderRefundTask> page = refundTaskRepository.searchForAdmin(
-                condition(resolved, route, keyword, sort, days, userId, LocalDateTime.now()), pageable);
+        AdminRefundSearchCondition condition = condition(resolved, route, keyword, sort, days, userId, LocalDateTime.now());
+        Page<OrderRefundTask> page = sort == AdminTransactionDto.RefundSort.DUE_ASC || delayedOnly
+                ? inMemory(refundTaskRepository.searchForAdmin(condition, ALL_ROWS).getContent(), sort, delayedOnly, pageable)
+                : refundTaskRepository.searchForAdmin(condition, pageable);
         return PageResponse.of(new PageImpl<>(assembler.items(page.getContent()), pageable, page.getTotalElements()));
     }
 
@@ -114,12 +120,14 @@ public class AdminRefundService {
         AdminKeywordQuery oneBox = AdminKeywordQuery.of(filter.q());
         Page<OrderRefundTask> page;
         if (oneBox == null && (view == RefundView.TODO || view == RefundView.WAITING)) {
-            List<OrderRefundTask> rows = unfinished(view, filter);
-            int start = (int) Math.min(pageable.getOffset(), rows.size());
-            page = new PageImpl<>(rows.subList(start, Math.min(start + size, rows.size())), pageable, rows.size());
+            page = slice(unfinished(view, filter), pageable);
         } else {
-            page = refundTaskRepository.searchByView(viewCondition(oneBox != null ? RefundView.ALL : view, filter, oneBox,
-                    sort == AdminTransactionDto.RefundSort.AMOUNT_DESC), pageable);
+            AdminRefundViewCondition condition = viewCondition(oneBox != null ? RefundView.ALL : view, filter, oneBox,
+                    sort == AdminTransactionDto.RefundSort.AMOUNT_DESC);
+            boolean delayedOnly = filter.delayedOnly() && oneBox == null;
+            page = sort == AdminTransactionDto.RefundSort.DUE_ASC || delayedOnly
+                    ? inMemory(refundTaskRepository.searchByView(condition, ALL_ROWS).getContent(), sort, delayedOnly, pageable)
+                    : refundTaskRepository.searchByView(condition, pageable);
         }
         Map<Long, AdminRecordMemoDto.Memo> memos = memoService.latest(RecordMemoTarget.REFUND,
                 page.getContent().stream().map(OrderRefundTask::getId).toList(), operatorId);
@@ -130,9 +138,38 @@ public class AdminRefundService {
     /**
      * @param from 처리한 날 시작 — 비우면 끝에서 1개월 전. 끝나지 않은 환불에는 걸지 않는다
      * @param q    한 칸 검색
+     * @param userId      주문한 소비자
+     * @param delayedOnly 지연배상금이 붙은 환불만
      */
-    public record RefundFilter(AdminTransactionDto.RefundRoute route, Long marketId, LocalDate from, LocalDate to, String q) {
-        public static final RefundFilter NONE = new RefundFilter(null, null, null, null, null);
+    public record RefundFilter(AdminTransactionDto.RefundRoute route, Long marketId, LocalDate from, LocalDate to, String q,
+                               Long userId, boolean delayedOnly) {
+        public static final RefundFilter NONE = new RefundFilter(null, null, null, null, null, null, false);
+    }
+
+    private static final Pageable ALL_ROWS = PageRequest.of(0, Integer.MAX_VALUE);
+
+    /**
+     * 기한은 영업일로 계산해 DB 에 없다 — 기한순 정렬 · 「지연배상금만」은 조건에 맞는 행을 모두 읽어 여기서 가른다. 끝나지 않은 환불은 적고, 끝난
+     * 환불은 기간(기본 1개월)으로 좁혀져 있다.
+     */
+    private Page<OrderRefundTask> inMemory(List<OrderRefundTask> rows, AdminTransactionDto.RefundSort sort, boolean delayedOnly,
+                                           Pageable pageable) {
+        List<OrderRefundTask> kept = delayedOnly ? rows.stream().filter(assembler::hasDelayCompensation).toList() : rows;
+        if (sort == AdminTransactionDto.RefundSort.DUE_ASC) {
+            Map<Long, LocalDateTime> dueAts = new java.util.HashMap<>();
+            kept.stream().filter(task -> task.getStatus() != RefundTaskStatus.DONE && task.getStatus() != RefundTaskStatus.VOID)
+                    .forEach(task -> dueAts.put(task.getId(), refundDue.dueAt(task)));
+            kept = kept.stream().sorted(java.util.Comparator
+                    .comparing((OrderRefundTask task) -> !dueAts.containsKey(task.getId()))
+                    .thenComparing(task -> dueAts.get(task.getId()),
+                            java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder()))).toList();
+        }
+        return slice(kept, pageable);
+    }
+
+    private static Page<OrderRefundTask> slice(List<OrderRefundTask> rows, Pageable pageable) {
+        int start = (int) Math.min(pageable.getOffset(), rows.size());
+        return new PageImpl<>(rows.subList(start, Math.min(start + pageable.getPageSize(), rows.size())), pageable, rows.size());
     }
 
     private List<OrderRefundTask> unfinished(RefundView view, RefundFilter filter) {
@@ -140,6 +177,8 @@ public class AdminRefundService {
                 .map(AdminRefundTodoReader.Row::task)
                 .filter(task -> filter.route() == null || filter.route().getSources().contains(task.getSource()))
                 .filter(task -> filter.marketId() == null || filter.marketId().equals(task.getDeliveryGroup().getMarketId()))
+                .filter(task -> filter.userId() == null || filter.userId().equals(task.getOrder().getUser().getId()))
+                .filter(task -> !filter.delayedOnly() || assembler.hasDelayCompensation(task))
                 .toList();
     }
 
@@ -157,7 +196,8 @@ public class AdminRefundService {
             case ALL -> EnumSet.allOf(RefundTaskStatus.class);
         };
         return new AdminRefundViewCondition(statuses, KstDates.startOfDay(from), KstDates.endOfDay(to),
-                filter.route() == null ? null : filter.route().getSources(), filter.marketId(), oneBox, amountDesc);
+                filter.route() == null ? null : filter.route().getSources(), filter.marketId(), filter.userId(),
+                oneBox, amountDesc);
     }
 
     /** 묶음별 건수 — 사유 · 브랜드 · 처리한 날 또는 검색어를 반영한다. */
@@ -177,7 +217,11 @@ public class AdminRefundService {
             counts.put(RefundView.WAITING.name(), byTodo.get(false));
         }
         for (RefundView view : List.of(RefundView.DONE, RefundView.REJECTED, RefundView.ALL)) {
-            counts.put(view.name(), refundTaskRepository.countByView(viewCondition(view, filter, oneBox, false)));
+            AdminRefundViewCondition condition = viewCondition(view, filter, oneBox, false);
+            counts.put(view.name(), filter.delayedOnly() && oneBox == null
+                    ? refundTaskRepository.searchByView(condition, ALL_ROWS).getContent().stream()
+                            .filter(assembler::hasDelayCompensation).count()
+                    : refundTaskRepository.countByView(condition));
         }
         return counts;
     }

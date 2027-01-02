@@ -155,8 +155,7 @@ public class UserClaimQueryService {
                 .carriers(DeliveryCarrier.selectable().stream()
                         .map(carrier -> new UserClaimDto.FormCarrier(carrier, carrier.getLabel()))
                         .toList())
-                .receivedCarrier(group.getCarrier() == null ? null
-                        : new UserClaimDto.FormCarrier(group.getCarrier(), group.getCarrier().getLabel()))
+                .receivedCarrier(receivedCarrier(group))
                 .returnTo(new UserClaimDto.ReturnTo(market.getShippingRecipientName(), market.getShippingContact(),
                         market.getShippingAddress(), market.getShippingDetailAddress()))
                 // 요청 화면의 「받을 곳」은 지금 고르는 값이라 원문이다.
@@ -287,6 +286,12 @@ public class UserClaimQueryService {
         return prices;
     }
 
+    /** 이 상품이 올 때 쓴 택배사 — 회수 송장 입력의 기본 선택값. */
+    private static UserClaimDto.FormCarrier receivedCarrier(OrderDeliveryGroup group) {
+        return group.getCarrier() == null ? null
+                : new UserClaimDto.FormCarrier(group.getCarrier(), group.getCarrier().getLabel());
+    }
+
     /** 사유의 괄호 설명 — 시안 문구. 브랜드 화면에는 옮기지 않는다(§35-3). */
     private static String hintOf(ClaimReason reason, ClaimType type) {
         return switch (reason) {
@@ -352,6 +357,7 @@ public class UserClaimQueryService {
                                 collection.getCarrier(), collection.getCarrier().getLabel(),
                                 collection.getTrackingNumber()))
                         .invoiceDueDate(invoiceMissing ? KstDates.toKstDate(collection.getInvoiceDueAt()) : null)
+                        .receivedCarrier(receivedCarrier(focused.getDeliveryGroup()))
                         .reshipInvoice(focused.getReshipTrackingNumber() == null ? null : new UserClaimDto.Invoice(
                                 focused.getReshipCarrier(), focused.getReshipCarrier().getLabel(),
                                 focused.getReshipTrackingNumber()))
@@ -368,7 +374,7 @@ public class UserClaimQueryService {
                                 .allMatch(claim -> AWAITING_JUDGEMENT.contains(claim.getStatus())))
                         .build())
                 .refund(collection.getType() == ClaimType.RETURN ? refund(collection, shown, rejectCharge, order)
-                        : null)
+                        : exchangeDisputeRefund(shown, order))
                 .exchangePayment(collection.getType() == ClaimType.EXCHANGE ? exchangePayment(charges) : null)
                 .reshipFee(reshipFee(collection, shown, rejectCharge, today))
                 .purchaseConfirm(purchaseConfirm(focused.getDeliveryGroup(), collection.getType(), shown))
@@ -425,13 +431,16 @@ public class UserClaimQueryService {
         if (overturnCharge) {
             int total = charge.getAmount() == null ? 0 : charge.getAmount();
             LocalDate dueDate = charge.getDueAt() == null ? null : KstDates.toKstDate(charge.getDueAt());
+            // 이의를 확인하는 동안에는 기한이 멈춘다 — 반려 재발송비(reshipFee)와 같은 규칙.
+            boolean paused = charge.isPending() && collection.getDisputePausedAt() != null;
             payment = UserClaimDto.OverturnPayment.builder()
                     .reshipFee(Math.max(0, total - collectFreight))
                     .collectFreight(collectFreight)
                     .total(total)
                     .status(charge.getStatus())
                     .dueDate(charge.isPending() ? dueDate : null)
-                    .overdue(charge.isPending() && dueDate != null && dueDate.isBefore(today))
+                    .overdue(charge.isPending() && !paused && dueDate != null && dueDate.isBefore(today))
+                    .deadlinePaused(paused)
                     .build();
         }
         List<showroomz.domain.order.entity.OrderRefundTask> freightRefunds = refundTaskRepository
@@ -565,7 +574,7 @@ public class UserClaimQueryService {
 
     /**
      * 환불 정보 — 요청 단위. 판정이 다 끝났으면 확정된 환불액을, 아니면 「반려·취소되지 않은 상품 금액 − 차감」을 예정액으로
-     * 낸다. 전체 반려면 0 이다.
+     * 낸다. 전체 반려면 0 이다. 이의가 받아들여진 반려는 반려 금액에서 빼고 따로 돌려주는 금액({@code disputeRefundAmount})으로 낸다.
      */
     private UserClaimDto.Refund refund(OrderClaimCollection collection, List<OrderClaim> shown,
                                        OrderClaimCharge rejectCharge, Order order) {
@@ -576,6 +585,9 @@ public class UserClaimQueryService {
         boolean anyRefunded = false;
         for (OrderClaim claim : shown) {
             long amount = (long) claim.getOrderProduct().getPrice() * claim.getQuantity();
+            if (claim.isDisputeAccepted()) {
+                continue;
+            }
             if (claim.getRejectedAt() != null) {
                 rejected += amount;
                 anyRejected = true;
@@ -611,8 +623,55 @@ public class UserClaimQueryService {
                 .collectFreightDeduction(collectFreightDeduction)
                 .amount(amount)
                 .confirmed(anyRefunded && !anyPending)
+                .disputeRefundAmount(disputeRefundAmount(shown))
+                .disputeRefundConfirmed(disputeRefundConfirmed(shown))
                 .refundMethodLabel(refundMethodLabel(order))
                 .build();
+    }
+
+    /** 교환은 환불이 없다 — 반려 이의가 받아들여져 상품 대금을 돌려줄 때만 환불 정보가 생긴다. */
+    private UserClaimDto.Refund exchangeDisputeRefund(List<OrderClaim> shown, Order order) {
+        Long disputeRefundAmount = disputeRefundAmount(shown);
+        return disputeRefundAmount == null ? null : UserClaimDto.Refund.builder()
+                .returnDeduction(0).returnFeeDeduction(0).paidFeeRefund(0).approvedAmount(0L)
+                .reshipDeduction(0).collectFreightDeduction(0).amount(0L).confirmed(false)
+                .disputeRefundAmount(disputeRefundAmount)
+                .disputeRefundConfirmed(disputeRefundConfirmed(shown))
+                .refundMethodLabel(refundMethodLabel(order))
+                .build();
+    }
+
+    /**
+     * 이의 인용으로 돌려주는 금액 — 인용할 때 굳힌 상품 환불액 + 함께 돌려주는 배송비(처음 환불에서 뺐던 최초 · 반품 배송비와 선불 운임 ·
+     * 운임 환급으로 따로 나간다). 받아들여진 이의가 없으면 null.
+     */
+    private Long disputeRefundAmount(List<OrderClaim> shown) {
+        List<OrderClaim> accepted = shown.stream().filter(OrderClaim::isDisputeAccepted).toList();
+        if (accepted.isEmpty()) {
+            return null;
+        }
+        Set<Long> ids = accepted.stream().map(OrderClaim::getId).collect(Collectors.toSet());
+        long goods = accepted.stream().mapToLong(claim -> claim.getRefundedAmount() == null ? 0 : claim.getRefundedAmount()).sum();
+        long freight = freightAdjustmentRepository
+                .findByClaimCollectionIdOrderByIdAsc(accepted.get(0).getCollection().getId()).stream()
+                .filter(row -> row.getTrigger() == FreightAdjustmentTrigger.DISPUTE_ACCEPTED && ids.contains(row.getClaimId()))
+                .mapToLong(showroomz.domain.order.service.OrderClaimService::freightRefundOf).sum();
+        return goods + freight;
+    }
+
+    /** 이의 인용 환불이 모두 집행됐는가 — 받아들여진 이의가 없으면 null. */
+    private Boolean disputeRefundConfirmed(List<OrderClaim> shown) {
+        Set<Long> accepted = shown.stream().filter(OrderClaim::isDisputeAccepted).map(OrderClaim::getId)
+                .collect(Collectors.toSet());
+        Long collectionId = shown.get(0).getCollection().getId();
+        return accepted.isEmpty() ? null : refundTaskRepository
+                .findByDeliveryGroupIdOrderByIdAsc(shown.get(0).getDeliveryGroup().getId()).stream()
+                .filter(task -> switch (task.getSource()) {
+                    case OPERATOR_REASON -> accepted.contains(task.getSourceId());
+                    case FREIGHT_REFUND -> collectionId.equals(task.getSourceId());
+                    default -> false;
+                })
+                .noneMatch(task -> task.getStatus().isOutstanding());
     }
 
     /** 교환 결제 정보 — 요청 때 낸 교환 배송비. 브랜드 귀책(0원 요청)은 청구가 없다. */

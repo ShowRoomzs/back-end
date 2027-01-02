@@ -298,7 +298,8 @@ public class AdminClaimService {
     private AdminTransactionDto.Dispute toDispute(OneToOneInquiry inquiry) {
         LocalDateTime dueAt = inquiry.isAnswered() ? null : duePolicy.inquiryDueAt(inquiry);
         // 지연 로딩 컬렉션이라 트랜잭션 안에서 복사한다.
-        return new AdminTransactionDto.Dispute(inquiry.getId(), inquiry.getContent(), List.copyOf(inquiry.getImageUrls()),
+        return new AdminTransactionDto.Dispute(inquiry.getId(),
+                showroomz.domain.inquiry.support.OneToOneInquiryNumber.of(inquiry, inquiryRepository), inquiry.getContent(), List.copyOf(inquiry.getImageUrls()),
                 inquiry.getCreatedAt(), inquiry.isAnswered(), inquiry.getAnsweredAt(), dueAt,
                 AdminDuePolicy.isOverdue(dueAt, LocalDateTime.now()));
     }

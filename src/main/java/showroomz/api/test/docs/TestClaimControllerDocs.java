@@ -23,7 +23,7 @@ public interface TestClaimControllerDocs {
                     "재발송이 끝나지 않으므로 이 API로 대신합니다.\n\n" +
                     "재발송 송장 추적이 도착을 잡았을 때와 같은 전이입니다 — 반려 건이면 `REJECTED`(반송 완료), 교환이면 `EXCHANGED`" +
                     "(교환 완료 · 구매확정 7일이 지금부터 다시 시작)로 끝나고 이력 행위자는 택배 추적입니다.\n\n" +
-                    "**권한:** 없음 (테스트 전용)"
+                    "**권한:** ADMIN (테스트 전용 — 관리자 토큰이 필요합니다)"
     )
     @ApiResponses(value = {
             @ApiResponse(

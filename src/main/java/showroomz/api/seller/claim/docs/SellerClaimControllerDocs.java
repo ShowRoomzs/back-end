@@ -490,7 +490,7 @@ public interface SellerClaimControllerDocs {
                     - `INVOICE_FORMAT_INVALID` — 택배사 없음 · 택배사 규칙에 맞지 않는 번호
                     - `INVOICE_DUPLICATE` — 배송 중인 주문의 송장, 또는 재발송 중인 다른 건의 송장과 겹침(**같은 박스의 신청끼리는 같은 송장을
                       쓸 수 있다**). 내 브랜드 건이면
-                      `message` 에 겹치는 번호(주문번호 / 접수번호)를 지목하고, 남의 건이면 「다른 주문에 이미 등록된 번호입니다.」
+                      `message` 에 겹치는 번호(주문번호 / 접수번호)를 지목하고, 남의 건이면 「이미 등록된 송장번호예요. 다른 주문에 같은 번호가 등록돼 있어요. 번호를 다시 확인해 주세요.」
                     - `CLAIM_STATE_CHANGED` — 재발송 대기가 아님(이미 등록됨 등) · 없는 id · 남의 브랜드 건(존재 비노출)
                     """)
     @io.swagger.v3.oas.annotations.parameters.RequestBody(
@@ -516,7 +516,7 @@ public interface SellerClaimControllerDocs {
                                         {
                                           "claimId": 3030,
                                           "code": "INVOICE_DUPLICATE",
-                                          "message": "CLM-3011에 이미 등록된 번호입니다."
+                                          "message": "이미 등록된 송장번호예요. CLM-3011에 같은 번호가 등록돼 있어요. 번호를 다시 확인해 주세요."
                                         }
                                       ]
                                     }
@@ -569,7 +569,7 @@ public interface SellerClaimControllerDocs {
                             examples = @ExampleObject(name = "중복 — 내 브랜드 주문", value = """
                                     {
                                       "code": "INVOICE_DUPLICATE",
-                                      "message": "20260930-000087에 이미 등록된 번호입니다."
+                                      "message": "이미 등록된 송장번호예요. 20260930-000087에 같은 번호가 등록돼 있어요. 번호를 다시 확인해 주세요."
                                     }
                                     """)))
     })

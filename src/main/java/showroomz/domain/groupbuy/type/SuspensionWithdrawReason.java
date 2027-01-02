@@ -13,7 +13,7 @@ public enum SuspensionWithdrawReason {
     /** 위반은 있었다 — 제재 연동 여부 미정. */
     RECTIFIED("지적 사항이 시정 완료됨"),
     /** 제재 이력에 세지 않는다. */
-    NOT_A_VIOLATION("사실관계 오인 — 위반에 해당하지 않음"),
+    NOT_A_VIOLATION("사실관계 오인 · 위반에 해당하지 않음"),
     /** 제재 이력에 세지 않는다. */
     NOT_BRAND_FAULT("책임이 브랜드에 없음"),
     ETC("기타(직접 입력)");

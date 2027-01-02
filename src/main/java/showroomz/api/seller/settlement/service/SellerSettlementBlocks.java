@@ -7,6 +7,9 @@ import showroomz.api.common.settlement.dto.SettlementPartyDto;
 import showroomz.api.common.settlement.service.SettlementClawbackViews;
 import showroomz.api.common.settlement.service.SettlementPartyViews;
 import showroomz.api.seller.settlement.dto.SellerSettlementDto;
+import showroomz.domain.order.repository.OrderClaimChargeRepository;
+import showroomz.domain.order.type.ClaimChargeStatus;
+import showroomz.domain.order.type.ClaimChargeType;
 import showroomz.domain.settlement.adjustment.type.SettlementParty;
 import showroomz.domain.settlement.entity.Settlement;
 import showroomz.domain.settlement.entity.SettlementTaxDocument;
@@ -16,7 +19,10 @@ import showroomz.domain.settlement.type.TaxDocumentStatus;
 import showroomz.global.config.properties.SettlementProperties;
 
 import java.time.format.DateTimeFormatter;
+import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 파트너 상세의 연계 블록 — 조정 내역(이슈 스레드 모듈) · SHOWROOMZ 발행 세금계산서(증빙) · 차감 반영(클로백). 블록마다 원천 모듈이
@@ -33,6 +39,7 @@ public class SellerSettlementBlocks {
     private final SettlementTaxDocumentRepository documentRepository;
     private final SettlementClawbackViews clawbackViews;
     private final SettlementProperties properties;
+    private final OrderClaimChargeRepository chargeRepository;
 
     /**
      * 정산 금액 분해 — 브랜드 축(계산 순서). 성과 관리(48 파트너 설계서 3-4 정산 연결)도 이 값을 그대로 싣는다 — 같은 숫자를 두 화면에서
@@ -49,13 +56,25 @@ public class SellerSettlementBlocks {
                         properties.getPlatformFeeNormalRate()),
                 s.getOriginalRewardAmount(), s.getRewardAmount(),
                 new SellerSettlementDto.RateAmount(s.getRewardVatRate(), s.getRewardVatAmount()),
-                new SettlementPartyDto.AmountCount(s.getReshipFeeAmount(), s.getReshipCount()),
+                reshipFeeOf(s),
                 s.getConsumerDeliveryFeeAmount(),
                 new SettlementPartyDto.AmountCount(s.getReturnDeductionFeeAmount(), s.getReturnDeductionCount()),
                 new SettlementPartyDto.AmountCount(s.getFreightAdjustmentAmount(), s.getFreightAdjustmentCount()),
                 s.getBrandPayoutBeforeClawback(), clawbacksOf(s),
                 s.getBrandClawbackAmount(), s.getBrandPayoutAmount(), s.getWithholdingAmount(),
-                s.getBrandDepositAmount());
+                s.getBrandDepositAmount(), views.unitRewardsOf(s.getId()));
+    }
+
+    /** 재발송비 — 정산 행은 합계 건수만 들어 종류별 건수는 조회 때 센다(어드민 정산 상세와 같은 식 · 생성과 같은 결제 · 차감 상태). */
+    private SellerSettlementDto.ReshipFee reshipFeeOf(Settlement s) {
+        Map<ClaimChargeType, Long> byType = new EnumMap<>(ClaimChargeType.class);
+        for (Object[] row : chargeRepository.countByGroupBuyAndType(s.getGroupBuyId(),
+                EnumSet.of(ClaimChargeStatus.PAID, ClaimChargeStatus.DEDUCTED))) {
+            byType.put((ClaimChargeType) row[0], ((Number) row[1]).longValue());
+        }
+        return new SellerSettlementDto.ReshipFee(s.getReshipFeeAmount(), s.getReshipCount(),
+                byType.getOrDefault(ClaimChargeType.EXCHANGE_RESHIP, 0L), byType.getOrDefault(ClaimChargeType.REJECT_RESHIP, 0L),
+                byType.getOrDefault(ClaimChargeType.OVERTURN_RESHIP, 0L));
     }
 
     /** 조정 내역(D4) — 협의가 없으면 null. */
@@ -97,12 +116,13 @@ public class SellerSettlementBlocks {
                     return new SellerSettlementDto.TaxDocument(d.getId(), d.getType().name(), label, d.getSupplyAmount(),
                             0, d.getTotalAmount(), ready ? TaxDocumentStatus.GENERATED.name() : "NOT_ISSUED",
                             ready ? "발급 완료" : "지급 완료 뒤 발급", null, ready && d.getGeneratedAt() != null ? showroomz.global.utils.KstDates.toKstDate(d.getGeneratedAt()) : null,
-                            null, ready);
+                            null, ready, settlement.getWithholdingIncomeAmount(), settlement.getWithholdingLocalAmount());
                 })
                 .orElseGet(() -> new SellerSettlementDto.TaxDocument(null,
                         showroomz.domain.settlement.type.TaxDocumentType.WITHHOLDING_RECEIPT.name(), label,
                         settlement.getRewardAmount(), 0, settlement.getRewardAmount(), "NOT_ISSUED", "지급 완료 뒤 발급",
-                        null, null, null, false));
+                        null, null, null, false, settlement.getWithholdingIncomeAmount(),
+                        settlement.getWithholdingLocalAmount()));
     }
 
     private List<SellerSettlementDto.TaxDocument> brandInvoicesOf(Settlement settlement) {
@@ -114,7 +134,7 @@ public class SellerSettlementBlocks {
                                 ? "발행 대기 · 운영팀이 %s까지 발행합니다".formatted(d.getDueDate().format(DUE))
                                 : d.getStatus().getLabel(),
                         d.getDueDate(), d.getIssuedDate(), d.getApprovalNumber(),
-                        d.getStatus() == TaxDocumentStatus.ISSUED && d.hasFile()))
+                        d.getStatus() == TaxDocumentStatus.ISSUED && d.hasFile(), null, null))
                 .toList();
     }
 
@@ -152,7 +172,7 @@ public class SellerSettlementBlocks {
                         row.origin() == null ? null : row.origin().getSettlementNumber(),
                         row.origin() == null ? null : row.origin().getContract().getTitle(), row.orderNumber(),
                         row.reasonLabel(), row.clawback().getAmount(),
-                        row.creditInvoice() == null ? null : row.creditInvoice().getStatus().name()))
+                        row.creditInvoice() == null ? null : row.creditInvoice().getStatus().name(), row.refundedAt()))
                 .toList();
     }
 }

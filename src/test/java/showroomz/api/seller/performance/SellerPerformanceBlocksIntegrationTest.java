@@ -329,7 +329,7 @@ class SellerPerformanceBlocksIntegrationTest extends SettlementTestSupport {
         long profit = s.getBrandPayoutAmount() - 47_000 - FIXED_FEE;
         assertThat(profit).isNegative();
         assertThat(d.at("/cost/profit/value").asLong()).isEqualTo(profit);
-        assertThat(d.at("/cost/profit/basis").asText()).isEqualTo("정산액 − 총 원가 − 고정 지급비");
+        assertThat(d.at("/cost/profit/basis").asText()).isEqualTo("정산액 − 총 원가 − 원고료(고정 지급)");
         assertThat(d.at("/cost/profitRate/value").decimalValue())
                 .isEqualByComparingTo(java.math.BigDecimal.valueOf(profit * 100.0 / 105_600)
                         .setScale(1, java.math.RoundingMode.HALF_UP));
@@ -427,7 +427,7 @@ class SellerPerformanceBlocksIntegrationTest extends SettlementTestSupport {
         Settlement s = generate(LocalDateTime.now().withNano(0));
         jdbc.update("UPDATE contract SET fixed_fee_amount = 400000 WHERE contract_id = ?", groupBuy.getContract().getId());
         jdbc.update("UPDATE settlement SET status = 'PAID', confirmed_sales_amount = 5480000, reward_amount = 548000, "
-                + "original_reward_amount = 548000, reward_vat_amount = 54800, pg_fee_amount = 164400, "
+                + "original_reward_amount = 548000, reward_vat_amount = 54800, pg_fee_amount = 164400, pg_fee_rate = 0.03, "
                 + "platform_fee_amount = 0, consumer_delivery_fee_amount = 0, reship_fee_amount = 0, "
                 + "brand_payout_amount = 4712800 WHERE settlement_id = ?", s.getId());
         put(costUrl(), costBody(0L, 0L, null, null, null, 3_088_600L)).andExpect(status().isOk());
@@ -467,7 +467,7 @@ class SellerPerformanceBlocksIntegrationTest extends SettlementTestSupport {
         Settlement s = generate(LocalDateTime.now().withNano(0));
         jdbc.update("UPDATE contract SET fixed_fee_amount = 400000 WHERE contract_id = ?", groupBuy.getContract().getId());
         jdbc.update("UPDATE settlement SET status = 'PAYOUT_SCHEDULED', confirmed_sales_amount = 5480000, reward_amount = 548000, "
-                + "original_reward_amount = 548000, reward_vat_amount = 54800, pg_fee_amount = 164400, "
+                + "original_reward_amount = 548000, reward_vat_amount = 54800, pg_fee_amount = 164400, pg_fee_rate = 0.03, "
                 + "platform_fee_amount = 0, consumer_delivery_fee_amount = 30000, reship_fee_amount = 27000, "
                 + "return_deduction_fee_amount = 6000, brand_clawback_amount = 24150, "
                 + "brand_payout_amount = 4751650 WHERE settlement_id = ?", s.getId());
@@ -500,7 +500,7 @@ class SellerPerformanceBlocksIntegrationTest extends SettlementTestSupport {
         Settlement s = generate(LocalDateTime.now().withNano(0));
         jdbc.update("UPDATE contract SET fixed_fee_amount = 400000 WHERE contract_id = ?", groupBuy.getContract().getId());
         jdbc.update("UPDATE settlement SET status = 'PAYOUT_SCHEDULED', confirmed_sales_amount = 5480000, reward_amount = 548000, "
-                + "original_reward_amount = 548000, reward_vat_amount = 54800, pg_fee_amount = 164400, "
+                + "original_reward_amount = 548000, reward_vat_amount = 54800, pg_fee_amount = 164400, pg_fee_rate = 0.03, "
                 + "platform_fee_amount = 0, consumer_delivery_fee_amount = 30000, reship_fee_amount = 27000, "
                 + "return_deduction_fee_amount = 6000, brand_clawback_amount = 24150, "
                 + "brand_payout_amount = 4751650 WHERE settlement_id = ?", s.getId());

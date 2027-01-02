@@ -37,37 +37,38 @@ public class ActivityHistoryReader {
     /** 파트너센터 — 상대 인플루언서의 이력. */
     public ActivityHistoryResponse ofCreator(MessageThread thread) {
         Creator creator = thread.getConnection().getCreator();
-        requireConnected(thread, thread.getConnection().getMarket(), creator);
-        return history(null, "creator", creator.getId());
+        Connection connection = requireConnected(thread, thread.getConnection().getMarket(), creator);
+        return history(null, connection, creator.getInstagramUrl(), "creator", creator.getId());
     }
 
     /** 쇼룸 스튜디오 — 상대 브랜드의 이력 + 입점 시각. */
     public ActivityHistoryResponse ofBrand(MessageThread thread) {
         Market market = thread.getConnection().getMarket();
-        requireConnected(thread, market, thread.getConnection().getCreator());
+        Connection connection = requireConnected(thread, market, thread.getConnection().getCreator());
         Seller seller = market.getSeller();
         LocalDateTime joinedAt = seller == null ? null
                 : seller.getProcessedAt() != null ? seller.getProcessedAt() : seller.getCreatedAt();
-        return history(joinedAt, "market", market.getId());
+        return history(joinedAt, connection, null, "market", market.getId());
     }
 
-    private void requireConnected(MessageThread thread, Market market, Creator creator) {
+    /** @return 연결된 쌍 */
+    private Connection requireConnected(MessageThread thread, Market market, Creator creator) {
         if (market == null || creator == null) {
             // 운영팀 채널에는 상대가 없다.
             throw new BusinessException(ErrorCode.THREAD_NOT_FOUND);
         }
-        Connection connection = thread.getConnection();
-        ConnectionStatus status = connection.getType() == ConnectionType.PAIR ? connection.getStatus()
-                : connectionRepository.findByTypeAndMarketAndCreator(ConnectionType.PAIR, market, creator)
-                        .map(Connection::getStatus).orElse(null);
-        if (status != ConnectionStatus.CONNECTED) {
+        Connection connection = thread.getConnection().getType() == ConnectionType.PAIR ? thread.getConnection()
+                : connectionRepository.findByTypeAndMarketAndCreator(ConnectionType.PAIR, market, creator).orElse(null);
+        if (connection == null || connection.getStatus() != ConnectionStatus.CONNECTED) {
             throw new BusinessException(ErrorCode.THREAD_ACCESS_DENIED);
         }
+        return connection;
     }
 
     /** @param party 상대가 어느 쪽인가 — {@code market} · {@code creator} */
-    private ActivityHistoryResponse history(LocalDateTime joinedAt, String party, Long partyId) {
-        return new ActivityHistoryResponse(joinedAt, adjustments(party, partyId),
+    private ActivityHistoryResponse history(LocalDateTime joinedAt, Connection connection, String instagramUrl,
+                                            String party, Long partyId) {
+        return new ActivityHistoryResponse(joinedAt, connection.getRespondedAt(), instagramUrl, adjustments(party, partyId),
                 counted("SELECT COUNT(i), MAX(i.openedAt) FROM GroupBuyIssue i WHERE i.groupBuy." + party + ".id = :id", partyId),
                 counted("SELECT COUNT(g), MAX(g.endedAt) FROM GroupBuy g WHERE g." + party + ".id = :id "
                         + "AND g.closeType = showroomz.domain.groupbuy.type.GroupBuyCloseType.SUSPENDED", partyId));

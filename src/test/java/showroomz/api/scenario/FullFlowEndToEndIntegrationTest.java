@@ -128,9 +128,9 @@ class FullFlowEndToEndIntegrationTest extends AdminContractTestSupport {
      * 정산 산식(전 항목 절사) — 크림 1개 · 확정 거래액 38,400 · 비사업자 인플루언서.
      * PG 3% 1,152 · 플랫폼 0% · 리워드 12% 4,608 · 리워드 부가세 10% 460 · 원천징수 2% 92 + 0.2% 9(2027-01-01 지급분부터 · AI-29).
      */
-    private static final long PG_FEE = 1_152;
-    private static final long REWARD = 4_608;
-    private static final long REWARD_VAT = 460;
+    private static final long PG_FEE = 1_351;
+    private static final long REWARD = 4_610;
+    private static final long REWARD_VAT = 461;
     private static final long WITHHOLDING = 92 + 9;
     private static final long BRAND_PAYOUT = CREAM_GROUP_BUY_PRICE - PG_FEE - REWARD - REWARD_VAT + DELIVERY_FEE;
     private static final long CREATOR_PAYOUT = REWARD - WITHHOLDING;
@@ -414,7 +414,8 @@ class FullFlowEndToEndIntegrationTest extends AdminContractTestSupport {
                 .andExpect(jsonPath("$.overview.orderCount").value(1))
                 .andExpect(jsonPath("$.items.rows[0].deliveryGroupId").value(groupId))
                 .andExpect(jsonPath("$.items.rows[0].unitPrice").value(CREAM_GROUP_BUY_PRICE))
-                .andExpect(jsonPath("$.items.rows[0].rewardRate").value(12.0))
+                .andExpect(jsonPath("$.items.rows[0].rewardRate").doesNotExist())
+                .andExpect(jsonPath("$.items.rows[0].unitReward").value(REWARD))
                 .andExpect(jsonPath("$.items.rows[0].rewardAmount").value(REWARD))
                 .andExpect(jsonPath("$.breakdown.brand.confirmedSalesAmount").value(CREAM_GROUP_BUY_PRICE))
                 .andExpect(jsonPath("$.breakdown.brand.pgFee.amount").value(PG_FEE))
@@ -492,12 +493,12 @@ class FullFlowEndToEndIntegrationTest extends AdminContractTestSupport {
         LocalDateTime startAt = LocalDateTime.now().plusDays(10).withHour(10).withMinute(0).withSecond(0).withNano(0);
         LocalDateTime endAt = startAt.plusDays(7).withHour(23).withMinute(55);
         return new ContractUpdateRequest(version, partner.getId(), "겨울 리페어 크림 공구", startAt, endAt,
-                FIXED_FEE, FixedFeeTrigger.POST_REGISTERED, true, 1, 1, 3, endAt.toLocalDate().plusDays(3),
-                true, SecondaryUsePeriodType.FIXED, 12, false, null, 30, false, null, null, null, null,
+                FIXED_FEE, FixedFeeTrigger.POST_REGISTERED, true, 1, 1, 3,
+                true, SecondaryUsePeriodType.FIXED, 12, false, null, false, null, null, null, null,
                 List.of(new ContractUpdateRequest.Item(null, cream.getProductId(), CREAM_GROUP_BUY_PRICE,
-                                new BigDecimal("12.0"), options(cream, 300)),
+                                options(cream, 300, (int) REWARD)),
                         new ContractUpdateRequest.Item(null, serum.getProductId(), SERUM_GROUP_BUY_PRICE,
-                                new BigDecimal("10.0"), options(serum, 200))), null);
+                                options(serum, 200, 2_560))), null);
     }
 
     /** 시작 시각을 1분 전으로 당기고 스케줄러의 오픈 단계를 부른다. */

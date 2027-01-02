@@ -85,9 +85,10 @@ public record PerformanceDetailFacts(
      * 옵션 1개 — 팔리지 않은 계약 옵션도 줄이 있다. 상세 조회는 상품 단위로만 기록해 옵션 값이 없다.
      *
      * @param extraPrice       옵션가(공구가에 더해지는 금액) — 모르면 null
+     * @param unitReward       1개당 리워드(원) — 계약에 없는(지워진) 옵션이면 null
      * @param orderCount       이 옵션이 든 하위주문(건) — 한 주문에 두 옵션이 들면 둘 다 센다
      */
-    public record OptionLine(Long variantId, String name, Integer extraPrice, int orderCount, long confirmedQuantity,
+    public record OptionLine(Long variantId, String name, Integer extraPrice, Long unitReward, int orderCount, long confirmedQuantity,
                              long confirmedAmount, long rewardAmount, long returnedQuantity) {
     }
 }

@@ -33,9 +33,10 @@ public class SettlementProperties {
     /** 재지급 상한 — M3 「2회 더 실패 시 수동 이체」(임의 · 13절 B-9). */
     private int payoutRetryLimit = 3;
 
-    private BigDecimal pgFeeRate = new BigDecimal("0.03");
+    /** 결제 수수료 3.52%(부가세 포함) — 2026-12-31 확정(AK-103). 정산을 만들 때 행에 저장하고, 다시 계산 · 차감은 저장된 요율을 쓴다. */
+    private BigDecimal pgFeeRate = new BigDecimal("0.0352");
     /** PG 수수료 요율이 잠정값인가 — PG 계약 요율이 확정되면 false(어드민 정산 상세 pgFee.provisional · 어-19). */
-    private boolean pgFeeRateProvisional = true;
+    private boolean pgFeeRateProvisional = false;
     /** 베타 0% — 0원이어도 행을 남긴다. */
     private BigDecimal platformFeeRate = new BigDecimal("0.00");
     /** 정상 요율 — 표시용(파트너 분해 「정상 2%」). */

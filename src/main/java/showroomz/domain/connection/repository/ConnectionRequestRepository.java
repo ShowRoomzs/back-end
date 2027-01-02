@@ -29,6 +29,19 @@ public interface ConnectionRequestRepository extends JpaRepository<ConnectionReq
            "AND r.status = showroomz.domain.connection.type.ConnectionRequestStatus.PENDING")
     Optional<ConnectionRequest> findPendingByConnectionId(@Param("connectionId") Long connectionId);
 
+    /** 쇼룸 검색 줄에 붙일 기다리는 요청 — {@code [쇼룸 id, 요청 id]}. */
+    @Query("SELECT r.creator.id, r.id FROM ConnectionRequest r WHERE r.market.id = :marketId AND r.creator.id IN :creatorIds " +
+           "AND r.status = showroomz.domain.connection.type.ConnectionRequestStatus.PENDING")
+    List<Object[]> findPendingIdsByCreators(@Param("marketId") Long marketId,
+                                            @Param("creatorIds") Collection<Long> creatorIds);
+
+    /** 쇼룸 검색 줄에 붙일 최근 거절 시각 — {@code [쇼룸 id, 시각]}. */
+    @Query("SELECT r.creator.id, MAX(r.respondedAt) FROM ConnectionRequest r WHERE r.market.id = :marketId " +
+           "AND r.creator.id IN :creatorIds " +
+           "AND r.status = showroomz.domain.connection.type.ConnectionRequestStatus.REJECTED GROUP BY r.creator.id")
+    List<Object[]> findLastRejectedAtByCreators(@Param("marketId") Long marketId,
+                                                @Param("creatorIds") Collection<Long> creatorIds);
+
     /** 상세 — 브랜드 · 쇼룸을 함께 읽는다. */
     @Query("SELECT r FROM ConnectionRequest r JOIN FETCH r.market JOIN FETCH r.creator cr JOIN FETCH cr.user " +
            "WHERE r.id = :id")

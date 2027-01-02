@@ -151,7 +151,7 @@ public interface SellerGroupBuyControllerDocs {
                     - `SUSPENDED` — `closure.source`로 사유를 가른다: `REQUEST`(요청 승인 — `closure.requester`) · `ADMIN_NOTICE`(예고 후 집행) · `ADMIN_EMERGENCY`(긴급 운영팀 중단).
 
                     **값 해석 주의**
-                    - 계약 조건(공구명 · 상품 · 고정 지급비 · 콘텐츠 의무)은 계약에서 그대로 읽는다 — 공구에서 수정할 수 없다.
+                    - 계약 조건(공구명 · 상품 · 원고료(고정 지급) · 콘텐츠 의무)은 계약에서 그대로 읽는다 — 공구에서 수정할 수 없다.
                     - `sales` · `orderClosure`는 판매 모듈(주문 관리 34 설계서)이 실값으로 내린다 — 종료 = 구매확정·취소, 반송 중은 환불 전까지 미종료이다. `null`이면 판정 불가이지 0이 아니다 — **0으로 그리지 않는다**(미종료 0은 「정산해도 된다」는 뜻이 된다).
                       `orderClosure.purchaseConfirmedCount` · `refundedCount`는 종료의 경로별 내역(하위주문 단위)이다 — 판매 모듈이 판정한 값을 그대로 싣는다. 반품·교환 거절 확정은 구매확정으로 센다(반품·교환 모듈 전에는 해당 건이 없다).
                       종료(`ENDED`) 화면에 KPI를 두지 않는 것은 의미 규칙이다 — 잠정치가 지급액으로 오해된다(§30-4).

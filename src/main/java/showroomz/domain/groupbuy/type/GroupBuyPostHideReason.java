@@ -10,9 +10,9 @@ import lombok.RequiredArgsConstructor;
 @Getter
 @RequiredArgsConstructor
 public enum GroupBuyPostHideReason {
-    AD_EFFECT_ASSERTION("표시광고법 위반 문구 — 효과 단정"),
-    AD_MEDICAL_CLAIM("표시광고법 위반 문구 — 의료적 효능 표현"),
-    AD_SUPERLATIVE("표시광고법 위반 문구 — 최저가·최상급 표현"),
+    AD_EFFECT_ASSERTION("표시광고법 위반 문구 · 효과 단정"),
+    AD_MEDICAL_CLAIM("표시광고법 위반 문구 · 의료적 효능 표현"),
+    AD_SUPERLATIVE("표시광고법 위반 문구 · 최저가·최상급 표현"),
     DISCLOSURE_DAMAGED("대가관계 표시 훼손"),
     CONTRACT_MISMATCH("계약과 다른 상품·가격 기재"),
     FALSE_INFORMATION("사실과 다른 정보"),

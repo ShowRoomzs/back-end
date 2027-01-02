@@ -592,7 +592,7 @@ class ShowroomPostServiceTest {
 
     private static PostDto.SavePostRequest request(PostSaveAction action, String content,
                                                    List<PostDto.PostImageRequest> images) {
-        return new PostDto.SavePostRequest(content, images, action);
+        return new PostDto.SavePostRequest(content, images, action, null);
     }
 
     private static PostDto.PostImageRequest image(int width, int height) {

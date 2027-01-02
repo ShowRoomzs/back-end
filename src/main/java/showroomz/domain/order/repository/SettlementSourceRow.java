@@ -20,6 +20,7 @@ public record SettlementSourceRow(
         Long deliveryGroupId,
         String subOrderNumber,
         Long productId,
+        Long variantId,
         String productName,
         String optionName,
         Integer quantity,

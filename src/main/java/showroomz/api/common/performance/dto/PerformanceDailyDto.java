@@ -45,6 +45,7 @@ public final class PerformanceDailyDto {
 
     @Schema(name = "PerformancePostInfo", description = "공구 게시물 기본 정보")
     public record PostInfo(
+            @Schema(description = "게시물 id — 「게시물 보기」", example = "812") Long postId,
             @Schema(description = "게시물 제목", example = "자외선 걱정 없는 데일리 선크림, 일주일만 열어요") String title,
             @Schema(description = "등록 시각", example = "2026-07-29T11:10:00Z", nullable = true) java.time.LocalDateTime publishedAt,
             @Schema(description = "노출 시작 — 공구 시작과 등록 중 늦은 쪽", example = "2026-08-01T01:00:00Z") java.time.LocalDateTime exposedFrom,

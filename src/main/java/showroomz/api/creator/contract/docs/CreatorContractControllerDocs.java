@@ -155,7 +155,7 @@ public interface CreatorContractControllerDocs {
                       「내가 받는 금액」으로 보이는 사고가 된다
                     - `content`(콘텐츠 의무)는 반대로 종료 3종에서도 **그대로 내리고** `obligationAlive: false`를 준다
                     - `items[]`의 필드명이 스튜디오 관점이다 — `myRewardRate` · `brandSupplyQuantity`
-                    - `history[]`는 **화이트리스트 10종**만(성립 · 해지 요청 · 해지 포함). 브랜드의 작성중 저장 · 검토 요청 · **검토 반려 사유**는
+                    - `history[]`는 **화이트리스트 11종**만(성립 · 해지 요청 · 해지 · 서명 기한 임박 알림 `SIGNATURE_DEADLINE_NOTICED` 포함). 브랜드의 작성중 저장 · 검토 요청 · **검토 반려 사유**는
                       화면에 안 그려도 JSON에 실리면 이미 유출된 것이다. 필터는 쿼리 단계에서 걸린다
                     - `permissions`는 **5종**이고 파트너 7종과 교집합이 거의 없다
 
@@ -327,6 +327,7 @@ public interface CreatorContractControllerDocs {
 
                     허용 조건은 `permissions.canRequestResend`와 같다 — `SIGNING`이고 내 서명이
                     아직 없을 때만이다. 이미 서명한 사람에게 재발송할 이유가 없다. 그 밖은 409.
+                    **이용 정지 중에도 요청할 수 있다.**
 
                     **중복 억제**: **내가 낸** 미처리 요청이 이미 있으면 새 카드를 만들지 않고
                     기존 요청을 200으로 돌려준다(`alreadyRequested: true`) — 같은 채널에 같은 요청 카드가
@@ -351,7 +352,7 @@ public interface CreatorContractControllerDocs {
 
     @Operation(summary = "사전 검수 콘텐츠 초안 제출(B-13)", description = """
             브랜드 사전 검수가 있는 계약에서 콘텐츠 초안을 제출합니다(계약서 제8조). **제출 시각이 브랜드의 수령 시각**이고,
-            브랜드가 3영업일 안에 승인 · 수정 요청으로 회신하지 않으면 시스템이 **승인 간주**를 기록합니다(`draftApprovals[]`).
+            브랜드가 3영업일 내에 승인 · 수정 요청으로 회신하지 않으면 시스템이 **승인 간주**를 기록합니다(`draftApprovals[]`).
 
             - 사전 검수 계약 ∧ 계약 성립(양측 서명 완료) 이후만 — 아니면 409 `CONTRACT_STATUS_CONFLICT`
             - 초안 본문은 스레드에 올리고, 그 메시지 ID 를 `threadMessageId` 로 넣을 수 있습니다

@@ -29,6 +29,7 @@ import showroomz.domain.order.repository.OrderProductRepository;
 import showroomz.domain.order.repository.PurchaseOrderDownloadLogRepository;
 import showroomz.domain.order.repository.SellerOrderRow;
 import showroomz.domain.order.repository.SellerOrderSearchCondition;
+import showroomz.domain.order.service.OrderClaimService;
 import showroomz.domain.order.service.OrderFulfillmentService;
 import showroomz.domain.order.type.CancelRequestStatus;
 import showroomz.domain.order.type.DeliveryCarrier;
@@ -280,27 +281,27 @@ public class SellerOrderCommandService {
             Long first = seenInvoices.putIfAbsent(invoiceKey, row.deliveryGroupId());
             if (first != null && !first.equals(row.deliveryGroupId())) {
                 skipped.add(new BatchActionResponse.Skipped(row.deliveryGroupId(), "INVOICE_DUPLICATE",
-                        "같은 요청 안에서 중복된 송장번호입니다."));
+                        "같은 요청 안에서 중복된 송장번호입니다.").withItemNos(row.itemNos()));
                 continue;
             }
             // ③ 전역 중복 — 겹치는 주문을 지목한다(지목하지 않으면 어느 쪽을 고칠지 모른다 · §34-5).
             OrderDeliveryGroup duplicate = findDuplicate(row.carrier(), trackingNumber, row.deliveryGroupId());
             if (duplicate != null) {
                 skipped.add(new BatchActionResponse.Skipped(row.deliveryGroupId(), "INVOICE_DUPLICATE",
-                        duplicateMessage(duplicate, scope)));
+                        duplicateMessage(duplicate, scope)).withItemNos(row.itemNos()));
                 continue;
             }
             // 추적 연동 업체만 — 출고 · 회수 · 재발송이 같은 목록을 쓴다(거래 관리 결정 5).
             if (!row.carrier().isSelectable()) {
                 skipped.add(new BatchActionResponse.Skipped(row.deliveryGroupId(), "CARRIER_INVALID",
-                        "추적 연동 택배사만 선택할 수 있습니다."));
+                        "추적 연동 택배사만 선택할 수 있습니다.").withItemNos(row.itemNos()));
                 continue;
             }
             // ③ 형식 — 연동 업체가 최신 규칙으로 판정한다. 자릿수인지 체크디지트인지 구분하지 않는다(§34-5).
             ValidationResult validation = tracker.validateInvoice(row.carrier(), trackingNumber);
             if (validation == ValidationResult.INVALID) {
                 skipped.add(new BatchActionResponse.Skipped(row.deliveryGroupId(), "INVOICE_FORMAT_INVALID",
-                        "송장번호 형식이 올바르지 않습니다. 다시 확인해 주세요."));
+                        "송장번호 형식이 올바르지 않아요. 다시 확인해 주세요.").withItemNos(row.itemNos()));
                 continue;
             }
             // 상품마다 다른 송장(AH-15) — 항목 번호를 비우면 보내지 않은 항목 전부. 남은 항목이 없을 때만 배송중이 된다.
@@ -319,10 +320,10 @@ public class SellerOrderCommandService {
                         FulfillmentActorType.SELLER, scope.sellerId(), detail, now);
                 succeeded++;
             } else if ("STATE_CHANGED".equals(registration.code())) {
-                skipped.add(skipReason(row.deliveryGroupId(), scope));
+                skipped.add(skipReason(row.deliveryGroupId(), scope).withItemNos(row.itemNos()));
             } else {
                 skipped.add(new BatchActionResponse.Skipped(row.deliveryGroupId(), registration.code(),
-                        registration.message()));
+                        registration.message()).withItemNos(row.itemNos()));
             }
         }
         return new BatchActionResponse(succeeded, skipped);
@@ -714,9 +715,8 @@ public class SellerOrderCommandService {
      * 다른 브랜드의 주문이면 번호를 숨긴다(4-4 존재 비노출).
      */
     private String duplicateMessage(OrderDeliveryGroup owner, SellerScope scope) {
-        return Objects.equals(owner.getMarketId(), scope.market().getId())
-                ? owner.getOrder().getOrderNumber() + "에 이미 등록된 번호입니다."
-                : "다른 주문에 이미 등록된 번호입니다.";
+        return OrderClaimService.duplicateInvoiceText(Objects.equals(owner.getMarketId(), scope.market().getId())
+                ? owner.getOrder().getOrderNumber() : null);
     }
 
     private void upsertTemplate(SellerScope scope, List<PurchaseOrderColumn> columns) {

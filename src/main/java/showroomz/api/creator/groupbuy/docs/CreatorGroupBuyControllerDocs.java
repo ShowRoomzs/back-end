@@ -164,16 +164,16 @@ public interface CreatorGroupBuyControllerDocs {
                     - `SUSPENSION_SCHEDULED` — B13. `adminSuspension`(통지 종류 · 제17조① 호수 · 통지 본문 · 중단 예정 · 집행까지 영업일).
                       **할 수 있는 액션이 없다** — 게시물 수정·연장 응답·중단 요청이 모두 잠긴다. 의견은 브랜드↔운영자 절차라 기한·내용을 내리지 않는다.
                     - `ENDED` — B7. `afterEnd.fulfillment`: `mine`(내가 브랜드 의무를 확인한 결과) · `theirs`(브랜드가 내 의무를 확인한 결과) ·
-                      `myTarget`(확인할 **브랜드 의무**: 주문 배송 · 고정 지급비 지급) · `theirTarget`(내 콘텐츠 의무와 건수) · `dueAt`.
+                      `myTarget`(확인할 **브랜드 의무**: 주문 배송 · 원고료(고정 지급) 지급) · `theirTarget`(내 콘텐츠 의무와 건수) · `dueAt`.
                       `permissions.canCheckFulfillment`면 `[이행 확인]`.
-                    - `SETTLED` — `settlement`(정산 시각 · 고정 지급비 · 확정 리워드 · **공제 전** 합계).
+                    - `SETTLED` — `settlement`(정산 시각 · 원고료(고정 지급) · 확정 리워드 · **공제 전** 합계).
                     - `SUSPENDED` — `closure.source`로 사유를 가른다: `REQUEST`(요청 승인 — `closure.requester.mine`으로 내 요청/브랜드 요청) ·
                       `ADMIN_NOTICE`(예고 후 집행) · `ADMIN_EMERGENCY`(긴급 운영팀 중단 — `closure.adminBasis.emergencyReason`).
 
                     **값 해석 주의**
                     - `payout` — 「내가 받는 금액」. **공제 전 금액**이고 공제·실지급액은 정산 관리 소관이다. `platformGuaranteed`는 항상 `false` —
                       FE는 이 값으로 「플랫폼이 지급을 보증하지 않음」 고지(§29-9)를 붙이고, 분쟁 경로로 `disputeChannel.threadId`(브랜드와의 스레드)를 건다.
-                    - `items[].unitReward` = ⌊공구가 × 내 리워드율 ÷ 100⌋ — 계약·파트너·정산과 같은 계산이다. 정가·최소 준비 물량은 싣지 않는다.
+                    - `items[].unitReward` = 계약에 적은 금액(%로 서명한 계약은 ⌊공구가 × 내 리워드율 ÷ 100⌋) — 계약·파트너·정산과 같은 계산이다. 정가·최소 준비 물량은 싣지 않는다.
                     - `fixedFee.displayText` — 3서피스 문자 단위 동일 표기를 서버가 짓는다. FE가 조립하지 않는다. 지급 여부(브랜드 신고)는 싣지 않는다.
                     - `sales` — 종료(`ENDED`)에서도 `basis: PROVISIONAL`(잠정 · 확정 시 변동)로 내린다(파트너와 반대 결정). `sales` · `orderClosure`는 판매 모듈(주문 관리)이 실값으로 내린다 — `null`이면 판정 불가이지 0이 아니다.
                     - `post.disclosureText` — 대가관계 표시 문구. 저장하지 않고 서버가 브랜드명으로 조립한다. 게시물이 없어도 미리보기용으로 내린다.
@@ -417,7 +417,7 @@ public interface CreatorGroupBuyControllerDocs {
                     **처리 결과**
                     - `extension.status = ACCEPTED`(`responseActorType = CREATOR` · `respondedAt`)
                     - `timeline.endAt`이 `extension.afterEndAt`으로 바뀌고 `totalDays` · `daysUntilEnd`가 다시 계산된다. `originalEndAt`은 계약 원래 값 그대로다.
-                    - **리워드율·고정 지급비는 그대로다**(계약 값). 30일 상한은 브랜드 요청 시점에 이미 검사했다.
+                    - **리워드율·원고료(고정 지급)는 그대로다**(계약 값). 30일 상한은 브랜드 요청 시점에 이미 검사했다.
                     - 이력 `EXTENSION_ACCEPTED`(「종료일 MM.dd HH:mm로 변경」) · 브랜드에게 알림.
 
                     **동시성** — 종료 스케줄러와 동시에 들어오면 **하나만** 통과한다. 수락이 지면 409 `EXTENSION_RESPONSE_CLOSED`(종료 시각 경과) 또는 `STATUS_CONFLICT`다.
@@ -587,7 +587,7 @@ public interface CreatorGroupBuyControllerDocs {
             summary = "계약 이행 확인",
             description = """
                     C5(이행) · C6(미이행) — 종료 후 **브랜드의 의무**를 이행했는지 인플루언서가 확인한다.
-                    확인 대상은 `afterEnd.fulfillment.myTarget.duties` — `ORDER_DELIVERY`(주문 배송) · `FIXED_FEE_PAYMENT`(고정 지급비 지급 — 계약에 있을 때만).
+                    확인 대상은 `afterEnd.fulfillment.myTarget.duties` — `ORDER_DELIVERY`(주문 배송) · `FIXED_FEE_PAYMENT`(원고료(고정 지급) 지급 — 계약에 있을 때만).
 
                     **권한:** CREATOR · **버튼 노출:** `permissions.canCheckFulfillment` (`ENDED` ∧ 내 확인 전)
 
@@ -644,7 +644,7 @@ public interface CreatorGroupBuyControllerDocs {
                                     {"result": "FULFILLED"}
                                     """),
                             @ExampleObject(name = "미이행(현재 503)", value = """
-                                    {"result": "UNFULFILLED", "reason": "종료 후 3일이 지났는데 18건이 아직 발송되지 않았고, 고정 지급비도 받지 못했습니다."}
+                                    {"result": "UNFULFILLED", "reason": "종료 후 3일이 지났는데 18건이 아직 발송되지 않았고, 원고료(고정 지급)도 받지 못했습니다."}
                                     """)
                     }))
             @Valid @RequestBody CreatorFulfillmentCheckRequest request);

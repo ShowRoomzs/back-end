@@ -55,7 +55,7 @@ class Delivery1229Stage9ThreadViewIntegrationTest extends AdminThreadTestSupport
         find().andExpect(jsonPath("$.content.length()").value(2))
                 .andExpect(jsonPath("$.content[0].threadId").value(thread.getId()))
                 .andExpect(jsonPath("$.content[0].lastView.operatorName").value(OPERATOR_NAME))
-                .andExpect(jsonPath("$.content[0].lastView.reasonLabel").value("고정 지급비 확인"));
+                .andExpect(jsonPath("$.content[0].lastView.reasonLabel").value("원고료(고정 지급) 확인"));
         mockMvc.perform(get(PAIRS).header(HttpHeaders.AUTHORIZATION, brandToken)).andExpect(status().isForbidden());
     }
 

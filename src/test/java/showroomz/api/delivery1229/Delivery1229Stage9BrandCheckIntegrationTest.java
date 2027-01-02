@@ -50,6 +50,12 @@ class Delivery1229Stage9BrandCheckIntegrationTest extends ClaimTestSupport {
         JsonNode before = inquiryOf(id);
         assertThat(before.get("canRequestBrandCheck").asBoolean()).isTrue();
         assertThat(before.at("/linked/order/lines/0/marketId").asLong()).isEqualTo(marketId());
+        assertThat(before.at("/linked/order/lines/0/trackingNumber").isNull()).isTrue();
+        shipped(prepared(group), "CJ", "618800001111");
+        JsonNode line = inquiryOf(id).at("/linked/order/lines/0");
+        assertThat(line.get("trackingNumber").asText()).isEqualTo("618800001111");
+        assertThat(line.get("carrierLabel").asText()).isEqualTo("CJ대한통운");
+        assertThat(line.get("confirmedAt").isNull()).isTrue();
 
         ask(id, marketId()).andExpect(status().isOk()).andExpect(jsonPath("$.brandCheck.state").value("REQUESTED"));
         JsonNode after = inquiryOf(id);

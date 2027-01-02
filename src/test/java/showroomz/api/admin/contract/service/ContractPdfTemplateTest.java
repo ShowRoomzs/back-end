@@ -38,14 +38,14 @@ class ContractPdfTemplateTest {
                 .title("가을 공동구매").contractNumber("CTR-20260923-001").reviewRequestedAt(LocalDateTime.of(2026,9,23,10,0))
                 .groupBuyStartAt(LocalDateTime.of(2026,10,1,10,0)).groupBuyEndAt(LocalDateTime.of(2026,10,14,23,59))
                 .fixedFeeAmount(fee).fixedFeeTrigger(FixedFeeTrigger.GROUP_BUY_ENDED)
-                .contentFeedCount(2).contentReelsCount(1).contentStoryCount(3).contentDueDate(LocalDate.of(2026,10,14))
+                .contentFeedCount(2).contentReelsCount(1).contentStoryCount(3)
                 .brandPreReview(review).note(note ? "첫째 줄 <script>alert(1)</script>\n" + "계약 비고 ".repeat(75) : null)
                 .secondaryUseAllowed(secondary).secondaryUsePeriodType(fixed ? SecondaryUsePeriodType.FIXED : SecondaryUsePeriodType.UNLIMITED)
                 .secondaryUseMonths(fixed ? 12 : null).build();
         List<ContractItem> rows = new ArrayList<>();
         for (int i = 0; i < items; i++) {
             ContractItem row = ContractItem.builder().productName("계약 상품 " + (i + 1)).regularPrice(32000)
-                    .groupBuyPrice(28010).rewardRate(new BigDecimal("15.5")).build();
+                    .groupBuyPrice(28010).build();
             // 첫 상품은 옵션 둘(단품 200 · 2개 세트 100 = 합계 300), 나머지는 옵션 없는 상품(이름 없는 1행 300).
             row.replaceOptions(i == 0
                     ? List.of(option("단품", 32000, 200), option("2개 세트", 60000, 100))
@@ -53,12 +53,12 @@ class ContractPdfTemplateTest {
             rows.add(row);
         }
         c.replaceItems(rows);
-        c.updateAgreementTerms(90, false, null, null, null);
+        c.updateAgreementTerms(false, null, null, null);
         return c;
     }
 
     private static ContractItemOption option(String name, int regularPrice, int minQuantity) {
-        return ContractItemOption.builder().variantName(name).regularPrice(regularPrice).minQuantity(minQuantity).sortOrder(0).build();
+        return ContractItemOption.builder().variantName(name).regularPrice(regularPrice).minQuantity(minQuantity).unitReward(4_340).sortOrder(0).build();
     }
 
     @ParameterizedTest
@@ -67,10 +67,10 @@ class ContractPdfTemplateTest {
         String html = template().render(fixture(10, fee ? 1500000 : 0, preReview, true, secondary, fixed, business));
         var doc = Jsoup.parse(html);
         assertThat(doc.select("script")).isEmpty();
-        assertThat(doc.text()).contains("CTR-20260923-001", "양식 v1.8", "전자서명 요청에 적힌 기한까지",
-                        "관계 법령에서 정한 세율에 따라 원천징수한 세액", "연결 · 소통 스레드로 한다")
+        assertThat(doc.text()).contains("CTR-20260923-001", "양식 v1.9", "전자서명 요청에 적힌 기한까지",
+                        "관계 법령에서 정한 세율에 따라 원천징수한 세액", "연결 · 소통 스레드로 한다", "공동구매 종료일부터 30일 동안", "지출증빙용 현금영수증", "4,340")
                 .doesNotContain("미확정", "미입력", "자문대기", "not-a-postal-address", "CTR-20260813-017", "글로우랩",
-                        "3.3%", "대화방");
+                        "3.3%", "대화방", "리워드율", "고정 지급비", "게시 완료 기한");
         // 제5조 옵션 행(양식 v1.6) — 첫 상품 2행 + 나머지 9상품 1행씩. 옵션 없는 상품은 「단품」으로 적는다.
         assertThat(doc.select("tr.opt").size()).isEqualTo(11);
         assertThat(doc.select("tr.opt").get(1).text()).contains("2개 세트", "100");
@@ -81,22 +81,22 @@ class ContractPdfTemplateTest {
         assertThat(doc.select("td.c").eachText().contains("12개월")).isEqualTo(secondary && fixed);
         assertThat(doc.select("td.c").eachText().contains("무기한")).isEqualTo(secondary && !fixed);
         assertThat(doc.text().contains("해당 없음 (개인)")).isEqualTo(!business);
-        assertThat(doc.select("td.c").eachText()).contains("90일", "제공 안 함", "—");
+        assertThat(doc.select("td.c").eachText()).contains("제공 안 함", "—");
         assertThat(doc.text().contains("제28조 비고에 적은 대로")).isEqualTo(secondary);
         assertThat(doc.select(".signpage").text()).contains("서 명 란");
     }
 
     @Test void zeroFeeAndBlankNoteRemoveCorrespondingClauses() {
         var doc = Jsoup.parse(template().render(fixture(1, 0, false, false, false, true, false)));
-        assertThat(doc.text()).contains("고정 지급비 금 없음을 지급한다", "불허").doesNotContain("일백오십만");
+        assertThat(doc.text()).contains("제7조 (원고료(고정 지급)) 본 계약에는 원고료(고정 지급)가 없다. 제8조", "불허").doesNotContain("일백오십만");
         assertThat(doc.select(".ack")).isEmpty();
     }
 
     @Test void printsAgreementTermsAndContractSignedTrigger() {
         Contract c = fixture(1, 1500000, false, false, true, true, false);
-        c.updateAgreementTerms(60, true, "본품 1개 · 미니 1개", 30000, "자사 상세페이지 · 인스타 광고");
+        c.updateAgreementTerms(true, "본품 1개 · 미니 1개", 30000, "자사 상세페이지 · 인스타 광고");
         var doc = Jsoup.parse(template().render(c));
-        assertThat(doc.select("td.c").eachText()).contains("60일", "제공", "30,000원");
+        assertThat(doc.select("td.c").eachText()).contains("제공", "30,000원");
         assertThat(doc.text()).contains("본품 1개 · 미니 1개", "따로 정하지 않음",
                 FixedFeeTrigger.GROUP_BUY_ENDED.getPrintText());
     }
@@ -105,10 +105,10 @@ class ContractPdfTemplateTest {
     @Test void printsSampleFee() {
         Contract c = fixture(1, 0, false, false, false, true, false);
         for (Integer fee : new Integer[]{0, null}) {
-            c.updateAgreementTerms(60, true, "본품 1개", fee, null);
+            c.updateAgreementTerms(true, "본품 1개", fee, null);
             assertThat(Jsoup.parse(template().render(c)).select("td.c").eachText()).contains("무료");
         }
-        c.updateAgreementTerms(60, false, "본품 1개", 30000, null);
+        c.updateAgreementTerms(false, "본품 1개", 30000, null);
         assertThat(c.getSampleFee()).isNull();
         assertThat(Jsoup.parse(template().render(c)).select("td.c").eachText()).contains("—").doesNotContain("무료", "30,000원");
     }
@@ -116,9 +116,9 @@ class ContractPdfTemplateTest {
     /** AG-14 ④ — 새 칸이 생기기 전 계약은 만들지 않고, 무엇이 비었는지 알린다. */
     @Test void refusesToRenderIncompleteContract() {
         Contract c = fixture(1, 0, false, false, false, true, false);
-        c.updateAgreementTerms(null, null, null, null, null);
+        c.updateAgreementTerms(null, null, null, null);
         assertThatThrownBy(() -> template().render(c)).isInstanceOf(BusinessException.class)
-                .hasMessageContaining("게시 유지 기간, 샘플 제공").hasMessageNotContaining("고정 지급비")
+                .hasMessageContaining("샘플 제공").hasMessageNotContaining("원고료(고정 지급)")
                 .extracting(e -> ((BusinessException) e).getErrorCode()).isEqualTo(ErrorCode.CONTRACT_PDF_INCOMPLETE);
     }
 

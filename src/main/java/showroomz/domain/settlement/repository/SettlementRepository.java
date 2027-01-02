@@ -24,6 +24,10 @@ public interface SettlementRepository extends JpaRepository<Settlement, Long>, S
     @Query("SELECT s FROM Settlement s WHERE s.groupBuy.id IN :groupBuyIds")
     List<Settlement> findByGroupBuyIdIn(@Param("groupBuyIds") Collection<Long> groupBuyIds);
 
+    /** 스레드 자동 안내의 대상 이름 — {@code [정산 id, 계약 제목, 정산번호]}. */
+    @Query("SELECT s.id, c.title, s.settlementNumber FROM Settlement s JOIN s.contract c WHERE s.id IN :ids")
+    List<Object[]> findContractTitlesByIds(@Param("ids") Collection<Long> ids);
+
     /** 상세 — 공구 · 계약 · 브랜드 · 인플루언서를 함께 올린다. */
     @Query("SELECT s FROM Settlement s "
             + "JOIN FETCH s.groupBuy g "

@@ -3,6 +3,8 @@ package showroomz.api.common.settlement.service;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+import showroomz.domain.order.entity.OrderRefundTask;
+import showroomz.domain.order.repository.OrderRefundTaskRepository;
 import showroomz.domain.settlement.entity.Settlement;
 import showroomz.domain.settlement.entity.SettlementClawback;
 import showroomz.domain.settlement.entity.SettlementItem;
@@ -20,6 +22,7 @@ import showroomz.domain.settlement.type.TaxDocumentType;
 
 import java.time.LocalDateTime;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -41,10 +44,11 @@ public class SettlementClawbackViews {
     private final SettlementItemRepository itemRepository;
     private final SettlementPayoutRepository payoutRepository;
     private final SettlementTaxDocumentRepository documentRepository;
+    private final OrderRefundTaskRepository refundTaskRepository;
 
-    /** 차감 1행 + 표시용 연결 — 원 정산 · 주문 항목(없을 수 있다) · 수정세금계산서(브랜드 측 첫 행만). */
+    /** 차감 1행 + 표시용 연결 — 원 정산 · 주문 항목(없을 수 있다) · 수정세금계산서(브랜드 측 첫 행만) · 차감을 만든 환불이 나간 시각. */
     public record Row(SettlementClawback clawback, Settlement origin, SettlementItem item,
-                      SettlementTaxDocument creditInvoice) {
+                      SettlementTaxDocument creditInvoice, LocalDateTime refundedAt) {
 
         public String reasonLabel() {
             return SettlementClawbackService.reasonLabel(clawback.getReason());
@@ -85,8 +89,12 @@ public class SettlementClawbackViews {
         documentRepository.findBySettlementIdIn(List.copyOf(origins.keySet())).stream()
                 .filter(d -> d.getType() == TaxDocumentType.BRAND_TAX_INVOICE_CREDIT && d.getClawbackId() != null)
                 .forEach(d -> credits.put(d.getClawbackId(), d));
+        Map<Long, LocalDateTime> refundedAt = new HashMap<>();
+        refundTaskRepository.findAllById(clawbacks.stream().map(SettlementClawback::getRefundTaskId)
+                .filter(Objects::nonNull).distinct().toList()).forEach(t -> refundedAt.put(t.getId(), t.getExecutedAt()));
         return clawbacks.stream().map(c -> new Row(c, origins.get(c.getOriginSettlementId()),
-                c.getOrderProductId() == null ? null : items.get(c.getOrderProductId()), credits.get(c.getId())))
+                c.getOrderProductId() == null ? null : items.get(c.getOrderProductId()), credits.get(c.getId()),
+                refundedAt.getOrDefault(c.getRefundTaskId(), null)))
                 .toList();
     }
 

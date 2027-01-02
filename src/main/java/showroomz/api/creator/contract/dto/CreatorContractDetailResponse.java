@@ -12,6 +12,8 @@ import showroomz.domain.contract.type.ContractStatusTone;
 import showroomz.domain.contract.type.FixedFeeTrigger;
 import showroomz.domain.contract.type.SecondaryUsePeriodType;
 import showroomz.domain.contract.type.WithholdingType;
+import showroomz.domain.groupbuy.type.GroupBuyStatus;
+import showroomz.domain.groupbuy.type.GroupBuyTone;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -98,6 +100,10 @@ public record CreatorContractDetailResponse(
         @Schema(description = "서명 기한이 멈춰 있는가 — 당사자 정지 보류 중(정지 중 멈춤 · 해제 후 남은 기한부터)")
         boolean signatureDeadlinePaused,
 
+        @Schema(description = "멈춘 서명 기한의 남은 일수 — 「풀리면 남은 7일부터 다시 세요」. 멈춘 날부터 기한 날까지의 날수(KST)이고, 멈추지 않았으면 null",
+                example = "7", nullable = true)
+        Integer signatureRemainingDays,
+
         @Schema(description = "브랜드의 해지 요청이 처리 대기 중(1021 기-05) — 「의견은 운영팀 채널로」 안내 · 사유 · 메모. 없으면 null",
                 nullable = true)
         TerminationRequested terminationRequested,
@@ -180,10 +186,10 @@ public record CreatorContractDetailResponse(
      */
     @Schema(description = "「내가 받는 금액」 — 공제 전 기준")
     public record Payout(
-            @Schema(description = "고정 지급비(원)", example = "1200000", nullable = true) Integer fixedFeeAmount,
+            @Schema(description = "원고료(고정 지급)(원)", example = "1200000", nullable = true) Integer fixedFeeAmount,
             @Schema(description = "지급 시점 — 계약서에 기재된 값", nullable = true) FixedFeeTrigger fixedFeeTrigger,
             @Schema(example = "공구 게시물 등록 후", nullable = true) String fixedFeeTriggerLabel,
-            @Schema(description = "상품별 판매 리워드율") List<RewardRate> rewardRates,
+            @Schema(description = "상품별 판매 리워드") List<RewardRate> rewardRates,
             @Schema(description = "판매 리워드 정산 시점 — 플랫폼 고정 정책이다", example = "GROUP_BUY_ENDED")
             CreatorSettlementTiming settlementTiming,
             @Schema(description = "**플랫폼이 지급을 보증하지 않는다**(§27-5 · §25-5-4). "
@@ -195,10 +201,11 @@ public record CreatorContractDetailResponse(
             DisputeChannel disputeChannel
     ) {
 
-        @Schema(description = "상품별 리워드율")
+        @Schema(description = "상품별 판매 리워드 — 1개당 금액")
         public record RewardRate(
                 @Schema(example = "수분진정 세럼", nullable = true) String productName,
-                @Schema(example = "15.0", nullable = true) BigDecimal rate
+                @Schema(description = "리워드율(%) — %로 서명한 계약만. 1개당 금액으로 적은 계약은 null", example = "15.0", nullable = true) BigDecimal rate,
+                @Schema(description = "1개당 리워드(원) — 옵션마다 다르면 null(items[].options[].unitReward 를 쓴다)", example = "2000", nullable = true) Long unitReward
         ) {
         }
 
@@ -222,7 +229,7 @@ public record CreatorContractDetailResponse(
                     nullable = true) Boolean preReview,
             @Schema(nullable = true) String note,
             @Schema(description = "2차 활용 범위 — 비어 있으면 계약서에 「따로 정하지 않음」 · 불허면 null", nullable = true) String secondaryUseScope,
-            @Schema(description = "게시 유지 기간(일) — 30 · 60 · 90(계약서 제8조③). 배포 전 계약은 null", example = "30", nullable = true) Integer postRetentionDays,
+            @Schema(description = "게시 유지 기간(일) — 30 고정(계약서 제8조③). 조항 1.9 전에 서명한 계약은 그때 고른 30 · 60 · 90, 아주 옛 계약은 null", example = "30", nullable = true) Integer postRetentionDays,
             @Schema(description = "샘플 제공 여부(제12조) — 배포 전 계약은 null", example = "true", nullable = true) Boolean sampleProvided,
             @Schema(description = "샘플 구성 — 비어 있으면 「따로 정하지 않음」 · 제공 안 함이면 null", nullable = true) String sampleComposition,
             @Schema(description = "샘플 비용 종류 — FREE 무료 · PAID 유료 · 제공 안 함이면 null", example = "PAID", nullable = true) SampleFeeType sampleFeeType,
@@ -265,26 +272,30 @@ public record CreatorContractDetailResponse(
             @Schema(description = "옵션가 = 옵션 정가 − 상품 정가", example = "28000", nullable = true) Integer optionExtraPrice,
             @Schema(description = "옵션 판매가 = 공구가 + 옵션가", example = "50000", nullable = true) Integer salePrice,
             @Schema(description = "**브랜드 준비 물량**(옵션별)", example = "100", nullable = true) Integer brandSupplyQuantity,
-            @Schema(description = "옵션 개당 리워드(원) = ⌊옵션 판매가 × 리워드율 ÷ 100⌋ — 정산(주문 단가 × 리워드율) · 계약서 PDF와 같은 계산. 옵션가가 있으면 상품 개당 리워드와 다르다", example = "7500", nullable = true) Long unitReward
+            @Schema(description = "옵션 개당 리워드(원) = 계약에 적은 금액(%로 서명한 계약은 ⌊옵션 판매가 × 리워드율 ÷ 100⌋) — 정산(주문 단가 × 리워드율) · 계약서 PDF와 같은 계산. 옵션가가 있으면 상품 개당 리워드와 다르다", example = "7500", nullable = true) Long unitReward
     ) {
     }
 
-    @Schema(description = "고정 지급비 — 「계약 성립 = 지급 전」을 못박는 자리(설계서 4-4)")
+    @Schema(description = "원고료(고정 지급) — 「계약 성립 = 지급 전」을 못박는 자리(설계서 4-4)")
     public record FixedFee(
             @Schema(example = "1200000", nullable = true) Integer amount,
             @Schema(nullable = true) FixedFeeTrigger trigger,
             @Schema(example = "공구 게시물 등록 후", nullable = true) String triggerLabel,
             @Schema(description = "지급 시점 정의(툴팁 · 1021 기-28)", example = "운영자 오픈 승인 후 게시물이 쇼룸에 노출된 때", nullable = true)
             String triggerDescription,
-            @Schema(description = "지급 시점 뒤 N영업일 안에 지급 — null 이면 [정책값 미정]", nullable = true) Integer paymentBusinessDays
+            @Schema(description = "지급 시점 뒤 N영업일 내에 지급", example = "7") int paymentBusinessDays,
+            @Schema(description = "지급 시점이 지난 날(한국 날짜) — 아직이거나 지급 의무가 없으면 null", example = "2026-09-01", nullable = true)
+            LocalDate paymentBaseDate,
+            @Schema(description = "지급 기한(한국 날짜) — paymentBaseDate 다음 날부터 N영업일. 플랫폼은 지급했는지 알지 못한다", example = "2026-09-10", nullable = true)
+            LocalDate paymentDueDate
     ) {
     }
 
     @Schema(description = "정산 조건 요약")
     public record Settlement(
             @Schema(example = "2") int platformFeeRate,
-            @Schema(description = "PG 수수료율 — 자문 회신 전이라 null이다. 0으로 내리면 화면이 "
-                    + "「0%」로 읽어 수수료가 없다는 뜻이 되어버린다", nullable = true) Integer pgFeeRate,
+            @Schema(description = "결제 수수료율 — 브랜드가 부담하는 값이라 스튜디오에는 항상 null",
+                    nullable = true) BigDecimal pgFeeRate,
             @Schema(description = "원천징수 표기 — Creator.businessType에서 파생된다. "
                     + "**실지급액은 계산하지 않는다**(§25-5-6). 스튜디오는 이 값이 파트너보다 중요한데, "
                     + "세무가 확정되기 전에 숫자를 지어내면 그 숫자로 서명을 결정하게 된다",
@@ -294,8 +305,8 @@ public record CreatorContractDetailResponse(
                     example = "SHOWROOMZ") String rewardPayer,
             @Schema(description = "「정산 방식」 블록의 예상 실수령 미리보기 — 리워드 100,000원 기준 예시. 실제 금액은 정산 관리가 정본이다",
                     nullable = true) NetPreview netPreview,
-            @Schema(description = "고정 지급비 안내 — 브랜드 직접 지급이고 정산에 포함되지 않는다",
-                    example = "고정 지급비는 브랜드가 직접 지급해요 · 정산에 포함되지 않아요") String fixedFeeNote
+            @Schema(description = "원고료(고정 지급) 안내 — 브랜드 직접 지급이고 정산에 포함되지 않는다",
+                    example = "원고료(고정 지급)는 브랜드가 직접 지급해요 · 정산에 포함되지 않아요") String fixedFeeNote
     ) {
     }
 
@@ -330,7 +341,10 @@ public record CreatorContractDetailResponse(
             @Schema(nullable = true) Long groupBuyId,
             @Schema(description = "계약 성립인데 아직 공구가 없는 상태 — 시안 S6 「브랜드 생성 대기」. "
                     + "공구는 체결 트랜잭션에서 자동 생성되므로(공구 설계서 0-2) 공구 모듈 이전에 체결돼 "
-                    + "백필 전인 계약에서만 true다", example = "false") boolean awaitingBrandCreation
+                    + "백필 전인 계약에서만 true다", example = "false") boolean awaitingBrandCreation,
+            @Schema(description = "공구 상태 — 공구가 만들어진 계약만", example = "IN_PROGRESS", nullable = true) GroupBuyStatus status,
+            @Schema(description = "공구 상태 이름", example = "판매 중", nullable = true) String statusLabel,
+            @Schema(description = "공구 상태 배지 색", example = "SUCCESS", nullable = true) GroupBuyTone statusTone
     ) {
     }
 
@@ -359,16 +373,15 @@ public record CreatorContractDetailResponse(
             boolean canOpenThread,
             @Schema(description = "CONCLUDED이고 문서 2종이 있을 때") boolean canDownloadDocuments,
             @Schema(description = "이미 생성된 공구로 **이동**할 뿐이다") boolean canOpenGroupBuy,
-            @Schema(description = "이용 정지로 막힌 버튼의 안내 — 정지 중이면 `canRequestResend` 가 false 이고 이 문구를 함께 보인다"
-                    + "(거절은 정지 중에도 된다 · 58 계획 3-2). 정지가 아니면 null",
-                    example = "이용 정지 중에는 서명 안내 재발송을 요청할 수 없습니다.", nullable = true)
+            @Schema(description = "이용 정지로 막힌 버튼의 안내 — 지금은 항상 null. 거절도 [서명 안내 다시 받기]도 정지 중에 된다"
+                    + "(ui-studio-13 rev.3)", nullable = true)
             String suspensionBlockedMessage
     ) {
     }
 
     @Schema(description = "이력 1건")
     public record HistoryEntry(
-            @Schema(description = "화이트리스트 10종 + 합성된 연결 성립") ContractEventType eventType,
+            @Schema(description = "화이트리스트 11종 + 합성된 연결 성립. `SIGNATURE_DEADLINE_NOTICED` = 서명 기한 임박 알림") ContractEventType eventType,
             @Schema(description = "주체 — **ADMIN의 표시명 「운영자」는 FE가 고른다**. "
                     + "파트너는 같은 값을 「어드민」으로 그린다(§25-9)") ContractActorType actorType,
             @Schema(description = "표시명 스냅샷 — 브랜드명·쇼룸명", nullable = true) String actorDisplayName,

@@ -17,12 +17,12 @@ import lombok.RequiredArgsConstructor;
 public enum ContractWarningCode {
 
     W1("W1", "할인율이 70%를 넘습니다."),
-    W2("W2", "리워드율이 40%를 넘습니다."),
+    W2("W2", "1개당 리워드가 공구가의 40%를 넘습니다."),
     W3("W3", "공구 기간이 14일을 넘습니다."),
     W4("W4", "공구 시작일이 검토 요청일로부터 60일 이후입니다."),
     /** 12.15 결정으로 위반({@code ITEM_COUNT_LIMIT})이 됐다 — 더 내지 않는다. 옛 계약에 저장된 경고 기록을 읽기 위해 남긴다. */
     W5("W5", "상품이 10건을 넘습니다."),
-    W6("W6", "고정 지급비가 1,000,000원을 넘습니다.");
+    W6("W6", "원고료(고정 지급)가 1,000,000원을 넘습니다.");
 
     private final String code;
     private final String message;
