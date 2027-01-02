@@ -75,11 +75,14 @@ app:
     tokenSecret: ${TOKEN_SECRET}
     tokenExpiry: 1800000      # 액세스 토큰 만료 시간 (30분, 밀리초 단위)
     refreshTokenExpiry: 604800000 # 리프레시 토큰 만료 시간 (7일)
-  # 입점 심사 결과 메일의 버튼 주소(AF-26)
+  # 메일 버튼 주소(AF-26 · AF-62)
   mail-links:
     partner-login: ${MAIL_PARTNER_LOGIN_URL:https://seller.showroomz.co.kr/login}
     partner-signup: ${MAIL_PARTNER_SIGNUP_URL:https://seller.showroomz.co.kr/register/market}
+    partner-account: ${MAIL_PARTNER_ACCOUNT_URL:https://seller.showroomz.co.kr/store/basic?tab=account}
     studio-login: ${MAIL_STUDIO_LOGIN_URL:https://studio.showroomz.co.kr/login}
+    studio-account: ${MAIL_STUDIO_ACCOUNT_URL:https://studio.showroomz.co.kr/basic-info?tab=account}
+    claim-detail: ${MAIL_CLAIM_DETAIL_URL:https://m.showroomz.co.kr/claim}   # 소비자 웹 반품·교환 상세 — 뒤에 /{claimId} 가 붙는다
   # 유저 웹(platform=WEB) 리프레시 토큰 쿠키 — httpOnly · Secure. 다른 사이트(localhost 등)에서 쓰려면 SameSite=None
   web-refresh-cookie:
     name: showroomz_rt

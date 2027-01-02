@@ -97,7 +97,7 @@ class Design1021P0IntegrationTest extends SettlementTestSupport {
 
         ArgumentCaptor<OnboardingMail> mail = ArgumentCaptor.forClass(OnboardingMail.class);
         verify(mailService).sendOnboardingResult(eq("notice-biz@showroomz.test"), mail.capture());
-        assertThat(mail.getValue().plainBody()).isEqualTo(preview).contains("채널 운영 기준 미충족", "반려대상님")
+        assertThat(mail.getValue().plainBody()).isEqualTo(preview).contains("채널 운영 기준 미충족", "김통지님")
                 .doesNotContain("허위 팔로워", "내부 기록");
 
         // 반려 정보는 즉시 파기하지 않는다 — 반려 + 14일 보관 뒤 배치가 파기한다(B-8 · 2026-11-10).

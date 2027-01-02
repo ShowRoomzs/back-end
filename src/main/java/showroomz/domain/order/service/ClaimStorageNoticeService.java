@@ -117,7 +117,7 @@ public class ClaimStorageNoticeService {
                 .build());
         if (email != null) {
             int noticeSeq = seq;
-            AfterCommit.run(() -> mailService.sendClaimStorageNotice(email, product, noticeSeq, amount, now, months));
+            AfterCommit.run(() -> mailService.sendClaimStorageNotice(email, firstClaimId, product, noticeSeq, amount, now, months));
         }
         return claimIds.size();
     }

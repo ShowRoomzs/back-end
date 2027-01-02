@@ -35,7 +35,7 @@ import showroomz.global.error.exception.BusinessException;
 import showroomz.global.error.exception.ErrorCode;
 import showroomz.global.service.MailService;
 import showroomz.global.service.OnboardingMail;
-import showroomz.global.service.OnboardingMailLinks;
+import showroomz.global.service.MailLinks;
 import showroomz.domain.settlement.service.AfterCommit;
 import showroomz.global.utils.BusinessRegistrationNumberHasher;
 import showroomz.global.utils.KstDates;
@@ -65,7 +65,7 @@ public class CreatorApplicationService {
     private final UserRepository userRepository;
     private final CreatorRepository creatorRepository;
     private final MailService mailService;
-    private final OnboardingMailLinks mailLinks;
+    private final MailLinks mailLinks;
     private final CreatorApplicationHistoryRepository applicationHistoryRepository;
     private final SellerRepository sellerRepository;
     private final TermsConsentRecorder termsConsentRecorder;
@@ -430,13 +430,14 @@ public class CreatorApplicationService {
                 mailLinks.studioLogin());
     }
 
-    /** 메일에서 부르는 이름 — 활동명(소비자 계정 닉네임), 없으면 본인인증 실명. */
+    /** 메일에서 부르는 이름 — 본인인증 실명(2027-01-02 메일 문구 요청 3번), 없으면 소비자 계정 닉네임. */
     private static String applicantName(CreatorApplication application) {
-        String nickname = application.getUser().getNickname();
-        if (nickname != null && !nickname.isBlank()) {
-            return nickname;
+        String realName = application.getRealName();
+        if (realName != null && !realName.isBlank()) {
+            return realName;
         }
-        return application.getRealName() == null || application.getRealName().isBlank() ? "신청자" : application.getRealName();
+        String nickname = application.getUser().getNickname();
+        return nickname == null || nickname.isBlank() ? "신청자" : nickname;
     }
 
     /** 심사 결과 메일(AF-26) — 신청서의 업무 이메일로, 커밋된 뒤 보내고 성공 · 실패를 신청 행에 남긴다. */

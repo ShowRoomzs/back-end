@@ -416,7 +416,7 @@ class SellerBasicInfoIntegrationTest extends IntegrationTestSupport {
 
             // 이메일이 리프레시 토큰 키라서, 남겨두면 구 키로 갱신이 조용히 깨진다
             assertThat(sellerRefreshTokenRepository.findByAdminEmail(BRAND_EMAIL)).isNull();
-            verify(mailService).sendLoginEmailChangedNotice(eq(BRAND_EMAIL), eq(NEW_EMAIL), any(LocalDateTime.class));
+            verify(mailService).sendLoginEmailChangedNotice(eq(BRAND_EMAIL), eq(NEW_EMAIL), eq(brand.market().getMarketName()), any(LocalDateTime.class));
         }
 
         @Test
@@ -432,7 +432,7 @@ class SellerBasicInfoIntegrationTest extends IntegrationTestSupport {
                     .andExpect(jsonPath("$.code").value("EMAIL_CHANGE_LIMIT_EXCEEDED"));
 
             assertThat(sellerRepository.findById(brand.seller().getId()).orElseThrow().getEmail()).isEqualTo(BRAND_EMAIL);
-            verify(mailService, never()).sendLoginEmailChangedNotice(any(), any(), any());
+            verify(mailService, never()).sendLoginEmailChangedNotice(any(), any(), any(), any());
         }
 
         @Test

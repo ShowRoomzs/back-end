@@ -31,7 +31,7 @@ import showroomz.global.error.exception.BusinessException;
 import showroomz.global.error.exception.ErrorCode;
 import showroomz.global.service.MailService;
 import showroomz.global.service.OnboardingMail;
-import showroomz.global.service.OnboardingMailLinks;
+import showroomz.global.service.MailLinks;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -58,7 +58,7 @@ public class AdminService {
     private final MarketRepository marketRepository;
     private final ProductRepository productRepository;
     private final MailService mailService;
-    private final OnboardingMailLinks mailLinks;
+    private final MailLinks mailLinks;
     private final SellerApplicationRepository sellerApplicationRepository;
     private final SellerApplicationHistoryRepository sellerApplicationHistoryRepository;
     private final OperatorChannelService operatorChannelService;

@@ -542,7 +542,7 @@ class AdminBrandWithdrawalIntegrationTest extends AdminBrandTestSupport {
                 .doesNotContain("WITHDRAWAL_REJECTED");
         org.mockito.Mockito.verify(mailService, org.mockito.Mockito.never()).sendMemberWithdrawalRejectedEmail(
                 org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
-                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
         brandDetail(owner.marketId()).andExpect(jsonPath("$.rail.currentStatus.actions.canReviewWithdrawal").value(true));
     }
 

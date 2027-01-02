@@ -83,8 +83,7 @@ public class InboxMemberNotifier implements MemberNotifier {
             log.warn("[알림] {} 탈퇴 반려 메일 수신처 없음 - id: {}", type.getLabel(), memberId);
             return;
         }
-        mailService.sendMemberWithdrawalRejectedEmail(recipient, audience(type), memberName, reasonLabel, note,
-                processedAt);
+        mailService.sendMemberWithdrawalRejectedEmail(recipient, audience(type), memberName, reasonLabel, note);
     }
 
     private static MailService.WithdrawalAudience audience(MemberType type) {

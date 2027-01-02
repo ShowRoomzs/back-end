@@ -299,7 +299,8 @@ public class SellerBasicInfoService {
         seller.setEmail(newEmail);
         seller.setEmailChangedAt(now);
 
-        mailService.sendLoginEmailChangedNotice(oldEmail, newEmail, now);
+        String brandName = marketRepository.findBySeller(seller).map(Market::getMarketName).orElse(null);
+        mailService.sendLoginEmailChangedNotice(oldEmail, newEmail, brandName, now);
 
         // 이메일이 리프레시 토큰 키다 — 갱신하지 않으면 구 이메일 키로 남아 토큰 갱신이 조용히 깨진다.
         SellerRefreshToken refreshToken = sellerRefreshTokenRepository.findByAdminEmail(oldEmail);
